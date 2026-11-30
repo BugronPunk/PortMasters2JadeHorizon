@@ -13,7 +13,12 @@
     sans-serif;
   --font-display:
     "Noto Serif SC Variable", "Noto Serif SC", Georgia, "Times New Roman", serif;
-  --font-hand: "Caveat Variable", "Bradley Hand", "Segoe Print", cursive;
+  /* Caveat has no Chinese glyphs, so a Chinese line in the handwritten voice
+     falls through to Ma Shan Zheng, a brush script, rather than to whatever
+     plain sans the system happens to carry. */
+  --font-hand:
+    "Caveat Variable", "Bradley Hand", "Segoe Print", "Ma Shan Zheng",
+    "Noto Serif SC Variable", serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -284,6 +289,13 @@
     font-family: var(--font-hand);
     font-weight: 600;
     letter-spacing: 0.005em;
+  }
+  /* Ma Shan Zheng ships a single weight, so the Latin stack's semibold would
+     only be synthesised: heavier and muddier than the brush strokes drawn.
+     The Chinese line keeps its own weight and a little breathing room. */
+  :lang(zh) .pm-hand {
+    font-weight: 400;
+    letter-spacing: 0.02em;
   }
   .pm-kicker {
     font-size: 0.7rem;
@@ -730,6 +742,92 @@
 .pm-dialog-shell {
   max-height: calc(100dvh - 1.5rem);
 }
+
+/* The two creation dialogs keep a wide, low shape: the choices that make
+   up the decision sit in columns, and every row that reads as a whole
+   (the note, an error, the actions) spans the full width. */
+@media (min-width: 640px) {
+  .pm-chart-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.85rem 1rem;
+  }
+  .pm-chart-form > * {
+    min-width: 0;
+  }
+  .pm-chart-mode,
+  .pm-chart-waters,
+  .pm-chart-seal,
+  .pm-chart-shared,
+  .pm-chart-error,
+  .pm-chart-actions {
+    grid-column: 1 / -1;
+  }
+  /* The voyage and water cards carry a lot of small print, so the
+     creation dialog trims their padding and type a little to keep the
+     whole form in view without a scroll. */
+  .pm-chart-form .pm-chart-mode button,
+  .pm-chart-form .pm-chart-waters button,
+  .pm-solo-form .pm-solo-waters button {
+    padding: 0.55rem 0.65rem;
+  }
+  .pm-chart-form .pm-create-tagline,
+  .pm-solo-form .pm-create-tagline {
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  /* The seal strip fills the width, so its detail card sits beside the
+     buttons rather than under them. */
+  .pm-seal-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+  }
+  .pm-seal-split > :first-child {
+    grid-column: 1 / -1;
+  }
+  .pm-seal-split > .grid {
+    grid-column: 1;
+  }
+  .pm-seal-split > :last-child {
+    grid-column: 2;
+    margin-top: 0;
+  }
+}
+@media (min-width: 768px) {
+  .pm-solo-form {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    align-items: start;
+    gap: 0.85rem 1rem;
+  }
+  .pm-solo-form > * {
+    min-width: 0;
+  }
+  .pm-solo-note,
+  .pm-solo-error,
+  .pm-solo-actions {
+    grid-column: 1 / -1;
+  }
+  .pm-solo-name {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pm-solo-waters {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .pm-solo-seal {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  .pm-solo-origin {
+    grid-column: 2;
+    grid-row: 2 / span 3;
+  }
+}
 @media (max-height: 640px) and (orientation: landscape) {
   .pm-auth-form {
     padding: 0.8rem 1.1rem;
@@ -794,84 +892,47 @@
     padding: 1rem;
   }
 
-  /* The harbor creation form becomes two columns on a short landscape
-     screen. The name and privacy choices sit beside the waters, and the
-     action row closes the form, so every line stays visible without a
-     scroll on the smallest supported height. */
-  .pm-create-dialog {
+  /* On a short landscape screen the creation dialogs keep their column
+     shape but trim their padding, so the action row stays within reach. */
+  .pm-chart-dialog,
+  .pm-solo-dialog {
     width: calc(100% - 1rem) !important;
-    max-width: 46rem !important;
+    max-width: 48rem !important;
   }
-  .pm-create-dialog > div {
+  .pm-chart-dialog > div,
+  .pm-solo-dialog > div {
     gap: 0.65rem;
     padding: 0.9rem 1rem;
   }
-  .pm-create-dialog [data-slot="dialog-header"] {
+  .pm-chart-dialog [data-slot="dialog-header"],
+  .pm-solo-dialog [data-slot="dialog-header"] {
     gap: 0.3rem;
     padding-right: 2.25rem;
   }
-  .pm-create-dialog [data-slot="dialog-title"] {
+  .pm-chart-dialog [data-slot="dialog-title"],
+  .pm-solo-dialog [data-slot="dialog-title"] {
     font-size: 1.16rem;
   }
-  .pm-create-dialog [data-slot="dialog-description"] {
+  .pm-chart-dialog [data-slot="dialog-description"],
+  .pm-solo-dialog [data-slot="dialog-description"] {
     font-size: 12px;
     line-height: 1.45;
   }
-  .pm-create-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-    grid-template-rows: auto auto auto;
-    align-items: start;
-    gap: 0.6rem 0.8rem;
+  .pm-chart-dialog input,
+  .pm-solo-dialog input {
+    height: 2.3rem;
   }
-  .pm-create-form > * {
-    min-width: 0;
-    margin-top: 0 !important;
-  }
-  .pm-create-name {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .pm-create-public {
-    grid-column: 1;
-    grid-row: 2;
-    padding: 0.55rem 0.7rem;
-  }
-  .pm-create-public p {
-    font-size: 11px;
-    line-height: 1.4;
-  }
-  .pm-create-waters {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .pm-create-waters .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 0.4rem;
-  }
-  .pm-create-waters button {
+  .pm-chart-waters button,
+  .pm-solo-waters button {
     padding: 0.5rem;
-    border-radius: 0.7rem;
   }
-  .pm-create-waters .pm-create-tagline {
-    margin-top: 0.25rem;
+  .pm-chart-dialog .pm-create-tagline,
+  .pm-solo-dialog .pm-create-tagline {
     font-size: 10.5px;
     line-height: 1.3;
   }
-  .pm-create-waters .pm-create-rounds {
-    margin-top: 0.25rem;
-    font-size: 9.5px;
-  }
-  .pm-create-dialog input {
-    height: 2.3rem;
-  }
-  .pm-create-actions {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    flex-direction: row !important;
-    justify-content: flex-end;
-  }
-  .pm-create-actions button {
+  .pm-chart-actions button,
+  .pm-solo-actions button {
     height: 2.1rem;
   }
 }

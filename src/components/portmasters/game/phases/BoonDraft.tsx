@@ -10,6 +10,8 @@ import {
 } from "@/lib/game/engine";
 import type { GameContext, GameState } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { ReadyBar } from "../ReadyBar";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
@@ -28,6 +30,7 @@ export function BoonDraft({
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
+  const { locale } = useLocale();
   const picks = game.boonChoices;
   // This is the screen the user specifically called out for a visible
   // ready indicator: once a captain locks in a boon, swap the picker for
@@ -37,10 +40,10 @@ export function BoonDraft({
     return (
       <div className="max-w-md mx-auto text-center py-10">
         <div className="text-2xl font-bold mb-1 pm-text-gold">
-          🧭 Boon Locked In
+          {locale === "zh" ? "🧭 福缘已锁定" : "🧭 Boon Locked In"}
         </div>
         <p className="text-sm text-muted-foreground mb-5">
-          The voyage begins once every captain has chosen.
+          {uiString("leg_begins_all", locale)}
         </p>
         <ReadyBar
           ready={phaseSync.ready}
@@ -52,7 +55,7 @@ export function BoonDraft({
           className="rounded-xl"
           onClick={phaseSync.cancelReady}
         >
-          ↩️ Choose a different Boon
+          {locale === "zh" ? "↩️ 重新选择福缘" : "↩️ Choose a different Boon"}
         </Button>
       </div>
     );
@@ -68,16 +71,18 @@ export function BoonDraft({
     return (
       <div className="max-w-md mx-auto text-center py-10">
         <div className="text-2xl font-bold mb-1 pm-text-gold">
-          🏯 The Ministry of Rites
+          {locale === "zh" ? "🏯 礼部谕令" : "🏯 The Ministry of Rites"}
         </div>
         <p className="text-sm text-muted-foreground mb-5">
-          By imperial order no boon may be drafted this round. Sail on.
+          {locale === "zh"
+            ? "朝廷敕令，本回合不可抽取福缘。继续前行。"
+            : "By imperial order no boon may be drafted this round. Sail on."}
         </p>
         <Button
           className="pm-grad-emerald text-white rounded-xl"
           onClick={() => phaseSync.markReady((g, l) => skipBoon(g, ctx, l))}
         >
-          ⏭️ Sail Without a Boon
+          ⏭️ {uiString("no_boon", locale)}
         </Button>
       </div>
     );
@@ -85,10 +90,10 @@ export function BoonDraft({
   return (
     <div className="max-w-4xl mx-auto text-center py-2">
       <div className="text-2xl font-bold mb-1 pm-text-gold">
-        🧭 The Navigator's Compass
+        {locale === "zh" ? "🧭 福缘罗盘" : "🧭 The Navigator's Compass"}
       </div>
       <p className="text-sm text-muted-foreground mb-2">
-        Draft a Boon that fits your plan
+        {uiString("pick_boon", locale)}
       </p>
       {/* [HORIZON 01] A solo captain has no one to wait for, so the ready
           readout would only ever say 0 of 1. */}
@@ -108,10 +113,16 @@ export function BoonDraft({
           onClick={() => act((g, l) => swapBoonChoices(g, l))}
         >
           {game.boonSwapUsed
-            ? "✅ Boons Swapped This Round"
+            ? locale === "zh"
+              ? "✅ 本回合已换过"
+              : "✅ Boons Swapped This Round"
             : swapCost === 0
-              ? "🔄 Swap Boons (free, first this leg)"
-              : `🔄 Swap Boons (${swapCost}💰, 1 use/round)`}
+              ? locale === "zh"
+                ? "🔄 换一批（本段首次免费）"
+                : "🔄 Swap Boons (free, first this leg)"
+              : locale === "zh"
+                ? `🔄 换一批（${swapCost}💰）`
+                : `🔄 Swap Boons (${swapCost}💰, 1 use/round)`}
         </Button>
       </div>
       <motion.div
@@ -139,11 +150,11 @@ export function BoonDraft({
           >
             <div className="text-5xl mb-2">{b.icon}</div>
             <div className="font-semibold text-foreground mb-2">
-              <Term term={b.name}>{b.name}</Term>
+              <Term term={b.name}>{tn(b, "name", locale)}</Term>
             </div>
             <TradeLineBadge game={game} line={b.line} className="mb-2" />
             <div className="text-xs text-muted-foreground leading-relaxed flex-1 mb-4">
-              {b.desc}
+              {tn(b, "desc", locale)}
             </div>
             <Button
               className="pm-grad-gold text-amber-950 font-semibold rounded-xl w-full"
@@ -151,7 +162,7 @@ export function BoonDraft({
                 phaseSync.markReady((g, l) => selectBoon(g, ctx, b.id, l))
               }
             >
-              🔒 Lock In Boon
+              {locale === "zh" ? "🔒 锁定福缘" : "🔒 Lock In Boon"}
             </Button>
           </motion.div>
         ))}

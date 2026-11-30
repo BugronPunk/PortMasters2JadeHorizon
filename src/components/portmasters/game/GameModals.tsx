@@ -19,7 +19,15 @@ import {
   unlockedWorkerTypes,
 } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
-import { phaseLabel, rumorQuote } from "@/lib/game/engine";
+import { phaseLabelFor, rumorQuote } from "@/lib/game/engine";
+import { translateLogEntry } from "@/lib/game/logText";
+import { useLocale, tn, localeName } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
+import {
+  notificationLine,
+  notificationTitle,
+} from "@/lib/i18n/notificationText";
+import { ITEM_NAMES_ZH, MODULES, PORT_NAMES_ZH } from "@/lib/game/constants";
 import type { PlayerDetailData } from "@/lib/usePlayerDetail";
 import type { PublicUser } from "@/lib/api";
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
@@ -61,6 +69,7 @@ export function TextModal({
   icon: React.ReactNode;
   text: string;
 }) {
+  const { locale } = useLocale();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -78,7 +87,7 @@ export function TextModal({
         </pre>
         <div className="flex justify-end">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Close
+            {uiString("close", locale)}
           </Button>
         </div>
       </DialogContent>
@@ -104,22 +113,27 @@ export function NotificationHistoryModal({
   onOpenChange: (v: boolean) => void;
   items: NotificationItem[];
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-            Notifications
+            {uiString("notifications", locale)}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Every ledger update, harbor message, and direct message this session
+            {zh
+              ? "本次航行以来的每一条账簿、港口消息与私信"
+              : "Every ledger update, harbor message, and direct message this session"}
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[60vh]">
           {items.length === 0 ? (
             <div className="flex flex-col items-center gap-2 text-muted-foreground text-sm py-10">
-              <BellOff className="h-6 w-6" /> Nothing yet this voyage.
+              <BellOff className="h-6 w-6" />{" "}
+              {zh ? "本次航行尚无消息。" : "Nothing yet this voyage."}
             </div>
           ) : (
             <div className="space-y-2 pr-2">
@@ -136,7 +150,8 @@ export function NotificationHistoryModal({
                   )}
                 >
                   <div className="text-sm font-semibold mb-1 flex items-center gap-1.5">
-                    <span className="text-base">{n.icon}</span> {n.title}
+                    <span className="text-base">{n.icon}</span>{" "}
+                    {notificationTitle(n.title, locale)}
                     <span className="ml-auto text-[10px] text-muted-foreground font-normal">
                       {clockTime(n.at)}
                     </span>
@@ -147,7 +162,7 @@ export function NotificationHistoryModal({
                         key={i}
                         className="text-[12.5px] text-foreground/80 leading-snug break-words"
                       >
-                        {line}
+                        {notificationLine(line, locale, n.kind)}
                       </div>
                     ))}
                   </div>
@@ -158,7 +173,7 @@ export function NotificationHistoryModal({
         </ScrollArea>
         <div className="flex justify-end">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Close
+            {uiString("close", locale)}
           </Button>
         </div>
       </DialogContent>
@@ -180,6 +195,8 @@ export function RumorBoardModal({
   // What one press really buys: Broker's Network makes it two paid rumors and
   // Ocean Interpreter adds a free one, so the label names the count and the
   // full price instead of the price of a single rumor.
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   const rumor = rumorQuote(game);
   const rumorCount = rumor.paid + rumor.free;
   return (
@@ -188,10 +205,12 @@ export function RumorBoardModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            Broker's Rumor Board
+            {zh ? "牙行密语榜" : "Broker's Rumor Board"}
           </DialogTitle>
           <DialogDescription>
-            Spend Gold to reveal Phase 2 demand rumors!
+            {zh
+              ? "花费金币，提前探知第二阶段的需求传闻！"
+              : "Spend Gold to reveal Phase 2 demand rumors!"}
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-center my-2">
@@ -199,32 +218,41 @@ export function RumorBoardModal({
             className="pm-grad-gold text-amber-950 rounded-xl"
             onClick={onBuy}
           >
-            🔮 {rumorCount === 1 ? "Buy Rumor" : `Buy ${rumorCount} Rumors`} (
-            {rumor.cost}💰)
+            🔮{" "}
+            {zh
+              ? `购得${rumorCount}条传闻`
+              : rumorCount === 1
+                ? "Buy Rumor"
+                : `Buy ${rumorCount} Rumors`}{" "}
+            ({rumor.cost}💰)
           </Button>
         </div>
         <div className="rounded-lg border border-teal-500/15 bg-teal-500/[0.04] p-3.5 min-h-[110px]">
           {game.revealedIntel.length ? (
             <>
               <div className="font-semibold text-teal-700 dark:text-teal-300 text-sm mb-1.5">
-                📜 Revealed Intel:
+                {zh ? "📜 已探明的内情：" : "📜 Revealed Intel:"}
               </div>
               {game.revealedIntel.map((i, idx) => (
                 <div key={idx} className="text-[13px] py-0.5">
-                  • 🗣️ '{i.port} wants {i.item}'
+                  • 🗣️{" "}
+                  {zh
+                    ? `「${localeName(i.port, PORT_NAMES_ZH, locale)}求购${localeName(i.item, ITEM_NAMES_ZH, locale)}」`
+                    : `'${i.port} wants ${i.item}'`}
                 </div>
               ))}
             </>
           ) : (
             <div className="text-muted-foreground text-center py-5 text-sm">
-              ✨ No rumors revealed yet... Spend Gold to listen to the Broker's
-              whispers.
+              {zh
+                ? "✨ 尚未有传闻揭晓……花费金币，听听牙行的低语。"
+                : "✨ No rumors revealed yet... Spend Gold to listen to the Broker's whispers."}
             </div>
           )}
         </div>
         <div className="flex justify-end mt-2">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Close Board
+            {zh ? "关闭" : "Close Board"}
           </Button>
         </div>
       </DialogContent>
@@ -247,23 +275,25 @@ export function RestartConfirmModal({
   onOpenChange: (v: boolean) => void;
   onConfirm: () => void;
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <RotateCcw className="h-5 w-5 text-rose-600 dark:text-rose-400" />{" "}
-            Restart the voyage?
+            {zh ? "重新开始这段航程？" : "Restart the voyage?"}
           </DialogTitle>
           <DialogDescription>
-            Every captain currently in this harbor goes back to round one: Gold,
-            cargo, artisans, and ship upgrades all reset. The harbor also
-            reopens, so new captains can join again. This can't be undone.
+            {zh
+              ? "港内所有船长都将回到第一回合：金币、货物、匠人与船坞升级全部重置。港口同时重新开放，新船长可以再度登船。此操作无法撤销。"
+              : "Every captain currently in this harbor goes back to round one: Gold, cargo, artisans, and ship upgrades all reset. The harbor also reopens, so new captains can join again. This can't be undone."}
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-2 mt-2">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
+            {uiString("cancel", locale)}
           </Button>
           <Button
             variant="destructive"
@@ -272,7 +302,7 @@ export function RestartConfirmModal({
               onConfirm();
             }}
           >
-            Restart for Everyone
+            {zh ? "为所有人重新开始" : "Restart for Everyone"}
           </Button>
         </div>
       </DialogContent>
@@ -295,10 +325,12 @@ export function TutorialModal({
   mode?: VoyageMode;
   solo?: boolean;
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   const [step, setStep] = useState(0);
   const steps = useMemo(
-    () => tutorialSteps(difficulty, mode, solo),
-    [difficulty, mode, solo],
+    () => tutorialSteps(difficulty, mode, solo, locale),
+    [difficulty, mode, solo, locale],
   );
   const total = steps.length;
   const s = steps[step];
@@ -324,7 +356,9 @@ export function TutorialModal({
             {s.title}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Tutorial step {step + 1} of {total}
+            {zh
+              ? `教程第 ${step + 1} 步，共 ${total} 步`
+              : `Tutorial step ${step + 1} of ${total}`}
           </DialogDescription>
         </DialogHeader>
         <Progress value={pct} className="h-1.5 mb-4" />
@@ -340,10 +374,10 @@ export function TutorialModal({
             disabled={step === 0}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
-            <ChevronLeft className="h-3.5 w-3.5" /> Back
+            <ChevronLeft className="h-3.5 w-3.5" /> {uiString("back", locale)}
           </Button>
           <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
-            {step + 1} of {total}
+            {zh ? `${step + 1} / ${total}` : `${step + 1} of ${total}`}
           </span>
           {isLast ? (
             <Button
@@ -351,7 +385,7 @@ export function TutorialModal({
               className="justify-self-end pm-grad-primary text-white"
               onClick={close}
             >
-              🚢 Set Sail!
+              🚢 {zh ? "扬帆出海！" : "Set Sail!"}
             </Button>
           ) : (
             <Button
@@ -359,7 +393,8 @@ export function TutorialModal({
               className="justify-self-end pm-grad-primary text-white"
               onClick={() => setStep((s) => s + 1)}
             >
-              Continue <ChevronRight className="h-3.5 w-3.5" />
+              {uiString("continue", locale)}{" "}
+              <ChevronRight className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
@@ -368,7 +403,7 @@ export function TutorialModal({
             onClick={close}
             className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2"
           >
-            Skip tutorial
+            {zh ? "跳过教程" : "Skip tutorial"}
           </button>
         </div>
       </DialogContent>
@@ -411,11 +446,13 @@ function CargoColumn({
   items,
   inventory,
   colorFor,
+  locale,
 }: {
   title: string;
   items: string[];
   inventory: Record<string, number>;
   colorFor: (item: string) => string | undefined;
+  locale: "en" | "zh";
 }) {
   return (
     <div>
@@ -426,7 +463,7 @@ function CargoColumn({
         <div key={item} className="flex items-center text-[12px] py-0.5">
           <ItemIcon item={item} className="mr-1.5 h-3.5 w-3.5" />
           <span className="flex-1" style={{ color: colorFor(item) }}>
-            {item}
+            {localeName(item, ITEM_NAMES_ZH, locale)}
           </span>
           <b style={{ color: colorFor(item) }}>{inventory[item] || 0}</b>
         </div>
@@ -475,6 +512,8 @@ export function PlayerDetailModal({
   // plain COLORS lookup when a caller hasn't wired useColorPreference in.
   colorFor?: (item: string) => string | undefined;
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   const resolveColor = itemColorResolver(colorFor);
   const voyageKey = { difficulty, mode };
   // Only artisans this voyage has actually unlocked, and each group reports
@@ -486,7 +525,7 @@ export function PlayerDetailModal({
         const list = detail.workers?.[w.id] ?? [];
         return {
           icon: w.icon,
-          name: w.plural,
+          name: tn(w, "plural", locale),
           list,
           skilled: list.filter((x) => x.isSkilled).length,
         };
@@ -508,38 +547,45 @@ export function PlayerDetailModal({
               )}
               <div>
                 <DialogTitle className="flex items-center gap-2 text-base">
-                  {player?.displayName ?? "Captain"}
+                  {player?.displayName ?? (zh ? "船长" : "Captain")}
                   {isMe && (
                     <span className="text-xs text-muted-foreground font-normal">
-                      (you)
+                      {zh ? "（你）" : "(you)"}
                     </span>
                   )}
                 </DialogTitle>
                 <div className="text-xs text-muted-foreground mt-0.5">
                   {detail
-                    ? phaseLabel({
-                        phase: detail.phase,
-                        currentRound: detail.round,
-                      })
+                    ? phaseLabelFor(
+                        {
+                          phase: detail.phase as GameState["phase"],
+                          currentRound: detail.round,
+                        },
+                        locale,
+                      )
                     : loading
-                      ? "Loading…"
-                      : "Unavailable"}
+                      ? zh
+                        ? "正在读取…"
+                        : "Loading…"
+                      : zh
+                        ? "暂不可用"
+                        : "Unavailable"}
                 </div>
               </div>
             </div>
             {detail?.phase === "bankruptcy" && (
               <Pill tone="rose" className="shrink-0">
-                💥 Bankrupt, spectating
+                {zh ? "💥 破产观战" : "💥 Bankrupt, spectating"}
               </Pill>
             )}
             {detail?.phase === "endgame" && (
               <Pill tone="amber" className="shrink-0">
-                🏁 Voyage complete
+                {zh ? "🏁 航程结束" : "🏁 Voyage complete"}
               </Pill>
             )}
           </div>
           <DialogDescription className="sr-only">
-            Detailed voyage status
+            {zh ? "详细的航程状态" : "Detailed voyage status"}
           </DialogDescription>
         </DialogHeader>
 
@@ -547,9 +593,11 @@ export function PlayerDetailModal({
           <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm py-10">
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Asking the harbor
-                master…
+                <Loader2 className="h-4 w-4 animate-spin" />{" "}
+                {zh ? "正在向港务长问询…" : "Asking the harbor master…"}
               </>
+            ) : zh ? (
+              "暂时无从得知，也许船长已暂离。"
             ) : (
               "Not available right now, they may have stepped away."
             )}
@@ -562,19 +610,19 @@ export function PlayerDetailModal({
               <ProfileStatTile
                 icon={<Coins className="h-3.5 w-3.5" />}
                 value={detail.money}
-                label="Gold"
+                label={zh ? "金币" : "Gold"}
                 toneClassName="text-emerald-600 dark:text-emerald-400"
               />
               <ProfileStatTile
                 icon={<Trophy className="h-3.5 w-3.5" />}
                 value={detail.score}
-                label="Reputation"
+                label={zh ? "声望" : "Reputation"}
                 toneClassName="text-amber-600 dark:text-amber-400"
               />
               <ProfileStatTile
                 icon={<Ship className="h-3.5 w-3.5" />}
                 value={detail.shipLevel}
-                label="Ship Level"
+                label={zh ? "船级" : "Ship Level"}
                 toneClassName="text-teal-600 dark:text-teal-400"
               />
             </div>
@@ -593,31 +641,33 @@ export function PlayerDetailModal({
               <div className="space-y-3.5">
                 <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-3.5">
                   <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    📦 Cargo
+                    {zh ? "📦 货物" : "📦 Cargo"}
                   </h4>
                   <div className="grid grid-cols-2 gap-x-4">
                     <CargoColumn
-                      title="Raw Materials"
+                      title={zh ? "主材" : "Raw Materials"}
                       items={unlockedResources(voyageKey, detail.round)}
                       inventory={detail.inventory}
                       colorFor={resolveColor}
+                      locale={locale}
                     />
                     <CargoColumn
-                      title="Finished Goods"
+                      title={zh ? "成品" : "Finished Goods"}
                       items={unlockedProducts(voyageKey, detail.round)}
                       inventory={detail.inventory}
                       colorFor={resolveColor}
+                      locale={locale}
                     />
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
                   <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    👥 Artisans
+                    {zh ? "👥 匠人" : "👥 Artisans"}
                   </h4>
                   {workerGroups.every((g) => g.list.length === 0) ? (
                     <p className="text-xs text-muted-foreground">
-                      No artisans hired yet.
+                      {zh ? "尚未雇佣匠人。" : "No artisans hired yet."}
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -634,8 +684,12 @@ export function PlayerDetailModal({
                                 className="text-[11px] text-muted-foreground"
                               >
                                 {w.task
-                                  ? `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
-                                  : `Idle${w.isSkilled ? " ⭐" : ""}`}
+                                  ? zh
+                                    ? `正在制作：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " ⭐" : ""}`
+                                    : `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
+                                  : zh
+                                    ? `空闲${w.isSkilled ? " ⭐" : ""}`
+                                    : `Idle${w.isSkilled ? " ⭐" : ""}`}
                               </div>
                             ))}
                           </div>
@@ -648,31 +702,39 @@ export function PlayerDetailModal({
               <div className="space-y-3.5">
                 <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
                   <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    🔧 Equipped Modules
+                    {zh ? "🔧 已装配船械" : "🔧 Equipped Modules"}
                   </h4>
                   {detail.equippedModules.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      No modules installed.
+                      {zh ? "尚未装配船械。" : "No modules installed."}
                     </p>
                   ) : (
                     <div className="space-y-1">
-                      {detail.equippedModules.map((m) => (
-                        <div key={m.id} className="text-[12px]">
-                          {m.icon} <strong>{m.name}</strong>: {m.desc}
-                        </div>
-                      ))}
+                      {detail.equippedModules.map((m) => {
+                        const row = MODULES.find((x) => x.id === m.id);
+                        const name = row ? tn(row, "name", locale) : m.name;
+                        const desc = row ? tn(row, "desc", locale) : m.desc;
+                        return (
+                          <div key={m.id} className="text-[12px]">
+                            {m.icon} <strong>{name}</strong>
+                            {zh ? "：" : ": "}
+                            {desc}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
 
                 <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
                   <h4 className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
-                    <Eye className="h-3.5 w-3.5" /> Recent Log
+                    <Eye className="h-3.5 w-3.5" />{" "}
+                    {zh ? "近况日志" : "Recent Log"}
                   </h4>
                   <ScrollArea className="h-40 pr-2">
                     {detail.logs.length === 0 ? (
                       <p className="text-xs text-muted-foreground/70 italic">
-                        Nothing logged yet.
+                        {zh ? "尚无日志。" : "Nothing logged yet."}
                       </p>
                     ) : (
                       <div className="space-y-0.5 font-mono text-[11px] leading-relaxed">
@@ -681,7 +743,7 @@ export function PlayerDetailModal({
                             key={i}
                             className="whitespace-pre-wrap break-words"
                           >
-                            {l}
+                            {translateLogEntry(l, locale)}
                           </div>
                         ))}
                       </div>
@@ -695,7 +757,7 @@ export function PlayerDetailModal({
 
         <div className="flex justify-end">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Close
+            {uiString("close", locale)}
           </Button>
         </div>
       </DialogContent>

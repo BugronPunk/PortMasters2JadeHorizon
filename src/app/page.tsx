@@ -95,14 +95,22 @@ export default function Home() {
     setRoom(null);
   }
 
+  // The loading mark is deliberately language neutral: the stored locale
+  // is only known in the browser, so a localized line here would disagree
+  // with the server rendered markup during hydration.
   if (status === "loading") {
     return (
-      <div className="pm-canvas min-h-screen flex items-center justify-center">
+      <div
+        className="pm-canvas min-h-screen flex items-center justify-center"
+        aria-busy="true"
+      >
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <div className="pm-grad-primary h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg">
             <Anchor className="h-6 w-6 text-white" />
           </div>
-          <span className="text-sm">Reading the tide tables…</span>
+          <span className="animate-pulse text-sm" aria-hidden="true">
+            …
+          </span>
         </div>
       </div>
     );

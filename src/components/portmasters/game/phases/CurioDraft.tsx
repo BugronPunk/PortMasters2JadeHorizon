@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { chooseCurio, startCharting } from "@/lib/game/engine";
 import { curioById, type Curio } from "@/lib/game/constants";
 import type { GameContext, GameState } from "@/lib/game/types";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
 
@@ -25,6 +27,7 @@ export function CurioDraft({
   act: (fn: (g: GameState, logs: string[]) => void) => void;
   ctx: GameContext;
 }) {
+  const { locale } = useLocale();
   const picks = game.curioChoices
     .map((id) => curioById(id))
     .filter((c): c is Curio => Boolean(c));
@@ -41,11 +44,23 @@ export function CurioDraft({
     return (
       <div className="max-w-2xl mx-auto text-center">
         <div className="text-2xl font-bold mb-1">
-          {pilgrim ? "🏺 The Pilgrim's Jade" : "🏺 Jade Curios"}
+          {pilgrim
+            ? locale === "zh"
+              ? "🏺 香客之玉"
+              : "🏺 The Pilgrim's Jade"
+            : locale === "zh"
+              ? "🏺 玉制珍玩抽选"
+              : "🏺 Jade Curios"}
         </div>
         <p className="text-sm text-muted-foreground mb-4">
-          The assessor&apos;s tray is empty. Continue to the{" "}
-          {pilgrim ? "Sea Chart" : "Shipyard"}.
+          {locale === "zh" ? (
+            `御史的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
+          ) : (
+            <>
+              The assessor&apos;s tray is empty. Continue to the{" "}
+              {pilgrim ? "Sea Chart" : "Shipyard"}.
+            </>
+          )}
         </p>
         <Button
           className="pm-grad-emerald text-white rounded-xl"
@@ -61,8 +76,12 @@ export function CurioDraft({
           }
         >
           {pilgrim
-            ? "⏭️ Continue to the Sea Chart"
-            : "⏭️ Continue to the Shipyard"}
+            ? locale === "zh"
+              ? "⏭️ 前往海图"
+              : "⏭️ Continue to the Sea Chart"
+            : locale === "zh"
+              ? "⏭️ 前往船坞"
+              : "⏭️ Continue to the Shipyard"}
         </Button>
       </div>
     );
@@ -71,16 +90,22 @@ export function CurioDraft({
   return (
     <div className="max-w-4xl mx-auto text-center">
       <div className="text-2xl font-bold mb-1">
-        {pilgrim ? "🏺 The Pilgrim's Jade" : "🏺 Jade Curios"}
+        {pilgrim
+          ? locale === "zh"
+            ? "🏺 香客之玉"
+            : "🏺 The Pilgrim's Jade"
+          : locale === "zh"
+            ? "🏺 玉制珍玩抽选"
+            : "🏺 Jade Curios"}
       </div>
       <p className="text-sm text-muted-foreground mb-4">
         {pilgrim
-          ? "Two jade pieces from the temple's own shelf. Choose one to carry for the whole voyage; the other stays behind."
+          ? uiString("curio_pilgrim", locale)
           : offerCount === 1
-            ? "A duty well done. This curio is yours to keep for the rest of the voyage."
+            ? uiString("curio_stays", locale)
             : offerCount === 2
-              ? "A duty well done. Choose one curio to keep for the rest of the voyage. The other curio leaves the deck for good."
-              : "A duty well done. Choose one curio to keep for the rest of the voyage. The other two leave the deck for good."}
+              ? uiString("curio_stays", locale)
+              : uiString("curio_stays", locale)}
       </p>
       <motion.div
         className={
@@ -111,7 +136,7 @@ export function CurioDraft({
           >
             <div className="text-5xl mb-2">{c.icon}</div>
             <div className="font-semibold mb-1">
-              <Term term={c.name}>{c.name}</Term>
+              <Term term={c.name}>{tn(c, "name", locale)}</Term>
             </div>
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground/70 mb-2">
               <TradeLineBadge
@@ -119,28 +144,22 @@ export function CurioDraft({
                 line={c.line}
                 className="normal-case tracking-wide"
               />
-              {!c.line && "Jade Curio"}
+              {!c.line && uiString("curio", locale)}
             </div>
             <div className="text-xs text-muted-foreground leading-relaxed flex-1 mb-4">
-              {c.desc}
+              {tn(c, "desc", locale)}
             </div>
             <Button
               className="pm-grad-gold text-amber-950 font-semibold rounded-xl w-full"
               onClick={() => act((g, l) => chooseCurio(g, c.id, l, ctx))}
             >
-              🏺 Take this Curio
+              {locale === "zh" ? "🏺 选此玉制珍玩" : "🏺 Take this Curio"}
             </Button>
           </motion.div>
         ))}
       </motion.div>
       <p className="text-[11px] text-muted-foreground mt-4">
-        {pilgrim
-          ? "The other piece is gone for good. Choose what this voyage needs."
-          : offerCount === 1
-            ? "Choose what this voyage needs."
-            : offerCount === 2
-              ? "The other curio is gone for good. Choose what this voyage needs."
-              : "The other two are gone for good. Choose what this voyage needs."}
+        {uiString("curio_choose_hint", locale)}
       </p>
     </div>
   );

@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/lib/i18n";
 
 const VERB: Record<LoggedAction, string> = {
   ban: "banned",
@@ -26,6 +27,16 @@ const VERB: Record<LoggedAction, string> = {
   demote: "removed the moderator badge from",
   claim: "took the admin seat",
   clear_log: "cleared the moderation log",
+};
+
+const VERB_ZH: Record<LoggedAction, string> = {
+  ban: "封禁了",
+  unban: "解除了封禁：",
+  delete: "删除了账号：",
+  promote: "任命为版主：",
+  demote: "撤销了版主职衔：",
+  claim: "认领了管理员席位",
+  clear_log: "清空了审核日志",
 };
 
 const TONE: Record<LoggedAction, string> = {
@@ -45,15 +56,15 @@ const SELF_TARGETED: ReadonlySet<LoggedAction> = new Set([
   "clear_log",
 ]);
 
-function when(iso: string): string {
+function when(iso: string, zh: boolean): string {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
   const minutes = Math.round(diffMs / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return zh ? "刚刚" : "just now";
+  if (minutes < 60) return zh ? `${minutes} 分钟前` : `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return d.toLocaleDateString(undefined, {
+  if (hours < 24) return zh ? `${hours} 小时前` : `${hours} h ago`;
+  return d.toLocaleDateString(zh ? "zh-CN" : undefined, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -76,18 +87,22 @@ export function ModerationLog({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const { locale } = useLocale();
+  const zh = locale === "zh";
 
   async function clear() {
     setClearing(true);
     try {
       const { removed } = await api.admin.clearLog();
-      toast.success("Moderation log cleared", {
-        description: `${removed} ${removed === 1 ? "entry" : "entries"} removed. The clear itself is now the log's first entry.`,
+      toast.success(zh ? "审核日志已清空" : "Moderation log cleared", {
+        description: zh
+          ? `已移除 ${removed} 条记录。这次清空本身已成为日志的第一条。`
+          : `${removed} ${removed === 1 ? "entry" : "entries"} removed. The clear itself is now the log's first entry.`,
       });
       setConfirming(false);
       onCleared();
     } catch (err) {
-      toast.error("Could not clear the log", {
+      toast.error(zh ? "无法清空日志" : "Could not clear the log", {
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -105,20 +120,22 @@ export function ModerationLog({
             className="rounded-lg text-muted-foreground"
             onClick={() => setConfirming(true)}
           >
-            <Eraser className="h-3.5 w-3.5" /> Clear log
+            <Eraser className="h-3.5 w-3.5" /> {zh ? "清空日志" : "Clear log"}
           </Button>
         </div>
       )}
 
       {loading && entries.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">
-          <Loader2 className="h-4 w-4 animate-spin mr-2" /> Opening the ledger…
+          <Loader2 className="h-4 w-4 animate-spin mr-2" />{" "}
+          {zh ? "正在翻开日志…" : "Opening the ledger…"}
         </div>
       ) : entries.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-center px-6">
           <p className="text-xs text-muted-foreground/80 leading-relaxed">
-            Nothing recorded yet. Every ban, role change and deletion will show
-            up here, newest first.
+            {zh
+              ? "尚无任何记录。每一次封禁、职衔变更与删除都会出现在这里，最新的在最前。"
+              : "Nothing recorded yet. Every ban, role change and deletion will show up here, newest first."}
           </p>
         </div>
       ) : (
@@ -139,7 +156,9 @@ export function ModerationLog({
                   />
                   <div className="min-w-0">
                     <span className="font-medium">{e.actorName}</span>{" "}
-                    {VERB[e.action] ?? e.action}
+                    {zh
+                      ? (VERB_ZH[e.action] ?? e.action)
+                      : (VERB[e.action] ?? e.action)}
                     {!SELF_TARGETED.has(e.action) && (
                       <>
                         {" "}
@@ -153,7 +172,7 @@ export function ModerationLog({
                       </span>
                     )}
                     <div className="text-[10px] text-muted-foreground mt-0.5">
-                      {when(e.createdAt)}
+                      {when(e.createdAt, zh)}
                     </div>
                   </div>
                 </div>
@@ -169,11 +188,13 @@ export function ModerationLog({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Clear the moderation log?</DialogTitle>
+            <DialogTitle>
+              {zh ? "清空审核日志？" : "Clear the moderation log?"}
+            </DialogTitle>
             <DialogDescription>
-              Every entry is removed. One new entry is written in its place
-              recording that you cleared it and how many entries went, so the
-              clear itself always stays on record.
+              {zh
+                ? "所有记录都会被删除，并会在原处写入一条新记录，注明是你清空的、共移除了多少条，因此清空这一动作本身永远留有记录。"
+                : "Every entry is removed. One new entry is written in its place recording that you cleared it and how many entries went, so the clear itself always stays on record."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -182,11 +203,13 @@ export function ModerationLog({
               onClick={() => setConfirming(false)}
               disabled={clearing}
             >
-              Cancel
+              {zh ? "取消" : "Cancel"}
             </Button>
             <Button variant="destructive" onClick={clear} disabled={clearing}>
               {clearing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
+              ) : zh ? (
+                "清空日志"
               ) : (
                 "Clear log"
               )}

@@ -8,9 +8,13 @@
 import { useEffect, useState } from "react";
 import { api, type DailyResponse } from "@/lib/api";
 import { difficultyConfig } from "@/lib/game/difficulty";
+import { ORIGINS } from "@/lib/game/constants";
+import { dailyDateLabel } from "@/lib/game/daily";
+import { useLocale, tn } from "@/lib/i18n";
 import { DailyBoard } from "../DailyBoard";
 
 export function DailyResultPanel() {
+  const { locale } = useLocale();
   const [daily, setDaily] = useState<DailyResponse | null>(null);
 
   useEffect(() => {
@@ -34,6 +38,10 @@ export function DailyResultPanel() {
   if (!daily) return null;
   const mine = daily.board.find((row) => row.isMe);
   const cfg = difficultyConfig(daily.difficulty);
+  const originObj = ORIGINS.find((o) => o.id === daily.origin.id);
+  const originName = originObj
+    ? tn(originObj, "name", locale)
+    : daily.origin.name;
   return (
     <div
       data-daily-results
@@ -41,31 +49,50 @@ export function DailyResultPanel() {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <div className="text-[12px] font-semibold">
-          🗓️ Daily Voyage · {daily.label}
+          🗓️ {locale === "zh" ? "每日航程" : "Daily Voyage"} ·{" "}
+          {dailyDateLabel(daily.dayKey, locale)}
         </div>
         <div className="text-[10px] text-muted-foreground">
-          {cfg.icon} {cfg.name} · {daily.origin.icon} {daily.origin.name}
+          {cfg.icon} {tn(cfg, "name", locale)} · {daily.origin.icon}{" "}
+          {originName}
         </div>
       </div>
       {mine ? (
         <div className="mt-1 text-[11px] leading-snug text-muted-foreground">
-          You cleared <b className="text-foreground">{mine.legsCleared}</b> leg
-          {mine.legsCleared === 1 ? "" : "s"}, with{" "}
-          <b className="text-foreground">{mine.reputation}</b> Reputation and{" "}
-          <b className="text-foreground">{mine.gold}</b> Gold. Ranked{" "}
-          <b className="text-foreground">{mine.rank}</b> of {daily.board.length}{" "}
-          among captains you have sailed with.
+          {locale === "zh" ? (
+            <>
+              你通过了 <b className="text-foreground">{mine.legsCleared}</b>{" "}
+              个航段，获得 <b className="text-foreground">{mine.reputation}</b>{" "}
+              声望与 <b className="text-foreground">{mine.gold}</b>{" "}
+              金币。在同行船长中排名第{" "}
+              <b className="text-foreground">{mine.rank}</b> 位，共{" "}
+              {daily.board.length} 位。
+            </>
+          ) : (
+            <>
+              You cleared <b className="text-foreground">{mine.legsCleared}</b>{" "}
+              leg{mine.legsCleared === 1 ? "" : "s"}, with{" "}
+              <b className="text-foreground">{mine.reputation}</b> Reputation
+              and <b className="text-foreground">{mine.gold}</b> Gold. Ranked{" "}
+              <b className="text-foreground">{mine.rank}</b> of{" "}
+              {daily.board.length} among captains you have sailed with.
+            </>
+          )}
         </div>
       ) : (
         <div className="mt-1 text-[11px] text-muted-foreground">
-          The day&apos;s result is still being written.
+          {locale === "zh"
+            ? "今日成绩尚在统计中。"
+            : "The day's result is still being written."}
         </div>
       )}
       <div className="mt-2">
         <DailyBoard rows={daily.board} />
       </div>
       <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
-        One attempt a day. A new voyage comes at the next UTC day.
+        {locale === "zh"
+          ? "每天仅有一次机会。新航程于次日零点（UTC）开启。"
+          : "One attempt a day. A new voyage comes at the next UTC day."}
       </p>
     </div>
   );

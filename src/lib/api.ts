@@ -12,6 +12,8 @@ import type {
   ModerationLogEntry,
 } from "@/lib/admin/actions";
 import type { BulkAction, Role } from "@/lib/admin/rules";
+import { currentLocale } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
 
 export type { PublicUser } from "@/lib/publicUser";
 
@@ -81,6 +83,8 @@ export type AlmanacResponse = {
   entries: AlmanacPageEntry[];
   counts: { seen: number; used: number; total: number };
   schedule: string[];
+  // [BILINGUAL] The same schedule lines in Chinese.
+  scheduleZh?: string[];
   voyages: AlmanacVoyage[];
 };
 
@@ -91,7 +95,15 @@ export type DailyAssessmentPreview = {
   leg: number;
   demand: unknown;
   description: string;
-  edict: { id: string; name: string; icon: string; desc: string };
+  descriptionZh?: string;
+  edict: {
+    id: string;
+    name: string;
+    nameZh?: string;
+    icon: string;
+    desc: string;
+    descZh?: string;
+  };
 };
 
 export type DailyBoardRow = {
@@ -115,9 +127,12 @@ export type DailyResponse = {
   origin: {
     id: string;
     name: string;
+    nameZh?: string;
     icon: string;
     loadout: string;
+    loadoutZh?: string;
     rule: string;
+    ruleZh?: string;
   };
   seedBase: string;
   firstAssessment: DailyAssessmentPreview | null;
@@ -154,13 +169,32 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
       ...init,
     });
   } catch {
-    throw new Error("Cannot reach the server. It may be temporarily offline.");
+    throw new Error(
+      currentLocale() === "zh"
+        ? "无法连接服务器，它可能暂时离线。"
+        : "Cannot reach the server. It may be temporarily offline.",
+    );
   }
+  const locale = currentLocale();
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: { error?: string } | null = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as { error?: string };
+    } catch {
+      throw new Error(
+        locale === "zh"
+          ? "服务器返回了无法解析的内容，请再试一次。"
+          : "The server replied in a form this page could not read. Please try again.",
+      );
+    }
+  }
   if (!res.ok) {
-    const msg =
-      data?.error || `Server error (${res.status}). Please try again later.`;
+    const msg = data?.error
+      ? localizeServerText(data.error, locale)
+      : locale === "zh"
+        ? `服务器出错了（${res.status}），请稍后再试。`
+        : `Server error (${res.status}). Please try again later.`;
     throw new Error(msg);
   }
   return data as T;

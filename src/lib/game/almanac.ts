@@ -34,6 +34,9 @@ export type AlmanacEntry = {
   name: string;
   icon: string;
   summary: string;
+  // [BILINGUAL] The same page in Chinese, for ports whose summary is
+  // written here rather than lifted from a content table.
+  summaryZh?: string;
   // The Renown level this page opens at.
   unlockLevel: number;
 };
@@ -103,6 +106,7 @@ export function almanacUnlockLevel(type: AlmanacType, id: string): number {
 
 // ========== The catalogue ==========
 const PORT_TIER_LABELS = ["Home waters", "Outer islands", "Far waters"];
+const PORT_TIER_LABELS_ZH = ["近海", "外岛", "远洋"];
 
 function portEntries(): AlmanacEntry[] {
   const tiers = [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2];
@@ -114,6 +118,7 @@ function portEntries(): AlmanacEntry[] {
       name,
       icon: "⚓",
       summary: `${PORT_TIER_LABELS[tier]} port of call, charted on the Sea Chart.`,
+      summaryZh: `${PORT_TIER_LABELS_ZH[tier]}停靠港，绘于海图之上。`,
       unlockLevel: 1,
     })),
   );
@@ -186,6 +191,16 @@ export const ALMANAC_TYPE_LABEL: Record<AlmanacType, string> = {
   origin: "Captain Origins",
 };
 
+// [BILINGUAL] The same labels in Chinese, for the harbor's other tongue.
+export const ALMANAC_TYPE_LABEL_ZH: Record<AlmanacType, string> = {
+  curio: "玉制珍玩",
+  boon: "福缘",
+  module: "船械",
+  port: "港口",
+  tiding: "海上见闻",
+  origin: "船长出身",
+};
+
 // What a blank, not yet discovered page says, kept per type so a captain
 // knows what they are looking for.
 export const ALMANAC_HINT: Record<AlmanacType, string> = {
@@ -195,6 +210,16 @@ export const ALMANAC_HINT: Record<AlmanacType, string> = {
   port: "Chart a course on the Sea Chart.",
   tiding: "Choose a chart stop marked with a Tiding.",
   origin: "Pick a Captain Origin before setting sail.",
+};
+
+// [BILINGUAL] The same hints in Chinese.
+export const ALMANAC_HINT_ZH: Record<AlmanacType, string> = {
+  curio: "通过一次朝廷考核，即可获赠一件玉制珍玩。",
+  boon: "每回合开始时抽取一份福缘。",
+  module: "在船坞抽取一件船械。",
+  port: "在海图上规划航线。",
+  tiding: "选择一处带有海上见闻标记的航点。",
+  origin: "启航前选择一位船长出身。",
 };
 
 export const ALMANAC_KEY_SET = new Set(ALMANAC_ENTRIES.map((e) => e.key));
@@ -329,4 +354,15 @@ export const ALMANAC_UNLOCK_SCHEDULE: readonly string[] = [
   "Renown 5: Broker's Favor and the last four curios.",
   "Renown 6: The Imperial Clerk and the last six Tidings.",
   "Renown 8: The Pilgrim.",
+];
+
+// [BILINGUAL] The same schedule in Chinese.
+export const ALMANAC_UNLOCK_SCHEDULE_ZH: readonly string[] = [
+  "名望 1：自由商人与丝绸世家、八件玉制珍玩、十二则见闻，以及全部福缘。",
+  "名望 2：船匠之后与沧海沉钩。",
+  "名望 3：再启四件玉制珍玩与六则见闻。",
+  "名望 4：走私枭雄、走私暗舱与避税账本。",
+  "名望 5：牙行恩惠与最后四件玉制珍玩。",
+  "名望 6：朝廷书吏与最后六则见闻。",
+  "名望 8：朝圣香客。",
 ];

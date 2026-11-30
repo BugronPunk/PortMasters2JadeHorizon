@@ -14,6 +14,8 @@ import {
 } from "@/lib/game/engine";
 import type { GameContext, GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
 import { ReadyBar } from "../ReadyBar";
@@ -33,6 +35,7 @@ export function Shipyard({
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
+  const { locale } = useLocale();
   const canUpgrade = game.shipLevel < 3;
   // [HORIZON 02] The same helper upgradeShip charges through, so the
   // Shipyard trait's discount shows on the button and in the charge alike.
@@ -44,20 +47,24 @@ export function Shipyard({
   return (
     <div className="max-w-2xl mx-auto">
       <div className="text-2xl font-bold text-center mb-4">
-        🚢 Shipyard & Module Rigging
+        🚢 {locale === "zh" ? "船坞与船械装配" : "Shipyard & Module Rigging"}
       </div>
       <div className="rounded-xl border-2 border-teal-500/20 bg-teal-500/[0.04] p-5 my-4">
         <div className="text-base font-bold text-teal-700 dark:text-teal-300">
-          🚢 Ship Level: {game.shipLevel} | ⚓ Discount: {game.shipLevel * 5}{" "}
-          Gold
+          🚢 {uiString("ship_level", locale)}: {game.shipLevel} | ⚓{" "}
+          {locale === "zh" ? "运费减免" : "Discount"}: {game.shipLevel * 5}{" "}
+          {uiString("gold", locale)}
         </div>
         <div className="text-sm text-teal-600 dark:text-teal-400 mt-1.5">
-          🔌 Module Slots: {game.equippedModules.length} / {game.shipLevel}
+          🔌 {uiString("module_slots", locale)}: {game.equippedModules.length} /{" "}
+          {game.shipLevel}
         </div>
         {activeChartTrait(game) === "shipyard" && (
           <div className="text-sm text-teal-600 dark:text-teal-400 mt-1.5">
-            🛠️ Shipyard: upgrades cost 25% less this round, and the module draft
-            offers four choices.
+            🛠️{" "}
+            {locale === "zh"
+              ? "船坞港口：本回合升级费用减免25%，船械抽选给4个选项。"
+              : "Shipyard: upgrades cost 25% less this round, and the module draft offers four choices."}
           </div>
         )}
         {game.equippedModules.length ? (
@@ -66,22 +73,28 @@ export function Shipyard({
               <div key={m.id} className="text-xs">
                 {m.icon}{" "}
                 <strong>
-                  <Term term={m.name}>{m.name}</Term>
+                  <Term term={m.name}>{tn(m, "name", locale)}</Term>
                 </strong>
-                : {m.desc}
+                : {tn(m, "desc", locale)}
               </div>
             ))}
           </div>
         ) : (
           <div className="text-xs text-muted-foreground mt-2">
-            No modules installed. Upgrade ship to unlock slots!
+            {uiString("no_modules", locale)}
+            {locale === "zh"
+              ? "。升级船只以解锁槽位！"
+              : ". Upgrade ship to unlock slots!"}
           </div>
         )}
       </div>
       {phaseSync.waiting ? (
         <div className="text-center space-y-3">
           <div className="text-sm font-medium text-amber-700 dark:text-amber-300">
-            ⏳ Waiting for the rest of the crew…
+            ⏳{" "}
+            {locale === "zh"
+              ? "等待其他船长..."
+              : "Waiting for the rest of the crew…"}
           </div>
           <ReadyBar
             ready={phaseSync.ready}
@@ -93,7 +106,7 @@ export function Shipyard({
             className="rounded-xl"
             onClick={phaseSync.cancelReady}
           >
-            ↩️ Not ready yet
+            ↩️ {locale === "zh" ? "还没准备好" : "Not ready yet"}
           </Button>
         </div>
       ) : (
@@ -109,8 +122,12 @@ export function Shipyard({
               disabled={!affordable}
               onClick={() => act((g, l) => upgradeShip(g, l))}
             >
-              ⚓ Upgrade Ship (Lvl {game.shipLevel + 1}), Cost {upgCost} Gold |
-              +1 Slot, +5 Discount
+              ⚓ {uiString("upgrade_ship", locale)} (
+              {locale === "zh" ? "等级" : "Lvl"} {game.shipLevel + 1}),{" "}
+              {uiString("upgrade_cost", locale)} {upgCost}{" "}
+              {uiString("gold", locale)} | +1{" "}
+              {locale === "zh" ? "槽位" : "Slot"}, +5{" "}
+              {locale === "zh" ? "减免" : "Discount"}
             </Button>
           )}
           <Button
@@ -128,8 +145,12 @@ export function Shipyard({
             }
           >
             {slotsFull
-              ? "🔄 Draft & Swap Module (Slots Full)"
-              : "🔧 Draft & Install Module"}
+              ? locale === "zh"
+                ? "🔄 抽取并替换船械（槽位已满）"
+                : "🔄 Draft & Swap Module (Slots Full)"
+              : locale === "zh"
+                ? "🔧 抽取并装备船械"
+                : "🔧 Draft & Install Module"}
           </Button>
           <Button
             size="lg"
@@ -138,7 +159,7 @@ export function Shipyard({
               phaseSync.markReady((g, l) => skipUpgrade(g, l, ctx))
             }
           >
-            ⏭️ Continue Voyage
+            ⏭️ {locale === "zh" ? "继续航程" : "Continue Voyage"}
           </Button>
         </div>
       )}
@@ -153,18 +174,24 @@ export function ModuleDraft({
   game: GameState;
   act: (fn: (g: GameState, logs: string[]) => void) => void;
 }) {
+  const { locale } = useLocale();
   const picks = game._draftChoices ?? [];
   const canSwap = !game.moduleSwapUsed && picks.length > 0;
   return (
     <div className="max-w-4xl mx-auto text-center">
-      <div className="text-2xl font-bold mb-1">🔧 Module Drafting</div>
+      <div className="text-2xl font-bold mb-1">
+        🔧 {uiString("draft_module", locale)}
+      </div>
       <p className="text-sm text-muted-foreground mb-4">
-        Choose a module to install or swap.
+        {locale === "zh"
+          ? "选择一个船械进行装备或替换。"
+          : "Choose a module to install or swap."}
       </p>
       {picks.length === 0 ? (
         <div className="text-center text-muted-foreground text-sm py-8">
-          You've already drafted your module choices for this round. New options
-          arrive next round.
+          {locale === "zh"
+            ? "你已抽取过本回合的船械选项，新的选项将在下一回合到来。"
+            : "You have already drafted your module choices for this round. New options arrive next round."}
         </div>
       ) : (
         <>
@@ -177,8 +204,12 @@ export function ModuleDraft({
               onClick={() => act((g, l) => swapModuleChoices(g, l))}
             >
               {game.moduleSwapUsed
-                ? "✅ Choices Swapped This Round"
-                : "🎲 Swap Choices (1 use/round)"}
+                ? locale === "zh"
+                  ? "✅ 本回合选项已重抽"
+                  : "✅ Choices Swapped This Round"
+                : locale === "zh"
+                  ? "🎲 重抽选项（每回合一次）"
+                  : "🎲 Swap Choices (1 use/round)"}
             </Button>
           </div>
           <motion.div
@@ -206,19 +237,19 @@ export function ModuleDraft({
               >
                 <div className="text-5xl mb-2">{m.icon}</div>
                 <div className="font-semibold mb-2">
-                  <Term term={m.name}>{m.name}</Term>
+                  <Term term={m.name}>{tn(m, "name", locale)}</Term>
                 </div>
                 <TradeLineBadge game={game} line={m.line} className="mb-2" />
                 <div className="text-xs text-muted-foreground leading-relaxed flex-1 mb-4">
-                  {m.desc}
+                  {tn(m, "desc", locale)}
                 </div>
                 <Button
                   className="pm-grad-gold text-amber-950 font-semibold rounded-xl w-full"
                   onClick={() => act((g, l) => handleModuleSelect(g, i, l))}
                 >
                   {game.equippedModules.length < game.shipLevel
-                    ? "✅ Install"
-                    : "🔄 Swap"}
+                    ? `✅ ${uiString("equip", locale)}`
+                    : `🔄 ${uiString("swap", locale)}`}
                 </Button>
               </motion.div>
             ))}
@@ -235,7 +266,7 @@ export function ModuleDraft({
             })
           }
         >
-          ⬅️ Back to Shipyard
+          {locale === "zh" ? "⬅️ 返回船坞" : "⬅️ Back to Shipyard"}
         </Button>
       </div>
     </div>
@@ -249,15 +280,17 @@ export function ModuleSwap({
   game: GameState;
   act: (fn: (g: GameState, logs: string[]) => void) => void;
 }) {
+  const { locale } = useLocale();
   const newMod = game._newModule;
   return (
     <div className="max-w-2xl mx-auto text-center">
       <div className="text-2xl font-bold mb-1 text-rose-600 dark:text-rose-400">
-        🔄 Select Module to Replace
+        🔄 {locale === "zh" ? "选择要替换的船械" : "Select Module to Replace"}
       </div>
       {newMod && (
         <p className="text-sm text-muted-foreground mb-4">
-          New: {newMod.icon} {newMod.name}: {newMod.desc}
+          {locale === "zh" ? "新" : "New"}: {newMod.icon}{" "}
+          {tn(newMod, "name", locale)}: {tn(newMod, "desc", locale)}
         </p>
       )}
       <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 my-4 space-y-2 text-left">
@@ -268,10 +301,12 @@ export function ModuleSwap({
           >
             <div>
               <strong>
-                {m.icon} <Term term={m.name}>{m.name}</Term>
+                {m.icon} <Term term={m.name}>{tn(m, "name", locale)}</Term>
               </strong>
               <TradeLineBadge game={game} line={m.line} className="my-1" />
-              <div className="text-[11px] text-muted-foreground">{m.desc}</div>
+              <div className="text-[11px] text-muted-foreground">
+                {tn(m, "desc", locale)}
+              </div>
             </div>
             <Button
               size="sm"
@@ -279,7 +314,7 @@ export function ModuleSwap({
               className="rounded-lg"
               onClick={() => act((g, l) => finalizeModuleSwap(g, i, l))}
             >
-              🗑️ Replace
+              🗑️ {locale === "zh" ? "替换" : "Replace"}
             </Button>
           </div>
         ))}
@@ -293,7 +328,7 @@ export function ModuleSwap({
           })
         }
       >
-        ⬅️ Back to Draft
+        {locale === "zh" ? "⬅️ 返回抽选" : "⬅️ Back to Draft"}
       </Button>
     </div>
   );

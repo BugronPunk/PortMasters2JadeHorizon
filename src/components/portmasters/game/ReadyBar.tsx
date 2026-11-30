@@ -2,6 +2,7 @@
 
 import type { ReadyState } from "@/lib/usePhaseSync";
 import type { PublicUser } from "@/lib/api";
+import { useLocale } from "@/lib/i18n";
 import { Avatar } from "../shared";
 import { cn } from "@/lib/utils";
 import { Check, Hourglass } from "lucide-react";
@@ -20,6 +21,7 @@ export function ReadyBar({
   members: PublicUser[];
   className?: string;
 }) {
+  const { locale } = useLocale();
   if (!ready || ready.requiredUserIds.length === 0) return null;
   const byId = new Map(members.map((m) => [m.id, m]));
   const readySet = new Set(ready.readyUserIds);
@@ -32,7 +34,8 @@ export function ReadyBar({
       )}
     >
       <span className="text-[11px] font-semibold text-muted-foreground">
-        {ready.readyUserIds.length}/{ready.requiredUserIds.length} ready
+        {ready.readyUserIds.length}/{ready.requiredUserIds.length}{" "}
+        {locale === "zh" ? "已就绪" : "ready"}
       </span>
       <div className="flex items-center gap-1.5">
         {ready.requiredUserIds.map((id) => {
@@ -42,7 +45,7 @@ export function ReadyBar({
             <div
               key={id}
               className="relative"
-              title={`${m?.displayName ?? "Captain"} · ${isReady ? "ready" : "still deciding"}`}
+              title={`${m?.displayName ?? (locale === "zh" ? "船长" : "Captain")} · ${isReady ? (locale === "zh" ? "已就绪" : "ready") : locale === "zh" ? "考虑中" : "still deciding"}`}
             >
               <Avatar
                 hue={m?.avatarHue ?? 0}

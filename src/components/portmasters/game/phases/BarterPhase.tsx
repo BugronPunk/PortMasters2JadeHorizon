@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
-import { BARTER_ITEMS, ICONS } from "@/lib/game/constants";
+import { BARTER_ITEMS, ICONS, ITEM_NAMES_ZH } from "@/lib/game/constants";
 import {
   completeBarterPhase,
   getOwnedAmount,
@@ -16,6 +16,9 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { Handshake, X } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import type { BarterOffer } from "@/lib/useBarter";
+import { useLocale, localeName } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
+import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
 import { ItemIcon } from "../../shared";
 import { ReadyFooter, type Barter, type PhaseSync } from "./PhaseShared";
@@ -39,6 +42,7 @@ export function BarterPhase({
   // plain COLORS lookup when a caller hasn't wired useColorPreference in.
   colorFor?: (item: string) => string | undefined;
 }) {
+  const { locale } = useLocale();
   const resolveColor = itemColorResolver(colorFor);
   const items = BARTER_ITEMS as readonly string[];
   const [offerItem, setOfferItem] = useState<string>("Hemp");
@@ -92,24 +96,32 @@ export function BarterPhase({
     <div className="max-w-3xl mx-auto">
       <h2 className="text-lg font-semibold mb-1 flex items-center gap-2">
         <Handshake className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-        <Term term="Barter">Captain&apos;s Exchange</Term>
+        <Term term="Barter">{uiString("captains_exchange", locale)}</Term>
       </h2>
       <p className="text-sm text-muted-foreground mb-4">
-        Short on one good and sitting on too much of another? Post a swap for
-        the rest of the harbor to see, or take someone else&apos;s.
+        {locale === "zh" ? (
+          "某种货物短缺，另一种积压？发布互换报价让港内其他船长看到，或接受别人的。"
+        ) : (
+          <>
+            Short on one good and sitting on too much of another? Post a swap
+            for the rest of the harbor to see, or take someone else&apos;s.
+          </>
+        )}
       </p>
 
       <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
         <h3 className="text-center font-semibold mb-3 text-sm">
-          📤 Post an Offer
+          📤 {uiString("post_offer", locale)}
         </h3>
         <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-          <span className="text-muted-foreground">I&apos;ll give</span>
+          <span className="text-muted-foreground">
+            {uiString("offer", locale)}
+          </span>
           <QuantityInput
             value={offerAmount}
             onCommit={setOfferAmount}
             min={1}
-            aria-label="Amount to offer"
+            aria-label={locale === "zh" ? "提供的数量" : "Amount to offer"}
             className="w-16 h-9"
           />
           <select
@@ -119,16 +131,18 @@ export function BarterPhase({
           >
             {items.map((it) => (
               <option key={it} value={it}>
-                {ICONS[it]} {it}
+                {ICONS[it]} {localeName(it, ITEM_NAMES_ZH, locale)}
               </option>
             ))}
           </select>
-          <span className="text-muted-foreground">for</span>
+          <span className="text-muted-foreground">
+            {uiString("request", locale)}
+          </span>
           <QuantityInput
             value={requestAmount}
             onCommit={setRequestAmount}
             min={1}
-            aria-label="Amount to request"
+            aria-label={locale === "zh" ? "请求的数量" : "Amount to request"}
             className="w-16 h-9"
           />
           <select
@@ -138,7 +152,7 @@ export function BarterPhase({
           >
             {items.map((it) => (
               <option key={it} value={it}>
-                {ICONS[it]} {it}
+                {ICONS[it]} {localeName(it, ITEM_NAMES_ZH, locale)}
               </option>
             ))}
           </select>
@@ -151,46 +165,68 @@ export function BarterPhase({
             disabled={!canPost}
             onClick={submitOffer}
           >
-            🤝 Post Offer
+            🤝 {uiString("post_offer", locale)}
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 text-sm mt-2">
-          <span className="text-muted-foreground">With</span>
+          <span className="text-muted-foreground">
+            {locale === "zh" ? "对象" : "With"}
+          </span>
           <select
             value={targetUserId}
             onChange={(e) => setTargetUserId(e.target.value)}
             className={selectClass}
-            aria-label="Direct this offer to a specific captain"
+            aria-label={
+              locale === "zh"
+                ? "指定一位船长接收此报价"
+                : "Direct this offer to a specific captain"
+            }
           >
-            <option value="">🌊 Anyone in the harbor</option>
+            <option value="">
+              {locale === "zh" ? "🌊 港内所有人" : "🌊 Anyone in the harbor"}
+            </option>
             {otherMembers.map((m) => (
               <option key={m.id} value={m.id}>
-                🔒 {m.displayName} only
+                {locale === "zh"
+                  ? `🔒 仅 ${m.displayName} 可见`
+                  : `🔒 ${m.displayName} only`}
               </option>
             ))}
           </select>
         </div>
         {targetUserId && (
           <p className="text-center text-[11px] text-muted-foreground mt-1.5">
-            Only {otherMembers.find((m) => m.id === targetUserId)?.displayName}{" "}
-            will see this offer. A safeguard so nobody else can take it first.
+            {locale === "zh" ? (
+              `仅 ${otherMembers.find((m) => m.id === targetUserId)?.displayName} 可见此报价。`
+            ) : (
+              <>
+                Only{" "}
+                {otherMembers.find((m) => m.id === targetUserId)?.displayName}{" "}
+                will see this offer. A safeguard so nobody else can take it
+                first.
+              </>
+            )}
           </p>
         )}
         {sameItem && (
           <p className="text-center text-[11px] text-rose-600 dark:text-rose-400 mt-2">
-            Pick two different items to barter.
+            {locale === "zh"
+              ? "请选择两种不同的货物。"
+              : "Pick two different items to barter."}
           </p>
         )}
         {!sameItem && offerAmount > owned && (
           <p className="text-center text-[11px] text-rose-600 dark:text-rose-400 mt-2">
-            You only have {owned} {offerItem}.
+            {locale === "zh"
+              ? `你只有 ${owned} 件${localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
+              : `You only have ${owned} ${offerItem}.`}
           </p>
         )}
       </div>
 
       {barter.error && (
         <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 px-3.5 py-2 mb-4 text-xs text-rose-600 dark:text-rose-300 flex items-center justify-between">
-          <span>⚠️ {barter.error}</span>
+          <span>⚠️ {localizeServerText(barter.error, locale)}</span>
           <button onClick={barter.clearError}>
             <X className="h-3.5 w-3.5" />
           </button>
@@ -199,11 +235,13 @@ export function BarterPhase({
 
       <div className="rounded-xl border border-black/10 dark:border-white/10 bg-background/50 p-4 mb-4">
         <h3 className="text-center font-semibold mb-3 text-sm">
-          📋 Open Offers
+          {locale === "zh" ? "📋 当前报价" : "📋 Open Offers"}
         </h3>
         {barter.offers.length === 0 ? (
           <p className="text-center text-xs text-muted-foreground py-4">
-            No offers on the board yet. Be the first.
+            {locale === "zh"
+              ? "暂无报价。做第一个吧。"
+              : "No offers on the board yet. Be the first."}
           </p>
         ) : (
           <div className="space-y-1.5">
@@ -226,21 +264,32 @@ export function BarterPhase({
                 >
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-medium">
-                      {mine ? "You" : o.fromName}
+                      {mine ? uiString("you", locale) : o.fromName}
                     </span>
-                    <span className="text-muted-foreground">offer</span>
+                    <span className="text-muted-foreground">
+                      {uiString("offer", locale)}
+                    </span>
                     <span style={{ color: resolveColor(o.offerItem) }}>
                       <ItemIcon item={o.offerItem} className="h-3.5 w-3.5" />{" "}
-                      {o.offerAmount} {o.offerItem}
+                      {o.offerAmount}{" "}
+                      {localeName(o.offerItem, ITEM_NAMES_ZH, locale)}
                     </span>
-                    <span className="text-muted-foreground">for</span>
+                    <span className="text-muted-foreground">
+                      {uiString("request", locale)}
+                    </span>
                     <span style={{ color: resolveColor(o.requestItem) }}>
                       <ItemIcon item={o.requestItem} className="h-3.5 w-3.5" />{" "}
-                      {o.requestAmount} {o.requestItem}
+                      {o.requestAmount}{" "}
+                      {localeName(o.requestItem, ITEM_NAMES_ZH, locale)}
                     </span>
                     {isDirect && (
                       <span className="rounded-full bg-teal-500/15 px-1.5 py-0.5 text-[9px] font-medium text-teal-700 dark:text-teal-300">
-                        🔒 {mine ? `Just for ${o.targetName}` : "Just for you"}
+                        🔒{" "}
+                        {mine
+                          ? locale === "zh"
+                            ? `仅 ${o.targetName} 可见`
+                            : `Just for ${o.targetName}`
+                          : uiString("just_for_you", locale)}
                       </span>
                     )}
                   </div>
@@ -251,7 +300,7 @@ export function BarterPhase({
                       className="h-7 px-2.5 text-[10px] rounded shrink-0"
                       onClick={() => cancelOffer(o)}
                     >
-                      Cancel
+                      {uiString("cancel", locale)}
                     </Button>
                   ) : (
                     <Button
@@ -264,7 +313,7 @@ export function BarterPhase({
                       disabled={!canAfford}
                       onClick={() => barter.accept(o.id)}
                     >
-                      🤝 Trade
+                      🤝 {locale === "zh" ? "成交" : "Trade"}
                     </Button>
                   )}
                 </div>
@@ -277,7 +326,9 @@ export function BarterPhase({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel="✅ Done Bartering, Continue"
+        idleLabel={
+          locale === "zh" ? "✅ 易物结束，继续" : "✅ Done Bartering, Continue"
+        }
         onConfirm={() =>
           phaseSync.markReady((g, l) =>
             completeBarterPhase(g, barter.takeMyOpenRefunds(), l),

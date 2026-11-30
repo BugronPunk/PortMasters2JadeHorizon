@@ -14,6 +14,7 @@ import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import { discoveriesFromGameState } from "@/lib/game/almanac";
 import {
   APP_NAME,
+  APP_NAME_ZH,
   BROKERS_FAVOR_UNLOCK_LEVEL,
   guideText,
   tipsText,
@@ -78,6 +79,9 @@ import {
 } from "lucide-react";
 import { cn, normalizeRoomName } from "@/lib/utils";
 import { useColorPreference } from "@/lib/useColorPreference";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
+import { LocaleToggle } from "./LocaleToggle";
 import {
   acceptBarterOffer,
   applyTidewatchSurge,
@@ -110,6 +114,8 @@ export function GameRoom({
   room: RoomDetail;
   onLeave: () => void;
 }) {
+  const { locale } = useLocale();
+  const t = (k: string) => uiString(k, locale);
   const { socket, connected, authed, onlineUsers } = useRealtime(me);
   const { state, act, ctx, flush, startingGoldBonus } = useGameSession(
     room.id,
@@ -342,20 +348,40 @@ export function GameRoom({
       if (!mine) return;
       act((g, l) => receiveVentureSettlement(g, mine.amount, l, outcome));
       if (outcome === "filled") {
-        toast.success("⚓ Convoy Venture filled!", {
-          description: `Your share: +${mine.amount} Gold.`,
-        });
+        toast.success(
+          locale === "zh" ? "⚓ 同舟投资已筹足！" : "⚓ Convoy Venture filled!",
+          {
+            description:
+              locale === "zh"
+                ? `你的份额：+${mine.amount} 金币。`
+                : `Your share: +${mine.amount} Gold.`,
+          },
+        );
       } else if (outcome === "failed") {
-        toast("⚓ Convoy Venture missed its deadline", {
-          description: `Partial refund: +${mine.amount} Gold.`,
-        });
+        toast(
+          locale === "zh"
+            ? "⚓ 同舟投资未能在期限内筹足"
+            : "⚓ Convoy Venture missed its deadline",
+          {
+            description:
+              locale === "zh"
+                ? `部分本金退回：+${mine.amount} 金币。`
+                : `Partial refund: +${mine.amount} Gold.`,
+          },
+        );
       } else {
-        toast("⚓ Convoy Venture cancelled", {
-          description: `Another venture in the harbor already claimed this voyage's one chance. Full refund: +${mine.amount} Gold.`,
-        });
+        toast(
+          locale === "zh" ? "⚓ 同舟投资已取消" : "⚓ Convoy Venture cancelled",
+          {
+            description:
+              locale === "zh"
+                ? `本港另一项同舟投资已经占用了这段航程的唯一机会。本金全部退回：+${mine.amount} 金币。`
+                : `Another venture in the harbor already claimed this voyage's one chance. Full refund: +${mine.amount} Gold.`,
+          },
+        );
       }
     },
-    [act, me.id],
+    [act, me.id, locale],
   );
   const convoy = useConvoy(
     socket,
@@ -448,22 +474,41 @@ export function GameRoom({
         .catch(() => {});
       const mine = data.standings.find((s) => s.userId === me.id);
       if (mine?.crowned) {
-        toast.success("Crowned Sea Master!", {
-          description: `Highest Reputation in the harbor this voyage: ${mine.reputation}.`,
-        });
+        toast.success(
+          locale === "zh" ? "获封海上霸主！" : "Crowned Sea Master!",
+          {
+            description:
+              locale === "zh"
+                ? `本港航程中声望最高：${mine.reputation}。`
+                : `Highest Reputation in the harbor this voyage: ${mine.reputation}.`,
+          },
+        );
       }
       if (mine?.brokersFavorUnlocked) {
-        toast.success("🤝 Broker's Favor unlocked!", {
-          description: `Renown Level ${BROKERS_FAVOR_UNLOCK_LEVEL} reached. The Broker owes you one, starting next voyage.`,
-        });
+        toast.success(
+          locale === "zh"
+            ? "🤝 牙行恩惠已解锁！"
+            : "🤝 Broker's Favor unlocked!",
+          {
+            description:
+              locale === "zh"
+                ? `名望已达到 ${BROKERS_FAVOR_UNLOCK_LEVEL} 级。从下一段航程起，牙行欠你一个人情。`
+                : `Renown Level ${BROKERS_FAVOR_UNLOCK_LEVEL} reached. The Broker owes you one, starting next voyage.`,
+          },
+        );
       }
       for (const meritId of mine?.newMerits ?? []) {
         const merit = meritById(meritId);
         if (!merit) continue;
-        toast.success(`Captain's Merit earned: ${merit.name}`, {
-          description: merit.desc,
-          icon: <MeritIcon id={merit.id} className="h-4 w-4" />,
-        });
+        toast.success(
+          locale === "zh"
+            ? `获得船长功绩：${tn(merit, "name", locale)}`
+            : `Captain's Merit earned: ${merit.name}`,
+          {
+            description: tn(merit, "desc", locale),
+            icon: <MeritIcon id={merit.id} className="h-4 w-4" />,
+          },
+        );
       }
     };
     const onRestarted = (data: { roomId: string }) => {
@@ -476,7 +521,7 @@ export function GameRoom({
       socket.off("room:voyage_complete", onVoyageComplete);
       socket.off("room:restarted", onRestarted);
     };
-  }, [socket, room.id, me.id]);
+  }, [socket, room.id, me.id, locale]);
 
   // settleOutstandingDebts (engine.ts) runs deep inside the endRound
   // mutation, with no way to call socket.emit itself, so it leaves the
@@ -521,12 +566,21 @@ export function GameRoom({
       if (data.roomId !== room.id) return;
       if (data.winnerId === me.id) {
         act((g, l) => claimWordOnTheDocksReward(g, l));
-        toast.success("📣 Word on the Docks!", {
-          description: `First to complete ${WORD_ON_THE_DOCKS_THRESHOLD} trade orders this voyage. +${data.reward} Gold.`,
-        });
+        toast.success(
+          locale === "zh" ? "📣 码头传闻！" : "📣 Word on the Docks!",
+          {
+            description:
+              locale === "zh"
+                ? `本段航程抢先完成 ${WORD_ON_THE_DOCKS_THRESHOLD} 笔交易订单。+${data.reward} 金币。`
+                : `First to complete ${WORD_ON_THE_DOCKS_THRESHOLD} trade orders this voyage. +${data.reward} Gold.`,
+          },
+        );
       } else {
-        toast("📣 Word on the Docks", {
-          description: `${data.winnerName} was first to complete ${WORD_ON_THE_DOCKS_THRESHOLD} trade orders this voyage.`,
+        toast(locale === "zh" ? "📣 码头传闻" : "📣 Word on the Docks", {
+          description:
+            locale === "zh"
+              ? `${data.winnerName} 本段航程抢先完成 ${WORD_ON_THE_DOCKS_THRESHOLD} 笔交易订单。`
+              : `${data.winnerName} was first to complete ${WORD_ON_THE_DOCKS_THRESHOLD} trade orders this voyage.`,
         });
       }
     };
@@ -534,7 +588,7 @@ export function GameRoom({
     return () => {
       socket.off("docks:won", onDocksWon);
     };
-  }, [socket, room.id, me.id, act]);
+  }, [socket, room.id, me.id, act, locale]);
 
   // [MANIFEST 03: Tidewatch Alerts] The server has decided the room's
   // combined Reputation cleared the threshold (see the game:status handler
@@ -547,16 +601,18 @@ export function GameRoom({
     const onSurge = (data: { roomId: string }) => {
       if (data.roomId !== room.id) return;
       act((g, l) => applyTidewatchSurge(g, l));
-      toast("🌊 Tidewatch Alert", {
+      toast(locale === "zh" ? "🌊 潮讯" : "🌊 Tidewatch Alert", {
         description:
-          "The harbor takes notice of a bustling crew. One more cargo lot joins the Port Purchase board for the rest of this voyage.",
+          locale === "zh"
+            ? "港口注意到来往繁忙的船队。本段航程余下的日子里，港口采买板会多出一批货物。"
+            : "The harbor takes notice of a bustling crew. One more cargo lot joins the Port Purchase board for the rest of this voyage.",
       });
     };
     socket.on("tidewatch:surge", onSurge);
     return () => {
       socket.off("tidewatch:surge", onSurge);
     };
-  }, [socket, room.id, act]);
+  }, [socket, room.id, act, locale]);
 
   const handleRepayLoan = useCallback(
     (debtId: string) => {
@@ -697,6 +753,7 @@ export function GameRoom({
       icon: "📜",
       title: "Captain's Ledger",
       lines,
+      kind: "ledger",
     });
   }, [state.newLines, state.loaded, notifications.push]);
 
@@ -711,6 +768,7 @@ export function GameRoom({
         icon: "⚓",
         title: `${data.message.sender.displayName} · Harbor`,
         lines: [data.message.content],
+        kind: "chat",
         onActivate: () => setChatTab("room"),
       });
     };
@@ -720,6 +778,7 @@ export function GameRoom({
         icon: "✉️",
         title: `${message.sender.displayName} · Direct`,
         lines: [message.content],
+        kind: "chat",
         onActivate: () => {
           setChatTab("dm");
           openDm(message.sender);
@@ -774,15 +833,21 @@ export function GameRoom({
   const handleSave = useCallback(async () => {
     try {
       await api.saveGameState(room.id, state.game);
-      toast.success("Progress saved", {
-        description: "Your voyage is recorded on the server.",
+      toast.success(locale === "zh" ? "进度已保存" : "Progress saved", {
+        description:
+          locale === "zh"
+            ? "你的航程已记录在服务器上。"
+            : "Your voyage is recorded on the server.",
       });
     } catch {
-      toast.error("Save failed", {
-        description: "Could not reach the harbor master.",
+      toast.error(locale === "zh" ? "保存失败" : "Save failed", {
+        description:
+          locale === "zh"
+            ? "无法联络港务官。"
+            : "Could not reach the harbor master.",
       });
     }
-  }, [room.id, state.game]);
+  }, [room.id, state.game, locale]);
 
   const handleNext = useCallback(() => {
     phaseSync.markReady((g, l) => nextPhase(g, ctx, l));
@@ -794,21 +859,32 @@ export function GameRoom({
 
   const handleRestart = useCallback(() => {
     if (!isHost) {
-      toast.error("Only the host can restart the voyage");
+      toast.error(
+        locale === "zh"
+          ? "只有港主可以重启航程"
+          : "Only the host can restart the voyage",
+      );
       return;
     }
     // [HORIZON 10] The server refuses to restart a Daily Voyage. Catch it here
     // too, so the shortcut and every restart entry point answer immediately
     // instead of opening a confirm that can only fail.
     if (room.dailyKey) {
-      toast("A Daily Voyage is one attempt", {
-        description:
-          "It can be resumed from the Lobby, but not restarted. A new voyage comes at the next UTC day.",
-      });
+      toast(
+        locale === "zh"
+          ? "每日航程仅有一次机会"
+          : "A Daily Voyage is one attempt",
+        {
+          description:
+            locale === "zh"
+              ? "可从港口大厅继续，但无法重启。新的航程会在下一个 UTC 零时到来。"
+              : "It can be resumed from the Lobby, but not restarted. A new voyage comes at the next UTC day.",
+        },
+      );
       return;
     }
     setRestartConfirmOpen(true);
-  }, [isHost, room.dailyKey]);
+  }, [isHost, room.dailyKey, locale]);
 
   const confirmRestart = useCallback(() => {
     phaseSync.restartVoyage();
@@ -902,7 +978,11 @@ export function GameRoom({
 
   function copyCode() {
     navigator.clipboard?.writeText(room.code).then(
-      () => toast.success("Harbor code copied", { description: room.code }),
+      () =>
+        toast.success(
+          locale === "zh" ? "港口代码已复制" : "Harbor code copied",
+          { description: room.code },
+        ),
       () => {},
     );
   }
@@ -913,8 +993,8 @@ export function GameRoom({
     return (
       <div className="pm-canvas flex min-h-[100dvh] items-center justify-center">
         <div className="flex items-center gap-2 text-muted-foreground">
-          <Ship className="h-5 w-5 animate-pulse text-teal-500" /> Weighing
-          anchor…
+          <Ship className="h-5 w-5 animate-pulse text-teal-500" />{" "}
+          {locale === "zh" ? "正在起锚…" : "Weighing anchor…"}
         </div>
       </div>
     );
@@ -940,13 +1020,13 @@ export function GameRoom({
                 {room.mode === "horizon" && (
                   <Pill tone="amber" className="shrink-0">
                     <Compass className="h-3 w-3" />{" "}
-                    {room.solo ? "Solo Horizon" : "Horizon Voyage"}
+                    {room.solo ? t("solo_horizon") : t("horizon_voyage")}
                   </Pill>
                 )}
               </div>
               <button
                 onClick={copyCode}
-                title="Copy harbor code"
+                title={t("copy_harbor_code")}
                 className="pm-pressable flex items-center gap-1 text-[10.5px] text-muted-foreground hover:text-foreground"
               >
                 <span className="font-mono tracking-widest">{room.code}</span>
@@ -957,7 +1037,7 @@ export function GameRoom({
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
             <Pill tone="emerald" className="hidden sm:inline-flex">
               <OnlineDot online={connected && authed} size={8} />{" "}
-              {connected && authed ? "Live" : "Linking…"}
+              {connected && authed ? t("live") : t("linking")}
             </Pill>
             <Button
               variant="ghost"
@@ -967,12 +1047,10 @@ export function GameRoom({
                 colorblindSafe && "text-primary",
               )}
               onClick={() => setColorblindSafe(!colorblindSafe)}
-              title={
-                colorblindSafe
-                  ? "Colorblind safe palette on, click to use the default colors"
-                  : "Use a colorblind safe palette for goods"
+              title={colorblindSafe ? t("colorblind_on") : t("colorblind_off")}
+              aria-label={
+                colorblindSafe ? t("colorblind_on") : t("colorblind_off")
               }
-              aria-label="Toggle colorblind safe palette"
             >
               <Palette className="h-4 w-4" />
             </Button>
@@ -984,8 +1062,8 @@ export function GameRoom({
                 setNotificationsOpen((v) => !v);
                 notifications.markAllRead();
               }}
-              title="Notifications"
-              aria-label="Notifications"
+              title={locale === "zh" ? "通知" : "Notifications"}
+              aria-label={locale === "zh" ? "通知" : "Notifications"}
             >
               <Bell className="h-4 w-4" />
               {notifications.unreadCount > 0 && (
@@ -1000,16 +1078,17 @@ export function GameRoom({
               )}
             </Button>
             <div className="flex min-w-0 items-center gap-1.5 border-l border-foreground/10 pl-1.5">
+              <LocaleToggle />
               <Avatar hue={me.avatarHue} name={me.displayName} size={28} ring />
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-8 rounded-lg px-2"
                 onClick={handleLeave}
-                aria-label="Leave the harbor"
+                aria-label={t("leave")}
               >
                 <DoorOpen className="h-4 w-4" />
-                <span className="hidden sm:inline">Leave</span>
+                <span className="hidden sm:inline">{t("leave")}</span>
               </Button>
             </div>
           </div>
@@ -1044,16 +1123,20 @@ export function GameRoom({
         >
           <TabsList className="grid h-10 w-full shrink-0 grid-cols-4 lg:hidden [@media(max-height:520px)]:h-8">
             <TabsTrigger value="voyage" className="px-1 text-[11px]">
-              <Compass className="h-3.5 w-3.5" /> Voyage
+              <Compass className="h-3.5 w-3.5" />{" "}
+              {locale === "zh" ? "航程" : "Voyage"}
             </TabsTrigger>
             <TabsTrigger value="ship" className="px-1 text-[11px]">
-              <Ship className="h-3.5 w-3.5" /> Ship
+              <Ship className="h-3.5 w-3.5" />{" "}
+              {locale === "zh" ? "船只" : "Ship"}
             </TabsTrigger>
             <TabsTrigger value="crew" className="px-1 text-[11px]">
-              <Users className="h-3.5 w-3.5" /> Crew
+              <Users className="h-3.5 w-3.5" />{" "}
+              {locale === "zh" ? "船员" : "Crew"}
             </TabsTrigger>
             <TabsTrigger value="chat" className="px-1 text-[11px]">
-              <MessageCircle className="h-3.5 w-3.5" /> Chat
+              <MessageCircle className="h-3.5 w-3.5" />{" "}
+              {locale === "zh" ? "聊天" : "Chat"}
             </TabsTrigger>
           </TabsList>
 
@@ -1109,25 +1192,25 @@ export function GameRoom({
                     <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                       Ctrl+S
                     </kbd>{" "}
-                    Save
+                    {locale === "zh" ? "保存" : "Save"}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                       Ctrl+N
                     </kbd>{" "}
-                    Next Phase
+                    {locale === "zh" ? "下一阶段" : "Next Phase"}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                       Ctrl+R
                     </kbd>{" "}
-                    Restart
+                    {locale === "zh" ? "重启" : "Restart"}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                       F1
                     </kbd>{" "}
-                    Guide
+                    {locale === "zh" ? "指南" : "Guide"}
                   </span>
                 </div>
               </div>
@@ -1189,10 +1272,12 @@ export function GameRoom({
               >
                 <TabsList className="m-2 mb-0 grid grid-cols-2">
                   <TabsTrigger value="room">
-                    <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Harbor
+                    <MessageCircle className="mr-1.5 h-3.5 w-3.5" />{" "}
+                    {locale === "zh" ? "港口" : "Harbor"}
                   </TabsTrigger>
                   <TabsTrigger value="dm">
-                    <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Direct
+                    <MessageCircle className="mr-1.5 h-3.5 w-3.5" />{" "}
+                    {locale === "zh" ? "私信" : "Direct"}
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent
@@ -1235,24 +1320,36 @@ export function GameRoom({
       <TextModal
         open={guideOpen}
         onOpenChange={setGuideOpen}
-        title="Navigation Guide"
-        description={`${APP_NAME} rules and shortcuts`}
+        title={locale === "zh" ? "航海指南" : "Navigation Guide"}
+        description={
+          locale === "zh"
+            ? `${APP_NAME_ZH} 的规则与快捷键`
+            : `${APP_NAME} rules and shortcuts`
+        }
         icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}
         text={guideText(
           state.game.difficulty,
           state.game.mode,
           state.game.solo,
+          locale,
         )}
       />
       <TextModal
         open={tipsOpen}
         onOpenChange={setTipsOpen}
-        title="Trade Strategy Advice"
-        description="Bankruptcy avoidance strategies"
+        title={locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
+        description={
+          locale === "zh" ? "免于破产的要诀" : "Bankruptcy avoidance strategies"
+        }
         icon={
           <Lightbulb className="h-5 w-5 text-amber-600 dark:text-amber-400" />
         }
-        text={tipsText(state.game.difficulty, state.game.mode, state.game.solo)}
+        text={tipsText(
+          state.game.difficulty,
+          state.game.mode,
+          state.game.solo,
+          locale,
+        )}
       />
       <RumorBoardModal
         open={rumorOpen}
@@ -1314,7 +1411,7 @@ export function GameRoom({
           animate={{ opacity: 1, scale: 1 }}
           onClick={() => setTipsOpen(true)}
           className="fixed bottom-5 right-5 pm-grad-amber text-white rounded-full h-12 w-12 flex items-center justify-center shadow-lg z-40"
-          title="Strategy tips"
+          title={locale === "zh" ? "策略提示" : "Strategy tips"}
         >
           <LifeBuoy className="h-5 w-5" />
         </motion.button>
@@ -1341,6 +1438,7 @@ function DmTab({
   onClear: () => void;
 }) {
   // Deduplicate candidates by id, exclude self.
+  const { locale } = useLocale();
   const seen = new Map<string, PublicUser & { roomId?: string | null }>();
   for (const c of candidates)
     if (c.id !== me.id && !seen.has(c.id)) seen.set(c.id, c);
@@ -1360,7 +1458,7 @@ function DmTab({
             className="ml-auto h-7 px-2 text-[11px]"
             onClick={onClear}
           >
-            Switch
+            {locale === "zh" ? "更换" : "Switch"}
           </Button>
         </div>
         <div className="min-h-0 flex-1">
@@ -1380,14 +1478,17 @@ function DmTab({
   return (
     <div className="flex h-full flex-col">
       <div className="shrink-0 border-b border-black/5 px-3 py-2 text-[11px] text-muted-foreground dark:border-white/10">
-        Pick a captain to message privately
+        {locale === "zh"
+          ? "选择一位船长私下交谈"
+          : "Pick a captain to message privately"}
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-1 p-2">
           {list.length === 0 ? (
             <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-              No other captains available right now. They&apos;ll appear here
-              once they&apos;re online.
+              {locale === "zh"
+                ? "此刻没有其他船长可选。他们上线后会出现在这里。"
+                : "No other captains available right now. They'll appear here once they're online."}
             </p>
           ) : (
             list.map((u) => (

@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/lib/apiAuth";
 import {
   ALMANAC_ENTRIES,
   ALMANAC_UNLOCK_SCHEDULE,
+  ALMANAC_UNLOCK_SCHEDULE_ZH,
   almanacProgress,
   mergeAlmanac,
 } from "@/lib/game/almanac";
@@ -76,6 +77,7 @@ export async function GET() {
       total: entries.length,
     },
     schedule: ALMANAC_UNLOCK_SCHEDULE,
+    scheduleZh: ALMANAC_UNLOCK_SCHEDULE_ZH,
     voyages: voyages.map((v) => ({
       id: v.id,
       mode: v.mode,

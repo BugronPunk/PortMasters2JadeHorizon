@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/lib/i18n";
 
 function Dialog({
   ...props
@@ -54,6 +55,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const { locale } = useLocale();
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -78,7 +80,9 @@ function DialogContent({
             className="absolute top-4 right-4 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-foreground/12 bg-card/85 text-muted-foreground shadow-[0_1px_3px_oklch(0.3_0.04_80/0.08)] backdrop-blur transition-colors hover:bg-card hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">
+              {locale === "zh" ? "关闭" : "Close"}
+            </span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

@@ -67,7 +67,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, normalizeRoomName } from "@/lib/utils";
-import { APP_EDITION, APP_NAME, type OriginId } from "@/lib/game/constants";
+import { type OriginId } from "@/lib/game/constants";
 import {
   DEFAULT_LEGACY_SUMMARY,
   renownProgress,
@@ -78,6 +78,11 @@ import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
 import { OriginPicker } from "./OriginPicker";
 import { SealPicker } from "./SealPicker";
 import { sealRoman, sealStartingGoldPenalty } from "@/lib/game/seals";
+import { useLocale, tn } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
+import { dailyDateLabel } from "@/lib/game/daily";
+import { uiString } from "@/lib/i18n/strings";
+import { LocaleToggle } from "./LocaleToggle";
 import { DailyBoard } from "./DailyBoard";
 
 export function Lobby({
@@ -89,6 +94,8 @@ export function Lobby({
   onEnterRoom: (room: RoomSummary) => void;
   onLogout: () => void;
 }) {
+  const { locale } = useLocale();
+  const t = (k: string) => uiString(k, locale);
   const { socket, connected, authed, onlineUsers } = useRealtime(me);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [legacy, setLegacy] = useState(DEFAULT_LEGACY_SUMMARY);
@@ -242,24 +249,29 @@ export function Lobby({
       setLegacy(res.legacy);
       setCheckIn(res.checkIn);
       if (res.claimed) {
-        toast.success(`Day ${res.day} claimed: +${res.xpGained} Renown XP`, {
-          description: res.leveledUp
-            ? "Renown level up! A bigger starting purse in classic voyages, and new Almanac pages and origins in Horizon Voyages."
-            : "Fair winds. Come back tomorrow for the next reward.",
-        });
+        toast.success(
+          locale === "zh"
+            ? `第 ${res.day} 天已领取：名望经验 +${res.xpGained}`
+            : `Day ${res.day} claimed: +${res.xpGained} Renown XP`,
+          {
+            description: res.leveledUp
+              ? t("level_up")
+              : t("fair_winds_greeting"),
+          },
+        );
       } else {
-        toast("Already checked in today", {
-          description: "Come back tomorrow for the next reward.",
+        toast(t("already_checked_in"), {
+          description: t("come_back_tomorrow"),
         });
       }
     } catch {
-      toast.error("Check in failed", {
-        description: "Could not reach the harbor master. Try again.",
+      toast.error(t("check_in_failed"), {
+        description: t("check_in_failed_desc"),
       });
     } finally {
       setClaiming(false);
     }
-  }, []);
+  }, [locale, t]);
 
   // Renown for every other captain currently shown in "Captains Online"
   // below, fetched as one batch rather than one request per captain (see
@@ -313,9 +325,7 @@ export function Lobby({
       setCreateOpen(false);
       onEnterRoom(room);
     } catch (e) {
-      setCreateError(
-        e instanceof Error ? e.message : "Failed to chart a harbor",
-      );
+      setCreateError(e instanceof Error ? e.message : t("failed_chart"));
     } finally {
       setBusy(false);
     }
@@ -341,9 +351,7 @@ export function Lobby({
       setSoloOpen(false);
       onEnterRoom(room);
     } catch (e) {
-      setSoloError(
-        e instanceof Error ? e.message : "Failed to begin a solo voyage",
-      );
+      setSoloError(e instanceof Error ? e.message : t("failed_solo"));
     } finally {
       setBusy(false);
     }
@@ -359,9 +367,11 @@ export function Lobby({
       const { room } = await api.startDaily();
       onEnterRoom(room);
     } catch (e) {
-      toast.error("Today's voyage could not set sail", {
+      toast.error(t("today_failed"), {
         description:
-          e instanceof Error ? e.message : "The harbor master did not answer.",
+          e instanceof Error
+            ? localizeServerText(e.message, locale)
+            : t("harbor_master_silent"),
       });
       const fresh = await api.getDaily().catch(() => null);
       if (fresh) setDaily(fresh);
@@ -377,9 +387,11 @@ export function Lobby({
       const { room } = await api.getRoom(daily.roomId);
       onEnterRoom(room);
     } catch (e) {
-      toast.error("Could not resume today's voyage", {
+      toast.error(t("resume_failed"), {
         description:
-          e instanceof Error ? e.message : "The harbor master did not answer.",
+          e instanceof Error
+            ? localizeServerText(e.message, locale)
+            : t("harbor_master_silent"),
       });
     } finally {
       setDailyBusy(false);
@@ -388,7 +400,7 @@ export function Lobby({
 
   async function joinByCode() {
     if (joinCode.trim().length !== 6) {
-      setJoinError("Harbor codes are 6 characters.");
+      setJoinError(t("harbor_code_hint"));
       return;
     }
     setBusy(true);
@@ -399,9 +411,7 @@ export function Lobby({
       setJoinOpen(false);
       onEnterRoom(room);
     } catch (e) {
-      setJoinError(
-        e instanceof Error ? e.message : "Failed to join the harbor",
-      );
+      setJoinError(e instanceof Error ? e.message : t("failed_join"));
     } finally {
       setBusy(false);
     }
@@ -414,10 +424,17 @@ export function Lobby({
       const { room: joined } = await api.joinRoomById(room.id);
       onEnterRoom(joined);
     } catch (e) {
-      toast.error("Could not enter that harbor", {
-        description:
-          e instanceof Error ? e.message : "The harbor master did not answer.",
-      });
+      toast.error(
+        locale === "zh" ? "无法进入那座港口" : "Could not enter that harbor",
+        {
+          description:
+            e instanceof Error
+              ? e.message
+              : locale === "zh"
+                ? "港主没有回应。"
+                : "The harbor master did not answer.",
+        },
+      );
     } finally {
       setJoining(null);
     }
@@ -484,14 +501,14 @@ export function Lobby({
             <div className="min-w-0">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <h1 className="pm-serif min-w-0 text-[15px] leading-tight font-semibold tracking-tight">
-                  <span className="pm-text-sea">{APP_NAME}</span>
+                  <span className="pm-text-sea">{t("app_name")}</span>
                 </h1>
                 <span className="pm-seal hidden rounded px-1.5 py-0.5 text-[9px] sm:inline-flex">
-                  {APP_EDITION}
+                  {t("app_edition")}
                 </span>
               </div>
               <p className="text-[11px] leading-tight text-muted-foreground">
-                The harbor hall
+                {t("lobby_title")}
               </p>
             </div>
           </div>
@@ -499,18 +516,18 @@ export function Lobby({
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             <Pill tone="emerald" className="hidden md:inline-flex">
               <OnlineDot online={connected && authed} size={8} />
-              {connected && authed ? "Online" : "Connecting"}
+              {connected && authed ? t("online") : t("connecting")}
             </Pill>
 
             <button
               onClick={() => setCheckInOpen(true)}
               className="pm-pressable relative rounded-full"
-              title="Daily Check In"
-              aria-label="Daily Check In"
+              title={t("daily_check_in")}
+              aria-label={t("daily_check_in")}
             >
               <Pill tone="amber">
                 <Gift className="h-3 w-3" />
-                <span className="hidden sm:inline">Check In</span>
+                <span className="hidden sm:inline">{t("daily_check_in")}</span>
               </Pill>
               {checkIn.canClaimToday && (
                 <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card" />
@@ -520,11 +537,12 @@ export function Lobby({
             <button
               onClick={() => setLegacyOpen(true)}
               className="pm-pressable rounded-full"
-              title="Captain's Legacy"
-              aria-label="Captain's Legacy"
+              title={t("captains_legacy")}
+              aria-label={t("captains_legacy")}
             >
               <Pill tone="gold">
-                <Star className="h-3 w-3" /> Renown{" "}
+                <Star className="h-3 w-3" />{" "}
+                {locale === "zh" ? "名望" : "Renown"}{" "}
                 {renownProgress(legacy.renownXP).level}
               </Pill>
             </button>
@@ -533,17 +551,21 @@ export function Lobby({
               <Link
                 href="/admin"
                 className="pm-pressable rounded-full"
-                title="Harbor Office"
-                aria-label="Harbor Office"
+                title={t("harbor_office")}
+                aria-label={t("harbor_office")}
               >
                 <Pill tone="rose">
                   <ShieldCheck className="h-3 w-3" />
-                  <span className="hidden md:inline">Harbor Office</span>
+                  <span className="hidden md:inline">{t("harbor_office")}</span>
                 </Pill>
               </Link>
             )}
 
             <div className="flex min-w-0 items-center gap-1.5 border-l border-foreground/10 pl-2">
+              {/* The language lives with the captain's own controls rather
+                  than in the row of harbor actions, where it interrupted
+                  the run of shared pills. */}
+              <LocaleToggle />
               <Avatar hue={me.avatarHue} name={me.displayName} size={30} ring />
               <div className="hidden min-w-0 leading-tight sm:block">
                 <div className="max-w-[9rem] text-[12.5px] font-semibold pm-wrap">
@@ -558,8 +580,8 @@ export function Lobby({
                 size="icon"
                 className="h-8 w-8 rounded-full"
                 onClick={onLogout}
-                title="Sign out"
-                aria-label="Sign out"
+                title={t("sign_out")}
+                aria-label={t("sign_out")}
               >
                 <LogOut className="h-4 w-4" />
               </Button>
@@ -574,12 +596,16 @@ export function Lobby({
             here to do kept together and always visible. */}
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-3 gap-y-2 px-1">
           <div className="min-w-0">
-            <p className="pm-kicker hidden sm:block">Harbor Hall</p>
+            <p className="pm-kicker hidden sm:block">{t("lobby_title")}</p>
             <h2 className="pm-serif mt-0.5 text-[1.25rem] leading-tight font-semibold tracking-tight text-foreground pm-balance sm:text-[1.5rem] lg:text-[1.7rem]">
-              Fair winds, {me.displayName}.
+              {locale === "zh"
+                ? `一帆风顺，${me.displayName}。`
+                : `Fair winds, ${me.displayName}.`}
             </h2>
             <p className="mt-1 hidden max-w-[42rem] text-[13px] leading-relaxed text-muted-foreground lg:block">
-              Pick an open harbor, or chart one of your own and invite the crew.
+              {locale === "zh"
+                ? "选择一个开放的港口，或自己开设一个并邀请船队。"
+                : "Pick an open harbor, or chart one of your own and invite the crew."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -587,13 +613,19 @@ export function Lobby({
               variant="outline"
               onClick={() => {
                 setSoloError(null);
-                setSoloName((n) => n || `${me.displayName}'s Voyage`);
+                setSoloName(
+                  (n) =>
+                    n ||
+                    (locale === "zh"
+                      ? `${me.displayName}的航程`
+                      : `${me.displayName}'s Voyage`),
+                );
                 setSoloOpen(true);
               }}
               className="h-8 rounded-xl border-amber-600/30 px-2.5 text-[12px] text-amber-800 hover:bg-amber-500/[0.08] dark:text-amber-200 sm:h-9 sm:px-3.5 sm:text-sm"
-              title="Sail a private Horizon Voyage alone"
+              title={t("solo_horizon")}
             >
-              <Compass className="size-4" /> Sail Alone
+              <Compass className="size-4" /> {t("sail_alone")}
             </Button>
             <Button
               onClick={() => {
@@ -602,7 +634,7 @@ export function Lobby({
               }}
               className="h-8 rounded-xl px-2.5 text-[12px] sm:h-9 sm:px-3.5 sm:text-sm"
             >
-              <Plus className="size-4" /> Chart a Harbor
+              <Plus className="size-4" /> {t("chart_harbor")}
             </Button>
             <Button
               variant="outline"
@@ -612,7 +644,7 @@ export function Lobby({
               }}
               className="h-8 rounded-xl px-2.5 text-[12px] sm:h-9 sm:px-3.5 sm:text-sm"
             >
-              <KeyRound className="size-4" /> Join by Code
+              <KeyRound className="size-4" /> {t("join_harbor")}
             </Button>
           </div>
         </div>
@@ -626,19 +658,19 @@ export function Lobby({
               value="harbors"
               className="data-[state=active]:text-primary"
             >
-              <Ship className="size-3.5" /> Harbors
+              <Ship className="size-3.5" /> {t("open_harbors")}
             </TabsTrigger>
             <TabsTrigger
               value="crew"
               className="data-[state=active]:text-primary"
             >
-              <Users className="size-3.5" /> Captains
+              <Users className="size-3.5" /> {t("captains")}
             </TabsTrigger>
             <TabsTrigger
               value="chat"
               className="data-[state=active]:text-primary"
             >
-              <MessageCircle className="size-3.5" /> Chat
+              <MessageCircle className="size-3.5" /> {t("chat")}
             </TabsTrigger>
           </TabsList>
 
@@ -652,8 +684,8 @@ export function Lobby({
               <PanelHeading
                 className="relative z-10"
                 icon={Ship}
-                title="Open Harbors"
-                subtitle="Every berth on the tide, refreshed as the harbor changes."
+                title={t("open_harbors")}
+                subtitle={t("every_berth")}
                 action={
                   <Button
                     variant="ghost"
@@ -661,8 +693,8 @@ export function Lobby({
                     className="h-8 w-8 rounded-full"
                     onClick={refreshRooms}
                     disabled={loadingRooms}
-                    title="Refresh harbors"
-                    aria-label="Refresh harbors"
+                    title={t("refresh_harbors")}
+                    aria-label={t("refresh_harbors")}
                   >
                     <RefreshCw
                       className={cn("h-4 w-4", loadingRooms && "animate-spin")}
@@ -681,29 +713,37 @@ export function Lobby({
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 text-[9.5px] font-semibold tracking-wide text-amber-800 uppercase dark:text-amber-300">
-                        <CalendarDays className="h-3 w-3" /> Daily Voyage
+                        <CalendarDays className="h-3 w-3" /> {t("daily_voyage")}
                       </div>
                       <div className="mt-0.5 text-[13px] leading-tight font-semibold pm-wrap">
-                        {daily.label} · {dailyCfg.icon} {dailyCfg.name}
+                        {dailyDateLabel(daily.dayKey, locale)} · {dailyCfg.icon}{" "}
+                        {tn(dailyCfg, "name", locale)}
                       </div>
                       <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                        {daily.origin.icon} {daily.origin.name} ·{" "}
-                        {daily.origin.rule}
+                        {daily.origin.icon} {tn(daily.origin, "name", locale)} ·{" "}
+                        {tn(daily.origin, "rule", locale)}
                       </div>
                     </div>
-                    <Pill tone="gold">One attempt</Pill>
+                    <Pill tone="gold">
+                      {locale === "zh" ? "仅此一次" : "One attempt"}
+                    </Pill>
                   </div>
                   {daily.firstAssessment && (
                     <div className="mt-1.5 rounded-lg bg-card/45 px-2 py-1.5 text-[10.5px] leading-snug text-foreground/85 pm-wrap">
                       <b className="font-semibold">
-                        ⚖️ First Assessment, Round {daily.firstAssessment.round}
-                        :
+                        ⚖️{" "}
+                        {locale === "zh"
+                          ? `首次朝廷考核，第 ${daily.firstAssessment.round} 回合：`
+                          : `First Assessment, Round ${daily.firstAssessment.round}:`}
                       </b>{" "}
-                      {daily.firstAssessment.description}
+                      {locale === "zh"
+                        ? (daily.firstAssessment.descriptionZh ??
+                          daily.firstAssessment.description)
+                        : daily.firstAssessment.description}
                       <span className="text-muted-foreground">
                         {" "}
                         · {daily.firstAssessment.edict.icon}{" "}
-                        {daily.firstAssessment.edict.name}
+                        {tn(daily.firstAssessment.edict, "name", locale)}
                       </span>
                     </div>
                   )}
@@ -719,8 +759,10 @@ export function Lobby({
                           <Loader2 className="h-3 w-3 animate-spin" />
                         ) : (
                           <>
-                            <Compass className="h-3 w-3" /> Sail Today&apos;s
-                            Voyage
+                            <Compass className="h-3 w-3" />{" "}
+                            {locale === "zh"
+                              ? "驶向今日航程"
+                              : "Sail Today's Voyage"}
                           </>
                         )}
                       </Button>
@@ -737,15 +779,16 @@ export function Lobby({
                           <>
                             <Compass className="h-3 w-3" />{" "}
                             {daily.completed
-                              ? "Review the ending"
-                              : "Resume today's voyage"}
+                              ? t("review_ending")
+                              : t("resume_voyage")}
                           </>
                         )}
                       </Button>
                     ) : (
                       <span className="text-[10.5px] leading-snug text-muted-foreground pm-wrap">
-                        Today&apos;s voyage has been sailed. A new one comes at
-                        the next UTC day.
+                        {locale === "zh"
+                          ? "今日航程已经驶完，新的一段会在下一个 UTC 零时到来。"
+                          : "Today's voyage has been sailed. A new one comes at the next UTC day."}
                       </span>
                     )}
                     <Button
@@ -754,13 +797,14 @@ export function Lobby({
                       onClick={() => setDailyBoardOpen(true)}
                       className="h-7 rounded-lg px-2 text-[11px]"
                     >
-                      <Trophy className="h-3 w-3" /> Board
+                      <Trophy className="h-3 w-3" />{" "}
+                      {locale === "zh" ? "榜单" : "Board"}
                     </Button>
                     {daily.progress && (
                       <span className="text-[10px] text-muted-foreground">
-                        {daily.progress.legsCleared} leg
-                        {daily.progress.legsCleared === 1 ? "" : "s"} ·{" "}
-                        {daily.progress.reputation} Reputation
+                        {locale === "zh"
+                          ? `已过 ${daily.progress.legsCleared} 个航段 · ${daily.progress.reputation} 声望`
+                          : `${daily.progress.legsCleared} leg${daily.progress.legsCleared === 1 ? "" : "s"} · ${daily.progress.reputation} Reputation`}
                       </span>
                     )}
                   </div>
@@ -769,9 +813,15 @@ export function Lobby({
 
               <SectionLabel
                 className="relative z-10 mt-3.5 mb-2 shrink-0 border-b border-foreground/[0.07] pb-2"
-                trailing={<span>{rooms.length} open</span>}
+                trailing={
+                  <span>
+                    {locale === "zh"
+                      ? `${rooms.length} 座开放`
+                      : `${rooms.length} open`}
+                  </span>
+                }
               >
-                Harbors on the tide
+                {locale === "zh" ? "潮上港口" : "Harbors on the tide"}
               </SectionLabel>
 
               <div
@@ -784,8 +834,10 @@ export function Lobby({
               >
                 {loadingRooms && rooms.length === 0 ? (
                   <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Scanning
-                    the horizon…
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+                    {locale === "zh"
+                      ? "正在眺望海平线…"
+                      : "Scanning the horizon…"}
                   </div>
                 ) : rooms.length === 0 ? (
                   <div className="flex w-full flex-col items-center gap-3 px-2 py-2 text-center sm:flex-row sm:items-center sm:px-3 sm:text-left lg:flex-col lg:px-4 lg:py-10 lg:text-center">
@@ -794,11 +846,14 @@ export function Lobby({
                     </span>
                     <div className="min-w-0 flex-1 lg:flex-none">
                       <p className="pm-serif text-base font-semibold">
-                        No harbors on the tide
+                        {locale === "zh"
+                          ? "潮上暂无港口"
+                          : "No harbors on the tide"}
                       </p>
                       <p className="mt-0.5 max-w-xs text-[12px] leading-relaxed text-muted-foreground pm-balance sm:max-w-none lg:max-w-xs">
-                        Be the first to chart one, and the next captain to
-                        arrive will see it waiting here.
+                        {locale === "zh"
+                          ? "率先开设一座港口，下一位船长到来时便会看见它泊在这里。"
+                          : "Be the first to chart one, and the next captain to arrive will see it waiting here."}
                       </p>
                     </div>
                     <Button
@@ -809,7 +864,7 @@ export function Lobby({
                         setCreateOpen(true);
                       }}
                     >
-                      <Plus className="size-3.5" /> Chart a Harbor
+                      <Plus className="size-3.5" /> {t("chart_harbor")}
                     </Button>
                   </div>
                 ) : (
@@ -832,37 +887,52 @@ export function Lobby({
                               {normalizeRoomName(room.name)}
                             </span>
                             <Pill tone="sea">
-                              {roomTide.icon} {roomTide.badge}
+                              {roomTide.icon} {tn(roomTide, "badge", locale)}
                             </Pill>
                             {room.host.id === me.id && (
-                              <Pill tone="gold">Host</Pill>
+                              <Pill tone="gold">{t("host_badge")}</Pill>
                             )}
                             {!room.isPublic && (
-                              <Pill tone="amber">Private</Pill>
+                              <Pill tone="amber">
+                                {locale === "zh" ? "私密" : "Private"}
+                              </Pill>
                             )}
                             {room.mode === "horizon" && (
                               <Pill tone="gold">
-                                <Compass className="h-3 w-3" /> Horizon
+                                <Compass className="h-3 w-3" />{" "}
+                                {locale === "zh" ? "远洋" : "Horizon"}
                               </Pill>
                             )}
                             {room.seal > 0 && (
                               <Pill tone="amber">
-                                Seal {sealRoman(room.seal)}
+                                {locale === "zh" ? "玉印" : "Seal"}{" "}
+                                {sealRoman(room.seal)}
                               </Pill>
                             )}
                             {room.sharedChart && (
-                              <Pill tone="sea">Shared Sea Chart</Pill>
+                              <Pill tone="sea">
+                                {locale === "zh"
+                                  ? "共享海图"
+                                  : "Shared Sea Chart"}
+                              </Pill>
                             )}
                             {room.dailyKey && (
                               <Pill tone="gold">
-                                <CalendarDays className="h-3 w-3" /> Daily
+                                <CalendarDays className="h-3 w-3" />{" "}
+                                {locale === "zh" ? "每日" : "Daily"}
                               </Pill>
                             )}
-                            {room.started && <Pill tone="sea">Sailing</Pill>}
+                            {room.started && (
+                              <Pill tone="sea">
+                                {locale === "zh" ? "航行中" : "Sailing"}
+                              </Pill>
+                            )}
                           </div>
                           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] leading-snug text-muted-foreground">
                             <span className="pm-wrap">
-                              Hosted by {room.host.displayName}
+                              {locale === "zh"
+                                ? `港主：${room.host.displayName}`
+                                : `Hosted by ${room.host.displayName}`}
                             </span>
                             <span aria-hidden>·</span>
                             <span className="rounded bg-foreground/[0.045] px-1 py-0.5 font-mono tracking-[0.08em]">
@@ -879,19 +949,18 @@ export function Lobby({
                           onClick={() => enterRoom(room)}
                           disabled={joining === room.id || locked}
                           title={
-                            locked
-                              ? "This voyage has already set sail"
-                              : "Enter this harbor"
+                            locked ? t("already_sailed") : t("enter_harbor")
                           }
                           className="ml-auto h-8 shrink-0 rounded-lg px-3"
                         >
                           {joining === room.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : locked ? (
-                            "Locked"
+                            t("locked")
                           ) : (
                             <>
-                              Enter <ArrowRight className="h-3.5 w-3.5" />
+                              {t("enter_harbor")}{" "}
+                              <ArrowRight className="h-3.5 w-3.5" />
                             </>
                           )}
                         </Button>
@@ -915,7 +984,7 @@ export function Lobby({
                   <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/15 bg-primary/[0.08] text-primary">
                     <Users className="h-3.5 w-3.5" />
                   </span>
-                  <span className="pm-wrap">Captains Online</span>
+                  <span className="pm-wrap">{t("captains_online")}</span>
                 </h3>
                 <Pill tone="emerald">
                   <OnlineDot online size={8} /> {totalOnline}
@@ -926,13 +995,13 @@ export function Lobby({
                   <EmptyState
                     title={
                       connected
-                        ? "No captains about"
-                        : "Connecting to the harbor"
+                        ? t("no_captains_about")
+                        : t("connecting_harbor")
                     }
                     hint={
                       connected
-                        ? "Open the harbor in another browser to sail together."
-                        : "The harbor master is checking the tide."
+                        ? t("open_browser_hint")
+                        : t("harbor_master_checking")
                     }
                     className="h-full"
                   />
@@ -970,12 +1039,12 @@ export function Lobby({
                               {u.displayName}{" "}
                               {isMe && (
                                 <span className="text-[10px] font-normal text-muted-foreground">
-                                  (you)
+                                  {locale === "zh" ? "（你）" : "(you)"}
                                 </span>
                               )}
                             </div>
                             <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                              {u.roomId ? "In a harbor" : "In the lobby"}
+                              {u.roomId ? t("in_harbor") : t("in_lobby")}
                             </div>
                           </div>
                           {otherLegacy && (
@@ -1009,10 +1078,12 @@ export function Lobby({
             >
               <TabsList className="m-2 mb-0 grid grid-cols-2">
                 <TabsTrigger value="harbor">
-                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Harbor
+                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" />{" "}
+                  {locale === "zh" ? "港口" : "Harbor"}
                 </TabsTrigger>
                 <TabsTrigger value="direct">
-                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Direct
+                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" />{" "}
+                  {locale === "zh" ? "私信" : "Direct"}
                 </TabsTrigger>
               </TabsList>
               <TabsContent
@@ -1021,7 +1092,8 @@ export function Lobby({
               >
                 {lobbyLoading ? (
                   <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+                    {locale === "zh" ? "加载中…" : "Loading…"}
                   </div>
                 ) : (
                   <div className="flex min-h-0 flex-1 flex-col">
@@ -1048,7 +1120,8 @@ export function Lobby({
                         size={24}
                       />
                       <span className="min-w-0 flex-1 text-[11.5px] leading-snug text-muted-foreground pm-wrap">
-                        Direct / {dmTarget.displayName}
+                        {locale === "zh" ? "私信" : "Direct"} /{" "}
+                        {dmTarget.displayName}
                       </span>
                       <Button
                         variant="ghost"
@@ -1056,13 +1129,14 @@ export function Lobby({
                         className="h-7 shrink-0 rounded-lg px-2 text-[11px]"
                         onClick={() => setDmTarget(null)}
                       >
-                        <ArrowLeftRight className="h-3.5 w-3.5" /> Change
+                        <ArrowLeftRight className="h-3.5 w-3.5" />{" "}
+                        {locale === "zh" ? "更换" : "Change"}
                       </Button>
                     </div>
                     {dmLoading ? (
                       <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
-                        Loading…
+                        {locale === "zh" ? "加载中…" : "Loading…"}
                       </div>
                     ) : (
                       <div className="flex min-h-0 flex-1 flex-col">
@@ -1080,13 +1154,23 @@ export function Lobby({
                 ) : (
                   <div className="flex min-h-0 flex-1 flex-col">
                     <div className="border-b border-foreground/[0.08] px-3 py-2 text-[11.5px] leading-snug text-muted-foreground">
-                      Pick a captain to message privately
+                      {locale === "zh"
+                        ? "选择一位船长私下交谈"
+                        : "Pick a captain to message privately"}
                     </div>
                     <ScrollArea className="min-h-0 flex-1">
                       {otherOnline.length === 0 ? (
                         <EmptyState
-                          title="No other captains about"
-                          hint="They will appear here as soon as they come online."
+                          title={
+                            locale === "zh"
+                              ? "暂无其他船长"
+                              : "No other captains about"
+                          }
+                          hint={
+                            locale === "zh"
+                              ? "他们上线后会出现在这里。"
+                              : "They will appear here as soon as they come online."
+                          }
                           className="h-full"
                         />
                       ) : (
@@ -1107,7 +1191,7 @@ export function Lobby({
                                   {u.displayName}
                                 </div>
                                 <div className="text-[11px] text-muted-foreground pm-wrap">
-                                  {u.roomId ? "In a harbor" : "In the lobby"}
+                                  {u.roomId ? t("in_harbor") : t("in_lobby")}
                                 </div>
                               </div>
                             </button>
@@ -1131,17 +1215,18 @@ export function Lobby({
           if (!open) setCreateError(null);
         }}
       >
-        <DialogContent className="pm-create-dialog sm:max-w-lg">
+        <DialogContent className="pm-chart-dialog sm:max-w-[40rem]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2.5">
               <span className="pm-grad-primary grid size-8 place-items-center rounded-lg text-primary-foreground">
                 <Compass className="h-4 w-4" />
               </span>
-              Chart a New Harbor
+              {locale === "zh" ? "开设新港口" : "Chart a New Harbor"}
             </DialogTitle>
             <DialogDescription>
-              Give the harbor a name, choose its waters, and decide who may come
-              aboard. The voyage begins once your crew is ready.
+              {locale === "zh"
+                ? "为港口取名、选择水域，并决定谁可登船。"
+                : "Name the harbor, choose its waters, and decide who may come aboard."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1150,42 +1235,45 @@ export function Lobby({
               e.preventDefault();
               createRoom();
             }}
-            className="pm-create-form space-y-3.5"
+            className="pm-chart-form flex flex-col gap-3.5"
           >
-            <div className="pm-create-name">
+            <div className="pm-chart-name">
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
                 <Label
                   className="text-[13px] font-semibold"
                   htmlFor="harbor-name"
                 >
-                  Harbor Name
+                  {locale === "zh" ? "港口名称" : "Harbor Name"}
                 </Label>
                 <span className="text-[11px] text-muted-foreground">
-                  Up to 40 characters
+                  {locale === "zh" ? "最多40个字符" : "Up to 40 characters"}
                 </span>
               </div>
               <Input
                 id="harbor-name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. Silk Run, Voyage 1"
+                placeholder={
+                  locale === "zh" ? "例如：丝路首航" : "e.g. Silk Run, Voyage 1"
+                }
                 maxLength={40}
                 autoFocus
                 onKeyDown={(e) => e.key === "Enter" && createRoom()}
               />
             </div>
 
-            <div className="pm-create-public pm-inner flex items-start justify-between gap-3 rounded-xl p-3">
+            <div className="pm-chart-public pm-inner flex items-start justify-between gap-3 rounded-xl p-2.5">
               <div className="min-w-0">
                 <Label
                   htmlFor="harbor-public"
                   className="cursor-pointer text-[13px] font-semibold"
                 >
-                  Public harbor
+                  {locale === "zh" ? "公开港口" : "Public harbor"}
                 </Label>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                  Public harbors are listed for every captain. A private harbor
-                  is reached with its six character code.
+                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                  {locale === "zh"
+                    ? "公开港口对所有船长可见；私密港口需凭六位代码进入。"
+                    : "Listed for every captain; private harbors need a six character code."}
                 </p>
               </div>
               <Switch
@@ -1197,11 +1285,13 @@ export function Lobby({
             </div>
 
             {/* [HORIZON 01] Which voyage this harbor sails. */}
-            <div className="pm-create-mode">
+            <div className="pm-chart-mode">
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                <Label className="text-[13px] font-semibold">Voyage</Label>
+                <Label className="text-[13px] font-semibold">
+                  {locale === "zh" ? "航程" : "Voyage"}
+                </Label>
                 <span className="text-[11px] text-muted-foreground">
-                  Fixed for this voyage
+                  {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1209,14 +1299,14 @@ export function Lobby({
                   {
                     id: "classic" as const,
                     icon: "⚓",
-                    name: "Classic Voyage",
-                    desc: "The harbor race as it has always sailed. Highest Reputation takes the Sea Master crown.",
+                    name: t("classic_name"),
+                    desc: t("classic_desc"),
                   },
                   {
                     id: "horizon" as const,
                     icon: "⚖️",
-                    name: "Horizon Voyage",
-                    desc: "Imperial Assessments and Jade Curios over the same harbor race. Finish cleanly to stay in the running.",
+                    name: t("horizon_name"),
+                    desc: t("horizon_desc"),
                   },
                 ].map((m) => {
                   const active = mode === m.id;
@@ -1248,11 +1338,13 @@ export function Lobby({
               </div>
             </div>
 
-            <div className="pm-create-waters">
+            <div className="pm-chart-waters">
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                <Label className="text-[13px] font-semibold">Waters</Label>
+                <Label className="text-[13px] font-semibold">
+                  {locale === "zh" ? "水域" : "Waters"}
+                </Label>
                 <span className="text-[11px] text-muted-foreground">
-                  Fixed for this voyage
+                  {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1283,14 +1375,14 @@ export function Lobby({
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span>{cfg.icon}</span>
                         <span className="min-w-0 text-[12px] font-semibold pm-wrap">
-                          {cfg.badge}
+                          {tn(cfg, "badge", locale)}
                         </span>
                       </div>
                       <p className="pm-create-tagline mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                        {cfg.tagline}
+                        {tn(cfg, "tagline", locale)}
                       </p>
                       <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
-                        {cfg.rounds} rounds
+                        {cfg.rounds} {t("round")}
                       </p>
                     </button>
                   );
@@ -1303,23 +1395,25 @@ export function Lobby({
             {mode === "horizon" && (
               <>
                 <SealPicker
+                  className="pm-chart-seal pm-seal-split"
                   selected={createSeal}
                   onSelect={setCreateSeal}
                   unlocked={createSealUnlocked}
                   disabled={busy}
                 />
                 {/* [HORIZON 10] One Sea Chart for the whole harbor. */}
-                <div className="pm-create-public pm-inner flex items-start justify-between gap-3 rounded-xl p-3">
+                <div className="pm-chart-shared pm-inner flex items-start justify-between gap-3 rounded-xl p-2.5">
                   <div className="min-w-0">
                     <Label
                       htmlFor="harbor-shared-chart"
                       className="cursor-pointer text-[13px] font-semibold"
                     >
-                      Shared Sea Chart
+                      {locale === "zh" ? "共享海图" : "Shared Sea Chart"}
                     </Label>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                      Every captain charts the same ports and Tidings. Markets
-                      and order boards stay personal to each captain.
+                    <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                      {locale === "zh"
+                        ? "所有船长勘测相同的港口与见闻；市场与订单仍各自独立。"
+                        : "Every captain charts the same ports and Tidings; markets stay personal."}
                     </p>
                   </div>
                   <Switch
@@ -1338,29 +1432,29 @@ export function Lobby({
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden"
+                  className="pm-chart-error overflow-hidden"
                 >
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-2 text-[12px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                    {createError}
+                    {localizeServerText(createError, locale)}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            <div className="pm-create-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="pm-chart-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => setCreateOpen(false)}
               >
-                Cancel
+                {t("cancel")}
               </Button>
               <Button type="submit" disabled={busy || !newName.trim()}>
                 {busy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <>
-                    <Plus className="h-4 w-4" /> Chart a Harbor
+                    <Plus className="h-4 w-4" /> {t("chart_harbor")}
                   </>
                 )}
               </Button>
@@ -1377,18 +1471,18 @@ export function Lobby({
           if (!open) setSoloError(null);
         }}
       >
-        <DialogContent className="pm-create-dialog sm:max-w-lg">
+        <DialogContent className="pm-solo-dialog sm:max-w-[52rem]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2.5">
               <span className="pm-grad-gold grid size-8 place-items-center rounded-lg text-[oklch(0.25_0.05_72)]">
                 <Compass className="h-4 w-4" />
               </span>
-              Sail Alone
+              {locale === "zh" ? "独自启航" : "Sail Alone"}
             </DialogTitle>
             <DialogDescription>
-              A private Horizon Voyage for one captain. No other captains, no
-              waiting, and no Sea Master crown: only you and the Emperor&apos;s
-              assessors.
+              {locale === "zh"
+                ? "一位船长的私密远洋航程：没有其他船长，无需等待，也没有海上霸主头衔。"
+                : "A private Horizon Voyage for one captain, with no waiting and no Sea Master crown."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1397,53 +1491,58 @@ export function Lobby({
               e.preventDefault();
               createSoloRoom();
             }}
-            className="pm-create-form space-y-3.5"
+            className="pm-solo-form flex flex-col gap-3.5"
           >
-            <div className="pm-create-name">
+            <div className="pm-solo-name">
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
                 <Label
                   className="text-[13px] font-semibold"
                   htmlFor="solo-name"
                 >
-                  Voyage Name
+                  {locale === "zh" ? "航程名称" : "Voyage Name"}
                 </Label>
                 <span className="text-[11px] text-muted-foreground">
-                  Up to 40 characters
+                  {locale === "zh" ? "最多40个字符" : "Up to 40 characters"}
                 </span>
               </div>
               <Input
                 id="solo-name"
                 value={soloName}
                 onChange={(e) => setSoloName(e.target.value)}
-                placeholder="e.g. The Long Silk Road"
+                placeholder={
+                  locale === "zh" ? "例如：漫漫丝路" : "e.g. The Long Silk Road"
+                }
                 maxLength={40}
                 autoFocus
                 onKeyDown={(e) => e.key === "Enter" && createSoloRoom()}
               />
             </div>
 
-            <div className="pm-inner rounded-xl p-3 text-[11.5px] leading-relaxed text-muted-foreground">
-              <p>
-                <b className="text-foreground">⚖️ Imperial Assessments</b> fall
-                due at the end of each leg. Pay the Tribute, deliver the Levy,
-                or meet the Feat before the assessor moves on.
-              </p>
-              <p className="mt-1.5">
-                <b className="text-foreground">🏺 Jade Curios</b> are earned by
-                passing an earlier Assessment and last the rest of the run. A
-                lone captain has{" "}
-                <b className="text-foreground">
-                  no loans, backing, or Convoy Ventures
-                </b>
-                , and the voyage begins the moment you set out.
-              </p>
+            <div className="pm-solo-note pm-inner rounded-xl px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+              {locale === "zh" ? (
+                <>
+                  ⚖️ <b className="text-foreground">朝廷考核</b>
+                  在每段航程末结算。 🏺{" "}
+                  <b className="text-foreground">玉制珍玩</b>持续整段航程。
+                  独行船长无借贷、资助或同舟投资。
+                </>
+              ) : (
+                <>
+                  ⚖️ <b className="text-foreground">Imperial Assessments</b>{" "}
+                  fall due each leg. 🏺{" "}
+                  <b className="text-foreground">Jade Curios</b> last the run.
+                  No loans, backing, or Convoy Ventures.
+                </>
+              )}
             </div>
 
-            <div className="pm-create-waters">
+            <div className="pm-solo-waters">
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                <Label className="text-[13px] font-semibold">Waters</Label>
+                <Label className="text-[13px] font-semibold">
+                  {locale === "zh" ? "水域" : "Waters"}
+                </Label>
                 <span className="text-[11px] text-muted-foreground">
-                  Fixed for this voyage
+                  {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1474,14 +1573,14 @@ export function Lobby({
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span>{cfg.icon}</span>
                         <span className="min-w-0 text-[12px] font-semibold pm-wrap">
-                          {cfg.badge}
+                          {tn(cfg, "badge", locale)}
                         </span>
                       </div>
                       <p className="pm-create-tagline mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                        {cfg.tagline}
+                        {tn(cfg, "tagline", locale)}
                       </p>
                       <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
-                        {cfg.rounds} rounds
+                        {cfg.rounds} {t("round")}
                       </p>
                     </button>
                   );
@@ -1493,6 +1592,7 @@ export function Lobby({
                 bonus; Renown unlocks content instead. The preview has to
                 match the purse the engine actually opens with. */}
             <OriginPicker
+              className="pm-solo-origin"
               selected={soloOrigin}
               onSelect={setSoloOrigin}
               renownLevel={legacy.renownLevel}
@@ -1506,6 +1606,7 @@ export function Lobby({
                 tier. Seal VI's lighter purse is already reflected in the
                 origin preview above. */}
             <SealPicker
+              className="pm-solo-seal"
               selected={soloSeal}
               onSelect={setSoloSeal}
               unlocked={soloSealUnlocked}
@@ -1518,22 +1619,22 @@ export function Lobby({
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden"
+                  className="pm-solo-error overflow-hidden"
                 >
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-2 text-[12px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                    {soloError}
+                    {localizeServerText(soloError, locale)}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            <div className="pm-create-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="pm-solo-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => setSoloOpen(false)}
               >
-                Cancel
+                {t("cancel")}
               </Button>
               <Button
                 type="submit"
@@ -1544,7 +1645,8 @@ export function Lobby({
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <>
-                    <Ship className="h-4 w-4" /> Begin Voyage
+                    <Ship className="h-4 w-4" />{" "}
+                    {locale === "zh" ? "启航" : "Begin Voyage"}
                   </>
                 )}
               </Button>
@@ -1562,24 +1664,32 @@ export function Lobby({
               <span className="grid size-8 place-items-center rounded-lg border border-amber-600/30 bg-amber-500/[0.12] text-amber-800 dark:text-amber-300">
                 <Trophy className="h-4 w-4" />
               </span>
-              The Daily Board
+              {locale === "zh" ? "每日榜单" : "The Daily Board"}
             </DialogTitle>
             <DialogDescription>
               {daily
-                ? `${daily.label} · ${dailyCfg?.name ?? ""} · ${daily.origin.name}. Ranked by legs cleared, then Reputation, then Gold.`
-                : "Today's Daily Voyage."}
+                ? locale === "zh"
+                  ? `${daily.label} · ${dailyCfg ? tn(dailyCfg, "name", locale) : ""} · ${tn(daily.origin, "name", locale)}。按通过航段、声望、金币依次排名。`
+                  : `${daily.label} · ${dailyCfg?.name ?? ""} · ${daily.origin.name}. Ranked by legs cleared, then Reputation, then Gold.`
+                : locale === "zh"
+                  ? "今日的每日航程。"
+                  : "Today's Daily Voyage."}
             </DialogDescription>
           </DialogHeader>
           {daily && (
             <>
               <DailyBoard
                 rows={daily.board}
-                emptyHint="No captains you have sailed with have posted a result today. Their names appear here once they sail the same day."
+                emptyHint={
+                  locale === "zh"
+                    ? "今日与你同航过的船长尚未发布成绩。他们在同一天航行后，名字便会出现在这里。"
+                    : "No captains you have sailed with have posted a result today. Their names appear here once they sail the same day."
+                }
               />
               <p className="text-[10px] leading-snug text-muted-foreground">
-                At launch this board names the captains you have sailed with,
-                read from your voyage records. A public board waits for server
-                replay.
+                {locale === "zh"
+                  ? "当前榜单列出与你同航过的船长，取自你的航程记录。公开榜单将在服务器支持回放后开放。"
+                  : "At launch this board names the captains you have sailed with, read from your voyage records. A public board waits for server replay."}
               </p>
             </>
           )}
@@ -1600,12 +1710,9 @@ export function Lobby({
               <span className="pm-grad-gold grid size-8 place-items-center rounded-lg text-[oklch(0.25_0.05_72)]">
                 <KeyRound className="h-4 w-4" />
               </span>
-              Join by Code
+              {t("join_harbor")}
             </DialogTitle>
-            <DialogDescription>
-              Ask your host for the six character harbor code, then enter it
-              below to come aboard.
-            </DialogDescription>
+            <DialogDescription>{t("harbor_code_hint")}</DialogDescription>
           </DialogHeader>
 
           <form
@@ -1620,7 +1727,7 @@ export function Lobby({
                 htmlFor="harbor-code"
                 className="mb-1.5 text-[13px] font-semibold"
               >
-                Harbor Code
+                {t("harbor_code")}
               </Label>
               <Input
                 id="harbor-code"
@@ -1638,8 +1745,9 @@ export function Lobby({
                 onKeyDown={(e) => e.key === "Enter" && joinByCode()}
               />
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                Codes use six letters and numbers. Spaces are not part of a
-                code.
+                {locale === "zh"
+                  ? "代码由六位字母与数字组成，不含空格。"
+                  : "Codes use six letters and numbers. Spaces are not part of a code."}
               </p>
             </div>
 
@@ -1652,7 +1760,7 @@ export function Lobby({
                   className="overflow-hidden"
                 >
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-2 text-[12px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                    {joinError}
+                    {localizeServerText(joinError, locale)}
                   </div>
                 </motion.div>
               )}
@@ -1667,13 +1775,15 @@ export function Lobby({
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
-                  <Anchor className="h-4 w-4" /> Come Aboard
+                  <Anchor className="h-4 w-4" /> {t("join_it")}
                 </>
               )}
             </Button>
 
             <p className="pm-hand text-center text-[1.05rem] leading-tight text-muted-foreground">
-              Good winds travel fast between captains.
+              {locale === "zh"
+                ? "好风在船长之间传得很快。"
+                : "Good winds travel fast between captains."}
             </p>
           </form>
         </DialogContent>
@@ -1681,17 +1791,18 @@ export function Lobby({
 
       {/* Captain's Legacy */}
       <Dialog open={legacyOpen} onOpenChange={setLegacyOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2.5">
               <span className="grid size-8 place-items-center rounded-lg border border-amber-600/20 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300">
                 <Star className="h-4 w-4" />
               </span>
-              Captain&apos;s Legacy
+              {t("captains_legacy")}
             </DialogTitle>
             <DialogDescription>
-              Renown carries across every voyage this account ever sails, in any
-              harbor.
+              {locale === "zh"
+                ? "名望伴随此账号在每一座港口、每一段航程中累积。"
+                : "Renown carries across every voyage this account ever sails, in any harbor."}
             </DialogDescription>
           </DialogHeader>
           <CaptainLegacyCard
@@ -1703,13 +1814,9 @@ export function Lobby({
             }}
           />
           <p className="text-[12px] leading-relaxed text-muted-foreground pm-wrap">
-            In a Classic voyage, each Renown level above the first grants a
-            small Gold bonus at the start of your next fresh run, up to +60. In
-            a Horizon Voyage, Renown opens the Almanac&apos;s pages and more
-            Captain Origins instead, while the Jade Seals open on their own
-            ladder as you clear each one. Either way it grows from the
-            Reputation you bank on the way to the final round, so it only ever
-            goes up, even on a voyage that ends in bankruptcy.
+            {locale === "zh"
+              ? "在经典航程中，名望每高出一级，下一段全新航程启航时便会多得一小笔金币，最多 +60。在远洋航程中，名望改为解锁航海宝鉴的页面与更多船长出身，玉印则沿自己的阶梯逐一开启。无论如何，名望都来自你驶向终局途中积攒的声望，因此只会增长，即使航程以破产告终也不例外。"
+              : "In a Classic voyage, each Renown level above the first grants a small Gold bonus at the start of your next fresh run, up to +60. In a Horizon Voyage, Renown opens the Almanac's pages and more Captain Origins instead, while the Jade Seals open on their own ladder as you clear each one. Either way it grows from the Reputation you bank on the way to the final round, so it only ever goes up, even on a voyage that ends in bankruptcy."}
           </p>
         </DialogContent>
       </Dialog>
@@ -1725,12 +1832,12 @@ export function Lobby({
               <span className="pm-grad-gold grid size-8 place-items-center rounded-lg text-[oklch(0.25_0.05_72)]">
                 <Gift className="h-4 w-4" />
               </span>
-              Daily Check In
+              {t("daily_check_in")}
             </DialogTitle>
             <DialogDescription>
-              Claim a Renown reward each day. The seven day cycle picks up where
-              you left off, even after a missed day, and restarts once Day 7 is
-              claimed.
+              {locale === "zh"
+                ? "每天领取一份名望奖励。七日周期会从上次离开处继续，即使漏签一天也不重置；领完第七天后重新开始。"
+                : "Claim a Renown reward each day. The seven day cycle picks up where you left off, even after a missed day, and restarts once Day 7 is claimed."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1752,13 +1859,19 @@ export function Lobby({
                   )}
                 >
                   <div className="text-[10.5px] leading-tight text-muted-foreground">
-                    Day {day}
+                    {locale === "zh" ? `第${day}天` : `Day ${day}`}
                   </div>
                   <div className="text-[13.5px] leading-tight font-bold">
                     +{xp}
                   </div>
                   <div className="text-[9.5px] leading-tight text-muted-foreground">
-                    {claimed ? "claimed" : "XP"}
+                    {claimed
+                      ? locale === "zh"
+                        ? "已领"
+                        : "claimed"
+                      : locale === "zh"
+                        ? "名望经验"
+                        : "XP"}
                   </div>
                 </div>
               );
@@ -1771,14 +1884,22 @@ export function Lobby({
             onClick={claimCheckIn}
           >
             {claiming
-              ? "Claiming…"
+              ? locale === "zh"
+                ? "领取中…"
+                : "Claiming…"
               : checkIn.canClaimToday
-                ? `Claim Day ${checkIn.currentDay}: +${checkIn.rewards[checkIn.currentDay - 1]} Renown XP`
-                : "Checked in today, come back tomorrow"}
+                ? locale === "zh"
+                  ? `领取第 ${checkIn.currentDay} 天：名望经验 +${checkIn.rewards[checkIn.currentDay - 1]}`
+                  : `Claim Day ${checkIn.currentDay}: +${checkIn.rewards[checkIn.currentDay - 1]} Renown XP`
+                : locale === "zh"
+                  ? "今日已签到，明天再来"
+                  : "Checked in today, come back tomorrow"}
           </Button>
 
           <p className="pm-hand text-center text-[1.05rem] leading-tight text-muted-foreground">
-            The harbor remembers every captain who returns.
+            {locale === "zh"
+              ? "港口记得每一位归来的船长。"
+              : "The harbor remembers every captain who returns."}
           </p>
         </DialogContent>
       </Dialog>

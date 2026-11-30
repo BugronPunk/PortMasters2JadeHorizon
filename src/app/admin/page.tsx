@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Anchor, Loader2 } from "lucide-react";
 import { api, type SelfUser } from "@/lib/api";
 import { isStaff, type Role } from "@/lib/admin/rules";
+import { useLocale } from "@/lib/i18n";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { AdminConsole } from "@/components/portmasters/admin/AdminConsole";
 import { ClaimSeatCard } from "@/components/portmasters/admin/ClaimSeatCard";
@@ -22,6 +23,8 @@ type View =
   | { kind: "console"; me: SelfUser };
 
 export default function AdminPage() {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   const [view, setView] = useState<View>({ kind: "loading" });
 
   const load = useCallback(async () => {
@@ -92,7 +95,8 @@ export default function AdminPage() {
             <Anchor className="h-6 w-6 text-white" />
           </div>
           <span className="text-sm flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" /> Unlocking the office…
+            <Loader2 className="h-4 w-4 animate-spin" />{" "}
+            {zh ? "正在开启港务处…" : "Unlocking the office…"}
           </span>
         </div>
       </div>
@@ -115,7 +119,7 @@ export default function AdminPage() {
           />
           <p className="text-center text-xs text-muted-foreground">
             <Link href="/" className="underline underline-offset-4">
-              Back to the harbor
+              {zh ? "返回港口" : "Back to the harbor"}
             </Link>
           </p>
         </div>

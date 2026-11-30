@@ -8,6 +8,8 @@ import type { useAid } from "@/lib/useAid";
 import type { useBacking } from "@/lib/useBacking";
 import type { IntelItem } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
+import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
+import { useLocale, localeName } from "@/lib/i18n";
 import { ReadyBar } from "../ReadyBar";
 import { ItemIcon } from "../../shared";
 
@@ -29,14 +31,21 @@ export function RumorBanner({
   intel: readonly IntelItem[];
   hint: string;
 }) {
+  const { locale } = useLocale();
   if (intel.length === 0) return null;
   return (
     <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 mb-3.5 text-xs">
-      <strong>🗣️ Broker's Whispers active this round:</strong>{" "}
+      <strong>
+        {locale === "zh"
+          ? "🗣️ 本回合生效的牙行密语："
+          : "🗣️ Broker's Whispers active this round:"}
+      </strong>{" "}
       {intel.map((i, idx) => (
         <span key={idx}>
-          {idx > 0 && ", "}
-          <ItemIcon item={i.item} className="h-3.5 w-3.5" /> {i.item} ({i.port})
+          {idx > 0 && (locale === "zh" ? "、" : ", ")}
+          <ItemIcon item={i.item} className="h-3.5 w-3.5" />{" "}
+          {localeName(i.item, ITEM_NAMES_ZH, locale)}（
+          {localeName(i.port, PORT_NAMES_ZH, locale)}）
         </span>
       ))}
       <span className="text-muted-foreground"> {hint}</span>
@@ -72,11 +81,14 @@ export function ReadyFooter({
   onConfirm: () => void;
   idleClassName?: string;
 }) {
+  const { locale } = useLocale();
   if (phaseSync.waiting) {
     return (
       <div className="text-center mt-5 space-y-3">
         <div className="text-sm font-medium text-amber-700 dark:text-amber-300">
-          ⏳ Waiting for the rest of the crew…
+          {locale === "zh"
+            ? "⏳ 正在等待其他船员…"
+            : "⏳ Waiting for the rest of the crew…"}
         </div>
         <ReadyBar
           ready={phaseSync.ready}
@@ -88,7 +100,7 @@ export function ReadyFooter({
           className="rounded-xl"
           onClick={phaseSync.cancelReady}
         >
-          ↩️ Not ready yet
+          {locale === "zh" ? "↩️ 暂未就绪" : "↩️ Not ready yet"}
         </Button>
       </div>
     );

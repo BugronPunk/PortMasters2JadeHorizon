@@ -16,6 +16,11 @@ import {
   VolumeX,
   Volume2,
 } from "lucide-react";
+import { useLocale } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
+import { uiString } from "@/lib/i18n/strings";
+import { phaseLabelFor } from "@/lib/game/engine";
+import type { GameState } from "@/lib/game/types";
 
 /**
  * Live roster of room members, collapsed down to what matters at a glance:
@@ -40,6 +45,8 @@ export function MembersPanel({
   // Roster, per captain status, and the host's mute list all come from the
   // shared hook, which FleetTicker uses too; only the system notice feed
   // below is this panel's own, since nothing else renders it.
+  const { locale } = useLocale();
+  const t = (k: string) => uiString(k, locale);
   const { members, statuses, mutedUserIds } = useRoomRoster(
     socket,
     roomId,
@@ -85,6 +92,11 @@ export function MembersPanel({
   });
 
   const latestNote = systemNotes[systemNotes.length - 1];
+  // [BILINGUAL] The server writes these notices once, for the whole room;
+  // each reader meets them in their own tongue here.
+  const latestNoteText = latestNote
+    ? localizeServerText(latestNote, locale)
+    : undefined;
 
   return (
     <div className="pm-paper flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
@@ -93,10 +105,12 @@ export function MembersPanel({
           <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/15 bg-primary/[0.08] text-primary">
             <Ship className="h-3.5 w-3.5" />
           </span>
-          <span className="pm-wrap">Harbor Roster</span>
+          <span className="pm-wrap">
+            {locale === "zh" ? "港内船长" : "Harbor Roster"}
+          </span>
         </h3>
         <Pill tone="sea">
-          {members.length} captain{members.length !== 1 ? "s" : ""}
+          {members.length} {t("captains")}
         </Pill>
       </div>
 
@@ -146,27 +160,38 @@ export function MembersPanel({
                   {isHost && (
                     <Crown
                       className="h-3.5 w-3.5 shrink-0 text-amber-500"
-                      aria-label="Host"
+                      aria-label={t("host_badge")}
                     />
                   )}
                   {isMe && (
                     <Pill tone="sea" className="!py-0">
-                      you
+                      {t("you")}
                     </Pill>
                   )}
                   {isMuted && (
                     <Pill tone="rose" className="!py-0">
-                      <VolumeX className="h-2.5 w-2.5" /> muted
+                      <VolumeX className="h-2.5 w-2.5" />{" "}
+                      {locale === "zh" ? "禁言" : "muted"}
                     </Pill>
                   )}
                 </div>
                 <div className="mt-0.5 text-[10px] leading-snug text-muted-foreground pm-wrap">
-                  {st ? `Round ${st.round} · ${st.phaseLabel}` : "loading…"}
+                  {st
+                    ? `${t("round")} ${st.round} · ${phaseLabelFor(
+                        {
+                          phase: st.phase as GameState["phase"],
+                          currentRound: st.round,
+                        },
+                        locale,
+                      )}`
+                    : locale === "zh"
+                      ? "加载中…"
+                      : "loading…"}
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {isBankrupt ? (
                     <Pill tone="rose">
-                      <SkullIcon className="h-3 w-3" /> Bankrupt
+                      <SkullIcon className="h-3 w-3" /> {t("bankrupt_title")}
                     </Pill>
                   ) : (
                     <>
@@ -191,9 +216,7 @@ export function MembersPanel({
                           targetUserId: m.id,
                         });
                       }}
-                      title={
-                        isMuted ? "Unmute this captain" : "Mute this captain"
-                      }
+                      title={isMuted ? t("unmute_captain") : t("mute_captain")}
                       className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                     >
                       {isMuted ? (
@@ -210,7 +233,9 @@ export function MembersPanel({
         })}
         {members.length === 0 && (
           <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-            No captains in this harbor yet.
+            {locale === "zh"
+              ? "港内尚无船长。"
+              : "No captains in this harbor yet."}
           </div>
         )}
       </div>
@@ -228,9 +253,9 @@ export function MembersPanel({
               exit={{ opacity: 0, y: -3 }}
               transition={{ duration: 0.14 }}
               className="text-[10px] leading-snug text-muted-foreground italic pm-wrap"
-              title={latestNote}
+              title={latestNoteText}
             >
-              {latestNote ?? "All quiet in the harbor"}
+              {latestNoteText ?? t("all_quiet")}
             </motion.p>
           </AnimatePresence>
         </div>

@@ -1,6 +1,7 @@
 import { tradeLineById, type TradeLineId } from "@/lib/game/constants";
 import { lineCounts, lineThresholds } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
+import { useLocale, tn } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 // [HORIZON 05] The line badge every boon, module, and curio card wears. It
@@ -18,6 +19,7 @@ export function TradeLineBadge({
   line: TradeLineId | null | undefined;
   className?: string;
 }) {
+  const { locale } = useLocale();
   if (!line) return null;
   const info = tradeLineById(line);
   const horizon = game.mode === "horizon";
@@ -25,9 +27,14 @@ export function TradeLineBadge({
   const thresholds = lineThresholds(game, line);
   const lit = count !== null && count >= thresholds.first;
   const capped = count !== null && count >= thresholds.capstone;
+  const lineName = tn(info, "name", locale);
   const title = horizon
-    ? `${info.name} line, ${count} of ${thresholds.capstone} pieces. ${thresholds.first} pieces: ${info.light} ${thresholds.capstone} pieces: ${info.capstone}`
-    : `${info.name} line. Trade Lines only light on a Horizon Voyage.`;
+    ? locale === "zh"
+      ? `${lineName}商路，${count}/${thresholds.capstone}件。${thresholds.first}件：${tn(info, "light", locale)} ${thresholds.capstone}件：${tn(info, "capstone", locale)}`
+      : `${lineName} line, ${count} of ${thresholds.capstone} pieces. ${thresholds.first} pieces: ${info.light} ${thresholds.capstone} pieces: ${info.capstone}`
+    : locale === "zh"
+      ? `${lineName}商路。商路仅在远洋航程中生效。`
+      : `${lineName} line. Trade Lines only light on a Horizon Voyage.`;
 
   return (
     <span
@@ -42,7 +49,7 @@ export function TradeLineBadge({
       )}
     >
       <span aria-hidden>{info.icon}</span>
-      <span>{info.name}</span>
+      <span>{lineName}</span>
       {count !== null && (
         <span className="tabular-nums opacity-80">
           {count}/{thresholds.capstone}

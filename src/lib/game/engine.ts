@@ -229,6 +229,8 @@ export {
   merchantRatingForScore,
   nextPhase,
   phaseLabel,
+  phaseLabelFor,
+  phaseLabelZh,
   restartGame,
   setSail,
   showWelcome,

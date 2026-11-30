@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/lib/i18n";
 import { Avatar, Pill } from "../shared";
 import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
@@ -39,7 +40,10 @@ import { BulkActionDialog } from "./BulkActionDialog";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-function roleLabel(role: Role): string {
+function roleLabel(role: Role, locale: "en" | "zh"): string {
+  if (locale === "zh") {
+    return role === "admin" ? "管理员" : role === "moderator" ? "版主" : "船长";
+  }
   return role === "admin"
     ? "Admin"
     : role === "moderator"
@@ -60,6 +64,8 @@ export function AdminConsole({
   // for the admin.
   onRoleChanged: (role: Role) => void;
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -105,14 +111,14 @@ export function AdminConsole({
         return next;
       });
     } catch (err) {
-      toast.error("Could not load the roster", {
+      toast.error(zh ? "无法载入船长名册" : "Could not load the roster", {
         description: err instanceof Error ? err.message : undefined,
       });
       void recheckRole();
     } finally {
       setLoadingPlayers(false);
     }
-  }, [search, page, recheckRole]);
+  }, [search, page, recheckRole, zh]);
 
   const loadLog = useCallback(async () => {
     setLoadingLog(true);
@@ -204,10 +210,12 @@ export function AdminConsole({
             </div>
             <div className="min-w-0">
               <h1 className="font-bold leading-tight tracking-tight text-sm">
-                Harbor Office
+                {zh ? "港务处" : "Harbor Office"}
               </h1>
               <p className="text-[11px] text-muted-foreground leading-tight">
-                Bans, roles and the moderation log
+                {zh
+                  ? "封禁、职衔与审核日志"
+                  : "Bans, roles and the moderation log"}
               </p>
             </div>
           </div>
@@ -215,8 +223,10 @@ export function AdminConsole({
             <Link href="/" className="pm-pressable">
               <Pill tone="sea">
                 <ArrowLeft className="h-3 w-3" />{" "}
-                <span className="hidden sm:inline">Back to the Lobby</span>
-                <span className="sm:hidden">Harbor</span>
+                <span className="hidden sm:inline">
+                  {zh ? "返回港口大厅" : "Back to the Lobby"}
+                </span>
+                <span className="sm:hidden">{zh ? "港口" : "Harbor"}</span>
               </Pill>
             </Link>
             <div className="flex items-center gap-2 pl-2 border-l border-black/5 dark:border-white/10">
@@ -224,7 +234,7 @@ export function AdminConsole({
               <div className="hidden sm:block leading-tight">
                 <div className="text-sm font-medium">{me.displayName}</div>
                 <div className="text-[10px] text-muted-foreground">
-                  {roleLabel(me.role)}
+                  {roleLabel(me.role, locale)}
                 </div>
               </div>
               <Button
@@ -232,7 +242,7 @@ export function AdminConsole({
                 size="icon"
                 className="h-9 w-9 rounded-full"
                 onClick={onSignOut}
-                title="Sign out"
+                title={zh ? "退出登录" : "Sign out"}
               >
                 <LogOut className="h-4 w-4" />
               </Button>
@@ -248,15 +258,23 @@ export function AdminConsole({
               <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2">
                   <Users className="h-5 w-5 text-teal-600 dark:text-teal-400" />{" "}
-                  Captains
+                  {zh ? "船长" : "Captains"}
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {total === 1
-                    ? "One registered account."
-                    : `${total} registered accounts.`}{" "}
+                    ? zh
+                      ? "已注册一个账号。"
+                      : "One registered account."
+                    : zh
+                      ? `已注册 ${total} 个账号。`
+                      : `${total} registered accounts.`}{" "}
                   {me.role === "admin"
-                    ? "You can ban, appoint moderators, and delete accounts, one at a time or as a selection."
-                    : "You can ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."}
+                    ? zh
+                      ? "你可以封禁、任命版主、删除账号，可逐个处理，也可勾选批量处理。"
+                      : "You can ban, appoint moderators, and delete accounts, one at a time or as a selection."
+                    : zh
+                      ? "你可以封禁和解封船长，可逐个处理，也可勾选批量处理。职衔与删除由管理员处理。"
+                      : "You can ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."}
                 </p>
               </div>
               <Button
@@ -265,7 +283,7 @@ export function AdminConsole({
                 className="rounded-full"
                 onClick={refresh}
                 disabled={loadingPlayers}
-                title="Refresh"
+                title={zh ? "刷新" : "Refresh"}
               >
                 <RefreshCw
                   className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
@@ -278,7 +296,11 @@ export function AdminConsole({
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by captain name or display name"
+                placeholder={
+                  zh
+                    ? "按账号名或显示名搜索"
+                    : "Search by captain name or display name"
+                }
                 className="h-10 pl-9"
               />
             </div>
@@ -298,15 +320,27 @@ export function AdminConsole({
                   checked={allOnPageSelected}
                   disabled={selectableOnPage.length === 0}
                   onChange={toggleAllOnPage}
-                  aria-label="Select every captain on this page"
+                  aria-label={
+                    zh
+                      ? "选中本页所有船长"
+                      : "Select every captain on this page"
+                  }
                 />
                 {allOnPageSelected
-                  ? "Clear this page"
-                  : "Select everyone on this page"}
+                  ? zh
+                    ? "取消本页选择"
+                    : "Clear this page"
+                  : zh
+                    ? "选中本页所有船长"
+                    : "Select everyone on this page"}
               </label>
               {selection.length > 0 && (
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                  <Pill tone="sea">{selection.length} selected</Pill>
+                  <Pill tone="sea">
+                    {zh
+                      ? `已选 ${selection.length} 人`
+                      : `${selection.length} selected`}
+                  </Pill>
                   <Button
                     size="sm"
                     variant="outline"
@@ -314,7 +348,7 @@ export function AdminConsole({
                     disabled={reach("ban") === 0}
                     onClick={() => setBulk("ban")}
                   >
-                    <Ban className="h-3.5 w-3.5" /> Ban
+                    <Ban className="h-3.5 w-3.5" /> {zh ? "封禁" : "Ban"}
                   </Button>
                   <Button
                     size="sm"
@@ -323,7 +357,8 @@ export function AdminConsole({
                     disabled={reach("unban") === 0}
                     onClick={() => setBulk("unban")}
                   >
-                    <Undo2 className="h-3.5 w-3.5" /> Lift bans
+                    <Undo2 className="h-3.5 w-3.5" />{" "}
+                    {zh ? "解除封禁" : "Lift bans"}
                   </Button>
                   {me.role === "admin" && (
                     <Button
@@ -333,7 +368,8 @@ export function AdminConsole({
                       disabled={reach("delete") === 0}
                       onClick={() => setBulk("delete")}
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                      <Trash2 className="h-3.5 w-3.5" />{" "}
+                      {zh ? "删除" : "Delete"}
                     </Button>
                   )}
                   <Button
@@ -341,7 +377,7 @@ export function AdminConsole({
                     variant="ghost"
                     className="rounded-lg"
                     onClick={() => setSelected(new Map())}
-                    title="Clear the selection"
+                    title={zh ? "清除选择" : "Clear the selection"}
                   >
                     <X className="h-3.5 w-3.5" />
                   </Button>
@@ -352,14 +388,18 @@ export function AdminConsole({
             <div className="space-y-2">
               {loadingPlayers && players.length === 0 ? (
                 <div className="py-10 flex items-center justify-center text-muted-foreground text-sm">
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" /> Reading the
-                  crew manifest…
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />{" "}
+                  {zh ? "正在翻阅船员名册…" : "Reading the crew manifest…"}
                 </div>
               ) : players.length === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
                   {search
-                    ? "No captain matches that search."
-                    : "No accounts registered yet."}
+                    ? zh
+                      ? "没有船长符合该搜索。"
+                      : "No captain matches that search."
+                    : zh
+                      ? "尚无注册账号。"
+                      : "No accounts registered yet."}
                 </div>
               ) : (
                 players.map((p) => (
@@ -378,7 +418,9 @@ export function AdminConsole({
             {pageCount > 1 && (
               <div className="flex items-center justify-between mt-4 text-xs text-muted-foreground">
                 <span>
-                  Page {page} of {pageCount}
+                  {zh
+                    ? `第 ${page} 页，共 ${pageCount} 页`
+                    : `Page ${page} of ${pageCount}`}
                 </span>
                 <div className="flex gap-2">
                   <Button
@@ -387,7 +429,7 @@ export function AdminConsole({
                     disabled={page <= 1 || loadingPlayers}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
-                    Previous
+                    {zh ? "上一页" : "Previous"}
                   </Button>
                   <Button
                     variant="outline"
@@ -395,7 +437,7 @@ export function AdminConsole({
                     disabled={page >= pageCount || loadingPlayers}
                     onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
                   >
-                    Next
+                    {zh ? "下一页" : "Next"}
                   </Button>
                 </div>
               </div>
@@ -406,7 +448,7 @@ export function AdminConsole({
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <ScrollText className="h-4 w-4 text-amber-600 dark:text-amber-400" />{" "}
-                Moderation log
+                {zh ? "审核日志" : "Moderation log"}
               </h3>
               <Pill tone="amber">{entries.length}</Pill>
             </div>
@@ -420,8 +462,10 @@ export function AdminConsole({
         </div>
 
         <p className="mt-6 text-center text-[11px] text-muted-foreground/80 flex items-center justify-center gap-1.5">
-          <Anchor className="h-3 w-3" /> Every action here is written to the log
-          with your name on it.
+          <Anchor className="h-3 w-3" />{" "}
+          {zh
+            ? "此处的每一项操作都会记录在日志中，并署上你的名字。"
+            : "Every action here is written to the log with your name on it."}
         </p>
       </main>
 

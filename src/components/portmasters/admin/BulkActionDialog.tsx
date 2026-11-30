@@ -21,11 +21,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useLocale } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
 
-const COPY: Record<
-  BulkAction,
-  { title: string; description: string; confirm: string; destructive: boolean }
-> = {
+type ActionCopy = {
+  title: string;
+  description: string;
+  confirm: string;
+  destructive: boolean;
+};
+
+const COPY: Record<BulkAction, ActionCopy> = {
   ban: {
     title: "Ban the selected captains?",
     description:
@@ -49,10 +55,41 @@ const COPY: Record<
   },
 };
 
-function names(players: { displayName: string }[], max = 6): string {
+const COPY_ZH: Record<BulkAction, ActionCopy> = {
+  ban: {
+    title: "封禁选中的船长？",
+    description:
+      "每位船长都会立即在所有设备上退出登录，被移出正在航行的港口，解除封禁前无法再次登录。所有人都会看到你在此填写的同一条理由。",
+    confirm: "封禁",
+    destructive: true,
+  },
+  unban: {
+    title: "解除选中的封禁？",
+    description: "对方可立即重新登录。名望、功绩与账号都和离开时一模一样。",
+    confirm: "解除封禁",
+    destructive: false,
+  },
+  delete: {
+    title: "永久删除选中的账号？",
+    description:
+      "此操作无法撤销。对方的名望、功绩、聊天记录和存档航程都会被清除。其中任何人开设的港口都会移交给港内下一位船长，若港内无人则关闭。",
+    confirm: "删除",
+    destructive: true,
+  },
+};
+
+function names(
+  players: { displayName: string }[],
+  max = 6,
+  zh = false,
+): string {
   const shown = players.slice(0, max).map((p) => p.displayName);
   const rest = players.length - shown.length;
-  return rest > 0 ? `${shown.join(", ")} and ${rest} more` : shown.join(", ");
+  return rest > 0
+    ? zh
+      ? `${shown.join("、")} 等 ${rest} 位`
+      : `${shown.join(", ")} and ${rest} more`
+    : shown.join(zh ? "、" : ", ");
 }
 
 // The same preview the server will produce, run here first: the selection
@@ -79,8 +116,10 @@ export function BulkActionDialog({
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { locale } = useLocale();
+  const zh = locale === "zh";
 
-  const copy = COPY[action];
+  const copy = (zh ? COPY_ZH : COPY)[action];
   const { eligible, skipped } = bulkEligibility(
     { id: me.id, role: me.role },
     action,
@@ -108,25 +147,44 @@ export function BulkActionDialog({
       );
       const verb =
         action === "ban"
-          ? "banned"
+          ? zh
+            ? "已封禁"
+            : "banned"
           : action === "unban"
-            ? "unbanned"
-            : "deleted";
+            ? zh
+              ? "已解封"
+              : "unbanned"
+            : zh
+              ? "已删除"
+              : "deleted";
       toast.success(
-        `${outcome.done.length} ${outcome.done.length === 1 ? "captain" : "captains"} ${verb}`,
+        zh
+          ? `已处理 ${outcome.done.length} 位船长（${verb}）`
+          : `${outcome.done.length} ${outcome.done.length === 1 ? "captain" : "captains"} ${verb}`,
         outcome.skipped.length
           ? {
-              description: `Skipped ${outcome.skipped.length}: ${outcome.skipped
-                .map((s) => `${s.displayName ?? s.id} (${s.reason})`)
-                .join("; ")}`,
+              description: zh
+                ? `跳过 ${outcome.skipped.length} 位：${outcome.skipped
+                    .map(
+                      (s) =>
+                        `${s.displayName ?? s.id}（${localizeServerText(s.reason, "zh")}）`,
+                    )
+                    .join("；")}`
+                : `Skipped ${outcome.skipped.length}: ${outcome.skipped
+                    .map((s) => `${s.displayName ?? s.id} (${s.reason})`)
+                    .join("; ")}`,
             }
           : undefined,
       );
       onDone();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Something went wrong";
-      setError(message);
+        err instanceof Error
+          ? err.message
+          : zh
+            ? "出了点问题"
+            : "Something went wrong";
+      setError(zh ? localizeServerText(message, "zh") : message);
       if (/only the admin|moderators and the admin|this door/i.test(message)) {
         onForbidden();
       }
@@ -146,24 +204,38 @@ export function BulkActionDialog({
         <div className="space-y-2 text-sm">
           <div className="rounded-lg bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2 leading-relaxed">
             <span className="font-medium">
-              {count} {count === 1 ? "captain" : "captains"}
+              {zh
+                ? `${count} 位船长`
+                : `${count} ${count === 1 ? "captain" : "captains"}`}
             </span>{" "}
             <span className="text-muted-foreground">
               {count > 0
-                ? `will be reached: ${names(eligible)}.`
-                : "can be reached by this action."}
+                ? zh
+                  ? `将受此操作影响：${names(eligible, 6, zh)}。`
+                  : `will be reached: ${names(eligible)}.`
+                : zh
+                  ? "不受此操作影响。"
+                  : "can be reached by this action."}
             </span>
           </div>
           {skipped.length > 0 && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
-              <span className="font-medium">Skipped {skipped.length}:</span>{" "}
+              <span className="font-medium">
+                {zh
+                  ? `已跳过 ${skipped.length} 位：`
+                  : `Skipped ${skipped.length}:`}
+              </span>{" "}
               {skipped
                 .map(
                   (s) =>
-                    `${s.target.displayName} (${s.reason.replace(/\.$/, "")})`,
+                    `${s.target.displayName} (${
+                      zh
+                        ? localizeServerText(s.reason.replace(/\.$/, ""), "zh")
+                        : s.reason.replace(/\.$/, "")
+                    })`,
                 )
-                .join("; ")}
-              .
+                .join(zh ? "；" : "; ")}
+              {zh ? "。" : "."}
             </div>
           )}
         </div>
@@ -172,7 +244,7 @@ export function BulkActionDialog({
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between">
               <Label className="text-sm font-medium">
-                Reason for all of them
+                {zh ? "所有人共用的封禁理由" : "Reason for all of them"}
               </Label>
               <span className="text-[10px] text-muted-foreground">
                 {reason.length}/{BAN_REASON_MAX_LENGTH}
@@ -182,7 +254,11 @@ export function BulkActionDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={BAN_REASON_MAX_LENGTH}
-              placeholder="e.g. Coordinated harassment in harbor chat"
+              placeholder={
+                zh
+                  ? "例如：在港口聊天中协同骚扰他人"
+                  : "e.g. Coordinated harassment in harbor chat"
+              }
               autoFocus
               onKeyDown={(e) => e.key === "Enter" && canConfirm && confirm()}
             />
@@ -192,8 +268,17 @@ export function BulkActionDialog({
         {needsTypedCount && count > 0 && (
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">
-              Type <span className="font-mono">{count}</span> to confirm the
-              number of accounts
+              {zh ? (
+                <>
+                  输入 <span className="font-mono">{count}</span>{" "}
+                  以确认要处理的账号数量
+                </>
+              ) : (
+                <>
+                  Type <span className="font-mono">{count}</span> to confirm the
+                  number of accounts
+                </>
+              )}
             </Label>
             <Input
               value={typed}
@@ -214,7 +299,7 @@ export function BulkActionDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {zh ? "取消" : "Cancel"}
           </Button>
           <Button
             variant={copy.destructive ? "destructive" : "default"}

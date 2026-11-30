@@ -89,12 +89,8 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Lock In Boon/i })
         .first()
         .click();
-      await pageA
-        .getByText("Port Merchant Exchange")
-        .waitFor({ timeout: 8000 });
-      await pageB
-        .getByText("Port Merchant Exchange")
-        .waitFor({ timeout: 8000 });
+      await pageA.getByText("Port Purchase").waitFor({ timeout: 8000 });
+      await pageB.getByText("Port Purchase").waitFor({ timeout: 8000 });
     });
   } finally {
     await ctxA.close();

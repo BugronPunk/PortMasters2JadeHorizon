@@ -34,6 +34,7 @@ export function NotificationCenter({
               icon={current.icon}
               title={current.title}
               lines={current.lines}
+              kind={current.kind}
               onActivate={current.onActivate}
               toastId={current.id}
               dismiss={dismiss}

@@ -46,24 +46,29 @@ export function renownProgress(xp: number): RenownProgress {
   return { level, xpIntoLevel: xp - floor, xpForNextLevel: ceiling - floor };
 }
 
-export type RenownTitle = { minLevel: number; title: string };
+export type RenownTitle = { minLevel: number; title: string; titleZh: string };
 
 export const RENOWN_TITLES: RenownTitle[] = [
-  { minLevel: 1, title: "Deckhand" },
-  { minLevel: 3, title: "Able Seaman" },
-  { minLevel: 5, title: "Trade Officer" },
-  { minLevel: 8, title: "Harbor Captain" },
-  { minLevel: 12, title: "Fleet Commodore" },
-  { minLevel: 16, title: "Silk Road Legend" },
-  { minLevel: 21, title: "Silk Road Sovereign" },
+  { minLevel: 1, title: "Deckhand", titleZh: "见习水手" },
+  { minLevel: 3, title: "Able Seaman", titleZh: "一等水手" },
+  { minLevel: 5, title: "Trade Officer", titleZh: "通商吏" },
+  { minLevel: 8, title: "Harbor Captain", titleZh: "港务船长" },
+  { minLevel: 12, title: "Fleet Commodore", titleZh: "舰队提督" },
+  { minLevel: 16, title: "Silk Road Legend", titleZh: "丝路传奇" },
+  { minLevel: 21, title: "Silk Road Sovereign", titleZh: "丝路宗主" },
 ];
 
-export function renownTitleForLevel(level: number): string {
-  let title = RENOWN_TITLES[0].title;
+// [BILINGUAL] The caller picks the tongue. Server callers keep the English
+// default; client screens pass their own locale.
+export function renownTitleForLevel(
+  level: number,
+  locale: "en" | "zh" = "en",
+): string {
+  let title = RENOWN_TITLES[0];
   for (const t of RENOWN_TITLES) {
-    if (level >= t.minLevel) title = t.title;
+    if (level >= t.minLevel) title = t;
   }
-  return title;
+  return locale === "zh" ? title.titleZh : title.title;
 }
 
 // Renown's Gold effect: a few extra Gold at the very start of a fresh

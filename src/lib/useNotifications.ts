@@ -7,6 +7,9 @@ export type NotificationItem = {
   icon: string;
   title: string;
   lines: string[];
+  // A ledger notification's lines are engine text and need translating;
+  // a chat notification's lines are a captain's own words and must not be.
+  kind?: "ledger" | "chat";
   at: number;
   onActivate?: () => void;
 };

@@ -44,15 +44,15 @@ The source folder `src/components/portmasters` and a few `localStorage` keys suc
 
 Every round runs the same seven steps, and every captain in the harbor moves through them together. Nobody advances until everyone still active has readied up.
 
-| Step                | What happens                                                             |
-| ------------------- | ------------------------------------------------------------------------ |
-| Boon draft          | Draw from a fresh pool of boons that bend the rules for the coming round |
-| Phase 1: Purchase   | Buy raw materials from the port market                                   |
-| Barter              | Trade goods and Gold directly with the other captains                    |
-| Artisan management  | Hire artisans and assign what each of them crafts                        |
-| Phase 2: Orders     | Fill trade orders for Gold and Reputation                                |
-| Phase 3: Settlement | Production lands, wages and maintenance come due, pirates may find you   |
-| Phase 4: Shipyard   | Upgrade the ship, draft and rig modules                                  |
+| Step                       | What happens                                                             |
+| -------------------------- | ------------------------------------------------------------------------ |
+| Boon draft                 | Draw from a fresh pool of boons that bend the rules for the coming round |
+| Phase 1: Purchase          | Buy raw materials from the port market                                   |
+| Barter                     | Trade goods and Gold directly with the other captains                    |
+| Artisan management         | Hire artisans and assign what each of them crafts                        |
+| Phase 2: Trade Transaction | Fill trade orders for Gold and Reputation                                |
+| Phase 3: Settlement        | Production lands, wages and maintenance come due, pirates may find you   |
+| Phase 4: Shipyard          | Upgrade the ship, draft and rig modules                                  |
 
 A solo voyage has no second captain to barter with, so it skips the Barter step and moves straight from Phase 1 to artisan management, and it advances without a ready gate. A Horizon Voyage opens the round one step earlier, on the Sea Chart, where the port of call is chosen before the boon draft; a Tiding on that card is answered before the helm is free.
 

@@ -20,6 +20,8 @@ import { DIFFICULTIES, DIFFICULTY_ORDER } from "@/lib/game/difficulty";
 import { MERITS } from "@/lib/game/merits";
 import { MeritIcon } from "./shared";
 import { cn } from "@/lib/utils";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 
 // Shown both in the Lobby (a captain's standing account of who they are
 // across every voyage they've ever sailed) and on the Endgame screen
@@ -38,10 +40,12 @@ export function CaptainLegacyCard({
   // screen's compact copy leaves it out.
   onOpenAlmanac?: () => void;
 }) {
+  const { locale } = useLocale();
+  const t = (k: string) => uiString(k, locale);
   const { level, xpIntoLevel, xpForNextLevel } = renownProgress(
     legacy.renownXP,
   );
-  const title = renownTitleForLevel(level);
+  const title = renownTitleForLevel(level, locale);
   const pct =
     xpForNextLevel > 0
       ? Math.min(100, Math.round((xpIntoLevel / xpForNextLevel) * 100))
@@ -80,16 +84,20 @@ export function CaptainLegacyCard({
         </div>
         <div className="min-w-0">
           <div className="pm-serif text-[15px] leading-tight font-semibold pm-wrap">
-            Renown {level} · {title}
+            {t("renown")} {level} · {title}
           </div>
           <div className="mt-0.5 text-[10px] text-[oklch(0.42_0.04_210_/_0.9)] dark:text-muted-foreground">
-            {legacy.renownXP} XP earned in total
+            {legacy.renownXP}{" "}
+            {locale === "zh" ? "名望经验总计" : "XP earned in total"}
           </div>
         </div>
       </div>
       <Progress value={pct} className="mb-1 h-1.5" />
       <div className="mb-1.5 text-[10px] text-[oklch(0.42_0.04_210_/_0.9)] dark:text-muted-foreground">
-        {xpIntoLevel} / {xpForNextLevel} XP to Renown {level + 1}
+        {xpIntoLevel} / {xpForNextLevel}{" "}
+        {locale === "zh"
+          ? `名望经验，距 ${level + 1} 级`
+          : `XP to Renown ${level + 1}`}
       </div>
       <div
         className={cn(
@@ -100,8 +108,12 @@ export function CaptainLegacyCard({
         )}
       >
         {favorUnlocked
-          ? "🤝 Broker's Favor unlocked"
-          : `🔒 Broker's Favor unlocks at Renown ${BROKERS_FAVOR_UNLOCK_LEVEL}, ${renownTitleForLevel(BROKERS_FAVOR_UNLOCK_LEVEL)} (${favorLevelsToGo} level${favorLevelsToGo === 1 ? "" : "s"} to go)`}
+          ? locale === "zh"
+            ? "🤝 牙行恩惠已解锁"
+            : "🤝 Broker's Favor unlocked"
+          : locale === "zh"
+            ? `🔒 牙行恩惠在名望 ${BROKERS_FAVOR_UNLOCK_LEVEL} 级解锁（还差 ${favorLevelsToGo} 级）`
+            : `🔒 Broker's Favor unlocks at Renown ${BROKERS_FAVOR_UNLOCK_LEVEL}, ${renownTitleForLevel(BROKERS_FAVOR_UNLOCK_LEVEL)} (${favorLevelsToGo} level${favorLevelsToGo === 1 ? "" : "s"} to go)`}
       </div>
       <div className="mb-2.5 flex flex-wrap gap-1.5">
         {MERITS.map((m) => {
@@ -130,12 +142,15 @@ export function CaptainLegacyCard({
               </TooltipTrigger>
               <TooltipContent>
                 <div className="flex items-center gap-1.5 font-semibold">
-                  <MeritIcon id={m.id} className="h-3.5 w-3.5" /> {m.name}
+                  <MeritIcon id={m.id} className="h-3.5 w-3.5" />{" "}
+                  {tn(m, "name", locale)}
                 </div>
-                <div className="text-muted-foreground">{m.desc}</div>
+                <div className="text-muted-foreground">
+                  {tn(m, "desc", locale)}
+                </div>
                 {!earned && (
                   <div className="mt-1 text-muted-foreground">
-                    Not yet earned
+                    {locale === "zh" ? "尚未获得" : "Not yet earned"}
                   </div>
                 )}
               </TooltipContent>
@@ -151,21 +166,27 @@ export function CaptainLegacyCard({
                 <Ship className="h-3.5 w-3.5 text-primary" />{" "}
                 {legacy.voyagesCompleted}
               </div>
-              <div className="text-[9px] text-muted-foreground">Voyages</div>
+              <div className="text-[9px] text-muted-foreground">
+                {locale === "zh" ? "航程" : "Voyages"}
+              </div>
             </div>
             <div className="rounded-xl border border-foreground/[0.06] bg-card/50 py-1.5">
               <div className="flex items-center justify-center gap-1 text-sm font-bold">
                 <Crown className="h-3.5 w-3.5 text-amber-600" />{" "}
                 {legacy.seaMasterCrowns}
               </div>
-              <div className="text-[9px] text-muted-foreground">Sea Master</div>
+              <div className="text-[9px] text-muted-foreground">
+                {locale === "zh" ? "海上霸主" : "Sea Master"}
+              </div>
             </div>
             <div className="rounded-xl border border-foreground/[0.06] bg-card/50 py-1.5">
               <div className="flex items-center justify-center gap-1 text-sm font-bold">
                 <Trophy className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />{" "}
                 {legacy.bestScore}
               </div>
-              <div className="text-[9px] text-muted-foreground">Best Rep.</div>
+              <div className="text-[9px] text-muted-foreground">
+                {locale === "zh" ? "最高声望" : "Best Rep."}
+              </div>
             </div>
           </div>
           {perTier.length > 0 && (
@@ -175,7 +196,9 @@ export function CaptainLegacyCard({
                   <TooltipTrigger asChild>
                     <span className="inline-flex max-w-full cursor-default items-center gap-1 rounded-full border border-foreground/[0.06] bg-card/50 px-2 py-0.5 text-[10px] pm-wrap">
                       <span>{cfg.icon}</span>
-                      <span className="text-muted-foreground">{cfg.badge}</span>
+                      <span className="text-muted-foreground">
+                        {tn(cfg, "badge", locale)}
+                      </span>
                       {stats!.crowns > 0 && (
                         <span className="inline-flex items-center gap-0.5 font-semibold">
                           <Crown className="h-2.5 w-2.5 text-amber-500" />
@@ -188,11 +211,13 @@ export function CaptainLegacyCard({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <div className="font-semibold">{cfg.name}</div>
+                    <div className="font-semibold">
+                      {tn(cfg, "name", locale)}
+                    </div>
                     <div className="text-muted-foreground">
-                      {stats!.crowns} Sea Master crown
-                      {stats!.crowns === 1 ? "" : "s"} · best Reputation{" "}
-                      {stats!.bestScore}
+                      {locale === "zh"
+                        ? `${stats!.crowns} 次海上霸主 · 最高声望 ${stats!.bestScore}`
+                        : `${stats!.crowns} Sea Master crown${stats!.crowns === 1 ? "" : "s"} · best Reputation ${stats!.bestScore}`}
                     </div>
                   </TooltipContent>
                 </Tooltip>
@@ -204,19 +229,28 @@ export function CaptainLegacyCard({
             className="mt-2 rounded-xl border border-amber-600/20 bg-amber-500/[0.05] px-2.5 py-2"
           >
             <div className="text-[9px] font-semibold tracking-wide text-amber-800 uppercase dark:text-amber-300">
-              Jade Seals
+              {locale === "zh" ? "玉印" : "Jade Seals"}
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
               {sealTiers.map(({ key, cfg, done, next }) => (
                 <span key={key} className="text-[10px] pm-wrap">
-                  <span className="text-muted-foreground">{cfg.badge}</span>{" "}
+                  <span className="text-muted-foreground">
+                    {tn(cfg, "badge", locale)}
+                  </span>{" "}
                   <span className="font-semibold">
                     {done > 0
-                      ? `Seal ${sealRoman(done)} cleared`
-                      : "No seal cleared"}
+                      ? locale === "zh"
+                        ? `玉印 ${sealRoman(done)} 通关`
+                        : `Seal ${sealRoman(done)} cleared`
+                      : locale === "zh"
+                        ? "未通关"
+                        : "No seal cleared"}
                   </span>{" "}
                   <span className="text-muted-foreground">
-                    · Seal {sealRoman(next)} open
+                    ·{" "}
+                    {locale === "zh"
+                      ? `玉印 ${sealRoman(next)} 可选`
+                      : `Seal ${sealRoman(next)} open`}
                   </span>
                 </span>
               ))}
@@ -231,7 +265,7 @@ export function CaptainLegacyCard({
           className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-teal-600/25 bg-teal-500/[0.08] px-3 py-2 text-[12px] font-semibold text-teal-800 transition-colors hover:bg-teal-500/[0.14] dark:text-teal-300"
         >
           <BookOpen className="h-3.5 w-3.5" />
-          Open the Almanac
+          {t("view_almanac")}
         </button>
       )}
     </div>

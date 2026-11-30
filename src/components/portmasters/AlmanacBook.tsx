@@ -9,13 +9,23 @@ import {
 } from "@/lib/api";
 import {
   ALMANAC_HINT,
+  ALMANAC_HINT_ZH,
   ALMANAC_TYPE_LABEL,
+  ALMANAC_TYPE_LABEL_ZH,
   ALMANAC_TYPE_ORDER,
   type AlmanacType,
 } from "@/lib/game/almanac";
-import { CURIOS, MODULES, ORIGINS } from "@/lib/game/constants";
+import {
+  BOONS,
+  CURIOS,
+  MODULES,
+  ORIGINS,
+  PORT_NAMES_ZH,
+} from "@/lib/game/constants";
+import { TIDINGS, tidingText, tidingTitle } from "@/lib/game/tidings";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "@/lib/game/difficulty";
-import { sealName } from "@/lib/game/seals";
+import { sealByLevel, sealName } from "@/lib/game/seals";
+import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -37,40 +47,90 @@ import { cn } from "@/lib/utils";
 // a boon that no longer exists. While it is open it fetches fresh, since the
 // voyage that just ended may have added a record.
 
-function entryBadge(entry: AlmanacPageEntry) {
+function entryBadge(entry: AlmanacPageEntry, locale: Locale) {
+  const zh = locale === "zh";
   if (!entry.unlocked)
     return {
-      label: `Renown ${entry.unlockLevel}`,
+      label: zh ? `名望 ${entry.unlockLevel}` : `Renown ${entry.unlockLevel}`,
       className: "border-foreground/10 text-muted-foreground",
     };
   if (entry.used)
     return {
-      label: "Used",
+      label: zh ? "已用" : "Used",
       className:
         "border-teal-600/30 bg-teal-500/[0.12] text-teal-800 dark:text-teal-300",
     };
   if (entry.seen)
     return {
-      label: "Seen",
+      label: zh ? "已见" : "Seen",
       className:
         "border-amber-600/30 bg-amber-500/[0.12] text-amber-800 dark:text-amber-300",
     };
   return {
-    label: "Undiscovered",
+    label: zh ? "未发现" : "Undiscovered",
     className: "border-foreground/10 text-muted-foreground",
   };
+}
+
+// [BILINGUAL] Page names and summaries come off the server in English. This
+// resolves the matching content table row so the page can speak either
+// tongue.
+function entryText(entry: AlmanacPageEntry, locale: Locale) {
+  if (locale !== "zh") return { name: entry.name, summary: entry.summary };
+  switch (entry.type) {
+    case "curio": {
+      const c = CURIOS.find((x) => x.id === entry.id);
+      if (c)
+        return { name: tn(c, "name", locale), summary: tn(c, "desc", locale) };
+      break;
+    }
+    case "boon": {
+      const b = BOONS.find((x) => x.id === entry.id);
+      if (b)
+        return { name: tn(b, "name", locale), summary: tn(b, "desc", locale) };
+      break;
+    }
+    case "module": {
+      const m = MODULES.find((x) => x.id === entry.id);
+      if (m)
+        return { name: tn(m, "name", locale), summary: tn(m, "desc", locale) };
+      break;
+    }
+    case "origin": {
+      const o = ORIGINS.find((x) => x.id === entry.id);
+      if (o)
+        return { name: tn(o, "name", locale), summary: tn(o, "rule", locale) };
+      break;
+    }
+    case "port": {
+      const name = localeName(entry.id, PORT_NAMES_ZH, locale);
+      return { name, summary: entry.summaryZh ?? entry.summary };
+    }
+    case "tiding": {
+      const t = TIDINGS.find((x) => x.id === entry.id);
+      if (t)
+        return { name: tidingTitle(t, locale), summary: tidingText(t, locale) };
+      break;
+    }
+  }
+  return { name: entry.name, summary: entry.summary };
 }
 
 function EntryCard({
   entry,
   type,
+  locale,
 }: {
   entry: AlmanacPageEntry;
   type: AlmanacType;
+  locale: Locale;
 }) {
-  const badge = entryBadge(entry);
+  const badge = entryBadge(entry, locale);
   // A page the captain has not opened reveals nothing but its state.
   const blank = !entry.unlocked || !entry.seen;
+  const text = entryText(entry, locale);
+  const zh = locale === "zh";
+  const hint = (zh ? ALMANAC_HINT_ZH : ALMANAC_HINT)[type];
   return (
     <div
       data-almanac-key={entry.key}
@@ -95,7 +155,7 @@ function EntryCard({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <div className="min-w-0 text-[12px] font-semibold pm-wrap">
-              {blank ? "A blank page" : entry.name}
+              {blank ? (zh ? "空白页" : "A blank page") : text.name}
             </div>
             <span
               className={cn(
@@ -108,10 +168,12 @@ function EntryCard({
           </div>
           <p className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
             {!entry.unlocked
-              ? `Unlocks at Renown ${entry.unlockLevel}.`
+              ? zh
+                ? `名望 ${entry.unlockLevel} 级解锁。`
+                : `Unlocks at Renown ${entry.unlockLevel}.`
               : !entry.seen
-                ? ALMANAC_HINT[type]
-                : entry.summary}
+                ? hint
+                : text.summary}
           </p>
         </div>
       </div>
@@ -119,68 +181,116 @@ function EntryCard({
   );
 }
 
-function VoyageCard({ voyage }: { voyage: AlmanacVoyage }) {
+function VoyageCard({
+  voyage,
+  locale,
+}: {
+  voyage: AlmanacVoyage;
+  locale: Locale;
+}) {
+  const zh = locale === "zh";
   const difficulty =
     DIFFICULTIES[voyage.difficulty] ?? DIFFICULTIES[DIFFICULTY_ORDER[0]];
   const origin = voyage.origin
     ? ORIGINS.find((o) => o.id === voyage.origin)
     : undefined;
   const modules = (voyage.build.modules ?? [])
-    .map((id) => MODULES.find((m) => m.id === id)?.name ?? id)
+    .map((id) => {
+      const m = MODULES.find((x) => x.id === id);
+      return m ? tn(m, "name", locale) : id;
+    })
     .join(", ");
   const curios = (voyage.build.curios ?? [])
-    .map((id) => CURIOS.find((c) => c.id === id)?.name ?? id)
+    .map((id) => {
+      const c = CURIOS.find((x) => x.id === id);
+      return c ? tn(c, "name", locale) : id;
+    })
     .join(", ");
   const route = voyage.route
-    .map((step) => step.port)
+    .map((step) => {
+      const port = step.port;
+      if (!port) return "";
+      return localeName(port, PORT_NAMES_ZH, locale);
+    })
     .filter((port): port is string => Boolean(port))
     .join(" · ");
   const outcome =
     voyage.outcome === "completed"
-      ? "Voyage completed"
+      ? zh
+        ? "航程完成"
+        : "Voyage completed"
       : voyage.outcome === "bankrupt"
-        ? "Went bankrupt"
+        ? zh
+          ? "宣告破产"
+          : "Went bankrupt"
         : voyage.outcome === "defaulted"
-          ? "Defaulted on a loan"
+          ? zh
+            ? "借贷违约"
+            : "Defaulted on a loan"
           : voyage.outcome === "impounded"
-            ? "Ship impounded"
-            : "Unfinished";
+            ? zh
+              ? "船只被扣"
+              : "Ship impounded"
+            : zh
+              ? "未完航程"
+              : "Unfinished";
   const date = new Date(voyage.createdAt);
+  const seal = voyage.seal > 0 ? sealByLevel(voyage.seal) : null;
+  const buildParts = [
+    modules ? (zh ? `船械 ${modules}` : `modules ${modules}`) : "",
+    curios ? (zh ? `珍玩 ${curios}` : `curios ${curios}`) : "",
+    voyage.build.shipLevel
+      ? zh
+        ? `船级 ${voyage.build.shipLevel}`
+        : `ship level ${voyage.build.shipLevel}`
+      : "",
+  ].filter(Boolean);
   return (
     <div className="rounded-xl border border-foreground/[0.08] bg-card/55 p-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <div className="text-[12px] font-semibold">
-          {difficulty.icon} {difficulty.name}
-          {voyage.seal > 0 ? ` · ${sealName(voyage.seal)}` : ""}
+          {difficulty.icon} {tn(difficulty, "name", locale)}
+          {seal
+            ? ` · ${tn(seal, "name", locale)}`
+            : voyage.seal > 0
+              ? ` · ${sealName(voyage.seal)}`
+              : ""}
         </div>
         <div className="text-[10px] text-muted-foreground">
-          {date.toLocaleDateString()} ·{" "}
-          {voyage.mode === "horizon" ? "Horizon" : "Classic"}
-          {voyage.dayKey ? " · Daily" : ""}
+          {date.toLocaleDateString(zh ? "zh-CN" : "en-US")} ·{" "}
+          {voyage.mode === "horizon"
+            ? zh
+              ? "远洋"
+              : "Horizon"
+            : zh
+              ? "经典"
+              : "Classic"}
+          {voyage.dayKey ? (zh ? " · 每日" : " · Daily") : ""}
         </div>
       </div>
       <div className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-        {origin ? `${origin.icon} ${origin.name}` : "No origin recorded"}
-        {route ? ` · Route: ${route}` : ""}
+        {origin
+          ? `${origin.icon} ${tn(origin, "name", locale)}`
+          : zh
+            ? "未记出身"
+            : "No origin recorded"}
+        {route ? (zh ? ` · 航线：${route}` : ` · Route: ${route}`) : ""}
       </div>
       <div className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-        {modules || curios || voyage.build.shipLevel
-          ? `Final build: ${[
-              modules ? `modules ${modules}` : "",
-              curios ? `curios ${curios}` : "",
-              voyage.build.shipLevel
-                ? `ship level ${voyage.build.shipLevel}`
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}`
-          : "No final build recorded"}
+        {buildParts.length
+          ? zh
+            ? `最终配置：${buildParts.join(" · ")}`
+            : `Final build: ${buildParts.join(" · ")}`
+          : zh
+            ? "未记最终配置"
+            : "No final build recorded"}
       </div>
       <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[10px]">
         <span className="font-semibold">{outcome}</span>
         <span className="text-muted-foreground">
-          {voyage.legsCleared} leg{voyage.legsCleared === 1 ? "" : "s"} cleared
-          · {voyage.reputation} Reputation · {voyage.gold} Gold
+          {zh
+            ? `通过 ${voyage.legsCleared} 个航段 · 声望 ${voyage.reputation} · 金币 ${voyage.gold}`
+            : `${voyage.legsCleared} leg${voyage.legsCleared === 1 ? "" : "s"} cleared · ${voyage.reputation} Reputation · ${voyage.gold} Gold`}
         </span>
       </div>
     </div>
@@ -194,6 +304,8 @@ export function AlmanacBook({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   const [book, setBook] = useState<AlmanacResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -207,14 +319,24 @@ export function AlmanacBook({
       (err: unknown) => {
         if (!alive) return;
         setError(
-          err instanceof Error ? err.message : "The book would not open.",
+          err instanceof Error
+            ? err.message
+            : zh
+              ? "书卷未能打开。"
+              : "The book would not open.",
         );
       },
     );
     return () => {
       alive = false;
     };
+    // `zh` is read only for the error line; refetching on a language switch
+    // would be pointless churn.
   }, [open]);
+
+  const schedule = zh
+    ? (book?.scheduleZh ?? book?.schedule ?? [])
+    : (book?.schedule ?? []);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -224,12 +346,12 @@ export function AlmanacBook({
             <span className="grid size-8 place-items-center rounded-lg border border-teal-600/25 bg-teal-500/[0.12] text-teal-800 dark:text-teal-300">
               <BookOpen className="h-4 w-4" />
             </span>
-            The Almanac
+            {zh ? "航海宝鉴" : "The Almanac"}
           </DialogTitle>
           <DialogDescription>
-            Everything the Silk Road has shown you. Renown opens the pages, and
-            each entry is marked once it has been offered and once it has
-            actually been used.
+            {zh
+              ? "丝路为你展开的一切。名望开启书页，每一页在你初次见到和被真正选用时，都会留下印记。"
+              : "Everything the Silk Road has shown you. Renown opens the pages, and each entry is marked once it has been offered and once it has actually been used."}
           </DialogDescription>
         </DialogHeader>
 
@@ -245,19 +367,20 @@ export function AlmanacBook({
           <>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px]">
               <div className="font-semibold">
-                Renown {book.renownLevel} · {book.counts.seen} of{" "}
-                {book.counts.total} pages seen · {book.counts.used} used
+                {zh
+                  ? `名望 ${book.renownLevel} · 已见 ${book.counts.seen} / ${book.counts.total} 页 · 已用 ${book.counts.used}`
+                  : `Renown ${book.renownLevel} · ${book.counts.seen} of ${book.counts.total} pages seen · ${book.counts.used} used`}
               </div>
             </div>
             <Tabs defaultValue="curio" className="min-h-0">
               <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
                 {ALMANAC_TYPE_ORDER.map((type) => (
                   <TabsTrigger key={type} value={type} className="text-[11px]">
-                    {ALMANAC_TYPE_LABEL[type]}
+                    {(zh ? ALMANAC_TYPE_LABEL_ZH : ALMANAC_TYPE_LABEL)[type]}
                   </TabsTrigger>
                 ))}
                 <TabsTrigger value="voyages" className="text-[11px]">
-                  Voyages
+                  {zh ? "航程" : "Voyages"}
                 </TabsTrigger>
               </TabsList>
               <div className="max-h-[46vh] overflow-y-auto pr-1">
@@ -271,6 +394,7 @@ export function AlmanacBook({
                             key={entry.key}
                             entry={entry}
                             type={type}
+                            locale={locale}
                           />
                         ))}
                     </div>
@@ -279,13 +403,18 @@ export function AlmanacBook({
                 <TabsContent value="voyages" className="mt-2">
                   {book.voyages.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-foreground/15 p-4 text-center text-[12px] text-muted-foreground">
-                      No voyage has finished yet. The book remembers the ones
-                      that do.
+                      {zh
+                        ? "尚无完成的航程。书卷会记住每一段走完的路。"
+                        : "No voyage has finished yet. The book remembers the ones that do."}
                     </div>
                   ) : (
                     <div className="space-y-2">
                       {book.voyages.map((voyage) => (
-                        <VoyageCard key={voyage.id} voyage={voyage} />
+                        <VoyageCard
+                          key={voyage.id}
+                          voyage={voyage}
+                          locale={locale}
+                        />
                       ))}
                     </div>
                   )}
@@ -294,10 +423,10 @@ export function AlmanacBook({
             </Tabs>
             <div className="border-t border-foreground/[0.06] pt-2">
               <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                What Renown opens
+                {zh ? "名望开启之物" : "What Renown opens"}
               </div>
               <ul className="mt-1 space-y-0.5 text-[10px] leading-snug text-muted-foreground">
-                {book.schedule.map((line) => (
+                {schedule.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>

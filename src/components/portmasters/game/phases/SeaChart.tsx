@@ -20,10 +20,17 @@ import {
 import {
   burdenById,
   curioById,
+  PORT_NAMES_ZH,
   type Burden,
   type Curio,
 } from "@/lib/game/constants";
-import { describeTidingChoice, tidingById } from "@/lib/game/tidings";
+import {
+  describeTidingChoice,
+  tidingById,
+  tidingChoiceLabel,
+  tidingText,
+  tidingTitle,
+} from "@/lib/game/tidings";
 import {
   CHART_TRAIT_INFO,
   type GameContext,
@@ -31,6 +38,8 @@ import {
 } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import type { PublicUser } from "@/lib/api";
+import { useLocale, tn, localeName } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
 import { ReadyBar } from "../ReadyBar";
 import type { PhaseSync } from "./PhaseShared";
@@ -54,6 +63,7 @@ export function SeaChart({
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
+  const { locale } = useLocale();
   const options = chartOptions(game);
   const selected = game.portOfCall;
   const trait = activeChartTrait(game);
@@ -72,12 +82,14 @@ export function SeaChart({
     return (
       <div className="max-w-md mx-auto text-center py-10">
         <div className="text-2xl font-bold mb-1 pm-text-gold">
-          ⚓ Course Set
+          {locale === "zh" ? "⚓ 航向已定" : "⚓ Course Set"}
         </div>
         <p className="text-sm text-muted-foreground mb-5">
           {selected
-            ? `The helm is set for ${selected}. The leg begins once every captain has chosen.`
-            : "The leg begins once every captain has chosen."}
+            ? locale === "zh"
+              ? `船头已对准${localeName(selected, PORT_NAMES_ZH, locale)}。${uiString("leg_begins_all", locale)}`
+              : `The helm is set for ${selected}. ${uiString("leg_begins_all", locale)}`
+            : uiString("leg_begins_all", locale)}
         </p>
         <ReadyBar
           ready={phaseSync.ready}
@@ -89,7 +101,7 @@ export function SeaChart({
           className="rounded-xl"
           onClick={phaseSync.cancelReady}
         >
-          ↩️ Change the port of call
+          {locale === "zh" ? "↩️ 更换停靠港" : "↩️ Change the port of call"}
         </Button>
       </div>
     );
@@ -98,12 +110,13 @@ export function SeaChart({
   return (
     <div className="max-w-4xl mx-auto text-center py-2">
       <div className="text-2xl font-bold mb-1 pm-text-gold">
-        🧭 The Sea Chart
+        🧭 {uiString("sea_chart", locale)}
       </div>
       <p className="text-sm text-muted-foreground mb-2">
-        Round {game.currentRound}
-        {game.chart ? ` · Leg ${game.chart.leg}` : ""}. Choose this round&apos;s
-        port of call.
+        {uiString("round", locale)} {game.currentRound}
+        {game.chart
+          ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
+          : ""}. {uiString("choose_port", locale)}
       </p>
       {!game.solo && (
         <ReadyBar
@@ -118,13 +131,15 @@ export function SeaChart({
         // on without a choice is exactly what the engine fallback does.
         <div className="py-8">
           <p className="text-sm text-muted-foreground mb-4">
-            The chart is blank. Sail on and the Navigator will take the helm.
+            {locale === "zh"
+              ? "海图空白。继续前行，领航员将接管航向。"
+              : "The chart is blank. Sail on and the Navigator will take the helm."}
           </p>
           <Button
             className="pm-grad-emerald text-white rounded-xl"
             onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
           >
-            🚢 Set Sail
+            🚢 {uiString("set_sail", locale)}
           </Button>
         </div>
       ) : (
@@ -163,25 +178,32 @@ export function SeaChart({
                 >
                   <div className="text-5xl mb-2">⚓</div>
                   <div className="font-semibold text-foreground mb-2">
-                    {card.port}
+                    {localeName(card.port, PORT_NAMES_ZH, locale)}
                   </div>
                   {info && (
                     <div className="rounded-lg border border-teal-500/25 bg-teal-500/[0.06] px-2.5 py-1.5 mb-2 text-[11px] leading-relaxed">
                       <div className="font-semibold">
-                        {info.icon} <Term term={info.name}>{info.name}</Term>
+                        {info.icon}{" "}
+                        <Term term={info.name}>{tn(info, "name", locale)}</Term>
                       </div>
-                      <div className="text-muted-foreground">{info.desc}</div>
+                      <div className="text-muted-foreground">
+                        {tn(info, "desc", locale)}
+                      </div>
                     </div>
                   )}
                   <div className="text-[11px] text-muted-foreground leading-relaxed flex-1 mb-4">
                     {card.tiding && (
                       <div className="mb-1 font-semibold text-amber-700 dark:text-amber-300">
-                        📜 A Tiding waits here
+                        {locale === "zh"
+                          ? "📜 此处有见闻"
+                          : "📜 A Tiding waits here"}
                       </div>
                     )}
                     {card.leads.length > 0
-                      ? `Leads onward to ${card.leads.join(", ")}.`
-                      : "This is the leg's final port."}
+                      ? locale === "zh"
+                        ? `前方可达 ${card.leads.map((p) => localeName(p, PORT_NAMES_ZH, locale)).join("、")}。`
+                        : `Leads onward to ${card.leads.join(", ")}.`
+                      : uiString("final_port", locale)}
                   </div>
                   <Button
                     className={cn(
@@ -195,7 +217,13 @@ export function SeaChart({
                       act((g, l) => choosePortOfCall(g, card.port, l))
                     }
                   >
-                    {isSelected ? "✅ Port of Call" : "🧭 Sail Here"}
+                    {isSelected
+                      ? locale === "zh"
+                        ? "✅ 本回合港口"
+                        : "✅ Port of Call"
+                      : locale === "zh"
+                        ? "🧭 驶向此港"
+                        : "🧭 Sail Here"}
                   </Button>
                 </motion.div>
               );
@@ -204,8 +232,14 @@ export function SeaChart({
 
           {assessment && (
             <p className="text-xs text-amber-700 dark:text-amber-300 mt-3">
-              ⚖️ The Emperor&apos;s assessor waits at this leg&apos;s final
-              port. The Assessment falls at this round&apos;s settlement.
+              {locale === "zh" ? (
+                "⚖️ 本航段末港有朝廷考核。考核将在本回合结算时进行。"
+              ) : (
+                <>
+                  ⚖️ The Emperor&apos;s assessor waits at this leg&apos;s final
+                  port. The Assessment falls at this round&apos;s settlement.
+                </>
+              )}
             </p>
           )}
 
@@ -213,10 +247,12 @@ export function SeaChart({
             <div className="pm-glass rounded-xl border border-teal-500/25 p-4 mt-4 text-left">
               <div className="text-sm font-semibold mb-1">
                 {traitInfo.icon}{" "}
-                <Term term={traitInfo.name}>{traitInfo.name}</Term>
+                <Term term={traitInfo.name}>
+                  {tn(traitInfo, "name", locale)}
+                </Term>
               </div>
               <div className="text-xs text-muted-foreground">
-                {traitInfo.desc}
+                {tn(traitInfo, "desc", locale)}
               </div>
               {trait === "temple" && <TempleShop game={game} act={act} />}
             </div>
@@ -224,13 +260,17 @@ export function SeaChart({
 
           {selected && story && (
             <div className="pm-glass rounded-xl border border-amber-500/30 p-4 mt-4 text-left">
-              <div className="text-sm font-semibold mb-1">📜 {story.title}</div>
+              <div className="text-sm font-semibold mb-1">
+                📜 {tidingTitle(story, locale)}
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mb-3">
-                {story.text}
+                {tidingText(story, locale)}
               </p>
               {game.origin === "pilgrim" && (
                 <p className="text-[11px] text-teal-700 dark:text-teal-300 mb-2">
-                  🏺 Your Pilgrim&apos;s eye reads the exact odds.
+                  {locale === "zh"
+                    ? "🏺 朝圣者的目光能读出确切的概率。"
+                    : "🏺 Your Pilgrim's eye reads the exact odds."}
                 </p>
               )}
               <div className="space-y-2">
@@ -244,9 +284,15 @@ export function SeaChart({
                     }
                     className="w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]"
                   >
-                    <div className="text-xs font-semibold">{c.label}</div>
+                    <div className="text-xs font-semibold">
+                      {tidingChoiceLabel(story, c, locale)}
+                    </div>
                     <div className="text-[11px] text-muted-foreground">
-                      {describeTidingChoice(c, game.origin === "pilgrim")}
+                      {describeTidingChoice(
+                        c,
+                        game.origin === "pilgrim",
+                        locale,
+                      )}
                     </div>
                   </button>
                 ))}
@@ -257,22 +303,40 @@ export function SeaChart({
           {selected && !story && storyRecord && (
             <div className="pm-glass rounded-xl border border-amber-500/25 p-4 mt-4 text-left">
               <div className="text-sm font-semibold mb-1">
-                📜 {tidingById(storyRecord.tiding)?.title ?? storyRecord.tiding}
+                📜{" "}
+                {(() => {
+                  const resolved = tidingById(storyRecord.tiding);
+                  return resolved
+                    ? tidingTitle(resolved, locale)
+                    : storyRecord.tiding;
+                })()}
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                {storyRecord.result}
+                {locale === "zh"
+                  ? (storyRecord.resultZh ?? storyRecord.result)
+                  : storyRecord.result}
               </p>
               <p className="text-[11px] text-muted-foreground/80 mt-2">
-                The Tiding is answered. The course is set.
+                {locale === "zh"
+                  ? "见闻已定。航向已锁。"
+                  : "The Tiding is answered. The course is set."}
               </p>
             </div>
           )}
 
           {preview.length > 0 && (
             <div className="mt-4 text-[11px] text-muted-foreground">
-              <span className="font-semibold">The waters ahead: </span>
+              <span className="font-semibold">
+                {locale === "zh" ? "前方水域：" : "The waters ahead: "}
+              </span>
               {preview
-                .map((p) => `R${p.round} ${p.ports.join(" or ")}`)
+                .map((p) =>
+                  locale === "zh"
+                    ? `第 ${p.round} 回合 ${p.ports
+                        .map((port) => localeName(port, PORT_NAMES_ZH, locale))
+                        .join(" 或 ")}`
+                    : `R${p.round} ${p.ports.join(" or ")}`,
+                )
                 .join(" · ")}
             </div>
           )}
@@ -280,12 +344,14 @@ export function SeaChart({
           <div className="mt-5">
             {story ? (
               <p className="text-xs text-muted-foreground mb-2">
-                Answer the Tiding before setting sail.
+                {locale === "zh"
+                  ? "回答见闻后方可启航。"
+                  : "Answer the Tiding before setting sail."}
               </p>
             ) : (
               !selected && (
                 <p className="text-xs text-muted-foreground mb-2">
-                  Choose a port of call before setting sail.
+                  {uiString("choose_port", locale)}
                 </p>
               )
             )}
@@ -300,7 +366,7 @@ export function SeaChart({
               disabled={!selected || !!story}
               onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
             >
-              🚢 Set Sail
+              🚢 {uiString("set_sail", locale)}
             </Button>
           </div>
         </>
@@ -320,6 +386,7 @@ function TempleShop({
   game: GameState;
   act: (fn: (g: GameState, logs: string[]) => void) => void;
 }) {
+  const { locale } = useLocale();
   const curios = game.templeCurioChoices
     .map((id) => curioById(id))
     .filter((c): c is Curio => Boolean(c));
@@ -334,7 +401,11 @@ function TempleShop({
       {curios.length > 0 && (
         <div>
           <div className="text-xs font-semibold mb-1.5">
-            ⛩️ The keeper&apos;s tray ({curioCost} Gold each)
+            {locale === "zh" ? (
+              `⛩️ 庙宇供品（每件 ${curioCost} ${uiString("gold", locale)}）`
+            ) : (
+              <>⛩️ The keeper&apos;s tray ({curioCost} Gold each)</>
+            )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {curios.map((c) => (
@@ -343,10 +414,10 @@ function TempleShop({
                 className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5"
               >
                 <div className="text-xs font-semibold">
-                  {c.icon} <Term term={c.name}>{c.name}</Term>
+                  {c.icon} <Term term={c.name}>{tn(c, "name", locale)}</Term>
                 </div>
                 <div className="text-[11px] text-muted-foreground mb-2">
-                  {c.desc}
+                  {tn(c, "desc", locale)}
                 </div>
                 <Button
                   size="sm"
@@ -355,7 +426,9 @@ function TempleShop({
                   disabled={game.money < curioCost}
                   onClick={() => act((g, l) => takeTempleCurio(g, c.id, l))}
                 >
-                  Take it for {curioCost} Gold
+                  {locale === "zh"
+                    ? `花费 ${curioCost} 金币获取`
+                    : `Take it for ${curioCost} Gold`}
                 </Button>
               </div>
             ))}
@@ -365,8 +438,9 @@ function TempleShop({
       {burdens.length > 0 && (
         <div>
           <div className="text-xs font-semibold mb-1.5">
-            ⛩️ Rites to lift a Burden (
-            {shedCost === 0 ? "free for the Pilgrim" : `${shedCost} Gold`})
+            {locale === "zh"
+              ? `⛩️ 祈福卸下负担（${shedCost === 0 ? "香客免费" : `${shedCost} 金币`}）`
+              : `⛩️ Rites to lift a Burden (${shedCost === 0 ? "free for the Pilgrim" : `${shedCost} Gold`})`}
           </div>
           <div className="space-y-2">
             {burdens.map((b) => (
@@ -376,10 +450,10 @@ function TempleShop({
               >
                 <div className="text-left">
                   <div className="text-xs font-semibold">
-                    {b.icon} {b.name}
+                    {b.icon} {tn(b, "name", locale)}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {b.desc}
+                    {tn(b, "desc", locale)}
                   </div>
                 </div>
                 <Button
@@ -390,8 +464,12 @@ function TempleShop({
                   onClick={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
                 >
                   {shedCost === 0
-                    ? "Lift it, free"
-                    : `Lift it for ${shedCost} Gold`}
+                    ? locale === "zh"
+                      ? "免费消除"
+                      : "Lift it, free"
+                    : locale === "zh"
+                      ? `花费 ${shedCost} 金币消除`
+                      : `Lift it for ${shedCost} Gold`}
                 </Button>
               </div>
             ))}
