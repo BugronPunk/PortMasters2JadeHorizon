@@ -1,0 +1,930 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --font-sans:
+    "Nunito Variable", "Nunito", ui-rounded, "Avenir Next", system-ui,
+    sans-serif;
+  --font-display:
+    "Noto Serif SC Variable", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  --font-hand: "Caveat Variable", "Bradley Hand", "Segoe Print", cursive;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.95rem;
+
+  /* Celestial Dawn: warm ivory skies, a pale jade horizon, ink dark
+     enough to read at a glance, and three accents borrowed from the
+     harbor itself. Vermilion is reserved for seals and ceremony, gold
+     for memory and reward, jade for every action that moves the trade
+     forward. */
+  --background: oklch(0.975 0.012 90);
+  --foreground: oklch(0.275 0.032 246);
+  --card: oklch(0.994 0.006 90);
+  --card-foreground: oklch(0.275 0.032 246);
+  --popover: oklch(0.995 0.005 90);
+  --popover-foreground: oklch(0.275 0.032 246);
+  --primary: oklch(0.455 0.088 166);
+  --primary-foreground: oklch(0.985 0.008 90);
+  --secondary: oklch(0.945 0.019 88);
+  --secondary-foreground: oklch(0.34 0.035 238);
+  --muted: oklch(0.951 0.014 88);
+  --muted-foreground: oklch(0.46 0.032 238);
+  --accent: oklch(0.81 0.105 82);
+  --accent-foreground: oklch(0.3 0.055 72);
+  --destructive: oklch(0.55 0.17 28);
+  --border: oklch(0.42 0.035 80 / 0.17);
+  --input: oklch(0.4 0.035 80 / 0.23);
+  --ring: oklch(0.5 0.085 166);
+
+  /* Shared accents for the surfaces below. */
+  --jade: oklch(0.455 0.088 166);
+  --jade-deep: oklch(0.35 0.072 170);
+  --jade-soft: oklch(0.82 0.045 166);
+  --gold: oklch(0.76 0.11 80);
+  --gold-soft: oklch(0.93 0.052 88);
+  --vermilion: oklch(0.49 0.15 30);
+  --ink: oklch(0.275 0.032 246);
+  --ink-soft: oklch(0.46 0.032 238);
+}
+
+.dark {
+  --background: oklch(0.175 0.025 235);
+  --foreground: oklch(0.94 0.012 90);
+  --card: oklch(0.215 0.026 235);
+  --card-foreground: oklch(0.94 0.012 90);
+  --popover: oklch(0.22 0.026 235);
+  --popover-foreground: oklch(0.94 0.012 90);
+  --primary: oklch(0.7 0.095 166);
+  --primary-foreground: oklch(0.18 0.026 235);
+  --secondary: oklch(0.27 0.026 235);
+  --secondary-foreground: oklch(0.93 0.012 90);
+  --muted: oklch(0.26 0.025 235);
+  --muted-foreground: oklch(0.76 0.022 228);
+  --accent: oklch(0.81 0.105 82);
+  --accent-foreground: oklch(0.25 0.045 72);
+  --destructive: oklch(0.65 0.16 28);
+  --border: oklch(1 0 0 / 0.13);
+  --input: oklch(1 0 0 / 0.17);
+  --ring: oklch(0.7 0.095 166);
+
+  --jade: oklch(0.7 0.095 166);
+  --jade-deep: oklch(0.78 0.085 166);
+  --jade-soft: oklch(0.38 0.05 168);
+  --gold: oklch(0.82 0.1 82);
+  --gold-soft: oklch(0.35 0.055 80);
+  --vermilion: oklch(0.7 0.14 30);
+  --ink: oklch(0.94 0.012 90);
+  --ink-soft: oklch(0.76 0.022 228);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100%;
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: oklch(0.81 0.105 82 / 0.38);
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+}
+
+/* =====================================================================
+   The harbor surface system
+   ===================================================================== */
+@layer utilities {
+  /* A luminous dawn coast. Warm ivory at the top of the sky, pale jade
+     and sea blue toward the waterline, with a low sun warming one edge.
+     The whole field is quiet enough for dense parchment panels to sit
+     on it without fighting for attention. */
+  .pm-canvas {
+    position: relative;
+    isolation: isolate;
+    color: var(--ink);
+    background:
+      radial-gradient(
+        1200px 780px at 8% -10%,
+        oklch(0.95 0.055 84 / 0.62),
+        transparent 60%
+      ),
+      radial-gradient(
+        1080px 720px at 104% 2%,
+        oklch(0.91 0.028 232 / 0.34),
+        transparent 56%
+      ),
+      radial-gradient(
+        980px 700px at 92% 104%,
+        oklch(0.9 0.038 166 / 0.24),
+        transparent 60%
+      ),
+      linear-gradient(
+        172deg,
+        oklch(0.993 0.007 92) 0%,
+        oklch(0.978 0.013 90) 26%,
+        oklch(0.963 0.016 100) 52%,
+        oklch(0.956 0.017 156) 78%,
+        oklch(0.953 0.016 208) 100%
+      );
+    background-attachment: fixed;
+  }
+  .dark .pm-canvas {
+    color: var(--foreground);
+    background:
+      radial-gradient(
+        1100px 720px at 10% -8%,
+        oklch(0.31 0.04 70 / 0.35),
+        transparent 58%
+      ),
+      radial-gradient(
+        1000px 700px at 98% 4%,
+        oklch(0.25 0.035 220 / 0.3),
+        transparent 56%
+      ),
+      linear-gradient(
+        172deg,
+        oklch(0.2 0.026 235) 0%,
+        oklch(0.16 0.023 238) 100%
+      );
+    background-attachment: fixed;
+  }
+
+  /* Frosted parchment. The grain of the surface comes from a single soft
+     vertical wash rather than a glossy highlight, so panels read as paper
+     resting in daylight instead of polished plastic. */
+  .pm-paper {
+    background: linear-gradient(
+      180deg,
+      oklch(0.995 0.006 90 / 0.94),
+      oklch(0.975 0.013 88 / 0.91)
+    );
+    border: 1px solid oklch(0.42 0.035 80 / 0.15);
+    box-shadow:
+      0 6px 26px -18px oklch(0.3 0.04 72 / 0.28),
+      0 1px 2px oklch(0.3 0.04 72 / 0.05);
+    backdrop-filter: blur(12px) saturate(104%);
+    -webkit-backdrop-filter: blur(12px) saturate(104%);
+  }
+  .pm-glass {
+    background: linear-gradient(
+      180deg,
+      oklch(0.998 0.005 90 / 0.8),
+      oklch(0.976 0.012 88 / 0.75)
+    );
+    border: 1px solid oklch(0.42 0.035 80 / 0.16);
+    box-shadow:
+      0 5px 24px -18px oklch(0.3 0.04 72 / 0.24),
+      0 1px 2px oklch(0.3 0.04 72 / 0.04);
+    backdrop-filter: blur(16px) saturate(106%);
+    -webkit-backdrop-filter: blur(16px) saturate(106%);
+  }
+  .pm-glass-strong {
+    background: linear-gradient(
+      180deg,
+      oklch(0.997 0.006 90 / 0.985),
+      oklch(0.974 0.014 88 / 0.975)
+    );
+    border: 1px solid oklch(0.42 0.035 80 / 0.2);
+    box-shadow:
+      0 28px 68px -34px oklch(0.27 0.04 70 / 0.32),
+      0 2px 8px -2px oklch(0.3 0.04 72 / 0.08);
+    backdrop-filter: blur(22px) saturate(106%);
+    -webkit-backdrop-filter: blur(22px) saturate(106%);
+  }
+  .dark .pm-paper,
+  .dark .pm-glass,
+  .dark .pm-glass-strong {
+    background: linear-gradient(
+      180deg,
+      oklch(0.225 0.026 235 / 0.96),
+      oklch(0.195 0.024 238 / 0.96)
+    );
+    border-color: oklch(1 0 0 / 0.1);
+    box-shadow:
+      0 22px 56px -32px oklch(0.03 0.01 240 / 0.72),
+      0 1px 2px oklch(0.03 0.01 240 / 0.2);
+  }
+
+  /* A warm recess for fields, notice cards, and list rows. */
+  .pm-inner {
+    background: linear-gradient(
+      180deg,
+      oklch(0.956 0.018 88 / 0.72),
+      oklch(0.974 0.014 88 / 0.66)
+    );
+    border: 1px solid oklch(0.42 0.035 80 / 0.12);
+  }
+  .dark .pm-inner {
+    background: oklch(1 0 0 / 0.045);
+    border-color: oklch(1 0 0 / 0.07);
+  }
+
+  .pm-note {
+    background: linear-gradient(
+      180deg,
+      oklch(0.972 0.052 90),
+      oklch(0.951 0.062 86)
+    );
+    border: 1px solid oklch(0.76 0.09 82 / 0.36);
+    box-shadow: 0 3px 14px -10px oklch(0.45 0.08 78 / 0.32);
+  }
+  .dark .pm-note {
+    background: linear-gradient(
+      180deg,
+      oklch(0.31 0.05 80 / 0.86),
+      oklch(0.27 0.045 78 / 0.86)
+    );
+    border-color: oklch(0.78 0.08 82 / 0.26);
+  }
+
+  .pm-serif {
+    font-family: var(--font-display);
+    letter-spacing: -0.012em;
+  }
+  .pm-hand {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    letter-spacing: 0.005em;
+  }
+  .pm-kicker {
+    font-size: 0.7rem;
+    line-height: 1.4;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: oklch(0.43 0.07 166);
+  }
+  .dark .pm-kicker {
+    color: oklch(0.78 0.06 166);
+  }
+  .pm-wrap {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .pm-balance {
+    text-wrap: balance;
+  }
+
+  /* Text and action gradients. The jade is deliberately deep enough to
+     carry white button labels at small sizes. */
+  .pm-text-sea {
+    background: linear-gradient(
+      100deg,
+      oklch(0.34 0.09 174),
+      oklch(0.43 0.09 150)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .dark .pm-text-sea {
+    background: linear-gradient(
+      100deg,
+      oklch(0.84 0.08 170),
+      oklch(0.9 0.065 145)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  .pm-text-gold {
+    background: linear-gradient(
+      100deg,
+      oklch(0.54 0.11 66),
+      oklch(0.67 0.11 84)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .pm-grad-primary {
+    background-image: linear-gradient(
+      135deg,
+      oklch(0.485 0.092 164),
+      oklch(0.405 0.082 168) 56%,
+      oklch(0.355 0.073 172)
+    );
+  }
+  .pm-grad-gold {
+    background-image: linear-gradient(
+      135deg,
+      oklch(0.84 0.095 88),
+      oklch(0.77 0.105 80) 56%,
+      oklch(0.7 0.105 76)
+    );
+  }
+  .pm-grad-emerald {
+    background-image: linear-gradient(
+      135deg,
+      oklch(0.48 0.085 162),
+      oklch(0.405 0.08 158)
+    );
+  }
+  .pm-grad-amber {
+    background-image: linear-gradient(
+      135deg,
+      oklch(0.56 0.13 52),
+      oklch(0.485 0.12 46)
+    );
+  }
+  .pm-grad-violet {
+    background-image: linear-gradient(
+      135deg,
+      oklch(0.47 0.1 304),
+      oklch(0.405 0.09 298)
+    );
+  }
+
+  /* A small vermilion seal, stamped onto parchment. */
+  .pm-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid oklch(0.49 0.14 30 / 0.62);
+    color: oklch(0.44 0.14 30);
+    background: oklch(0.95 0.03 32 / 0.55);
+    font-family: var(--font-hand);
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    transform: rotate(-1.5deg);
+  }
+  .dark .pm-seal {
+    border-color: oklch(0.72 0.12 30 / 0.56);
+    color: oklch(0.83 0.09 32);
+    background: oklch(0.32 0.06 30 / 0.5);
+  }
+
+  .pm-pressable {
+    transition:
+      transform 160ms ease-out,
+      background-color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      color 160ms ease-out,
+      border-color 160ms ease-out;
+    will-change: transform;
+    cursor: pointer;
+  }
+  .pm-pressable:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -12px oklch(0.3 0.04 80 / 0.34);
+  }
+  .pm-pressable:active {
+    transform: scale(0.98);
+    transition-duration: 90ms;
+  }
+  .pm-pressable:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px oklch(0.5 0.085 166 / 0.35);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pm-pressable,
+    .pm-pressable:hover,
+    .pm-pressable:active {
+      transition: none;
+      transform: none;
+    }
+  }
+
+  .pm-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.45 0.04 80 / 0.26) transparent;
+  }
+  .pm-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .pm-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .pm-scroll::-webkit-scrollbar-thumb {
+    background-color: oklch(0.45 0.04 80 / 0.24);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .pm-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: oklch(0.42 0.04 78 / 0.4);
+    background-clip: content-box;
+  }
+  .dark .pm-scroll {
+    scrollbar-color: oklch(0.85 0.02 90 / 0.28) transparent;
+  }
+  .dark .pm-scroll::-webkit-scrollbar-thumb {
+    background-color: oklch(0.85 0.02 90 / 0.24);
+    background-clip: content-box;
+  }
+
+  /* ========== Artisan identity palette ==========
+     One hue per artisan type. Each type carries only its oklch components,
+     so one property can serve solid ink, a 7% wash and a 30% border without
+     a second variable per shade. */
+  .pm-artisan {
+    --pm-artisan: 0.45 0.09 190;
+  }
+  .pm-artisan-weaver {
+    --pm-artisan: 0.45 0.12 265;
+  }
+  .pm-artisan-master {
+    --pm-artisan: 0.45 0.12 305;
+  }
+  .pm-artisan-sachet_maker {
+    --pm-artisan: 0.48 0.13 350;
+  }
+  .pm-artisan-coppersmith {
+    --pm-artisan: 0.48 0.11 50;
+  }
+  .pm-artisan-potter {
+    --pm-artisan: 0.43 0.09 160;
+  }
+  .pm-artisan-perfumer {
+    --pm-artisan: 0.45 0.09 85;
+  }
+  .pm-artisan-jeweler {
+    --pm-artisan: 0.45 0.1 215;
+  }
+  .dark .pm-artisan-weaver {
+    --pm-artisan: 0.79 0.13 265;
+  }
+  .dark .pm-artisan-master {
+    --pm-artisan: 0.79 0.14 305;
+  }
+  .dark .pm-artisan-sachet_maker {
+    --pm-artisan: 0.8 0.14 350;
+  }
+  .dark .pm-artisan-coppersmith {
+    --pm-artisan: 0.81 0.13 50;
+  }
+  .dark .pm-artisan-potter {
+    --pm-artisan: 0.8 0.12 160;
+  }
+  .dark .pm-artisan-perfumer {
+    --pm-artisan: 0.84 0.14 85;
+  }
+  .dark .pm-artisan-jeweler {
+    --pm-artisan: 0.8 0.11 215;
+  }
+
+  .pm-artisan .pm-artisan-ink,
+  .pm-artisan.pm-artisan-ink {
+    color: oklch(var(--pm-artisan));
+  }
+  .pm-artisan .pm-artisan-edge,
+  .pm-artisan.pm-artisan-edge {
+    border-color: oklch(var(--pm-artisan) / 0.5);
+  }
+  .pm-artisan .pm-artisan-wash,
+  .pm-artisan.pm-artisan-wash {
+    background-color: oklch(var(--pm-artisan) / 0.06);
+  }
+  .pm-artisan .pm-artisan-chip,
+  .pm-artisan.pm-artisan-chip {
+    color: oklch(var(--pm-artisan));
+    background-color: oklch(var(--pm-artisan) / 0.12);
+    border-color: oklch(var(--pm-artisan) / 0.28);
+  }
+  .pm-artisan .pm-artisan-chip:hover,
+  .pm-artisan.pm-artisan-chip:hover {
+    color: oklch(var(--pm-artisan));
+    background-color: oklch(var(--pm-artisan) / 0.2);
+  }
+}
+
+/* =====================================================================
+   Decorative harbor weather: a quiet dawn coast
+   ===================================================================== */
+.pm-dawn-sun {
+  position: absolute;
+  top: clamp(-14rem, -17vw, -8rem);
+  right: clamp(1rem, 7vw, 7rem);
+  width: clamp(16rem, 30vw, 30rem);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 46% 48%,
+    oklch(0.985 0.055 90 / 0.76) 0%,
+    oklch(0.955 0.075 84 / 0.4) 34%,
+    oklch(0.93 0.065 82 / 0.12) 58%,
+    transparent 72%
+  );
+  filter: blur(3px);
+  animation: pm-dawn-breathe 16s ease-in-out infinite;
+}
+.pm-dawn-glow {
+  position: absolute;
+  inset-inline: -10%;
+  bottom: -22%;
+  height: 58%;
+  background: radial-gradient(
+    70% 80% at 50% 100%,
+    oklch(0.88 0.045 188 / 0.2),
+    transparent 72%
+  );
+  pointer-events: none;
+}
+.pm-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    oklch(1 0 0 / 0.52) 0%,
+    oklch(1 0 0 / 0.18) 48%,
+    transparent 72%
+  );
+  filter: blur(18px);
+  animation: pm-cloud-drift 26s ease-in-out infinite;
+}
+/* Calm water as light and ruling rather than drawn curliques. The fine
+   horizontal lines read as a charted sea, the wash as dawn reflected in it. */
+.pm-sea {
+  position: absolute;
+  inset-inline: -4%;
+  bottom: -2%;
+  height: clamp(8rem, 24vh, 19rem);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      oklch(0.48 0.055 186 / 0.045) 0 1px,
+      transparent 1px 11px
+    ),
+    linear-gradient(to top, oklch(0.82 0.045 184 / 0.22), transparent 82%);
+  -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 96%);
+  mask-image: linear-gradient(to top, #000 18%, transparent 96%);
+}
+
+/* The auth panel's quiet dawn. Pure light and ink wash: a gold sun above
+   soft jade ranges and a calm sea, painted edge to edge behind the copy.
+   Nothing here is a drawn object; the atmosphere does the work and the
+   words carry the meaning. */
+.pm-auth-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pm-auth-scene-sun {
+  position: absolute;
+  top: 30%;
+  right: 6%;
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    oklch(0.9 0.095 84 / 0.42),
+    oklch(0.92 0.07 86 / 0.15) 48%,
+    transparent 70%
+  );
+  filter: blur(3px);
+}
+.pm-auth-scene-range-far,
+.pm-auth-scene-range-near {
+  position: absolute;
+  inset-inline: -10%;
+  bottom: 0;
+}
+.pm-auth-scene-range-far {
+  height: 46%;
+  background:
+    radial-gradient(
+      48% 100% at 18% 100%,
+      oklch(0.64 0.045 176 / 0.16),
+      transparent 68%
+    ),
+    radial-gradient(
+      42% 100% at 46% 100%,
+      oklch(0.62 0.04 182 / 0.13),
+      transparent 66%
+    ),
+    radial-gradient(
+      54% 100% at 78% 100%,
+      oklch(0.63 0.045 170 / 0.15),
+      transparent 68%
+    );
+  filter: blur(7px);
+}
+.pm-auth-scene-range-near {
+  height: 31%;
+  background:
+    radial-gradient(
+      46% 100% at 26% 100%,
+      oklch(0.52 0.045 184 / 0.19),
+      transparent 66%
+    ),
+    radial-gradient(
+      52% 100% at 64% 100%,
+      oklch(0.5 0.04 188 / 0.17),
+      transparent 64%
+    ),
+    radial-gradient(
+      40% 100% at 90% 100%,
+      oklch(0.53 0.045 180 / 0.15),
+      transparent 62%
+    );
+  filter: blur(2.5px);
+}
+.pm-auth-scene-ridge {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 28%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    oklch(0.68 0.09 80 / 0.26) 12%,
+    oklch(0.76 0.1 82 / 0.4) 50%,
+    oklch(0.68 0.09 80 / 0.26) 88%,
+    transparent
+  );
+}
+.pm-auth-scene-sea {
+  position: absolute;
+  inset-inline: -6%;
+  bottom: -2%;
+  height: 27%;
+  background: linear-gradient(
+    to top,
+    oklch(0.8 0.045 182 / 0.22),
+    transparent 84%
+  );
+  -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 96%);
+  mask-image: linear-gradient(to top, #000 18%, transparent 96%);
+}
+@keyframes pm-dawn-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+}
+@keyframes pm-cloud-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(18px, -7px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-dawn-sun,
+  .pm-cloud {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   Responsive fit rules
+   Everything that can hold a long room name, a localized phrase, or a
+   growing dialog body is allowed to wrap or scroll. Nothing may be clipped
+   just because a child is wider or taller than its parent.
+   ===================================================================== */
+.pm-fit {
+  min-width: 0;
+  min-height: 0;
+}
+.pm-dialog-shell {
+  max-height: calc(100dvh - 1.5rem);
+}
+@media (max-height: 640px) and (orientation: landscape) {
+  .pm-auth-form {
+    padding: 0.8rem 1.1rem;
+  }
+  .pm-auth-heading {
+    margin-bottom: 0.55rem;
+  }
+  .pm-auth-title {
+    margin-top: 0;
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+  .pm-auth-sub {
+    margin-top: 0.15rem;
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+  .pm-auth-tabs {
+    height: 2.35rem;
+    margin-bottom: 0.5rem;
+  }
+  .pm-auth-tabs button {
+    font-size: 12px;
+  }
+  .pm-auth-fields {
+    gap: 0.4rem;
+  }
+  .pm-auth-field {
+    margin-top: 0;
+  }
+  .pm-auth-field > div:first-child {
+    margin-bottom: 0.2rem;
+  }
+  .pm-auth-field label {
+    font-size: 11px;
+  }
+  .pm-auth-hint {
+    font-size: 9.5px;
+  }
+  .pm-auth-input {
+    height: 2.25rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    font-size: 13px;
+  }
+  .pm-auth-submit {
+    height: 2.4rem;
+    margin-top: 0.55rem;
+  }
+  .pm-auth-notice,
+  .pm-auth-notice + div {
+    margin-bottom: 0.5rem;
+  }
+  .pm-auth-quiet,
+  .pm-auth-note {
+    display: none;
+  }
+  .pm-dialog-shell {
+    max-height: calc(100dvh - 0.75rem);
+  }
+  .pm-dialog-shell > div {
+    padding: 1rem;
+  }
+
+  /* The harbor creation form becomes two columns on a short landscape
+     screen. The name and privacy choices sit beside the waters, and the
+     action row closes the form, so every line stays visible without a
+     scroll on the smallest supported height. */
+  .pm-create-dialog {
+    width: calc(100% - 1rem) !important;
+    max-width: 46rem !important;
+  }
+  .pm-create-dialog > div {
+    gap: 0.65rem;
+    padding: 0.9rem 1rem;
+  }
+  .pm-create-dialog [data-slot="dialog-header"] {
+    gap: 0.3rem;
+    padding-right: 2.25rem;
+  }
+  .pm-create-dialog [data-slot="dialog-title"] {
+    font-size: 1.16rem;
+  }
+  .pm-create-dialog [data-slot="dialog-description"] {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .pm-create-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    grid-template-rows: auto auto auto;
+    align-items: start;
+    gap: 0.6rem 0.8rem;
+  }
+  .pm-create-form > * {
+    min-width: 0;
+    margin-top: 0 !important;
+  }
+  .pm-create-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pm-create-public {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0.55rem 0.7rem;
+  }
+  .pm-create-public p {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .pm-create-waters {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .pm-create-waters .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.4rem;
+  }
+  .pm-create-waters button {
+    padding: 0.5rem;
+    border-radius: 0.7rem;
+  }
+  .pm-create-waters .pm-create-tagline {
+    margin-top: 0.25rem;
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+  .pm-create-waters .pm-create-rounds {
+    margin-top: 0.25rem;
+    font-size: 9.5px;
+  }
+  .pm-create-dialog input {
+    height: 2.3rem;
+  }
+  .pm-create-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    flex-direction: row !important;
+    justify-content: flex-end;
+  }
+  .pm-create-actions button {
+    height: 2.1rem;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .pm-auth-card {
+    max-width: 38rem;
+    grid-template-columns: minmax(0, 1fr) !important;
+    border-radius: 1.35rem;
+  }
+  .pm-auth-art {
+    display: none !important;
+  }
+  .pm-auth-brandbar {
+    display: flex !important;
+    margin-bottom: 0.3rem;
+  }
+  .pm-auth-brandbar > span:first-child {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.65rem;
+  }
+  .pm-auth-heading {
+    margin-bottom: 0.4rem;
+  }
+  .pm-auth-title {
+    font-size: 1.2rem;
+  }
+  .pm-auth-sub {
+    display: none;
+  }
+  .pm-auth-form {
+    padding: 0.55rem 0.9rem;
+  }
+  .pm-auth-tabs {
+    height: 2.1rem;
+    margin-bottom: 0.35rem;
+  }
+  .pm-auth-input {
+    height: 2.1rem;
+  }
+  .pm-auth-submit {
+    height: 2.25rem;
+    margin-top: 0.4rem;
+  }
+  .pm-auth-field > div:first-child {
+    margin-bottom: 0.1rem;
+  }
+  .pm-auth-notice {
+    padding: 0.4rem 0.6rem;
+    font-size: 10.5px;
+  }
+  .pm-dialog-shell {
+    max-height: calc(100dvh - 0.5rem);
+  }
+}

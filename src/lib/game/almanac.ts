@@ -1,0 +1,332 @@
+// =====================================================================
+// [HORIZON 09] The Almanac: the captain's account wide book of everything
+// the voyage can show (see docs/HORIZON_PLAN.md). Renown does not only gate
+// what a captain may choose; it also reveals the book's pages. Each entry
+// has an unlock level, is marked seen the first time it is offered, and used
+// the first time it is actually chosen. The catalogue is built from the same
+// content tables the engine reads, so a page can never describe something
+// that no longer exists.
+//
+// This module is pure. Both the engine (content gating) and the server
+// (merging discoveries) import it, and it imports nothing React or Prisma
+// specific. The unlock schedule lives here alone, so rebalancing the ladder
+// is one file.
+// =====================================================================
+import {
+  BOONS,
+  CURIOS,
+  MODULES,
+  ORIGINS,
+  PORTS_TIER0,
+  PORTS_TIER1,
+  PORTS_TIER2,
+} from "./constants";
+import { TIDINGS } from "./tidings";
+import type { GameState } from "./types";
+
+export type AlmanacType =
+  "boon" | "module" | "curio" | "port" | "tiding" | "origin";
+
+export type AlmanacEntry = {
+  key: string;
+  type: AlmanacType;
+  id: string;
+  name: string;
+  icon: string;
+  summary: string;
+  // The Renown level this page opens at.
+  unlockLevel: number;
+};
+
+// ========== The unlock ladder ==========
+// Renown 1 opens eight curios, twelve Tidings, every boon, and every module
+// except the three held back below. Renown 3 opens four more curios and six
+// more Tidings; Renown 5 opens the last four curios; Renown 6 opens the last
+// six Tidings. Origins use their own long standing levels (1, 1, 2, 4, 6, 8),
+// and the held back modules open at 2 and 4, so the schedule reads as a
+// steady drip rather than one cliff.
+const HELD_BACK_MODULES: Record<string, number> = {
+  salvage_crane: 2,
+  smugglers_hold: 4,
+  tax_evasion: 4,
+};
+
+export function moduleUnlockLevel(id: string): number {
+  return HELD_BACK_MODULES[id] ?? 1;
+}
+
+// Curios are counted in table order: the first eight are open at Renown 1,
+// the next four at 3, and the last four at 5.
+export function curioUnlockLevel(id: string): number {
+  const idx = CURIOS.findIndex((c) => c.id === id);
+  if (idx < 0) return 1;
+  if (idx < 8) return 1;
+  if (idx < 12) return 3;
+  return 5;
+}
+
+// Tidings are counted by position within their leg: the first four stories
+// of every leg open at Renown 1, the next two at 3, and the last two at 6.
+// The launch set has eight stories per leg, so that is twelve, six, and six
+// across the whole book.
+export function tidingUnlockLevel(id: string): number {
+  const tiding = TIDINGS.find((t) => t.id === id);
+  if (!tiding) return 1;
+  const leg = tiding.legs[0] ?? 1;
+  const sameLeg = TIDINGS.filter((t) => (t.legs[0] ?? 1) === leg);
+  const idx = sameLeg.findIndex((t) => t.id === id);
+  if (idx < 4) return 1;
+  if (idx < 6) return 3;
+  return 6;
+}
+
+export function originAlmanacUnlockLevel(id: string): number {
+  return ORIGINS.find((o) => o.id === id)?.unlockLevel ?? 1;
+}
+
+export function almanacUnlockLevel(type: AlmanacType, id: string): number {
+  switch (type) {
+    case "boon":
+      return 1;
+    case "module":
+      return moduleUnlockLevel(id);
+    case "curio":
+      return curioUnlockLevel(id);
+    case "port":
+      return 1;
+    case "tiding":
+      return tidingUnlockLevel(id);
+    case "origin":
+      return originAlmanacUnlockLevel(id);
+  }
+}
+
+// ========== The catalogue ==========
+const PORT_TIER_LABELS = ["Home waters", "Outer islands", "Far waters"];
+
+function portEntries(): AlmanacEntry[] {
+  const tiers = [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2];
+  return tiers.flatMap((ports, tier) =>
+    ports.map((name) => ({
+      key: `port:${name}`,
+      type: "port" as const,
+      id: name,
+      name,
+      icon: "⚓",
+      summary: `${PORT_TIER_LABELS[tier]} port of call, charted on the Sea Chart.`,
+      unlockLevel: 1,
+    })),
+  );
+}
+
+export const ALMANAC_ENTRIES: readonly AlmanacEntry[] = [
+  ...CURIOS.map((c) => ({
+    key: `curio:${c.id}`,
+    type: "curio" as const,
+    id: c.id,
+    name: c.name,
+    icon: c.icon,
+    summary: c.desc,
+    unlockLevel: curioUnlockLevel(c.id),
+  })),
+  ...BOONS.map((b) => ({
+    key: `boon:${b.id}`,
+    type: "boon" as const,
+    id: b.id,
+    name: b.name,
+    icon: b.icon,
+    summary: b.desc,
+    unlockLevel: 1,
+  })),
+  ...MODULES.map((m) => ({
+    key: `module:${m.id}`,
+    type: "module" as const,
+    id: m.id,
+    name: m.name,
+    icon: m.icon,
+    summary: m.desc,
+    unlockLevel: moduleUnlockLevel(m.id),
+  })),
+  ...portEntries(),
+  ...TIDINGS.map((t) => ({
+    key: `tiding:${t.id}`,
+    type: "tiding" as const,
+    id: t.id,
+    name: t.title,
+    icon: "📖",
+    summary: t.text,
+    unlockLevel: tidingUnlockLevel(t.id),
+  })),
+  ...ORIGINS.map((o) => ({
+    key: `origin:${o.id}`,
+    type: "origin" as const,
+    id: o.id,
+    name: o.name,
+    icon: o.icon,
+    summary: `${o.loadout}. ${o.rule}`,
+    unlockLevel: o.unlockLevel,
+  })),
+];
+
+export const ALMANAC_TYPE_ORDER: readonly AlmanacType[] = [
+  "curio",
+  "boon",
+  "module",
+  "port",
+  "tiding",
+  "origin",
+];
+
+export const ALMANAC_TYPE_LABEL: Record<AlmanacType, string> = {
+  curio: "Jade Curios",
+  boon: "Boons",
+  module: "Modules",
+  port: "Ports",
+  tiding: "Tidings",
+  origin: "Captain Origins",
+};
+
+// What a blank, not yet discovered page says, kept per type so a captain
+// knows what they are looking for.
+export const ALMANAC_HINT: Record<AlmanacType, string> = {
+  curio: "Pass an Imperial Assessment to be offered a Jade Curio.",
+  boon: "Draft a boon at the start of a round.",
+  module: "Draft a ship module at the Shipyard.",
+  port: "Chart a course on the Sea Chart.",
+  tiding: "Choose a chart stop marked with a Tiding.",
+  origin: "Pick a Captain Origin before setting sail.",
+};
+
+export const ALMANAC_KEY_SET = new Set(ALMANAC_ENTRIES.map((e) => e.key));
+
+export function almanacKey(type: AlmanacType, id: string): string {
+  return `${type}:${id}`;
+}
+
+export function isKnownAlmanacKey(key: unknown): key is string {
+  return typeof key === "string" && ALMANAC_KEY_SET.has(key);
+}
+
+// ========== Stored progress ==========
+export type AlmanacState = { seen: string[]; used: string[] };
+
+const asKeyList = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? [...new Set(value.filter(isKnownAlmanacKey))].sort()
+    : [];
+
+// Deliberately tolerant: this parses a JSON column written by older
+// versions, so anything malformed reads as an empty book rather than
+// throwing inside a save or a voyage conclusion.
+export function parseAlmanac(raw: string | null | undefined): AlmanacState {
+  if (!raw) return { seen: [], used: [] };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return { seen: [], used: [] };
+    const p = parsed as Record<string, unknown>;
+    return { seen: asKeyList(p.seen), used: asKeyList(p.used) };
+  } catch {
+    return { seen: [], used: [] };
+  }
+}
+
+// Merges a delta into the stored book and returns the JSON string the
+// CaptainLegacy column holds. Used is a subset of seen by construction, but
+// both are merged independently so a caller that only knows one of them
+// cannot widen what the other contains.
+export function mergeAlmanac(
+  raw: string | null | undefined,
+  seen: unknown,
+  used: unknown,
+): string {
+  const prior = parseAlmanac(raw);
+  const nextSeen = new Set(prior.seen);
+  const nextUsed = new Set(prior.used);
+  for (const key of asKeyList(seen)) nextSeen.add(key);
+  for (const key of asKeyList(used)) {
+    nextSeen.add(key);
+    nextUsed.add(key);
+  }
+  return JSON.stringify({
+    seen: [...nextSeen].sort(),
+    used: [...nextUsed].sort(),
+  });
+}
+
+// ========== Discoveries from a game state ==========
+// Everything offered (seen) and everything actually chosen (used) that can
+// be read from one save. The client posts this after each change and the
+// server merges it, which is what lets an offer that vanished from the
+// screen still be remembered. Fields a classic voyage never carries simply
+// contribute nothing.
+export function discoveriesFromGameState(state: GameState): {
+  seen: string[];
+  used: string[];
+} {
+  const seen = new Set<string>();
+  const used = new Set<string>();
+  const add = (set: Set<string>, type: AlmanacType, id: unknown) => {
+    if (typeof id === "string" && id.length > 0) set.add(almanacKey(type, id));
+  };
+
+  for (const b of state.boonChoices ?? []) add(seen, "boon", b.id);
+  add(seen, "boon", state.activeBoonId);
+  if (state.activeBoonId) add(used, "boon", state.activeBoonId);
+
+  for (const m of state._draftChoices ?? []) add(seen, "module", m.id);
+  add(seen, "module", state._newModule?.id);
+  for (const m of state.equippedModules ?? []) {
+    add(seen, "module", m.id);
+    add(used, "module", m.id);
+  }
+
+  for (const id of state.curioChoices ?? []) add(seen, "curio", id);
+  for (const id of state.templeCurioChoices ?? []) add(seen, "curio", id);
+  for (const id of state.curios ?? []) {
+    add(seen, "curio", id);
+    add(used, "curio", id);
+  }
+
+  for (const card of state.chart?.columns.flat() ?? []) {
+    add(seen, "port", card.port);
+    if (card.tiding) add(seen, "tiding", card.tiding);
+  }
+  for (const step of state.route ?? []) {
+    add(seen, "port", step.port);
+    add(used, "port", step.port);
+  }
+  for (const record of state.tidingHistory ?? []) {
+    add(seen, "tiding", record.tiding);
+    add(used, "tiding", record.tiding);
+  }
+
+  add(seen, "origin", state.origin);
+  add(used, "origin", state.origin);
+
+  return { seen: [...seen].sort(), used: [...used].sort() };
+}
+
+// ========== Reading the book ==========
+export type AlmanacProgress = {
+  seen: Set<string>;
+  used: Set<string>;
+};
+
+export function almanacProgress(
+  raw: string | null | undefined,
+): AlmanacProgress {
+  const parsed = parseAlmanac(raw);
+  return { seen: new Set(parsed.seen), used: new Set(parsed.used) };
+}
+
+// The plain schedule shown at the foot of the book, in the plan's words.
+export const ALMANAC_UNLOCK_SCHEDULE: readonly string[] = [
+  "Renown 1: The Free Trader and the Silk Heiress, eight curios, twelve Tidings, and every boon.",
+  "Renown 2: The Shipwright's Daughter and the Salvage Crane module.",
+  "Renown 3: Four more curios and six more Tidings.",
+  "Renown 4: The Smuggler, Smuggler's Hold, and the Tax Evasion Ledger.",
+  "Renown 5: Broker's Favor and the last four curios.",
+  "Renown 6: The Imperial Clerk and the last six Tidings.",
+  "Renown 8: The Pilgrim.",
+];

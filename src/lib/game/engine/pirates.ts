@@ -1,0 +1,139 @@
+// =====================================================================
+// The one risk the settlement phase turns on: whether raiders find the
+// hold this round, and the escort a captain can buy to rule that out.
+//
+// Both are resolved by the same one shot latch, state.pirateAttackResolved,
+// which is why they belong together. Whichever runs first closes the
+// round's waters, so hiring an escort after the roll is refused and rolling
+// again after an escort cannot happen.
+// =====================================================================
+import {
+  difficultyConfig,
+  escortRateFor,
+  horizonAssessmentRounds,
+  horizonLegFor,
+  pirateChanceFor,
+} from "../difficulty";
+import { sealDoubleFinalRaid, sealRaidBonus } from "../seals";
+import type { GameState } from "../types";
+import { activeEdict, hasCurio, hasModule, lineLit, streamRng } from "./core";
+import { activeChartTrait } from "./horizon";
+
+// This round's true raid chance, every modifier included. The Settlement
+// screen quotes this same figure, so the odds a captain reads are the odds
+// they are rolled against; it used to work the number out on its own and
+// leave out the Deep Sea Escort Pact and the Persian Dome Compass.
+export function raidChance(state: GameState): number {
+  // [DIFFICULTY] Raid chance comes from the room's tier, stepping up past the
+  // midpoint on the harder tiers (see pirateChanceFor). A raid still takes
+  // every coin, so severity is unchanged; only the odds move.
+  const base = pirateChanceFor(
+    state.difficulty,
+    state.currentRound,
+    state.maxRounds,
+  );
+  // A corrupt broker's leak (see purchaseIntel) adds a one time bump on top.
+  const leak = state.brokerTippedPirates
+    ? difficultyConfig(state.difficulty).brokerCorruptionRisk
+    : 0;
+  // [HORIZON 02] Pirate Waters add 10 points to the roll, before the
+  // discounts below scale what remains. The chart card promises the same
+  // figure this function rolls against.
+  const waters = activeChartTrait(state) === "pirate_waters" ? 0.1 : 0;
+  // [HORIZON 07] A smuggler's cargo draws more attention: 5 points added
+  // before the discounts below, the same shape as Pirate Waters.
+  const smuggler =
+    state.mode === "horizon" && state.origin === "smuggler" ? 0.05 : 0;
+  // [HORIZON 08] Restless Waters adds five points, before the discounts, the
+  // same place Smuggler and Pirate Waters already add theirs.
+  const sealed = sealRaidBonus(state.seal);
+  let chance = Math.min(1, base + leak + waters + smuggler + sealed);
+  if (state.modifierFlags.pirate_risk_discount)
+    chance *= 1 - state.modifierFlags.pirate_risk_discount;
+  if (hasModule(state, "persian_dome_compass")) chance *= 0.7;
+  // [HORIZON 05] The Southern Seas line trims a tenth off what is left, the
+  // same multiplicative shape as the boon and module discounts above.
+  if (lineLit(state, "southern_seas", 2)) chance *= 0.9;
+  return chance;
+}
+
+// What an escort costs right now, the Deep Sea Escort Pact included. Shared
+// with the Settlement screen's button for the same reason as raidChance.
+export function escortCost(state: GameState): number {
+  let escortRate = escortRateFor(state.difficulty);
+  if (state.modifierFlags.escort_discount)
+    escortRate *= 1 - state.modifierFlags.escort_discount;
+  // [HORIZON 04] Monsoon Pennant: escorts cost half.
+  if (hasCurio(state, "monsoon_pennant")) escortRate *= 0.5;
+  return Math.floor(state.money * escortRate);
+}
+
+// [HORIZON 03] Whether an escort can be hired at all this round. The
+// Admiralty Envoy's edict forbids it; the Settlement screen reads this to
+// leave the escort button out rather than offer one the engine would refuse.
+export function escortAvailable(state: GameState): boolean {
+  return activeEdict(state) !== "admiralty_envoy";
+}
+
+// Resolved once per round, right after production and before wages or
+// maintenance come due, so a hit here can be exactly what tips a captain
+// into needing a financial aid request. Personal luck, the same as the
+// Salvage Crane refund or the Tax Evasion audit elsewhere in the engine:
+// rolled client side, never a room wide checkpoint.
+export function resolvePirateAttack(state: GameState, logs: string[]) {
+  if (state.pirateAttackResolved) return;
+  state.pirateAttackResolved = true;
+  const chance = raidChance(state);
+  // [HORIZON 10] The roll is seeded per round, so a reload cannot reroll a
+  // result the captain already saw.
+  const rng = streamRng(state, "raid");
+  const finalLeg =
+    state.assessments.some((a) => a.final && a.round === state.currentRound) ||
+    state.currentRound >= state.maxRounds ||
+    (state.mode === "horizon" &&
+      horizonLegFor(state.difficulty, state.currentRound) ===
+        horizonAssessmentRounds(state.difficulty).length);
+  let struck = rng() < chance;
+  // [HORIZON 08] Twice Woken: across the whole final leg the pirates get a
+  // second chance if the first found nothing. A first hit already took
+  // everything, so the second roll is only meaningful after a miss. The
+  // final Assessment check above still covers a hand built save whose last
+  // demand sits on an earlier round.
+  if (!struck && sealDoubleFinalRaid(state.seal) && finalLeg) {
+    if (streamRng(state, "raid2")() < chance) {
+      struck = true;
+      logs.push(
+        "🏴‍☠️ A second sail appeared in the final leg, and this one found you.",
+      );
+    }
+  }
+  if (struck) {
+    const lost = state.money;
+    state.money = 0;
+    logs.push(`🏴‍☠️ Pirates raided your hold! Lost all ${lost} Gold.`);
+  } else {
+    logs.push("🌊 Clear seas. No pirates sighted this round.");
+  }
+}
+
+// Guarantees safety from the roll above for a share of current Gold,
+// instead of risking it. Only available before the attack resolves;
+// resolving it the other way (the function above) is what closes this
+// off for the round, same as resolving it here closes off that one.
+export function hireEscort(state: GameState, logs: string[]) {
+  if (state.pirateAttackResolved) {
+    logs.push("❌ Too late, this round's waters are already resolved");
+    return;
+  }
+  if (!escortAvailable(state)) {
+    logs.push("❌ The Admiralty Envoy has forbidden escorts this round");
+    return;
+  }
+  const cost = escortCost(state);
+  state.money -= cost;
+  state.escortHired = true;
+  state.pirateAttackResolved = true;
+  logs.push(
+    `🛡️ Hired an escort for ${cost} Gold. Safe passage guaranteed this round.`,
+  );
+}

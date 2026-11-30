@@ -1,0 +1,403 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import {
+  activeChartTrait,
+  chartOptions,
+  chartPreview,
+  choosePortOfCall,
+  isAssessmentChartRound,
+  pendingTiding,
+  resolveTiding,
+  setSail,
+  shedBurdenAtTemple,
+  takeTempleCurio,
+  templeCurioCost,
+  templeShedCost,
+  tidingDoneThisRound,
+} from "@/lib/game/engine";
+import {
+  burdenById,
+  curioById,
+  type Burden,
+  type Curio,
+} from "@/lib/game/constants";
+import { describeTidingChoice, tidingById } from "@/lib/game/tidings";
+import {
+  CHART_TRAIT_INFO,
+  type GameContext,
+  type GameState,
+} from "@/lib/game/types";
+import { cn } from "@/lib/utils";
+import type { PublicUser } from "@/lib/api";
+import { Term } from "../../Term";
+import { ReadyBar } from "../ReadyBar";
+import type { PhaseSync } from "./PhaseShared";
+
+// [HORIZON 02] The Sea Chart: the first screen of every Horizon round. A
+// leg is charted as columns of port cards, one column per round, and the
+// captain picks the round's port of call before the Boon draft opens. The
+// chart itself is personal (each captain charts their own seeded leg), but
+// leaving the screen is a room checkpoint like every other phase boundary,
+// so Set Sail files the same ready vote BoonDraft does.
+export function SeaChart({
+  game,
+  ctx,
+  act,
+  phaseSync,
+  members,
+}: {
+  game: GameState;
+  ctx: GameContext;
+  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  phaseSync: PhaseSync;
+  members: PublicUser[];
+}) {
+  const options = chartOptions(game);
+  const selected = game.portOfCall;
+  const trait = activeChartTrait(game);
+  const traitInfo = trait ? CHART_TRAIT_INFO[trait] : null;
+  const preview = chartPreview(game);
+  const assessment = isAssessmentChartRound(game);
+  // [HORIZON 06] The stop's story. Pending means the card is still open;
+  // resolved means this round has its record and the course is locked.
+  const story = pendingTiding(game);
+  const storyRecord = game.tidingHistory.find(
+    (r) => r.round === game.currentRound,
+  );
+  const storyLocked = tidingDoneThisRound(game);
+
+  if (phaseSync.waiting) {
+    return (
+      <div className="max-w-md mx-auto text-center py-10">
+        <div className="text-2xl font-bold mb-1 pm-text-gold">
+          ⚓ Course Set
+        </div>
+        <p className="text-sm text-muted-foreground mb-5">
+          {selected
+            ? `The helm is set for ${selected}. The leg begins once every captain has chosen.`
+            : "The leg begins once every captain has chosen."}
+        </p>
+        <ReadyBar
+          ready={phaseSync.ready}
+          members={members}
+          className="justify-center mb-5"
+        />
+        <Button
+          variant="secondary"
+          className="rounded-xl"
+          onClick={phaseSync.cancelReady}
+        >
+          ↩️ Change the port of call
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto text-center py-2">
+      <div className="text-2xl font-bold mb-1 pm-text-gold">
+        🧭 The Sea Chart
+      </div>
+      <p className="text-sm text-muted-foreground mb-2">
+        Round {game.currentRound}
+        {game.chart ? ` · Leg ${game.chart.leg}` : ""}. Choose this round&apos;s
+        port of call.
+      </p>
+      {!game.solo && (
+        <ReadyBar
+          ready={phaseSync.ready}
+          members={members}
+          className="justify-center mb-3"
+        />
+      )}
+
+      {options.length === 0 ? (
+        // A save that lost its chart must not strand the captain. Sailing
+        // on without a choice is exactly what the engine fallback does.
+        <div className="py-8">
+          <p className="text-sm text-muted-foreground mb-4">
+            The chart is blank. Sail on and the Navigator will take the helm.
+          </p>
+          <Button
+            className="pm-grad-emerald text-white rounded-xl"
+            onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
+          >
+            🚢 Set Sail
+          </Button>
+        </div>
+      ) : (
+        <>
+          <motion.div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            initial="hidden"
+            animate="visible"
+            variants={{
+              hidden: {},
+              visible: { transition: { staggerChildren: 0.06 } },
+            }}
+          >
+            {options.map((card) => {
+              const cardTrait = game.chart?.traits[card.port];
+              const info = cardTrait ? CHART_TRAIT_INFO[cardTrait] : null;
+              const isSelected = selected === card.port;
+              return (
+                <motion.div
+                  key={card.port}
+                  variants={{
+                    hidden: { opacity: 0, y: 16 },
+                    visible: {
+                      opacity: 1,
+                      y: 0,
+                      transition: { duration: 0.22, ease: "easeOut" },
+                    },
+                  }}
+                  whileHover={{ y: -6 }}
+                  className={cn(
+                    "pm-glass rounded-2xl p-5 flex flex-col items-center text-center border",
+                    isSelected
+                      ? "border-teal-500/60 bg-teal-500/[0.08]"
+                      : "border-amber-500/20",
+                  )}
+                >
+                  <div className="text-5xl mb-2">⚓</div>
+                  <div className="font-semibold text-foreground mb-2">
+                    {card.port}
+                  </div>
+                  {info && (
+                    <div className="rounded-lg border border-teal-500/25 bg-teal-500/[0.06] px-2.5 py-1.5 mb-2 text-[11px] leading-relaxed">
+                      <div className="font-semibold">
+                        {info.icon} <Term term={info.name}>{info.name}</Term>
+                      </div>
+                      <div className="text-muted-foreground">{info.desc}</div>
+                    </div>
+                  )}
+                  <div className="text-[11px] text-muted-foreground leading-relaxed flex-1 mb-4">
+                    {card.tiding && (
+                      <div className="mb-1 font-semibold text-amber-700 dark:text-amber-300">
+                        📜 A Tiding waits here
+                      </div>
+                    )}
+                    {card.leads.length > 0
+                      ? `Leads onward to ${card.leads.join(", ")}.`
+                      : "This is the leg's final port."}
+                  </div>
+                  <Button
+                    className={cn(
+                      "rounded-xl w-full",
+                      isSelected
+                        ? "pm-grad-emerald text-white"
+                        : "pm-grad-gold text-amber-950 font-semibold",
+                    )}
+                    disabled={storyLocked && !isSelected}
+                    onClick={() =>
+                      act((g, l) => choosePortOfCall(g, card.port, l))
+                    }
+                  >
+                    {isSelected ? "✅ Port of Call" : "🧭 Sail Here"}
+                  </Button>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+
+          {assessment && (
+            <p className="text-xs text-amber-700 dark:text-amber-300 mt-3">
+              ⚖️ The Emperor&apos;s assessor waits at this leg&apos;s final
+              port. The Assessment falls at this round&apos;s settlement.
+            </p>
+          )}
+
+          {selected && traitInfo && (
+            <div className="pm-glass rounded-xl border border-teal-500/25 p-4 mt-4 text-left">
+              <div className="text-sm font-semibold mb-1">
+                {traitInfo.icon}{" "}
+                <Term term={traitInfo.name}>{traitInfo.name}</Term>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {traitInfo.desc}
+              </div>
+              {trait === "temple" && <TempleShop game={game} act={act} />}
+            </div>
+          )}
+
+          {selected && story && (
+            <div className="pm-glass rounded-xl border border-amber-500/30 p-4 mt-4 text-left">
+              <div className="text-sm font-semibold mb-1">📜 {story.title}</div>
+              <p className="text-xs text-muted-foreground leading-relaxed mb-3">
+                {story.text}
+              </p>
+              {game.origin === "pilgrim" && (
+                <p className="text-[11px] text-teal-700 dark:text-teal-300 mb-2">
+                  🏺 Your Pilgrim&apos;s eye reads the exact odds.
+                </p>
+              )}
+              <div className="space-y-2">
+                {story.choices.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    data-tiding-choice={c.id}
+                    onClick={() =>
+                      act((g, l) => resolveTiding(g, ctx, c.id, l))
+                    }
+                    className="w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]"
+                  >
+                    <div className="text-xs font-semibold">{c.label}</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {describeTidingChoice(c, game.origin === "pilgrim")}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selected && !story && storyRecord && (
+            <div className="pm-glass rounded-xl border border-amber-500/25 p-4 mt-4 text-left">
+              <div className="text-sm font-semibold mb-1">
+                📜 {tidingById(storyRecord.tiding)?.title ?? storyRecord.tiding}
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {storyRecord.result}
+              </p>
+              <p className="text-[11px] text-muted-foreground/80 mt-2">
+                The Tiding is answered. The course is set.
+              </p>
+            </div>
+          )}
+
+          {preview.length > 0 && (
+            <div className="mt-4 text-[11px] text-muted-foreground">
+              <span className="font-semibold">The waters ahead: </span>
+              {preview
+                .map((p) => `R${p.round} ${p.ports.join(" or ")}`)
+                .join(" · ")}
+            </div>
+          )}
+
+          <div className="mt-5">
+            {story ? (
+              <p className="text-xs text-muted-foreground mb-2">
+                Answer the Tiding before setting sail.
+              </p>
+            ) : (
+              !selected && (
+                <p className="text-xs text-muted-foreground mb-2">
+                  Choose a port of call before setting sail.
+                </p>
+              )
+            )}
+            <Button
+              size="lg"
+              className={cn(
+                "rounded-xl px-8",
+                selected && !story
+                  ? "pm-grad-emerald text-white"
+                  : "pm-grad-primary text-white",
+              )}
+              disabled={!selected || !!story}
+              onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
+            >
+              🚢 Set Sail
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// [HORIZON 02] The Temple port's two services: buy one of the two jade
+// pieces the keeper sets out, or pay a rite to lift a Burden. Both prices
+// come from the engine, so the button never quotes one figure and charges
+// another, and both are personal like the rest of the chart screen.
+function TempleShop({
+  game,
+  act,
+}: {
+  game: GameState;
+  act: (fn: (g: GameState, logs: string[]) => void) => void;
+}) {
+  const curios = game.templeCurioChoices
+    .map((id) => curioById(id))
+    .filter((c): c is Curio => Boolean(c));
+  const burdens = game.burdens
+    .map((id) => burdenById(id))
+    .filter((b): b is Burden => Boolean(b));
+  if (curios.length === 0 && burdens.length === 0) return null;
+  const curioCost = templeCurioCost(game);
+  const shedCost = templeShedCost(game);
+  return (
+    <div className="mt-3 space-y-3">
+      {curios.length > 0 && (
+        <div>
+          <div className="text-xs font-semibold mb-1.5">
+            ⛩️ The keeper&apos;s tray ({curioCost} Gold each)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {curios.map((c) => (
+              <div
+                key={c.id}
+                className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5"
+              >
+                <div className="text-xs font-semibold">
+                  {c.icon} <Term term={c.name}>{c.name}</Term>
+                </div>
+                <div className="text-[11px] text-muted-foreground mb-2">
+                  {c.desc}
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="rounded-lg"
+                  disabled={game.money < curioCost}
+                  onClick={() => act((g, l) => takeTempleCurio(g, c.id, l))}
+                >
+                  Take it for {curioCost} Gold
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {burdens.length > 0 && (
+        <div>
+          <div className="text-xs font-semibold mb-1.5">
+            ⛩️ Rites to lift a Burden (
+            {shedCost === 0 ? "free for the Pilgrim" : `${shedCost} Gold`})
+          </div>
+          <div className="space-y-2">
+            {burdens.map((b) => (
+              <div
+                key={b.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.04] p-2.5"
+              >
+                <div className="text-left">
+                  <div className="text-xs font-semibold">
+                    {b.icon} {b.name}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {b.desc}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="rounded-lg"
+                  disabled={game.money < shedCost}
+                  onClick={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
+                >
+                  {shedCost === 0
+                    ? "Lift it, free"
+                    : `Lift it for ${shedCost} Gold`}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

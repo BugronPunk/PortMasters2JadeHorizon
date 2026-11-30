@@ -1,0 +1,3923 @@
+// =====================================================================
+// [HORIZON 03, 04] Unit tests for the Horizon Voyage: seeded Assessment
+// rolls, demand scaling, settlement verdicts, Jade Curio effects, every
+// Edict, and the outcome rules that decide who may be crowned.
+//
+// The effects section deliberately holds every curio and every edict to
+// the live CURIOS/EDICTS tables, not a hand copied idea of what they do,
+// and pins each quote to the settlement function that charges it. The
+// coverage cross checks at the bottom fail if a curio or edict is added
+// without a matching audit.
+//
+// Run with: npx tsx scripts/tests/unit.horizon.ts
+// =====================================================================
+import {
+  suite,
+  test,
+  assert,
+  assertClose,
+  assertEqual,
+  assertArrayEqual,
+  summary,
+} from "./harness";
+import {
+  BOONS,
+  BURDENS,
+  CURIOS,
+  EDICTS,
+  MODULES,
+  ORIGINS,
+  TRADE_LINES,
+  guideText,
+  ITEMS,
+  normalizeOrigin,
+  originById,
+  originUnlocked,
+  tradeLineById,
+  WORKER_TYPES,
+  type EdictId,
+  type Module,
+  type OriginId,
+  type TradeLineId,
+} from "../../src/lib/game/constants";
+import {
+  HORIZON_LEGS,
+  difficultyConfig,
+  escortRateFor,
+  horizonAssessmentRounds,
+  marketCountsFor,
+  type Difficulty,
+} from "../../src/lib/game/difficulty";
+import {
+  ALMANAC_ENTRIES,
+  ALMANAC_TYPE_ORDER,
+  almanacKey,
+  almanacUnlockLevel,
+  curioUnlockLevel,
+  discoveriesFromGameState,
+  isKnownAlmanacKey,
+  mergeAlmanac,
+  moduleUnlockLevel,
+  parseAlmanac,
+  tidingUnlockLevel,
+} from "../../src/lib/game/almanac";
+import {
+  compareDailyResults,
+  dailyDateLabel,
+  dailyDifficultyFor,
+  dailyOriginFor,
+  dailyProgressFromSave,
+  dailyVoyageFor,
+  dailyVoyageLabel,
+  rankDailyResults,
+} from "../../src/lib/game/daily";
+import {
+  highestSealFor,
+  parseStatsByDifficulty,
+  recordVoyageInStats,
+  renownStartingGoldBonus,
+  sealsUnlockedFor,
+  statsKeyFor,
+} from "../../src/lib/game/legacy";
+import {
+  MAX_SEAL,
+  SEALS,
+  highestSealUnlocked,
+  normalizeSeal,
+  sealBoonRerollCost,
+  sealByLevel,
+  sealCurioOfferSize,
+  sealDemandMultiplier,
+  sealDoubleFinalRaid,
+  sealMaintenanceSurcharge,
+  sealOrderPenalty,
+  sealRaidBonus,
+  sealRenownMultiplier,
+  sealRoman,
+  sealStartingGoldPenalty,
+} from "../../src/lib/game/seals";
+import {
+  describeTidingChoice,
+  describeTidingEffect,
+  oddsPhrase,
+  oddsWord,
+  TIDINGS,
+  tidingById,
+  tidingsFor,
+} from "../../src/lib/game/tidings";
+import {
+  activeChartTrait,
+  activeEdict,
+  applyOrigin,
+  beginVoyage,
+  boonRerollCost,
+  calcIncomeTax,
+  calcTransportCost,
+  calcVAT,
+  chartOptions,
+  chartPortsForLeg,
+  chartPreview,
+  chooseCurio,
+  choosePortOfCall,
+  completeOrder,
+  completePhase1,
+  currentAssessment,
+  dealCurioOffer,
+  demandScale,
+  describeDemand,
+  ensureChart,
+  escortAvailable,
+  escortCost,
+  explainCardPrice,
+  explainExpectedPrice,
+  explainTransportCost,
+  explainVAT,
+  FINAL_ASSESSMENT_REPUTATION,
+  finishSettlement,
+  getHireCost,
+  hasCurio,
+  hireEscort,
+  hireWorker,
+  IMPERIAL_WRIT_SCALE,
+  incomeTaxRate,
+  isAssessmentChartRound,
+  lacquerLedgerWaives,
+  lineCounts,
+  lineLit,
+  maintenanceDue,
+  MARKET_DAY_EXTRA_LOTS,
+  minFreight,
+  moduleDraftSize,
+  nextAssessment,
+  nextPhase,
+  originGoldDelta,
+  payMaintenance,
+  payWages,
+  pendingTiding,
+  PILGRIM_CURIO_CHOICES,
+  processProduction,
+  purchaseIntel,
+  quoteOrder,
+  raidChance,
+  resolvePirateAttack,
+  resolveTiding,
+  restartGame,
+  rollHorizonVoyage,
+  rumorQuote,
+  rumorUnitCost,
+  scaledDemand,
+  setSail,
+  settleAssessment,
+  shedBurdenAtTemple,
+  shipUpgradePrice,
+  skipBoon,
+  startBoonDrafting,
+  startCharting,
+  startModuleDrafting,
+  startPhase1,
+  startPhase2,
+  swapBoonChoices,
+  takeTempleCurio,
+  TEMPLE_CURIO_COST,
+  TEMPLE_SHED_COST,
+  templeCurioCost,
+  templeShedCost,
+  tidingDoneThisRound,
+  UNDER_WATCH_SCALE,
+  upgradeShip,
+} from "../../src/lib/game/engine";
+import {
+  countsAsSolvent,
+  crownWinner,
+  outcomeOf,
+} from "../../src/lib/game/conclusion";
+import { PULSE_CAP } from "../../src/lib/game/harborPulse";
+import {
+  CHART_TRAITS,
+  createInitialGameState,
+  normalizeHorizonFields,
+  type Assessment,
+  type AssessmentDemand,
+  type GameContext,
+  type GameState,
+  type OrderCard,
+  type ResourceCard,
+} from "../../src/lib/game/types";
+
+const ctx: GameContext = { seedBase: "horizon:tester" };
+
+function horizonState(
+  difficulty: Difficulty = "fair_winds",
+  round = 1,
+  solo = true,
+): GameState {
+  const s = createInitialGameState(0, 1, 0, difficulty, {
+    mode: "horizon",
+    solo,
+  });
+  s.currentRound = round;
+  return s;
+}
+
+function assessment(
+  round: number,
+  demand: AssessmentDemand,
+  overrides: Partial<Assessment> = {},
+): Assessment {
+  return {
+    leg: 1,
+    round,
+    final: false,
+    demand,
+    edict: "ministry_of_rites",
+    ...overrides,
+  };
+}
+
+function withCurio(
+  id: string,
+  difficulty: Difficulty = "fair_winds",
+  round = 1,
+) {
+  const s = horizonState(difficulty, round);
+  s.curios = [id];
+  return s;
+}
+
+function withEdict(
+  edict: EdictId,
+  difficulty: Difficulty = "fair_winds",
+  round = 1,
+) {
+  const s = horizonState(difficulty, round);
+  s.assessments = [assessment(round, { kind: "tribute", gold: 0 }, { edict })];
+  return s;
+}
+
+function order(
+  overrides: Partial<OrderCard> & { resources: OrderCard["resources"] },
+): OrderCard {
+  return {
+    id: 0,
+    demandPort: "Quanzhou Port",
+    reward: 100,
+    totalItems: overrides.resources.reduce(
+      (sum, r) => sum + (r.required ?? 0),
+      0,
+    ),
+    isProductOrder: false,
+    ...overrides,
+  };
+}
+
+// =====================================================================
+// Seeded rolls
+// =====================================================================
+suite("voyage rolls are seeded and idempotent");
+
+test("the same seed and epoch roll the same Assessments and curio deck", () => {
+  const a = horizonState("open_waters", 1, false);
+  const b = horizonState("open_waters", 1, false);
+  const logs: string[] = [];
+  rollHorizonVoyage(a, ctx);
+  rollHorizonVoyage(b, ctx);
+  assertEqual(
+    JSON.stringify(a.assessments),
+    JSON.stringify(b.assessments),
+    "assessments match for the same seed",
+  );
+  assertArrayEqual(a.curioDeck, b.curioDeck, "curio deck matches");
+  logs.length = 0;
+});
+
+test("rolling a voyage that already has Assessments never rerolls them", () => {
+  const s = horizonState("monsoon", 1, false);
+  rollHorizonVoyage(s, ctx);
+  const first = JSON.stringify(s.assessments);
+  const deck = [...s.curioDeck];
+  rollHorizonVoyage(s, ctx);
+  assertEqual(JSON.stringify(s.assessments), first, "Assessments unchanged");
+  assertArrayEqual(s.curioDeck, deck, "deck unchanged");
+});
+
+test("a different voyage epoch gets a different roll", () => {
+  const a = horizonState("open_waters", 1, false);
+  const b = horizonState("open_waters", 1, false);
+  b.voyageEpoch = 1;
+  rollHorizonVoyage(a, ctx);
+  rollHorizonVoyage(b, ctx);
+  assert(
+    JSON.stringify(a.assessments) !== JSON.stringify(b.assessments),
+    "Assessments differ across epochs",
+  );
+  assert(
+    JSON.stringify(a.curioDeck) !== JSON.stringify(b.curioDeck),
+    "curio deck differs across epochs",
+  );
+});
+
+test("a classic voyage rolls no Assessments and no curio deck", () => {
+  const s = createInitialGameState(0, 1, 0, "fair_winds");
+  rollHorizonVoyage(s, ctx);
+  beginVoyage(s, ctx, []);
+  assertEqual(s.assessments.length, 0, "no Assessments on a classic voyage");
+  assertEqual(s.curioDeck.length, 0, "no curio deck on a classic voyage");
+});
+
+test("each tier's Assessments fall on its leg rounds and only the last is final", () => {
+  for (const difficulty of ["fair_winds", "open_waters", "monsoon"] as const) {
+    const s = horizonState(difficulty, 1, false);
+    beginVoyage(s, ctx, []);
+    const legs = HORIZON_LEGS[difficulty];
+    assertEqual(
+      s.assessments.length,
+      legs.legs.length,
+      `${difficulty}: one Assessment per leg`,
+    );
+    assertArrayEqual(
+      s.assessments.map((a) => a.round),
+      horizonAssessmentRounds(difficulty),
+      `${difficulty}: assessment rounds`,
+    );
+    assertEqual(
+      s.assessments.filter((a) => a.final).length,
+      1,
+      `${difficulty}: exactly one final Assessment`,
+    );
+    assert(
+      s.assessments[s.assessments.length - 1].final,
+      `${difficulty}: the last leg's Assessment is the final one`,
+    );
+    assertEqual(
+      new Set(s.assessments.map((a) => a.edict)).size,
+      s.assessments.length,
+      `${difficulty}: no edict repeats within a voyage`,
+    );
+    for (const a of s.assessments) {
+      assertEqual(a.leg, s.assessments.indexOf(a) + 1, "leg numbering");
+      assert(
+        a.demand.kind === "tribute" ||
+          a.demand.kind === "levy" ||
+          a.demand.kind === "feat",
+        "demand kind is known",
+      );
+    }
+  }
+});
+
+test("a Fair Winds deck only offers curios its two legs can use", () => {
+  const s = horizonState("fair_winds", 1, false);
+  rollHorizonVoyage(s, ctx);
+  for (const id of s.curioDeck) {
+    const c = CURIOS.find((x) => x.id === id);
+    assert(!!c, `deck id ${id} exists in CURIOS`);
+    assert(c!.tier <= 1, `${id} is a tier 0 or tier 1 curio`);
+  }
+});
+
+// =====================================================================
+// Assessments
+// =====================================================================
+suite("assessment demand and settlement");
+
+test("nextAssessment skips an earlier unresolved demand a late joiner never saw", () => {
+  const s = horizonState("fair_winds", 5, false);
+  s.assessments = [
+    assessment(4, { kind: "tribute", gold: 45 }),
+    assessment(8, { kind: "tribute", gold: 120 }, { leg: 2, final: true }),
+  ];
+  assertEqual(nextAssessment(s)?.round, 8, "points at the coming Assessment");
+  s.currentRound = 4;
+  assertEqual(currentAssessment(s)?.round, 4, "current round finds its own");
+  s.currentRound = 6;
+  assertEqual(currentAssessment(s), undefined, "no Assessment this round");
+});
+
+test("Under Watch raises the demand, the Imperial Writ lowers it, and together they cancel", () => {
+  const a = assessment(4, { kind: "tribute", gold: 100 });
+  const plain = horizonState("fair_winds", 4, false);
+  assertEqual(
+    scaledDemand(plain, a).kind === "tribute"
+      ? (scaledDemand(plain, a) as { gold: number }).gold
+      : -1,
+    100,
+    "plain demand",
+  );
+  plain.burdens = ["under_watch"];
+  const watched = scaledDemand(plain, a) as { gold: number };
+  assertEqual(
+    watched.gold,
+    Math.ceil(100 * UNDER_WATCH_SCALE),
+    "Under Watch +25%",
+  );
+  plain.curios = ["imperial_writ"];
+  assertEqual(
+    demandScale(plain),
+    UNDER_WATCH_SCALE * IMPERIAL_WRIT_SCALE,
+    "both apply",
+  );
+  const cancelled = scaledDemand(plain, a) as { gold: number };
+  assertEqual(cancelled.gold, 100, "the two adjustments cancel out");
+
+  const writOnly = horizonState("fair_winds", 4, false);
+  writOnly.curios = ["imperial_writ"];
+  assertEqual(
+    (scaledDemand(writOnly, a) as { gold: number }).gold,
+    Math.ceil(100 * IMPERIAL_WRIT_SCALE),
+    "the Writ asks 20% less",
+  );
+});
+
+test("a Tribute passes only when the whole sum is on hand, and is deducted when paid", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.phase = 3;
+  s.money = 60;
+  s.fixedCost = 0;
+  s.assessments = [assessment(4, { kind: "tribute", gold: 45 })];
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "passed", "verdict recorded");
+  assertEqual(s.money, 15, "Tribute taken in full");
+});
+
+test("a failed Tribute on Fair Winds leaves Under Watch instead of ending the voyage", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.phase = 3;
+  s.money = 0;
+  s.fixedCost = 0;
+  s.assessments = [assessment(4, { kind: "tribute", gold: 45 })];
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "failed", "verdict recorded");
+  assert(s.burdens.includes("under_watch"), "Under Watch laid");
+  assertEqual(s.gameOver, false, "voyage continues");
+  assertEqual(s.phase, 4, "moves on to the Shipyard");
+});
+
+test("a failed Assessment on Open Waters impounds the ship and ends the voyage", () => {
+  const s = horizonState("open_waters", 4, false);
+  s.phase = 3;
+  s.money = 20;
+  s.fixedCost = 18;
+  s.assessments = [assessment(4, { kind: "tribute", gold: 999 })];
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "failed", "verdict recorded");
+  assertEqual(String(s.phase), "endgame", "endgame screen");
+  assertEqual(s.outcome, "impounded", "outcome reported to the server");
+  assertEqual(s.gameOver, true, "voyage over");
+});
+
+test("the final Assessment commends a passing captain with Reputation", () => {
+  const s = horizonState("fair_winds", 8, false);
+  s.phase = 3;
+  s.money = 20;
+  s.fixedCost = 0;
+  s.assessments = [
+    assessment(8, { kind: "tribute", gold: 10 }, { leg: 2, final: true }),
+  ];
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "passed", "verdict recorded");
+  assertEqual(s.score, FINAL_ASSESSMENT_REPUTATION, "final commendation paid");
+});
+
+test("a Feat of orders passes on the round's own tally", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.phase = 3;
+  s.money = 50;
+  s.fixedCost = 0;
+  s.orderCount = 3;
+  s.assessments = [assessment(4, { kind: "feat", feat: "orders", count: 3 })];
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "passed", "three fills meet the Feat");
+});
+
+test("a Feat of holding Gold is checked after the bills", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.phase = 3;
+  s.money = 50;
+  s.fixedCost = 10;
+  s.assessments = [
+    assessment(4, { kind: "feat", feat: "hold_gold", gold: 45 }),
+  ];
+  finishSettlement(s, []);
+  assertEqual(
+    s.assessments[0].result,
+    "failed",
+    "10 Gold of maintenance leaves only 40 against a 45 Gold Feat",
+  );
+});
+
+test("a Levy appears as an Imperial order and is cleared by delivering it", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.currentRound = 4;
+  s.assessments = [
+    assessment(4, {
+      kind: "levy",
+      port: "Quanzhou Port",
+      resources: [{ type: "Hemp", required: 2 }],
+      reward: 30,
+    }),
+  ];
+  startPhase2(s, ctx, []);
+  const levy = s.customerCards.find((o) => o.isLevy);
+  assert(!!levy, "the Levy is on the board");
+  assertEqual(levy!.isProductOrder, false, "no VAT on an Imperial Levy");
+  s.inventory.Hemp = 5;
+  s.money = 100;
+  completeOrder(s, levy!.id, []);
+  assert(s.completedOrders.includes(levy!.id), "order marked complete");
+  s.phase = 3;
+  s.fixedCost = 0;
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "passed", "delivery clears the Levy");
+});
+
+test("describeDemand names each demand plainly", () => {
+  assertEqual(
+    describeDemand({ kind: "tribute", gold: 45 }),
+    "Tribute: pay 45 Gold",
+    "tribute",
+  );
+  assertEqual(
+    describeDemand({
+      kind: "levy",
+      port: "Quanzhou Port",
+      resources: [{ type: "Hemp", required: 2 }],
+      reward: 30,
+    }),
+    "Levy: deliver 🧶Hemp×2 to Quanzhou Port",
+    "levy",
+  );
+  assertEqual(
+    describeDemand({ kind: "feat", feat: "orders", count: 3 }),
+    "Feat: complete 3 trade orders in the round",
+    "feat orders",
+  );
+  assertEqual(
+    describeDemand({ kind: "feat", feat: "hold_gold", gold: 90 }),
+    "Feat: end the round holding 90 Gold",
+    "feat hold",
+  );
+});
+
+// =====================================================================
+// Jade Curio offers
+// =====================================================================
+suite("curio offers");
+
+test("passing an Assessment on an earlier leg offers three curios, and choosing one moves to the Shipyard", () => {
+  const s = horizonState("fair_winds", 4, false);
+  rollHorizonVoyage(s, ctx);
+  s.phase = 3;
+  s.money = 100;
+  s.fixedCost = 0;
+  s.assessments = [assessment(4, { kind: "tribute", gold: 10 })];
+  const deckBefore = s.curioDeck.length;
+  const logs: string[] = [];
+  finishSettlement(s, logs);
+  assertEqual(String(s.phase), "curio_draft", "offer screen");
+  assertEqual(s.curioChoices.length, 3, "three offered");
+  assertEqual(
+    s.curioDeck.length,
+    deckBefore - 3,
+    "the three offered leave the deck",
+  );
+  const picked = s.curioChoices[0];
+  chooseCurio(s, picked, logs);
+  assertEqual(String(s.phase), "4", "choice moves on");
+  assert(s.curios.includes(picked), "chosen curio aboard");
+  assertEqual(s.curioChoices.length, 0, "offer cleared");
+});
+
+test("a stale or repeated curio choice changes nothing", () => {
+  const s = horizonState("fair_winds", 4, false);
+  rollHorizonVoyage(s, ctx);
+  s.phase = "curio_draft";
+  s.curioChoices = ["tide_table", "jade_cicada", "lacquer_ledger"];
+  const logs: string[] = [];
+  chooseCurio(s, "tide_table", logs);
+  assertEqual(String(s.phase), "4", "first choice accepted");
+  const moneyPhase = s.phase;
+  chooseCurio(s, "jade_cicada", logs);
+  assertEqual(s.phase, moneyPhase, "second click ignored");
+  assert(!s.curios.includes("jade_cicada"), "nothing added");
+});
+
+test("an empty deck simply skips the offer and goes to the Shipyard", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.curioDeck = [];
+  s.phase = 3;
+  s.money = 100;
+  s.fixedCost = 0;
+  s.assessments = [assessment(4, { kind: "tribute", gold: 10 })];
+  finishSettlement(s, []);
+  assertEqual(s.phase, 4, "no offer to make");
+});
+
+// =====================================================================
+// Curio effects, each pinned to the function that quotes and the one
+// that charges or pays.
+// =====================================================================
+suite("curio effects");
+
+test("weavers_thimble: new Weavers and Master Weavers arrive skilled", () => {
+  const s = withCurio("weavers_thimble");
+  s.money = 100;
+  hireWorker(s, "weaver", []);
+  hireWorker(s, "master", []);
+  assertEqual(s.workers.weaver[0].isSkilled, true, "weaver skilled");
+  assertEqual(s.workers.master[0].isSkilled, true, "master skilled");
+  hireWorker(s, "sachet_maker", []);
+  assertEqual(
+    s.workers.sachet_maker[0].isSkilled,
+    false,
+    "other artisans unaffected",
+  );
+});
+
+test("glaziers_seal: new Potters and Coppersmiths arrive skilled", () => {
+  const s = withCurio("glaziers_seal", "open_waters", 5);
+  s.money = 100;
+  hireWorker(s, "potter", []);
+  hireWorker(s, "coppersmith", []);
+  assertEqual(s.workers.potter[0].isSkilled, true, "potter skilled");
+  assertEqual(s.workers.coppersmith[0].isSkilled, true, "coppersmith skilled");
+  hireWorker(s, "weaver", []);
+  assertEqual(s.workers.weaver[0].isSkilled, false, "weaver unaffected");
+});
+
+test("silkworm_basket: the port card and the price estimate both take 1 Gold off each Silk", () => {
+  const s = withCurio("silkworm_basket");
+  const card: ResourceCard = {
+    id: 0,
+    port: "Quanzhou Port",
+    resources: [{ type: "Silk", quantity: 3, price: 7 }],
+    totalCost: 21,
+    isProductCard: false,
+  };
+  assertEqual(explainCardPrice(s, card).final, 18, "3 Silk, 3 Gold off");
+});
+
+test("dragon_kiln_ember: a Kiln good's quoted reward is what the order pays", () => {
+  const s = withCurio("dragon_kiln_ember", "open_waters", 5);
+  s.inventory["Bronze Mirror"] = 5;
+  s.customerCards = [
+    order({
+      id: 0,
+      resources: [{ type: "Bronze Mirror", required: 1 }],
+      reward: 100,
+      isProductOrder: true,
+    }),
+  ];
+  const q = quoteOrder(s, s.customerCards[0]);
+  assert(
+    q.bonuses.some((b) => b.name === "Dragon Kiln Ember"),
+    "quote names the curio",
+  );
+  const before = s.money;
+  completeOrder(s, 0, []);
+  assertEqual(s.money - before, q.net, "settlement matches the quote");
+});
+
+test("spice_scale: a Southern Seas good's quoted reward is what the order pays", () => {
+  const s = withCurio("spice_scale", "open_waters", 9);
+  s.inventory["Foreign Balm"] = 5;
+  s.customerCards = [
+    order({
+      id: 0,
+      resources: [{ type: "Foreign Balm", required: 1 }],
+      reward: 100,
+      isProductOrder: true,
+    }),
+  ];
+  const q = quoteOrder(s, s.customerCards[0]);
+  assert(
+    q.bonuses.some((b) => b.name === "Spice Merchant's Scale"),
+    "quote names the curio",
+  );
+  const before = s.money;
+  completeOrder(s, 0, []);
+  assertEqual(s.money - before, q.net, "settlement matches the quote");
+});
+
+test("tide_table: the freight floor drops to 3 Gold, quoted and charged", () => {
+  const s = withCurio("tide_table");
+  assertEqual(minFreight(s), 3, "floor is 3");
+  assertEqual(calcTransportCost(s, 1), 3, "a one item order pays the floor");
+  assertEqual(
+    explainTransportCost(s, 1).final,
+    calcTransportCost(s, 1),
+    "quote matches the charge",
+  );
+});
+
+test("lacquered_hull: maintenance is 4 Gold lower, quoted and charged", () => {
+  const s = withCurio("lacquered_hull");
+  const due = maintenanceDue(s);
+  assertEqual(due, s.fixedCost - 4, "four Gold off the tier fee");
+  const before = s.money;
+  payMaintenance(s, []);
+  assertEqual(before - s.money, due, "the bill charged is the bill quoted");
+});
+
+test("celadon_lantern: the round's first rumor is free, the next is not", () => {
+  const s = withCurio("celadon_lantern");
+  s.phase2DemandTags = ["Hemp", "Silk", "Tea", "Sachet", "Brocade"];
+  s.money = 100;
+  assertEqual(rumorQuote(s).cost, 0, "first rumor quoted free");
+  const before = s.money;
+  purchaseIntel(s, []);
+  assertEqual(s.money, before, "charged nothing");
+  assertEqual(s.revealedIntel.length, 1, "one rumor revealed");
+  assertEqual(rumorQuote(s).cost, s.intelCost, "second rumor costs full price");
+});
+
+test("teahouse_token: one extra buyer joins the board", () => {
+  const plain = horizonState("fair_winds", 1, false);
+  startPhase2(plain, ctx, []);
+  const s = withCurio("teahouse_token");
+  startPhase2(s, ctx, []);
+  assertEqual(
+    s.customerCards.length,
+    plain.customerCards.length + 1,
+    "one more order than the plain board",
+  );
+});
+
+test("monsoon_pennant: the escort fee is halved, quoted and charged", () => {
+  const s = withCurio("monsoon_pennant");
+  s.money = 200;
+  const fee = escortCost(s);
+  assertEqual(
+    fee,
+    Math.floor(200 * escortRateFor("fair_winds") * 0.5),
+    "half the tier's escort rate",
+  );
+  const before = s.money;
+  hireEscort(s, []);
+  assertEqual(before - s.money, fee, "charged the quoted fee");
+});
+
+test("rice_wine_cask: each artisan wage is 2 Gold lower, quoted and charged", () => {
+  const s = withCurio("rice_wine_cask");
+  s.money = 100;
+  assertEqual(getHireCost(s, "weaver"), 6, "8 minus 2");
+  hireWorker(s, "weaver", []);
+  const before = s.money;
+  payWages(s, []);
+  assertEqual(before - s.money, 6, "the wage paid is the wage quoted");
+});
+
+test("foremans_whistle: promotion lands after the first item, not the second", () => {
+  const s = withCurio("foremans_whistle");
+  s.workers.weaver.push({
+    task: "Linen Clothes",
+    progress: 0,
+    producedCount: 0,
+    isSkilled: false,
+  });
+  processProduction(s, []);
+  assertEqual(s.workers.weaver[0].producedCount, 1, "one item made");
+  assertEqual(s.workers.weaver[0].isSkilled, true, "promoted at one");
+
+  const plain = horizonState();
+  plain.workers.weaver.push({
+    task: "Linen Clothes",
+    progress: 0,
+    producedCount: 0,
+    isSkilled: false,
+  });
+  processProduction(plain, []);
+  assertEqual(
+    plain.workers.weaver[0].isSkilled,
+    false,
+    "without the curio, one item is not enough",
+  );
+});
+
+test("lacquer_ledger: three orders in a round waive the income tax", () => {
+  const s = withCurio("lacquer_ledger");
+  s.orderCount = 3;
+  assertEqual(lacquerLedgerWaives(s), true, "three orders waives");
+  assertEqual(calcIncomeTax(s, 100), 0, "no tax charged");
+  s.orderCount = 2;
+  assertEqual(lacquerLedgerWaives(s), false, "two orders does not");
+  assertEqual(calcIncomeTax(s, 100), 10, "tax charged again");
+});
+
+test("quanzhou_abacus: the round's first order pays 10% more, quoted and settled", () => {
+  const s = withCurio("quanzhou_abacus");
+  s.inventory.Hemp = 10;
+  const first = order({
+    id: 0,
+    resources: [{ type: "Hemp", required: 2 }],
+    reward: 100,
+  });
+  s.customerCards = [first];
+  const q = quoteOrder(s, first);
+  assert(
+    q.bonuses.some((b) => b.name === "Quanzhou Abacus"),
+    "first order quoted the bonus",
+  );
+  const before = s.money;
+  completeOrder(s, 0, []);
+  assertEqual(s.money - before, q.net, "first order settles at the quote");
+
+  const second = order({
+    id: 1,
+    resources: [{ type: "Hemp", required: 2 }],
+    reward: 100,
+  });
+  s.customerCards = [second];
+  assert(
+    !quoteOrder(s, second).bonuses.some((b) => b.name === "Quanzhou Abacus"),
+    "second order no longer pays it",
+  );
+});
+
+test("jade_cicada: the first bankruptcy becomes a 0 Gold survival, once", () => {
+  const s = withCurio("jade_cicada");
+  s.phase = 3;
+  s.currentRound = 1;
+  s.money = 0;
+  s.fixedCost = 15;
+  finishSettlement(s, []);
+  assertEqual(s.gameOver, false, "voyage survives");
+  assertEqual(s.phase, 4, "moves on");
+  assert(s.curiosSpent.includes("jade_cicada"), "curio spent");
+  assertEqual(hasCurio(s, "jade_cicada"), false, "no longer working");
+
+  s.phase = 3;
+  s.currentRound = 2;
+  s.money = 0;
+  finishSettlement(s, []);
+  assertEqual(
+    String(s.phase),
+    "bankruptcy",
+    "the second time is a real bankruptcy",
+  );
+  assertEqual(s.outcome, "bankrupt", "outcome reported");
+});
+
+test("imperial_writ: the next Assessment asks 20% less, then the Writ is spent", () => {
+  const s = withCurio("imperial_writ");
+  s.phase = 3;
+  s.currentRound = 4;
+  s.money = 80;
+  s.fixedCost = 0;
+  s.assessments = [assessment(4, { kind: "tribute", gold: 100 })];
+  assertEqual(
+    (scaledDemand(s, s.assessments[0]) as { gold: number }).gold,
+    80,
+    "quoted demand is 80",
+  );
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "passed", "80 Gold clears it");
+  assertEqual(s.money, 0, "exactly the quoted sum taken");
+  assert(s.curiosSpent.includes("imperial_writ"), "Writ spent");
+});
+
+// =====================================================================
+// Edicts, each held to the function it changes.
+// =====================================================================
+suite("edicts");
+
+test("salt_commissioner: freight doubles, quoted and charged", () => {
+  const plain = horizonState("fair_winds", 1, false);
+  const s = withEdict("salt_commissioner");
+  assertEqual(
+    calcTransportCost(s, 10),
+    calcTransportCost(plain, 10) * 2,
+    "freight doubled",
+  );
+  assertEqual(
+    explainTransportCost(s, 10).final,
+    calcTransportCost(s, 10),
+    "quote matches the charge",
+  );
+});
+
+test("customs_censor: VAT doubles, quoted and charged", () => {
+  const plain = horizonState("fair_winds", 1, false);
+  const s = withEdict("customs_censor");
+  assertEqual(
+    calcVAT(s, "Sachet", 400),
+    calcVAT(plain, "Sachet", 400) * 2,
+    "VAT doubled",
+  );
+  assertEqual(
+    explainVAT(s, "Sachet", 400).final,
+    calcVAT(s, "Sachet", 400),
+    "quote matches the charge",
+  );
+});
+
+test("grain_inspector: two fewer cargo lots reach the market", () => {
+  const plain = horizonState("fair_winds", 1, false);
+  startPhase1(plain, ctx, []);
+  const s = withEdict("grain_inspector");
+  startPhase1(s, ctx, []);
+  assertEqual(
+    s.resourceCards.length,
+    plain.resourceCards.length - 2,
+    "two fewer lots",
+  );
+});
+
+test("admiralty_envoy: no escort can be hired this round", () => {
+  const s = withEdict("admiralty_envoy");
+  s.money = 200;
+  assertEqual(escortAvailable(s), false, "escorts forbidden");
+  const before = s.money;
+  hireEscort(s, []);
+  assertEqual(s.money, before, "no fee charged");
+  assertEqual(s.escortHired, false, "no escort hired");
+});
+
+test("silk_censor: Silk goods pay 20% less, quoted and settled", () => {
+  const s = withEdict("silk_censor");
+  s.inventory.Silk = 5;
+  s.customerCards = [
+    order({
+      id: 0,
+      resources: [{ type: "Silk", required: 1 }],
+      reward: 100,
+      isProductOrder: false,
+    }),
+  ];
+  const q = quoteOrder(s, s.customerCards[0]);
+  assert(
+    q.bonuses.some((b) => b.name.includes("Silk Censor")),
+    "quote names the edict",
+  );
+  const before = s.money;
+  completeOrder(s, 0, []);
+  assertEqual(s.money - before, q.net, "settlement matches the quote");
+});
+
+test("ministry_of_rites: no boons are offered, and skipBoon sails on", () => {
+  const s = withEdict("ministry_of_rites");
+  assertEqual(activeEdict(s), "ministry_of_rites", "edict in force");
+  startBoonDrafting(s, []);
+  assertEqual(s.phase, 5, "draft screen");
+  assertEqual(s.boonChoices.length, 0, "no boons offered");
+  skipBoon(s, ctx, []);
+  assertEqual(s.phase, 1, "sails on to Phase 1");
+});
+
+// =====================================================================
+// Coverage
+// =====================================================================
+// =====================================================================
+// [HORIZON 02] The Sea Chart
+// =====================================================================
+suite("the Sea Chart");
+
+function charted(round = 1, epoch = 0): GameState {
+  const s = createInitialGameState(0, 1, epoch, "fair_winds", {
+    mode: "horizon",
+    solo: true,
+  });
+  s.currentRound = round;
+  startCharting(s, [], ctx);
+  return s;
+}
+
+test("the chart is seeded per leg, shaped by the leg, and never rerolled", () => {
+  const a = charted();
+  const b = charted();
+  assertEqual(
+    JSON.stringify(a.chart),
+    JSON.stringify(b.chart),
+    "the same seed and epoch draw the same chart",
+  );
+  const chart = a.chart!;
+  assertEqual(chart.leg, 1, "round one charts the first leg");
+  assertArrayEqual(chart.rounds, [1, 2, 3, 4], "one column per leg round");
+  chart.columns.forEach((col, i) => {
+    if (i === chart.columns.length - 1)
+      assertEqual(
+        col.length,
+        1,
+        "the final column holds the Assessor's port alone",
+      );
+    else
+      assert(
+        col.length >= 2 && col.length <= 3,
+        "every earlier column offers two or three ports",
+      );
+  });
+  for (let i = 0; i < chart.columns.length - 1; i++) {
+    const next = chart.columns[i + 1].map((c) => c.port);
+    const prior = chart.columns[i];
+    for (const card of prior) {
+      assert(
+        card.leads.length >= 1 && card.leads.length <= 2,
+        "every card leads to one or two ports next round",
+      );
+      for (const lead of card.leads)
+        assert(
+          next.includes(lead),
+          "every lead names a port in the next column",
+        );
+    }
+    for (const port of next)
+      assert(
+        prior.some((c) => c.leads.includes(port)),
+        "every port next round is reachable from a card this round",
+      );
+  }
+  const saved = JSON.stringify(a.chart);
+  a.currentRound = 3;
+  ensureChart(a, { seedBase: "someone:else" });
+  assertEqual(JSON.stringify(a.chart), saved, "a charted leg is kept as is");
+  const later = charted(1, 7);
+  assert(
+    JSON.stringify(later.chart) !== saved,
+    "a later voyage epoch draws a different leg",
+  );
+});
+
+test("every chart trait can be rolled", () => {
+  const seen = new Set<string>();
+  for (let epoch = 0; epoch < 60; epoch++) {
+    const s = charted(1, epoch);
+    for (const trait of Object.values(s.chart!.traits)) seen.add(trait);
+  }
+  for (const trait of CHART_TRAITS)
+    assert(seen.has(trait), `the ${trait} trait is reachable on a chart`);
+});
+
+test("a new leg charts fresh waters and opens on its whole first column", () => {
+  const s = charted(5);
+  const chart = s.chart!;
+  assertEqual(chart.leg, 2, "round five opens the second leg");
+  assertArrayEqual(chart.rounds, [5, 6, 7, 8], "columns line up with the leg");
+  assertArrayEqual(
+    chartOptions(s).map((c) => c.port),
+    chart.columns[0].map((c) => c.port),
+    "the new leg opens on its whole first column",
+  );
+  assert(
+    chartPortsForLeg(2).includes(chart.columns[0][0].port),
+    "the second leg sails the tier one ports",
+  );
+});
+
+test("the chart offers the first column, then only the chosen card's leads", () => {
+  const s = charted();
+  const chart = s.chart!;
+  assertArrayEqual(
+    chartOptions(s).map((c) => c.port),
+    chart.columns[0].map((c) => c.port),
+    "round one offers the whole first column",
+  );
+  const pick = chartOptions(s)[0];
+  choosePortOfCall(s, pick.port, []);
+  assertEqual(s.portOfCall, pick.port, "the port of call is set");
+  assertEqual(s.route.length, 1, "the route records the choice");
+  assertEqual(s.route[0].round, 1, "against this round");
+  assertEqual(s.route[0].port, pick.port, "and the chosen port");
+
+  s.currentRound = chart.rounds[1];
+  assertArrayEqual(
+    chartOptions(s).map((c) => c.port),
+    pick.leads,
+    "only the last card's leads are on offer",
+  );
+  const offLead = chart.columns[1]
+    .map((c) => c.port)
+    .find((p) => !pick.leads.includes(p));
+  if (offLead) {
+    choosePortOfCall(s, offLead, []);
+    assertEqual(
+      s.portOfCall,
+      pick.port,
+      "a port the last card does not lead to is refused",
+    );
+  }
+  const other = chartOptions(s).find((c) => c.port !== pick.port);
+  if (other) {
+    choosePortOfCall(s, other.port, []);
+    assertEqual(s.portOfCall, other.port, "a different lead can be chosen");
+    assertEqual(s.route.length, 2, "one route step per round sailed");
+    assertEqual(
+      s.route[1].port,
+      other.port,
+      "and the round's step is replaced",
+    );
+  }
+  assertEqual(
+    chartPreview(s).length,
+    chart.columns.length - 2,
+    "the preview lists the columns still to come",
+  );
+});
+
+test("the chosen port's trait is in force only on a Horizon Voyage", () => {
+  const s = charted();
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "pirate_waters";
+  choosePortOfCall(s, port, []);
+  assertEqual(activeChartTrait(s), "pirate_waters", "the port's trait is read");
+  const clean = charted();
+  choosePortOfCall(clean, chartOptions(clean)[0].port, []);
+  assertEqual(
+    activeChartTrait(clean),
+    clean.chart!.traits[clean.portOfCall!] ?? null,
+    "a traitless port reads null",
+  );
+  const classic = createInitialGameState();
+  classic.chart = s.chart;
+  classic.portOfCall = port;
+  assertEqual(activeChartTrait(classic), null, "a classic voyage holds none");
+});
+
+test("the port of call sets the market, and Market Day adds two cargo lots", () => {
+  const plain = horizonState();
+  startPhase1(plain, ctx, []);
+  const market = charted();
+  const port = chartOptions(market)[0].port;
+  market.chart!.traits[port] = "market_day";
+  choosePortOfCall(market, port, []);
+  startPhase1(market, ctx, []);
+  assertEqual(
+    market.resourceCards.length,
+    plain.resourceCards.length + MARKET_DAY_EXTRA_LOTS,
+    "two extra cargo lots crowd the quay",
+  );
+  assert(
+    market.resourceCards.every((c) => c.port === port),
+    "every card is held at the port of call",
+  );
+});
+
+test("Shipyard: upgrades cost a quarter less and the draft offers four choices", () => {
+  const plain = horizonState();
+  const base = shipUpgradePrice(plain);
+  assert(base > 0, "there is an upgrade to price");
+  const s = charted();
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "shipyard";
+  choosePortOfCall(s, port, []);
+  assertEqual(
+    shipUpgradePrice(s),
+    Math.round(base * 0.75),
+    "a quarter off the quoted price",
+  );
+  s.money = shipUpgradePrice(s);
+  upgradeShip(s, []);
+  assertEqual(s.shipLevel, 1, "the upgrade landed");
+  assertEqual(s.money, 0, "the charge is the quote");
+  assertEqual(moduleDraftSize(s), 4, "four modules on the draft");
+});
+
+test("Guild Hall: a hire at the guild port arrives skilled", () => {
+  const s = charted();
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "guild_hall";
+  choosePortOfCall(s, port, []);
+  s.money = 1000;
+  hireWorker(s, "weaver", []);
+  assertEqual(s.workers.weaver[0].isSkilled, true, "skilled at the guild");
+  const plain = horizonState();
+  plain.money = 1000;
+  hireWorker(plain, "weaver", []);
+  assertEqual(plain.workers.weaver[0].isSkilled, false, "unskilled elsewhere");
+});
+
+test("Customs House: rumors are free and income tax is five points higher", () => {
+  const s = charted();
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "customs_house";
+  choosePortOfCall(s, port, []);
+  assertEqual(rumorUnitCost(s), 0, "a rumor costs nothing here");
+  s.phase2DemandTags = ["Hemp", "Silk", "Tea"];
+  s.money = 10;
+  assertEqual(rumorQuote(s).cost, 0, "the rumor button quotes nothing");
+  purchaseIntel(s, []);
+  assertEqual(s.money, 10, "nothing was charged");
+  assertEqual(s.revealedIntel.length, 1, "the rumor still arrived");
+  const plain = horizonState();
+  assertEqual(
+    Math.round(incomeTaxRate(s) * 100),
+    15,
+    "fifteen percent at the Customs House",
+  );
+  assertEqual(
+    Math.round(incomeTaxRate(plain) * 100),
+    10,
+    "ten percent elsewhere",
+  );
+  assertEqual(calcIncomeTax(s, 100), 15, "the charge reads the trait");
+  assertEqual(calcIncomeTax(plain, 100), 10, "the same profit elsewhere");
+});
+
+test("Pirate Waters: the raid roll rises ten points and orders pay twenty percent more", () => {
+  const s = charted();
+  const calm = raidChance(s);
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "pirate_waters";
+  choosePortOfCall(s, port, []);
+  const rough = raidChance(s);
+  assert(
+    Math.abs(rough - Math.min(1, calm + 0.1)) < 1e-9,
+    "ten points onto the raid roll",
+  );
+  s.inventory["Hemp"] = 3;
+  s.customerCards = [
+    order({ id: 4, resources: [{ type: "Hemp", required: 1 }], reward: 100 }),
+  ];
+  const q = quoteOrder(s, s.customerCards[0]);
+  const bonus = q.bonuses.find((b) => b.name === "Pirate Waters");
+  assert(!!bonus && bonus.amount === 20, "the quote pays the twenty percent");
+  assertEqual(q.payout, 120, "one hundred becomes one hundred twenty");
+  const before = s.money;
+  completeOrder(s, 4, []);
+  assertEqual(s.money - before, q.net, "settlement matches the quote");
+});
+
+test("the Temple sells a curio from two and lifts a Burden at the leg's price", () => {
+  const s = charted();
+  s.curioDeck = CURIOS.map((c) => c.id).slice(0, 5);
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "temple";
+  choosePortOfCall(s, port, []);
+  assertEqual(s.templeCurioChoices.length, 2, "two jade pieces on the tray");
+  assertEqual(templeCurioCost(s), TEMPLE_CURIO_COST[0], "leg one price");
+  const id = s.templeCurioChoices[0];
+  s.money = templeCurioCost(s);
+  takeTempleCurio(s, id, []);
+  assert(s.curios.includes(id), "the curio is kept");
+  assertEqual(s.money, 0, "the curio was charged at the quoted price");
+  assertEqual(
+    s.roundCosts,
+    TEMPLE_CURIO_COST[0],
+    "and logged to the round's costs",
+  );
+  assert(!s.curioDeck.includes(id), "the deck no longer holds it");
+
+  const rite = charted();
+  rite.burdens = ["under_watch"];
+  const ritePort = chartOptions(rite)[0].port;
+  rite.chart!.traits[ritePort] = "temple";
+  choosePortOfCall(rite, ritePort, []);
+  rite.money = templeShedCost(rite);
+  shedBurdenAtTemple(rite, "under_watch", []);
+  assertEqual(rite.burdens.length, 0, "the Burden is lifted");
+  assertEqual(rite.money, 0, "the rite was charged at the quoted price");
+
+  rite.chart = { ...rite.chart!, leg: 2 };
+  assertEqual(templeShedCost(rite), TEMPLE_SHED_COST[1], "leg two asks more");
+  assertEqual(templeCurioCost(rite), TEMPLE_CURIO_COST[1], "for a curio too");
+});
+
+test("the leg's last round is the lone Assessment port", () => {
+  const s = charted();
+  const chart = s.chart!;
+  assertEqual(isAssessmentChartRound(s), false, "round one is not that round");
+  s.currentRound = chart.rounds[chart.rounds.length - 1];
+  assertEqual(isAssessmentChartRound(s), true, "the last round is");
+  assertEqual(chartOptions(s).length, 1, "one port, the Assessor's");
+});
+
+test("a Horizon voyage opens on the chart, and Set Sail falls back to the first port", () => {
+  const s = horizonState();
+  beginVoyage(s, ctx, []);
+  assertEqual(s.phase, "chart", "the chart is the first screen");
+  const first = chartOptions(s)[0].port;
+  setSail(s, []);
+  assertEqual(s.portOfCall, first, "the first offered port stands in");
+  assertEqual(s.phase, 5, "the boon draft follows");
+  const classic = createInitialGameState();
+  beginVoyage(classic, ctx, []);
+  assertEqual(classic.phase, 5, "a classic voyage still opens on the boons");
+});
+
+test("the generic Next button sails the chart instead of stalling it", () => {
+  const s = charted();
+  nextPhase(s, ctx, []);
+  assertEqual(s.phase, 5, "the boon draft follows");
+  assert(!!s.portOfCall, "a port was picked");
+});
+
+test("a damaged save keeps a sound chart and drops a broken one", () => {
+  const s = charted();
+  choosePortOfCall(s, chartOptions(s)[0].port, []);
+  const sound = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(sound, { mode: "horizon", solo: true });
+  assert(!!sound.chart, "the chart survives");
+  assertEqual(sound.portOfCall, s.portOfCall, "the port of call survives");
+  assertEqual(sound.route.length, 1, "the route survives");
+  const broken = JSON.parse(JSON.stringify(s)) as GameState;
+  (broken.chart as unknown as { columns: unknown }).columns = "nope";
+  normalizeHorizonFields(broken, { mode: "horizon", solo: true });
+  assertEqual(broken.chart, null, "a broken chart is dropped for a redraw");
+  const classic = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(classic, { mode: "classic", solo: false });
+  assertEqual(classic.chart, null, "a classic save holds no chart");
+  assertEqual(classic.portOfCall, null, "and no port of call");
+});
+
+suite("Tidings");
+
+function chartedOn(difficulty: Difficulty, epoch = 0): GameState {
+  const s = createInitialGameState(0, 1, epoch, difficulty, {
+    mode: "horizon",
+    solo: true,
+  });
+  s.currentRound = 1;
+  startCharting(s, [], ctx);
+  return s;
+}
+
+// Forces one story onto the first stop of a chart, so a resolution test
+// never depends on which marker the seeded roll happened to place.
+function forcedTiding(storyId: string, difficulty: Difficulty): GameState {
+  const s = chartedOn(difficulty);
+  const card = s.chart!.columns[0][0];
+  card.tiding = storyId;
+  choosePortOfCall(s, card.port, []);
+  assertEqual(s.portOfCall, card.port, "the forced stop is the port of call");
+  return s;
+}
+
+test("the Tiding table is complete, unique, and gated by leg and tier", () => {
+  assertEqual(TIDINGS.length, 24, "twenty four stories at launch");
+  const ids = new Set<string>();
+  const perLeg = new Map<number, number>();
+  for (const story of TIDINGS) {
+    assert(!ids.has(story.id), `the id ${story.id} is unique`);
+    ids.add(story.id);
+    assert(story.legs.length >= 1, "every story names its leg");
+    for (const leg of story.legs) {
+      perLeg.set(leg, (perLeg.get(leg) ?? 0) + 1);
+      assertEqual(
+        story.tier,
+        Math.max(0, leg - 1),
+        `${story.id} names goods its leg has opened`,
+      );
+    }
+    assert(story.title.length > 0, "every story has a title");
+    assert(story.text.length > 0, "every story has text");
+    assert(story.choices.length >= 2, "every story offers a real choice");
+    const choiceIds = new Set<string>();
+    for (const c of story.choices) {
+      assert(!choiceIds.has(c.id), `${story.id}/${c.id} is unique`);
+      choiceIds.add(c.id);
+      assert(c.outcomes.length >= 1, "every choice has an outcome");
+      for (const o of c.outcomes) {
+        assert(o.weight > 0, "every outcome has a real weight");
+        assert(o.text.length > 0, "every outcome has a line");
+        for (const effect of o.effects) {
+          if (effect.kind === "burden")
+            assert(
+              BURDENS.some((b) => b.id === effect.burden),
+              `${effect.burden} is a real Burden`,
+            );
+          if (effect.kind === "skilled_worker")
+            assert(
+              WORKER_TYPES.some((w) => w.id === effect.worker),
+              `${effect.worker} is a real artisan`,
+            );
+          if (effect.kind === "goods" || effect.kind === "lose_goods") {
+            assert(effect.pool.length > 0, "a goods effect names a pool");
+            for (const good of effect.pool)
+              assert(
+                (ITEMS as readonly string[]).includes(good),
+                `${good} is a real good`,
+              );
+            assert(effect.qty > 0, "a goods effect moves real stock");
+          }
+          if (effect.kind === "gold" || effect.kind === "reputation")
+            assert(
+              Number.isFinite(effect.amount) && effect.amount !== 0,
+              "a gold or reputation effect moves a real amount",
+            );
+        }
+      }
+      if (c.outcomes.length === 1) {
+        const line = describeTidingChoice(c);
+        for (const effect of c.outcomes[0].effects)
+          assert(
+            line.includes(describeTidingEffect(effect)),
+            `${story.id}/${c.id} names its effect: ${describeTidingEffect(effect)}`,
+          );
+      }
+    }
+  }
+  assertEqual(perLeg.get(1), 8, "eight stories on the home coast");
+  assertEqual(perLeg.get(2), 8, "eight on the kiln coast");
+  assertEqual(perLeg.get(3), 8, "eight on the far waters");
+
+  assertEqual(oddsWord(70, 100), "likely", "better than even reads as likely");
+  assertEqual(oddsWord(30, 100), "possibly", "a real chance reads as possibly");
+  assertEqual(oddsWord(10, 100), "rarely", "a long shot reads as rarely");
+
+  const legOne = tidingsFor(1, 0);
+  assert(
+    legOne.every((t) => t.tier === 0 && t.legs.includes(1)),
+    "a first leg chart only draws first leg stories on opened goods",
+  );
+  assert(
+    tidingsFor(2, 0).length === 0,
+    "a voyage that never opens tier one never draws its stories",
+  );
+});
+
+test("every authored outcome applies exactly the effects its choice states", () => {
+  const difficulties: Difficulty[] = ["fair_winds", "open_waters", "monsoon"];
+  let audited = 0;
+  for (const story of TIDINGS) {
+    const difficulty = difficulties[Math.min(story.tier, 2)];
+    for (const authored of [...story.choices]) {
+      for (const outcome of authored.outcomes) {
+        const s = forcedTiding(story.id, difficulty);
+        // A deep purse and a high name mean the engine's own clamps (Gold
+        // cannot go below zero, Reputation cannot either) never turn a
+        // stated loss into a smaller one and hide a disagreement.
+        s.money = 100000;
+        s.score = 100000;
+        // Seed the hold so a cargo loss has something to take, and carry a
+        // Burden so a lifting effect has something to lift.
+        for (const effect of outcome.effects) {
+          if (effect.kind === "lose_goods")
+            for (const good of effect.pool) s.inventory[good] = 100;
+          if (effect.kind === "lift_one_burden") s.burdens = ["under_watch"];
+        }
+        const before = {
+          money: s.money,
+          score: s.score,
+          inventory: { ...s.inventory },
+          workers: Object.fromEntries(
+            WORKER_TYPES.map((w) => [w.id, (s.workers[w.id] ?? []).length]),
+          ) as Record<string, number>,
+          curios: [...s.curios],
+          burdens: [...s.burdens],
+        };
+        const savedChoices = story.choices;
+        let resolved = false;
+        try {
+          // Replacing the choices with this one outcome at full weight makes
+          // the roll land on it, so the effects can be compared exactly.
+          story.choices = [
+            { id: "audit", label: "Audit", outcomes: [outcome] },
+          ];
+          resolved = resolveTiding(s, ctx, "audit", []);
+        } finally {
+          story.choices = savedChoices;
+        }
+        assert(resolved, `${story.id}/${authored.id} resolves`);
+        assertEqual(
+          s.tidingHistory.length,
+          1,
+          `${story.id}/${authored.id} records one outcome`,
+        );
+        assertEqual(
+          s.tidingHistory[0].outcome,
+          0,
+          "the forced outcome is the one recorded",
+        );
+        assert(
+          s.tidingHistory[0].result.includes(outcome.text),
+          "the resolved card quotes the outcome's own line",
+        );
+
+        let gold = 0;
+        let reputation = 0;
+        let goodsUnits = 0;
+        let lossUnits = 0;
+        let skillUps = 0;
+        let curioWins = 0;
+        const goodsPools = new Set<string>();
+        const touched = new Set<string>();
+        // Burdens apply in the order the outcome lists them: a burden laid
+        // before a lifting effect can be the very one the rite takes away.
+        const expectedBurdens = [...before.burdens];
+        for (const effect of outcome.effects) {
+          if (effect.kind === "gold") gold += effect.amount;
+          else if (effect.kind === "reputation") reputation += effect.amount;
+          else if (effect.kind === "goods") {
+            goodsUnits += effect.qty;
+            effect.pool.forEach((g) => {
+              goodsPools.add(g);
+              touched.add(g);
+            });
+          } else if (effect.kind === "lose_goods") {
+            lossUnits += effect.qty;
+            effect.pool.forEach((g) => {
+              goodsPools.add(g);
+              touched.add(g);
+            });
+          } else if (effect.kind === "skilled_worker") skillUps += 1;
+          else if (effect.kind === "curio") curioWins += 1;
+          else if (effect.kind === "burden") {
+            if (!expectedBurdens.includes(effect.burden))
+              expectedBurdens.push(effect.burden);
+          } else if (effect.kind === "lift_one_burden") {
+            if (expectedBurdens.length > 0) expectedBurdens.shift();
+          }
+        }
+        assertEqual(
+          s.money - before.money,
+          gold,
+          `${story.id}/${authored.id} moves exactly the stated Gold`,
+        );
+        assertEqual(
+          s.score - before.score,
+          reputation,
+          `${story.id}/${authored.id} moves exactly the stated Reputation`,
+        );
+        for (const good of ITEMS) {
+          if (!touched.has(good))
+            assertEqual(
+              s.inventory[good],
+              before.inventory[good],
+              `${story.id}/${authored.id} leaves untouched cargo alone`,
+            );
+        }
+        let gained = 0;
+        let lost = 0;
+        for (const good of goodsPools) {
+          const diff = (s.inventory[good] ?? 0) - (before.inventory[good] ?? 0);
+          if (diff > 0) gained += diff;
+          if (diff < 0) lost += -diff;
+        }
+        assertEqual(
+          gained,
+          goodsUnits,
+          `${story.id}/${authored.id} lands exactly the stated cargo`,
+        );
+        assertEqual(
+          lost,
+          lossUnits,
+          `${story.id}/${authored.id} loses exactly the stated cargo`,
+        );
+        const workerDelta = WORKER_TYPES.reduce(
+          (sum, w) =>
+            sum + (s.workers[w.id] ?? []).length - before.workers[w.id],
+          0,
+        );
+        assertEqual(
+          workerDelta,
+          skillUps,
+          `${story.id}/${authored.id} hires exactly the stated artisan`,
+        );
+        for (const w of WORKER_TYPES) {
+          for (
+            let i = before.workers[w.id];
+            i < (s.workers[w.id] ?? []).length;
+            i++
+          )
+            assert(
+              s.workers[w.id][i].isSkilled,
+              "a Tiding hires only skilled artisans",
+            );
+        }
+        assertEqual(
+          s.curios.length - before.curios.length,
+          curioWins,
+          `${story.id}/${authored.id} grants exactly the stated curios`,
+        );
+        for (const id of s.curios) {
+          if (before.curios.includes(id)) continue;
+          assert(
+            !s.curioDeck.includes(id),
+            "a Tiding's curio leaves the assessment offer deck",
+          );
+        }
+        assertArrayEqual(
+          s.burdens,
+          expectedBurdens,
+          `${story.id}/${authored.id} applies exactly the stated Burdens`,
+        );
+        audited += 1;
+      }
+    }
+  }
+  assert(audited >= 40, `the audit walked ${audited} outcomes`);
+});
+
+test("chart stops carry seeded Tidings from their own leg and tier only", () => {
+  let marked: { state: GameState; port: string; story: string } | undefined;
+  for (let epoch = 0; epoch < 80 && !marked; epoch++) {
+    const s = charted(1, epoch);
+    for (const card of s.chart!.columns[0]) {
+      if (card.tiding) {
+        marked = { state: s, port: card.port, story: card.tiding };
+        break;
+      }
+    }
+  }
+  assert(marked !== undefined, "some first leg chart carries a Tiding marker");
+  const story = tidingById(marked.story);
+  assert(story !== undefined, "the marker names a real story");
+  assert(story.legs.includes(1), "a first leg chart draws first leg stories");
+  assertEqual(story.tier, 0, "and only stories whose goods are open");
+
+  // The same seed draws the same marker, and no story repeats in one chart.
+  const again = charted(1, 0);
+  assertEqual(
+    JSON.stringify(again.chart),
+    JSON.stringify(charted(1, 0).chart),
+    "the marker rides the chart stream and never rerolls",
+  );
+  const seen = new Set<string>();
+  for (const col of marked.state.chart!.columns) {
+    for (const card of col) {
+      if (!card.tiding) continue;
+      assert(!seen.has(card.tiding), "a story appears at most once per chart");
+      seen.add(card.tiding);
+      assert(
+        tidingsFor(1, 0).some((t) => t.id === card.tiding),
+        "every marker is an eligible story",
+      );
+    }
+  }
+});
+
+test("a Tiding is answered once, locks the port, and holds Set Sail until then", () => {
+  const s = forcedTiding("drifted_junk", "fair_winds");
+  const storyPort = s.portOfCall!;
+  assert(pendingTiding(s) !== undefined, "the stop's story is pending");
+  assertEqual(s.phase, "chart", "the chart is still open");
+  setSail(s, []);
+  assertEqual(
+    s.phase,
+    "chart",
+    "Set Sail refuses while the story is unanswered",
+  );
+
+  const other = chartOptions(s).find((c) => c.port !== s.portOfCall);
+  assert(other !== undefined, "a first leg column offers another port");
+  choosePortOfCall(s, other!.port, []);
+  assertEqual(
+    s.portOfCall,
+    other!.port,
+    "the port can change before answering",
+  );
+  assert(!pendingTiding(s), "the story waits at its own stop and nowhere else");
+  choosePortOfCall(s, storyPort, []);
+  assertEqual(s.portOfCall, storyPort, "and it is still waiting there");
+
+  const story = pendingTiding(s)!;
+  const pick = story.choices[0];
+  assert(resolveTiding(s, ctx, pick.id, []), "the first answer resolves");
+  assert(!pendingTiding(s), "the story is no longer pending");
+  assert(tidingDoneThisRound(s), "the round holds its record");
+  assertEqual(s.tidingHistory[0].choice, pick.id, "the choice is recorded");
+  assertEqual(s.tidingHistory[0].port, s.portOfCall, "at the chosen port");
+
+  choosePortOfCall(s, other!.port, []);
+  assertEqual(s.portOfCall, storyPort, "the course is locked once answered");
+  assert(!resolveTiding(s, ctx, pick.id, []), "the story cannot resolve twice");
+  assertEqual(s.tidingHistory.length, 1, "still one record");
+
+  setSail(s, []);
+  assertEqual(s.phase, 5, "Set Sail opens the Boon draft once answered");
+});
+
+test("a reload keeps the resolved story and drops a damaged record", () => {
+  const s = forcedTiding("censor_offer", "fair_winds");
+  const story = pendingTiding(s)!;
+  resolveTiding(s, ctx, story.choices[0].id, []);
+  const saved = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(saved, { mode: "horizon", solo: true });
+  assertEqual(
+    JSON.stringify(saved.tidingHistory),
+    JSON.stringify(s.tidingHistory),
+    "a reload keeps the resolved story exactly",
+  );
+  assert(!pendingTiding(saved), "and never offers it again");
+  setSail(saved, []);
+  assertEqual(saved.phase, 5, "the saved voyage can still set sail");
+
+  const damaged = JSON.parse(JSON.stringify(s)) as GameState;
+  (damaged.tidingHistory as unknown[]).push({ round: 0, port: "Nowhere" });
+  normalizeHorizonFields(damaged, { mode: "horizon", solo: true });
+  assertEqual(
+    damaged.tidingHistory.length,
+    1,
+    "a malformed record is dropped, and the good one stays",
+  );
+});
+
+test("a random outcome rolls from the tiding stream, identical across reloads", () => {
+  const resolveBuy = () => {
+    const s = forcedTiding("jade_broker", "monsoon");
+    const story = pendingTiding(s)!;
+    const buy = story.choices.find((c) => c.id === "buy")!;
+    resolveTiding(s, { seedBase: "tiding:reload:test" }, buy.id, []);
+    return s;
+  };
+  const a = resolveBuy();
+  const b = resolveBuy();
+  assertEqual(
+    JSON.stringify(a.tidingHistory),
+    JSON.stringify(b.tidingHistory),
+    "the same seed lands the same outcome",
+  );
+  assertEqual(a.money, b.money, "and the same purse");
+  assertEqual(a.curios.length, b.curios.length, "and the same curios");
+});
+
+test("Owed a Favor raises the next Assessment by twenty percent, then lifts", () => {
+  const s = horizonState();
+  s.burdens = ["owed_favor"];
+  const a = assessment(1, { kind: "tribute", gold: 100 });
+  s.assessments = [a];
+  assertEqual(
+    Math.round(demandScale(s) * 100),
+    120,
+    "the burden scales the demand by 1.2",
+  );
+  const d = scaledDemand(s, a);
+  assertEqual(d.kind === "tribute" ? d.gold : -1, 120, "the assessor asks 120");
+  s.money = 120;
+  assertEqual(settleAssessment(s, []), "passed", "the demand can be met");
+  assertEqual(s.money, 0, "the scaled Tribute is what is charged");
+  assert(
+    !s.burdens.includes("owed_favor"),
+    "the favor is lifted when its Assessment ends",
+  );
+});
+
+test("Ill Repute cuts every order by five percent, quoted and charged", () => {
+  const plain = horizonState();
+  plain.inventory["Hemp"] = 10;
+  plain.customerCards = [
+    order({ id: 0, resources: [{ type: "Hemp", required: 2 }], reward: 100 }),
+  ];
+  const clean = quoteOrder(plain, plain.customerCards[0]);
+
+  const burdened = horizonState();
+  burdened.inventory["Hemp"] = 10;
+  burdened.customerCards = [
+    order({ id: 0, resources: [{ type: "Hemp", required: 2 }], reward: 100 }),
+  ];
+  burdened.burdens = ["ill_repute"];
+  const cut = quoteOrder(burdened, burdened.customerCards[0]);
+  const rep = cut.bonuses.find((b) => b.name === "Ill Repute");
+  assert(rep !== undefined, "the quote names the Burden");
+  assertEqual(rep!.amount, -5, "five percent of the reward");
+  assertEqual(
+    clean.payout - cut.payout,
+    5,
+    "the payout is five Gold smaller than the same order without it",
+  );
+  const before = burdened.money;
+  completeOrder(burdened, 0, []);
+  assertEqual(
+    burdened.money - before,
+    cut.net,
+    "settlement pays exactly the burdened quote",
+  );
+});
+
+test("a Temple rite lifts Ill Repute like any other Burden", () => {
+  const s = charted();
+  s.burdens = ["ill_repute"];
+  const port = chartOptions(s)[0].port;
+  s.chart!.traits[port] = "temple";
+  choosePortOfCall(s, port, []);
+  s.money = templeShedCost(s);
+  shedBurdenAtTemple(s, "ill_repute", []);
+  assertEqual(s.burdens.length, 0, "the Burden is lifted");
+  assertEqual(s.money, 0, "at the quoted rite price");
+});
+
+test("a classic voyage never rolls a Tiding", () => {
+  const s = createInitialGameState();
+  assertEqual(s.tidingHistory.length, 0, "a classic voyage starts with none");
+  assertEqual(ensureChart(s), null, "and never charts");
+  assert(!pendingTiding(s), "so nothing is ever pending");
+});
+
+test("every CURIOS id has a dedicated audit test above", () => {
+  const audited = [
+    "weavers_thimble",
+    "silkworm_basket",
+    "dragon_kiln_ember",
+    "glaziers_seal",
+    "tide_table",
+    "lacquered_hull",
+    "celadon_lantern",
+    "teahouse_token",
+    "monsoon_pennant",
+    "spice_scale",
+    "rice_wine_cask",
+    "foremans_whistle",
+    "lacquer_ledger",
+    "quanzhou_abacus",
+    "jade_cicada",
+    "imperial_writ",
+  ];
+  const actual = CURIOS.map((c) => c.id);
+  const missing = actual.filter((id) => !audited.includes(id));
+  const stale = audited.filter((id) => !actual.includes(id));
+  assert(missing.length === 0, `Curios with no audit: ${missing.join(", ")}`);
+  assert(
+    stale.length === 0,
+    `Audited ids no longer in CURIOS: ${stale.join(", ")}`,
+  );
+});
+
+test("every EDICTS id has a dedicated audit test above", () => {
+  const audited: EdictId[] = [
+    "salt_commissioner",
+    "customs_censor",
+    "grain_inspector",
+    "admiralty_envoy",
+    "silk_censor",
+    "ministry_of_rites",
+  ];
+  const actual = EDICTS.map((e) => e.id);
+  const missing = actual.filter((id) => !audited.includes(id));
+  const stale = audited.filter((id) => !actual.includes(id));
+  assert(missing.length === 0, `Edicts with no audit: ${missing.join(", ")}`);
+  assert(
+    stale.length === 0,
+    `Audited ids no longer in EDICTS: ${stale.join(", ")}`,
+  );
+});
+
+// =====================================================================
+// Trade Lines
+// =====================================================================
+suite("Trade Lines");
+
+function pieceModule(id: string) {
+  const m = MODULES.find((x) => x.id === id);
+  assert(m !== undefined, `missing module ${id}`);
+  return m!;
+}
+
+function pieceBoon(id: string) {
+  const b = BOONS.find((x) => x.id === id);
+  assert(b !== undefined, `missing boon ${id}`);
+  return b!;
+}
+
+function lineCard(
+  resources: ResourceCard["resources"],
+  totalCost: number,
+): ResourceCard {
+  return {
+    id: 1,
+    port: "Quanzhou Port",
+    resources,
+    totalCost,
+    isProductCard: false,
+  };
+}
+
+function settled(
+  s: GameState,
+  o: OrderCard,
+): { delta: number; quote: ReturnType<typeof quoteOrder>; logs: string[] } {
+  s.customerCards = [o];
+  s.orderCount = 0;
+  s.completedOrders = [];
+  const before = s.money;
+  const quote = quoteOrder(s, o);
+  const logs: string[] = [];
+  completeOrder(s, o.id, logs);
+  return { delta: s.money - before, quote, logs };
+}
+
+test("the seven Trade Lines are complete and every boon, module, and curio names one", () => {
+  const expected: TradeLineId[] = [
+    "loom",
+    "kiln",
+    "freight",
+    "broker",
+    "southern_seas",
+    "crew",
+    "ledger",
+  ];
+  assertArrayEqual(
+    TRADE_LINES.map((l) => l.id),
+    expected,
+    "the seven lines are declared once, in order",
+  );
+  for (const l of TRADE_LINES) {
+    assert(l.name.length > 0, `${l.id} has a name`);
+    assert(l.icon.length > 0, `${l.id} has an icon`);
+    assert(l.light.length > 0, `${l.id} names its two piece bonus`);
+    assert(l.capstone.length > 0, `${l.id} names its capstone`);
+    assert(tradeLineById(l.id).name === l.name, `${l.id} looks up by id`);
+    const pieces =
+      BOONS.filter((b) => b.line === l.id).length +
+      MODULES.filter((m) => m.line === l.id).length +
+      CURIOS.filter((c) => c.line === l.id).length;
+    assert(pieces >= 2, `${l.id} has at least two pieces to light it`);
+  }
+  const ids = new Set<string>(TRADE_LINES.map((l) => l.id));
+  for (const b of BOONS)
+    assert(!b.line || ids.has(b.line), `boon ${b.id} names a real line`);
+  for (const m of MODULES)
+    assert(!m.line || ids.has(m.line), `module ${m.id} names a real line`);
+  for (const c of CURIOS)
+    assert(!c.line || ids.has(c.line), `curio ${c.id} names a real line`);
+});
+
+test("line counts read modules, curios, and the round's boon, and light at two and three", () => {
+  const s = horizonState();
+  assert(
+    TRADE_LINES.every((l) => lineCounts(s)[l.id] === 0),
+    "starts empty",
+  );
+  s.equippedModules = [pieceModule("silk_monopoly")];
+  assertEqual(lineCounts(s).loom, 1, "one module is one piece");
+  s.curios = ["weavers_thimble"];
+  assertEqual(lineCounts(s).loom, 2, "a curio adds a second piece");
+  assert(lineLit(s, "loom", 2), "two pieces light the line");
+  assert(!lineLit(s, "loom", 3), "two pieces are not a capstone");
+  s.activeBoonId = "silk_wind";
+  assertEqual(lineCounts(s).loom, 3, "the round's boon is the third piece");
+  assert(lineLit(s, "loom", 3), "three pieces light the capstone");
+  s.activeBoonId = null;
+  assertEqual(lineCounts(s).loom, 2, "the boon stops counting with the round");
+  // A spent curio still sits in the collection and still counts as a piece.
+  s.curiosSpent = ["weavers_thimble"];
+  assertEqual(lineCounts(s).loom, 2, "a spent curio still holds its place");
+});
+
+test("a classic voyage never counts a piece or lights a line", () => {
+  const c = createInitialGameState();
+  c.equippedModules = [pieceModule("silk_monopoly")];
+  c.curios = ["weavers_thimble", "silkworm_basket"];
+  c.activeBoonId = "silk_wind";
+  const counts = lineCounts(c);
+  assert(
+    TRADE_LINES.every((l) => counts[l.id] === 0),
+    "every count is zero",
+  );
+  assert(!lineLit(c, "loom", 2), "no first bonus");
+  assert(!lineLit(c, "loom", 3), "no capstone");
+});
+
+test("Loom at two pieces takes one Gold off Hemp and Silk", () => {
+  const s = horizonState();
+  s.equippedModules = [pieceModule("silk_monopoly")];
+  s.curios = ["weavers_thimble"];
+  const card = lineCard(
+    [
+      { type: "Hemp", quantity: 2 },
+      { type: "Silk", quantity: 1 },
+    ],
+    30,
+  );
+  const lit = explainCardPrice(s, card);
+  assertEqual(lit.final, 27, "one Gold off each of three units");
+  const base = explainCardPrice(horizonState(), card);
+  assertEqual(base.final, 30, "the same card is full price without the line");
+  const est = explainExpectedPrice(s, "Hemp");
+  const bare = explainExpectedPrice(horizonState(), "Hemp");
+  assertEqual(est.min, bare.min - 1, "the Hemp estimate drops by one");
+  assertEqual(est.max, bare.max - 1, "both ends of the range drop");
+  assert(
+    explainExpectedPrice(s, "Silk").modifiers.some((m) =>
+      m.includes("Loom line"),
+    ),
+    "the estimate names the line",
+  );
+});
+
+test("Kiln at two pieces takes one Gold off Porcelain Clay and Copper Ore", () => {
+  const s = horizonState();
+  s.equippedModules = [pieceModule("bureau_token")];
+  s.curios = ["dragon_kiln_ember"];
+  const card = lineCard(
+    [
+      { type: "Porcelain Clay", quantity: 2 },
+      { type: "Copper Ore", quantity: 1 },
+    ],
+    40,
+  );
+  assertEqual(explainCardPrice(s, card).final, 37, "one Gold off each unit");
+  assertEqual(
+    explainCardPrice(horizonState(), card).final,
+    40,
+    "full price without the line",
+  );
+  const est = explainExpectedPrice(s, "Copper Ore");
+  const bare = explainExpectedPrice(horizonState(), "Copper Ore");
+  assertEqual(est.min, bare.min - 1, "the ore estimate drops by one");
+  assertEqual(est.max, bare.max - 1, "both ends of the range drop");
+});
+
+test("Freight at two pieces is two Gold cheaper and at three is capped at ten", () => {
+  const two = horizonState();
+  two.equippedModules = [
+    pieceModule("overdrive_engine"),
+    pieceModule("salvage_crane"),
+  ];
+  const twoClassic = { ...two, mode: "classic" as const };
+  assertEqual(calcTransportCost(two, 10), 13, "20 minus the engine and line");
+  assertEqual(
+    calcTransportCost(twoClassic, 10),
+    15,
+    "classic keeps the engine only",
+  );
+  assertEqual(
+    explainTransportCost(two, 10).final,
+    calcTransportCost(two, 10),
+    "the quote matches the charge",
+  );
+
+  const three = horizonState();
+  three.equippedModules = [
+    pieceModule("overdrive_engine"),
+    pieceModule("salvage_crane"),
+  ];
+  three.curios = ["lacquered_hull"];
+  assertEqual(
+    calcTransportCost(three, 20),
+    5,
+    "40, less 2, capped at 10, less 5",
+  );
+  assertEqual(
+    explainTransportCost(three, 20).final,
+    calcTransportCost(three, 20),
+    "the capstone quote matches the charge",
+  );
+
+  const floor = horizonState();
+  floor.shipLevel = 3;
+  floor.equippedModules = [pieceModule("salvage_crane")];
+  floor.curios = ["lacquered_hull"];
+  assertEqual(
+    calcTransportCost(floor, 4),
+    minFreight(floor),
+    "never below the floor",
+  );
+});
+
+test("Crew at two pieces cuts wages and at three adds an item to every artisan", () => {
+  const s = horizonState();
+  s.equippedModules = [pieceModule("artisans_workshop")];
+  s.curios = ["foremans_whistle"];
+  const classic = { ...s, mode: "classic" as const };
+  assertEqual(
+    getHireCost(s, "weaver"),
+    Math.floor(getHireCost(classic, "weaver") * 0.9),
+    "the wage is a tenth lower",
+  );
+  s.money = 500;
+  s.workers.weaver = [
+    { task: "Linen Clothes", progress: 0, producedCount: 0, isSkilled: false },
+  ];
+  const paid = s.money;
+  payWages(s, []);
+  assertEqual(
+    s.money,
+    paid - getHireCost(s, "weaver"),
+    "payroll charges the quote",
+  );
+
+  // The capstone adds a third item on top of the base and the workshop.
+  const three = horizonState();
+  three.equippedModules = [pieceModule("artisans_workshop")];
+  three.curios = ["foremans_whistle", "rice_wine_cask"];
+  three.workers.weaver = [
+    { task: "Linen Clothes", progress: 0, producedCount: 0, isSkilled: false },
+  ];
+  processProduction(three, []);
+  assertEqual(
+    three.inventory["Linen Clothes"],
+    3,
+    "base 1, workshop 1, line 1",
+  );
+
+  const threeClassic = { ...three, mode: "classic" as const };
+  threeClassic.workers = {
+    ...three.workers,
+    weaver: [
+      {
+        task: "Linen Clothes",
+        progress: 0,
+        producedCount: 0,
+        isSkilled: false,
+      },
+    ],
+  };
+  threeClassic.inventory = { ...three.inventory, "Linen Clothes": 0 };
+  processProduction(threeClassic, []);
+  assertEqual(
+    threeClassic.inventory["Linen Clothes"],
+    2,
+    "classic gets no extra item",
+  );
+});
+
+test("Broker at two pieces cuts rumor prices and at three pays tipped orders more", () => {
+  const s = horizonState();
+  s.equippedModules = [
+    pieceModule("brokers_network"),
+    pieceModule("ocean_relay"),
+  ];
+  s.intelCost = 2;
+  assertEqual(rumorUnitCost(s), 0, "two off the network's two");
+  const classic = { ...s, mode: "classic" as const };
+  assertEqual(rumorUnitCost(classic), 2, "classic keeps the network price");
+
+  s.curios = ["celadon_lantern"];
+  const o = order({
+    id: 9,
+    resources: [{ type: "Silk", required: 2 }],
+    reward: 100,
+  });
+  s.revealedIntel = [{ item: "Silk", port: "Quanzhou Port", orderId: 9 }];
+  s.inventory["Silk"] = 4;
+  const { delta, quote } = settled(s, o);
+  const broker = quote.bonuses.find((b) => b.name === "Broker line");
+  assert(broker !== undefined, "the tipped order carries the line bonus");
+  assertEqual(broker!.amount, 15, "fifteen percent of the reward");
+  assertEqual(delta, quote.net, "settlement pays exactly the quote");
+
+  const untipped = horizonState();
+  untipped.equippedModules = [...s.equippedModules];
+  untipped.curios = ["celadon_lantern"];
+  untipped.inventory["Silk"] = 4;
+  const plain = quoteOrder(
+    untipped,
+    order({ id: 10, resources: [{ type: "Silk", required: 2 }], reward: 100 }),
+  );
+  assert(
+    !plain.bonuses.some((b) => b.name === "Broker line"),
+    "an ordinary order pays no line bonus",
+  );
+});
+
+test("the three order capstones pay their own goods and settle at the quote", () => {
+  const loom = horizonState();
+  loom.equippedModules = [pieceModule("silk_monopoly")];
+  loom.curios = ["weavers_thimble", "silkworm_basket"];
+  loom.inventory["Brocade"] = 4;
+  const loomOrder = order({
+    id: 11,
+    resources: [{ type: "Brocade", required: 2 }],
+    reward: 100,
+  });
+  const loomSettled = settled(loom, loomOrder);
+  const loomBonus = loomSettled.quote.bonuses.find(
+    (b) => b.name === "Loom line",
+  );
+  assert(loomBonus !== undefined, "Brocade carries the Loom capstone");
+  assertEqual(
+    loomSettled.quote.payout,
+    loomSettled.quote.bonuses.reduce((sum, b) => sum + b.amount, 100),
+    "every bonus is already in the payout",
+  );
+  assertEqual(
+    loomSettled.delta,
+    loomSettled.quote.net,
+    "settlement matches quote",
+  );
+
+  const kiln = horizonState();
+  kiln.equippedModules = [
+    pieceModule("bureau_token"),
+    pieceModule("kiln_cellar"),
+  ];
+  kiln.curios = ["dragon_kiln_ember"];
+  kiln.inventory["Celadon Ware"] = 4;
+  const kilnSettled = settled(
+    kiln,
+    order({
+      id: 12,
+      resources: [{ type: "Celadon Ware", required: 2 }],
+      reward: 100,
+    }),
+  );
+  assert(
+    kilnSettled.quote.bonuses.some((b) => b.name === "Kiln line"),
+    "Celadon Ware carries the Kiln capstone",
+  );
+  assertEqual(
+    kilnSettled.delta,
+    kilnSettled.quote.net,
+    "settlement matches quote",
+  );
+
+  const south = horizonState();
+  south.equippedModules = [
+    pieceModule("foreign_quarter_pass"),
+    pieceModule("fleet_of_treasures"),
+  ];
+  south.curios = ["spice_scale"];
+  south.inventory["Foreign Balm"] = 4;
+  const southSettled = settled(
+    south,
+    order({
+      id: 13,
+      resources: [{ type: "Foreign Balm", required: 2 }],
+      reward: 100,
+    }),
+  );
+  assert(
+    southSettled.quote.bonuses.some((b) => b.name === "Southern Seas line"),
+    "Foreign Balm carries the Southern Seas capstone",
+  );
+  assertEqual(
+    southSettled.delta,
+    southSettled.quote.net,
+    "settlement matches quote",
+  );
+});
+
+test("Southern Seas at two pieces trims raid risk by a tenth", () => {
+  const s = horizonState("monsoon", 3);
+  s.equippedModules = [pieceModule("foreign_quarter_pass")];
+  s.curios = ["monsoon_pennant"];
+  const classic = { ...s, mode: "classic" as const };
+  const lit = raidChance(s);
+  assert(
+    Math.abs(lit - raidChance(classic) * 0.9) < 1e-12,
+    "the lit chance is nine tenths of the classic chance",
+  );
+});
+
+test("Ledger at two pieces lowers income tax and at three halves VAT", () => {
+  const s = horizonState();
+  s.curios = ["lacquer_ledger", "quanzhou_abacus"];
+  assert(Math.abs(incomeTaxRate(s) - 0.08) < 1e-12, "ten points become eight");
+  assertEqual(calcIncomeTax(s, 100), 8, "the charge follows the rate");
+  const classic = { ...s, mode: "classic" as const };
+  assertEqual(incomeTaxRate(classic), 0.1, "classic keeps ten percent");
+
+  // A third piece, the Tax Shelter boon, lights the VAT capstone.
+  const three = horizonState();
+  three.curios = ["lacquer_ledger", "quanzhou_abacus"];
+  three.activeBoonId = "tax_shelter";
+  const base = calcVAT(horizonState(), "Brocade", 100);
+  const halved = calcVAT(three, "Brocade", 100);
+  assertEqual(halved, Math.floor(base * 0.5), "VAT is halved");
+  assertEqual(
+    explainVAT(three, "Brocade", 100).final,
+    halved,
+    "the quote matches the charge",
+  );
+});
+
+// Each loop seed reaches the state itself, so the drafts differ from one
+// iteration to the next.
+function boonDraftIds(
+  seed: number,
+  horizon: boolean,
+  equipped: string[] = [],
+): string[] {
+  const s = horizon ? horizonState() : createInitialGameState();
+  s.seedBase = `draft-test:${seed}`;
+  s.equippedModules = equipped.map(pieceModule);
+  startBoonDrafting(s, []);
+  return s.boonChoices.map((b) => b.id);
+}
+
+function moduleDraftIds(seed: number, equipped: string[] = []): string[] {
+  const s = horizonState();
+  s.seedBase = `draft-test:${seed}`;
+  s.equippedModules = equipped.map(pieceModule);
+  startModuleDrafting(s);
+  return (s._draftChoices ?? []).map((m) => m.id);
+}
+
+test("a Horizon boon draft leans toward a line one piece short", () => {
+  let bare = 0;
+  let short = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    if (boonDraftIds(seed, true).some((id) => pieceBoon(id).line === "loom"))
+      bare++;
+    if (
+      boonDraftIds(seed, true, ["silk_monopoly"]).some(
+        (id) => pieceBoon(id).line === "loom",
+      )
+    )
+      short++;
+  }
+  assert(
+    short > bare,
+    `a captain one Loom piece short sees Loom boons more often (${short} vs ${bare})`,
+  );
+});
+
+test("a Horizon module draft leans toward a line one piece short", () => {
+  let bare = 0;
+  let short = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    if (moduleDraftIds(seed).includes("overdrive_engine")) bare++;
+    if (moduleDraftIds(seed, ["bulk_hauler"]).includes("overdrive_engine"))
+      short++;
+  }
+  assert(
+    short > bare,
+    `a captain one Freight piece short sees Freight modules more often (${short} vs ${bare})`,
+  );
+});
+
+test("a classic boon draft ignores Trade Lines entirely", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    assertArrayEqual(
+      boonDraftIds(seed, false, ["silk_monopoly"]),
+      boonDraftIds(seed, false),
+      `seed ${seed}: the equipped line piece changes nothing`,
+    );
+  }
+});
+
+test("every ending maps to a reported outcome, including an older save's phase only status", () => {
+  assertEqual(outcomeOf({ phase: "bankruptcy" }), "bankrupt", "bankruptcy");
+  assertEqual(outcomeOf({ phase: "endgame" }), "completed", "plain endgame");
+  assertEqual(
+    outcomeOf({ phase: "endgame", outcome: "defaulted" }),
+    "defaulted",
+    "reported default wins",
+  );
+  assertEqual(
+    outcomeOf({ phase: "endgame", outcome: "impounded" }),
+    "impounded",
+    "reported impound wins",
+  );
+});
+
+test("only a completed voyage counts as solvent", () => {
+  assertEqual(countsAsSolvent("completed"), true, "completed");
+  assertEqual(countsAsSolvent("bankrupt"), false, "bankrupt");
+  assertEqual(countsAsSolvent("defaulted"), false, "defaulted");
+  assertEqual(countsAsSolvent("impounded"), false, "impounded");
+});
+
+test("a defaulter with the highest Reputation is never crowned Sea Master", () => {
+  const winner = crownWinner(
+    [
+      { userId: "defaulter", reputation: 900, outcome: "defaulted" },
+      { userId: "clean", reputation: 400, outcome: "completed" },
+      { userId: "wreck", reputation: 800, outcome: "bankrupt" },
+    ],
+    { solo: false, isForged: () => false },
+  );
+  assertEqual(winner, "clean", "the highest solvent, honest captain wins");
+});
+
+test("nobody is crowned on a solo voyage, and a forged ledger is never crowned", () => {
+  assertEqual(
+    crownWinner([{ userId: "solo", reputation: 500, outcome: "completed" }], {
+      solo: true,
+      isForged: () => false,
+    }),
+    null,
+    "solo crown is withheld",
+  );
+  assertEqual(
+    crownWinner([{ userId: "forger", reputation: 500, outcome: "completed" }], {
+      solo: false,
+      isForged: (id) => id === "forger",
+    }),
+    null,
+    "forged ledger is excluded",
+  );
+});
+
+test("restartGame keeps a voyage's mode and solo setting when no override is given", () => {
+  const s = horizonState("fair_winds", 1, true);
+  restartGame(s, []);
+  assertEqual(s.mode, "horizon", "mode survives a restart");
+  assertEqual(s.solo, true, "solo survives a restart");
+  assertEqual(
+    s.assessments.length,
+    0,
+    "fresh voyage, no rolled Assessments yet",
+  );
+});
+
+// =====================================================================
+// The Harbor Pulse on a solo voyage
+// =====================================================================
+suite("a solo voyage keeps the Harbor Pulse");
+
+function phaseOneWithTea(solo: boolean): GameState {
+  const s = horizonState("fair_winds", 1, solo);
+  s.phase = 1;
+  s.resourceCards = [
+    {
+      id: 1,
+      port: "Quanzhou Port",
+      resources: [{ type: "Tea", quantity: 6 }],
+      totalCost: 60,
+      isProductCard: false,
+    },
+  ];
+  s.purchasedCards = [1];
+  s.purchaseCount = 1;
+  return s;
+}
+
+test("a solo voyage computes the pulse from its own buying as Phase 1 ends", () => {
+  const s = phaseOneWithTea(true);
+  completePhase1(s, []);
+  assertEqual(s.phase, "worker_mgmt", "solo still skips barter");
+  assertEqual(s.harborPulse.Tea, PULSE_CAP, "the good bought hardest rises");
+  assertEqual(s.harborPulse.Hemp, -PULSE_CAP, "an untouched good softens");
+  assertEqual(s.harborPulse.Silk, -PULSE_CAP, "an untouched good softens");
+});
+
+test("a shared room leaves the pulse to the server when Phase 1 ends", () => {
+  const s = phaseOneWithTea(false);
+  s.harborPulse = { Tea: 0.05 };
+  completePhase1(s, []);
+  assertEqual(s.phase, "barter", "a shared room still opens barter");
+  assertEqual(
+    s.harborPulse.Tea,
+    0.05,
+    "the server's pulse is never overwritten locally",
+  );
+});
+
+// =====================================================================
+// Save normalization and voyage copy
+// =====================================================================
+suite("a damaged save cannot break the Assessment screens");
+
+test("a damaged save keeps every complete Assessment and drops the rest", () => {
+  const s = horizonState("open_waters", 4, false);
+  const validTribute = assessment(4, { kind: "tribute", gold: 50 });
+  const validLevy = assessment(8, {
+    kind: "levy",
+    port: "Quanzhou Port",
+    resources: [{ type: "Silk", required: 3 }],
+    reward: 60,
+  });
+  const damaged = [
+    // A Tribute with no figure: the status panel would print undefined.
+    {
+      leg: 2,
+      round: 8,
+      final: false,
+      demand: { kind: "tribute" },
+      edict: "ministry_of_rites",
+    },
+    // A Levy with no resources: scaledDemand and describeDemand both map it.
+    {
+      leg: 2,
+      round: 8,
+      final: false,
+      demand: { kind: "levy", port: "Quanzhou Port", reward: 40 },
+      edict: "ministry_of_rites",
+    },
+    // A final flag that is not a boolean, so the commendation would misfire.
+    {
+      leg: 2,
+      round: 8,
+      final: "no",
+      demand: { kind: "tribute", gold: 10 },
+      edict: "ministry_of_rites",
+    },
+    // A Feat whose count is not a number.
+    {
+      leg: 2,
+      round: 8,
+      final: false,
+      demand: { kind: "feat", feat: "orders", count: Number.NaN },
+      edict: "ministry_of_rites",
+    },
+    // A demand naming no known Edict.
+    {
+      leg: 2,
+      round: 12,
+      final: true,
+      demand: { kind: "feat", feat: "hold_gold", gold: 90 },
+      edict: "not_an_edict",
+    },
+    // Not an object at all.
+    "garbage",
+  ];
+  (s as unknown as Record<string, unknown>).assessments = [
+    validTribute,
+    validLevy,
+    ...damaged,
+  ];
+  normalizeHorizonFields(s, { mode: "horizon", solo: false });
+  assertEqual(s.assessments.length, 2, "the two complete Assessments survive");
+  assertEqual(s.assessments[0].demand.kind, "tribute", "Tribute kept");
+  assertEqual(s.assessments[1].demand.kind, "levy", "Levy kept");
+});
+
+test("a solo guide leaves out every harbor only system", () => {
+  const solo = guideText("fair_winds", "horizon", true);
+  assert(!solo.includes("Word on the Docks"), "no Docks race on solo");
+  assert(!solo.includes("Tidewatch"), "no Tidewatch on solo");
+  assert(!solo.includes("Convoy Ventures"), "no Convoy Ventures on solo");
+  assert(!solo.includes("Financial Aid"), "no aid on solo");
+  assert(!solo.includes("Backing"), "no backing on solo");
+  assert(!solo.includes("Bartering"), "no bartering on solo");
+  assert(solo.includes("Imperial Assessments"), "Assessments still explained");
+  assert(solo.includes("Jade Curios"), "curios still explained");
+  // Fair Winds has two legs, so its second leg opens tier 1 on round 5 even
+  // on the gentlest waters. The charter copy must say so.
+  assert(solo.includes("Round 5:"), "the second leg's goods are announced");
+});
+
+test("a shared Horizon room still documents the harbor systems", () => {
+  const shared = guideText("open_waters", "horizon", false);
+  assert(shared.includes("Word on the Docks"), "Docks race stays in a harbor");
+  assert(shared.includes("Tidewatch Alerts"), "Tidewatch stays in a harbor");
+  assert(shared.includes("Convoy Ventures"), "Convoy Ventures stay");
+  assert(shared.includes("Financial Aid"), "aid stays");
+  assert(shared.includes("Backing"), "backing stays");
+  assert(shared.includes("Bartering"), "bartering stays");
+});
+
+// =====================================================================
+// [HORIZON 07] Captain Origins
+// =====================================================================
+suite("Captain Origins");
+
+function originState(
+  id: OriginId,
+  renown = 8,
+  difficulty: Difficulty = "fair_winds",
+): GameState {
+  return createInitialGameState(0, renown, 0, difficulty, {
+    mode: "horizon",
+    solo: true,
+    origin: id,
+  });
+}
+
+test("the six origins are complete, unique, and gated by Renown", () => {
+  assertEqual(ORIGINS.length, 6, "six origins ship");
+  assertEqual(
+    new Set(ORIGINS.map((o) => o.id)).size,
+    6,
+    "every origin id is unique",
+  );
+  for (const o of ORIGINS) {
+    assert(o.name.length > 0, `${o.id} has a name`);
+    assert(o.icon.length > 0, `${o.id} has an icon`);
+    assert(o.loadout.length > 0, `${o.id} names its loadout`);
+    assert(o.rule.length > 0, `${o.id} names its lasting rule`);
+    assert(o.unlockLevel >= 1, `${o.id} unlocks at a real Renown level`);
+    assertEqual(originById(o.id).name, o.name, `${o.id} looks up by id`);
+  }
+  const levels = ORIGINS.map((o) => o.unlockLevel);
+  assertArrayEqual(levels, [1, 1, 2, 4, 6, 8], "the gates rise by origin");
+  assertEqual(
+    originUnlocked("shipwrights_daughter", 1),
+    false,
+    "a locked origin stays locked",
+  );
+  assertEqual(
+    originUnlocked("shipwrights_daughter", 2),
+    true,
+    "and opens at its level",
+  );
+  assertEqual(
+    originUnlocked("pilgrim", 8),
+    true,
+    "the Pilgrim opens at Renown 8",
+  );
+  assertEqual(
+    normalizeOrigin("silk_heiress"),
+    "silk_heiress",
+    "a real id is kept",
+  );
+  assertEqual(
+    normalizeOrigin("nonsense"),
+    "free_trader",
+    "anything else is the Free Trader",
+  );
+  assertEqual(normalizeOrigin(undefined), "free_trader", "a missing id too");
+});
+
+test("each origin applies its loadout once, as the voyage sets sail", () => {
+  for (const o of ORIGINS) {
+    const s = originState(o.id);
+    const funds = s.money;
+    beginVoyage(s, ctx, []);
+    assertEqual(s.origin, o.id, `${o.id}: the origin stays aboard`);
+    assertEqual(
+      s.originApplied,
+      true,
+      `${o.id}: the loadout is marked applied`,
+    );
+    assertEqual(
+      s.money,
+      funds + originGoldDelta(o.id),
+      `${o.id}: the purse matches the origin's card`,
+    );
+    switch (o.id) {
+      case "free_trader":
+        assertEqual(s.phase, "chart", "the Free Trader starts on the chart");
+        break;
+      case "silk_heiress":
+        assertEqual(s.inventory["Silk"], 11, "six extra Silk fill the hold");
+        assert(
+          (s.workers.master ?? []).some((w) => w.isSkilled),
+          "a skilled Master Weaver joins the roster",
+        );
+        break;
+      case "shipwrights_daughter":
+        assertEqual(s.shipLevel, 1, "the yard opens at ship level 1");
+        break;
+      case "smuggler":
+        assertEqual(s.shipLevel, 1, "the smuggler opens with one slot");
+        assert(
+          s.equippedModules.some((m) => m.id === "smugglers_hold"),
+          "and a Smuggler's Hold already installed",
+        );
+        break;
+      case "imperial_clerk":
+        break;
+      case "pilgrim":
+        assertEqual(s.phase, "curio_draft", "the Pilgrim opens on jade");
+        assertEqual(
+          s.originCurioDraft,
+          true,
+          "the opening draft is the origin's",
+        );
+        assertEqual(
+          s.curioChoices.length,
+          PILGRIM_CURIO_CHOICES,
+          "two pieces are offered",
+        );
+        break;
+    }
+    // Opening the voyage a second time (a reload, a duplicate start
+    // broadcast) must not pay the loadout twice.
+    const money = s.money;
+    const phase = s.phase;
+    beginVoyage(s, ctx, []);
+    assertEqual(s.money, money, `${o.id}: a second opening spends nothing`);
+    assertEqual(s.phase, phase, `${o.id}: and lands on the same screen`);
+  }
+});
+
+test("a locked origin falls back to the Free Trader rather than paying out", () => {
+  const s = originState("shipwrights_daughter", 1);
+  const logs: string[] = [];
+  const funds = s.money;
+  applyOrigin(s, logs);
+  assertEqual(s.origin, "free_trader", "the locked origin is replaced");
+  assertEqual(s.originApplied, true, "the fallback still counts as applied");
+  assertEqual(s.money, funds, "its Gold cost is never charged");
+  assertEqual(s.shipLevel, 0, "and its ship never arrives");
+  assert(
+    logs.some((l) => l.includes("Free Trader")),
+    "the ledger explains the fallback",
+  );
+});
+
+test("the Free Trader's first boon reroll each leg costs nothing", () => {
+  const s = originState("free_trader");
+  s.phase = 5;
+  s.money = 100;
+  assertEqual(boonRerollCost(s), 0, "the first reroll of leg one is free");
+  swapBoonChoices(s, []);
+  assertEqual(s.money, 100, "and costs no Gold");
+  assertEqual(s.originRerollLeg, 1, "the free reroll is remembered by leg");
+
+  s.boonSwapUsed = false;
+  s.boonChoices = [];
+  assertEqual(boonRerollCost(s), 10, "the rest of leg one costs ten");
+  swapBoonChoices(s, []);
+  assertEqual(s.money, 90, "the second reroll is charged");
+
+  s.boonSwapUsed = false;
+  s.boonChoices = [];
+  s.currentRound = horizonAssessmentRounds("fair_winds")[0] + 1;
+  assertEqual(boonRerollCost(s), 0, "leg two opens free again");
+  swapBoonChoices(s, []);
+  assertEqual(s.money, 90, "and stays uncharged");
+
+  const heiress = originState("silk_heiress");
+  assertEqual(boonRerollCost(heiress), 10, "only the Free Trader rerolls free");
+});
+
+test("the Silk Heiress lights the Loom one piece early", () => {
+  const piece = (id: string): Module => ({
+    id,
+    name: "Loom Test Piece",
+    icon: "🧵",
+    desc: "",
+    line: "loom",
+  });
+  const heiress = originState("silk_heiress");
+  const plain = originState("free_trader");
+  heiress.equippedModules = [piece("loom_a")];
+  plain.equippedModules = [piece("loom_a")];
+  assertEqual(lineLit(plain, "loom", 2), false, "one piece is not enough");
+  assertEqual(
+    lineLit(heiress, "loom", 2),
+    true,
+    "unless the captain is the Heiress",
+  );
+  assertEqual(
+    lineLit(heiress, "loom", 3),
+    false,
+    "the capstone still needs two",
+  );
+  heiress.equippedModules.push(piece("loom_b"));
+  assertEqual(
+    lineLit(heiress, "loom", 3),
+    true,
+    "two pieces light the capstone",
+  );
+  heiress.equippedModules = [
+    {
+      id: "kiln_a",
+      name: "Kiln Test Piece",
+      icon: "🔥",
+      desc: "",
+      line: "kiln",
+    },
+  ];
+  assertEqual(
+    lineLit(heiress, "kiln", 2),
+    false,
+    "other lines keep their threshold",
+  );
+});
+
+test("the Shipwright's Daughter upgrades cheaper and drafts four modules", () => {
+  const yard = originState("shipwrights_daughter");
+  const plain = originState("free_trader");
+  assertEqual(
+    shipUpgradePrice(yard),
+    shipUpgradePrice(plain) - 10,
+    "the yard takes ten Gold off the upgrade",
+  );
+  yard.shipUpgradeCost = [5, 5, 5];
+  assertEqual(shipUpgradePrice(yard), 0, "the discount never goes below free");
+  assertEqual(moduleDraftSize(yard), 4, "four modules every round");
+  assertEqual(moduleDraftSize(plain), 3, "three for everyone else");
+  yard.chart = {
+    leg: 1,
+    rounds: [1],
+    columns: [],
+    traits: {},
+    tidings: {},
+  } as unknown as GameState["chart"];
+  yard.portOfCall = chartPortsForLeg(1)[0];
+  yard.chart!.traits[yard.portOfCall] = "shipyard";
+  assertEqual(moduleDraftSize(yard), 4, "never more than four in a shipyard");
+});
+
+test("the Smuggler draws more raiders and buys rumors for one Gold", () => {
+  const plain = originState("free_trader");
+  const smuggler = originState("smuggler");
+  assertClose(
+    raidChance(smuggler) - raidChance(plain),
+    0.05,
+    1e-9,
+    "the Smuggler adds five points of raid risk",
+  );
+  assertEqual(rumorUnitCost(smuggler), 1, "a rumor costs one Gold");
+  assertEqual(
+    rumorUnitCost(plain),
+    plain.intelCost,
+    "everyone else pays the going rate",
+  );
+  smuggler.intelCost = 2;
+  assertEqual(rumorUnitCost(smuggler), 1, "even under a Broker's Network");
+  smuggler.equippedModules = [
+    pieceModule("brokers_network"),
+    pieceModule("ocean_relay"),
+  ];
+  assertEqual(
+    rumorUnitCost(smuggler),
+    0,
+    "the Broker line takes its two Gold off the Smuggler price too",
+  );
+});
+
+test("the Imperial Clerk pays fifteen percent less on Assessments", () => {
+  const clerk = originState("imperial_clerk");
+  const plain = originState("free_trader");
+  assertEqual(demandScale(plain), 1, "the plain demand is unscaled");
+  assertClose(
+    demandScale(clerk),
+    0.85,
+    1e-9,
+    "the Clerk trims fifteen percent",
+  );
+  const tribute = scaledDemand(
+    clerk,
+    assessment(1, { kind: "tribute", gold: 100 }),
+  );
+  assertEqual(tribute.kind, "tribute", "a tribute stays a tribute");
+  assertEqual(
+    tribute.kind === "tribute" ? tribute.gold : -1,
+    85,
+    "a hundred Gold demand becomes eighty five",
+  );
+});
+
+test("the Pilgrim opens on two curios, reads exact odds, and sheds Burdens free", () => {
+  const s = originState("pilgrim");
+  beginVoyage(s, ctx, []);
+  assertEqual(s.phase, "curio_draft", "the voyage opens on the Pilgrim's jade");
+  const offered = [...s.curioChoices];
+  assertEqual(offered.length, 2, "exactly two pieces are laid out");
+  const chosen = offered[0];
+  chooseCurio(s, chosen, [], ctx);
+  assertEqual(s.phase, "chart", "the choice sails straight into the chart");
+  assertEqual(s.originCurioDraft, false, "the opening draft is over");
+  assert(s.curios.includes(chosen), "the chosen piece is kept");
+  assert(
+    !s.curioDeck.includes(chosen) && !s.curioDeck.includes(offered[1]),
+    "both offered pieces leave the deck",
+  );
+
+  const choice = TIDINGS[0].choices[0];
+  assert(
+    describeTidingChoice(choice).includes("likely"),
+    "the plain card reads words",
+  );
+  assert(
+    !describeTidingChoice(choice).includes("%"),
+    "and hides the exact share",
+  );
+  assert(
+    describeTidingChoice(choice, true).includes("70%"),
+    "the Pilgrim sees 70%",
+  );
+  assertEqual(oddsPhrase(70, 100, true), "70%", "exact shares round cleanly");
+  assertEqual(
+    oddsPhrase(70, 100, false),
+    "likely",
+    "and the word stays for everyone else",
+  );
+
+  const temple = originState("pilgrim");
+  temple.burdens = ["under_watch"];
+  startCharting(temple, [], ctx);
+  const port = chartOptions(temple)[0].port;
+  temple.chart!.traits[port] = "temple";
+  choosePortOfCall(temple, port, []);
+  assertEqual(templeShedCost(temple), 0, "the temple rite is free");
+  const funds = temple.money;
+  const logs: string[] = [];
+  shedBurdenAtTemple(temple, "under_watch", logs);
+  assertEqual(temple.burdens.length, 0, "the Burden is lifted");
+  assertEqual(temple.money, funds, "with no Gold paid");
+  assert(
+    logs.some((l) => l.includes("Pilgrim")),
+    "the ledger names the Pilgrim's grace",
+  );
+});
+
+test("a restart keeps the captain's origin for the next voyage", () => {
+  const s = originState("imperial_clerk");
+  beginVoyage(s, ctx, []);
+  restartGame(s, [], 0, 8, 1, "fair_winds", { mode: "horizon", solo: true });
+  assertEqual(s.origin, "imperial_clerk", "the origin survives the restart");
+  assertEqual(s.originApplied, false, "and waits to be applied anew");
+  const funds = s.money;
+  beginVoyage(s, ctx, []);
+  assertEqual(s.money, funds - 20, "the next voyage pays its cost again");
+});
+
+test("a reload keeps a Horizon origin and drops it from a classic save", () => {
+  const s = originState("pilgrim");
+  beginVoyage(s, ctx, []);
+  const saved = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(saved, { mode: "horizon", solo: true });
+  assertEqual(saved.origin, "pilgrim", "the origin survives the reload");
+  assertEqual(saved.originApplied, true, "with its loadout still applied");
+  assertEqual(saved.originCurioDraft, true, "and the open draft intact");
+
+  const damaged = JSON.parse(JSON.stringify(s)) as GameState;
+  (damaged as unknown as { origin: string }).origin = "nonsense";
+  normalizeHorizonFields(damaged, { mode: "horizon", solo: true });
+  assertEqual(
+    damaged.origin,
+    "free_trader",
+    "an unknown origin heals to the Free Trader",
+  );
+
+  const classic = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(classic, { mode: "classic", solo: false });
+  assertEqual(classic.origin, null, "a classic save holds no origin");
+  assertEqual(classic.originApplied, false, "and nothing applied");
+  assertEqual(classic.originCurioDraft, false, "and no opening draft");
+});
+
+test("a classic voyage ignores every origin rule", () => {
+  const s = createInitialGameState(0, 8, 0, "fair_winds", {
+    mode: "classic",
+    origin: "pilgrim",
+  });
+  assertEqual(s.origin, null, "a classic state never carries an origin");
+  const funds = s.money;
+  applyOrigin(s, []);
+  assertEqual(s.originApplied, false, "applyOrigin is a no op on classic");
+  assertEqual(s.money, funds, "and pays nothing");
+  beginVoyage(s, ctx, []);
+  assertEqual(s.phase, 5, "the classic voyage opens on the boons");
+  assertEqual(s.originApplied, false, "still no origin applied");
+
+  const forced = createInitialGameState(0, 8, 0, "fair_winds");
+  forced.origin = "smuggler";
+  forced.phase = 5;
+  const plain = createInitialGameState(0, 8, 0, "fair_winds");
+  plain.phase = 5;
+  assertEqual(raidChance(forced), raidChance(plain), "no smuggler raid bump");
+  assertEqual(
+    rumorUnitCost(forced),
+    forced.intelCost,
+    "no smuggler rumor price",
+  );
+  assertEqual(boonRerollCost(forced), 10, "no free reroll");
+  assertEqual(demandScale(forced), 1, "no clerk discount");
+  assertEqual(
+    templeShedCost(forced),
+    TEMPLE_SHED_COST[0],
+    "no free temple rite",
+  );
+  assertEqual(moduleDraftSize(forced), 3, "no fourth module choice");
+  forced.origin = "shipwrights_daughter";
+  assertEqual(
+    shipUpgradePrice(forced),
+    shipUpgradePrice(plain),
+    "no shipyard discount",
+  );
+  forced.origin = "silk_heiress";
+  forced.equippedModules = [
+    {
+      id: "loom_a",
+      name: "Loom Test Piece",
+      icon: "🧵",
+      desc: "",
+      line: "loom",
+    },
+  ];
+  assertEqual(lineLit(forced, "loom", 2), false, "no early Loom threshold");
+});
+
+// =====================================================================
+// [HORIZON 08] Jade Seals
+// =====================================================================
+suite("[HORIZON 08] Jade Seals stack their rules");
+
+test("every seal in force stacks the rules below it", () => {
+  const expectedFor = (level: number) => ({
+    maintenance: level >= 1 ? 3 : 0,
+    demand: level >= 2 ? 1.15 : 1,
+    orders: level >= 3 ? 1 : 0,
+    reroll: level >= 4 ? 20 : 0,
+    raid: level >= 5 ? 0.05 : 0,
+    gold: level >= 6 ? 20 : 0,
+    curio: level >= 7 ? 2 : 3,
+    double: level >= 8,
+  });
+  for (let level = 0; level <= MAX_SEAL; level++) {
+    const expected = expectedFor(level);
+    assertEqual(
+      sealMaintenanceSurcharge(level),
+      expected.maintenance,
+      `seal ${level}: maintenance`,
+    );
+    assertClose(
+      sealDemandMultiplier(level),
+      expected.demand,
+      1e-9,
+      `seal ${level}: demand`,
+    );
+    assertEqual(
+      sealOrderPenalty(level),
+      expected.orders,
+      `seal ${level}: order penalty`,
+    );
+    assertEqual(
+      sealBoonRerollCost(level),
+      expected.reroll,
+      `seal ${level}: reroll price`,
+    );
+    assertClose(
+      sealRaidBonus(level),
+      expected.raid,
+      1e-9,
+      `seal ${level}: raid odds`,
+    );
+    assertEqual(
+      sealStartingGoldPenalty(level),
+      expected.gold,
+      `seal ${level}: starting Gold`,
+    );
+    assertEqual(
+      sealCurioOfferSize(level),
+      expected.curio,
+      `seal ${level}: curio offer`,
+    );
+    assertEqual(
+      sealDoubleFinalRaid(level),
+      expected.double,
+      `seal ${level}: second final raid`,
+    );
+    assertClose(
+      sealRenownMultiplier(level),
+      1 + level * 0.1,
+      1e-9,
+      `seal ${level}: Renown`,
+    );
+  }
+  assertEqual(SEALS.length, MAX_SEAL, "the catalogue holds every seal");
+  SEALS.forEach((seal, i) => {
+    assertEqual(seal.level, i + 1, "the catalogue is numbered in order");
+  });
+});
+
+test("seal numbers and the ladder clamp safely", () => {
+  assertEqual(normalizeSeal(-3), 0, "a negative seal is no seal");
+  assertEqual(normalizeSeal(3.9), 3, "a fractional seal floors");
+  assertEqual(normalizeSeal(99), MAX_SEAL, "a seal caps at eight");
+  assertEqual(
+    normalizeSeal("4" as unknown as number),
+    0,
+    "a string is not a seal",
+  );
+  assertEqual(sealRoman(0), "0", "no seal prints its zero");
+  assertEqual(sealRoman(3), "III", "three prints as III");
+  assertEqual(sealRoman(8), "VIII", "eight prints as VIII");
+  assertEqual(sealByLevel(0), null, "no seal has no entry");
+  assertEqual(
+    sealByLevel(3)?.name,
+    "The Thin Ledger",
+    "the third seal is named",
+  );
+  assertEqual(
+    sealByLevel(99)?.level,
+    MAX_SEAL,
+    "an oversized level reads as the last seal",
+  );
+  assertEqual(highestSealUnlocked(0), 1, "a first voyage opens Seal I");
+  assertEqual(highestSealUnlocked(1), 2, "Seal I opens Seal II");
+  assertEqual(highestSealUnlocked(7), 8, "Seal VII opens Seal VIII");
+  assertEqual(highestSealUnlocked(8), 8, "Seal VIII opens nothing further");
+  assertEqual(
+    highestSealUnlocked(Number.NaN),
+    1,
+    "a damaged record still opens Seal I",
+  );
+});
+
+test("a sealed voyage starts poorer and pays the Emperor's Due", () => {
+  const cfg = difficultyConfig("fair_winds");
+  const plain = createInitialGameState(0, 1, 0, "fair_winds", {
+    mode: "horizon",
+  });
+  const sealed = createInitialGameState(0, 1, 0, "fair_winds", {
+    mode: "horizon",
+    seal: 6,
+  });
+  assertEqual(
+    plain.money,
+    cfg.startingGold,
+    "an unsealed voyage keeps its stake",
+  );
+  assertEqual(
+    sealed.money,
+    cfg.startingGold - 20,
+    "the Lean Purse takes twenty",
+  );
+  assertEqual(plain.fixedCost, cfg.maintenance, "unsealed upkeep is unchanged");
+  assertEqual(
+    sealed.fixedCost,
+    cfg.maintenance + 3,
+    "a seal adds three to the quoted upkeep",
+  );
+  assertEqual(
+    maintenanceDue(sealed),
+    cfg.maintenance + 3,
+    "the bill charges the same sealed figure",
+  );
+  assertEqual(
+    renownStartingGoldBonus(8),
+    21,
+    "the classic Renown purse is unchanged",
+  );
+  const classicVeteran = createInitialGameState(30, 8, 0, "fair_winds");
+  assertEqual(
+    classicVeteran.money,
+    cfg.startingGold + 30,
+    "a classic voyage still pays the Renown bonus",
+  );
+  const horizonVeteran = createInitialGameState(30, 8, 0, "fair_winds", {
+    mode: "horizon",
+  });
+  assertEqual(
+    horizonVeteran.money,
+    cfg.startingGold,
+    "a Horizon veteran opens on the same purse as a first timer",
+  );
+});
+
+test("the Thin Ledger deals one fewer trade order", () => {
+  const plain = horizonState();
+  const sealed = horizonState();
+  sealed.seal = 3;
+  startPhase2(plain, ctx, []);
+  startPhase2(sealed, ctx, []);
+  assertEqual(
+    plain.customerCards.length,
+    marketCountsFor(plain, 1).order,
+    "the unsealed board keeps its full count",
+  );
+  assertEqual(
+    sealed.customerCards.length,
+    marketCountsFor(sealed, 1).order - 1,
+    "the sealed board deals one fewer",
+  );
+});
+
+test("a Costly Whim prices every reroll at twenty", () => {
+  const sealed = horizonState();
+  sealed.seal = 4;
+  sealed.origin = "free_trader";
+  sealed.originRerollLeg = 0;
+  assertEqual(boonRerollCost(sealed), 20, "the seal overrides the free reroll");
+  const free = horizonState();
+  free.origin = "free_trader";
+  free.originRerollLeg = 0;
+  assertEqual(boonRerollCost(free), 0, "an unsealed Free Trader keeps it free");
+});
+
+test("Higher Tribute raises the demand the assessor checks", () => {
+  const s = horizonState();
+  s.seal = 2;
+  assertClose(demandScale(s), 1.15, 1e-9, "the demand scale is fifteen up");
+  const tribute = scaledDemand(
+    s,
+    assessment(1, { kind: "tribute", gold: 100 }),
+  );
+  assert(tribute.kind === "tribute", "the tribute stays a tribute");
+  assertEqual(tribute.gold, 115, "one hundred Gold becomes one fifteen");
+  const feat = scaledDemand(
+    s,
+    assessment(1, { kind: "feat", feat: "orders", count: 4 }),
+  );
+  assert(feat.kind === "feat", "the feat stays a feat");
+  assert(feat.feat === "orders", "the feat counts orders");
+  assertEqual(feat.count, 5, "four orders become five");
+});
+
+test("the Narrow Choice offers two curios", () => {
+  const plain = horizonState("monsoon");
+  plain.curioDeck = CURIOS.slice(0, 5).map((c) => c.id);
+  assert(dealCurioOffer(plain, []), "the unsealed offer deals");
+  assertEqual(plain.curioChoices.length, 3, "three curios are offered");
+  assertEqual(plain.curioDeck.length, 2, "two remain in the deck");
+  const sealed = horizonState("monsoon");
+  sealed.seal = 7;
+  sealed.curioDeck = CURIOS.slice(0, 5).map((c) => c.id);
+  assert(dealCurioOffer(sealed, []), "the sealed offer deals");
+  assertEqual(sealed.curioChoices.length, 2, "two curios are offered");
+  assertEqual(sealed.curioDeck.length, 3, "three remain in the deck");
+});
+
+test("Restless Waters adds five points of raid odds", () => {
+  const plain = horizonState("fair_winds", 2);
+  const sealed = horizonState("fair_winds", 2);
+  sealed.seal = 5;
+  assertClose(
+    raidChance(sealed) - raidChance(plain),
+    0.05,
+    1e-9,
+    "the fifth seal adds five points",
+  );
+});
+
+test("Twice Woken only rerolls in the final leg", () => {
+  let secondHitSeed = -1;
+  for (let seed = 0; seed < 600 && secondHitSeed < 0; seed++) {
+    const s = horizonState("fair_winds", 8);
+    s.seedBase = `double-raid:${seed}`;
+    s.seal = 8;
+    s.money = 100;
+    const logs: string[] = [];
+    resolvePirateAttack(s, logs);
+    if (logs.some((l) => l.includes("second sail"))) secondHitSeed = seed;
+  }
+  assert(secondHitSeed >= 0, "the final leg found a second sail");
+
+  const sealed = horizonState("fair_winds", 8);
+  sealed.seedBase = `double-raid:${secondHitSeed}`;
+  sealed.seal = 8;
+  sealed.money = 100;
+  const sealedLogs: string[] = [];
+  resolvePirateAttack(sealed, sealedLogs);
+  assertEqual(sealed.money, 0, "the second sail takes the hold");
+  assert(
+    sealedLogs.some((l) => l.includes("second sail")),
+    "the ledger names the second sail",
+  );
+
+  const seventh = horizonState("fair_winds", 8);
+  seventh.seedBase = `double-raid:${secondHitSeed}`;
+  seventh.seal = 7;
+  seventh.money = 100;
+  const seventhLogs: string[] = [];
+  resolvePirateAttack(seventh, seventhLogs);
+  assertEqual(seventh.money, 100, "Seal VII has no second roll");
+  assert(
+    !seventhLogs.some((l) => l.includes("second sail")),
+    "and no second sail is written",
+  );
+
+  let nonFinalSecond = false;
+  for (let seed = 0; seed < 120; seed++) {
+    const early = horizonState("fair_winds", 1);
+    early.seedBase = `double-raid-early:${seed}`;
+    early.seal = 8;
+    early.money = 100;
+    const logs: string[] = [];
+    resolvePirateAttack(early, logs);
+    if (logs.some((l) => l.includes("second sail"))) nonFinalSecond = true;
+  }
+  assert(!nonFinalSecond, "no second sail outside the final leg");
+
+  let midFinalLegSecond = false;
+  for (let seed = 0; seed < 600 && !midFinalLegSecond; seed++) {
+    const mid = horizonState("fair_winds", 5);
+    mid.seedBase = `double-raid-mid:${seed}`;
+    mid.seal = 8;
+    mid.money = 100;
+    const logs: string[] = [];
+    resolvePirateAttack(mid, logs);
+    if (logs.some((l) => l.includes("second sail"))) midFinalLegSecond = true;
+  }
+  assert(midFinalLegSecond, "the whole final leg opens the second roll");
+
+  let finalAssessmentSecond = false;
+  for (let seed = 0; seed < 600 && !finalAssessmentSecond; seed++) {
+    const s = horizonState("fair_winds", 3);
+    s.seedBase = `double-raid-assessment:${seed}`;
+    s.seal = 8;
+    s.money = 100;
+    s.assessments = [
+      assessment(3, { kind: "tribute", gold: 0 }, { final: true }),
+    ];
+    const logs: string[] = [];
+    resolvePirateAttack(s, logs);
+    if (logs.some((l) => l.includes("second sail"))) {
+      finalAssessmentSecond = true;
+    }
+  }
+  assert(
+    finalAssessmentSecond,
+    "a final Assessment opens the second roll before the last round",
+  );
+});
+
+test("the seal ladder is kept per tier and apart from classic records", () => {
+  assertEqual(
+    statsKeyFor("open_waters", "horizon"),
+    "horizon:open_waters",
+    "a Horizon record gets its own key",
+  );
+  assertEqual(
+    statsKeyFor("open_waters", "classic"),
+    "open_waters",
+    "a classic record keeps the plain tier",
+  );
+  let stats = recordVoyageInStats({}, "open_waters", {
+    crowned: false,
+    reputation: 80,
+    mode: "horizon",
+    seal: 3,
+    completed: false,
+  });
+  const first = stats["horizon:open_waters"];
+  assert(first !== undefined, "the Horizon tier recorded");
+  assertEqual(first.bestScore, 80, "the reputation banks");
+  assertEqual(first.highestSeal, 0, "an unfinished run opens nothing");
+  assertEqual(stats["open_waters"], undefined, "the classic tier is untouched");
+  assertEqual(sealsUnlockedFor(stats, "open_waters"), 1, "Seal I is open");
+
+  stats = recordVoyageInStats(stats, "open_waters", {
+    crowned: true,
+    reputation: 100,
+    mode: "horizon",
+    seal: 3,
+    completed: true,
+  });
+  assertEqual(highestSealFor(stats, "open_waters"), 3, "Seal III is cleared");
+  assertEqual(sealsUnlockedFor(stats, "open_waters"), 4, "Seal IV opens");
+  assertEqual(
+    stats["horizon:open_waters"].crowns,
+    1,
+    "the Horizon crown is counted",
+  );
+
+  stats = recordVoyageInStats(stats, "open_waters", {
+    crowned: false,
+    reputation: 20,
+    mode: "horizon",
+    seal: 1,
+    completed: true,
+  });
+  assertEqual(
+    highestSealFor(stats, "open_waters"),
+    3,
+    "a lower seal never lowers the ladder",
+  );
+
+  stats = recordVoyageInStats(stats, "open_waters", {
+    crowned: true,
+    reputation: 50,
+  });
+  assertEqual(stats["open_waters"].crowns, 1, "the classic crown is separate");
+  assertEqual(
+    stats["open_waters"].highestSeal,
+    0,
+    "a classic crown records no seal",
+  );
+  assertEqual(
+    sealsUnlockedFor(stats, "open_waters"),
+    4,
+    "a classic crown does not move the seal ladder",
+  );
+  assertEqual(
+    sealsUnlockedFor(stats, "monsoon"),
+    1,
+    "every other tier starts at Seal I",
+  );
+
+  const parsed = parseStatsByDifficulty(
+    JSON.stringify({
+      fair_winds: { crowns: 2, bestScore: 10, highestSeal: 99 },
+      monsoon: { highestSeal: -4 },
+    }),
+  );
+  const fair = parsed["fair_winds"];
+  const monsoon = parsed["monsoon"];
+  assert(fair !== undefined, "the fair winds row parsed");
+  assert(monsoon !== undefined, "the monsoon row parsed");
+  assertEqual(fair.highestSeal, MAX_SEAL, "a damaged seal clamps to eight");
+  assertEqual(monsoon.highestSeal, 0, "a negative seal clamps to zero");
+  assertEqual(monsoon.crowns, 0, "a missing crown count reads as zero");
+  assertEqual(
+    parseStatsByDifficulty("not json")["fair_winds"],
+    undefined,
+    "a damaged column reads as no record",
+  );
+});
+
+// =====================================================================
+// [HORIZON 09] The Almanac
+// =====================================================================
+suite("[HORIZON 09] The Almanac opens by Renown");
+
+test("the unlock schedule matches the plan", () => {
+  const count = (type: string, level: number) =>
+    ALMANAC_ENTRIES.filter((e) => e.type === type && e.unlockLevel === level)
+      .length;
+  assertEqual(count("curio", 1), 8, "Renown 1 opens eight curios");
+  assertEqual(count("curio", 3), 4, "Renown 3 opens four more curios");
+  assertEqual(count("curio", 5), 4, "Renown 5 opens the last four");
+  assertEqual(count("tiding", 1), 12, "Renown 1 opens twelve Tidings");
+  assertEqual(count("tiding", 3), 6, "Renown 3 opens six more Tidings");
+  assertEqual(count("tiding", 6), 6, "Renown 6 opens the last six");
+  assertEqual(
+    count("module", 1),
+    MODULES.length - 3,
+    "only the held back modules wait",
+  );
+  assertEqual(count("module", 2), 1, "Renown 2 opens one module");
+  assertEqual(count("module", 4), 2, "Renown 4 opens the last two");
+  assertEqual(count("boon", 1), BOONS.length, "every boon opens at Renown 1");
+  assertEqual(
+    count("port", 1),
+    ALMANAC_ENTRIES.filter((e) => e.type === "port").length,
+    "every port opens at Renown 1",
+  );
+  assertArrayEqual(
+    ALMANAC_ENTRIES.filter((e) => e.type === "origin").map(
+      (e) => e.unlockLevel,
+    ),
+    [1, 1, 2, 4, 6, 8],
+    "origins keep their long standing levels",
+  );
+  assertEqual(moduleUnlockLevel("salvage_crane"), 2, "the crane opens at two");
+  assertEqual(moduleUnlockLevel("smugglers_hold"), 4, "the hold opens at four");
+  assertEqual(moduleUnlockLevel("tax_evasion"), 4, "the ledger opens at four");
+  assertEqual(
+    moduleUnlockLevel("bulk_hauler"),
+    1,
+    "a plain module opens at one",
+  );
+  assertEqual(
+    new Set(ALMANAC_ENTRIES.map((e) => e.key)).size,
+    ALMANAC_ENTRIES.length,
+    "every page has one key",
+  );
+  assertArrayEqual(
+    [...ALMANAC_TYPE_ORDER],
+    ["curio", "boon", "module", "port", "tiding", "origin"],
+    "the book lists every type",
+  );
+  for (const entry of ALMANAC_ENTRIES) {
+    assertEqual(
+      entry.key,
+      almanacKey(entry.type, entry.id),
+      "the key names its page",
+    );
+    assertEqual(
+      entry.unlockLevel,
+      almanacUnlockLevel(entry.type, entry.id),
+      `${entry.key}: the catalogue reads the one schedule`,
+    );
+    assert(isKnownAlmanacKey(entry.key), `${entry.key}: the key is known`);
+  }
+});
+
+test("a damaged book parses as empty and merges safely", () => {
+  assertEqual(parseAlmanac(null).seen.length, 0, "no column is an empty book");
+  assertEqual(
+    parseAlmanac("not json").used.length,
+    0,
+    "damaged JSON reads empty",
+  );
+  assertEqual(parseAlmanac("[]").seen.length, 0, "an array reads empty");
+  assertEqual(parseAlmanac("null").seen.length, 0, "null reads empty");
+  const keyA = ALMANAC_ENTRIES[0].key;
+  const keyB = ALMANAC_ENTRIES[1].key;
+  const keyC = ALMANAC_ENTRIES[2].key;
+  const raw = JSON.stringify({
+    seen: [keyB, keyB, "boon:not_real", 17],
+    used: [keyA],
+  });
+  const parsed = parseAlmanac(raw);
+  assertArrayEqual(
+    parsed.seen,
+    [keyB],
+    "unknown and repeated keys are dropped",
+  );
+  assertArrayEqual(parsed.used, [keyA], "known used keys survive");
+
+  const merged = mergeAlmanac(raw, [keyA, keyC], ["boon:not_real", keyB]);
+  const after = parseAlmanac(merged);
+  assertArrayEqual(
+    after.seen,
+    [keyA, keyB, keyC],
+    "seen gathers the prior book and both deltas",
+  );
+  assertArrayEqual(
+    after.used,
+    [keyA, keyB],
+    "a used page is also seen, and unknown used keys are dropped",
+  );
+  assertEqual(
+    mergeAlmanac(merged, [], []),
+    merged,
+    "merging nothing leaves the stored book unchanged",
+  );
+});
+
+test("discoveries record every offer and every choice", () => {
+  const s = horizonState("fair_winds", 2);
+  const boon = BOONS[0];
+  const firstModule = MODULES[0];
+  const secondModule = MODULES[1];
+  const thirdModule = MODULES[2];
+  const offeredCurio = CURIOS[0];
+  const templeCurio = CURIOS[1];
+  const takenCurio = CURIOS[2];
+  const chartTiding = TIDINGS[0];
+  const answeredTiding = TIDINGS[1];
+  s.boonChoices = [boon, BOONS[1]];
+  s.activeBoonId = boon.id;
+  s._draftChoices = [firstModule, secondModule];
+  s._newModule = thirdModule;
+  s.equippedModules = [firstModule];
+  s.curioChoices = [offeredCurio.id];
+  s.templeCurioChoices = [templeCurio.id];
+  s.curios = [takenCurio.id];
+  s.origin = "imperial_clerk";
+  s.chart = {
+    leg: 1,
+    rounds: [1, 2, 3],
+    columns: [
+      [{ port: "Quanzhou Port", leads: ["Fuzhou"], tiding: chartTiding.id }],
+    ],
+    traits: {},
+  };
+  s.route = [{ round: 1, port: "Quanzhou Port" }];
+  s.tidingHistory = [
+    {
+      round: 1,
+      port: "Quanzhou Port",
+      tiding: answeredTiding.id,
+      choice: answeredTiding.choices[0].id,
+      outcome: 0,
+      result: "",
+    },
+  ];
+  const found = discoveriesFromGameState(s);
+  assertArrayEqual(
+    found.seen,
+    [
+      almanacKey("boon", boon.id),
+      almanacKey("boon", BOONS[1].id),
+      almanacKey("module", firstModule.id),
+      almanacKey("module", secondModule.id),
+      almanacKey("module", thirdModule.id),
+      almanacKey("curio", offeredCurio.id),
+      almanacKey("curio", templeCurio.id),
+      almanacKey("curio", takenCurio.id),
+      almanacKey("origin", "imperial_clerk"),
+      almanacKey("port", "Quanzhou Port"),
+      almanacKey("tiding", chartTiding.id),
+      almanacKey("tiding", answeredTiding.id),
+    ],
+    "seen records every offer, choice, and chart stop",
+  );
+  assertArrayEqual(
+    found.used,
+    [
+      almanacKey("boon", boon.id),
+      almanacKey("module", firstModule.id),
+      almanacKey("curio", takenCurio.id),
+      almanacKey("origin", "imperial_clerk"),
+      almanacKey("port", "Quanzhou Port"),
+      almanacKey("tiding", answeredTiding.id),
+    ],
+    "used records what the captain actually took",
+  );
+  for (const key of [...found.seen, ...found.used]) {
+    assert(isKnownAlmanacKey(key), `${key}: every discovery is a real page`);
+  }
+  const classic = createInitialGameState();
+  const empty = discoveriesFromGameState(classic);
+  assertEqual(empty.seen.length, 0, "a fresh classic save discovers nothing");
+  assertEqual(empty.used.length, 0, "and uses nothing");
+});
+
+test("a Horizon draft only offers pages Renown has opened", () => {
+  const heldBack = ["salvage_crane", "smugglers_hold", "tax_evasion"];
+  const seenAtOne = new Set<string>();
+  const seenAtFour = new Set<string>();
+  const seenClassic = new Set<string>();
+  for (let seed = 0; seed < 200; seed++) {
+    for (const level of [1, 4]) {
+      const s = horizonState();
+      s.renownLevel = level;
+      s.seedBase = `gate-draft:${seed}`;
+      startModuleDrafting(s);
+      for (const m of s._draftChoices ?? []) {
+        (level === 1 ? seenAtOne : seenAtFour).add(m.id);
+      }
+    }
+    const classic = createInitialGameState();
+    classic.seedBase = `gate-draft:${seed}`;
+    startModuleDrafting(classic);
+    for (const m of classic._draftChoices ?? []) seenClassic.add(m.id);
+  }
+  for (const id of heldBack) {
+    assert(!seenAtOne.has(id), `${id}: stays off a Renown 1 draft`);
+    assert(seenAtFour.has(id), `${id}: opens by Renown 4`);
+    assert(seenClassic.has(id), `${id}: stays in the classic pool`);
+  }
+});
+
+test("the curio deck and the Sea Chart follow the same schedule", () => {
+  const one = horizonState("monsoon");
+  one.renownLevel = 1;
+  one.seedBase = "gate-curio";
+  rollHorizonVoyage(one, { seedBase: one.seedBase });
+  const five = horizonState("monsoon");
+  five.renownLevel = 5;
+  five.seedBase = "gate-curio";
+  rollHorizonVoyage(five, { seedBase: five.seedBase });
+  const deckOne = new Set(one.curioDeck);
+  const deckFive = new Set(five.curioDeck);
+  assert(deckOne.size > 0, "the first deck holds something");
+  assert(deckFive.size > deckOne.size, "Renown 5 opens more curios");
+  for (const id of deckOne) {
+    assertEqual(curioUnlockLevel(id), 1, `${id}: open at Renown 1`);
+    assert(deckFive.has(id), `${id}: opening more pages never removes a curio`);
+  }
+  assert(
+    [...deckFive].some((id) => curioUnlockLevel(id) > 1),
+    "the wider deck shows later pages",
+  );
+  for (const id of deckFive) {
+    assert(curioUnlockLevel(id) <= 5, `${id}: no page past Renown 5`);
+  }
+
+  let laterStory = false;
+  for (let seed = 0; seed < 12; seed++) {
+    const early = horizonState("monsoon", 1);
+    early.renownLevel = 1;
+    early.seedBase = `gate-tiding:${seed}`;
+    ensureChart(early, { seedBase: early.seedBase });
+    const earlyTales =
+      early.chart?.columns
+        .flat()
+        .flatMap((c) => (c.tiding ? [c.tiding] : [])) ?? [];
+    for (const id of earlyTales) {
+      assertEqual(tidingUnlockLevel(id), 1, `${id}: open at Renown 1`);
+    }
+    assertEqual(
+      new Set(earlyTales).size,
+      earlyTales.length,
+      "a story appears once per chart",
+    );
+
+    const late = horizonState("monsoon", 1);
+    late.renownLevel = 6;
+    late.seedBase = `gate-tiding:${seed}`;
+    ensureChart(late, { seedBase: late.seedBase });
+    const lateTales =
+      late.chart?.columns.flat().flatMap((c) => (c.tiding ? [c.tiding] : [])) ??
+      [];
+    for (const id of lateTales) {
+      assert(tidingUnlockLevel(id) <= 6, `${id}: no page past Renown 6`);
+      if (tidingUnlockLevel(id) > 1) laterStory = true;
+    }
+  }
+  assert(laterStory, "Renown 6 reveals later stories on the chart");
+});
+
+test("a classic voyage never consults the Almanac", () => {
+  const s = createInitialGameState();
+  s.renownLevel = 1;
+  rollHorizonVoyage(s, ctx);
+  assertEqual(s.assessments.length, 0, "a classic voyage rolls no Assessments");
+  assertEqual(s.curioDeck.length, 0, "a classic voyage holds no curio deck");
+  assertEqual(ensureChart(s, ctx), null, "a classic voyage charts nothing");
+});
+
+// =====================================================================
+// [HORIZON 10] The Daily Voyage
+// =====================================================================
+suite("[HORIZON 10] The Daily Voyage is one day, one seed");
+
+test("the day picks the waters and the origin", () => {
+  const tiers: Record<string, number> = {};
+  const origins: Record<string, number> = {};
+  for (let i = 0; i < 365; i++) {
+    const day = new Date(Date.UTC(2026, 0, 1) + i * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const tier = dailyDifficultyFor(day);
+    tiers[tier] = (tiers[tier] ?? 0) + 1;
+    const origin = dailyOriginFor(day);
+    origins[origin] = (origins[origin] ?? 0) + 1;
+  }
+  assert(
+    (tiers["open_waters"] ?? 0) > 240 && (tiers["open_waters"] ?? 0) < 280,
+    "Open Waters takes about seven days in ten",
+  );
+  assert(
+    (tiers["fair_winds"] ?? 0) > 50 && (tiers["fair_winds"] ?? 0) < 80,
+    "Fair Winds takes about two days in ten",
+  );
+  assert(
+    (tiers["monsoon"] ?? 0) > 25 && (tiers["monsoon"] ?? 0) < 50,
+    "Monsoon Season takes about one day in ten",
+  );
+  for (const id of ORIGINS.map((o) => o.id)) {
+    assert((origins[id] ?? 0) > 40, `${id}: the day rotates every origin`);
+  }
+});
+
+test("a day key names itself in the card", () => {
+  const voyage = dailyVoyageFor("2026-11-29");
+  assertEqual(voyage.dayKey, "2026-11-29", "the day is kept");
+  assertEqual(voyage.seedBase, "daily:2026-11-29", "the seed is the day");
+  assertEqual(
+    voyage.name,
+    "Daily Voyage 2026-11-29",
+    "the room is named for the day",
+  );
+  assertEqual(
+    voyage.difficulty,
+    dailyDifficultyFor("2026-11-29"),
+    "the voyage follows the day's waters",
+  );
+  assertEqual(
+    voyage.origin,
+    dailyOriginFor("2026-11-29"),
+    "the voyage follows the day's origin",
+  );
+  const again = dailyVoyageFor("2026-11-29");
+  assertEqual(
+    JSON.stringify(again),
+    JSON.stringify(voyage),
+    "the same day always draws the same voyage",
+  );
+  assert(
+    dailyVoyageFor("2026-11-30").seedBase !== voyage.seedBase,
+    "the next day is a new seed",
+  );
+  assertEqual(
+    dailyDateLabel("2026-11-29"),
+    "29 November 2026",
+    "the label names the day",
+  );
+  assertEqual(
+    dailyDateLabel("nonsense"),
+    "nonsense",
+    "a damaged day key reads as itself",
+  );
+  assertEqual(
+    dailyVoyageLabel("2026-11-29"),
+    `29 November 2026 · ${originById(dailyOriginFor("2026-11-29")).name}`,
+    "the card joins the day and the origin",
+  );
+});
+
+test("the same day draws the same voyage for equal captains", () => {
+  const voyage = dailyVoyageFor("2026-11-29");
+  const make = () =>
+    createInitialGameState(0, 1, 0, voyage.difficulty, {
+      mode: "horizon",
+      solo: true,
+      origin: voyage.origin,
+      seedBase: voyage.seedBase,
+      dailyKey: voyage.dayKey,
+    });
+  const a = make();
+  const b = make();
+  const dailyCtx = { seedBase: voyage.seedBase };
+  beginVoyage(a, dailyCtx, []);
+  beginVoyage(b, dailyCtx, []);
+  assertEqual(a.dailyKey, voyage.dayKey, "the state carries the day");
+  assertEqual(
+    JSON.stringify(a.assessments),
+    JSON.stringify(b.assessments),
+    "Assessments match across captains",
+  );
+  assertArrayEqual(a.curioDeck, b.curioDeck, "curio decks match");
+  assertEqual(
+    JSON.stringify(a.chart),
+    JSON.stringify(b.chart),
+    "Sea Charts match",
+  );
+  startPhase1(a, dailyCtx, []);
+  startPhase1(b, dailyCtx, []);
+  assertEqual(
+    JSON.stringify(a.resourceCards),
+    JSON.stringify(b.resourceCards),
+    "port markets match",
+  );
+  assertArrayEqual(
+    a.phase2DemandTags,
+    b.phase2DemandTags,
+    "intel demand pools match",
+  );
+  startPhase2(a, dailyCtx, []);
+  startPhase2(b, dailyCtx, []);
+  assertEqual(
+    JSON.stringify(a.customerCards),
+    JSON.stringify(b.customerCards),
+    "trade orders match",
+  );
+
+  const other = dailyVoyageFor("2026-11-30");
+  const c = createInitialGameState(0, 1, 0, other.difficulty, {
+    mode: "horizon",
+    solo: true,
+    origin: other.origin,
+    seedBase: other.seedBase,
+    dailyKey: other.dayKey,
+  });
+  beginVoyage(c, { seedBase: other.seedBase }, []);
+  assert(
+    JSON.stringify(c.assessments) !== JSON.stringify(a.assessments),
+    "the next day sails a different voyage",
+  );
+});
+
+test("the daily board ranks legs, then reputation, then gold", () => {
+  const rows = [
+    { legsCleared: 2, reputation: 60, gold: 5, userId: "b" },
+    { legsCleared: 2, reputation: 60, gold: 8, userId: "c" },
+    { legsCleared: 1, reputation: 90, gold: 99, userId: "a" },
+    { legsCleared: 3, reputation: 1, gold: 0, userId: "d" },
+    { legsCleared: 2, reputation: 50, gold: 100, userId: "e" },
+  ];
+  const ranked = rankDailyResults(rows);
+  assertArrayEqual(
+    ranked.map((r) => r.userId ?? ""),
+    ["d", "c", "b", "e", "a"],
+    "legs clear first, then reputation, then Gold",
+  );
+  assertEqual(rows[0].userId, "b", "the caller's array is untouched");
+  assert(
+    compareDailyResults(
+      { legsCleared: 2, reputation: 60, gold: 8, userId: "m" },
+      { legsCleared: 2, reputation: 60, gold: 8, userId: "z" },
+    ) < 0,
+    "the captain id breaks an exact tie",
+  );
+  assertEqual(
+    compareDailyResults(
+      { legsCleared: 2, reputation: 60, gold: 8, userId: "same" },
+      { legsCleared: 2, reputation: 60, gold: 8, userId: "same" },
+    ),
+    0,
+    "two identical rows compare equal",
+  );
+});
+
+test("daily progress reads a save defensively", () => {
+  const progress = dailyProgressFromSave({
+    assessments: [
+      { result: "passed" },
+      { result: "failed" },
+      { result: "passed" },
+    ],
+    score: 84,
+    money: 120,
+  });
+  assertEqual(progress.legsCleared, 2, "only passed Assessments count");
+  assertEqual(progress.reputation, 84, "the save's score is the reputation");
+  assertEqual(progress.gold, 120, "the save's money is the Gold");
+  for (const bad of [null, "save", [], 17]) {
+    const empty = dailyProgressFromSave(bad);
+    assertEqual(empty.legsCleared, 0, "a damaged save clears no legs");
+    assertEqual(empty.reputation, 0, "a damaged save has no reputation");
+    assertEqual(empty.gold, 0, "a damaged save holds no Gold");
+  }
+  const partial = dailyProgressFromSave({
+    assessments: "nope",
+    score: Number.NaN,
+    money: "rich",
+  });
+  assertEqual(
+    partial.legsCleared,
+    0,
+    "a damaged assessment list counts nothing",
+  );
+  assertEqual(partial.reputation, 0, "a non numeric score reads as zero");
+  assertEqual(partial.gold, 0, "a non numeric purse reads as zero");
+});
+
+test("a Daily Voyage keeps its day and grants its origin", () => {
+  const voyage = dailyVoyageFor("2026-11-30");
+  const forced = createInitialGameState(0, 1, 0, voyage.difficulty, {
+    mode: "horizon",
+    solo: true,
+    origin: "pilgrim",
+    seedBase: voyage.seedBase,
+    dailyKey: voyage.dayKey,
+  });
+  beginVoyage(forced, { seedBase: voyage.seedBase }, []);
+  assertEqual(forced.origin, "pilgrim", "the day bestows a locked origin");
+  assertEqual(forced.originApplied, true, "and applies its loadout");
+  assertEqual(
+    forced.phase,
+    "curio_draft",
+    "the Pilgrim opens on the two curio choice",
+  );
+
+  const ordinary = createInitialGameState(0, 1, 0, voyage.difficulty, {
+    mode: "horizon",
+    solo: true,
+    origin: "pilgrim",
+    seedBase: "ordinary",
+  });
+  beginVoyage(ordinary, { seedBase: "ordinary" }, []);
+  assertEqual(
+    ordinary.origin,
+    "free_trader",
+    "an ordinary Horizon still gates a locked origin",
+  );
+
+  const s = createInitialGameState(0, 1, 0, voyage.difficulty, {
+    mode: "horizon",
+    solo: true,
+    origin: voyage.origin,
+    seedBase: voyage.seedBase,
+    dailyKey: voyage.dayKey,
+  });
+  restartGame(s, [], 0, 1, 1, voyage.difficulty, {
+    mode: "horizon",
+    solo: true,
+    dailyKey: voyage.dayKey,
+  });
+  assertEqual(s.dailyKey, voyage.dayKey, "a restart keeps the day");
+  const saved = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(saved, {
+    mode: "horizon",
+    solo: true,
+    dailyKey: voyage.dayKey,
+  });
+  assertEqual(saved.dailyKey, voyage.dayKey, "a reload keeps the day");
+  const legacy = JSON.parse(JSON.stringify(s)) as GameState;
+  delete (legacy as Partial<GameState>).dailyKey;
+  normalizeHorizonFields(legacy, { mode: "horizon", solo: true });
+  assertEqual(legacy.dailyKey, null, "an older save has no day");
+  const classic = createInitialGameState(0, 1, 0, "fair_winds", {
+    mode: "classic",
+    dailyKey: voyage.dayKey,
+  });
+  assertEqual(classic.dailyKey, null, "a classic voyage carries no day");
+});
+
+// =====================================================================
+// Final report
+// =====================================================================
+const ok = summary();
+process.exit(ok ? 0 : 1);

@@ -1,0 +1,90 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing
+/coverage
+
+# Next.js
+/.next/
+/out/
+
+# Production
+/build
+
+# Miscellaneous
+.DS_Store
+*.pem
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+dev.log
+dev.out.log
+server.log
+
+# Environment files (opt in if needed)
+.env*
+
+# Vercel
+.vercel
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Local scratch files
+local-*
+.claude
+.z-ai-config
+test
+prompt
+
+# Skills directory
+/skills/
+
+# Agent skill packs fetched from elsewhere, plus the lockfile that pins them.
+# Same reasoning as .claude above: personal tooling, not something a clone
+# needs to build or run the game.
+/.agents/
+skills-lock.json
+
+# Generated Prisma client (run `prisma generate` or `npm install`)
+/generated/
+
+# Local SQLite database files. The app and the Prisma CLI both open whatever
+# DATABASE_URL names (the README suggests db/custom.db), and the E2E suite
+# creates and removes its own throwaway file under prisma/. None of them is
+# source, and none should ever be published with the repository.
+/db/
+/prisma/*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Test and coverage output
+/playwright-report/
+/test-results/
+/e2e-artifacts/
+
+# Editor and tool scratch space
+.idea/
+.vscode/
+/.turbo/
+
+# AI build platform scratch artifacts
+/tool-results/
+/download/
