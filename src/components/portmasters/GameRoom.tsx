@@ -117,25 +117,26 @@ export function GameRoom({
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
   const { socket, connected, authed, onlineUsers } = useRealtime(me);
-  const { state, act, ctx, flush, startingGoldBonus } = useGameSession(
-    room.id,
-    socket,
-    me.id,
-    // [HORIZON 01] The room's own mode and solo flag, so a fresh state is
-    // born in the right voyage even before the state endpoint answers.
-    // [HORIZON 07] A solo room's origin rides along for the same reason.
-    // [HORIZON 08, 10] So do the seal, the daily day key (which replaces the
-    // personal seed with the shared day seed), and the shared chart override.
-    {
-      mode: room.mode,
-      solo: room.solo,
-      origin: room.origin ?? undefined,
-      seal: room.seal,
-      seedBase: room.dailyKey ? `daily:${room.dailyKey}` : undefined,
-      chartSeedBase: room.sharedChart ? `${room.id}:shared` : undefined,
-      dailyKey: room.dailyKey,
-    },
-  );
+  const { state, act, ctx, flush, startingGoldBonus, loadError, retry } =
+    useGameSession(
+      room.id,
+      socket,
+      me.id,
+      // [HORIZON 01] The room's own mode and solo flag, so a fresh state is
+      // born in the right voyage even before the state endpoint answers.
+      // [HORIZON 07] A solo room's origin rides along for the same reason.
+      // [HORIZON 08, 10] So do the seal, the daily day key (which replaces the
+      // personal seed with the shared day seed), and the shared chart override.
+      {
+        mode: room.mode,
+        solo: room.solo,
+        origin: room.origin ?? undefined,
+        seal: room.seal,
+        seedBase: room.dailyKey ? `daily:${room.dailyKey}` : undefined,
+        chartSeedBase: room.sharedChart ? `${room.id}:shared` : undefined,
+        dailyKey: room.dailyKey,
+      },
+    );
   const phaseSync = usePhaseSync(
     room.id,
     socket,
@@ -861,7 +862,7 @@ export function GameRoom({
     if (!isHost) {
       toast.error(
         locale === "zh"
-          ? "只有港主可以重启航程"
+          ? "只有房主可以重启航程"
           : "Only the host can restart the voyage",
       );
       return;
@@ -991,11 +992,31 @@ export function GameRoom({
 
   if (!state.loaded) {
     return (
-      <div className="pm-canvas flex min-h-[100dvh] items-center justify-center">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <Ship className="h-5 w-5 animate-pulse text-teal-500" />{" "}
-          {locale === "zh" ? "正在起锚…" : "Weighing anchor…"}
-        </div>
+      <div className="pm-canvas flex min-h-[100dvh] items-center justify-center px-4">
+        {loadError ? (
+          <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {locale === "zh"
+                ? "航程记录没能取回。请检查网络，然后再试一次。"
+                : "Your voyage record could not be fetched. Check your connection and try again."}
+            </p>
+            <Button onClick={retry} className="rounded-xl px-6">
+              {locale === "zh" ? "再试一次" : "Try again"}
+            </Button>
+            <button
+              type="button"
+              onClick={onLeave}
+              className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            >
+              {locale === "zh" ? "返回大厅" : "Back to the lobby"}
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Ship className="h-5 w-5 animate-pulse text-teal-500" />{" "}
+            {locale === "zh" ? "正在起锚…" : "Weighing anchor…"}
+          </div>
+        )}
       </div>
     );
   }

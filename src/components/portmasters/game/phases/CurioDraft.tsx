@@ -101,18 +101,12 @@ export function CurioDraft({
       <p className="text-sm text-muted-foreground mb-4">
         {pilgrim
           ? uiString("curio_pilgrim", locale)
-          : offerCount === 1
-            ? uiString("curio_stays", locale)
-            : offerCount === 2
-              ? uiString("curio_stays", locale)
-              : uiString("curio_stays", locale)}
+          : uiString("curio_stays", locale)}
       </p>
+      {/* The tray holds two or three pieces, and a nearly empty deck can
+          leave one. The row centers whatever is on it. */}
       <motion.div
-        className={
-          pilgrim || offerCount === 2
-            ? "grid grid-cols-1 sm:grid-cols-2 gap-4"
-            : "grid grid-cols-1 sm:grid-cols-3 gap-4"
-        }
+        className="flex flex-wrap justify-center gap-4"
         initial="hidden"
         animate="visible"
         variants={{
@@ -132,7 +126,11 @@ export function CurioDraft({
               },
             }}
             whileHover={{ y: -6 }}
-            className="pm-glass rounded-2xl p-5 flex flex-col items-center text-center border border-teal-500/20"
+            className={`pm-glass rounded-2xl p-5 flex flex-col items-center text-center border border-teal-500/20 w-full ${
+              pilgrim || offerCount === 2
+                ? "sm:w-[calc((100%_-_1rem)/2)]"
+                : "sm:w-[calc((100%_-_2rem)/3)]"
+            }`}
           >
             <div className="text-5xl mb-2">{c.icon}</div>
             <div className="font-semibold mb-1">

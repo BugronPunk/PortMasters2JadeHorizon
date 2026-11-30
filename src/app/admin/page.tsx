@@ -96,7 +96,7 @@ export default function AdminPage() {
           </div>
           <span className="text-sm flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" />{" "}
-            {zh ? "正在开启港务处…" : "Unlocking the office…"}
+            {zh ? "正在开启港务衙门…" : "Unlocking the office…"}
           </span>
         </div>
       </div>

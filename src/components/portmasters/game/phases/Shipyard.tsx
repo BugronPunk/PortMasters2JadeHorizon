@@ -212,8 +212,11 @@ export function ModuleDraft({
                   : "🎲 Swap Choices (1 use/round)"}
             </Button>
           </div>
+          {/* A batch can deal four cards, and a thinning pool can deal
+              fewer than three. The row centers every batch instead of
+              leaving the last row lopsided. */}
           <motion.div
-            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            className="flex flex-wrap justify-center gap-4"
             initial="hidden"
             animate="visible"
             variants={{
@@ -233,7 +236,7 @@ export function ModuleDraft({
                   },
                 }}
                 whileHover={{ y: -6 }}
-                className="pm-glass rounded-2xl p-5 flex flex-col items-center text-center border border-teal-500/20"
+                className="pm-glass rounded-2xl p-5 flex flex-col items-center text-center border border-teal-500/20 w-full sm:w-[calc((100%_-_2rem)/3)]"
               >
                 <div className="text-5xl mb-2">{m.icon}</div>
                 <div className="font-semibold mb-2">

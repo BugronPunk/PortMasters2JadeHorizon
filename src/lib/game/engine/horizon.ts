@@ -44,7 +44,12 @@ import {
 } from "../difficulty";
 import { createRng, pick, randInt, weightedPick, type Rng } from "../rng";
 import { sealCurioOfferSize, sealDemandMultiplier } from "../seals";
-import { tidingById, tidingOutcomeText, tidingsFor } from "../tidings";
+import {
+  tidingById,
+  tidingChoiceCost,
+  tidingOutcomeText,
+  tidingsFor,
+} from "../tidings";
 import {
   CHART_TRAITS,
   CHART_TRAIT_INFO,
@@ -657,6 +662,10 @@ export function resolveTiding(
   if (!story || !state.portOfCall) return false;
   const chosen = story.choices.find((c) => c.id === choiceId);
   if (!chosen || chosen.outcomes.length === 0) return false;
+  // A priced choice must be covered in full. The card disables a choice the
+  // purse cannot pay, and the engine refuses it here as well, so a stale
+  // click can never buy a reward at a discount.
+  if (tidingChoiceCost(chosen) > state.money) return false;
   const rng = createRng(
     `${ctx?.seedBase ?? "chart"}:V${state.voyageEpoch}:tiding:R${state.currentRound}:${story.id}:${chosen.id}`,
   );

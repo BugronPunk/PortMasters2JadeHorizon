@@ -1,6 +1,6 @@
 # The Harbor Manifest: eighteen systems for PortMasters 2: Jade Horizon
 
-The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the ten that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
+The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the eleven that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
 
 The "situation today" paragraphs describe the codebase as it stood when each entry was written, not as it stands now, and are kept because they explain the reasoning. Where the shipped version diverged from the proposal, an "As built" note says so.
 

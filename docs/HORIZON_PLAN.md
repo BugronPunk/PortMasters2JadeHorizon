@@ -274,15 +274,15 @@ Wave Two. Effort: light to moderate. Built.
 - Equipped modules and curios count for the whole voyage. The round's boon counts during its round.
 - First bonuses:
 
-| Line          | Two pieces                                                                           | Three pieces                                          |
-| ------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Loom          | Hemp and Silk cost 1 Gold less per unit                                              | Brocade and Sachet orders pay 15% more                |
-| Kiln          | Porcelain Clay and Copper Ore cost 1 Gold less per unit                              | Celadon Ware and Bronze Mirror orders pay 15% more    |
-| Freight       | Freight is 2 Gold cheaper per order, never below the minimum before module discounts | No order's freight exceeds 10 Gold                    |
-| Broker        | Bought rumors cost 2 Gold less                                                       | Orders you were tipped off about pay 15% more         |
-| Southern Seas | Raid risk reduced by 10%                                                             | Foreign Balm and Pearl String orders pay 15% more     |
-| Crew          | Wages 10% lower                                                                      | Every working artisan makes one extra item each round |
-| Ledger        | Income tax 2 points lower                                                            | VAT halved                                            |
+| Line          | Two pieces                                                                           | Three pieces                                                   |
+| ------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Loom          | Hemp and Silk cost 1 Gold less per unit                                              | Brocade and Sachet orders pay 15% more                         |
+| Kiln          | Porcelain Clay and Copper Ore cost 1 Gold less per unit                              | Celadon Ware and Bronze Mirror orders pay 15% more             |
+| Freight       | Freight is 2 Gold cheaper per order, never below the minimum before module discounts | No order's freight exceeds 10 Gold before any Edict changes it |
+| Broker        | Bought rumors cost 2 Gold less                                                       | Orders you were tipped off about pay 15% more                  |
+| Southern Seas | Raid risk reduced by 10%                                                             | Foreign Balm and Pearl String orders pay 15% more              |
+| Crew          | Wages 10% lower                                                                      | Every working artisan makes one extra item each round          |
+| Ledger        | Income tax 2 points lower                                                            | VAT halved                                                     |
 
 - In a Horizon Voyage the boon and module drafts lean toward lines a captain is one piece short of. Classic drafts are unchanged.
 
@@ -339,7 +339,7 @@ Wave Two. Effort: moderate. Built.
 
 In a Horizon room each captain picks their own origin, and two captains may share one.
 
-**Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. `GameState` gains `origin`, and a classic voyage keeps it null.
+**Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table in `src/lib/game/constants.ts` and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. `GameState` gains `origin`, and a classic voyage keeps it null.
 
 **Tests.** Each origin's loadout and rule. The origin survives a reload and a restart. A locked origin cannot be chosen. A classic voyage ignores every origin rule.
 
@@ -372,7 +372,7 @@ Each seal also adds 10% to the tier's Renown multiplier.
 
 **As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid chance, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
 
-**Tests.** Each seal's effect, the stacking, the unlock ladder and the multiplier are pinned in `scripts/tests/unit.horizon.ts` and `scripts/tests/integration.horizon.ts`. `scripts/tests/e2e/scenarios/jadeSeals.ts` proves the server's ladder, the classic zero, the solo chart rule, and the picker.
+**Tests.** Each seal's effect, the stacking, the unlock ladder and the multiplier are pinned in `scripts/tests/unit.horizon.ts`. `scripts/tests/e2e/scenarios/jadeSeals.ts` proves the server's ladder, the classic zero, the solo chart rule, the shared chart, and the picker.
 
 ### 09. The Almanac
 
@@ -408,7 +408,7 @@ Wave Three. Effort: moderate. Built.
 
 **As built.** `src/lib/game/almanac.ts` builds the catalogue from the same content tables the engine reads, so a page cannot describe content that no longer exists. The launch book holds 16 curios, every boon, every module, every port, 24 Tidings, and 6 origins. `CaptainLegacy.almanac` stores the seen and used sets as one JSON column, and `POST /api/almanac` merges a delta and drops unknown keys. `VoyageRecord` is written from `maybeConcludeVoyage` and read back as the last fifty voyages. In a Horizon Voyage the Renown starting Gold bonus is zero, while the classic voyage keeps it. `CaptainLegacyCard` opens the book.
 
-**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Each voyage writes one record. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` and `scripts/tests/integration.horizon.ts` cover the catalogue and the merge, and `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog.
+**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Each voyage writes one record. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, and `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog.
 
 ### 10. Daily Voyage
 
@@ -438,7 +438,7 @@ Wave Three. Effort: moderate, and substantial once server replay is added. Built
 
 **As built.** `src/lib/game/daily.ts` derives the waters, the origin, the name, and the seed `daily:<dayKey>` from the UTC day key alone. `DailyResult` carries the unique `(userId, dayKey)` pair, inserted in the same transaction as the daily room, so a second start is refused by the database rather than by a check that could race. A daily is a private solo Horizon Voyage, carries no seal, and cannot be restarted through either the server or the command bar. Its board ranks the captains this account has sailed with, read from shared `VoyageRecord` rooms, by legs cleared, then Reputation, then Gold. A Horizon room may also set `sharedChart`, which drops the user id from the chart seed so the room charts the same route while every other board stays personal.
 
-**Tests.** Two captains on the same day see identical boards. A second attempt is refused. Results rank in the stated order. A whole voyage reproduces from its seed and its actions. `scripts/tests/unit.horizon.ts` pins the rotation and the ranking, `scripts/tests/integration.horizon.ts` pins the attempt row and the shared chart, and `scripts/tests/e2e/scenarios/dailyVoyage.ts` drives the card, the resume path, the refused restart, the progress write, and the endgame.
+**Tests.** Two captains on the same day see identical boards. A second attempt is refused. Results rank in the stated order. A whole voyage reproduces from its seed and its actions. `scripts/tests/unit.horizon.ts` pins the rotation, the ranking, and the saved state, `scripts/tests/e2e/scenarios/dailyVoyage.ts` drives the card, the resume path, the refused restart, the progress write, and the endgame, and `scripts/tests/e2e/scenarios/jadeSeals.ts` covers the shared chart.
 
 ## Order of work
 

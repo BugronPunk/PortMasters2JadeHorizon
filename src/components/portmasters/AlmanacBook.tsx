@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   api,
+  apiErrorText,
   type AlmanacPageEntry,
   type AlmanacResponse,
   type AlmanacVoyage,
@@ -99,7 +100,10 @@ function entryText(entry: AlmanacPageEntry, locale: Locale) {
     case "origin": {
       const o = ORIGINS.find((x) => x.id === entry.id);
       if (o)
-        return { name: tn(o, "name", locale), summary: tn(o, "rule", locale) };
+        return {
+          name: tn(o, "name", locale),
+          summary: `${tn(o, "loadout", locale)}。${tn(o, "rule", locale)}`,
+        };
       break;
     }
     case "port": {
@@ -307,7 +311,7 @@ export function AlmanacBook({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const [book, setBook] = useState<AlmanacResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -318,20 +322,12 @@ export function AlmanacBook({
       },
       (err: unknown) => {
         if (!alive) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : zh
-              ? "书卷未能打开。"
-              : "The book would not open.",
-        );
+        setError(err);
       },
     );
     return () => {
       alive = false;
     };
-    // `zh` is read only for the error line; refetching on a language switch
-    // would be pointless churn.
   }, [open]);
 
   const schedule = zh
@@ -357,7 +353,12 @@ export function AlmanacBook({
 
         {error ? (
           <div className="rounded-xl border border-red-600/25 bg-red-500/[0.07] p-3 text-[12px] text-red-800 dark:text-red-300">
-            {error}
+            {apiErrorText(
+              error,
+              locale,
+              "The book would not open.",
+              "书卷未能打开。",
+            )}
           </div>
         ) : !book ? (
           <div className="grid place-items-center py-10 text-muted-foreground">

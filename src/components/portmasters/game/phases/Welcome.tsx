@@ -7,7 +7,7 @@ import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { Ship, BookOpen } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
-import { useLocale, localeName, tn } from "@/lib/i18n";
+import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { Avatar } from "../../shared";

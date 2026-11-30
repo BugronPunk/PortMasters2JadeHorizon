@@ -776,7 +776,7 @@ function ConvoyVenturesSection({
   return (
     <div className="mt-3 border-t border-black/5 pt-2 dark:border-white/10">
       <div className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground/80">
-        {locale === "zh" ? "联运投资" : "Convoy Ventures"}
+        {locale === "zh" ? "同舟投资" : "Convoy Ventures"}
       </div>
 
       {convoy.error && (
@@ -793,7 +793,7 @@ function ConvoyVenturesSection({
         // posting silently does nothing.
         <p className="mb-2 rounded bg-black/[0.03] px-2 py-1.5 text-[10px] text-muted-foreground/80 dark:bg-white/[0.04]">
           {locale === "zh"
-            ? "此港本航程的联运投资机会已用尽，重新开始航程后方可再次发起。"
+            ? "此港本航程的同舟投资机会已用尽，重新开始航程后方可再次发起。"
             : "This harbor has already used its one Convoy Venture for this voyage. It opens again on a fresh voyage or a restart."}
         </p>
       ) : tooLateToPost ? (
@@ -801,7 +801,7 @@ function ConvoyVenturesSection({
         // any deadline to leave a full round free to spend the reward in.
         <p className="mb-2 rounded bg-black/[0.03] px-2 py-1.5 text-[10px] text-muted-foreground/80 dark:bg-white/[0.04]">
           {locale === "zh"
-            ? "航程尾声已至，无法再发起联运投资：没有剩余回合来使用收益。"
+            ? "航程尾声已至，无法再发起同舟投资：没有剩余回合来使用收益。"
             : "Too late in this voyage to post a new Convoy Venture: there's no round left that would leave time to spend the reward."}
         </p>
       ) : (
@@ -846,7 +846,7 @@ function ConvoyVenturesSection({
           {game.currentRound + Number(roundsAhead || 0) > 0 && (
             <p className="mb-2 text-[9px] text-muted-foreground/70">
               {locale === "zh"
-                ? `须在第${game.currentRound + (Math.floor(Number(roundsAhead)) || 0)}回合前填满。若未达标，所有出资人仅获部分退还。此港每航程仅有一次联运机会，务必慎重。`
+                ? `须在第${game.currentRound + (Math.floor(Number(roundsAhead)) || 0)}回合前填满。若未达标，所有出资人仅获部分退还。此港每航程仅有一次同舟机会，务必慎重。`
                 : `Fills by Round ${game.currentRound + (Math.floor(Number(roundsAhead)) || 0)}. Miss it and every contributor only gets back a partial refund. This harbor only gets one venture per voyage, so make it count.`}
             </p>
           )}
@@ -857,10 +857,10 @@ function ConvoyVenturesSection({
         <p className="py-1 text-[11px] text-muted-foreground/80">
           {convoy.locked
             ? locale === "zh"
-              ? "暂无联运。本航程的机会已被使用。"
+              ? "暂无同舟。本航程的机会已被使用。"
               : "No ventures open. This voyage's one chance has already been used."
             : locale === "zh"
-              ? "暂无联运。可自行发起，或等待其他船长。"
+              ? "暂无同舟。可自行发起，或等待其他船长。"
               : "No ventures open right now. Post one, or wait for another captain to."}
         </p>
       ) : (
@@ -890,7 +890,7 @@ function ConvoyVenturesSection({
                   <span className="text-muted-foreground">
                     {v.posterId === myUserId
                       ? locale === "zh"
-                        ? "你的联运"
+                        ? "你的同舟"
                         : "Your venture"
                       : v.posterName}
                   </span>

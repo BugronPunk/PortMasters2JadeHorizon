@@ -15,11 +15,18 @@ export function normalizeRoomName(name: string): string {
   return name.replace(/\s+/g, " ").trim();
 }
 
-// The short hour and minute stamp beside a chat line or a notification, in
-// the viewer's own locale.
-export function clockTime(when: string | number | Date): string {
-  return new Date(when).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+// The short hour and minute stamp beside a chat line or a notification,
+// written in the app's own tongue rather than the browser's. A Chinese
+// screen on an English browser would otherwise show "04:05 PM".
+export function clockTime(
+  when: string | number | Date,
+  locale: "en" | "zh" = "en",
+): string {
+  return new Date(when).toLocaleTimeString(
+    locale === "zh" ? "zh-CN" : "en-US",
+    {
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+  );
 }

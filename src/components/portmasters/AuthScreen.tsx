@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { api, type SelfUser } from "@/lib/api";
+import { api, apiErrorText, type SelfUser } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,7 @@ export function AuthScreen({
   const t = (k: string) => uiString(k, locale);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -56,13 +56,7 @@ export function AuthScreen({
             });
       onAuthed(user);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : locale === "zh"
-            ? "出了点问题，请再试一次。"
-            : "Something went wrong",
-      );
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -264,7 +258,7 @@ export function AuthScreen({
                 </TabsContent>
 
                 <AnimatePresence initial={false}>
-                  {error && (
+                  {error != null && (
                     <motion.div
                       initial={{ opacity: 0, height: 0, marginTop: 0 }}
                       animate={{ opacity: 1, height: "auto", marginTop: 12 }}
@@ -272,7 +266,12 @@ export function AuthScreen({
                       className="overflow-hidden"
                     >
                       <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.08] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                        {error}
+                        {apiErrorText(
+                          error,
+                          locale,
+                          "Something went wrong. Please try again.",
+                          "出了点问题，请再试一次。",
+                        )}
                       </div>
                     </motion.div>
                   )}

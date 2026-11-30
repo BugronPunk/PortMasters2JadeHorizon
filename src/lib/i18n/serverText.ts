@@ -129,7 +129,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^This voyage has already set sail\. Ask the host to open a new room\.$/,
-    zh: () => "这段航程已经起航。请让港主另开一座港口。",
+    zh: () => "这段航程已经起航。请让房主另开一座港口。",
   },
   {
     re: /^That is a solo voyage\. Its captain sails alone, so it takes no crew\.$/,
@@ -242,7 +242,7 @@ const RULES: Rule[] = [
   // ----- Socket: room control -----
   {
     re: /^Only the host can mute a captain\.$/,
-    zh: () => "只有港主可以禁言船长。",
+    zh: () => "只有房主可以禁言船长。",
   },
   {
     re: /^This voyage has already set sail\.$/,
@@ -250,7 +250,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^Only the host can start the voyage\.$/,
-    zh: () => "只有港主可以起航。",
+    zh: () => "只有房主可以起航。",
   },
   {
     re: /^Need at least (\d+) captains in the harbor to set sail\.$/,
@@ -262,7 +262,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^Only the host can restart the voyage\.$/,
-    zh: () => "只有港主可以重启航程。",
+    zh: () => "只有房主可以重启航程。",
   },
   { re: /^Missing session$/, zh: () => "会话缺失。" },
   {

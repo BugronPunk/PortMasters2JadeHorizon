@@ -12,7 +12,7 @@ import type {
   ModerationLogEntry,
 } from "@/lib/admin/actions";
 import type { BulkAction, Role } from "@/lib/admin/rules";
-import { currentLocale } from "@/lib/i18n";
+import { currentLocale, type Locale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 
 export type { PublicUser } from "@/lib/publicUser";
@@ -160,6 +160,33 @@ export type ChatMessage = {
   recipient?: PublicUser;
 };
 
+// An API failure carries both tongues. The message field is localized once,
+// for a toast that fires and fades, but a form that stays on screen when the
+// locale changes redraws the same error through apiErrorText instead.
+export type ApiError = Error & { en: string; zh: string };
+
+function apiError(en: string, zh: string): ApiError {
+  return Object.assign(new Error(currentLocale() === "zh" ? zh : en), {
+    en,
+    zh,
+  });
+}
+
+export function apiErrorText(
+  err: unknown,
+  locale: Locale,
+  fallbackEn: string,
+  fallbackZh: string,
+): string {
+  if (err && typeof err === "object" && "en" in err && "zh" in err) {
+    const e = err as { en: unknown; zh: unknown };
+    if (typeof e.en === "string" && typeof e.zh === "string")
+      return locale === "zh" ? e.zh : e.en;
+  }
+  if (err instanceof Error) return err.message;
+  return locale === "zh" ? fallbackZh : fallbackEn;
+}
+
 async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -169,33 +196,31 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
       ...init,
     });
   } catch {
-    throw new Error(
-      currentLocale() === "zh"
-        ? "无法连接服务器，它可能暂时离线。"
-        : "Cannot reach the server. It may be temporarily offline.",
+    throw apiError(
+      "Cannot reach the server. It may be temporarily offline.",
+      "无法连接服务器，它可能暂时离线。",
     );
   }
-  const locale = currentLocale();
   const text = await res.text();
   let data: { error?: string } | null = null;
   if (text) {
     try {
       data = JSON.parse(text) as { error?: string };
     } catch {
-      throw new Error(
-        locale === "zh"
-          ? "服务器返回了无法解析的内容，请再试一次。"
-          : "The server replied in a form this page could not read. Please try again.",
+      throw apiError(
+        "The server replied in a form this page could not read. Please try again.",
+        "服务器返回了无法解析的内容，请再试一次。",
       );
     }
   }
   if (!res.ok) {
-    const msg = data?.error
-      ? localizeServerText(data.error, locale)
-      : locale === "zh"
-        ? `服务器出错了（${res.status}），请稍后再试。`
-        : `Server error (${res.status}). Please try again later.`;
-    throw new Error(msg);
+    const en = data?.error
+      ? data.error
+      : `Server error (${res.status}). Please try again later.`;
+    const zh = data?.error
+      ? localizeServerText(data.error, "zh")
+      : `服务器出错了（${res.status}），请稍后再试。`;
+    throw apiError(en, zh);
   }
   return data as T;
 }

@@ -9,6 +9,17 @@ import { createServer } from "http";
 import next from "next";
 import { attachRealtime } from "./src/server/realtime";
 
+// One rejected socket event must never take every open voyage down with it.
+// Handlers that can fail already report to their own client where they can;
+// this is the last line of defense for anything that slips through. The
+// process stays up and keeps serving the rooms it still holds.
+process.on("unhandledRejection", (reason) => {
+  console.error("[unhandledRejection]", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[uncaughtException]", err);
+});
+
 // 2232 locally so the whole app (website + realtime) is reachable through one
 // port, suitable for a single ngrok tunnel. Railway assigns PORT itself in
 // production, which overrides this.

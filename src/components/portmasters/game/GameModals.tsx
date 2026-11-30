@@ -153,7 +153,7 @@ export function NotificationHistoryModal({
                     <span className="text-base">{n.icon}</span>{" "}
                     {notificationTitle(n.title, locale)}
                     <span className="ml-auto text-[10px] text-muted-foreground font-normal">
-                      {clockTime(n.at)}
+                      {clockTime(n.at, locale)}
                     </span>
                   </div>
                   <div className="space-y-0.5">
@@ -594,7 +594,7 @@ export function PlayerDetailModal({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />{" "}
-                {zh ? "正在向港务长问询…" : "Asking the harbor master…"}
+                {zh ? "正在向港务官问询…" : "Asking the harbor master…"}
               </>
             ) : zh ? (
               "暂时无从得知，也许船长已暂离。"

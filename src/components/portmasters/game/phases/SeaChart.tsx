@@ -27,6 +27,7 @@ import {
 import {
   describeTidingChoice,
   tidingById,
+  tidingChoiceCost,
   tidingChoiceLabel,
   tidingText,
   tidingTitle,
@@ -144,8 +145,11 @@ export function SeaChart({
         </div>
       ) : (
         <>
+          {/* A chosen port prunes the next round's options, so a column can
+              hold fewer than three cards. The row centers whatever remains
+              rather than leaving holes at the end of a fixed grid. */}
           <motion.div
-            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            className="flex flex-wrap justify-center gap-4"
             initial="hidden"
             animate="visible"
             variants={{
@@ -170,7 +174,7 @@ export function SeaChart({
                   }}
                   whileHover={{ y: -6 }}
                   className={cn(
-                    "pm-glass rounded-2xl p-5 flex flex-col items-center text-center border",
+                    "pm-glass rounded-2xl p-5 flex flex-col items-center text-center border w-full sm:w-[calc((100%_-_2rem)/3)]",
                     isSelected
                       ? "border-teal-500/60 bg-teal-500/[0.08]"
                       : "border-amber-500/20",
@@ -274,28 +278,43 @@ export function SeaChart({
                 </p>
               )}
               <div className="space-y-2">
-                {story.choices.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    data-tiding-choice={c.id}
-                    onClick={() =>
-                      act((g, l) => resolveTiding(g, ctx, c.id, l))
-                    }
-                    className="w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]"
-                  >
-                    <div className="text-xs font-semibold">
-                      {tidingChoiceLabel(story, c, locale)}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {describeTidingChoice(
-                        c,
-                        game.origin === "pilgrim",
-                        locale,
+                {story.choices.map((c) => {
+                  const affordable = tidingChoiceCost(c) <= game.money;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      data-tiding-choice={c.id}
+                      disabled={!affordable}
+                      onClick={() =>
+                        act((g, l) => resolveTiding(g, ctx, c.id, l))
+                      }
+                      className={cn(
+                        "w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]",
+                        !affordable &&
+                          "cursor-not-allowed opacity-45 hover:bg-amber-500/[0.06]",
                       )}
-                    </div>
-                  </button>
-                ))}
+                    >
+                      <div className="text-xs font-semibold">
+                        {tidingChoiceLabel(story, c, locale)}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {describeTidingChoice(
+                          c,
+                          game.origin === "pilgrim",
+                          locale,
+                        )}
+                      </div>
+                      {!affordable && (
+                        <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                          {locale === "zh"
+                            ? "金币不足，无法选择。"
+                            : "Not enough Gold for this choice."}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -407,11 +426,13 @@ function TempleShop({
               <>⛩️ The keeper&apos;s tray ({curioCost} Gold each)</>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {/* Buying a piece takes it off the tray, so the row centers what
+              is left instead of leaving a gap where the sale was made. */}
+          <div className="flex flex-wrap justify-center gap-2">
             {curios.map((c) => (
               <div
                 key={c.id}
-                className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5"
+                className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5 w-full sm:w-[calc((100%_-_0.5rem)/2)]"
               >
                 <div className="text-xs font-semibold">
                   {c.icon} <Term term={c.name}>{tn(c, "name", locale)}</Term>

@@ -64,7 +64,7 @@ function when(iso: string, zh: boolean): string {
   if (minutes < 60) return zh ? `${minutes} 分钟前` : `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return zh ? `${hours} 小时前` : `${hours} h ago`;
-  return d.toLocaleDateString(zh ? "zh-CN" : undefined, {
+  return d.toLocaleDateString(zh ? "zh-CN" : "en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

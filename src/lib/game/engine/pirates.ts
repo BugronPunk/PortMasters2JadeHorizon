@@ -65,7 +65,9 @@ export function escortCost(state: GameState): number {
     escortRate *= 1 - state.modifierFlags.escort_discount;
   // [HORIZON 04] Monsoon Pennant: escorts cost half.
   if (hasCurio(state, "monsoon_pennant")) escortRate *= 0.5;
-  return Math.floor(state.money * escortRate);
+  // A purse pushed into debt by a fine or a tax bill must never turn the
+  // escort fee negative, which would pay the captain to hire one.
+  return Math.max(0, Math.floor(state.money * escortRate));
 }
 
 // [HORIZON 03] Whether an escort can be hired at all this round. The

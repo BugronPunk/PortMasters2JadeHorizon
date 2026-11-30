@@ -171,16 +171,33 @@ export function attachRealtime(httpServer: HttpServer): Server {
   // membership is emitted again, which mute/unmute below always triggers.
   async function emitRoomMembers(roomId: string) {
     const members = roomMembers(roomId).map(({ socketId: _sid, ...u }) => u);
-    const room = await db.room.findUnique({
-      where: { id: roomId },
-      select: { hostId: true },
-    });
-    io.to(`room:${roomId}`).emit("room:members", {
-      roomId,
-      members,
-      hostId: room?.hostId ?? null,
-      mutedUserIds: Array.from(roomMutedUsers.get(roomId) ?? []),
-    });
+    try {
+      const room = await db.room.findUnique({
+        where: { id: roomId },
+        select: { hostId: true },
+      });
+      io.to(`room:${roomId}`).emit("room:members", {
+        roomId,
+        members,
+        hostId: room?.hostId ?? null,
+        mutedUserIds: Array.from(roomMutedUsers.get(roomId) ?? []),
+      });
+    } catch (err) {
+      // A roster refresh is best effort: several call sites fire it without
+      // awaiting, and a failed lookup must not reject into an unhandled
+      // promise or take the realtime server down with it.
+      console.error(`[room:members] ${roomId}`, err);
+    }
+  }
+
+  // Sends one event to every open tab a captain holds. Most room events are
+  // broadcast, but an event that changes one captain's own Gold or cargo has
+  // to reach all of their tabs, not only the one that acted, or the others
+  // keep a stale state and can later autosave it over the change.
+  function emitToUser(userId: string, event: string, payload: unknown) {
+    for (const sid of userSockets.get(userId) ?? []) {
+      io.to(sid).emit(event, payload);
+    }
   }
 
   // [MANIFEST 14: Harbor Watch] Who the host has muted from room chat this
@@ -310,7 +327,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
         // The captain who just left might have been the only one still
         // out at sea; everyone else could already be sitting at their
         // endgame screen waiting on exactly this.
-        await maybeConcludeVoyage(roomId);
+        await concludeVoyageSafely(roomId);
       }
     }, DEPARTURE_GRACE_MS);
     departureTimers.set(key, t);
@@ -440,27 +457,34 @@ export function attachRealtime(httpServer: HttpServer): Server {
       if (!cp.readyUserIds.has(id)) return;
     }
     cp.advancing = true;
-    // [MANIFEST 01: The Harbor Pulse] cp.phase is still "5" here, the
-    // checkpoint everyone just readied out of; whoever's pendingFn runs next
-    // is startPhase1 for cp.round. That makes this the one moment to hand
-    // over last round's finished tally, computed once and read by every
-    // client's genResourceCard before this round's cards are ever rolled.
-    let harborPulse: Record<string, number> | undefined;
-    if (cp.phase === "5") {
-      const tally = roomPulseTallies.get(roomId)?.get(cp.round - 1);
-      harborPulse = tally
-        ? computeHarborPulse(tally, await pulseGoodsFor(roomId, cp.round - 1))
-        : {};
-      // A restart can land during that lookup and replace this checkpoint;
-      // the room it reset must not then be advanced by the stale one.
-      if (roomCheckpoints.get(roomId) !== cp) return;
+    try {
+      // [MANIFEST 01: The Harbor Pulse] cp.phase is still "5" here, the
+      // checkpoint everyone just readied out of; whoever's pendingFn runs next
+      // is startPhase1 for cp.round. That makes this the one moment to hand
+      // over last round's finished tally, computed once and read by every
+      // client's genResourceCard before this round's cards are ever rolled.
+      let harborPulse: Record<string, number> | undefined;
+      if (cp.phase === "5") {
+        const tally = roomPulseTallies.get(roomId)?.get(cp.round - 1);
+        harborPulse = tally
+          ? computeHarborPulse(tally, await pulseGoodsFor(roomId, cp.round - 1))
+          : {};
+        // A restart can land during that lookup and replace this checkpoint;
+        // the room it reset must not then be advanced by the stale one.
+        if (roomCheckpoints.get(roomId) !== cp) return;
+      }
+      io.to(`room:${roomId}`).emit("phase:advance", {
+        roomId,
+        round: cp.round,
+        phase: cp.phase,
+        ...(harborPulse ? { harborPulse } : {}),
+      });
+    } catch (err) {
+      // Release the guard so the next ready signal can retry instead of
+      // leaving the whole room waiting on a phase that never advanced.
+      cp.advancing = false;
+      console.error(`[phase:advance] ${roomId}`, err);
     }
-    io.to(`room:${roomId}`).emit("phase:advance", {
-      roomId,
-      round: cp.round,
-      phase: cp.phase,
-      ...(harborPulse ? { harborPulse } : {}),
-    });
   }
 
   // ========== Voyage conclusion & Captain's Legacy ==========
@@ -959,6 +983,19 @@ export function attachRealtime(httpServer: HttpServer): Server {
       winnerId,
       standings,
     });
+  }
+
+  // A conclusion that fails partway must release the once per voyage latch
+  // so the next status event can finish the job, and must never reject into
+  // an unawaited caller. The room otherwise stays intact: whoever finished
+  // keeps their screen, and the next heartbeat retries the writes.
+  async function concludeVoyageSafely(roomId: string) {
+    try {
+      await maybeConcludeVoyage(roomId);
+    } catch (err) {
+      concludedRooms.delete(roomId);
+      console.error(`[voyage:conclude] ${roomId}`, err);
+    }
   }
 
   // ========== Bartering ==========
@@ -1960,7 +1997,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
         // GameState.gameOver in src/lib/game/types.ts), the two phases this
         // report could have just moved someone into, so this is the one
         // handler that can ever be the report that completes a room.
-        if (broadcast.gameOver) await maybeConcludeVoyage(roomId);
+        if (broadcast.gameOver) await concludeVoyageSafely(roomId);
       },
     );
 
@@ -2323,7 +2360,11 @@ export function attachRealtime(httpServer: HttpServer): Server {
           where: { id: ventureId },
           data: { contributions: JSON.stringify(contributions) },
         });
-        socket.emit("venture:contributed", { roomId, ventureId, accepted });
+        emitToUser(s.userId, "venture:contributed", {
+          roomId,
+          ventureId,
+          accepted,
+        });
         if (newTotal >= venture.targetGold) {
           await settleVenture(updated, "filled");
           // [MANIFEST 04 fix] The room's one shared chance is spent the
@@ -2521,12 +2562,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
           accepterId: s.userId,
           accepterName: s.user.displayName,
         };
-        socket.emit("barter:fulfilled", fulfilled);
-        const posterSockets = userSockets.get(offer.fromUserId);
-        if (posterSockets) {
-          for (const sid of posterSockets)
-            io.to(sid).emit("barter:fulfilled", fulfilled);
-        }
+        emitToUser(s.userId, "barter:fulfilled", fulfilled);
+        emitToUser(offer.fromUserId, "barter:fulfilled", fulfilled);
       },
     );
 
@@ -2631,12 +2668,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
           round: request.round,
         });
         broadcastLoans(roomId);
-        socket.emit("aid:granted", granted);
-        const borrowerSockets = userSockets.get(request.fromUserId);
-        if (borrowerSockets) {
-          for (const sid of borrowerSockets)
-            io.to(sid).emit("aid:granted", granted);
-        }
+        emitToUser(s.userId, "aid:granted", granted);
+        emitToUser(request.fromUserId, "aid:granted", granted);
       },
     );
 
@@ -2995,6 +3028,15 @@ export function attachRealtime(httpServer: HttpServer): Server {
         const content = (payload?.content ?? "").trim();
         if (!recipientId || !content || recipientId === s.userId) return;
         if (content.length > 1000) return;
+
+        // A stale or invented id would fail the foreign key on create, so
+        // check the captain exists first and quietly drop the message
+        // otherwise. A rejected handler must never reach the process.
+        const recipient = await db.user.findUnique({
+          where: { id: recipientId },
+          select: { id: true },
+        });
+        if (!recipient) return;
 
         const msg = await db.message.create({
           data: { roomId: null, senderId: s.userId, recipientId, content },
@@ -3365,11 +3407,13 @@ export function attachRealtime(httpServer: HttpServer): Server {
       // else waited at the endgame screen, or the one vote the room was
       // waiting on. Both checks read membership fresh, which no longer
       // includes them.
-      void getCheckpoint(roomId).then(async (cp) => {
-        await broadcastReadyState(roomId, cp);
-        await maybeAdvance(roomId, cp);
-        await maybeConcludeVoyage(roomId);
-      });
+      void getCheckpoint(roomId)
+        .then(async (cp) => {
+          await broadcastReadyState(roomId, cp);
+          await maybeAdvance(roomId, cp);
+          await concludeVoyageSafely(roomId);
+        })
+        .catch((err) => console.error(`[room:leave] ${roomId}`, err));
     }
     broadcastPresence();
   }

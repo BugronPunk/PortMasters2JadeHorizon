@@ -33,7 +33,14 @@ import { activeEdict, lineCounts, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
 import { startPhase1 } from "./market";
 
-function draftBoons(state: GameState, stream: string = "boon"): Boon[] {
+// A swap must show the captain something new. The previous batch is passed
+// in so no option can repeat; the pool is always wider than one batch, so
+// this never trims the offer. A normal round's first draft passes nothing.
+function draftBoons(
+  state: GameState,
+  stream: string = "boon",
+  previous: readonly string[] = [],
+): Boon[] {
   const gs = {
     money: state.money,
     inventory: state.inventory,
@@ -92,7 +99,9 @@ function draftBoons(state: GameState, stream: string = "boon"): Boon[] {
     const n = counts[b.line];
     return n === 1 || n === 2 ? 2 : 1;
   };
+  const excluded = new Set(previous);
   const available = unlockedBoons(state, state.currentRound)
+    .filter((b) => !excluded.has(b.id))
     .map((b) => [b, weightFuncs[b.id]() * lean(b)] as [Boon, number])
     .filter(([, w]) => w > 0);
   const picks: Boon[] = [];
@@ -260,7 +269,11 @@ export function swapBoonChoices(state: GameState, logs: string[]) {
   } else {
     logs.push(`🔄 Swapped Boon Choices for ${cost} Gold`);
   }
-  state.boonChoices = draftBoons(state, "boon:swap");
+  state.boonChoices = draftBoons(
+    state,
+    "boon:swap",
+    state.boonChoices.map((b) => b.id),
+  );
   state.boonSwapUsed = true;
 }
 
@@ -287,9 +300,13 @@ export function moduleDraftSize(state: GameState): number {
   return activeChartTrait(state) === "shipyard" ? 4 : 3;
 }
 
+// Same rule as the boon draft above: a swap never repeats the batch the
+// captain is looking at. The fallback for a nearly exhausted pool keeps the
+// exclusion, so an already drafted module cannot come back on a reroll.
 function rollModuleChoices(
   state: GameState,
   stream: string = "module",
+  previous: readonly string[] = [],
 ): Module[] {
   const unlocked = unlockedModules(state, state.currentRound);
   // [HORIZON 09] Renown opens module pages, and a module still behind its
@@ -299,10 +316,12 @@ function rollModuleChoices(
       ? unlocked.filter((m) => moduleUnlockLevel(m.id) <= state.renownLevel)
       : unlocked;
   const size = moduleDraftSize(state);
-  const available = MODULES.filter(
+  const excluded = new Set(previous);
+  const eligible = MODULES.filter((m) => !excluded.has(m.id));
+  const available = eligible.filter(
     (m) => !state.equippedModules.some((eq) => eq.id === m.id),
   );
-  const pool = available.length >= size ? available : MODULES;
+  const pool = available.length >= size ? available : eligible;
   const picks: Module[] = [];
   const copy = [...pool];
   // [HORIZON 05] The module draft leans toward a line the captain is one piece
@@ -355,7 +374,11 @@ export function swapModuleChoices(state: GameState, logs: string[]) {
     logs.push("❌ Nothing to swap, draft your modules first");
     return;
   }
-  state._draftChoices = rollModuleChoices(state, "module:swap");
+  state._draftChoices = rollModuleChoices(
+    state,
+    "module:swap",
+    state._draftChoices.map((m) => m.id),
+  );
   state.moduleSwapUsed = true;
   logs.push("🔄 Swapped Module Choices for a fresh batch");
 }

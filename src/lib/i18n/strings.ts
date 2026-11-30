@@ -110,7 +110,7 @@ const S: Record<string, Record<Locale, string>> = {
   financial_aid: { en: "Financial Aid", zh: "借款" },
   barter_phase: { en: "Barter", zh: "易物" },
   broker_whisper: { en: "Broker's Whisper", zh: "牙行密语" },
-  convoy_venture: { en: "Convoy Venture", zh: "商队投资" },
+  convoy_venture: { en: "Convoy Venture", zh: "同舟投资" },
   word_on_the_docks: { en: "Word on the Docks", zh: "码头风声" },
 
   // ----- Lobby -----
