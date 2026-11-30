@@ -16,11 +16,13 @@ import {
   type VoyageMode,
 } from "./difficulty";
 
-// Single source of truth for the project's display name. Every screen,
-// log line, and metadata tag that shows the game's name should pull from
-// this constant rather than hardcoding the string, so a future rebrand
-// only has to happen in one place.
+// Single source of truth for the project's display name in each language.
+// Every screen, log line, and metadata tag that shows the game's name
+// should pull from these constants rather than hardcoding the string, so
+// a future rebrand only has to happen in one place. The UI string
+// dictionary mirrors these names as app_name, in both languages.
 export const APP_NAME = "PortMasters 2";
+export const APP_NAME_ZH = "海上丝路 2";
 export const APP_EDITION = "Jade Horizon";
 export const APP_TAGLINE = "Lords of the Silk Road";
 
@@ -1789,7 +1791,7 @@ export function tutorialStepsZh(
   return [
     {
       title: "⚓ 登船",
-      content: `<p>${APP_NAME} 带你回到古老的丝绸之路。${cfg.rounds} 个回合，有限的资金，港口里还有一众商人处处与你周旋。</p>
+      content: `<p>${APP_NAME_ZH} 带你回到古老的丝绸之路。${cfg.rounds} 个回合，有限的资金，港口里还有一众商人处处与你周旋。</p>
 <p>眼前这片水域为 <strong>${cfg.nameZh ?? cfg.name}</strong>：${cfg.taglineZh ?? cfg.tagline}</p>
 ${horizon ? `<p>这是一段<strong>远洋航程</strong>。${cfg.rounds} 个回合被分为 ${legs.legs.length} 个航段（每段依次为 ${legs.legs.join("、")} 个回合），每个航段都以一场<strong>朝廷考核</strong>收尾。${legs.impoundOnFail ? "一旦失败，考官将扣押你的船只，航程当场结束。" : "在这片温和的水域，考核失败只会让你处于朝廷监视之下。"}</p>` : ""}
 ${solo ? "<p>你将独自航行。没有其他船长，没有以物易物，也没有人借钱给你。港口市场、订单板与自己的谋划，便是全部。</p>" : ""}
@@ -2208,7 +2210,7 @@ export function guideTextZh(
   const watch = burdenById("under_watch");
   const owed = burdenById("owed_favor");
   const ill = burdenById("ill_repute");
-  return `⚓ ${APP_NAME}：规则
+  return `⚓ ${APP_NAME_ZH}：规则
 
 🌊 这片水域：${cfg.icon} ${cfg.nameZh ?? cfg.name}
 ${cfg.summaryZh ?? cfg.summary}

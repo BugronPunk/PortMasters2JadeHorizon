@@ -526,7 +526,7 @@ Seals are a Horizon Voyage setting only. A classic voyage never carries one, and
 
 ### Where to find it and how to use it
 
-Open Chart a Harbor and choose Horizon Voyage. A Jade Seal picker appears under the waters, above the Shared Sea Chart switch. The same picker sits in the Sail Alone dialog, under Captain Origin. Every seal is shown from the start. A seal above your record on that tier is dimmed, carries a small lock, and cannot be clicked; its hover text names the seal you need to complete first. The detail card under the picker names the chosen seal, its rule, its Renown bonus, and every effect currently in force.
+Open Chart a Harbor and choose Horizon Voyage. A Jade Seal picker appears under the waters, above the Shared Sea Chart switch. The same picker is also part of the Sail Alone dialog. Every seal is shown from the start. A seal above your record on that tier is dimmed, carries a small lock, and cannot be clicked; its hover text names the seal you need to complete first. The detail card under the picker names the chosen seal, its rule, its Renown bonus, and every effect currently in force.
 
 On a harbor card in the Lobby, a Horizon harbor shows its seal as a pill reading Seal I, Seal II, and so on, beside the Horizon pill. A classic harbor shows no seal pill at all.
 
@@ -637,7 +637,7 @@ Every player facing word in the game can be read in English or in Simplified Chi
 
 ### Where to find it and how to use it
 
-Look for the globe button in the top right of the sign in screen, the Lobby header, and the in voyage header. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Press it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
+Look for the language button in the top right of the sign in screen, the Lobby header, and the in voyage header. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Press it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
 
 ### What you will actually see on screen
 
@@ -647,9 +647,9 @@ The whole interface changes at once, with no reload and no lost progress. Chines
 
 A single captain can confirm this alone. For the per captain claim, sit a second captain in the same harbor on the other language.
 
-1. On the sign in screen, press the globe button. Confirm every label, placeholder, button, and error message switches between English and Chinese.
-2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch, and confirm the globe button now shows the other language.
-3. Start or resume a voyage and press the globe button mid round. Confirm the current screen changes at once, your Gold, cargo, and phase are untouched, and the other captain's screen stays in their own language.
+1. On the sign in screen, press the language button. Confirm every label, placeholder, button, and error message switches between English and Chinese.
+2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch, and confirm the language button now shows the other language.
+3. Start or resume a voyage and press the language button mid round. Confirm the current screen changes at once, your Gold, cargo, and phase are untouched, and the other captain's screen stays in their own language.
 4. Hover any underlined term and confirm the glossary tooltip is in the same language as the screen.
 5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Confirm both guides and every Almanac page, including Tidings and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
 6. Answer a Tiding and confirm the resolved card and its result line are in the current language.
@@ -681,7 +681,7 @@ A single captain can confirm this alone. For the per captain claim, sit a second
 | The Almanac             | Only the captain whose book it is                                                            | Open the Almanac on the Captain's Legacy card: seven tabs of pages, Seen and Used marks, the Renown schedule, and the last fifty voyages                                                                                                          | Always available; pages open as Renown rises, and marks arrive as content is offered and chosen                                                              |
 | Daily Voyage            | Every captain, with a board limited to the captains they have sailed with                    | A Lobby card with the day's waters, origin, first Assessment, and One attempt pill; The Daily Board dialog; and the ending panel in place of a restart                                                                                            | One attempt per UTC day; resumable but never restartable, with a new voyage at each UTC day                                                                  |
 | Shared Sea Chart        | Every captain in a Horizon harbor that turns it on                                           | A Shared Sea Chart switch in Chart a Harbor, a Shared Sea Chart pill on the harbor card, and the same port cards and Tiding markers for the whole harbor                                                                                          | Chosen when the harbor is created; markets, orders, drafts, and Assessments stay personal to each captain                                                    |
-| Bilingual Harbor        | Entirely personal; each captain picks their own language                                     | A globe button on the sign in screen, the Lobby header, and the in voyage header, with every screen, dialog, tooltip, notification, and content table following it                                                                                | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
+| Bilingual Harbor        | Entirely personal; each captain picks their own language                                     | A language button on the sign in screen, the Lobby header, and the in voyage header, with every screen, dialog, tooltip, notification, and content table following it                                                                             | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
 
 ---
 

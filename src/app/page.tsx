@@ -6,13 +6,11 @@ import { disconnectSocket, onSessionRevoked } from "@/lib/realtime";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { Lobby } from "@/components/portmasters/Lobby";
 import { GameRoom } from "@/components/portmasters/GameRoom";
-import { useLocale } from "@/lib/i18n";
 import { Anchor } from "lucide-react";
 
 type Status = "loading" | "auth" | "lobby" | "game";
 
 export default function Home() {
-  const { locale } = useLocale();
   const [user, setUser] = useState<SelfUser | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [room, setRoom] = useState<RoomDetail | null>(null);
@@ -97,15 +95,21 @@ export default function Home() {
     setRoom(null);
   }
 
+  // The loading mark is deliberately language neutral: the stored locale
+  // is only known in the browser, so a localized line here would disagree
+  // with the server rendered markup during hydration.
   if (status === "loading") {
     return (
-      <div className="pm-canvas min-h-screen flex items-center justify-center">
+      <div
+        className="pm-canvas min-h-screen flex items-center justify-center"
+        aria-busy="true"
+      >
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <div className="pm-grad-primary h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg">
             <Anchor className="h-6 w-6 text-white" />
           </div>
-          <span className="text-sm">
-            {locale === "zh" ? "正在查阅潮汐表…" : "Reading the tide tables…"}
+          <span className="animate-pulse text-sm" aria-hidden="true">
+            …
           </span>
         </div>
       </div>

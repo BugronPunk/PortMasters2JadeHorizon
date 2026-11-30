@@ -12,6 +12,10 @@ const S: Record<string, Record<Locale, string>> = {
   app_name: { en: "PortMasters 2", zh: "海上丝路 2" },
   app_edition: { en: "Jade Horizon", zh: "翡翠天际" },
   app_tagline: { en: "Lords of the Silk Road", zh: "丝路霸业" },
+  document_title: {
+    en: "PortMasters 2: Lords of the Silk Road (Jade Horizon)",
+    zh: "海上丝路 2：丝路霸业（翡翠天际）",
+  },
 
   // ----- Phase names -----
   phase_welcome: { en: "Welcome", zh: "欢迎" },

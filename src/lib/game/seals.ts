@@ -86,7 +86,7 @@ export const SEALS: readonly Seal[] = [
     icon: "👛",
     rule: "Every voyage starts with 20 Gold less.",
     ruleZh: "每次出航少携20金币。",
-    effect: "-20 starting Gold",
+    effect: "20 starting Gold less",
     effectZh: "起始金币少20",
   },
   {

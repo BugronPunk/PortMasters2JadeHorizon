@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { APP_NAME, ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
+import { ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";

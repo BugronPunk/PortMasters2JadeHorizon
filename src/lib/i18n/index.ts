@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import React from "react";
+import { uiString } from "./strings";
 
 export type Locale = "en" | "zh";
 
@@ -53,12 +54,28 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, []);
 
-  // Keep the document's own language in step with the captain's choice, so
-  // screen readers, spell check and the browser's own hyphenation rules all
-  // treat Chinese text as Chinese. The server renders lang="en"; this only
-  // ever runs after hydration, so it cannot cause a mismatch.
+  // Keep the document's own language and tab title in step with the
+  // captain's choice, so screen readers, spell check and the browser's own
+  // hyphenation rules all treat Chinese text as Chinese, and the browser
+  // chrome does not stay English in Chinese mode. The server renders
+  // lang="en"; this only ever runs after hydration, so it cannot cause a
+  // mismatch. Next's metadata manager can write the build time title once
+  // more during the hydration commit, so watch the head and restore the
+  // captain's title if that happens.
   useEffect(() => {
+    const localized = uiString("document_title", locale);
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+    document.title = localized;
+    const keepTitle = () => {
+      if (document.title !== localized) document.title = localized;
+    };
+    const observer = new MutationObserver(keepTitle);
+    observer.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
   }, [locale]);
 
   return React.createElement(

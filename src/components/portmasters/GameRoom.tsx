@@ -14,6 +14,7 @@ import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import { discoveriesFromGameState } from "@/lib/game/almanac";
 import {
   APP_NAME,
+  APP_NAME_ZH,
   BROKERS_FAVOR_UNLOCK_LEVEL,
   guideText,
   tipsText,
@@ -1322,7 +1323,7 @@ export function GameRoom({
         title={locale === "zh" ? "航海指南" : "Navigation Guide"}
         description={
           locale === "zh"
-            ? `${APP_NAME} 的规则与快捷键`
+            ? `${APP_NAME_ZH} 的规则与快捷键`
             : `${APP_NAME} rules and shortcuts`
         }
         icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}

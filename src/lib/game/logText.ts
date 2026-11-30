@@ -15,6 +15,8 @@
 // =====================================================================
 import type { Locale } from "@/lib/i18n";
 import {
+  APP_NAME,
+  APP_NAME_ZH,
   BOONS,
   BURDENS,
   CURIOS,
@@ -177,6 +179,12 @@ function portsZh(text: string): string {
     .replace(/ or /g, "或")
     .replace(/, /g, "、")
     .replace(/ ([与或、]) /g, "$1");
+}
+
+// Lifecycle lines quote the game's own name. In Chinese that line reads
+// with the localized title, not the English product name.
+function appNameZh(name: string): string {
+  return name === APP_NAME ? APP_NAME_ZH : name;
 }
 
 // The Assessment demand as the engine phrases it.
@@ -675,7 +683,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🎮 (.+) · Voyage Impounded$/,
-    zh: (m) => `🎮 ${m[1]} · 航程被扣押`,
+    zh: (m) => `🎮 ${appNameZh(m[1])} · 航程被扣押`,
   },
   {
     re: /^💰 Final Funds: (\d+) Gold$/,
@@ -690,7 +698,10 @@ const RULES: Rule[] = [
     zh: (m) => `🚢=== 第 ${m[1]} 回合 · 第四阶段：船坞与船械 ===`,
   },
   { re: /^⏭️ Skipped Shipyard Actions$/, zh: () => "⏭️ 已跳过船坞操作" },
-  { re: /^🎮 (.+) · Game Over!$/, zh: (m) => `🎮 ${m[1]} · 航程结束！` },
+  {
+    re: /^🎮 (.+) · Game Over!$/,
+    zh: (m) => `🎮 ${appNameZh(m[1])} · 航程结束！`,
+  },
   {
     re: /^🧾 Total Taxes Paid: (\d+) Gold$/,
     zh: (m) => `🧾 累计缴税：${m[1]} 金币`,
@@ -707,7 +718,10 @@ const RULES: Rule[] = [
     re: /^• Round (\d+)( \(final\))?: (.+)$/,
     zh: (m) => `• 第 ${m[1]} 回合${m[2] ? "（终局）" : ""}：${demandZh(m[3])}`,
   },
-  { re: /^⚓ Welcome to (.+)!$/, zh: (m) => `⚓ 欢迎来到 ${m[1]}！` },
+  {
+    re: /^⚓ Welcome to (.+)!$/,
+    zh: (m) => `⚓ 欢迎来到${appNameZh(m[1])}！`,
+  },
   {
     re: /^🚢 Sail across ports, build your business empire!$/,
     zh: () => "🚢 往来诸港，建立你的商业帝国！",
