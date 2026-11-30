@@ -210,7 +210,7 @@ export function AdminConsole({
             </div>
             <div className="min-w-0">
               <h1 className="font-bold leading-tight tracking-tight text-sm">
-                {zh ? "港务处" : "Harbor Office"}
+                {zh ? "港务衙门" : "Harbor Office"}
               </h1>
               <p className="text-[11px] text-muted-foreground leading-tight">
                 {zh

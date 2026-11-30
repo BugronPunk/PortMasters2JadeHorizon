@@ -255,7 +255,7 @@ export function ChatPanel({
                     {m.content}
                   </div>
                   <span className="mt-0.5 px-1 text-[9px] text-muted-foreground/65">
-                    {clockTime(m.createdAt)}
+                    {clockTime(m.createdAt, locale)}
                   </span>
                 </div>
               </motion.div>

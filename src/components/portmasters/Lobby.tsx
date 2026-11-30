@@ -431,7 +431,7 @@ export function Lobby({
             e instanceof Error
               ? e.message
               : locale === "zh"
-                ? "港主没有回应。"
+                ? "港务官没有回应。"
                 : "The harbor master did not answer.",
         },
       );
@@ -931,7 +931,7 @@ export function Lobby({
                           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] leading-snug text-muted-foreground">
                             <span className="pm-wrap">
                               {locale === "zh"
-                                ? `港主：${room.host.displayName}`
+                                ? `房主：${room.host.displayName}`
                                 : `Hosted by ${room.host.displayName}`}
                             </span>
                             <span aria-hidden>·</span>
@@ -1669,8 +1669,8 @@ export function Lobby({
             <DialogDescription>
               {daily
                 ? locale === "zh"
-                  ? `${daily.label} · ${dailyCfg ? tn(dailyCfg, "name", locale) : ""} · ${tn(daily.origin, "name", locale)}。按通过航段、声望、金币依次排名。`
-                  : `${daily.label} · ${dailyCfg?.name ?? ""} · ${daily.origin.name}. Ranked by legs cleared, then Reputation, then Gold.`
+                  ? `${dailyDateLabel(daily.dayKey, locale)} · ${dailyCfg ? tn(dailyCfg, "name", locale) : ""} · ${tn(daily.origin, "name", locale)}。按通过航段、声望、金币依次排名。`
+                  : `${dailyDateLabel(daily.dayKey, locale)} · ${dailyCfg?.name ?? ""} · ${daily.origin.name}. Ranked by legs cleared, then Reputation, then Gold.`
                 : locale === "zh"
                   ? "今日的每日航程。"
                   : "Today's Daily Voyage."}

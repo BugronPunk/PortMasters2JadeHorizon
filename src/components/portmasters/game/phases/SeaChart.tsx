@@ -27,6 +27,7 @@ import {
 import {
   describeTidingChoice,
   tidingById,
+  tidingChoiceCost,
   tidingChoiceLabel,
   tidingText,
   tidingTitle,
@@ -277,28 +278,43 @@ export function SeaChart({
                 </p>
               )}
               <div className="space-y-2">
-                {story.choices.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    data-tiding-choice={c.id}
-                    onClick={() =>
-                      act((g, l) => resolveTiding(g, ctx, c.id, l))
-                    }
-                    className="w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]"
-                  >
-                    <div className="text-xs font-semibold">
-                      {tidingChoiceLabel(story, c, locale)}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {describeTidingChoice(
-                        c,
-                        game.origin === "pilgrim",
-                        locale,
+                {story.choices.map((c) => {
+                  const affordable = tidingChoiceCost(c) <= game.money;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      data-tiding-choice={c.id}
+                      disabled={!affordable}
+                      onClick={() =>
+                        act((g, l) => resolveTiding(g, ctx, c.id, l))
+                      }
+                      className={cn(
+                        "w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]",
+                        !affordable &&
+                          "cursor-not-allowed opacity-45 hover:bg-amber-500/[0.06]",
                       )}
-                    </div>
-                  </button>
-                ))}
+                    >
+                      <div className="text-xs font-semibold">
+                        {tidingChoiceLabel(story, c, locale)}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {describeTidingChoice(
+                          c,
+                          game.origin === "pilgrim",
+                          locale,
+                        )}
+                      </div>
+                      {!affordable && (
+                        <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                          {locale === "zh"
+                            ? "金币不足，无法选择。"
+                            : "Not enough Gold for this choice."}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

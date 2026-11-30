@@ -117,14 +117,34 @@ for (const story of TIDINGS) {
 }
 
 // The order bonus lines, pushed onto the ledger from the trade quote.
-add("👘 Silk Monopoly: +20% Reward!", "👘 丝绸垄断：酬劳 +20%！");
+add("👘 Silk Monopoly: +20% Reward!", "👘 丝路垄断：酬劳 +20%！");
 add(
   "👘 The Silk Censor's edict: this Silk order pays 20% less.",
-  "👘 丝察使的敕令：这笔丝绸订单少付两成。",
+  "👘 丝绸御史的敕令：这笔丝绸订单少付两成。",
 );
 add(
   "🌫️ Ill Repute: this order pays 5% less.",
   "🌫️ 名声不佳：这笔订单少付 5%。",
+);
+add("🏮 Kiln and Forge Guild: +15% Reward!", "🏮 陶铜联号：酬劳 +15%！");
+add("🎫 Maritime Bureau Token: +10% Reward!", "🎫 市舶金符：酬劳 +10%！");
+add("💎 Exotic Treasures: +15% Reward!", "💎 蕃国奇珍：酬劳 +15%！");
+add("🔥 Dragon Kiln Ember: +10% Reward!", "🔥 龙窑余烬：酬劳 +10%！");
+add("⚖️ Spice Merchant's Scale: +10% Reward!", "⚖️ 香料宝秤：酬劳 +10%！");
+add(
+  "🧮 Quanzhou Abacus: +10% on the round's first order!",
+  "🧮 泉州算盘：本回合首笔订单酬劳 +10%！",
+);
+add("🧵 Loom line: +15% Reward!", "🧵 织造商路：酬劳 +15%！");
+add("🏮 Kiln line: +15% Reward!", "🏮 窑火商路：酬劳 +15%！");
+add("🧭 Southern Seas line: +15% Reward!", "🧭 南洋商路：酬劳 +15%！");
+add(
+  "🕵️ Broker line: this tipped order pays +15%!",
+  "🕵️ 牙行商路：这笔密语保底的订单酬劳 +15%！",
+);
+add(
+  "🏴‍☠️ Pirate Waters: +20% Reward! The crossing is watched.",
+  "🏴‍☠️ 海盗水域：酬劳 +20%！这段航路有人盯着。",
 );
 
 function tr(text: string): string {

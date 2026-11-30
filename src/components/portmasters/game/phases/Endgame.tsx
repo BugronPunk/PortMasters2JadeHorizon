@@ -183,7 +183,7 @@ export function Endgame({
       ) : game.solo ? (
         <div className="text-sm text-muted-foreground mb-5">
           {locale === "zh"
-            ? "⚓ 独航不评海上霸主。名望和勋章照常记录。"
+            ? "⚓ 独航不评海上霸主。名望和功绩照常记录。"
             : "⚓ A solo voyage crowns no one. Your Renown and merits are recorded all the same."}
         </div>
       ) : (

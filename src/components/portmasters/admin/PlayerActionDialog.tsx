@@ -87,14 +87,14 @@ const COPY_ZH: Record<ModerationAction, ActionCopy> = {
   promote: {
     title: "任命这位船长为版主？",
     description:
-      "版主可以进入港务处，封禁或解封普通船长。但无法处置其他版主与管理员，也无法更改职衔或删除账号。",
+      "版主可以进入港务衙门，封禁或解封普通船长。但无法处置其他版主与管理员，也无法更改职衔或删除账号。",
     confirm: "任命版主",
     destructive: false,
   },
   demote: {
     title: "撤销版主职衔？",
     description:
-      "对方将恢复为普通船长，并失去进入港务处的权限。账号的其他内容不会有任何变化。",
+      "对方将恢复为普通船长，并失去进入港务衙门的权限。账号的其他内容不会有任何变化。",
     confirm: "撤销版主",
     destructive: false,
   },

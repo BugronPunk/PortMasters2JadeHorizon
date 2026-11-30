@@ -144,6 +144,35 @@ export function describeTidingChoice(
     .join(zh ? "；" : "; ");
 }
 
+// What a priced choice asks for: the most Gold any of its outcomes charges,
+// counted only when an outcome pays something back besides Gold. A gamble,
+// with a cost on one branch and a reward on another, is not priced and can
+// still be taken short; the engine's clamp covers that case. A priced choice
+// must be covered in full, so a captain never buys a curio or a cargo for
+// less than the card quotes.
+export function tidingChoiceCost(choice: TidingChoice): number {
+  const costOf = (o: TidingOutcome) =>
+    o.effects.reduce(
+      (sum, e) => sum + (e.kind === "gold" && e.amount < 0 ? -e.amount : 0),
+      0,
+    );
+  const costs = choice.outcomes.map(costOf);
+  const priced = choice.outcomes.some((o, i) => costs[i] > 0 && paysBack(o));
+  return priced ? Math.max(0, ...costs) : 0;
+}
+
+function paysBack(o: TidingOutcome): boolean {
+  return o.effects.some(
+    (e) =>
+      (e.kind === "gold" && e.amount > 0) ||
+      (e.kind === "reputation" && e.amount > 0) ||
+      e.kind === "goods" ||
+      e.kind === "curio" ||
+      e.kind === "skilled_worker" ||
+      e.kind === "lift_one_burden",
+  );
+}
+
 // [BILINGUAL] Story text, choice labels and resolved outcome lines in the
 // chosen tongue, falling back to English when a translation is missing.
 export function tidingTitle(story: Tiding, locale: "en" | "zh" = "en"): string {
@@ -695,7 +724,7 @@ export const TIDINGS: Tiding[] = [
         pool: ["Pearls"],
         qty: 4,
       }),
-      out(40, "The wreck shifts as you board. Gold and goods go to the sea.", {
+      out(40, "The wreck shifts as you board. Gold is lost to the sea.", {
         kind: "gold",
         amount: -30,
       }),

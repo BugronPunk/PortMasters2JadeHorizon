@@ -155,7 +155,7 @@ Determinism holds because everything the tier decides (card counts, raid chance,
 
 The work went out in slices, each one shippable on its own: the framework with Fair Winds alone under its new name (no gameplay change, verified against the old constants), then Open Waters with the lobby toggle, then Monsoon Season with the corrupt broker and the three merits, then the tier aware copy and the charter banner. The flat constants the tiers replaced (`MAX_ROUNDS`, `PIRATE_ATTACK_CHANCE`, `ESCORT_COST_RATE`, `PURCHASE_CARD_COUNT`, `ORDER_CARD_COUNT`) are gone; the tier table is their only source now.
 
-Two things from the proposal were not built. The lobby was meant to show a soft nudge on the harder tiers recommending a fuller harbor; it does not, and the start gate stays at two captains for every tier. Telemetry for a data informed balance pass (bankruptcy rate, average final Reputation, escort uptake, mandate fill rate per tier) was never added.
+Two things from the proposal were not built. The lobby was meant to show a soft nudge on the harder tiers recommending a fuller harbor; it does not, and the start gate stays at two captains for every tier; a solo voyage needs only its captain. Telemetry for a data informed balance pass (bankruptcy rate, average final Reputation, escort uptake, mandate fill rate per tier) was never added.
 
 Still open: the balance itself. Open Waters and Monsoon have been played but not tuned against real data, and the mandate rewards and second half raid odds are the values most likely to move once they are.
 
@@ -167,7 +167,7 @@ Still open: the balance itself. Open Waters and Monsoon have been played but not
 2. Monsoon keeps the all or nothing pirate identity; difficulty escalates raid chance with a midpoint step, never the loss fraction.
 3. The tier is the host's alone, chosen once at creation.
 4. The Sea Master crown logic is unchanged, since the tier is room uniform and the crown is a within room award. Crowns and best score are also recorded per tier on the account, so a future leaderboard is three boards, one per tier, rather than one weighted list; cross tier prestige rides on the Renown multiplier and the difficulty merits.
-5. The minimum headcount stays at two for every tier. Mandate quantities are tuned to be meetable by a two captain harbor through barter and aid.
+5. The minimum headcount stays at two for every tier, with a solo voyage needing only its captain. Mandate quantities are tuned to be meetable by a two captain harbor through barter and aid.
 
 ---
 

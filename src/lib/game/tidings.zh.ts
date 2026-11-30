@@ -264,7 +264,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
         label: "登上沉船",
         outcomes: [
           "舱里是一笔珍珠的横财。",
-          "你登船时沉船移位，金币与货物一同落入海中。",
+          "你登船时沉船移位，金币没入海中。",
         ],
       },
       sail_past: {

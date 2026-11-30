@@ -1248,7 +1248,7 @@ export const BURDENS: Burden[] = [
   {
     id: "under_watch",
     name: "Under Watch",
-    nameZh: "朝廷督察",
+    nameZh: "朝廷监视",
     icon: "👁️",
     desc: "Your next Assessment demands 25% more. Lifted when that Assessment ends.",
     descZh: "下一次朝廷考核要求提高25%，考核结束后解除。",
@@ -1256,7 +1256,7 @@ export const BURDENS: Burden[] = [
   {
     id: "owed_favor",
     name: "Owed a Favor",
-    nameZh: "人情未还",
+    nameZh: "欠下人情",
     icon: "🤝",
     desc: "Your next Assessment demands 20% more. Lifted when that Assessment ends.",
     descZh: "下一次朝廷考核要求提高20%，考核结束后解除。",
@@ -1264,7 +1264,7 @@ export const BURDENS: Burden[] = [
   {
     id: "ill_repute",
     name: "Ill Repute",
-    nameZh: "恶名在身",
+    nameZh: "名声不佳",
     icon: "🌫️",
     desc: "Every order pays 5% less until a Temple rite or a Tiding lifts it.",
     descZh: "所有订单报酬减少5%，直到庙宇祈福或一则见闻解除。",
@@ -1793,7 +1793,7 @@ export function tutorialStepsZh(
       title: "⚓ 登船",
       content: `<p>${APP_NAME_ZH} 带你回到古老的丝绸之路。${cfg.rounds} 个回合，有限的资金，港口里还有一众商人处处与你周旋。</p>
 <p>眼前这片水域为 <strong>${cfg.nameZh ?? cfg.name}</strong>：${cfg.taglineZh ?? cfg.tagline}</p>
-${horizon ? `<p>这是一段<strong>远洋航程</strong>。${cfg.rounds} 个回合被分为 ${legs.legs.length} 个航段（每段依次为 ${legs.legs.join("、")} 个回合），每个航段都以一场<strong>朝廷考核</strong>收尾。${legs.impoundOnFail ? "一旦失败，考官将扣押你的船只，航程当场结束。" : "在这片温和的水域，考核失败只会让你处于朝廷监视之下。"}</p>` : ""}
+${horizon ? `<p>这是一段<strong>远洋航程</strong>。${cfg.rounds} 个回合被分为 ${legs.legs.length} 个航段（每段依次为 ${legs.legs.join("、")} 个回合），每个航段都以一场<strong>朝廷考核</strong>收尾。${legs.impoundOnFail ? "一旦失败，考核使将扣押你的船只，航程当场结束。" : "在这片温和的水域，考核失败只会让你处于朝廷监视之下。"}</p>` : ""}
 ${solo ? "<p>你将独自航行。没有其他船长，没有以物易物，也没有人借钱给你。港口市场、订单板与自己的谋划，便是全部。</p>" : ""}
 <p>规则不难上手，但起步时银钱吃紧，一连串错误的决定会迅速累积。下面说说最容易让新船长翻船的几条规矩。</p>
 <p style="color:#777;font-size:13px">几分钟读完，能省下许多懊恼的重开。</p>`,
@@ -1859,7 +1859,7 @@ ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ 若某航段的考
 <div style="background:#C62828;color:#fff;border-radius:6px;padding:12px;margin:12px 0;text-align:center;font-size:14px;font-weight:bold;line-height:1.7">
   本回合派下活计。<br>成品要到下个回合才交付，不是这一个。
 </div>
-<p style="font-size:13px;color:#333;line-height:1.6">织女（8金）、纺织大师（12金）、香囊师（20金）<strong>每回合</strong>都要开工钱，闲时也一样。等你手头的金币足以在支付其他账单之外，还够垫付至少两回合的工钱，再考虑雇人。</p>`,
+<p style="font-size:13px;color:#333;line-height:1.6">织女（8 金币）、纺织大师（12 金币）、香囊师（20 金币）<strong>每回合</strong>都要开工钱，闲时也一样。等你手头的金币足以在支付其他账单之外，还够垫付至少两回合的工钱，再考虑雇人。</p>`,
     },
     {
       title: "🏴‍☠️ 第三阶段的海盗",
@@ -1921,7 +1921,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
           },
           {
             title: "⚖️ 朝廷考核",
-            content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在第三阶段的匠人工钱与船只维护之后核对。考官只问三件事之一：</p>
+            content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在第三阶段的匠人工钱与船只维护之后核对。考核使只问三件事之一：</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li><strong>贡金</strong>：缴纳一笔固定数额的金币。</li>
   <li><strong>征课</strong>：作为交易板上的订单，向指定港口交付货物。清掉那笔订单，便是清掉了征课。</li>
@@ -1929,18 +1929,18 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
 </ul>
 <p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳下降，或整整一回合没有福缘。</p>
 <p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""}`}</p>
-<p>随时查看状态面板或结算界面，二者读的是考官将要核对的同一份要求，所有调整早已计入。</p>`,
+<p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
             title: "🏺 玉制珍玩与负担",
-            content: `<p>在除最后一程之外的任何航段通过考核，考官都会呈上三件<strong>玉制珍玩</strong>，玉印 VII 之下为两件。择一随身，此后整个航程都与你同在。它们是细水长流的小小增益：更便宜的丝绸、免费的首次传闻、减半的护航费、更低的维护费、一次破产之际的救赎、下一场考核更宽松的要求，如此种种。</p>
+            content: `<p>在除最后一程之外的任何航段通过考核，考核使都会呈上三件<strong>玉制珍玩</strong>，玉印 VII 之下为两件。择一随身，此后整个航程都与你同在。它们是细水长流的小小增益：更便宜的丝绸、免费的首次传闻、减半的护航费、更低的维护费、一次破产之际的救赎、下一场考核更宽松的要求，如此种种。</p>
 <p>赠礼是个人的，每位船长各择其一；且落选之物就此离场，一段航程之内不会重复同一组选项。</p>
 <p><strong>负担</strong>是账簿的另一面。朝廷监视便是其一：${watch?.descZh ?? watch?.desc ?? ""} 那场考核结束后便自行解除。</p>
 <p>你的「船只」页会列明随船的珍玩，并标出已经用去的那几件。</p>`,
           },
           {
             title: "🧵 商路",
-            content: `<p>每一份福缘、船械与珍玩，都归于七条<strong>商路</strong>之一：织机、窑火、货运、牙行、南海、船工、账簿。</p>
+            content: `<p>每一份福缘、船械与珍玩，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li>每件已装配的船械与每件随身的珍玩，都在余下的航程中计入。</li>
   <li>每回合抽取的福缘，只计当回合。</li>
@@ -2358,7 +2358,7 @@ ${horizon ? "• 敕令「水师特使」会在其回合内关闭港口的护航
 • 你的「船只」页会列出随船的珍玩，并标出已经用去的那几件
 
 🧵 商路：
-• 共七条：织机、窑火、货运、牙行、南海、船工、账簿
+• 共七条：织造、窑火、航运、牙行、南洋、匠坊、账房
 • 每件已装配的船械与每件随身的珍玩，整个航程都计入；当回合的福缘只计到回合结束
 • 集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 「船只」页会列出每条商路、件数，以及每个已点亮的门槛正在生效的加成

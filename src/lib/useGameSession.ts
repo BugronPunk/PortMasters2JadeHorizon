@@ -212,54 +212,62 @@ export function useGameSession(
   // takes this as a parameter so its own reset stays consistent with
   // whatever a fresh join would grant).
   const [startingGoldBonus, setStartingGoldBonus] = useState(0);
+  // The load attempt that failed, if any: timeout or network error. The room
+  // shows a retry rather than opening a blank voyage, so a failed load can
+  // never replace an existing save with round 1. Keyed by room and attempt so
+  // a retry or a room change clears it without a synchronous state write in
+  // the loading effect.
+  const [loadFailure, setLoadFailure] = useState<{
+    roomId: string;
+    attempt: number;
+  } | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const loadError =
+    loadFailure?.roomId === roomId && loadFailure.attempt === loadAttempt;
 
   // Load saved state on mount / room change.
   useEffect(() => {
     let alive = true;
 
     // Safety net: if the API call hangs (network hiccup, server spinning up),
-    // fall back to a fresh game after 12 s instead of showing "Weighing
-    // anchor…" forever.  This is the fix at the root of the loading freeze
-    // reported when joining or hosting a room.
+    // show a retry after 12 s instead of "Weighing anchor…" forever. This is
+    // deliberately not a fresh game: the save may still be there, and the
+    // captain decides when to try again. A late response is still accepted.
     const LOAD_TIMEOUT_MS = 12_000;
-    let loadTimedOut = false;
     const timeoutId = setTimeout(() => {
       if (!alive) return;
-      loadTimedOut = true;
-      dispatch({
-        type: "START_FRESH",
-        checkpoint: null,
-        ctx,
-        mode: voyageMode,
-        solo: voyageSolo,
-        origin: voyageOrigin,
-        dailyKey: voyageDailyKey,
-      });
+      setLoadFailure({ roomId, attempt: loadAttempt });
     }, LOAD_TIMEOUT_MS);
 
     (async () => {
       try {
-        const [
-          {
-            state: raw,
-            checkpoint,
-            difficulty: roomDifficulty,
-            mode: roomMode,
-            solo: roomSolo,
-            origin: roomOrigin,
-            seal: roomSeal,
-            dailyKey: roomDailyKey,
-          },
-          legacyResult,
-        ] = await Promise.all([
-          api.getGameState(roomId),
-          // A brand new captain (no CaptainLegacy row yet) or a fetch
-          // that fails outright just means no bonus this load; never
-          // block picking up the actual voyage over it.
-          api.getLegacy().catch(() => null),
-        ]);
-        if (!alive || loadTimedOut) return;
+        // The voyage state is what matters. The profile lookup only adjusts
+        // the starting bonus and Renown, so it gets a short grace window
+        // after the state is in hand rather than holding the whole load.
+        const statePromise = api.getGameState(roomId);
+        const legacyPromise = api.getLegacy().catch(() => null);
+        const {
+          state: raw,
+          checkpoint,
+          difficulty: roomDifficulty,
+          mode: roomMode,
+          solo: roomSolo,
+          origin: roomOrigin,
+          seal: roomSeal,
+          dailyKey: roomDailyKey,
+        } = await statePromise;
+        if (!alive) return;
         clearTimeout(timeoutId);
+        let legacyTimer: ReturnType<typeof setTimeout> | undefined;
+        const legacyResult = await Promise.race([
+          legacyPromise,
+          new Promise<null>((resolve) => {
+            legacyTimer = setTimeout(() => resolve(null), 2_500);
+          }),
+        ]);
+        if (legacyTimer) clearTimeout(legacyTimer);
+        if (!alive) return;
+        setLoadFailure(null);
         const goldBonus = legacyResult
           ? renownStartingGoldBonus(legacyResult.legacy.renownLevel)
           : 0;
@@ -360,22 +368,11 @@ export function useGameSession(
           });
         }
       } catch {
-        if (alive && !loadTimedOut) {
+        if (alive) {
           clearTimeout(timeoutId);
-          // Include ctx so a fresh game is still seeded with the room's
-          // deterministic economy, and include the room's last known
-          // checkpoint so a captain who had a network error doesn't land
-          // back at round 1 while everyone else is mid voyage.
-          dispatch({
-            type: "START_FRESH",
-            checkpoint: null,
-            ctx,
-            mode: voyageMode,
-            solo: voyageSolo,
-            origin: voyageOrigin,
-            seal: voyageSeal,
-            dailyKey: voyageDailyKey,
-          });
+          // Do not open a fresh voyage over a failed load. The save may
+          // still be there; the captain can retry.
+          setLoadFailure({ roomId, attempt: loadAttempt });
         }
       }
     })();
@@ -391,6 +388,7 @@ export function useGameSession(
     voyageOrigin,
     voyageSeal,
     voyageDailyKey,
+    loadAttempt,
   ]);
 
   // Broadcast live status to the room on every game change.
@@ -491,5 +489,16 @@ export function useGameSession(
     [],
   );
 
-  return { state, act, ctx, flush, startingGoldBonus };
+  // Fetch the voyage record again after a failed load.
+  const retry = useCallback(() => setLoadAttempt((n) => n + 1), []);
+
+  return {
+    state,
+    act,
+    ctx,
+    flush,
+    startingGoldBonus,
+    loadError,
+    retry,
+  };
 }

@@ -73,7 +73,7 @@ export function ClaimSeatCard({
           <ShieldCheck className="h-7 w-7 text-white" />
         </div>
         <h1 className="text-lg font-bold tracking-tight">
-          {zh ? "港务处" : "Harbor Office"}
+          {zh ? "港务衙门" : "Harbor Office"}
         </h1>
         <p className="text-xs text-muted-foreground mt-1">
           {zh
@@ -96,7 +96,7 @@ export function ClaimSeatCard({
         <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-sm px-3.5 py-3 leading-relaxed">
           {zh ? (
             <>
-              本服务器未配置管理员密钥，港务处暂不开放。请在服务器环境中设置{" "}
+              本服务器未配置管理员密钥，港务衙门暂不开放。请在服务器环境中设置{" "}
               <code className="font-mono text-xs">ADMIN_KEY</code>{" "}
               并重启服务器，即可开启此门。
             </>
@@ -111,7 +111,7 @@ export function ClaimSeatCard({
       ) : seatTaken ? (
         <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] text-sm text-muted-foreground px-3.5 py-3 leading-relaxed">
           {zh
-            ? "这款游戏已有管理员，且席位永不转手。版主由管理员在港务处内部任命，如需职衔，请向他们申请。"
+            ? "这款游戏已有管理员，且席位永不转手。版主由管理员在港务衙门内部任命，如需职衔，请向他们申请。"
             : "The game already has its admin, and the seat never changes hands. Moderators are appointed by the admin from inside the office, so if you need a badge, ask them."}
         </div>
       ) : (

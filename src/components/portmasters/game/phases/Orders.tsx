@@ -347,11 +347,12 @@ export function Orders({
                   <div className="text-[10px] text-emerald-700 dark:text-emerald-300 pm-wrap">
                     ✨{" "}
                     {quote.bonuses
-                      .map((b) =>
-                        locale === "zh"
-                          ? `${entityNameZh(b.name) ?? b.name} +${b.amount}`
-                          : `${b.name} +${b.amount}`,
-                      )
+                      .map((b) => {
+                        const signed = `${b.amount >= 0 ? "+" : ""}${b.amount}`;
+                        return locale === "zh"
+                          ? `${entityNameZh(b.name) ?? b.name} ${signed}`
+                          : `${b.name} ${signed}`;
+                      })
                       .join(locale === "zh" ? "、" : ", ")}{" "}
                     {uiString("gold", locale)}
                   </div>

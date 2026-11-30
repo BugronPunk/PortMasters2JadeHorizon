@@ -11,14 +11,11 @@ import { Avatar, OnlineDot, Pill } from "../shared";
 import type { PendingAction } from "./PlayerActionDialog";
 
 function joinedOn(iso: string, locale: string): string {
-  return new Date(iso).toLocaleDateString(
-    locale === "zh" ? "zh-CN" : undefined,
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    },
-  );
+  return new Date(iso).toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 // One captain on the roster with exactly the actions this viewer may take
