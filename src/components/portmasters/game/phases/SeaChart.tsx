@@ -144,8 +144,11 @@ export function SeaChart({
         </div>
       ) : (
         <>
+          {/* A chosen port prunes the next round's options, so a column can
+              hold fewer than three cards. The row centers whatever remains
+              rather than leaving holes at the end of a fixed grid. */}
           <motion.div
-            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+            className="flex flex-wrap justify-center gap-4"
             initial="hidden"
             animate="visible"
             variants={{
@@ -170,7 +173,7 @@ export function SeaChart({
                   }}
                   whileHover={{ y: -6 }}
                   className={cn(
-                    "pm-glass rounded-2xl p-5 flex flex-col items-center text-center border",
+                    "pm-glass rounded-2xl p-5 flex flex-col items-center text-center border w-full sm:w-[calc((100%_-_2rem)/3)]",
                     isSelected
                       ? "border-teal-500/60 bg-teal-500/[0.08]"
                       : "border-amber-500/20",
@@ -407,11 +410,13 @@ function TempleShop({
               <>⛩️ The keeper&apos;s tray ({curioCost} Gold each)</>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {/* Buying a piece takes it off the tray, so the row centers what
+              is left instead of leaving a gap where the sale was made. */}
+          <div className="flex flex-wrap justify-center gap-2">
             {curios.map((c) => (
               <div
                 key={c.id}
-                className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5"
+                className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5 w-full sm:w-[calc((100%_-_0.5rem)/2)]"
               >
                 <div className="text-xs font-semibold">
                   {c.icon} <Term term={c.name}>{tn(c, "name", locale)}</Term>

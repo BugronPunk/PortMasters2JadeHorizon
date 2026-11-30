@@ -456,7 +456,7 @@ export const TIDINGS: Tiding[] = [
     "The Kiln Barge",
     2,
     1,
-    "A barge of porcelain clay has run aground outside the channel. Her master offers a share for a tow.",
+    "A barge of porcelain clay has run aground outside the channel. The master offers a share for a tow.",
     choice(
       "tow_her",
       "Tow her free",
@@ -567,8 +567,8 @@ export const TIDINGS: Tiding[] = [
     "A reaver captain pulls alongside and offers protection through these waters, at a price.",
     choice(
       "pay",
-      "Pay him",
-      out(100, "He takes your Gold and leaves you be.", {
+      "Pay the reaver",
+      out(100, "The reaver takes your Gold and leaves you be.", {
         kind: "gold",
         amount: -20,
       }),
@@ -578,7 +578,7 @@ export const TIDINGS: Tiding[] = [
       "Refuse",
       out(
         100,
-        "He curses you as he pulls away. Word spreads that your word is weak.",
+        "The reaver curses you and pulls away. Word spreads that your word is weak.",
         {
           kind: "burden",
           burden: "ill_repute",
@@ -775,7 +775,11 @@ export const TIDINGS: Tiding[] = [
         amount: -40,
       }),
     ),
-    choice("decline", "Decline", out(100, "He shrugs and pockets the box.")),
+    choice(
+      "decline",
+      "Decline",
+      out(100, "The broker shrugs and pockets the box."),
+    ),
   ),
   tiding(
     "straits_censor",
@@ -788,7 +792,7 @@ export const TIDINGS: Tiding[] = [
       "Accept",
       out(
         100,
-        "His clerks look away, and his ledger remembers your name.",
+        "The censor's clerks look away, and the ledger remembers your name.",
         {
           kind: "gold",
           amount: 60,
@@ -930,6 +934,6 @@ export const TIDINGS: Tiding[] = [
         amount: -20,
       }),
     ),
-    choice("decline", "Decline", out(100, "You leave him to his sport.")),
+    choice("decline", "Decline", out(100, "You leave the rival to the race.")),
   ),
 ];

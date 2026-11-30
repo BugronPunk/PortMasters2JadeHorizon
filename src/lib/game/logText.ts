@@ -629,15 +629,28 @@ const RULES: Rule[] = [
     re: /^💸 Total Cost this round: (\d+) Gold$/,
     zh: (m) => `💸 本回合总支出：${m[1]} 金币`,
   },
+  // The settlement block indents these four lines under the total. Match
+  // whatever indentation the engine actually wrote and carry it through,
+  // so the line can never drift out of the dictionary again. The same
+  // pattern is used for every indented line below.
   {
-    re: /^ 🔧 Maintenance: (\d+) Gold$/,
-    zh: (m) => ` 🔧 维护费：${m[1]} 金币`,
+    re: /^( *)🔧 Maintenance: (\d+) Gold$/,
+    zh: (m) => `${m[1]}🔧 维护费：${m[2]} 金币`,
   },
-  { re: /^ 📦 Materials: (\d+) Gold$/, zh: (m) => ` 📦 材料费：${m[1]} 金币` },
-  { re: /^ ⚓ Freight: (\d+) Gold$/, zh: (m) => ` ⚓ 运费：${m[1]} 金币` },
-  { re: /^ 👥 Wages: (\d+) Gold$/, zh: (m) => ` 👥 工钱：${m[1]} 金币` },
   {
-    re: /^📈 Pre tax Profit: (\d+) Gold$/,
+    re: /^( *)📦 Materials: (\d+) Gold$/,
+    zh: (m) => `${m[1]}📦 材料费：${m[2]} 金币`,
+  },
+  {
+    re: /^( *)⚓ Freight: (\d+) Gold$/,
+    zh: (m) => `${m[1]}⚓ 运费：${m[2]} 金币`,
+  },
+  {
+    re: /^( *)👥 Wages: (\d+) Gold$/,
+    zh: (m) => `${m[1]}👥 工钱：${m[2]} 金币`,
+  },
+  {
+    re: /^📈 Pre tax Profit: (-?\d+) Gold$/,
     zh: (m) => `📈 税前利润：${m[1]} 金币`,
   },
   {
@@ -742,7 +755,7 @@ const RULES: Rule[] = [
     zh: (m) => `❌ 资金不足！需要 ${m[1]} 金币，现有 ${m[2]} 金币`,
   },
   {
-    re: /^🛒 Bought Product at (.+): (.+?)×(\d+) \(@(\d+) Gold\/item, Mat Cost (\d+) Gold\), Total (\d+) Gold$/,
+    re: /^🛒 Bought Product at (.+): (.+?)×(\d+) \(@(\d+) Gold\/item, Mat Cost (\d+(?:\.\d+)?) Gold\), Total (\d+) Gold$/,
     zh: (m) =>
       `🛒 在${tr(m[1])}买入货物：${goodsZh(m[2])}×${m[3]}（每件 ${m[4]} 金币，材料成本 ${m[5]} 金币），合计 ${m[6]} 金币`,
   },
@@ -755,8 +768,8 @@ const RULES: Rule[] = [
     zh: (m) => `🛒 在${tr(m[1])}买入：${goodsBuyZh(m[2])}，合计 ${m[3]} 金币`,
   },
   {
-    re: /^ ✨ Discount applied! Saved (\d+) Gold$/,
-    zh: (m) => ` ✨ 折扣生效！省下 ${m[1]} 金币`,
+    re: /^( *)✨ Discount applied! Saved (\d+) Gold$/,
+    zh: (m) => `${m[1]}✨ 折扣生效！省下 ${m[2]} 金币`,
   },
   {
     re: /^📊 Purchased (\d+) cargo batches$/,
@@ -833,9 +846,9 @@ const RULES: Rule[] = [
     zh: (m) => `📦 在 ${tr(m[1])} 完成订单：${goodsZh(m[2])}`,
   },
   {
-    re: /^ 💰 Reward: (\d+) Gold · ⚓ Freight: (\d+) Gold = 📊 Net Profit: (\d+) Gold$/,
+    re: /^( *)💰 Reward: (\d+) Gold · ⚓ Freight: (\d+) Gold = 📊 Net Profit: (-?\d+) Gold$/,
     zh: (m) =>
-      ` 💰 酬劳：${m[1]} 金币 · ⚓ 运费：${m[2]} 金币 = 📊 净利润：${m[3]} 金币`,
+      `${m[1]}💰 酬劳：${m[2]} 金币 · ⚓ 运费：${m[3]} 金币 = 📊 净利润：${m[4]} 金币`,
   },
   {
     re: /^📊 Completed (\d+) transactions$/,
@@ -1006,8 +1019,8 @@ const RULES: Rule[] = [
     zh: (m) => `💔 辞退了一位${tr(m[1])}。遣散费：${m[2]} 金币`,
   },
   {
-    re: /^ This artisan was making: (.+)$/,
-    zh: (m) => ` 这位匠人原本在制作：${tr(m[1])}`,
+    re: /^( *)This artisan was making: (.+)$/,
+    zh: (m) => `${m[1]}这位匠人原本在制作：${tr(m[2])}`,
   },
   {
     re: /^❌ Material shortage to produce (.+)! \(Have: (.+)\)$/,

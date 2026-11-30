@@ -144,7 +144,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
   // ===== Leg two: the kiln coast =====
   kiln_barge: {
     title: "瓷窑货船",
-    text: "一艘满载瓷土的货船在航道外搁浅。船主说，只要帮他把船拖出来，便分你一份。",
+    text: "一艘满载瓷土的货船在航道外搁浅。船主说，只要把船拖出来，便分你一份。",
     choices: {
       tow_her: {
         label: "拖她出来",
@@ -189,12 +189,12 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     text: "一位海盗船长靠了上来，说愿意保你平安通过这片水域，只是要收一笔价钱。",
     choices: {
       pay: {
-        label: "付钱给他",
-        outcomes: ["他收下金币，放你过去。"],
+        label: "付钱给海盗船长",
+        outcomes: ["海盗船长收下金币，放你过去。"],
       },
       refuse: {
         label: "拒绝",
-        outcomes: ["他咒骂着驶开。流言四起，说你言而无信。"],
+        outcomes: ["海盗船长咒骂着驶开。流言四起，说你言而无信。"],
       },
     },
   },
@@ -297,7 +297,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
       decline: {
         label: "不买",
-        outcomes: ["他耸耸肩，把匣子揣回袖里。"],
+        outcomes: ["牙商耸耸肩，把匣子揣回袖里。"],
       },
     },
   },
@@ -307,7 +307,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     choices: {
       accept: {
         label: "接受",
-        outcomes: ["他的书吏别过脸去，他的账簿却记住了你的名字。"],
+        outcomes: ["书吏们别过脸去，账簿却记住了你的名字。"],
       },
       refuse: {
         label: "拒绝",
@@ -367,7 +367,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
       decline: {
         label: "不接",
-        outcomes: ["你让他自去寻乐子。"],
+        outcomes: ["你让对手自去比试。"],
       },
     },
   },

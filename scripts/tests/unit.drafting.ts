@@ -51,10 +51,15 @@ test("a swap costs 10 Gold and hands back a fresh set of choices", () => {
   const logs: string[] = [];
   const before = g.money;
   assert(g.boonChoices.length > 0, "setup: drafting should have dealt boons");
+  const firstBatch = g.boonChoices.map((b) => b.id);
 
   swapBoonChoices(g, logs);
   assertEqual(g.money, before - 10, "a boon swap should cost 10 Gold");
   assert(g.boonChoices.length > 0, "a fresh set of boons should be dealt");
+  assert(
+    g.boonChoices.every((b) => !firstBatch.includes(b.id)),
+    "a swapped boon batch must not repeat the batch it replaced",
+  );
   assert(g.boonSwapUsed, "the once per round flag should be set");
 });
 
@@ -109,6 +114,7 @@ test("rerolling the module pool is free, unlike the boon swap", () => {
   g.shipLevel = 1;
   startModuleDrafting(g);
   const before = g.money;
+  const firstBatch = (g._draftChoices ?? []).map((m) => m.id);
 
   swapModuleChoices(g, logs);
   assertEqual(g.money, before, "a module reroll must not cost Gold");
@@ -116,6 +122,10 @@ test("rerolling the module pool is free, unlike the boon swap", () => {
   assert(
     (g._draftChoices?.length ?? 0) > 0,
     "a fresh pool should have been rolled",
+  );
+  assert(
+    (g._draftChoices ?? []).every((m) => !firstBatch.includes(m.id)),
+    "a swapped module batch must not repeat the batch it replaced",
   );
 });
 
