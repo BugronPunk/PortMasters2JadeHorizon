@@ -30,10 +30,14 @@ export interface DifficultyConfig {
   // Display metadata, read by the lobby switch, the room card chip, and the
   // in game status chip, so copy and numbers never drift from one source.
   name: string;
+  nameZh?: string; // [BILINGUAL]
   badge: string;
+  badgeZh?: string; // [BILINGUAL]
   icon: string;
   tagline: string;
+  taglineZh?: string; // [BILINGUAL]
   summary: string;
+  summaryZh?: string; // [BILINGUAL]
 
   // Voyage length. Flows into GameState.maxRounds; the endgame check already
   // reads maxRounds, so a longer voyage needs nothing else.
@@ -88,11 +92,16 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   fair_winds: {
     key: "fair_winds",
     name: "Fair Winds",
+    nameZh: "风平浪静",
     badge: "Fair Winds",
+    badgeZh: "风平浪静",
     icon: "🌤️",
     tagline: "A gentle passage for new captains.",
+    taglineZh: "新船长的温和航途。",
     summary:
       "Eight rounds on the founding trade. A short, legible voyage with room to learn the rhythm before the money runs tight.",
+    summaryZh:
+      "八回合基础贸易。航程短而清晰，留有余裕让你熟悉节奏，再去应对资金压力。",
     rounds: 8,
     startingGold: 100,
     maintenance: 15,
@@ -111,11 +120,16 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   open_waters: {
     key: "open_waters",
     name: "Open Waters",
+    nameZh: "碧波远航",
     badge: "Open Waters",
+    badgeZh: "碧波远航",
     icon: "🌊",
     tagline: "The full trade opens as the harbor grows busy.",
+    taglineZh: "港口日渐繁忙，丝路特许渐次开放。",
     summary:
       "Twelve rounds. The charter opens twice and the market swells from six cards to ten, with pirates that begin to bite past the midpoint.",
+    summaryZh:
+      "十二回合。丝路特许两度扩张，市场从六张牌增至十张，航程过半后海盗袭扰开始加剧。",
     rounds: 12,
     startingGold: 100,
     maintenance: 18,
@@ -134,11 +148,16 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   monsoon: {
     key: "monsoon",
     name: "Monsoon Season",
+    nameZh: "惊涛骇浪",
     badge: "Monsoon",
+    badgeZh: "惊涛骇浪",
     icon: "⛈️",
     tagline: "A long, adversarial haul for seasoned captains.",
+    taglineZh: "历练老手的漫长苦航。",
     summary:
       "Sixteen rounds, back loaded and unforgiving. The market swells to eleven cards, the largest imperial mandates fall late, and a corrupt broker may leak your position to the pirates.",
+    summaryZh:
+      "十六回合，后程艰险，不留余地。市场扩至十一张牌，最大的朝廷旨意落在末段，且腐败掮客可能将你的行踪泄露给海盗。",
     rounds: 16,
     startingGold: 90,
     maintenance: 22,

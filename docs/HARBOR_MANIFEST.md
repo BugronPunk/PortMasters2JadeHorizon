@@ -22,12 +22,12 @@ The "situation today" paragraphs describe the codebase as it stood when each ent
 | 12  | Voyage Chronicle        | III. Identity and the long game       | light to moderate                                       | Closed     |
 | 13  | Ledger Integrity Pass   | IV. Trust and safety                  | moderate, do this before entries eight, ten, and eleven | Shipped    |
 | 14  | Harbor Watch            | IV. Trust and safety                  | light                                                   | Shipped    |
-| 15  | Bilingual Harbor        | V. Getting more captains to the table | substantial                                             | Dropped    |
+| 15  | Bilingual Harbor        | V. Getting more captains to the table | substantial                                             | Shipped    |
 | 16  | Colorblind Safe Palette | V. Getting more captains to the table | light                                                   | Shipped    |
 | 17  | Quick Start Match       | V. Getting more captains to the table | moderate                                                | Not built  |
 | 18  | Fleet Ticker            | VI. Reading the room                  | light                                                   | Shipped    |
 
-Entry 15, Bilingual Harbor, is **dropped, not pending**. English and Chinese localization was built in full and then removed at the project owner's request. Do not treat it as outstanding work.
+Entry 15, Bilingual Harbor, has **shipped**. Per player locale switching between English and Chinese covers every player facing string, game data item, and glossary entry.
 
 Entry 08, Trading Houses, is **superseded** by Captain Origins in [HORIZON_PLAN.md](HORIZON_PLAN.md), the approved plan for a roguelike Horizon Voyage, which does the same job one voyage at a time. That plan touches three more entries. Its Almanac keeps a record of every voyage, which is the job entry 12 proposed, and the Almanac has shipped, so entry 12 is **closed** rather than still pending. Its Solo Voyages answer the lone captain entry 17 was written for, and entry 09 loses the pledge it depended on; whether either is still wanted is an open question in that plan.
 
@@ -255,7 +255,7 @@ New mechanism. Effort: light. **Shipped.**
 
 _Every screen, in Chinese as well as English, switchable per player._
 
-New infrastructure. Effort: substantial. **Dropped.**
+New infrastructure. Effort: substantial. **Shipped.**
 
 **The situation today.** A direct search across the entire source tree for any existing localization infrastructure, translation tables, a locale switch, anything, turns up nothing beyond a handful of unrelated matches on the word translate that turn out to be CSS transform utilities, not language handling. Every piece of player facing text, from the tutorial to the endgame screen, is written directly in English with no separation between the words and the logic around them.
 
@@ -263,7 +263,7 @@ New infrastructure. Effort: substantial. **Dropped.**
 
 **Why this fits.** The team maintaining this project also maintains a sibling repository written for a bilingual audience, so the two languages this game's own historical Silk Road setting would most obviously want to speak are already ones this team has direct experience serving elsewhere. This was mentioned only once, in a single closing note on the source page, never developed as one of its nine main ideas, which is why it gets full treatment here instead.
 
-**System notes.** The largest lift on this list by raw surface area. Every player facing string across `constants.ts` and every component in `src/components/portmasters` needs to move behind a lookup rather than staying inline, but the actual mechanism, a language field on the account plus a lookup table, is not architecturally complex on its own.
+**System notes.** Built as a per player setting held in `localStorage` under `pm2jh_locale`, never on the account or the room, which is what lets two captains in one harbor read different languages at the same time. `LocaleProvider` and `useLocale` in `src/lib/i18n/index.ts` expose the choice to every component, and `LocaleToggle.tsx` sits on the sign in screen, in the Lobby header, and in the in voyage header. Text lives in whichever place suits its nature: fixed interface copy in `src/lib/i18n/strings.ts` read through `uiString`, and game content as parallel `nameZh`/`descZh`/`titleZh` fields on the content tables read through `tn`, `localeName`, `phaseLabelFor`, `tidingTitle` and their kin. Glossaries are parallel tables (`glossary.zh.ts`, `tidings.zh.ts`) keyed by the same English names, so `Term.tsx` picks either without any positional lookup. The working rule is that player facing copy never sits inline in a component, and a missing Chinese string falls back to English rather than rendering blank.
 
 ### 16. Colorblind Safe Palette
 
@@ -331,4 +331,4 @@ Three waves, each assuming the ones before it are done or far enough along to sa
 
 **Quick Start Match eligibility.** Should a room already holding three or four members still receive a solo queued captain, or only a room sitting at exactly one. Decide the exact rule before entry 17.
 
-Two of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, and Bilingual Harbor's first pass no longer applies since the entry is dropped.
+Two of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, and Bilingual Harbor has shipped with per player locale switching.

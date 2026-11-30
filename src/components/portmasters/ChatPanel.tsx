@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { SendHorizontal, Loader2, ArrowDown } from "lucide-react";
 import { clockTime, cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useLocale } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 
 /**
  * A self contained chat surface. Three modes: room, messages broadcast to a
@@ -44,6 +46,8 @@ export function ChatPanel({
   // prop, so a stale client can never actually post past the block.
   disabled?: boolean;
 }) {
+  const { locale } = useLocale();
+  const t = (k: string) => uiString(k, locale);
   const [messages, setMessages] = useState<ChatMessage[]>(
     initialMessages ?? [],
   );
@@ -132,8 +136,8 @@ export function ChatPanel({
     // unreachable in ordinary use. It only ever fires for a stale client.
     const onMuted = (data: { roomId: string }) => {
       if (mode !== "room" || data.roomId !== roomId) return;
-      toast.error("You're muted", {
-        description: "The host has muted you in harbor chat this voyage.",
+      toast.error(t("youre_muted"), {
+        description: t("muted_desc"),
       });
     };
     socket.on("chat:room", onRoom);
@@ -196,11 +200,8 @@ export function ChatPanel({
   }
 
   const emptyTitle =
-    mode === "dm" ? "A private channel" : "The harbor is quiet";
-  const emptyHint =
-    mode === "dm"
-      ? "No messages yet between you two."
-      : "Say hello, or share a rumor from the docks.";
+    mode === "dm" ? t("private_channel") : t("harbor_quiet_chat");
+  const emptyHint = mode === "dm" ? t("no_dm_yet") : t("say_hello");
 
   return (
     <div className={cn("relative flex h-full min-h-0 flex-col", className)}>
@@ -208,7 +209,7 @@ export function ChatPanel({
         ref={scrollRef}
         onScroll={onScroll}
         role="log"
-        aria-label={mode === "dm" ? "Direct messages" : "Harbor chat"}
+        aria-label={mode === "dm" ? t("direct_messages") : t("harbor_chat")}
         className="pm-scroll min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-3.5 py-3.5"
       >
         {messages.length === 0 ? (
@@ -276,14 +277,14 @@ export function ChatPanel({
             className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground shadow-md transition-transform hover:-translate-y-0.5"
           >
             <ArrowDown className="h-3.5 w-3.5" />
-            New messages
+            {t("new_messages")}
           </button>
         </div>
       )}
 
       {disabled ? (
         <div className="border-t border-foreground/10 bg-foreground/[0.035] p-2.5 text-center text-xs leading-relaxed text-muted-foreground pm-wrap">
-          The host has muted you in harbor chat for the rest of this voyage.
+          {t("muted_desc")}
         </div>
       ) : (
         <div className="flex items-center gap-2 border-t border-foreground/10 bg-foreground/[0.025] p-2.5">
@@ -298,18 +299,18 @@ export function ChatPanel({
             }}
             placeholder={
               mode === "dm"
-                ? `Message ${other?.displayName ?? ""}…`
-                : "Message the harbor…"
+                ? `${t("send")} ${other?.displayName ?? ""}…`
+                : t("message_harbor")
             }
             className="h-9 min-w-0 rounded-full border-foreground/10 bg-card/80 px-3.5 text-[13px]"
             maxLength={1000}
-            aria-label={mode === "dm" ? "Message" : "Message the harbor"}
+            aria-label={mode === "dm" ? t("send") : t("message_harbor")}
           />
           <Button
             size="icon"
             onClick={send}
             disabled={!input.trim() || sending}
-            aria-label="Send message"
+            aria-label={locale === "zh" ? "发送消息" : "Send message"}
             className="h-9 w-9 shrink-0 rounded-full"
           >
             {sending ? (

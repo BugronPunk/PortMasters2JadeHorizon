@@ -119,9 +119,7 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Lock In Boon/i })
         .first()
         .click();
-      await page
-        .getByText("Port Merchant Exchange")
-        .waitFor({ timeout: 10_000 });
+      await page.getByText("Port Purchase").waitFor({ timeout: 10_000 });
       await page.waitForTimeout(1000);
       assertEqual(
         await page.getByText("🧭 Boon Locked In", { exact: true }).count(),
@@ -153,11 +151,11 @@ export async function run(baseUrl: string): Promise<void> {
         !!shipTab && shipTab.includes("/7 lit"),
         "expected the Ship tab to count how many lines are lit",
       );
-      await page.getByRole("tab", { name: "Hold", exact: true }).click();
+      await page.getByRole("tab", { name: "Cargo", exact: true }).click();
       // [HORIZON 07] The Silk Heiress opens with one skilled Master Weaver.
       // Her six extra Silk are pinned by unit.horizon, not here: the first
       // chart card may carry a Tiding whose outcome moves cargo before the
-      // Hold tab can be read, so an exact Silk count is not stable.
+      // Cargo tab can be read, so an exact Silk count is not stable.
       assertEqual(
         await page
           .locator('[data-item="Master Weavers"]')
@@ -185,7 +183,7 @@ export async function run(baseUrl: string): Promise<void> {
       await page
         .getByRole("button", { name: /Complete Management, Set Sail/i })
         .click();
-      await page.getByText("Trade Manifest").waitFor({ timeout: 10_000 });
+      await page.getByText("Trade Transaction").waitFor({ timeout: 10_000 });
       await page
         .getByRole("button", { name: /Complete Trades, Continue/i })
         .click();

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@fontsource-variable/nunito";
 import "@fontsource-variable/noto-serif-sc";
 import "@fontsource-variable/caveat";
+import "@fontsource/ma-shan-zheng";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { APP_EDITION, APP_NAME, APP_TAGLINE } from "@/lib/game/constants";

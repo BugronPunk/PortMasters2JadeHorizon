@@ -57,11 +57,14 @@ export async function GET() {
         leg: first.leg,
         demand: first.demand,
         description: describeDemand(first.demand),
+        descriptionZh: describeDemand(first.demand, "zh"),
         edict: {
           id: first.edict,
           name: firstEdict?.name ?? "Imperial Edict",
+          nameZh: firstEdict?.nameZh ?? "朝廷敕令",
           icon: firstEdict?.icon ?? "📜",
           desc: firstEdict?.desc ?? "",
+          descZh: firstEdict?.descZh ?? "",
         },
       }
     : null;
@@ -115,9 +118,12 @@ export async function GET() {
     origin: {
       id: origin.id,
       name: origin.name,
+      nameZh: origin.nameZh,
       icon: origin.icon,
       loadout: origin.loadout,
+      loadoutZh: origin.loadoutZh,
       rule: origin.rule,
+      ruleZh: origin.ruleZh,
     },
     seedBase: voyage.seedBase,
     firstAssessment,

@@ -120,37 +120,49 @@ export const CHART_TRAITS: readonly ChartTrait[] = [
 // in the functions that charge them, never here.
 export const CHART_TRAIT_INFO: Record<
   ChartTrait,
-  { name: string; icon: string; desc: string }
+  { name: string; icon: string; desc: string; nameZh?: string; descZh?: string }
 > = {
   market_day: {
     name: "Market Day",
     icon: "🎪",
     desc: "Two extra cargo lots are offered at this port.",
+    nameZh: "集市日",
+    descZh: "本港市场多出两批货物。",
   },
   shipyard: {
     name: "Shipyard",
     icon: "🛠️",
     desc: "Ship upgrades cost 25% less here, and the module draft offers four choices.",
+    nameZh: "船坞",
+    descZh: "在此升级船只便宜四分之一，船械抽取提供四个选项。",
   },
   guild_hall: {
     name: "Guild Hall",
     icon: "🏯",
     desc: "Artisans hired here arrive skilled.",
+    nameZh: "会馆",
+    descZh: "在此雇得的匠人，一到手便是熟练匠。",
   },
   customs_house: {
     name: "Customs House",
     icon: "🧾",
     desc: "Rumors are free here, and income tax is 5 points higher.",
+    nameZh: "税关",
+    descZh: "牙行密语免费，所得税高出五个百分点。",
   },
   pirate_waters: {
     name: "Pirate Waters",
     icon: "🏴‍☠️",
     desc: "Raid chance is 10 points higher before reductions, and orders pay 20% more.",
+    nameZh: "海盗水域",
+    descZh: "各项减免之前，海盗掷骰高出十个百分点；订单酬劳多两成。",
   },
   temple: {
     name: "Temple",
     icon: "⛩️",
     desc: "Pay to shed a Burden, or buy a Jade Curio from a choice of two.",
+    nameZh: "庙宇",
+    descZh: "花些钱卸下一重负担，或从两件玉制珍玩中选购一件。",
   },
 };
 
@@ -207,19 +219,26 @@ export type TidingOutcome = {
   weight: number;
   // The line the ledger records when this outcome lands.
   text: string;
+  // [BILINGUAL] The same line in Chinese, shown instead when the locale is zh.
+  textZh?: string;
   effects: TidingEffect[];
 };
 
 export type TidingChoice = {
   id: string;
   label: string;
+  // [BILINGUAL] The same label in Chinese.
+  labelZh?: string;
   outcomes: TidingOutcome[];
 };
 
 export type Tiding = {
   id: string;
   title: string;
+  // [BILINGUAL] The same title and story in Chinese.
+  titleZh?: string;
   text: string;
+  textZh?: string;
   // The legs this story may appear on, and the content tier whose goods it
   // may name. Both gates are checked when a chart rolls its markers.
   legs: readonly number[];
@@ -237,6 +256,9 @@ export type TidingRecord = {
   outcome: number;
   // What the outcome actually did, in plain words, for the resolved card.
   result: string;
+  // [BILINGUAL] The same account in Chinese. Absent on saves written before
+  // the bilingual pass; the card then falls back to English.
+  resultZh?: string;
 };
 
 // Every port in the catalogue, for the save normalizer below.
@@ -687,7 +709,9 @@ export function normalizeHorizonFields(
       Number.isInteger(r.outcome) &&
       r.outcome >= 0 &&
       typeof r.result === "string" &&
-      r.result.length <= 400
+      r.result.length <= 400 &&
+      (r.resultZh === undefined ||
+        (typeof r.resultZh === "string" && r.resultZh.length <= 400))
     );
   };
   game.tidingHistory = Array.isArray(raw.tidingHistory)

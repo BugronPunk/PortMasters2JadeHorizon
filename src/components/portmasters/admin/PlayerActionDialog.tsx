@@ -20,13 +20,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useLocale } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
 
 export type PendingAction = { kind: ModerationAction; player: AdminPlayer };
 
-const COPY: Record<
-  ModerationAction,
-  { title: string; description: string; confirm: string; destructive: boolean }
-> = {
+type ActionCopy = {
+  title: string;
+  description: string;
+  confirm: string;
+  destructive: boolean;
+};
+
+const COPY: Record<ModerationAction, ActionCopy> = {
   ban: {
     title: "Ban this captain?",
     description:
@@ -64,6 +70,43 @@ const COPY: Record<
   },
 };
 
+const COPY_ZH: Record<ModerationAction, ActionCopy> = {
+  ban: {
+    title: "封禁这位船长？",
+    description:
+      "对方将立即在所有设备上退出登录，并被移出正在航行的港口，解除封禁之前无法再次登录。对方会看到你在此填写的理由。",
+    confirm: "封禁",
+    destructive: true,
+  },
+  unban: {
+    title: "解除封禁？",
+    description: "对方可立即重新登录。名望、功绩与账号都和离开时一模一样。",
+    confirm: "解除封禁",
+    destructive: false,
+  },
+  promote: {
+    title: "任命这位船长为版主？",
+    description:
+      "版主可以进入港务处，封禁或解封普通船长。但无法处置其他版主与管理员，也无法更改职衔或删除账号。",
+    confirm: "任命版主",
+    destructive: false,
+  },
+  demote: {
+    title: "撤销版主职衔？",
+    description:
+      "对方将恢复为普通船长，并失去进入港务处的权限。账号的其他内容不会有任何变化。",
+    confirm: "撤销版主",
+    destructive: false,
+  },
+  delete: {
+    title: "永久删除此账号？",
+    description:
+      "此操作无法撤销。对方的名望、功绩、聊天记录和存档航程都会被清除。对方开设的港口会移交给港内下一位船长，若港内无人则关闭。",
+    confirm: "删除账号",
+    destructive: true,
+  },
+};
+
 // Mounted fresh for every action (the console keys it on the action and
 // the captain), so a reason typed for one ban never lingers into the next.
 export function PlayerActionDialog({
@@ -83,9 +126,11 @@ export function PlayerActionDialog({
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { locale } = useLocale();
+  const zh = locale === "zh";
 
   const { kind, player } = pending;
-  const copy = COPY[kind];
+  const copy = (zh ? COPY_ZH : COPY)[kind];
   const needsReason = kind === "ban";
   const needsTypedName = kind === "delete";
   const reasonOk =
@@ -107,20 +152,34 @@ export function PlayerActionDialog({
       else await api.admin.remove(player.id);
       toast.success(
         kind === "ban"
-          ? `${player.displayName} has been banned`
+          ? zh
+            ? `已封禁 ${player.displayName}`
+            : `${player.displayName} has been banned`
           : kind === "unban"
-            ? `${player.displayName}'s ban was lifted`
+            ? zh
+              ? `已解除 ${player.displayName} 的封禁`
+              : `${player.displayName}'s ban was lifted`
             : kind === "promote"
-              ? `${player.displayName} is now a moderator`
+              ? zh
+                ? `${player.displayName} 已成为版主`
+                : `${player.displayName} is now a moderator`
               : kind === "demote"
-                ? `${player.displayName} is a captain again`
-                : `${player.displayName}'s account was deleted`,
+                ? zh
+                  ? `${player.displayName} 已恢复为船长`
+                  : `${player.displayName} is a captain again`
+                : zh
+                  ? `${player.displayName} 的账号已删除`
+                  : `${player.displayName}'s account was deleted`,
       );
       onDone();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Something went wrong";
-      setError(message);
+        err instanceof Error
+          ? err.message
+          : zh
+            ? "出了点问题"
+            : "Something went wrong";
+      setError(zh ? localizeServerText(message, "zh") : message);
       if (/only the admin|moderators and the admin|this door/i.test(message)) {
         onForbidden();
       }
@@ -147,7 +206,9 @@ export function PlayerActionDialog({
         {needsReason && (
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between">
-              <Label className="text-sm font-medium">Reason</Label>
+              <Label className="text-sm font-medium">
+                {zh ? "理由" : "Reason"}
+              </Label>
               <span className="text-[10px] text-muted-foreground">
                 {reason.length}/{BAN_REASON_MAX_LENGTH}
               </span>
@@ -156,7 +217,11 @@ export function PlayerActionDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={BAN_REASON_MAX_LENGTH}
-              placeholder="e.g. Harassing other captains in harbor chat"
+              placeholder={
+                zh
+                  ? "例如：在港口聊天中骚扰其他船长"
+                  : "e.g. Harassing other captains in harbor chat"
+              }
               autoFocus
               onKeyDown={(e) => e.key === "Enter" && canConfirm && confirm()}
             />
@@ -166,8 +231,17 @@ export function PlayerActionDialog({
         {needsTypedName && (
           <div className="space-y-1.5">
             <Label className="text-sm font-medium">
-              Type <span className="font-mono">{player.username}</span> to
-              confirm
+              {zh ? (
+                <>
+                  输入 <span className="font-mono">{player.username}</span>{" "}
+                  以确认
+                </>
+              ) : (
+                <>
+                  Type <span className="font-mono">{player.username}</span> to
+                  confirm
+                </>
+              )}
             </Label>
             <Input
               value={typed}
@@ -188,7 +262,7 @@ export function PlayerActionDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {zh ? "取消" : "Cancel"}
           </Button>
           <Button
             variant={copy.destructive ? "destructive" : "default"}

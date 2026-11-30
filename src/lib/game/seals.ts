@@ -17,70 +17,97 @@ export const MAX_SEAL = 8;
 export type Seal = {
   level: number;
   name: string;
+  nameZh?: string; // [BILINGUAL]
   icon: string;
   // The one line shown on the seal picker, in plain words.
   rule: string;
+  ruleZh?: string; // [BILINGUAL]
   // What this seal adds on top of every seal below it. The engine applies
   // these as a stack, not as an isolated mode.
   effect: string;
+  effectZh?: string; // [BILINGUAL]
 };
 
 export const SEALS: readonly Seal[] = [
   {
     level: 1,
     name: "The Emperor's Due",
+    nameZh: "天子加赋",
     icon: "🪙",
     rule: "Maintenance costs 3 more Gold every round.",
+    ruleZh: "每回合维护费额外增加3金币。",
     effect: "+3 Maintenance",
+    effectZh: "维护+3",
   },
   {
     level: 2,
     name: "Higher Tribute",
+    nameZh: "加重贡赋",
     icon: "📜",
     rule: "Imperial demands rise by fifteen percent.",
+    ruleZh: "朝廷考核要求提升15%。",
     effect: "+15% demand",
+    effectZh: "考核+15%",
   },
   {
     level: 3,
     name: "The Thin Ledger",
+    nameZh: "商路萧条",
     icon: "📉",
     rule: "One fewer trade order is dealt each round.",
+    ruleZh: "每回合少发一张贸易订单。",
     effect: "One fewer order",
+    effectZh: "订单少一张",
   },
   {
     level: 4,
     name: "A Costly Whim",
+    nameZh: "福缘有价",
     icon: "🎲",
     rule: "A boon reroll costs 20 Gold.",
+    ruleZh: "重选福缘须付20金币。",
     effect: "Reroll costs 20",
+    effectZh: "重选费20",
   },
   {
     level: 5,
     name: "Restless Waters",
+    nameZh: "海贼横行",
     icon: "🌊",
     rule: "Pirate raids are five points more likely before other raid reductions.",
+    ruleZh: "海盗袭扰概率在各项减免之前提高5个百分点。",
     effect: "+5 raid odds",
+    effectZh: "袭扰+5点",
   },
   {
     level: 6,
     name: "The Lean Purse",
+    nameZh: "囊中羞涩",
     icon: "👛",
     rule: "Every voyage starts with 20 Gold less.",
+    ruleZh: "每次出航少携20金币。",
     effect: "-20 starting Gold",
+    effectZh: "起始金币少20",
   },
   {
     level: 7,
     name: "The Narrow Choice",
+    nameZh: "择之两难",
     icon: "🏺",
     rule: "Curio offers show two choices instead of three.",
+    ruleZh: "玉制珍玩抽选只给两个选项。",
     effect: "Two curios offered",
+    effectZh: "玉制珍玩选项减一",
   },
   {
     level: 8,
     name: "Twice Woken",
+    nameZh: "海寇再袭",
     icon: "🏴‍☠️",
     rule: "Pirates may strike twice in the final leg.",
+    ruleZh: "最后一段航段海盗可能发动两次袭扰。",
     effect: "Second raid in the last leg",
+    effectZh: "末段双重袭扰",
   },
 ];
 

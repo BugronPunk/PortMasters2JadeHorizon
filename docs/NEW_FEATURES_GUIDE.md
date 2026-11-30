@@ -2,7 +2,7 @@
 
 This document is written for a player sitting down to actually play the game, not for a developer reading code. It explains each harbor system in plain language, tells you exactly where to look on screen, and walks through a specific set of steps you (and a friend, since most of these need two or more captains in the same harbor) can follow to confirm each one is really working while you play.
 
-Ten of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exist in the game right now, plus two additions outside that list: direct barter offers and the Harbor Office. The [Horizon Plan](HORIZON_PLAN.md) adds ten more features beside the harbor systems, all built: Solo Voyages, Imperial Assessments and Jade Curios from Wave One; The Sea Chart, Trade Lines, Tidings and Captain Origins from Wave Two; and Jade Seals, The Almanac and the Daily Voyage from Wave Three. Five manifest entries are planned but not yet built. Three more are not coming: Trading Houses is superseded by Captain Origins, Voyage Chronicle is closed because the Almanac now keeps its record, and Bilingual Harbor was dropped. So you will not find any of those eight if you go looking; that is expected and not a bug. The status list at the very bottom tells you exactly which is which, so check there first if you are ever unsure whether something should be visible yet.
+Eleven of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exist in the game right now, plus two additions outside that list: direct barter offers and the Harbor Office. The [Horizon Plan](HORIZON_PLAN.md) adds ten more features beside the harbor systems, all built: Solo Voyages, Imperial Assessments and Jade Curios from Wave One; The Sea Chart, Trade Lines, Tidings and Captain Origins from Wave Two; and Jade Seals, The Almanac and the Daily Voyage from Wave Three. Five manifest entries are planned but not yet built. Two more are not coming: Trading Houses is superseded by Captain Origins, and Voyage Chronicle is closed because the Almanac now keeps its record. So you will not find any of those seven if you go looking; that is expected and not a bug. The status list at the very bottom tells you exactly which is which, so check there first if you are ever unsure whether something should be visible yet.
 
 ## Before you start: where to actually look
 
@@ -629,6 +629,31 @@ A single captain can confirm all of this alone. For the shared chart, you need a
 7. Return to the Lobby. Confirm the card now reads Review the ending, and confirm it still opens the finished voyage.
 8. Create a Horizon harbor with Shared Sea Chart on. Confirm the harbor card shows a Shared Sea Chart pill, and confirm two captains in it see the same port cards and the same Tiding markers while their markets and order boards differ.
 
+## The Bilingual Harbor: play in English or Chinese
+
+### What it actually does, in plain words
+
+Every player facing word in the game can be read in English or in Simplified Chinese: the sign in screen and Lobby, the tutorial and both help guides, every phase panel, dialog, tooltip, notification, glossary entry, error message, and every content table (waters, goods, artisans, boons, ship modules, Jade Curios, Edicts, Burdens, origins, seals, ports, port traits, and Tidings). The choice is personal. It does not change the rules, the seed, the market, or anything another captain sees, and switching mid voyage never touches your Gold, cargo, ship, or progress.
+
+### Where to find it and how to use it
+
+Look for the globe button in the top right of the sign in screen, the Lobby header, and the in voyage header. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Press it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
+
+### What you will actually see on screen
+
+The whole interface changes at once, with no reload and no lost progress. Chinese text uses the same parchment and jade styling as English, and the game's own vocabulary stays consistent throughout: 声望 for Reputation, 名望 for Renown, 朝廷考核 for Imperial Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, 船械 for Module, and 玉制珍玩 for Jade Curio. Tooltips, the Almanac, and the resolved card of a Tiding all follow the switch as well.
+
+### Step by step: how to confirm it is working
+
+A single captain can confirm this alone. For the per captain claim, sit a second captain in the same harbor on the other language.
+
+1. On the sign in screen, press the globe button. Confirm every label, placeholder, button, and error message switches between English and Chinese.
+2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch, and confirm the globe button now shows the other language.
+3. Start or resume a voyage and press the globe button mid round. Confirm the current screen changes at once, your Gold, cargo, and phase are untouched, and the other captain's screen stays in their own language.
+4. Hover any underlined term and confirm the glossary tooltip is in the same language as the screen.
+5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Confirm both guides and every Almanac page, including Tidings and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
+6. Answer a Tiding and confirm the resolved card and its result line are in the current language.
+
 ---
 
 ## Quick reference: what to watch for, side by side
@@ -656,12 +681,13 @@ A single captain can confirm all of this alone. For the shared chart, you need a
 | The Almanac             | Only the captain whose book it is                                                            | Open the Almanac on the Captain's Legacy card: seven tabs of pages, Seen and Used marks, the Renown schedule, and the last fifty voyages                                                                                                          | Always available; pages open as Renown rises, and marks arrive as content is offered and chosen                                                              |
 | Daily Voyage            | Every captain, with a board limited to the captains they have sailed with                    | A Lobby card with the day's waters, origin, first Assessment, and One attempt pill; The Daily Board dialog; and the ending panel in place of a restart                                                                                            | One attempt per UTC day; resumable but never restartable, with a new voyage at each UTC day                                                                  |
 | Shared Sea Chart        | Every captain in a Horizon harbor that turns it on                                           | A Shared Sea Chart switch in Chart a Harbor, a Shared Sea Chart pill on the harbor card, and the same port cards and Tiding markers for the whole harbor                                                                                          | Chosen when the harbor is created; markets, orders, drafts, and Assessments stay personal to each captain                                                    |
+| Bilingual Harbor        | Entirely personal; each captain picks their own language                                     | A globe button on the sign in screen, the Lobby header, and the in voyage header, with every screen, dialog, tooltip, notification, and content table following it                                                                                | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
 
 ---
 
 ## Status: what exists in the game right now versus what is still planned
 
-This document covers the ten manifest systems that exist in the game as of this writing, plus direct barter offers and the Harbor Office, which sit outside the manifest, and the ten Horizon Plan features described above. Five manifest entries are planned, and three more are not coming, so please do not go looking for those eight; if you do not see something described here, it almost certainly just has not been built yet rather than being broken.
+This document covers the eleven manifest systems that exist in the game as of this writing, plus direct barter offers and the Harbor Office, which sit outside the manifest, and the ten Horizon Plan features described above. Five manifest entries are planned, and two more are not coming, so please do not go looking for those seven; if you do not see something described here, it almost certainly just has not been built yet rather than being broken.
 
 The design source for all eighteen, with what each one does and why, now lives in [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) alongside this file. Where the two disagree, that file is right about intent and this one is right about what is actually playable.
 
@@ -677,6 +703,7 @@ The design source for all eighteen, with what each one does and why, now lives i
 8. Colorblind Safe Palette
 9. Fleet Ticker
 10. Ledger Integrity Pass
+11. Bilingual Harbor
 
 **Built from the Horizon Plan (outside the harbor manifest):**
 
@@ -703,7 +730,6 @@ The design source for all eighteen, with what each one does and why, now lives i
 
 - **Trading Houses** (manifest entry 08) is superseded by Captain Origins, which does the same job one voyage at a time.
 - **Voyage Chronicle** (manifest entry 12) is closed, because the Almanac now keeps the voyage record it proposed.
-- **Bilingual Harbor** (manifest entry 15) was dropped. English and Chinese localization was built in full and then removed at the project owner's request, so it is not outstanding work and should not be picked back up without a fresh decision.
 
 The manifest also recommends an order that is not this numeric one, since it sequences by dependency instead. Of what remains, Quick Start Match needs an eligibility ruling first, and House Rally needs a fresh decision now that Trading Houses is superseded. Partial Sight and Ages of the Ledger still want a design pass called out in the manifest's own open questions, and Captain's Rival can follow the Ledger Integrity Pass, which has now shipped.
 

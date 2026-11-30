@@ -2,6 +2,12 @@
 
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/lib/i18n";
+import {
+  notificationLine,
+  notificationTitle,
+  type NotificationKind,
+} from "@/lib/i18n/notificationText";
 
 /**
  * The body for every popup notification (ledger digests, harbor chat,
@@ -20,6 +26,7 @@ export function NotificationToast({
   icon,
   title,
   lines,
+  kind,
   onActivate,
   toastId,
   dismiss,
@@ -27,10 +34,12 @@ export function NotificationToast({
   icon: string;
   title: string;
   lines: string[];
+  kind?: NotificationKind;
   onActivate?: () => void;
   toastId: string | number;
   dismiss: (id: string | number) => void;
 }) {
+  const { locale } = useLocale();
   const clickable = Boolean(onActivate);
   return (
     <div
@@ -51,7 +60,7 @@ export function NotificationToast({
     >
       <button
         type="button"
-        aria-label="Dismiss notification"
+        aria-label={locale === "zh" ? "关闭通知" : "Dismiss notification"}
         onClick={(e) => {
           e.stopPropagation();
           dismiss(toastId);
@@ -61,7 +70,8 @@ export function NotificationToast({
         <X className="h-3.5 w-3.5" />
       </button>
       <div className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-foreground [@media(max-height:520px)]:mb-0.5">
-        <span className="text-sm">{icon}</span> {title}
+        <span className="text-sm">{icon}</span>{" "}
+        {notificationTitle(title, locale)}
       </div>
       <div className="pm-scroll max-h-24 min-h-0 space-y-0.5 overflow-y-auto pr-0.5 [@media(max-height:520px)]:max-h-16">
         {lines.map((line, i) => (
@@ -69,7 +79,7 @@ export function NotificationToast({
             key={i}
             className="text-[13px] leading-snug text-foreground/85 pm-wrap [@media(max-height:520px)]:[&:not(:first-child)]:hidden"
           >
-            {line}
+            {notificationLine(line, locale, kind)}
           </div>
         ))}
       </div>

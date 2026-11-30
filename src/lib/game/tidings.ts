@@ -14,7 +14,9 @@
 // is plain data with no engine imports, so both the engine and the screen
 // can read it without a cycle.
 // =====================================================================
-import { burdenById, workerType } from "./constants";
+import { ITEM_NAMES_ZH, burdenById, workerType } from "./constants";
+// [BILINGUAL] The Chinese story text, keyed by the same ids.
+import { TIDINGS_ZH } from "./tidings.zh";
 import type {
   Tiding,
   TidingChoice,
@@ -26,43 +28,91 @@ import type {
 // language rule: a likely outcome is better than even, a possible one is
 // a real chance, and a rare one is a long shot. [HORIZON 07] The Pilgrim
 // has read these waters before and sees the exact share instead.
-export function oddsWord(weight: number, total: number): string {
+export function oddsWord(
+  weight: number,
+  total: number,
+  locale: "en" | "zh" = "en",
+): string {
   const share = total > 0 ? weight / total : 0;
+  if (locale === "zh") {
+    if (share >= 0.6) return "多半";
+    if (share >= 0.25) return "也许";
+    return "难得";
+  }
   if (share >= 0.6) return "likely";
   if (share >= 0.25) return "possibly";
   return "rarely";
 }
 
-export function oddsPhrase(weight: number, total: number, exact: boolean) {
-  if (!exact) return oddsWord(weight, total);
+export function oddsPhrase(
+  weight: number,
+  total: number,
+  exact: boolean,
+  locale: "en" | "zh" = "en",
+) {
+  if (!exact) return oddsWord(weight, total, locale);
   const share = total > 0 ? weight / total : 0;
   return `${Math.round(share * 100)}%`;
 }
 
 // One plain phrase per effect, built from the same data the engine applies,
 // so a card can never promise a stake the resolution does not pay.
-export function describeTidingEffect(effect: TidingEffect): string {
+export function describeTidingEffect(
+  effect: TidingEffect,
+  locale: "en" | "zh" = "en",
+): string {
+  const zh = locale === "zh";
   switch (effect.kind) {
     case "gold":
-      return effect.amount >= 0
-        ? `gain ${effect.amount} Gold`
-        : `lose ${Math.abs(effect.amount)} Gold`;
+      return zh
+        ? effect.amount >= 0
+          ? `获得 ${effect.amount} 金币`
+          : `失去 ${Math.abs(effect.amount)} 金币`
+        : effect.amount >= 0
+          ? `gain ${effect.amount} Gold`
+          : `lose ${Math.abs(effect.amount)} Gold`;
     case "reputation":
-      return effect.amount >= 0
-        ? `gain ${effect.amount} Reputation`
-        : `lose ${Math.abs(effect.amount)} Reputation`;
-    case "goods":
-      return `${effect.qty} of ${effect.pool.join(" or ")}`;
-    case "lose_goods":
-      return `lose ${effect.qty} of ${effect.pool.join(" or ")}`;
-    case "burden":
-      return `take on the Burden ${burdenById(effect.burden)?.name ?? effect.burden}`;
+      return zh
+        ? effect.amount >= 0
+          ? `获得 ${effect.amount} 声望`
+          : `失去 ${Math.abs(effect.amount)} 声望`
+        : effect.amount >= 0
+          ? `gain ${effect.amount} Reputation`
+          : `lose ${Math.abs(effect.amount)} Reputation`;
+    case "goods": {
+      const pool = effect.pool
+        .map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? g) : g))
+        .join(zh ? "、" : " or ");
+      return zh
+        ? `${effect.qty} 件（${pool}之一）`
+        : `${effect.qty} of ${pool}`;
+    }
+    case "lose_goods": {
+      const pool = effect.pool
+        .map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? g) : g))
+        .join(zh ? "、" : " or ");
+      return zh
+        ? `失去 ${effect.qty} 件（${pool}之一）`
+        : `lose ${effect.qty} of ${pool}`;
+    }
+    case "burden": {
+      const burden = burdenById(effect.burden);
+      const name = zh
+        ? (burden?.nameZh ?? burden?.name ?? effect.burden)
+        : (burden?.name ?? effect.burden);
+      return zh ? `落下负担「${name}」` : `take on the Burden ${name}`;
+    }
     case "lift_one_burden":
-      return "lift one Burden you carry";
-    case "skilled_worker":
-      return `a skilled ${workerType(effect.worker)?.label ?? effect.worker} joins`;
+      return zh ? "卸下一重负担" : "lift one Burden you carry";
+    case "skilled_worker": {
+      const worker = workerType(effect.worker);
+      const name = zh
+        ? (worker?.labelZh ?? worker?.label ?? effect.worker)
+        : (worker?.label ?? effect.worker);
+      return zh ? `一位熟练的${name}加入` : `a skilled ${name} joins`;
+    }
     case "curio":
-      return "a Jade Curio";
+      return zh ? "一件玉制珍玩" : "a Jade Curio";
   }
 }
 
@@ -72,18 +122,62 @@ export function describeTidingEffect(effect: TidingEffect): string {
 export function describeTidingChoice(
   choice: TidingChoice,
   exact = false,
+  locale: "en" | "zh" = "en",
 ): string {
+  const zh = locale === "zh";
   const total = choice.outcomes.reduce((s, o) => s + o.weight, 0);
   return choice.outcomes
     .map((o) => {
       const stakes =
         o.effects.length > 0
-          ? o.effects.map(describeTidingEffect).join(", ")
-          : "no change";
+          ? o.effects
+              .map((e) => describeTidingEffect(e, locale))
+              .join(zh ? "，" : ", ")
+          : zh
+            ? "无变化"
+            : "no change";
       if (choice.outcomes.length === 1) return stakes;
-      return `${oddsPhrase(o.weight, total, exact)} ${stakes}`;
+      return zh
+        ? `${oddsPhrase(o.weight, total, exact, locale)}，${stakes}`
+        : `${oddsPhrase(o.weight, total, exact, locale)} ${stakes}`;
     })
-    .join("; ");
+    .join(zh ? "；" : "; ");
+}
+
+// [BILINGUAL] Story text, choice labels and resolved outcome lines in the
+// chosen tongue, falling back to English when a translation is missing.
+export function tidingTitle(story: Tiding, locale: "en" | "zh" = "en"): string {
+  return locale === "zh"
+    ? (TIDINGS_ZH[story.id]?.title ?? story.titleZh ?? story.title)
+    : story.title;
+}
+
+export function tidingText(story: Tiding, locale: "en" | "zh" = "en"): string {
+  return locale === "zh"
+    ? (TIDINGS_ZH[story.id]?.text ?? story.textZh ?? story.text)
+    : story.text;
+}
+
+export function tidingChoiceLabel(
+  story: Tiding,
+  choice: TidingChoice,
+  locale: "en" | "zh" = "en",
+): string {
+  return locale === "zh"
+    ? (TIDINGS_ZH[story.id]?.choices[choice.id]?.label ??
+        choice.labelZh ??
+        choice.label)
+    : choice.label;
+}
+
+export function tidingOutcomeText(
+  storyId: string,
+  choiceId: string,
+  index: number,
+  locale: "en" | "zh" = "en",
+): string | undefined {
+  if (locale !== "zh") return undefined;
+  return TIDINGS_ZH[storyId]?.choices[choiceId]?.outcomes[index];
 }
 
 export function tidingById(id: string): Tiding | undefined {
@@ -371,7 +465,7 @@ export const TIDINGS: Tiding[] = [
         "You pull her clear and take your share.",
         {
           kind: "gold",
-          amount: -15,
+          amount: 15,
         },
         {
           kind: "reputation",

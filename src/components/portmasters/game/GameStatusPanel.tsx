@@ -7,6 +7,7 @@ import {
   CONVOY_VENTURE_MAX_TARGET,
   CONVOY_VENTURE_MIN_ROUNDS_AHEAD,
   CONVOY_VENTURE_MIN_TARGET,
+  ITEM_NAMES_ZH,
   TRADE_LINES,
   burdenById,
   curioById,
@@ -33,6 +34,9 @@ import {
 } from "@/lib/game/pools";
 import type { ConvoyVenture } from "@/lib/useConvoy";
 import { cn } from "@/lib/utils";
+import { useLocale, tn, localeName } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
+import { uiString } from "@/lib/i18n/strings";
 import { itemColorResolver } from "@/lib/useColorPreference";
 import { Term } from "../Term";
 import { priceAwareTermContent } from "./PriceTooltips";
@@ -95,6 +99,7 @@ export function GameStatusPanel({
   // used before the palette became player selectable.
   colorFor?: (item: string) => string | undefined;
 }) {
+  const { locale } = useLocale();
   const resolveColor = itemColorResolver(colorFor);
   const discount = game.shipLevel * 5;
   const showObligations = ![0, 5, "endgame", "bankruptcy"].includes(game.phase);
@@ -145,13 +150,16 @@ export function GameStatusPanel({
       <div className="shrink-0">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
           <span className="text-muted-foreground">
-            🌊 Round{" "}
+            🌊 {uiString("round", locale)}{" "}
             <b className="text-foreground">
               {game.currentRound}/{game.maxRounds}
             </b>
           </span>
-          <span className="truncate text-foreground/80" title={cfg.name}>
-            {cfg.icon} {cfg.name}
+          <span
+            className="truncate text-foreground/80"
+            title={tn(cfg, "name", locale)}
+          >
+            {cfg.icon} {tn(cfg, "name", locale)}
           </span>
         </div>
         {game.mode === "horizon" && game.seal > 0 && (
@@ -160,28 +168,32 @@ export function GameStatusPanel({
             className="mb-1.5 flex items-center justify-between gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-2 py-1 text-[10px] leading-snug"
           >
             <span className="min-w-0 truncate font-semibold text-amber-700 dark:text-amber-300">
-              🪙 Seal {sealRoman(game.seal)} ·{" "}
-              {sealByLevel(game.seal)?.name ?? "Jade Seal"}
+              🪙 {uiString("seal", locale)} {sealRoman(game.seal)} ·{" "}
+              {(() => {
+                const s = sealByLevel(game.seal);
+                return s ? tn(s, "name", locale) : uiString("seal", locale);
+              })()}
             </span>
             <span className="shrink-0 text-muted-foreground">
-              Renown ×{sealRenownMultiplier(game.seal).toFixed(1)}
+              {uiString("renown", locale)} ×
+              {sealRenownMultiplier(game.seal).toFixed(1)}
             </span>
           </div>
         )}
         <div className="grid grid-cols-3 gap-1.5">
           <Stat
-            label="Funds"
+            label={uiString("gold", locale)}
             value={`${game.money}`}
             className="text-emerald-600 dark:text-emerald-400"
           />
           <Stat
-            label="Reputation"
+            label={uiString("reputation", locale)}
             value={`${game.score}`}
             className="text-amber-600 dark:text-amber-400"
           />
           {showObligations ? (
             <Stat
-              label="Due"
+              label={locale === "zh" ? "应付" : "Due"}
               value={`${pendTotal}`}
               className={cn(
                 safe
@@ -191,8 +203,10 @@ export function GameStatusPanel({
             />
           ) : (
             <Stat
-              label="Ship"
-              value={`Lv ${game.shipLevel}`}
+              label={uiString("ship_tab", locale)}
+              value={
+                locale === "zh" ? `${game.shipLevel}级` : `Lv ${game.shipLevel}`
+              }
               className="text-teal-600 dark:text-teal-400"
             />
           )}
@@ -203,26 +217,32 @@ export function GameStatusPanel({
               <span className="font-semibold text-amber-700 dark:text-amber-300">
                 ⚖️{" "}
                 {upcoming.round === game.currentRound
-                  ? "Assessment due now"
-                  : `Assessment in Round ${upcoming.round}`}
+                  ? locale === "zh"
+                    ? "本回合朝廷考核"
+                    : "Assessment due now"
+                  : locale === "zh"
+                    ? `第${upcoming.round}回合朝廷考核`
+                    : `Assessment in Round ${upcoming.round}`}
               </span>
               <span className="shrink-0 text-muted-foreground">
-                Leg {upcoming.leg}
+                {uiString("leg", locale)} {upcoming.leg}
               </span>
             </div>
             <div className="mt-0.5 text-foreground/85">
-              {describeDemand(upcomingDemand)}
+              {describeDemand(upcomingDemand, locale)}
             </div>
             {upcomingEdict && (
               <div className="mt-0.5 text-muted-foreground">
-                {upcomingEdict.icon} {upcomingEdict.name}: {upcomingEdict.desc}
+                {upcomingEdict.icon} {tn(upcomingEdict, "name", locale)}:{" "}
+                {tn(upcomingEdict, "desc", locale)}
               </div>
             )}
           </div>
         )}
         {watch && (
           <div className="mt-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-700 dark:text-amber-300">
-            {watch.icon} {watch.name}: {watch.desc}
+            {watch.icon} {tn(watch, "name", locale)}:{" "}
+            {tn(watch, "desc", locale)}
           </div>
         )}
       </div>
@@ -233,22 +253,22 @@ export function GameStatusPanel({
       >
         <TabsList className="grid w-full shrink-0 grid-cols-4">
           <TabsTrigger value="hold" className="text-[11px]">
-            Hold
+            {uiString("cargo_tab", locale)}
           </TabsTrigger>
           <TabsTrigger value="ship" className="text-[11px]">
-            Ship
+            {uiString("ship_tab", locale)}
           </TabsTrigger>
           <TabsTrigger value="dues" className="text-[11px]">
-            Dues
+            {locale === "zh" ? "费用" : "Dues"}
             {duesAlert && (
               <span
                 className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-500"
-                aria-label="attention needed"
+                aria-label={locale === "zh" ? "需要注意" : "attention needed"}
               />
             )}
           </TabsTrigger>
           <TabsTrigger value="log" className="text-[11px]">
-            Ledger
+            {uiString("log_tab", locale)}
           </TabsTrigger>
         </TabsList>
 
@@ -257,35 +277,37 @@ export function GameStatusPanel({
           className="pm-scroll min-h-0 flex-1 overflow-y-auto"
         >
           <div className="text-[10px] font-semibold tracking-wide text-muted-foreground/80 mb-0.5">
-            Raw Materials
+            {uiString("raw_materials", locale)}
           </div>
           {unlockedResources(game, game.currentRound).map((r) => (
             <InvItem
               key={r}
               icon={<ItemIcon item={r} className="h-3.5 w-3.5" />}
-              name={r}
+              name={localeName(r, ITEM_NAMES_ZH, locale)}
+              term={r}
               color={resolveColor(r)}
               count={game.inventory[r] || 0}
-              priceContent={priceAwareTermContent(game, r)}
+              priceContent={priceAwareTermContent(game, r, locale)}
             />
           ))}
           <div className="text-[10px] font-semibold tracking-wide text-muted-foreground/80 mt-2 mb-0.5">
-            Finished Goods
+            {uiString("finished_goods", locale)}
           </div>
           {unlockedProducts(game, game.currentRound).map((r) => (
             <InvItem
               key={r}
               icon={<ItemIcon item={r} className="h-3.5 w-3.5" />}
-              name={r}
+              name={localeName(r, ITEM_NAMES_ZH, locale)}
+              term={r}
               color={resolveColor(r)}
               count={game.inventory[r] || 0}
-              priceContent={priceAwareTermContent(game, r)}
+              priceContent={priceAwareTermContent(game, r, locale)}
             />
           ))}
           {nW > 0 ? (
             <>
               <div className="text-[10px] font-semibold tracking-wide text-muted-foreground/80 mt-2 mb-0.5">
-                Artisans
+                {uiString("artisans", locale)}
               </div>
               {/* Each row reports how many are trained. A skilled artisan
                   produces two items per round instead of one (see
@@ -296,7 +318,7 @@ export function GameStatusPanel({
                   <InvItem
                     key={r.id}
                     icon={r.icon}
-                    name={r.plural}
+                    name={tn(r, "plural", locale)}
                     term={r.label}
                     count={r.list.length}
                     skilled={r.list.filter((x) => x.isSkilled).length}
@@ -314,37 +336,55 @@ export function GameStatusPanel({
           {/* [HORIZON 07] Who this captain is, and the one rule the voyage
               is under because of it. */}
           {game.mode === "horizon" && game.origin && (
-            <Row label={<Term term="Captain Origin">Origin</Term>}>
+            <Row
+              label={
+                <Term term="Captain Origin">{uiString("origin", locale)}</Term>
+              }
+            >
               <span data-origin={game.origin}>
-                {originById(game.origin).icon} {originById(game.origin).name}
+                {originById(game.origin).icon}{" "}
+                {tn(originById(game.origin), "name", locale)}
               </span>
             </Row>
           )}
-          <Row label={<Term term="Ship Level">Class</Term>}>
-            <b>Level {game.shipLevel}</b>
+          <Row
+            label={
+              <Term term="Ship Level">{uiString("ship_level", locale)}</Term>
+            }
+          >
+            <b>
+              {locale === "zh"
+                ? `${game.shipLevel}级`
+                : `Level ${game.shipLevel}`}
+            </b>
           </Row>
-          <Row label={<Term term="Freight">Freight</Term>}>
+          <Row
+            label={
+              <Term term="Freight">{locale === "zh" ? "运费" : "Freight"}</Term>
+            }
+          >
             <span className="text-[10px] text-muted-foreground">
               max({minFreight(game)}, n×2 − {discount})
             </span>
           </Row>
-          <Row label="Modules">
+          <Row label={uiString("equipped_modules", locale)}>
             <b>
               {game.equippedModules.length}/{game.shipLevel}
             </b>
           </Row>
           {game.equippedModules.length === 0 ? (
             <p className="pt-1 text-[10px] text-muted-foreground/80">
-              No modules installed. Upgrade the ship in the Shipyard to unlock
-              slots.
+              {uiString("no_modules", locale)}
             </p>
           ) : (
             game.equippedModules.map((m) => (
               <div key={m.id} className="py-0.5 text-[11px]">
                 <span className="mr-1">{m.icon}</span>
-                <span className="text-foreground/90">{m.name}</span>
+                <span className="text-foreground/90">
+                  {tn(m, "name", locale)}
+                </span>
                 <div className="pl-5 text-[10px] text-muted-foreground">
-                  {m.desc}
+                  {tn(m, "desc", locale)}
                 </div>
               </div>
             ))
@@ -357,7 +397,13 @@ export function GameStatusPanel({
               {/* [HORIZON 05] The captain's Trade Lines: one row per line,
                   lit at two pieces and again at three, with the bonus each
                   threshold is actually applying named underneath. */}
-              <Row label={<Term term="Trade Line">Trade Lines</Term>}>
+              <Row
+                label={
+                  <Term term="Trade Line">
+                    {uiString("trade_line", locale)}
+                  </Term>
+                }
+              >
                 <b>
                   {lines
                     ? TRADE_LINES.filter(
@@ -366,7 +412,7 @@ export function GameStatusPanel({
                           lineThresholds(game, l.id).first,
                       ).length
                     : 0}
-                  /7 lit
+                  /7 {locale === "zh" ? "已点亮" : "lit"}
                 </b>
               </Row>
               <div className="pt-1">
@@ -384,24 +430,31 @@ export function GameStatusPanel({
                       <TradeLineBadge game={game} line={l.id} />
                       {n >= need.first && (
                         <div className="pl-1 text-[10px] text-muted-foreground">
-                          {l.light}
+                          {tn(l, "light", locale)}
                         </div>
                       )}
                       {n >= need.capstone && (
                         <div className="pl-1 text-[10px] text-muted-foreground">
-                          Capstone: {l.capstone}
+                          {locale === "zh" ? "封顶" : "Capstone"}:{" "}
+                          {tn(l, "capstone", locale)}
                         </div>
                       )}
                     </div>
                   );
                 })}
               </div>
-              <Row label={<Term term="Jade Curios">Jade Curios</Term>}>
+              <Row
+                label={
+                  <Term term="Jade Curios">
+                    {uiString("jade_curios_held", locale)}
+                  </Term>
+                }
+              >
                 <b>{game.curios.length}</b>
               </Row>
               {game.curios.length === 0 ? (
                 <p className="pt-1 text-[10px] text-muted-foreground/80">
-                  No curios yet. Pass an Imperial Assessment to earn one.
+                  {uiString("no_curios", locale)}
                 </p>
               ) : (
                 game.curios.map((id) => {
@@ -417,14 +470,16 @@ export function GameStatusPanel({
                       )}
                     >
                       <span className="mr-1">{c.icon}</span>
-                      <span className="text-foreground/90">{c.name}</span>
+                      <span className="text-foreground/90">
+                        {tn(c, "name", locale)}
+                      </span>
                       {spent && (
                         <span className="ml-1 text-[9px] uppercase tracking-wide text-muted-foreground">
-                          spent
+                          {locale === "zh" ? "已消耗" : "spent"}
                         </span>
                       )}
                       <div className="pl-5 text-[10px] text-muted-foreground">
-                        {c.desc}
+                        {tn(c, "desc", locale)}
                       </div>
                     </div>
                   );
@@ -435,7 +490,11 @@ export function GameStatusPanel({
                   beside the curios until something lifts it. */}
               {game.burdens.length > 0 && (
                 <>
-                  <Row label={<Term term="Burden">Burdens</Term>}>
+                  <Row
+                    label={
+                      <Term term="Burden">{uiString("burden", locale)}</Term>
+                    }
+                  >
                     <b>{game.burdens.length}</b>
                   </Row>
                   {game.burdens.map((id) => {
@@ -444,9 +503,11 @@ export function GameStatusPanel({
                     return (
                       <div key={id} className="py-0.5 text-[11px]">
                         <span className="mr-1">{b.icon}</span>
-                        <span className="text-foreground/90">{b.name}</span>
+                        <span className="text-foreground/90">
+                          {tn(b, "name", locale)}
+                        </span>
                         <div className="pl-5 text-[10px] text-muted-foreground">
-                          {b.desc}
+                          {tn(b, "desc", locale)}
                         </div>
                       </div>
                     );
@@ -463,25 +524,36 @@ export function GameStatusPanel({
         >
           {showObligations ? (
             <>
-              <Row label={<Term term="Maintenance">🔧 Maintenance</Term>}>
-                <b>{pendMaint} Gold</b>
+              <Row
+                label={
+                  <Term term="Maintenance">
+                    🔧 {uiString("maintenance", locale)}
+                  </Term>
+                }
+              >
+                <b>
+                  {pendMaint} {uiString("gold", locale)}
+                </b>
               </Row>
               <Row
                 label={
                   <Term term="Wages">
-                    👥 Wages{nW > 0 ? ` (${nW} artisans)` : ""}
+                    👥 {uiString("wages", locale)}
+                    {nW > 0 ? ` (${nW} ${uiString("artisans", locale)})` : ""}
                   </Term>
                 }
               >
-                <b>{nW > 0 ? `${pendWages} Gold` : "…"}</b>
+                <b>
+                  {nW > 0 ? `${pendWages} ${uiString("gold", locale)}` : "…"}
+                </b>
               </Row>
               {roster
                 .filter((r) => r.due > 0)
                 .map((r) => (
                   <SubRow
                     key={r.id}
-                    label={`↳ ${r.list.length}× ${r.label}`}
-                    value={`${r.due}g`}
+                    label={`↳ ${r.list.length}× ${tn(r, "label", locale)}`}
+                    value={`${r.due} ${uiString("gold", locale)}`}
                   />
                 ))}
               <div
@@ -490,7 +562,9 @@ export function GameStatusPanel({
                   safe ? "border-teal-500/20" : "border-rose-500/30",
                 )}
               >
-                <span className="text-xs font-semibold">💸 Total Due</span>
+                <span className="text-xs font-semibold">
+                  💸 {locale === "zh" ? "应付合计" : "Total Due"}
+                </span>
                 <span
                   className={cn(
                     "font-bold",
@@ -499,29 +573,35 @@ export function GameStatusPanel({
                       : "text-rose-600 dark:text-rose-400",
                   )}
                 >
-                  {pendTotal} Gold
+                  {pendTotal} {uiString("gold", locale)}
                 </span>
               </div>
               {safe ? (
                 <div className="mt-1.5 text-center text-[10px] text-emerald-600 dark:text-emerald-400">
-                  ✅ Funds sufficient for round end
+                  {locale === "zh"
+                    ? "✅ 资金充足"
+                    : "✅ Funds sufficient for round end"}
                 </div>
               ) : (
                 <div className="mt-1.5 rounded-md bg-rose-500/15 py-1 text-center text-[10px] text-rose-600 dark:text-rose-300">
-                  🚨 Risk: Funds may fall short at round end!
+                  {locale === "zh"
+                    ? "🚨 警告：资金可能不足！"
+                    : "🚨 Risk: Funds may fall short at round end!"}
                 </div>
               )}
             </>
           ) : (
             <p className="py-2 text-[11px] text-muted-foreground/80">
-              Nothing is owed until the voyage is under way.
+              {locale === "zh"
+                ? "航程启航前无需缴费。"
+                : "Nothing is owed until the voyage is under way."}
             </p>
           )}
 
           {hasLoans && (
             <div className="mt-3 border-t border-black/5 pt-2 dark:border-white/10">
               <div className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground/80">
-                Outstanding Loans
+                {locale === "zh" ? "未偿借款" : "Outstanding Loans"}
               </div>
               {game.debts.map((d) => (
                 <div
@@ -529,12 +609,12 @@ export function GameStatusPanel({
                   className="flex items-center justify-between gap-1.5 py-0.5"
                 >
                   <span className="text-[12px] text-muted-foreground">
-                    You owe{" "}
+                    {locale === "zh" ? "欠" : "You owe"}{" "}
                     <b className="text-foreground/90">{d.counterpartyName}</b>
                   </span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <span className="text-[12px] font-bold text-rose-600 dark:text-rose-400">
-                      {d.amount}g
+                      {d.amount} {uiString("gold", locale)}
                     </span>
                     {onRepayLoan && (
                       <Button
@@ -544,7 +624,7 @@ export function GameStatusPanel({
                         disabled={game.money < d.amount}
                         onClick={() => onRepayLoan(d.id)}
                       >
-                        Repay
+                        {locale === "zh" ? "偿还" : "Repay"}
                       </Button>
                     )}
                   </div>
@@ -555,18 +635,20 @@ export function GameStatusPanel({
                   key={l.id}
                   label={
                     <span>
-                      Owed by <b>{l.counterpartyName}</b>
+                      {locale === "zh" ? "应收" : "Owed by"}{" "}
+                      <b>{l.counterpartyName}</b>
                     </span>
                   }
                 >
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    {l.amount}g
+                    {l.amount} {uiString("gold", locale)}
                   </span>
                 </Row>
               ))}
               <p className="pt-1 text-[10px] text-muted-foreground/80">
-                Unpaid loans settle automatically at the end of Round{" "}
-                {game.maxRounds}.
+                {locale === "zh"
+                  ? `未偿借款将在第${game.maxRounds}回合结束时自动清算。`
+                  : `Unpaid loans settle automatically at the end of Round ${game.maxRounds}.`}
               </p>
             </div>
           )}
@@ -653,6 +735,7 @@ function ConvoyVenturesSection({
   };
   myUserId: string;
 }) {
+  const { locale } = useLocale();
   const [target, setTarget] = useState("");
   const [roundsAhead, setRoundsAhead] = useState(
     String(CONVOY_VENTURE_MIN_ROUNDS_AHEAD),
@@ -693,12 +776,12 @@ function ConvoyVenturesSection({
   return (
     <div className="mt-3 border-t border-black/5 pt-2 dark:border-white/10">
       <div className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground/80">
-        Convoy Ventures
+        {locale === "zh" ? "联运投资" : "Convoy Ventures"}
       </div>
 
       {convoy.error && (
         <div className="mb-1.5 rounded bg-rose-500/10 px-2 py-1 text-[10px] text-rose-600 dark:text-rose-300">
-          {convoy.error}
+          {localizeServerText(convoy.error, locale)}
         </div>
       )}
 
@@ -709,22 +792,24 @@ function ConvoyVenturesSection({
         // form, is what actually stops a captain from wondering why
         // posting silently does nothing.
         <p className="mb-2 rounded bg-black/[0.03] px-2 py-1.5 text-[10px] text-muted-foreground/80 dark:bg-white/[0.04]">
-          This harbor has already used its one Convoy Venture for this voyage.
-          It opens again on a fresh voyage or a restart.
+          {locale === "zh"
+            ? "此港本航程的联运投资机会已用尽，重新开始航程后方可再次发起。"
+            : "This harbor has already used its one Convoy Venture for this voyage. It opens again on a fresh voyage or a restart."}
         </p>
       ) : tooLateToPost ? (
         // [MANIFEST 04 fix] Too close to the voyage's own final round for
         // any deadline to leave a full round free to spend the reward in.
         <p className="mb-2 rounded bg-black/[0.03] px-2 py-1.5 text-[10px] text-muted-foreground/80 dark:bg-white/[0.04]">
-          Too late in this voyage to post a new Convoy Venture: there's no round
-          left that would leave time to spend the reward.
+          {locale === "zh"
+            ? "航程尾声已至，无法再发起联运投资：没有剩余回合来使用收益。"
+            : "Too late in this voyage to post a new Convoy Venture: there's no round left that would leave time to spend the reward."}
         </p>
       ) : (
         <>
           <div className="mb-2 flex items-end gap-1.5">
             <div className="flex-1">
               <label className="mb-0.5 block text-[9px] text-muted-foreground/80">
-                Target Gold
+                {locale === "zh" ? "目标金额" : "Target Gold"}
               </label>
               <Input
                 type="number"
@@ -738,7 +823,7 @@ function ConvoyVenturesSection({
             </div>
             <div className="flex-1">
               <label className="mb-0.5 block text-[9px] text-muted-foreground/80">
-                Rounds to fill
+                {locale === "zh" ? "填满期限" : "Rounds to fill"}
               </label>
               <Input
                 type="number"
@@ -754,16 +839,15 @@ function ConvoyVenturesSection({
               className="h-7 rounded px-2 text-[10px]"
               onClick={submitPost}
             >
-              Post
+              {locale === "zh" ? "发起" : "Post"}
             </Button>
           </div>
 
           {game.currentRound + Number(roundsAhead || 0) > 0 && (
             <p className="mb-2 text-[9px] text-muted-foreground/70">
-              Fills by Round{" "}
-              {game.currentRound + (Math.floor(Number(roundsAhead)) || 0)}. Miss
-              it and every contributor only gets back a partial refund. This
-              harbor only gets one venture per voyage, so make it count.
+              {locale === "zh"
+                ? `须在第${game.currentRound + (Math.floor(Number(roundsAhead)) || 0)}回合前填满。若未达标，所有出资人仅获部分退还。此港每航程仅有一次联运机会，务必慎重。`
+                : `Fills by Round ${game.currentRound + (Math.floor(Number(roundsAhead)) || 0)}. Miss it and every contributor only gets back a partial refund. This harbor only gets one venture per voyage, so make it count.`}
             </p>
           )}
         </>
@@ -772,8 +856,12 @@ function ConvoyVenturesSection({
       {convoy.ventures.length === 0 ? (
         <p className="py-1 text-[11px] text-muted-foreground/80">
           {convoy.locked
-            ? "No ventures open. This voyage's one chance has already been used."
-            : "No ventures open right now. Post one, or wait for another captain to."}
+            ? locale === "zh"
+              ? "暂无联运。本航程的机会已被使用。"
+              : "No ventures open. This voyage's one chance has already been used."
+            : locale === "zh"
+              ? "暂无联运。可自行发起，或等待其他船长。"
+              : "No ventures open right now. Post one, or wait for another captain to."}
         </p>
       ) : (
         <div className="space-y-2">
@@ -800,10 +888,14 @@ function ConvoyVenturesSection({
               >
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-muted-foreground">
-                    {v.posterId === myUserId ? "Your venture" : v.posterName}
+                    {v.posterId === myUserId
+                      ? locale === "zh"
+                        ? "你的联运"
+                        : "Your venture"
+                      : v.posterName}
                   </span>
                   <span className="font-semibold">
-                    {v.total} / {v.targetGold}g
+                    {v.total} / {v.targetGold} {uiString("gold", locale)}
                   </span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
@@ -813,13 +905,24 @@ function ConvoyVenturesSection({
                   />
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[9px] text-muted-foreground/80">
-                  <span>By Round {v.deadlineRound}</span>
-                  {mine && <span>You've backed {mine.amount} Gold</span>}
+                  <span>
+                    {locale === "zh"
+                      ? `第${v.deadlineRound}回合截止`
+                      : `By Round ${v.deadlineRound}`}
+                  </span>
+                  {mine && (
+                    <span>
+                      {locale === "zh"
+                        ? `已投入 ${mine.amount} 金币`
+                        : `You've backed ${mine.amount} Gold`}
+                    </span>
+                  )}
                 </div>
                 {atMyShareCap ? (
                   <p className="mt-1.5 text-[9px] text-muted-foreground/70">
-                    You've backed this as much as any single captain can. It
-                    needs another captain to fund the rest.
+                    {locale === "zh"
+                      ? "你的出资已达单人上限，需要其他船长共同出资。"
+                      : "You've backed this as much as any single captain can. It needs another captain to fund the rest."}
                   </p>
                 ) : (
                   <div className="mt-1.5 flex items-center gap-1.5">
@@ -834,7 +937,7 @@ function ConvoyVenturesSection({
                           [v.id]: e.target.value,
                         }))
                       }
-                      placeholder="Gold"
+                      placeholder={locale === "zh" ? "金额" : "Gold"}
                       className="h-6 text-[10px]"
                     />
                     <Button
@@ -843,7 +946,7 @@ function ConvoyVenturesSection({
                       className="h-6 shrink-0 rounded px-2 text-[10px]"
                       onClick={() => submitContribute(v.id)}
                     >
-                      Back it
+                      {locale === "zh" ? "出资" : "Back it"}
                     </Button>
                   </div>
                 )}
@@ -878,6 +981,7 @@ function InvItem({
   skilled?: number;
   priceContent?: React.ReactNode;
 }) {
+  const { locale } = useLocale();
   return (
     <div
       data-item={name}
@@ -895,7 +999,11 @@ function InvItem({
       {skilled !== undefined && skilled > 0 && (
         <span
           className="mr-1.5 text-[10px] text-amber-600 dark:text-amber-400"
-          title={`${skilled} of ${count} trained: each produces 2 per round`}
+          title={
+            locale === "zh"
+              ? `${count} 位中有 ${skilled} 位熟练：每回合各制作 2 件`
+              : `${skilled} of ${count} trained: each produces 2 per round`
+          }
         >
           ⭐{skilled}
         </span>

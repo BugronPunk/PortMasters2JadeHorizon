@@ -81,9 +81,13 @@ const MONTHS = [
   "December",
 ];
 
-export function dailyDateLabel(dayKey: string): string {
+export function dailyDateLabel(
+  dayKey: string,
+  locale: "en" | "zh" = "en",
+): string {
   const [year, month, day] = dayKey.split("-").map((part) => Number(part));
   if (!year || !month || !day) return dayKey;
+  if (locale === "zh") return `${year}年${month}月${day}日`;
   const name = MONTHS[month - 1] ?? "";
   return `${day} ${name} ${year}`.trim();
 }

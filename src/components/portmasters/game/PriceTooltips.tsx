@@ -7,7 +7,10 @@ import {
 } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
 import { GLOSSARY } from "@/lib/game/glossary";
+import { GLOSSARY_ZH } from "@/lib/game/glossary.zh";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
+import { useLocale, type Locale } from "@/lib/i18n";
+import { priceLabel, priceModifier } from "@/lib/i18n/pricingText";
 
 /**
  * Tooltip bodies for the two price explanation hovers in the game: an
@@ -22,47 +25,61 @@ export function PriceBreakdownTooltip({
 }: {
   breakdown: PriceBreakdown;
 }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   return (
     <div className="space-y-0.5 min-w-[160px]">
       <div className="flex justify-between gap-3">
-        <span>Base</span>
-        <span>{breakdown.base}g</span>
+        <span>{zh ? "基础价" : "Base"}</span>
+        <span>
+          {breakdown.base}
+          {zh ? " 金币" : "g"}
+        </span>
       </div>
       {breakdown.steps.map((s, i) => (
         <div key={i} className="flex justify-between gap-3">
-          <span>{s.label}</span>
+          <span>{priceLabel(s.label, locale)}</span>
           <span>
-            {s.delta >= 0 ? `+${s.delta}g` : `−${Math.abs(s.delta)}g`}
+            {s.delta >= 0 ? `+${s.delta}` : `−${Math.abs(s.delta)}`}
+            {zh ? " 金币" : "g"}
           </span>
         </div>
       ))}
       <div className="flex justify-between gap-3 font-semibold border-t border-current/15 pt-0.5 mt-0.5">
-        <span>Final</span>
-        <span>{breakdown.final}g</span>
+        <span>{zh ? "最终价" : "Final"}</span>
+        <span>
+          {breakdown.final}
+          {zh ? " 金币" : "g"}
+        </span>
       </div>
     </div>
   );
 }
 
 export function ExpectedPriceTooltip({ price }: { price: ExpectedPrice }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
   return (
     <div className="space-y-1 min-w-[170px]">
       <div className="font-semibold">
-        Typically {price.min} to {price.max} Gold{" "}
-        {price.isProduct ? "per item" : "per unit"}
+        {zh
+          ? `通常 ${price.min} 至 ${price.max} 金币${price.isProduct ? "（每件）" : "（每份）"}`
+          : `Typically ${price.min} to ${price.max} Gold ${price.isProduct ? "per item" : "per unit"}`}
       </div>
       {price.modifiers.map((m, i) => (
         <div key={i} className="text-[11px]">
-          {m}
+          {priceModifier(m, locale)}
         </div>
       ))}
       {!price.isProduct && (
         <div className="text-[11px] opacity-80">
-          ±1 Gold depending on the port
+          {zh ? "因港口不同，上下浮动1金币" : "±1 Gold depending on the port"}
         </div>
       )}
       <div className="text-[11px] opacity-70 pt-0.5 border-t border-current/15 mt-1">
-        Actual market cards this round can still vary
+        {zh
+          ? "本回合实际行情仍可能有所变动"
+          : "Actual market cards this round can still vary"}
       </div>
     </div>
   );
@@ -76,7 +93,11 @@ export function ExpectedPriceTooltip({ price }: { price: ExpectedPrice }) {
 // undefined and the caller's <Term> falls back to its normal glossary
 // lookup, since the user only wants this for the buying phase. Actual
 // demand and prices later in the voyage can vary.
-export function priceAwareTermContent(game: GameState, itemType: string) {
+export function priceAwareTermContent(
+  game: GameState,
+  itemType: string,
+  locale: Locale = "en",
+) {
   if (game.phase !== 1) return undefined;
   // Gated on what this voyage has actually unlocked, not the whole catalogue.
   // Quoting a market price for a good no charter has opened advertises
@@ -86,7 +107,8 @@ export function priceAwareTermContent(game: GameState, itemType: string) {
   const openProducts = unlockedProducts(game, game.currentRound);
   if (!openResources.includes(itemType) && !openProducts.includes(itemType))
     return undefined;
-  const description = GLOSSARY[itemType];
+  const dictionary = locale === "zh" ? GLOSSARY_ZH : GLOSSARY;
+  const description = dictionary[itemType];
   const price = explainExpectedPrice(game, itemType);
   return (
     <div className="space-y-1.5">

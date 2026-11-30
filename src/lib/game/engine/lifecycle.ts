@@ -492,3 +492,54 @@ export function phaseLabel(state: {
       return "Sailing";
   }
 }
+
+// [BILINGUAL] The same label in Chinese, read by every screen that can run
+// in the harbor's other tongue. Kept beside the English one so the two
+// can never drift phase by phase.
+export function phaseLabelZh(state: {
+  phase: GameState["phase"];
+  currentRound: GameState["currentRound"];
+}): string {
+  switch (state.phase) {
+    case 0:
+      return "停泊港内";
+    case "chart":
+      return `第${state.currentRound}回合 · 绘图`;
+    case 5:
+      return "抽选福缘";
+    case 1:
+      return `第${state.currentRound}回合 · 采购`;
+    case "barter":
+      return `第${state.currentRound}回合 · 以物易物`;
+    case "worker_mgmt":
+      return `第${state.currentRound}回合 · 匠人`;
+    case 2:
+      return `第${state.currentRound}回合 · 交易`;
+    case 3:
+      return `第${state.currentRound}回合 · 结算`;
+    case 4:
+      return `第${state.currentRound}回合 · 船坞`;
+    case "module_draft":
+      return "抽选船械";
+    case "module_swap":
+      return "更换船械";
+    case "curio_draft":
+      return "挑选珍玩";
+    case "bankruptcy":
+      return "破产";
+    case "endgame":
+      return "航程结束";
+    default:
+      return "航行中";
+  }
+}
+
+export function phaseLabelFor(
+  state: {
+    phase: GameState["phase"];
+    currentRound: GameState["currentRound"];
+  },
+  locale: "en" | "zh",
+): string {
+  return locale === "zh" ? phaseLabelZh(state) : phaseLabel(state);
+}

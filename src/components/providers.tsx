@@ -3,6 +3,7 @@
 import { ThemeProvider } from "next-themes";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { LocaleProvider } from "@/lib/i18n";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -12,15 +13,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      <TooltipProvider>
-        {children}
-        {/* Only direct action feedback (save confirmation, copy code,
-            restart errors) still goes through sonner; ambient event
-            notifications (ledger, chat, DMs) have their own notification
-            center now (see NotificationCenter.tsx). Bottom right keeps
-            even these rare toasts away from the center game board. */}
-        <SonnerToaster position="bottom-right" richColors closeButton />
-      </TooltipProvider>
+      <LocaleProvider>
+        <TooltipProvider>
+          {children}
+          <SonnerToaster position="bottom-right" richColors closeButton />
+        </TooltipProvider>
+      </LocaleProvider>
     </ThemeProvider>
   );
 }

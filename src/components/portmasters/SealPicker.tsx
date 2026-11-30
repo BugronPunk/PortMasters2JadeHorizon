@@ -12,6 +12,8 @@ import {
   sealRenownMultiplier,
   sealRoman,
 } from "@/lib/game/seals";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { cn } from "@/lib/utils";
 import { Term } from "./Term";
 
@@ -29,6 +31,7 @@ export function SealPicker({
   disabled?: boolean;
   className?: string;
 }) {
+  const { locale } = useLocale();
   const chosen = sealByLevel(selected);
   const stacking = SEALS.filter((s) => s.level <= selected);
   const pct = Math.round((sealRenownMultiplier(selected) - 1) * 100);
@@ -36,10 +39,12 @@ export function SealPicker({
     <div className={cn("pm-seal-picker", className)}>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
         <Term term="Jade Seal" className="text-[13px] font-semibold">
-          Jade Seal
+          {uiString("seal", locale)}
         </Term>
         <span className="text-[11px] text-muted-foreground">
-          Each seal adds to the ones below it
+          {locale === "zh"
+            ? "每枚玉印叠加其下所有印的效果"
+            : "Each seal adds to the ones below it"}
         </span>
       </div>
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
@@ -56,8 +61,12 @@ export function SealPicker({
               : "border-foreground/[0.09] bg-card/50 hover:border-foreground/20",
           )}
         >
-          <div className="text-[12px] font-semibold">None</div>
-          <div className="text-[9.5px] text-muted-foreground">Plain waters</div>
+          <div className="text-[12px] font-semibold">
+            {locale === "zh" ? "无" : "None"}
+          </div>
+          <div className="text-[9.5px] text-muted-foreground">
+            {locale === "zh" ? "平静海域" : "Plain waters"}
+          </div>
         </button>
         {SEALS.map((seal) => {
           const locked = seal.level > unlocked;
@@ -72,8 +81,10 @@ export function SealPicker({
               data-seal-locked={locked ? "true" : "false"}
               title={
                 locked
-                  ? `Complete Seal ${sealRoman(seal.level - 1)} on this tier first`
-                  : seal.rule
+                  ? locale === "zh"
+                    ? `请先通关玉印${sealRoman(seal.level - 1)}`
+                    : `Complete Seal ${sealRoman(seal.level - 1)} on this tier first`
+                  : tn(seal, "rule", locale)
               }
               onClick={() => onSelect(seal.level)}
               className={cn(
@@ -92,7 +103,7 @@ export function SealPicker({
                 {sealRoman(seal.level)}
               </div>
               <div className="truncate text-[9.5px] text-muted-foreground">
-                {seal.icon} {seal.effect}
+                {seal.icon} {tn(seal, "effect", locale)}
               </div>
             </button>
           );
@@ -111,24 +122,30 @@ export function SealPicker({
             {chosen ? (
               <>
                 <ShieldCheck className="mr-1 inline h-3.5 w-3.5" />
-                Seal {sealRoman(chosen.level)}: {chosen.name}
+                {uiString("seal", locale)} {sealRoman(chosen.level)}:{" "}
+                {tn(chosen, "name", locale)}
               </>
+            ) : locale === "zh" ? (
+              "无玉印：按原始难度航行"
             ) : (
               "No Seal: sail the tier as it stands"
             )}
           </span>
           <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-            +{pct}% Renown
+            +{pct}% {uiString("renown", locale)}
           </span>
         </div>
         <div className="mt-0.5 text-muted-foreground">
           {chosen
-            ? chosen.rule
-            : "The plain tier, with no added hardship and no Renown bonus."}
+            ? tn(chosen, "rule", locale)
+            : locale === "zh"
+              ? "原始难度，无额外挑战，无名望加成。"
+              : "The plain tier, with no added hardship and no Renown bonus."}
         </div>
         {stacking.length > 1 && (
           <div className="mt-1 text-[10px] text-muted-foreground">
-            In force: {stacking.map((s) => s.effect).join(" · ")}
+            {locale === "zh" ? "生效中：" : "In force: "}
+            {stacking.map((s) => tn(s, "effect", locale)).join(" · ")}
           </div>
         )}
       </div>

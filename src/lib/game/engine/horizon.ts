@@ -19,6 +19,8 @@ import {
   CURIOS,
   EDICTS,
   ICONS,
+  ITEM_NAMES_ZH,
+  PORT_NAMES_ZH,
   PORTS_TIER0,
   PORTS_TIER1,
   PORTS_TIER2,
@@ -42,7 +44,7 @@ import {
 } from "../difficulty";
 import { createRng, pick, randInt, weightedPick, type Rng } from "../rng";
 import { sealCurioOfferSize, sealDemandMultiplier } from "../seals";
-import { tidingById, tidingsFor } from "../tidings";
+import { tidingById, tidingOutcomeText, tidingsFor } from "../tidings";
 import {
   CHART_TRAITS,
   CHART_TRAIT_INFO,
@@ -451,20 +453,27 @@ export function pendingTiding(state: GameState): Tiding | undefined {
 }
 
 // Applies one outcome's effects in order and returns the plain lines the
-// resolved card shows. The same effect list the card described, so what a
-// captain read is what the hold, purse, crew and burdens actually get.
+// resolved card shows, in both tongues. The same effect list the card
+// described, so what a captain read is what the hold, purse, crew and
+// burdens actually get. The English line still goes to the shared log;
+// the Chinese line rides along in the record so a zh reader sees the
+// outcome in Chinese without changing what other captains see.
 function applyTidingEffects(
   state: GameState,
   effects: readonly TidingEffect[],
   rng: Rng,
   logs: string[],
-): string[] {
-  const parts: string[] = [];
+): { en: string; zh: string }[] {
+  const parts: { en: string; zh: string }[] = [];
+  const itemZh = (good: string) => ITEM_NAMES_ZH[good] ?? good;
   for (const effect of effects) {
     if (effect.kind === "gold") {
       if (effect.amount >= 0) {
         state.money += effect.amount;
-        parts.push(`Gained ${effect.amount} Gold.`);
+        parts.push({
+          en: `Gained ${effect.amount} Gold.`,
+          zh: `获得 ${effect.amount} 金币。`,
+        });
         logs.push(`💰 Gained ${effect.amount} Gold.`);
       } else {
         const due = Math.abs(effect.amount);
@@ -475,8 +484,11 @@ function applyTidingEffects(
         }
         parts.push(
           paid === due
-            ? `Lost ${due} Gold.`
-            : `Lost ${paid} Gold, all you carried.`,
+            ? { en: `Lost ${due} Gold.`, zh: `失去 ${due} 金币。` }
+            : {
+                en: `Lost ${paid} Gold, all you carried.`,
+                zh: `失去 ${paid} 金币，身上仅余这些。`,
+              },
         );
         logs.push(`💸 Lost ${paid} Gold.`);
       }
@@ -488,8 +500,8 @@ function applyTidingEffects(
       const delta = state.score - before;
       parts.push(
         delta >= 0
-          ? `Gained ${delta} Reputation.`
-          : `Lost ${-delta} Reputation.`,
+          ? { en: `Gained ${delta} Reputation.`, zh: `获得 ${delta} 声望。` }
+          : { en: `Lost ${-delta} Reputation.`, zh: `失去 ${-delta} 声望。` },
       );
       logs.push(
         delta >= 0
@@ -502,7 +514,10 @@ function applyTidingEffects(
       const good = pick(rng, effect.pool);
       const qty = Math.max(0, Math.round(effect.qty));
       state.inventory[good] = (state.inventory[good] || 0) + qty;
-      parts.push(`Gained ${qty} ${good}.`);
+      parts.push({
+        en: `Gained ${qty} ${good}.`,
+        zh: `获得 ${qty} 件${itemZh(good)}。`,
+      });
       logs.push(`📦 Gained ${qty} ${ICONS[good] ?? ""}${good}.`);
       continue;
     }
@@ -519,10 +534,16 @@ function applyTidingEffects(
       }
       const entries = Object.entries(lost);
       if (entries.length === 0) {
-        parts.push("Nothing in the hold was lost.");
+        parts.push({
+          en: "Nothing in the hold was lost.",
+          zh: "舱中并无货物可失。",
+        });
       } else {
         const line = entries.map(([g, n]) => `${n} ${g}`).join(", ");
-        parts.push(`Lost ${line}.`);
+        const lineZh = entries
+          .map(([g, n]) => `${itemZh(g)} ${n} 件`)
+          .join("、");
+        parts.push({ en: `Lost ${line}.`, zh: `失去 ${lineZh}。` });
         logs.push(`📦 Lost cargo: ${line}.`);
       }
       continue;
@@ -530,11 +551,18 @@ function applyTidingEffects(
     if (effect.kind === "burden") {
       const burden = burdenById(effect.burden);
       const name = burden?.name ?? effect.burden;
+      const nameZh = burden?.nameZh ?? name;
       if (state.burdens.includes(effect.burden)) {
-        parts.push(`The Burden ${name} already weighs on you.`);
+        parts.push({
+          en: `The Burden ${name} already weighs on you.`,
+          zh: `负担「${nameZh}」早已压在你身上。`,
+        });
       } else {
         state.burdens.push(effect.burden);
-        parts.push(`The Burden ${name} settles on you.`);
+        parts.push({
+          en: `The Burden ${name} settles on you.`,
+          zh: `负担「${nameZh}」落在你身上。`,
+        });
         if (burden)
           logs.push(
             `${burden.icon} Burden taken: ${burden.name}. ${burden.desc}`,
@@ -545,11 +573,17 @@ function applyTidingEffects(
     if (effect.kind === "lift_one_burden") {
       const lifted = state.burdens[0];
       if (!lifted) {
-        parts.push("No Burden weighed on you.");
+        parts.push({
+          en: "No Burden weighed on you.",
+          zh: "你身上本无负担。",
+        });
       } else {
         state.burdens = state.burdens.filter((b) => b !== lifted);
         const burden = burdenById(lifted);
-        parts.push(`The Burden ${burden?.name ?? lifted} is lifted.`);
+        parts.push({
+          en: `The Burden ${burden?.name ?? lifted} is lifted.`,
+          zh: `负担「${burden?.nameZh ?? burden?.name ?? lifted}」已卸下。`,
+        });
         logs.push(
           `${burden?.icon ?? "🕊️"} The Burden ${burden?.name ?? lifted} is lifted.`,
         );
@@ -560,7 +594,10 @@ function applyTidingEffects(
       const def = workerType(effect.worker);
       const list = state.workers[effect.worker];
       if (!def || !list) {
-        parts.push("No artisan could take the post.");
+        parts.push({
+          en: "No artisan could take the post.",
+          zh: "没有匠人能接下这份活计。",
+        });
       } else {
         list.push({
           task: null,
@@ -568,7 +605,10 @@ function applyTidingEffects(
           producedCount: 0,
           isSkilled: true,
         });
-        parts.push(`A skilled ${def.label} joins your crew.`);
+        parts.push({
+          en: `A skilled ${def.label} joins your crew.`,
+          zh: `一位熟练的${def.labelZh ?? def.label}加入了你的船队。`,
+        });
         logs.push(
           `${def.icon} A skilled ${def.label} joins your crew. Wages are due at settlement.`,
         );
@@ -583,12 +623,18 @@ function applyTidingEffects(
           !state.curios.includes(c.id),
       );
       if (open.length === 0) {
-        parts.push("No jade piece remained to be won.");
+        parts.push({
+          en: "No jade piece remained to be won.",
+          zh: "已无玉制珍玩可赢。",
+        });
       } else {
         const curio = pick(rng, open);
         state.curios.push(curio.id);
         state.curioDeck = state.curioDeck.filter((id) => id !== curio.id);
-        parts.push(`Won the Jade Curio ${curio.name}.`);
+        parts.push({
+          en: `Won the Jade Curio ${curio.name}.`,
+          zh: `赢得了玉制珍玩「${curio.nameZh ?? curio.name}」。`,
+        });
         logs.push(
           `🏺 Jade Curio won: ${curio.icon} ${curio.name}. ${curio.desc}`,
         );
@@ -623,13 +669,18 @@ export function resolveTiding(
   logs.push(story.text);
   logs.push(`📜 ${chosen.label}. ${outcome.text}`);
   const parts = applyTidingEffects(state, outcome.effects, rng, logs);
+  const outcomeZh =
+    tidingOutcomeText(story.id, chosen.id, idx, "zh") ??
+    outcome.textZh ??
+    outcome.text;
   state.tidingHistory.push({
     round: state.currentRound,
     port: state.portOfCall,
     tiding: story.id,
     choice: chosen.id,
     outcome: idx,
-    result: [outcome.text, ...parts].join(" ").slice(0, 400),
+    result: [outcome.text, ...parts.map((p) => p.en)].join(" ").slice(0, 400),
+    resultZh: [outcomeZh, ...parts.map((p) => p.zh)].join("").slice(0, 400),
   });
   return true;
 }
@@ -787,7 +838,24 @@ export function scaledDemand(
 }
 
 // One plain line for a demand, used in the log and on screen.
-export function describeDemand(d: AssessmentDemand): string {
+export function describeDemand(
+  d: AssessmentDemand,
+  locale: "en" | "zh" = "en",
+): string {
+  if (locale === "zh") {
+    if (d.kind === "tribute") return `贡金：缴纳 ${d.gold} 金币`;
+    if (d.kind === "levy") {
+      const goods = d.resources
+        .map(
+          (r) =>
+            `${ICONS[r.type] ?? ""}${ITEM_NAMES_ZH[r.type] ?? r.type}×${r.required}`,
+        )
+        .join("、");
+      return `征课：将 ${goods} 送到 ${PORT_NAMES_ZH[d.port] ?? d.port}`;
+    }
+    if (d.feat === "orders") return `功业：本回合完成 ${d.count} 笔交易订单`;
+    return `功业：回合结束时持有 ${d.gold} 金币`;
+  }
   if (d.kind === "tribute") return `Tribute: pay ${d.gold} Gold`;
   if (d.kind === "levy") {
     const goods = d.resources

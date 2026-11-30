@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { ICONS, RECIPES, WAGES } from "@/lib/game/constants";
+import { ICONS, ITEM_NAMES_ZH, RECIPES, WAGES } from "@/lib/game/constants";
 import {
   assignTask,
   fireWorker,
@@ -17,6 +17,8 @@ import {
 import type { GameContext, GameState, Worker } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useLocale, tn, localeName } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { itemColorResolver } from "@/lib/useColorPreference";
 import { Term } from "../../Term";
 import { ItemIcon } from "../../shared";
@@ -45,6 +47,7 @@ function WorkerList({
   tasks: string[];
   act: (fn: (g: GameState, logs: string[]) => void) => void;
 }) {
+  const { locale } = useLocale();
   if (!list.length) return null;
   return (
     <div
@@ -54,7 +57,7 @@ function WorkerList({
       )}
     >
       <div className="pm-artisan-ink text-xs font-semibold">
-        {icon} {name}s: {list.length}
+        {icon} {name} ×{list.length}
       </div>
       {list.map((w, i) => (
         <div
@@ -64,8 +67,12 @@ function WorkerList({
           <span>
             {name} {i + 1}:{" "}
             {w.task
-              ? `Working on: ${w.task}${w.isSkilled ? " (Skilled)" : ""}`
-              : `Idle${w.isSkilled ? " ⭐ Skilled" : ""}`}
+              ? locale === "zh"
+                ? `生产中: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (熟练)" : ""}`
+                : `Working on: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (Skilled)" : ""}`
+              : locale === "zh"
+                ? `空闲${w.isSkilled ? " ⭐ 熟练" : ""}`
+                : `Idle${w.isSkilled ? " ⭐ Skilled" : ""}`}
           </span>
           {!w.task && (
             // Quiet until you reach for it, but still edged so it reads as a
@@ -78,7 +85,7 @@ function WorkerList({
               className="h-6 px-2 text-[10px] rounded border border-rose-500/25 bg-rose-500/5 text-rose-600/90 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-600 dark:text-rose-400/90 dark:hover:text-rose-300"
               onClick={() => act((g, l) => fireWorker(g, type, i, l))}
             >
-              Dismiss ({WAGES[type]}💰)
+              {locale === "zh" ? "辞退" : "Dismiss"} ({WAGES[type]}💰)
             </Button>
           )}
         </div>
@@ -87,7 +94,10 @@ function WorkerList({
         {tasks.map((t) => {
           const recipe = RECIPES[t];
           const mats = Object.entries(recipe.materials)
-            .map(([m, a]) => `${ICONS[m]}${m}×${a}`)
+            .map(
+              ([m, a]) =>
+                `${ICONS[m]}${localeName(m, ITEM_NAMES_ZH, locale)}×${a}`,
+            )
             .join("+");
           return (
             <Button
@@ -97,7 +107,9 @@ function WorkerList({
               className="pm-artisan-chip h-7 px-2.5 text-[10px] rounded border"
               onClick={() => act((g, l) => assignTask(g, type, t, l))}
             >
-              Make {t} (Need {mats})
+              {locale === "zh"
+                ? `制作 ${localeName(t, ITEM_NAMES_ZH, locale)} (需 ${mats})`
+                : `Make ${localeName(t, ITEM_NAMES_ZH, locale)} (Need ${mats})`}
             </Button>
           );
         })}
@@ -123,6 +135,7 @@ export function WorkerMgmt({
   // plain COLORS lookup when a caller hasn't wired useColorPreference in.
   colorFor?: (item: string) => string | undefined;
 }) {
+  const { locale } = useLocale();
   const resolveColor = itemColorResolver(colorFor);
   // Driven by the roster rather than three hardcoded artisans, so the
   // Coppersmith and Potter a charter brings are hirable, payable, and
@@ -150,57 +163,82 @@ export function WorkerMgmt({
   return (
     <div className="max-w-3xl mx-auto">
       <div className="text-2xl font-bold text-center mb-1">
-        👥 Artisan Management
+        👥 {uiString("phase_worker", locale)}
       </div>
       <p className="text-center text-sm text-muted-foreground mb-4">
-        💰 Current Funds: {game.money} Gold | 📦 See Inventory on the left
+        💰{" "}
+        {locale === "zh"
+          ? `当前资金：${game.money} 金币`
+          : `Current Funds: ${game.money} Gold`}{" "}
+        | 📦 {locale === "zh" ? "库存见左侧" : "See Inventory on the left"}
       </p>
 
       <div className="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 p-3.5 mb-4 text-xs">
-        <strong>⏱️ Production Cycle: What Happens When</strong>
+        <strong>
+          ⏱️{" "}
+          {locale === "zh"
+            ? "生产周期：各阶段流程"
+            : "Production Cycle: What Happens When"}
+        </strong>
         <div className="grid grid-cols-4 gap-1.5 mt-2 text-center">
           <div className="pm-grad-emerald text-white rounded-md py-1.5">
-            <div>📋 Now</div>
+            <div>📋 {locale === "zh" ? "当前" : "Now"}</div>
             <div className="text-[9px] opacity-90">
-              Assign task
+              {locale === "zh" ? "分配任务" : "Assign task"}
               <br />
-              consume materials
+              {locale === "zh" ? "消耗材料" : "consume materials"}
             </div>
           </div>
           <div className="pm-grad-primary text-white rounded-md py-1.5">
-            <div>🤝 Phase 2</div>
-            <div className="text-[9px] opacity-90">Trade orders</div>
+            <div>🤝 {locale === "zh" ? "第二阶段" : "Phase 2"}</div>
+            <div className="text-[9px] opacity-90">
+              {uiString("phase_trade", locale)}
+            </div>
           </div>
           <div className="pm-grad-amber text-white rounded-md py-1.5">
-            <div>✅ Phase 3</div>
+            <div>✅ {locale === "zh" ? "第三阶段" : "Phase 3"}</div>
             <div className="text-[9px] opacity-90">
-              Items produced
-              <br />+ wages paid
+              {locale === "zh" ? "成品产出" : "Items produced"}
+              <br />
+              {locale === "zh" ? "+ 支付工资" : "+ wages paid"}
             </div>
           </div>
           <div className="bg-fuchsia-600 text-white rounded-md py-1.5">
-            <div>🚢 Phase 4</div>
-            <div className="text-[9px] opacity-90">Shipyard</div>
+            <div>🚢 {locale === "zh" ? "第四阶段" : "Phase 4"}</div>
+            <div className="text-[9px] opacity-90">
+              {uiString("phase_shipyard", locale)}
+            </div>
           </div>
         </div>
         <div className="mt-2 text-emerald-700 dark:text-emerald-300">
-          💡 Materials consumed <strong>now</strong>. Finished goods and wage
-          deductions happen at <strong>Phase 3</strong>, not instantly.
+          {locale === "zh" ? (
+            <>
+              💡 材料<strong>立即</strong>消耗。成品产出和工资扣除在
+              <strong>第三阶段</strong>结算。
+            </>
+          ) : (
+            <>
+              💡 Materials consumed <strong>now</strong>. Finished goods and
+              wage deductions happen at <strong>Phase 3</strong>, not instantly.
+            </>
+          )}
         </div>
       </div>
 
       <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
-        <h3 className="text-center font-semibold mb-2">📦 Current Inventory</h3>
+        <h3 className="text-center font-semibold mb-2">
+          📦 {locale === "zh" ? "当前库存" : "Current Inventory"}
+        </h3>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <strong className="text-xs text-teal-700 dark:text-teal-300">
-              Raw Materials:
+              {uiString("raw_materials", locale)}:
             </strong>
             {unlockedResources(game, game.currentRound).map((r) => (
               <div key={r} className="flex items-center text-[11px] py-0.5">
                 <ItemIcon item={r} className="mr-1.5 h-3.5 w-3.5" />
                 <span className="flex-1" style={{ color: resolveColor(r) }}>
-                  {r}
+                  {localeName(r, ITEM_NAMES_ZH, locale)}
                 </span>
                 <b style={{ color: resolveColor(r) }}>
                   {game.inventory[r] || 0}
@@ -210,13 +248,13 @@ export function WorkerMgmt({
           </div>
           <div>
             <strong className="text-xs text-teal-700 dark:text-teal-300">
-              Finished Goods:
+              {uiString("finished_goods", locale)}:
             </strong>
             {openProducts.map((r) => (
               <div key={r} className="flex items-center text-[11px] py-0.5">
                 <ItemIcon item={r} className="mr-1.5 h-3.5 w-3.5" />
                 <span className="flex-1" style={{ color: resolveColor(r) }}>
-                  {r}
+                  {localeName(r, ITEM_NAMES_ZH, locale)}
                 </span>
                 <b style={{ color: resolveColor(r) }}>
                   {game.inventory[r] || 0}
@@ -230,7 +268,10 @@ export function WorkerMgmt({
       {nW > 0 && (
         <div className="rounded-xl bg-orange-500/[0.06] border border-orange-500/20 p-3.5 mb-4">
           <h3 className="text-center font-semibold mb-2 text-orange-700 dark:text-orange-300">
-            💰 Pending Payroll: Deducted at Phase 3
+            💰{" "}
+            {locale === "zh"
+              ? "待付工资：第三阶段扣除"
+              : "Pending Payroll: Deducted at Phase 3"}
           </h3>
           <div className="text-xs space-y-0.5">
             {roster
@@ -243,17 +284,19 @@ export function WorkerMgmt({
                   <span>
                     {r.icon}{" "}
                     <span className="pm-artisan-ink font-medium">
-                      {r.list.length}× {r.label}
+                      {r.list.length}× {tn(r, "label", locale)}
                     </span>{" "}
-                    @ {r.cost}g
+                    @ {r.cost} {uiString("gold", locale)}
                   </span>
-                  <b>{r.due} Gold</b>
+                  <b>
+                    {r.due} {uiString("gold", locale)}
+                  </b>
                 </div>
               ))}
             <div className="flex justify-between border-t border-orange-500/20 pt-1 mt-1 font-bold">
-              <span>💸 Total Wages Due</span>
+              <span>💸 {locale === "zh" ? "工资合计" : "Total Wages Due"}</span>
               <span className="text-rose-600 dark:text-rose-400">
-                {totalWages} Gold
+                {totalWages} {uiString("gold", locale)}
               </span>
             </div>
           </div>
@@ -261,25 +304,30 @@ export function WorkerMgmt({
       )}
 
       <div className="rounded-xl bg-amber-500/[0.05] border border-teal-500/15 p-4 mb-4">
-        <h3 className="text-center font-semibold mb-2">🔨 Hire Artisans</h3>
+        <h3 className="text-center font-semibold mb-2">
+          🔨 {uiString("hire_artisan", locale)}
+        </h3>
         <div className="text-xs space-y-1 mb-3">
           {roster.map((r) => (
             <div key={r.id} className={artisanTint(r.id)}>
               <strong className="pm-artisan-ink">
-                {r.icon} <Term term={r.label}>{r.label}</Term>
+                {r.icon} <Term term={r.label}>{tn(r, "label", locale)}</Term>
               </strong>
               :{" "}
               {r.tasks
                 .map((t) => {
                   const mats = Object.entries(RECIPES[t]?.materials ?? {})
-                    .map(([m, a]) => `${a} ${m}`)
+                    .map(
+                      ([m, a]) =>
+                        `${a} ${localeName(m, ITEM_NAMES_ZH, locale)}`,
+                    )
                     .join("+");
-                  return `${t}(${mats})`;
+                  return `${localeName(t, ITEM_NAMES_ZH, locale)}(${mats})`;
                 })
-                .join(" or ")}
+                .join(locale === "zh" ? " 或 " : " or ")}
               ,{" "}
               <span className="text-orange-600 dark:text-orange-400">
-                {WAGES[r.id]} Gold/round
+                {WAGES[r.id]} {locale === "zh" ? "金币/回合" : "Gold/round"}
               </span>
             </div>
           ))}
@@ -301,7 +349,8 @@ export function WorkerMgmt({
               )}
               onClick={() => act((g, l) => hireWorker(g, r.id, l))}
             >
-              {r.icon} Hire {r.label} ({r.cost}💰/round)
+              {r.icon} {uiString("hire", locale)} {tn(r, "label", locale)} (
+              {r.cost}💰/{uiString("round", locale)})
             </Button>
           ))}
         </div>
@@ -310,7 +359,7 @@ export function WorkerMgmt({
       {nW > 0 ? (
         <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
           <h3 className="text-center font-semibold mb-2">
-            👥 Artisan Status & Tasks
+            👥 {locale === "zh" ? "匠人状态与任务" : "Artisan Status & Tasks"}
           </h3>
           {roster.map((r) => (
             <WorkerList
@@ -318,7 +367,7 @@ export function WorkerMgmt({
               type={r.id}
               icon={r.icon}
               list={r.list}
-              name={r.label}
+              name={tn(r, "label", locale)}
               tasks={r.tasks}
               act={act}
             />
@@ -329,7 +378,11 @@ export function WorkerMgmt({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel="✅ Complete Management, Set Sail"
+        idleLabel={
+          locale === "zh"
+            ? "✅ 管理完毕，起航"
+            : "✅ Complete Management, Set Sail"
+        }
         onConfirm={() => phaseSync.markReady((g, l) => startPhase2(g, ctx, l))}
       />
     </div>

@@ -12,6 +12,10 @@ import {
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
+import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
+import { useLocale, localeName } from "@/lib/i18n";
+import { materialDetailsZh } from "@/lib/i18n/pricingText";
+import { uiString } from "@/lib/i18n/strings";
 import { Anchor } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
@@ -36,6 +40,7 @@ function MarketPriceReference({
   game: GameState;
   colorFor: (item: string) => string | undefined;
 }) {
+  const { locale } = useLocale();
   const goods = [
     ...unlockedResources(game, game.currentRound),
     ...unlockedProducts(game, game.currentRound),
@@ -43,7 +48,9 @@ function MarketPriceReference({
   return (
     <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] px-3.5 py-2.5 mb-3.5">
       <div className="text-[10px] font-semibold tracking-wide text-muted-foreground/80 mb-1.5">
-        MARKET PRICE REFERENCE (hover for details)
+        {locale === "zh"
+          ? "市场行情参考（悬停查看详情）"
+          : "MARKET PRICE REFERENCE (hover for details)"}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 [@media(max-height:520px)]:flex-nowrap [@media(max-height:520px)]:overflow-x-auto [@media(max-height:520px)]:pb-1">
         {goods.map((item) => (
@@ -59,7 +66,8 @@ function MarketPriceReference({
               className="shrink-0 text-[11px] whitespace-nowrap"
               style={{ color: colorFor(item) }}
             >
-              <ItemIcon item={item} className="h-3 w-3" /> {item}
+              <ItemIcon item={item} className="h-3 w-3" />{" "}
+              {localeName(item, ITEM_NAMES_ZH, locale)}
             </span>
           </Term>
         ))}
@@ -86,12 +94,13 @@ export function Purchase({
   colorFor?: (item: string) => string | undefined;
 }) {
   const resolveColor = itemColorResolver(colorFor);
+  const { locale } = useLocale();
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold flex items-center gap-2">
           <Anchor className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-          Port Merchant Exchange
+          {uiString("phase_purchase", locale)}
         </h2>
         <Button
           variant="secondary"
@@ -99,12 +108,16 @@ export function Purchase({
           className="rounded-lg"
           onClick={onShowRumors}
         >
-          🔮 Broker's Rumor Board
+          🔮 {uiString("broker_whisper_panel", locale)}
         </Button>
       </div>
       <RumorBanner
         intel={game.revealedIntel}
-        hint="(a matching order is guaranteed in Phase 2, buy accordingly)."
+        hint={
+          locale === "zh"
+            ? "（密语订单保证在第2阶段出现，请按需采购）。"
+            : "(a matching order is guaranteed in Phase 2, buy accordingly)."
+        }
       />
       <MarketPriceReference game={game} colorFor={resolveColor} />
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -124,9 +137,11 @@ export function Purchase({
               )}
             >
               <div className="px-3.5 py-2 text-xs font-semibold border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-between">
-                <span>📍 {c.port}</span>
+                <span>📍 {localeName(c.port, PORT_NAMES_ZH, locale)}</span>
                 <span className="text-muted-foreground">
-                  {c.isProductCard ? "Product" : "Raw Material"}
+                  {c.isProductCard
+                    ? uiString("product", locale)
+                    : uiString("raw_material", locale)}
                 </span>
               </div>
               <div className="p-3.5 flex-1 space-y-1.5">
@@ -135,25 +150,26 @@ export function Purchase({
                     <ItemIcon item={r.type} className="mr-1.5 h-4 w-4" />
                     <Term
                       term={r.type}
-                      content={priceAwareTermContent(game, r.type)}
+                      content={priceAwareTermContent(game, r.type, locale)}
                     >
                       <span
                         className="font-medium"
                         style={{ color: resolveColor(r.type) }}
                       >
-                        {r.type}
+                        {localeName(r.type, ITEM_NAMES_ZH, locale)}
                       </span>
                     </Term>
                     <span className="mx-1.5">×{r.quantity}</span>
                     <span className="ml-auto text-muted-foreground">
-                      Unit: {r.price}💰
+                      {uiString("per_unit", locale)}: {r.price}💰
                     </span>
                   </div>
                 ))}
                 {c.isProductCard && c.resources[0].materialCost ? (
                   <div className="text-[10px] text-muted-foreground pl-6">
-                    📦 Mat Cost: {c.resources[0].materialCost} Gold (
-                    {c.resources[0].materialDetails})
+                    {locale === "zh"
+                      ? `📦 材料成本：${c.resources[0].materialCost} 金币（${materialDetailsZh(c.resources[0].materialDetails ?? "")}）`
+                      : `📦 Mat Cost: ${c.resources[0].materialCost} Gold (${c.resources[0].materialDetails})`}
                   </div>
                 ) : null}
                 <div className="pt-2 mt-1 border-t border-dashed border-black/10 dark:border-white/10">
@@ -161,12 +177,15 @@ export function Purchase({
                     content={<PriceBreakdownTooltip breakdown={breakdown} />}
                   >
                     <span className="text-rose-600 dark:text-rose-400 font-bold text-sm">
-                      💰 Total: {finalCost} Gold
+                      💰 {locale === "zh" ? "合计" : "Total"}: {finalCost}{" "}
+                      {uiString("gold", locale)}
                     </span>
                   </Term>
                   {finalCost < c.totalCost && (
                     <span className="text-muted-foreground text-[10px] ml-1">
-                      (Was {c.totalCost})
+                      {locale === "zh"
+                        ? `（原价 ${c.totalCost}）`
+                        : `(Was ${c.totalCost})`}
                     </span>
                   )}
                 </div>
@@ -181,7 +200,9 @@ export function Purchase({
                   disabled={!canAfford}
                   onClick={() => act((g, l) => purchaseCard(g, c.id, l))}
                 >
-                  {purchased ? "✅ Purchased" : `🛒 Buy (${finalCost}💰)`}
+                  {purchased
+                    ? `✅ ${uiString("already_purchased", locale)}`
+                    : `🛒 ${uiString("buy", locale)} (${finalCost}💰)`}
                 </Button>
               </div>
             </div>
@@ -191,7 +212,11 @@ export function Purchase({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel="✅ Complete Purchase, Continue"
+        idleLabel={
+          locale === "zh"
+            ? "✅ 完成采购，继续"
+            : "✅ Complete Purchase, Continue"
+        }
         onConfirm={() => phaseSync.markReady((g, l) => completePhase1(g, l))}
       />
     </div>

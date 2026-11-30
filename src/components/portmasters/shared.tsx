@@ -30,7 +30,9 @@ export function Avatar({
   className?: string;
   ring?: boolean;
 }) {
-  const initial = (name || "?").trim().charAt(0).toUpperCase();
+  // Array.from keeps a name that opens with an emoji whole, where charAt(0)
+  // would take only half of its surrogate pair and draw a broken glyph.
+  const initial = (Array.from((name || "?").trim())[0] ?? "?").toUpperCase();
   const c1 = `oklch(0.53 0.125 ${hue}deg)`;
   const c2 = `oklch(0.44 0.115 ${(hue + 38) % 360}deg)`;
   return (
@@ -49,7 +51,10 @@ export function Avatar({
       }}
       aria-hidden
     >
-      {initial}
+      {/* A capital sits above the line box center, since the descent below
+          the baseline is empty. The nudge puts the ink itself at the center
+          of the circle rather than the line box that carries it. */}
+      <span className="inline-block translate-y-[0.04em]">{initial}</span>
     </div>
   );
 }

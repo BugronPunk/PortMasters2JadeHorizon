@@ -1,12 +1,9 @@
 "use client";
 
-import {
-  ORIGINS,
-  originById,
-  originUnlocked,
-  type OriginId,
-} from "@/lib/game/constants";
+import { ORIGINS, originUnlocked, type OriginId } from "@/lib/game/constants";
 import { originGoldDelta } from "@/lib/game/engine";
+import { useLocale, tn } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { cn } from "@/lib/utils";
 import { Term } from "./Term";
 
@@ -31,6 +28,7 @@ export function OriginPicker({
   funds: number;
   className?: string;
 }) {
+  const { locale } = useLocale();
   const current = selected ?? "free_trader";
   const previewFunds = funds + originGoldDelta(current);
   return (
@@ -44,17 +42,22 @@ export function OriginPicker({
     >
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="text-[13px] font-semibold">
-          ⚓ <Term term="Captain Origin">Captain Origin</Term>
+          ⚓{" "}
+          <Term term="Captain Origin">{uiString("select_origin", locale)}</Term>
         </div>
         <div className="text-[11px] text-muted-foreground">
-          Starting funds{" "}
+          {locale === "zh" ? "启航资金" : "Starting funds"}{" "}
           <span className="font-semibold text-foreground">
-            {previewFunds} Gold
+            {previewFunds} {uiString("gold", locale)}
           </span>
           {previewFunds !== funds && (
             <span className="text-amber-700 dark:text-amber-300">
               {" "}
-              (costs {Math.abs(originGoldDelta(current))} Gold)
+              (
+              {locale === "zh"
+                ? `消耗 ${Math.abs(originGoldDelta(current))} 金币`
+                : `costs ${Math.abs(originGoldDelta(current))} Gold`}
+              )
             </span>
           )}
         </div>
@@ -72,7 +75,13 @@ export function OriginPicker({
               aria-pressed={active}
               disabled={locked}
               onClick={() => onSelect(o.id)}
-              title={locked ? `Unlocks at Renown ${o.unlockLevel}` : o.rule}
+              title={
+                locked
+                  ? locale === "zh"
+                    ? `名望${o.unlockLevel}级解锁`
+                    : `Unlocks at Renown ${o.unlockLevel}`
+                  : tn(o, "rule", locale)
+              }
               className={cn(
                 "min-w-0 cursor-pointer rounded-xl border p-2.5 text-left transition-[border-color,background-color,box-shadow,transform]",
                 locked && "cursor-not-allowed opacity-55",
@@ -85,28 +94,30 @@ export function OriginPicker({
               <div className="flex min-w-0 items-center gap-1.5">
                 <span>{o.icon}</span>
                 <span className="min-w-0 text-[12px] font-semibold pm-wrap">
-                  {o.name}
+                  {tn(o, "name", locale)}
                 </span>
                 {locked && (
-                  <span className="ml-auto text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                    Renown {o.unlockLevel}
+                  <span className="ml-auto shrink-0 whitespace-nowrap text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    {locale === "zh"
+                      ? `名望 ${o.unlockLevel}`
+                      : `Renown ${o.unlockLevel}`}
                   </span>
                 )}
               </div>
               <p className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                {locked ? `Unlocks at Renown ${o.unlockLevel}.` : o.loadout}
+                {locked
+                  ? locale === "zh"
+                    ? `名望${o.unlockLevel}级解锁。`
+                    : `Unlocks at Renown ${o.unlockLevel}.`
+                  : tn(o, "loadout", locale)}
               </p>
               <p className="mt-1 text-[11px] leading-snug text-foreground/70 pm-wrap">
-                {o.rule}
+                {tn(o, "rule", locale)}
               </p>
             </button>
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-        {originById(current).icon} {originById(current).name}:{" "}
-        {originById(current).rule}
-      </p>
     </div>
   );
 }

@@ -160,6 +160,40 @@ export const PORTS_TIER0 = [
 export const PORTS_TIER1 = ["Fuzhou Port", "Goryeo Port"] as const;
 export const PORTS_TIER2 = ["Srivijaya Port", "Dashi Port"] as const;
 
+// [BILINGUAL] Lookup maps for item and port display names. Used by
+// localeName() so components can resolve a name without touching the
+// data type of every inventory key.
+export const ITEM_NAMES_ZH: Record<string, string> = {
+  Hemp: "麻布",
+  Silk: "丝绸",
+  Tea: "茶叶",
+  "Porcelain Clay": "瓷土",
+  "Copper Ore": "铜矿",
+  Spices: "香料",
+  Pearls: "珍珠",
+  "Linen Clothes": "麻衣",
+  "Cotton Clothes": "布衣",
+  Brocade: "绫罗绸缎",
+  Sachet: "香囊",
+  "Bronze Mirror": "紫铜镜",
+  "Celadon Ware": "青瓷器",
+  "Foreign Balm": "蕃香脂",
+  "Pearl String": "珠链",
+  Gold: "金币",
+};
+
+export const PORT_NAMES_ZH: Record<string, string> = {
+  "Quanzhou Port": "泉州港",
+  "Guangzhou Port": "广州港",
+  "Ningbo Port": "宁波港",
+  "Yangzhou Port": "扬州港",
+  "Hangzhou Port": "杭州港",
+  "Fuzhou Port": "福州港",
+  "Goryeo Port": "高丽港",
+  "Srivijaya Port": "三佛齐港",
+  "Dashi Port": "大食港",
+};
+
 export const RECIPES: Record<
   string,
   { materials: Record<string, number>; value: number; worker_type: string }
@@ -262,7 +296,9 @@ export type WorkerTypeId =
 export type WorkerType = {
   id: WorkerTypeId;
   label: string;
+  labelZh?: string; // [BILINGUAL]
   plural: string;
+  pluralZh?: string; // [BILINGUAL]
   icon: string;
   wage: number;
   tier: number;
@@ -272,7 +308,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "weaver",
     label: "Weaver",
+    labelZh: "织女",
     plural: "Weavers",
+    pluralZh: "织女",
     icon: "👩‍🔧",
     wage: 8,
     tier: 0,
@@ -280,7 +318,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "master",
     label: "Master Weaver",
+    labelZh: "纺织大师",
     plural: "Master Weavers",
+    pluralZh: "纺织大师",
     icon: "👩‍🎨",
     wage: 12,
     tier: 0,
@@ -288,7 +328,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "sachet_maker",
     label: "Sachet Maker",
+    labelZh: "香囊师",
     plural: "Sachet Makers",
+    pluralZh: "香囊师",
     icon: "🌸",
     wage: 20,
     tier: 0,
@@ -296,7 +338,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "coppersmith",
     label: "Coppersmith",
+    labelZh: "铜匠",
     plural: "Coppersmiths",
+    pluralZh: "铜匠",
     icon: "🪞",
     wage: 12,
     tier: 1,
@@ -304,7 +348,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "potter",
     label: "Potter",
+    labelZh: "陶匠",
     plural: "Potters",
+    pluralZh: "陶匠",
     icon: "🫖",
     wage: 14,
     tier: 1,
@@ -312,7 +358,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "perfumer",
     label: "Perfumer",
+    labelZh: "香料师",
     plural: "Perfumers",
+    pluralZh: "香料师",
     icon: "🧴",
     wage: 18,
     tier: 2,
@@ -320,7 +368,9 @@ export const WORKER_TYPES: WorkerType[] = [
   {
     id: "jeweler",
     label: "Jeweler",
+    labelZh: "珠宝匠",
     plural: "Jewelers",
+    pluralZh: "珠宝匠",
     icon: "📿",
     wage: 24,
     tier: 2,
@@ -395,9 +445,12 @@ export type TradeLineId =
 export type TradeLine = {
   id: TradeLineId;
   name: string;
+  nameZh?: string; // [BILINGUAL]
   icon: string;
   light: string;
+  lightZh?: string; // [BILINGUAL]
   capstone: string;
+  capstoneZh?: string; // [BILINGUAL]
   tone: string;
 };
 
@@ -405,58 +458,79 @@ export const TRADE_LINES: TradeLine[] = [
   {
     id: "loom",
     name: "Loom",
+    nameZh: "织造",
     icon: "🧵",
     light: "Hemp and Silk cost 1 Gold less per unit.",
+    lightZh: "麻布与丝绸每件便宜1金币。",
     capstone: "Brocade and Sachet orders pay 15% more.",
+    capstoneZh: "绫罗绸缎与香囊订单报酬提高15%。",
     tone: "border-rose-500/30 text-rose-200",
   },
   {
     id: "kiln",
     name: "Kiln",
+    nameZh: "窑火",
     icon: "🏮",
     light: "Porcelain Clay and Copper Ore cost 1 Gold less per unit.",
+    lightZh: "瓷土与铜矿每件便宜1金币。",
     capstone: "Celadon Ware and Bronze Mirror orders pay 15% more.",
+    capstoneZh: "青瓷器与紫铜镜订单报酬提高15%。",
     tone: "border-orange-500/30 text-orange-200",
   },
   {
     id: "freight",
     name: "Freight",
+    nameZh: "航运",
     icon: "⚓",
     light:
       "Every order's freight is 2 Gold cheaper, never below its minimum, before module discounts.",
+    lightZh: "每张订单运费便宜2金币，不低于下限，船械折扣另算。",
     capstone: "No order's freight exceeds 10 Gold before any Edict changes it.",
+    capstoneZh: "在敕令改动之前，任何订单运费不超过10金币。",
     tone: "border-sky-500/30 text-sky-200",
   },
   {
     id: "broker",
     name: "Broker",
+    nameZh: "牙行",
     icon: "🕵️",
     light: "Broker rumors cost 2 Gold less.",
+    lightZh: "牙行密语便宜2金币。",
     capstone: "Orders backed by a revealed tip pay 15% more.",
+    capstoneZh: "由密语保底的订单报酬提高15%。",
     tone: "border-violet-500/30 text-violet-200",
   },
   {
     id: "southern_seas",
     name: "Southern Seas",
+    nameZh: "南洋",
     icon: "🧭",
     light: "Pirate raid risk is 10% lower.",
+    lightZh: "海盗袭扰概率降低10%。",
     capstone: "Foreign Balm and Pearl String orders pay 15% more.",
+    capstoneZh: "蕃香脂与珠链订单报酬提高15%。",
     tone: "border-cyan-500/30 text-cyan-200",
   },
   {
     id: "crew",
     name: "Crew",
+    nameZh: "匠坊",
     icon: "🛠️",
     light: "Wages are 10% lower.",
+    lightZh: "匠人工资降低10%。",
     capstone: "Every working artisan makes one extra item each round.",
+    capstoneZh: "每位在岗匠人每回合额外多产1件。",
     tone: "border-amber-500/30 text-amber-200",
   },
   {
     id: "ledger",
     name: "Ledger",
+    nameZh: "账房",
     icon: "📜",
     light: "Income tax is 2 points lower.",
+    lightZh: "所得税降低2个百分点。",
     capstone: "VAT is halved.",
+    capstoneZh: "增值税减半。",
     tone: "border-emerald-500/30 text-emerald-200",
   },
 ];
@@ -481,12 +555,12 @@ export type OriginId =
 export type Origin = {
   id: OriginId;
   name: string;
+  nameZh?: string; // [BILINGUAL]
   icon: string;
-  // What the captain starts the voyage with, in plain player words.
   loadout: string;
-  // The lasting rule, in plain player words.
+  loadoutZh?: string; // [BILINGUAL]
   rule: string;
-  // The Renown level that unlocks this origin.
+  ruleZh?: string; // [BILINGUAL]
   unlockLevel: number;
 };
 
@@ -494,49 +568,67 @@ export const ORIGINS: Origin[] = [
   {
     id: "free_trader",
     name: "The Free Trader",
+    nameZh: "自由商人",
     icon: "🧭",
     loadout: "The standard start",
+    loadoutZh: "标准起始",
     rule: "The first boon reroll each leg is free, unless a Jade Seal sets a price.",
+    ruleZh: "每段航段第一次重选福缘免费，除非玉印另有定价。",
     unlockLevel: 1,
   },
   {
     id: "silk_heiress",
     name: "The Silk Heiress",
+    nameZh: "丝绸世家",
     icon: "🧵",
     loadout: "A skilled Master Weaver, 6 extra Silk, 30 Gold less",
+    loadoutZh: "一位熟练纺织大师，6匹丝绸，少30金币",
     rule: "Loom line bonuses need one fewer piece.",
+    ruleZh: "织造商路所需件数减一。",
     unlockLevel: 1,
   },
   {
     id: "shipwrights_daughter",
     name: "The Shipwright's Daughter",
+    nameZh: "船匠之后",
     icon: "🛠️",
     loadout: "Ship level 1, 25 Gold less",
+    loadoutZh: "船只1级，少25金币",
     rule: "Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer four choices.",
+    ruleZh: "船坞升级便宜10金币（在船坞折扣之前计算），船械抽选给4个选项。",
     unlockLevel: 2,
   },
   {
     id: "smuggler",
     name: "The Smuggler",
+    nameZh: "走私枭雄",
     icon: "🏴‍☠️",
     loadout: "Ship level 1 with Smuggler's Hold installed",
+    loadoutZh: "船只1级且装有走私暗舱",
     rule: "Raid chance is 5 points higher before reductions, and rumors cost 1 Gold.",
+    ruleZh: "海盗袭扰概率在各项减免之前高出5个百分点，密语只要1金币。",
     unlockLevel: 4,
   },
   {
     id: "imperial_clerk",
     name: "The Imperial Clerk",
+    nameZh: "朝廷书吏",
     icon: "📜",
     loadout: "20 Gold less",
+    loadoutZh: "少20金币",
     rule: "Assessments demand 15% less.",
+    ruleZh: "朝廷考核要求降低15%。",
     unlockLevel: 6,
   },
   {
     id: "pilgrim",
     name: "The Pilgrim",
+    nameZh: "朝圣香客",
     icon: "🏺",
     loadout: "A Jade Curio chosen from two, 30 Gold less",
+    loadoutZh: "从两件玉制珍玩中选一件，少30金币",
     rule: "Tidings show exact odds, and Temples shed Burdens for free.",
+    ruleZh: "见闻显示精确概率，庙宇卸下负担免费。",
     unlockLevel: 8,
   },
 ];
@@ -560,10 +652,10 @@ export function originUnlocked(id: OriginId, renownLevel: number): boolean {
 export type Boon = {
   id: string;
   name: string;
+  nameZh?: string; // [BILINGUAL]
   icon: string;
   desc: string;
-  // [HORIZON 05] The Trade Line this boon belongs to. Only a Horizon Voyage
-  // reads it, so a classic draft is unchanged. Absent is the same as null.
+  descZh?: string; // [BILINGUAL]
   line?: TradeLineId | null;
   modifiers: Record<string, number>;
 };
@@ -572,64 +664,82 @@ export const BOONS_TIER0: Boon[] = [
   {
     id: "silk_wind",
     name: "Silk Winds",
+    nameZh: "丝路顺风",
     icon: "🌬️",
     desc: "Freight on orders carrying Silk, Cotton Clothes, Brocade or Sachet is halved this round, down to the freight minimum.",
+    descZh:
+      "本回合载有丝绸、布衣、绫罗绸缎或香囊的订单运费减半，不低于运费下限。",
     line: "loom",
     modifiers: { transport_silk_discount: 0.5 },
   },
   {
     id: "favorable_tides",
     name: "Favorable Tides",
+    nameZh: "顺风顺水",
     icon: "🌊",
     desc: "Freight is 4 Gold cheaper on every order this round, never below 5 Gold (3 with the Tide Table), before module discounts.",
+    descZh:
+      "本回合所有订单运费减4金币，不低于5金币（持有潮汐宝图则不低于3金币），船械折扣另算。",
     line: "freight",
     modifiers: { transport_flat_discount: 4 },
   },
   {
     id: "merchant_charm",
     name: "Merchant's Charm",
+    nameZh: "商贾魅力",
     icon: "✨",
     desc: "15% discount on all port purchases this round.",
+    descZh: "本回合港口采购一律八五折。",
     line: "ledger",
     modifiers: { purchase_discount: 0.15 },
   },
   {
     id: "artisan_inspiration",
     name: "Artisan's Inspiration",
+    nameZh: "匠人灵感",
     icon: "🔨",
     desc: "Every working artisan produces +1 extra item this round.",
+    descZh: "本回合每位在岗匠人额外多产1件。",
     line: "crew",
     modifiers: { worker_bonus_production: 1 },
   },
   {
     id: "emergency_loan",
     name: "Emergency Loan",
+    nameZh: "紧急钱庄",
     icon: "💰",
     desc: "Gain 40 Gold immediately. No strings attached.",
+    descZh: "立即获得40金币，无需偿还。",
     line: "ledger",
     modifiers: { instant_gold: 40 },
   },
   {
     id: "tax_shelter",
     name: "Tax Shelter",
+    nameZh: "免税恩令",
     icon: "📜",
     desc: "Income tax rate is 5% this round, before port and Trade Line modifiers.",
+    descZh: "本回合所得税率降至5%，港口与商路加成另算。",
     line: "ledger",
     modifiers: { income_tax_override: 0.05 },
   },
   {
     id: "hemp_monopoly",
     name: "Hemp Monopoly",
+    nameZh: "麻布专营",
     icon: "🧶",
     desc: "Hemp purchase prices reduced by 2 Gold per unit this round.",
+    descZh: "本回合麻布采购单价降低2金币。",
     line: "loom",
     modifiers: { hemp_price_reduction: 2 },
   },
   {
     id: "master_apprentice",
     name: "Master's Apprentice",
+    nameZh: "学徒传承",
     icon: "🎓",
     desc: "All artisan wages are halved this round.",
+    descZh: "本回合所有匠人工资减半。",
     line: "crew",
     modifiers: { hire_discount: 0.5 },
   },
@@ -641,24 +751,30 @@ export const BOONS_TIER1: Boon[] = [
   {
     id: "farsight",
     name: "Farsight",
+    nameZh: "千里慧眼",
     icon: "🔮",
     desc: "Reveals one Broker's rumor for free this round.",
+    descZh: "本回合免费获得1条牙行密语线索。",
     line: "broker",
     modifiers: { free_intel: 1 },
   },
   {
     id: "kiln_and_forge_guild",
     name: "Kiln and Forge Guild",
+    nameZh: "陶铜联号",
     icon: "🏮",
     desc: "Celadon Ware & Bronze Mirror orders pay 15% more this round.",
+    descZh: "本回合青瓷器与紫铜镜订单报酬提高15%。",
     line: "kiln",
     modifiers: { charter_order_bonus: 0.15 },
   },
   {
     id: "frontier_tariff_relief",
     name: "Frontier Tariff Relief",
+    nameZh: "拓商减负",
     icon: "🧾",
     desc: "VAT on finished goods is halved this round.",
+    descZh: "本回合成品订单的增值税减半。",
     line: "ledger",
     modifiers: { vat_discount: 0.5 },
   },
@@ -668,24 +784,30 @@ export const BOONS_TIER2: Boon[] = [
   {
     id: "exotic_treasures",
     name: "Exotic Treasures",
+    nameZh: "蕃国奇珍",
     icon: "💎",
     desc: "Foreign Balm & Pearl String orders pay 15% more this round.",
+    descZh: "本回合蕃香脂与珠链订单报酬提高15%。",
     line: "southern_seas",
     modifiers: { exotic_order_bonus: 0.15 },
   },
   {
     id: "deep_sea_escort_pact",
     name: "Deep Sea Escort Pact",
+    nameZh: "远洋护航",
     icon: "🛡️",
     desc: "Escort cost halved; pirate risk halved this round.",
+    descZh: "本回合护航费用减半，海盗袭扰概率减半。",
     line: "southern_seas",
     modifiers: { escort_discount: 0.5, pirate_risk_discount: 0.5 },
   },
   {
     id: "merchants_converge",
     name: "Merchants Converge",
+    nameZh: "万商云集",
     icon: "🛍️",
     desc: "One extra trade order appears on this round's board.",
+    descZh: "本回合交易阶段额外出现1张订单。",
     line: "broker",
     modifiers: { extra_order: 1 },
   },
@@ -696,10 +818,10 @@ export const BOONS: Boon[] = [...BOONS_TIER0, ...BOONS_TIER1, ...BOONS_TIER2];
 export type Module = {
   id: string;
   name: string;
+  nameZh?: string; // [BILINGUAL]
   icon: string;
   desc: string;
-  // [HORIZON 05] The Trade Line this module belongs to, read only on a
-  // Horizon Voyage. Absent is the same as null.
+  descZh?: string; // [BILINGUAL]
   line?: TradeLineId | null;
 };
 
@@ -707,57 +829,73 @@ export const MODULES_TIER0: Module[] = [
   {
     id: "smugglers_hold",
     name: "Smuggler's Hold",
+    nameZh: "走私暗舱",
     icon: "🏴‍☠️",
     desc: "Port purchases cost 15% less. Income Tax is 20% higher.",
+    descZh: "港口采购便宜15%，所得税提高20%。",
     line: "ledger",
   },
   {
     id: "bulk_hauler",
     name: "Bulk Hauler Rigging",
+    nameZh: "散货索具",
     icon: "🏗️",
-    desc: "Freight is 1 Gold cheaper per item. Ship upgrades cost 15 Gold more.",
+    desc: "Freight is 1 Gold cheaper per item. Ship upgrades cost 15 Gold more before the Shipyard discount.",
+    descZh: "每件货运费便宜1金币，船坞升级贵15金币（在船坞折扣之前计算）。",
     line: "freight",
   },
   {
     id: "artisans_workshop",
     name: "Artisan's Workshop",
+    nameZh: "匠人工坊",
     icon: "🛠️",
     desc: "Artisans produce +1 item. Wages +20%.",
+    descZh: "匠人多产1件，工资多20%。",
     line: "crew",
   },
   {
     id: "tax_evasion",
     name: "Tax Evasion Ledger",
+    nameZh: "避税账本",
     icon: "📕",
     desc: "Income Tax & VAT halved. 15% chance to lose 20 Gold on order complete (Audit).",
+    descZh: "增值税与所得税减半，每次交付有15%概率罚款20金币。",
     line: "ledger",
   },
   {
     id: "silk_monopoly",
     name: "Silk Road Monopoly",
+    nameZh: "丝路垄断",
     icon: "👘",
     desc: "Orders carrying Silk, Cotton Clothes, Brocade or Sachet ship free and pay 20% more.",
+    descZh: "载有丝绸、布衣、绫罗绸缎或香囊的订单免运费，且报酬提高20%。",
     line: "loom",
   },
   {
     id: "brokers_network",
     name: "Broker's Network",
+    nameZh: "牙行网络",
     icon: "🕵️",
     desc: "Rumors cost 2 Gold each, and every purchase reveals up to 2.",
+    descZh: "每条密语2金币，每次购买最多显示2条线索。",
     line: "broker",
   },
   {
     id: "salvage_crane",
     name: "Salvage Crane",
+    nameZh: "沧海沉钩",
     icon: "♻️",
     desc: "30% chance to refund an order's freight when you complete it.",
+    descZh: "交付订单时有30%概率退还运费。",
     line: "freight",
   },
   {
     id: "overdrive_engine",
     name: "Overdrive Engine",
+    nameZh: "超载引擎",
     icon: "⚙️",
     desc: "Freight is 5 Gold cheaper per order. Maintenance costs 10 Gold more.",
+    descZh: "运费减少5金币，维护费增加10金币。",
     line: "freight",
   },
 ];
@@ -767,22 +905,28 @@ export const MODULES_TIER1: Module[] = [
   {
     id: "bureau_token",
     name: "Maritime Bureau Token",
+    nameZh: "市舶金符",
     icon: "🎫",
     desc: "Charter goods (Porcelain Clay, Copper Ore and their products) pay +10% on orders.",
+    descZh: "新航线货品（瓷土、铜矿、紫铜镜与青瓷器）订单收入提高10%。",
     line: "kiln",
   },
   {
     id: "kiln_cellar",
     name: "Kiln Cellar",
+    nameZh: "窑火地窖",
     icon: "🔥",
     desc: "Porcelain Clay and Copper Ore cost 2 Gold less per unit.",
+    descZh: "瓷土与铜矿采购单价各降低2金币。",
     line: "kiln",
   },
   {
     id: "ocean_relay",
     name: "Ocean Interpreter",
+    nameZh: "远洋通译",
     icon: "📡",
     desc: "Broker's Whisper reveals 1 extra rumor at no extra cost.",
+    descZh: "牙行密语每次额外显示1条线索，不增加花费。",
     line: "broker",
   },
 ];
@@ -791,22 +935,28 @@ export const MODULES_TIER2: Module[] = [
   {
     id: "foreign_quarter_pass",
     name: "Foreign Quarter Pass",
+    nameZh: "蕃坊通令",
     icon: "🪪",
     desc: "Spices and Pearls cost 3 Gold less per unit.",
+    descZh: "香料与珍珠采购单价各降低3金币。",
     line: "southern_seas",
   },
   {
     id: "persian_dome_compass",
     name: "Persian Dome Compass",
+    nameZh: "穹顶星盘",
     icon: "🧿",
     desc: "Pirate raid risk reduced by 30%.",
+    descZh: "海盗袭扰概率降低30%。",
     line: "southern_seas",
   },
   {
     id: "fleet_of_treasures",
     name: "Fleet of Treasures",
+    nameZh: "万宝商船",
     icon: "⛵",
     desc: "Freight on Foreign Balm & Pearl String orders is 3 Gold cheaper per unit.",
+    descZh: "蕃香脂与珠链每件运费降低3金币。",
     line: "southern_seas",
   },
 ];
@@ -829,8 +979,10 @@ export type CurioLine = TradeLineId;
 export type Curio = {
   id: string;
   name: string;
+  nameZh?: string; // [BILINGUAL]
   icon: string;
   desc: string;
+  descZh?: string; // [BILINGUAL]
   line: CurioLine | null;
   tier: number;
 };
@@ -839,128 +991,160 @@ export const CURIOS: Curio[] = [
   {
     id: "weavers_thimble",
     name: "Weaver's Thimble",
+    nameZh: "织女银针",
     icon: "🪡",
     desc: "Every Weaver and Master Weaver you hire arrives skilled.",
+    descZh: "雇佣的织女和纺织大师直接获得熟练。",
     line: "loom",
     tier: 0,
   },
   {
     id: "silkworm_basket",
     name: "Silkworm Basket",
+    nameZh: "蚕丝宝篓",
     icon: "🧺",
     desc: "Silk costs 1 Gold less per unit at the port market.",
+    descZh: "丝绸港口采购单价降低1金币。",
     line: "loom",
     tier: 0,
   },
   {
     id: "dragon_kiln_ember",
     name: "Dragon Kiln Ember",
+    nameZh: "龙窑余烬",
     icon: "🔥",
     desc: "Celadon Ware and Bronze Mirror orders pay 10% more.",
+    descZh: "青瓷器与紫铜镜订单报酬提高10%。",
     line: "kiln",
     tier: 1,
   },
   {
     id: "glaziers_seal",
     name: "Glazier's Seal",
+    nameZh: "窑匠金印",
     icon: "🏺",
     desc: "Every Potter and Coppersmith you hire arrives skilled.",
+    descZh: "雇佣的陶匠和铜匠直接获得熟练。",
     line: "kiln",
     tier: 1,
   },
   {
     id: "tide_table",
     name: "Tide Table",
+    nameZh: "潮汐宝图",
     icon: "📅",
     desc: "Freight floors at 3 Gold instead of 5 before module discounts.",
+    descZh: "运费下限从5金币降至3金币，船械折扣另算。",
     line: "freight",
     tier: 0,
   },
   {
     id: "lacquered_hull",
     name: "Lacquered Hull",
+    nameZh: "漆木龙骨",
     icon: "🛶",
     desc: "Ship maintenance costs 4 Gold less every round.",
+    descZh: "每回合维护费减少4金币。",
     line: "freight",
     tier: 0,
   },
   {
     id: "celadon_lantern",
     name: "Celadon Lantern",
+    nameZh: "青瓷宝灯",
     icon: "🏮",
     desc: "Your first rumor each round is free.",
+    descZh: "每回合第一条牙行密语免费。",
     line: "broker",
     tier: 0,
   },
   {
     id: "teahouse_token",
     name: "Teahouse Token",
+    nameZh: "茶楼金牌",
     icon: "🍵",
     desc: "One extra buyer joins your trade board every round.",
+    descZh: "每回合交易阶段额外出现1张订单。",
     line: "broker",
     tier: 0,
   },
   {
     id: "monsoon_pennant",
     name: "Monsoon Pennant",
+    nameZh: "季风船旗",
     icon: "🎏",
     desc: "Escorts cost half.",
+    descZh: "护航费用减半。",
     line: "southern_seas",
     tier: 0,
   },
   {
     id: "spice_scale",
     name: "Spice Merchant's Scale",
+    nameZh: "香料宝秤",
     icon: "⚖️",
     desc: "Foreign Balm and Pearl String orders pay 10% more.",
+    descZh: "蕃香脂与珠链订单报酬提高10%。",
     line: "southern_seas",
     tier: 2,
   },
   {
     id: "rice_wine_cask",
     name: "Rice Wine Cask",
+    nameZh: "米酒陈坛",
     icon: "🍶",
     desc: "Wages are 2 Gold lower per artisan.",
+    descZh: "每位匠人每回合少付2金币工资。",
     line: "crew",
     tier: 0,
   },
   {
     id: "foremans_whistle",
     name: "Foreman's Whistle",
+    nameZh: "工头银哨",
     icon: "📯",
     desc: "Artisans become skilled after their first finished item instead of their second.",
+    descZh: "匠人做完第一件即升熟练，无需第二件。",
     line: "crew",
     tier: 0,
   },
   {
     id: "lacquer_ledger",
     name: "Lacquer Ledger",
+    nameZh: "漆面账册",
     icon: "📒",
     desc: "No income tax in a round where you complete three or more orders.",
+    descZh: "一回合内完成三张或更多订单免收所得税。",
     line: "ledger",
     tier: 0,
   },
   {
     id: "quanzhou_abacus",
     name: "Quanzhou Abacus",
+    nameZh: "泉州算盘",
     icon: "🧮",
     desc: "Your first order each round pays 10% more.",
+    descZh: "每回合第一张订单报酬提高10%。",
     line: "ledger",
     tier: 0,
   },
   {
     id: "jade_cicada",
     name: "Jade Cicada",
+    nameZh: "翠玉金蝉",
     icon: "🪲",
     desc: "The first time you would go bankrupt, you survive with 0 Gold instead. Once.",
+    descZh: "第一次即将破产时以0金币存活，仅限一次。",
     line: null,
     tier: 0,
   },
   {
     id: "imperial_writ",
     name: "Imperial Writ",
+    nameZh: "皇命恩诏",
     icon: "📜",
     desc: "Your next Assessment demands 20% less. Spent when that Assessment ends.",
+    descZh: "下一次朝廷考核的要求减免20%，考核结束后消耗。",
     line: null,
     tier: 0,
   },
@@ -982,44 +1166,63 @@ export type EdictId =
   | "silk_censor"
   | "ministry_of_rites";
 
-export type Edict = { id: EdictId; name: string; icon: string; desc: string };
+export type Edict = {
+  id: EdictId;
+  name: string;
+  nameZh?: string; // [BILINGUAL]
+  icon: string;
+  desc: string;
+  descZh?: string; // [BILINGUAL]
+};
 
 export const EDICTS: Edict[] = [
   {
     id: "salt_commissioner",
     name: "The Salt Commissioner",
+    nameZh: "盐政监察",
     icon: "🧂",
     desc: "Freight doubles this round.",
+    descZh: "本回合运费加倍。",
   },
   {
     id: "customs_censor",
     name: "The Customs Censor",
+    nameZh: "榷税御史",
     icon: "🧾",
     desc: "VAT doubles this round.",
+    descZh: "本回合增值税加倍。",
   },
   {
     id: "grain_inspector",
     name: "The Grain Inspector",
+    nameZh: "粮道巡检",
     icon: "🌾",
     desc: "Two fewer cargo lots at the port market this round.",
+    descZh: "本回合港口市场减少两个货位。",
   },
   {
     id: "admiralty_envoy",
     name: "The Admiralty Envoy",
+    nameZh: "水师钦差",
     icon: "⚓",
     desc: "No escort can be hired this round.",
+    descZh: "本回合不得雇佣护航。",
   },
   {
     id: "silk_censor",
     name: "The Silk Censor",
+    nameZh: "丝绸御史",
     icon: "👘",
     desc: "Orders carrying Silk, Cotton Clothes, Brocade or Sachet pay 20% less this round.",
+    descZh: "本回合载有丝绸、布衣、绫罗绸缎或香囊的订单少付两成。",
   },
   {
     id: "ministry_of_rites",
     name: "The Ministry of Rites",
+    nameZh: "礼部传旨",
     icon: "🏯",
     desc: "No boon this round.",
+    descZh: "本回合没有福缘。",
   },
 ];
 
@@ -1030,26 +1233,39 @@ export function edictById(id: string | null | undefined): Edict | undefined {
 // [HORIZON 03] Burdens: lasting drawbacks carried until something sheds them.
 // Under Watch was the only one in Wave One; Tidings added the other two in
 // Wave Two.
-export type Burden = { id: string; name: string; icon: string; desc: string };
+export type Burden = {
+  id: string;
+  name: string;
+  nameZh?: string; // [BILINGUAL]
+  icon: string;
+  desc: string;
+  descZh?: string; // [BILINGUAL]
+};
 
 export const BURDENS: Burden[] = [
   {
     id: "under_watch",
     name: "Under Watch",
+    nameZh: "朝廷督察",
     icon: "👁️",
     desc: "Your next Assessment demands 25% more. Lifted when that Assessment ends.",
+    descZh: "下一次朝廷考核要求提高25%，考核结束后解除。",
   },
   {
     id: "owed_favor",
     name: "Owed a Favor",
+    nameZh: "人情未还",
     icon: "🤝",
     desc: "Your next Assessment demands 20% more. Lifted when that Assessment ends.",
+    descZh: "下一次朝廷考核要求提高20%，考核结束后解除。",
   },
   {
     id: "ill_repute",
     name: "Ill Repute",
+    nameZh: "恶名在身",
     icon: "🌫️",
     desc: "Every order pays 5% less until a Temple rite or a Tiding lifts it.",
+    descZh: "所有订单报酬减少5%，直到庙宇祈福或一则见闻解除。",
   },
 ];
 
@@ -1070,13 +1286,28 @@ export function burdenById(id: string): Burden | undefined {
 // is the catch all floor. The top entry also doubles as the threshold for
 // the "king_of_silk_road" merit in src/lib/game/merits.ts, so retuning it
 // here moves both places at once instead of drifting apart.
-export type MerchantRating = { minScore: number; icon: string; label: string };
+export type MerchantRating = {
+  minScore: number;
+  icon: string;
+  label: string;
+  labelZh?: string; // [BILINGUAL]
+};
 export const MERCHANT_RATINGS: MerchantRating[] = [
-  { minScore: 300, icon: "👑", label: "King of Silk Road" },
-  { minScore: 200, icon: "🏆", label: "Maritime Tycoon" },
-  { minScore: 100, icon: "⭐", label: "Successful Merchant" },
-  { minScore: 50, icon: "👍", label: "Qualified Trader" },
-  { minScore: 0, icon: "🌊", label: "Novice Merchant" },
+  {
+    minScore: 300,
+    icon: "👑",
+    label: "King of Silk Road",
+    labelZh: "丝路霸主",
+  },
+  { minScore: 200, icon: "🏆", label: "Maritime Tycoon", labelZh: "海上大亨" },
+  {
+    minScore: 100,
+    icon: "⭐",
+    label: "Successful Merchant",
+    labelZh: "成功商人",
+  },
+  { minScore: 50, icon: "👍", label: "Qualified Trader", labelZh: "合格商人" },
+  { minScore: 0, icon: "🌊", label: "Novice Merchant", labelZh: "新手商人" },
 ];
 
 // Broker's Favor: a Renown gated, once per voyage skill a captain invokes in
@@ -1206,6 +1437,13 @@ function listOf(items: string[]): string {
     : items.join("");
 }
 
+// [BILINGUAL] The same list, joined the Chinese way.
+function listOfZh(items: string[]): string {
+  return items.length > 1
+    ? `${items.slice(0, -1).join("、")}与${items[items.length - 1]}`
+    : items.join("");
+}
+
 // The guide's charter section, one line per charter this tier schedules,
 // built from the tiered content itself so it names exactly what arrives.
 // Empty on a tier that never opens one.
@@ -1245,11 +1483,50 @@ function horizonCharterCopy(cfg: DifficultyConfig): string {
   return `\n🗺️ Opening the Road:\n${lines.join("\n")}\n• Every new leg also widens both boards and adds new boons and modules to the drafts\n`;
 }
 
+// [BILINGUAL] Chinese mirror of charterCopy, naming goods and artisans with
+// the same words the rest of the Chinese UI uses.
+function charterCopyZh(cfg: DifficultyConfig): string {
+  const opens = Object.entries(cfg.tierUnlock)
+    .map(([tier, round]) => ({ tier: Number(tier), round }))
+    .sort((a, b) => a.round - b.round);
+  if (!opens.length) return "";
+  const lines = opens.map(({ tier, round }) => {
+    const goods = GOODS_BY_TIER[tier].map((g) => ITEM_NAMES_ZH[g] ?? g);
+    const artisans = WORKER_TYPES.filter((w) => w.tier === tier).map(
+      (w) => w.pluralZh ?? w.plural,
+    );
+    return `• 第 ${round} 回合：${listOfZh(goods)}进入市场，${listOfZh(artisans)}可供雇佣`;
+  });
+  return `\n🗺️ 丝路特许：\n${lines.join("\n")}\n• 每次特许还会拓宽两块板面，并为抽选增添新的福缘与船械\n`;
+}
+
+// [BILINGUAL] Chinese mirror of horizonCharterCopy.
+function horizonCharterCopyZh(cfg: DifficultyConfig): string {
+  const legs = HORIZON_LEGS[cfg.key];
+  const opens: { tier: number; round: number }[] = [];
+  let firstRound = 1;
+  legs.legs.forEach((n, i) => {
+    if (i > 0) opens.push({ tier: i, round: firstRound });
+    firstRound += n;
+  });
+  if (!opens.length) return "";
+  const lines = opens.map(({ tier, round }) => {
+    const goods = GOODS_BY_TIER[tier].map((g) => ITEM_NAMES_ZH[g] ?? g);
+    const artisans = WORKER_TYPES.filter((w) => w.tier === tier).map(
+      (w) => w.pluralZh ?? w.plural,
+    );
+    return `• 第 ${round} 回合：${listOfZh(goods)}进入市场，${listOfZh(artisans)}可供雇佣`;
+  });
+  return `\n🗺️ 航路渐开：\n${lines.join("\n")}\n• 每多一个航段，两块板面都会拓宽，福缘与船械的抽选也随之丰富\n`;
+}
+
 export function tutorialSteps(
   difficulty: Difficulty,
   mode: VoyageMode = "classic",
   solo = false,
+  locale: "en" | "zh" = "en",
 ): { title: string; content: string }[] {
+  if (locale === "zh") return tutorialStepsZh(difficulty, mode, solo);
   const cfg = difficultyConfig(difficulty);
   const horizon = mode === "horizon";
   const mandates = horizon ? [] : mandateRounds(cfg);
@@ -1468,11 +1745,257 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
   ];
 }
 
+// [BILINGUAL] "a 20% chance", in Chinese, mirrored from raidCopy.
+function raidCopyZh(cfg: DifficultyConfig): string {
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const [first, second] = cfg.pirateChance;
+  return second === undefined || second === first
+    ? `${pct(first)} 的机会`
+    : `${pct(first)} 的机会，航程过半后升至 ${pct(second)}`;
+}
+
+// [BILINGUAL] "8 to 20" for wage ranges, in Chinese.
+function wageRangeZh(cfg: DifficultyConfig): string {
+  const topTier = unlockedTierFor(cfg.key, cfg.rounds);
+  const wages = WORKER_TYPES.filter((w) => w.tier <= topTier).map(
+    (w) => w.wage,
+  );
+  return `${Math.min(...wages)} 至 ${Math.max(...wages)}`;
+}
+
+// [BILINGUAL] The tutorial in Chinese, written step for step against the
+// English one above so a rule edit lands in both. Figures, phase counts and
+// Charter data still come from the same config, never retyped.
+export function tutorialStepsZh(
+  difficulty: Difficulty,
+  mode: VoyageMode = "classic",
+  solo = false,
+): { title: string; content: string }[] {
+  const cfg = difficultyConfig(difficulty);
+  const horizon = mode === "horizon";
+  const mandates = horizon ? [] : mandateRounds(cfg);
+  const legs = HORIZON_LEGS[cfg.key];
+  const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
+  const watch = burdenById("under_watch");
+  const phaseCols = solo ? 2 : 3;
+  const originList = ORIGINS.map((o) => {
+    const name = o.nameZh ?? o.name;
+    const loadout = o.loadoutZh ?? o.loadout;
+    const rule = o.ruleZh ?? o.rule;
+    return `<li>${o.icon} <strong>${name}</strong>：${loadout}。${rule}${
+      o.unlockLevel > 1 ? ` 名望 ${o.unlockLevel} 级解锁。` : ""
+    }</li>`;
+  }).join("\n  ");
+  return [
+    {
+      title: "⚓ 登船",
+      content: `<p>${APP_NAME} 带你回到古老的丝绸之路。${cfg.rounds} 个回合，有限的资金，港口里还有一众商人处处与你周旋。</p>
+<p>眼前这片水域为 <strong>${cfg.nameZh ?? cfg.name}</strong>：${cfg.taglineZh ?? cfg.tagline}</p>
+${horizon ? `<p>这是一段<strong>远洋航程</strong>。${cfg.rounds} 个回合被分为 ${legs.legs.length} 个航段（每段依次为 ${legs.legs.join("、")} 个回合），每个航段都以一场<strong>朝廷考核</strong>收尾。${legs.impoundOnFail ? "一旦失败，考官将扣押你的船只，航程当场结束。" : "在这片温和的水域，考核失败只会让你处于朝廷监视之下。"}</p>` : ""}
+${solo ? "<p>你将独自航行。没有其他船长，没有以物易物，也没有人借钱给你。港口市场、订单板与自己的谋划，便是全部。</p>" : ""}
+<p>规则不难上手，但起步时银钱吃紧，一连串错误的决定会迅速累积。下面说说最容易让新船长翻船的几条规矩。</p>
+<p style="color:#777;font-size:13px">几分钟读完，能省下许多懊恼的重开。</p>`,
+    },
+    {
+      title: "🏆 你在争什么",
+      content: `<p>${cfg.rounds} 个回合之后，声望最高的船长将赢得<strong>海上霸主</strong>的称号。声望来自贸易利润与完成的订单。</p>
+${horizon ? `<p>每个航段还会以一场<strong>朝廷考核</strong>收尾，在这片水域落于第 ${assessmentRounds.join("、")} 回合。悉数通过，航程得以延续，终章还将赢得皇上的嘉许。</p>` : ""}
+${solo ? "<p>独自航行没有对手，也就无人称霸。你的声望与名望仍会如实记录。</p>" : ""}
+<p>有一条规矩压过一切：<strong>不要破产</strong>。若在匠人薪酬或船只维护到期时无力支付，航程当场结束，无可挽回。</p>
+${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startingGold}</strong> 金币。在远洋航程中，名望不会带来额外资金，而是开启航海宝鉴的书页与更多船长出身。玉印是另行攀登的阶梯：玉印 I 一开始便可选择，在某个玉印下完成一段远洋航程，便开启同一档的下一枚。每枚玉印都可能附有自己的艰难，而玉印 VI 会再从钱袋中减去 20 金币。</p>` : `<p>启航资金为 <strong>${cfg.startingGold}</strong> 金币，名望渐长还会带来些许加成。这笔钱足够起步，却经不起挥霍。</p>`}`,
+    },
+    {
+      title: "🔄 一回合的流程",
+      content: `<p>${cfg.rounds} 个回合，每回合依次走过${horizon ? "以下步骤" : "四个核心阶段"}${solo ? "" : "，采购之后还有一小段以物易物的窗口"}：</p>
+<div style="display:grid;grid-template-columns:repeat(${phaseCols},1fr);gap:8px;margin:12px 0">
+  ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 海图</strong><br><span style="font-size:12px;color:#444">选定本回合的停靠港</span></div>` : ""}
+  <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ 采购</strong><br><span style="font-size:12px;color:#444">在港口市场备货</span></div>
+  ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 易物</strong><br><span style="font-size:12px;color:#444">与其他船长交换货物</span></div>`}
+  <div style="background:#E3F2FD;border-radius:6px;padding:10px;border-left:3px solid #2196F3"><strong>2️⃣ 交易</strong><br><span style="font-size:12px;color:#444">向等候的买家售货</span></div>
+  <div style="background:#FFF3CD;border-radius:6px;padding:10px;border-left:3px solid #FFC107"><strong>3️⃣ 结算</strong><br><span style="font-size:12px;color:#444">产出到位，账单到期</span></div>
+  <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ 升级</strong><br><span style="font-size:12px;color:#444">改装你的船只</span></div>
+</div>
+${horizon ? "<p>远洋回合以<strong>海图</strong>开场：先选一处停靠港，随后抽取福缘。停靠港坐拥本回合的市场；若它带有特质，特质会一直生效到回合结束。</p>" : ""}
+${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在第三阶段的账单之后立即核对。</p>" : ""}
+<p style="font-size:12px;color:#666;margin:4px 0 0"><kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">Ctrl+N</kbd> 可不点鼠标切换阶段。</p>`,
+    },
+    {
+      title: "🏪 第一阶段：采购",
+      content: `<p>港口市场有麻布、丝绸、茶叶，价格每回合浮动。此时买入${solo ? "" : "，需要的话再去易物"}，第二阶段卖出。这便是核心循环。</p>
+${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、港口与匠人。完整指南会逐一列出它们到来时的回合。</p>" : ""}
+<p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求传闻，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
+<div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
+  💡 头两三个回合，安心做主材生意。它们买入的当回合就能卖出，不用等，也没有风险。
+</div>`,
+    },
+    ...(solo
+      ? []
+      : [
+          {
+            title: "🤝 以物易物",
+            content: `<p>采购刚结束，会有一小段窗口，船长们可以直接互通有无，不必绕道市场。挂出一笔报价，比如用你多余的麻，换你缺的丝，港内任何一位船长都能一键接下。</p>
+<p>抽运不佳时，这是最省力的回旋。一船茶，偏偏缺丝，而香囊的订单已经挂上订单板？港里多半有人正为相反的麻烦发愁。</p>
+<div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
+  几条规矩：不能拿同一种物品换它自己，两边数量都必须是至少一件的整数，也永远不能报出超过现有库存的数量。报价一经挂出，那份货物便被预留，直到有人接下，或你亲自撤回。
+</div>
+<p style="font-size:13px;color:#333;margin-top:8px">易物并非必须。若板上没有合心意的买卖，或无人开口，径直进入下一阶段便是。</p>`,
+          },
+        ]),
+    {
+      title: "📋 第二阶段：交付订单",
+      content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、酬劳与运费，扣去费用与税之后剩下的，才归你所有。</p>
+<p>一个阶段之内，只要货舱承受得起，你想交多少笔订单都可以。</p>
+<div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
+  📌 <strong>成品</strong>（麻衣、布衣、绫罗绸缎、香囊）的售价是主材的两三倍。代价是它们需要匠人，而匠人交付要整整一个回合。下一个陷阱就由此而来。
+</div>
+${mandates.length ? `<p style="font-size:13px;margin-top:10px">📜 在第 ${mandates.join("、")} 回合，皇上会下<strong>旨意</strong>：一笔酬劳固定的大订单，也是唯一免征增值税的订单。它常常超过单舱的承载，需靠易物或借款来凑齐。</p>` : ""}
+${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ 若某航段的考核为<strong>征课</strong>，皇上的订单便会出现在你的交易板上。完成它，便是清缴征课的方式，也是唯一免征增值税的订单。</p>` : ""}`,
+    },
+    {
+      title: "⚠️ 匠人的陷阱",
+      content: `<p>匠人把主材制成高价值的成品，并在每个第三阶段领取工钱。这部分很简单。真正让新船长栽跟头的在这里：</p>
+<div style="background:#C62828;color:#fff;border-radius:6px;padding:12px;margin:12px 0;text-align:center;font-size:14px;font-weight:bold;line-height:1.7">
+  本回合派下活计。<br>成品要到下个回合才交付，不是这一个。
+</div>
+<p style="font-size:13px;color:#333;line-height:1.6">织女（8金）、纺织大师（12金）、香囊师（20金）<strong>每回合</strong>都要开工钱，闲时也一样。等你手头的金币足以在支付其他账单之外，还够垫付至少两回合的工钱，再考虑雇人。</p>`,
+    },
+    {
+      title: "🏴‍☠️ 第三阶段的海盗",
+      content: `<p>每回合账单到期之前，海盗有 ${raidCopyZh(cfg)} 找到你的船，将你随身的金币尽数掠走。</p>
+<p>在那次掷骰发生之前，你有一次选择：花去现有金币的 ${escortPct(cfg)} 雇一支护航，确保平安通过；或者照常启航，海盗若未现身，金币便仍归你。</p>
+${cfg.brokerCorruption ? `<p>在这片水域，牙行可能腐败。你买来的传闻依然为真，也依然必定送达，但腐败的牙行会把你的方位泄露给海盗。事发时日志会写得明明白白，你看到的概率也已计入其中。</p>` : ""}
+${horizon ? "<p>有一道敕令「水师特使」，会在其回合内关闭港口的护航。敕令生效时护航按钮不可用，那一回合只能凭运气航行。</p>" : ""}
+<div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
+  💡 护航费按你该回合携带的金币抽取，所以当你身上最没什么可失的时候，它恰恰最便宜。资金已然吃紧时，往往值得一买。
+</div>`,
+    },
+    {
+      title: "💸 第三阶段：结算",
+      content: `<p>打发走海盗之后，两份账单到期：</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
+  <div style="background:#E3F2FD;border-radius:6px;padding:10px;text-align:center">
+    <div style="font-size:22px;margin-bottom:4px">🔧</div>
+    <strong>船只维护</strong><br>
+    <span style="font-size:12px;color:#444">${cfg.maintenance} 金币，每回合固定</span>
+  </div>
+  <div style="background:#FCE4EC;border-radius:6px;padding:10px;text-align:center">
+    <div style="font-size:22px;margin-bottom:4px">👥</div>
+    <strong>匠人薪酬</strong><br>
+    <span style="font-size:12px;color:#444">每人每回合 ${wageRangeZh(cfg)} 金币</span>
+  </div>
+</div>
+<p style="font-size:13px;color:#333">侧栏中的<strong>回合末应付款</strong>面板会列明确切的数目。花任何一笔钱之前，先看一眼。</p>
+${solo ? `<p style="font-size:13px;color:#333">独自航行时没有港口可以借钱。若账单超过手头金币，航程便在此终结，所以请留出比账单更厚实的余量。</p>` : `<p style="font-size:13px;color:#333">一时短缺本身并不要命。就在结算界面上，你可以向港内另一位船长求借；对方若有余钱，可当场相借。记得在航程最后一回合结束前归还，否则会自动从你的资金中划出，直接送到对方账上。</p>`}
+${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，<strong>朝廷考核</strong>会在这些账单之后立即核对。结算界面会在你确认之前写明要求与相关敕令，趁还能改弦更张，务必细读。</p>` : ""}`,
+    },
+    ...(horizon
+      ? [
+          {
+            title: "⚓ 船长出身",
+            content: `<p>启航之前，先选择一位<strong>船长出身</strong>：一份初始配置，外加一条贯穿整个航程的规矩。</p>
+<p>在港口中，每位船长在启航画面各自选择出身，选择器会预览你实际启航时的金币。独自航行则在「独自启航」对话框中选择。</p>
+<ul style="padding-left:18px;line-height:2.1;font-size:14px">
+  ${originList}
+</ul>
+<p>部分出身会随名望增长而解锁。锁住的卡片依然可见，并写明解锁所需的名望等级，船长总能看清前路。</p>`,
+          },
+          {
+            title: "🧭 海图",
+            content: `<p>每个远洋回合都以<strong>海图</strong>开场。海图将整个航段铺成纵列，每回合为一列。每张港口卡片都写明下一回合通往哪些港口，因此从第一次落笔起，整段航程便一目了然，最后一列是航段的考核港。</p>
+<div style="background:#E0F2F1;border-radius:8px;padding:10px;margin:12px 0;font-size:13px;line-height:1.7">
+  <strong>🧭 逐回合绘图</strong><br>
+  选定一处停靠港，然后扬帆。港口坐拥本回合的市场；若它带有特质，特质会持续到本回合结束。绘图之后便是福缘抽取。带见闻标记的卡片在该站藏着一则短故事，选港之后、掌舵之前作答。
+</div>
+<p>有些港口带有<strong>特质</strong>。特质按航段逐港随机，落笔之前先读卡：</p>
+<ul style="padding-left:18px;line-height:2.1;font-size:14px">
+  <li>🎪 <strong>集市日</strong>：市场上多出两批货物。</li>
+  <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船械抽取提供四个选项。</li>
+  <li>🏯 <strong>会馆</strong>：在此雇得的匠人一到手便是熟练匠。</li>
+  <li>🧾 <strong>税关</strong>：传闻免费，但结算时所得税高出五个百分点。</li>
+  <li>🏴‍☠️ <strong>海盗水域</strong>：订单酬劳多两成，海盗来袭的概率在各项减免之前高出十个百分点。</li>
+  <li>⛩️ <strong>庙宇</strong>：花些钱卸下一重负担，或从两件玉制珍玩中挑选一件买下。两样价格都随航段递增。</li>
+</ul>
+<p style="font-size:13px;color:#333">卡片下方的「前方水域」会预告接下来的回合，值得绕道的特质，值得现在就纳入盘算。</p>`,
+          },
+          {
+            title: "⚖️ 朝廷考核",
+            content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在第三阶段的匠人工钱与船只维护之后核对。考官只问三件事之一：</p>
+<ul style="padding-left:18px;line-height:2.1;font-size:14px">
+  <li><strong>贡金</strong>：缴纳一笔固定数额的金币。</li>
+  <li><strong>征课</strong>：作为交易板上的订单，向指定港口交付货物。清掉那笔订单，便是清掉了征课。</li>
+  <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或回合结束时手中持有一定数额的金币。</li>
+</ul>
+<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳下降，或整整一回合没有福缘。</p>
+<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""}`}</p>
+<p>随时查看状态面板或结算界面，二者读的是考官将要核对的同一份要求，所有调整早已计入。</p>`,
+          },
+          {
+            title: "🏺 玉制珍玩与负担",
+            content: `<p>在除最后一程之外的任何航段通过考核，考官都会呈上三件<strong>玉制珍玩</strong>，玉印 VII 之下为两件。择一随身，此后整个航程都与你同在。它们是细水长流的小小增益：更便宜的丝绸、免费的首次传闻、减半的护航费、更低的维护费、一次破产之际的救赎、下一场考核更宽松的要求，如此种种。</p>
+<p>赠礼是个人的，每位船长各择其一；且落选之物就此离场，一段航程之内不会重复同一组选项。</p>
+<p><strong>负担</strong>是账簿的另一面。朝廷监视便是其一：${watch?.descZh ?? watch?.desc ?? ""} 那场考核结束后便自行解除。</p>
+<p>你的「船只」页会列明随船的珍玩，并标出已经用去的那几件。</p>`,
+          },
+          {
+            title: "🧵 商路",
+            content: `<p>每一份福缘、船械与珍玩，都归于七条<strong>商路</strong>之一：织机、窑火、货运、牙行、南海、船工、账簿。</p>
+<ul style="padding-left:18px;line-height:2.1;font-size:14px">
+  <li>每件已装配的船械与每件随身的珍玩，都在余下的航程中计入。</li>
+  <li>每回合抽取的福缘，只计当回合。</li>
+  <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
+  <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
+</ul>
+<p>「船只」页会列出每条商路及其件数。点亮的加成会落在界面所报的同一套价格、工钱与酬劳上，卡片与账单永远对得上。</p>`,
+          },
+          {
+            title: "📜 海上见闻",
+            content: `<p>有些海图卡片带着一则<strong>见闻</strong>：一段在你停靠之处等候的小故事。落笔之前卡片便有标记，选定停靠港之后，故事方才展开。</p>
+<p>每则见闻都给出一次真正的选择，每个答案都以平实的语言列明得失。若某个答案不止一种结局，其概率措辞与实际掷骰同出一源，所以「多半」是真的过了半，「难得」是真的渺茫。</p>
+<ul style="padding-left:18px;line-height:2.1;font-size:14px">
+  <li>结局可能奉上金币或货物，也可能让你失去其中一样。</li>
+  <li>可能雇得一位熟练匠人，或赠你一件玉制珍玩。</li>
+  <li>可能落下一重负担，如「欠下人情」或「名声不佳」，也可能卸下你身上的第一重负担。</li>
+</ul>
+<p>结局只掷一次，并会记录在案。尘埃落定的卡片会在海图上留到本回合结束，刷新之后仍是同一结果，不会重掷。见闻未作答之前，扬帆按钮不会开启。</p>`,
+          },
+          {
+            title: "🪙 玉印、航海宝鉴与每日航程",
+            content: `<p><strong>玉印</strong>是每一档水域之上更险峻的阶梯。玉印 I 一开始便可选择；在同一档下以某枚玉印完成远洋航程，便开启下一枚。所有更低的玉印依然生效，且每枚玉印都会让航程所得名望增加一成。在「开设港口」或「独自启航」对话框中选择玉印；超出你纪录的玉印会被锁住，并写明须先通过的是哪一枚。</p>
+<p><strong>航海宝鉴</strong>是伴随你账号的书卷。名望开启书页，每一件珍玩、福缘、船械、港口、见闻与出身，初次呈上时充盈书页，被选用后再添一枚「已用」的印记。「航程」页会记住你最近五十段远航。从大厅的船长传承卡片打开它。</p>
+<p><strong>每日航程</strong>是每天一次、由同一粒种子生长的航程，对所有船长一视同仁：同样的水域、出身、海图、市场与考核。它独自进行，不附玉印，只有一次机会。你可以续上，却不能重来。它的榜单按通过的航段、再按声望、再按金币，为与你同行过的船长排位。</p>`,
+          },
+        ]
+      : []),
+    {
+      title: "🚢 万事俱备",
+      content: `<p>航行之时，请把这些记在心上：</p>
+<ul style="padding-left:18px;line-height:2.1;font-size:14px">
+  <li>从主材订单做起。来钱快，没枝节。</li>
+  <li>永远在第三阶段的开销之上，留出至少 <strong>30 金币</strong>。</li>
+  <li>只有当你能垫付<strong>整整两回合的工钱</strong>时，才雇匠人。</li>
+  <li>第四阶段的船只升级利上滚利。别跳过它们。</li>
+  ${solo ? "<li>独自航程没有借款，也没有易物。钱袋要比在港口时更厚实，并在每次结算之前想好临时筹钱的法子。</li>" : "<li>被海盗或一个糟糕的回合逼到墙角？在断定航程终结之前，先向港内开口借款。</li>"}
+  ${horizon ? "<li>下一场朝廷考核与它的敕令，始终写在状态面板上。为本回合采买之前，先读一遍。</li>" : ""}
+  ${horizon ? "<li>一张能凑齐商路的卡片，往往胜过一张单看更强的卡片。抽取之前，看看「船只」页。</li>" : ""}
+  ${horizon ? "<li>出身的规矩贯穿整个航程。顺势而为：为它偏爱的那条商路添砖加瓦；若你是朝圣者，就把每一则见闻都读遍。</li>" : ""}
+  ${horizon ? "<li>一枚玉印会叠加所有更低的玉印，选择之前请把详情卡片读完。航海宝鉴记得你遇见的每一页，而每日航程每天只有一次，可续不可重来。</li>" : ""}
+  <li>每段航程的最终声望，不论胜负，都会永远化作你账号上的名望。随时可从大厅查看你的船长传承。</li>
+  <li><kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">Ctrl+S</kbd> 保存航程 &nbsp;·&nbsp; <kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">F1</kbd> 打开完整指南。</li>
+</ul>
+<div style="background:#E8F5E9;border:2px solid #4CAF50;border-radius:8px;padding:12px;text-align:center;margin-top:14px">
+  <strong style="font-size:15px">愿风向顺遂，愿利市三倍，船长。 ⚓</strong>
+</div>`,
+    },
+  ];
+}
+
 export function guideText(
   difficulty: Difficulty,
   mode: VoyageMode = "classic",
   solo = false,
+  locale: "en" | "zh" = "en",
 ): string {
+  if (locale === "zh") return guideTextZh(difficulty, mode, solo);
   const cfg = difficultyConfig(difficulty);
   const horizon = mode === "horizon";
   const mandates = horizon ? [] : mandateRounds(cfg);
@@ -1659,7 +2182,7 @@ Captain's Legacy:
 ${horizon ? "0. Sea Chart: choose this round's port of call; its trait applies all round, and any Tiding is answered before Set Sail\n" : ""}1. Port Purchase: buy resources at ports (plus Broker rumors)
 ${solo ? "" : "   ↳ Bartering window opens right after, before Trade Transaction\n"}2. Trade Transaction: complete orders
 3. Settlement: pirates may strike first, then wages and maintenance come due${solo ? "" : " (ask for a loan if you're short)"}${horizon ? "\n   ↳ On the last round of a leg, the Imperial Assessment is checked right after" : ""}
-4. Upgrade: improve ships and install modules
+4. Shipyard: upgrade your ship and rig modules
 
 ⌨️ Shortcuts:
 • Ctrl+S: Save Game
@@ -1670,11 +2193,217 @@ ${solo ? "" : "   ↳ Bartering window opens right after, before Trade Transacti
 ⚓ Bon Voyage and Good Luck!`;
 }
 
-export function tipsText(
+// [BILINGUAL] The full rules guide in Chinese, section for section against
+// the English one above. Every figure still comes from the same config.
+export function guideTextZh(
   difficulty: Difficulty,
   mode: VoyageMode = "classic",
   solo = false,
 ): string {
+  const cfg = difficultyConfig(difficulty);
+  const horizon = mode === "horizon";
+  const mandates = horizon ? [] : mandateRounds(cfg);
+  const legs = HORIZON_LEGS[cfg.key];
+  const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
+  const watch = burdenById("under_watch");
+  const owed = burdenById("owed_favor");
+  const ill = burdenById("ill_repute");
+  return `⚓ ${APP_NAME}：规则
+
+🌊 这片水域：${cfg.icon} ${cfg.nameZh ?? cfg.name}
+${cfg.summaryZh ?? cfg.summary}
+${
+  horizon
+    ? `
+🏛️ 远洋航程：
+• ${cfg.rounds} 个回合分为 ${legs.legs.length} 个航段：${legs.legs.map((n, i) => `第 ${i + 1} 段跑 ${n} 个回合`).join("，")}
+• 每回合都从海图开始：抽取福缘之前，先选定一处停靠港
+• 停靠港坐拥该回合的市场，部分港口还带着特质：集市日、船坞、会馆、税关、海盗水域或庙宇
+• 海图上每张卡片都写明下一回合通往哪些港口，航段的最后一列只有考核港
+• 部分卡片带着见闻：那是停靠此站的一段短故事，选港之后、扬帆之前作答
+• 朝廷考核落在第 ${assessmentRounds.join("、")} 回合
+• 各航段的贡额为 ${legs.tribute.map((g, i) => `第 ${i + 1} 段：${g} 金币`).join("，")}
+• 每场考核是一份贡金、一次征课或一桩功业，且始终附带一道贯穿全回合的敕令
+• ${legs.impoundOnFail ? "考核失败会扣押你的船只，航程就此终结" : "考核失败只会让你处于朝廷监视之下，不会终结航程"}
+• 在较早的考核中过关，可从三件玉制珍玩中择一，玉印 VII 之下只有两件可选；最后一次过关则以声望嘉奖相赠
+• 福缘、船械与珍玩分属七条商路；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
+• 玉印高悬于水域之上：每枚玉印叠加所有更低的玉印，并让名望所得增加一成；在同一档完成航程，便开启下一枚玉印
+• 名望在此不带来启航资金：它开启航海宝鉴的书页与更多船长出身
+• 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船械、港口、见闻与出身，以及最近五十段航程
+• 每日航程是每天一次、由同一粒种子生长的航程，对所有船长一视同仁，可续不可重来
+• 远洋港口可以共用一张海图：每位船长绘出同样的港口与见闻，而市场与订单各自独立
+• 远洋航程不安排朝廷旨意；那些回合由朝廷考核接管
+
+⚓ 船长出身：
+• 扬帆之前选定：一份初始配置，外加一条贯穿整个航程的规矩
+• 在港口中，每位船长在启航画面各自选择；独自航行则在「独自启航」对话框中选择
+• ${ORIGINS.map(
+        (o) =>
+          `${o.nameZh ?? o.name}：${o.ruleZh ?? o.rule}${
+            o.unlockLevel > 1 ? `（名望 ${o.unlockLevel}）` : ""
+          }`,
+      ).join("\n• ")}
+`
+    : ""
+}
+🚢 目标：
+航行 ${cfg.rounds} 个回合，积累财富与声望！
+${horizon ? "逐一通过各航段收尾的朝廷考核，走完全程。\n" : ""}${solo ? "你独自航行：没有易物，没有借款，终点也没有冠冕，只有你自己的纪录。\n" : ""}
+📦 货物体系：
+主材：麻布（3 至 6💰）、丝绸（6 至 10💰）、茶叶（10 至 14💰）
+成品：麻衣（30 至 42💰）、布衣（50 至 65💰）、
+绫罗绸缎（70 至 90💰）、香囊（95 至 120💰）
+
+👥 匠人体系：
+• 织女（每回合 8 金币）：制作麻衣或布衣
+• 纺织大师（每回合 12 金币）：制作麻衣、布衣或绫罗绸缎
+• 香囊师（每回合 20 金币）：制作香囊
+${horizon ? horizonCharterCopyZh(cfg) : charterCopyZh(cfg)}
+🧾 税制：
+• 增值税：按成品利润的 5% 征收
+• 所得税：按每回合净利润的 10% 征收，于回合结束时计征
+
+🔮 牙行密语：
+• 第一阶段：点击「牙行密语榜」打开窗口
+• 花费 5 金币，买一则关于第二阶段需求的「传闻」
+• 已探明的内情将确保对应的订单出现
+• 传闻永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的传闻，但方位会泄露，本回合的遇袭风险随之升高，事发时日志会有明言" : ""}
+${
+  solo
+    ? ""
+    : `
+🤝 以物易物：
+• 第一阶段刚结束、第二阶段尚未开启：与港内其他船长直接交易
+• 挂出你有的与你想要的，任何人都能一键接下
+• 报价不能拿同一种物品换它自己，两边数量都必须是至少一件的整数
+• 报出的数量永远不能超过你现有的库存；挂出即被预留，撤回或无人问津时原样奉还
+• 想让某位船长而不是手快的人接到你的报价？挂单时在「对象」下选中其名字：此单只有你们二人可见
+`
+}
+🔧 船械：
+• 第四阶段：升级你的船只，开启船械槽位
+• 抽取强力的船械，构筑独特的配合
+• 更换船械，随机应变，应对眼前的航程！
+
+🏴‍☠️ 海盗与护航：
+• 第三阶段、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
+• 花去现有金币的 ${escortPct(cfg)} 雇一支护航，便可确保平安通过
+• 这一选择必须在该回合的海盗掷骰之前做出
+${horizon ? "• 敕令「水师特使」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔酬劳固定的大订单\n• 旨意订单是唯一免征增值税的订单\n• 港内每位船长分到同一份旨意，因此这是一场竞逐\n` : ""}${
+    solo
+      ? ""
+      : `📣 码头传闻：
+• 本段航程中，港内最先累计完成 ${WORD_ON_THE_DOCKS_THRESHOLD} 笔交易订单的船长，当场赢得 ${WORD_ON_THE_DOCKS_REWARD} 金币
+• 这是与其他船长的竞逐，而非排定的事件：任何回合、任何船长都可能触发
+• 一旦有人赢得，全港即刻知晓，与其他全港里程碑无异
+
+🌊 潮讯：
+• 当港内众人的声望之和越过 ${TIDEWATCH_SURGE_THRESHOLD}，港口便会察觉这队人马正热气腾腾
+• 从下一次港口采购起，每位船长的订单板各多出一批货物，直至航程结束
+• 这不会改变航程长短，也不会改变你见到的货物档次，只是市场更热闹一些
+`
+  }${
+    solo
+      ? ""
+      : `
+⚓ 船队合伙：
+• 在船长侧栏的「应付款」页可以找到：任何船长都能发起一桩合伙，设定金币目标与截止回合
+• 港内任何人，包括发起者，都可以在截止之前随时投入金币
+• 如期达成，合伙便告成立：每位出资人都按出资比例，连本带利收回多出 ${Math.round((CONVOY_VENTURE_PAYOUT_MULTIPLIER - 1) * 100)}% 的金币
+• 错过截止，合伙失败：每位出资人只收回自己那份的 ${Math.round(CONVOY_VENTURE_FAILURE_REFUND_RATE * 100)}%，余下的就此沉没
+• 出资是押上真金白银，赌整个港口能否成事，不是免费的顺水人情
+• 一座港口每段航程只会成就一桩合伙：任何一桩成立的瞬间，其余开放的合伙全部取消并如数退还，且直到下段航程之前不得再发起新的合伙
+• 截止回合永远不会落在航程的最后一回合：其后必定还留有一整个回合，好让你花掉到手的钱
+• 任何单一位船长独自出资都不得超过目标的 ${Math.round(CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE * 100)}%：一桩合伙至少需要另一位船长凑齐其余部分，方能成立
+
+🆘 救急：
+• 付不出本回合的工钱或维护费？就在结算界面上向港口开口借款
+• 任何金币足够的船长都能当场相借；钱立刻到你手里
+• 在航程最后一回合结束前随时归还，否则会自动从你的资金中划出，交到债主手上
+• 航程结束时仍未还清？让你破产的是这笔未还的借款，而不是借它的那个回合
+• 借出金币会提升你自己的声望，数额与借出的多少相称
+
+🛡️ 担保：
+• 港内每一笔未清的借款都摆在结算界面上，人人可见，不止借方与贷方
+• 第三位船长可以为其担保：以自己的部分金币作保，为贷方兜底，落笔即入托管
+• 只有借款真的违约时才会动用，且以所保数额为限；超出部分仍由贷方自行承担
+• 借款如数归还，担保便无需动用：保金原样奉还，并因风险落空而获得少许声望奖励
+• 每笔借款只有一位担保人；你不能为自己身为借方或贷方的借款担保
+`
+  }${
+    horizon
+      ? `
+🧭 港口特质：
+• 集市日：该港市场多出两批货物
+• 船坞：船只升级费用便宜四分之一，船械抽取提供四个选项
+• 会馆：以此为停靠港时雇得的匠人，一到手便是熟练匠
+• 税关：牙行传闻免费，所得税高出五个百分点
+• 海盗水域：订单酬劳多两成，海盗掷骰在各项减免之前高出十个百分点
+• 庙宇：花些钱卸下一重负担，或从两件玉制珍玩中挑一件买下，价格随航段递增
+
+⚖️ 朝廷考核：
+• 每个航段收尾一场，在第三阶段的工钱与维护之后核对
+• 贡金：缴纳一定数额的金币
+• 征课：作为交易板上的订单向指定港口交货；清掉那笔订单，便清掉了征课
+• 功业：本回合内完成一定数量的交易订单，或回合结束时持有一定数额的金币
+• 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳缩水，或整整一回合没有福缘
+• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""}`}
+• 状态面板与结算界面所示的要求与敕令，都已把朝廷监视与皇命恩诏计入其中
+
+🏺 玉制珍玩：
+• 在最后一次之前的考核中过关，可从呈上的珍玩中择一，玉印 VII 之下只有两件可选；此后随船走完航程
+• 赠礼是个人的，且所有呈上的珍玩在择定之后一并离场，一段航程之内不会重复同一组选项
+• 你的「船只」页会列出随船的珍玩，并标出已经用去的那几件
+
+🧵 商路：
+• 共七条：织机、窑火、货运、牙行、南海、船工、账簿
+• 每件已装配的船械与每件随身的珍玩，整个航程都计入；当回合的福缘只计到回合结束
+• 集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
+• 「船只」页会列出每条商路、件数，以及每个已点亮的门槛正在生效的加成
+• 远洋的福缘与船械抽取，会倾向于你只差一件便能点亮的商路
+
+👁️ 负担：
+• ${watch?.descZh ?? watch?.desc ?? ""}
+• ${owed?.descZh ?? owed?.desc ?? ""}「欠下人情」来自在海上接受了巡察使的援手。
+• ${ill?.descZh ?? ill?.desc ?? ""}「名声不佳」来自海上那段收场惨淡的故事。
+
+📜 见闻：
+• 有些海图卡片带着见闻标记；选择那个港口，便会展开一段只有一次真正选择的短故事
+• 每个选择都以平实的语言列明得失，概率的措辞取自掷骰真正使用的权重
+• 见闻未作答之前，扬帆按钮不会开启；尘埃落定的卡片会在海图上留到本回合结束
+• 结局可能奉上金币或货物，也可能让你失去其中一样；可能雇得熟练匠人，赠你玉制珍玩，落下一重负担，或卸下一重负担
+`
+      : ""
+  }
+船长传承：
+• 每段航程的最终声望，不论胜负，都会在航程结束的那一刻化作你账号上的名望经验
+• 名望是永久的：它经得起重开，并伴你走进此后在任何港口出发的每一段航程，不像金币、货物与船级
+• ${horizon ? "在远洋航程中，名望不带来启航资金：它开启航海宝鉴的书页与更多船长出身。玉印须逐枚通过方能开启" : "名望每升一级，下一段全新航程启航时都会多得少许金币，至多 +60"}
+• ${solo ? "独自航行无人称霸，但你的声望与名望仍会如实记录" : "在走到终章画面的船长之中，声望最高者加冕海上霸主"}
+• 随时可从大厅查看你当前的名望等级、称号与海上霸主的冠冕数
+
+🌊 回合阶段：
+${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}1. 港口采购：在港口购买主材（以及牙行传闻）
+${solo ? "" : "   ↳ 随后开启易物窗口，在交易阶段之前\n"}2. 交易阶段：完成订单
+3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}
+4. 船坞：改良船只并装配船械
+
+⌨️ 快捷键：
+• Ctrl+S：保存游戏
+• Ctrl+N：下一阶段
+• Ctrl+R：重新开始（仅限房主）
+• F1：说明
+
+⚓ 一路顺风，好运相随！`;
+}
+
+export function tipsText(
+  difficulty: Difficulty,
+  mode: VoyageMode = "classic",
+  solo = false,
+  locale: "en" | "zh" = "en",
+): string {
+  if (locale === "zh") return tipsTextZh(difficulty, mode, solo);
   const cfg = difficultyConfig(difficulty);
   const horizon = mode === "horizon";
   return `⚓ Avoiding Bankruptcy Strategies:
@@ -1773,4 +2502,111 @@ ${
 `
 }
 💾 Save game progress frequently with Ctrl+S!`;
+}
+
+// [BILINGUAL] The strategy tips in Chinese, section for section against the
+// English one above.
+export function tipsTextZh(
+  difficulty: Difficulty,
+  mode: VoyageMode = "classic",
+  solo = false,
+): string {
+  const cfg = difficultyConfig(difficulty);
+  const horizon = mode === "horizon";
+  return `⚓ 免于破产的要诀：
+
+💰 银钱打理：
+1. 始终为开销留一笔预备金
+2. 维护费加工钱，是每回合固定的支出
+3. 采买之前，先把总开销算清
+
+👥 匠人打理：
+1. 织女工钱：每回合 ${WAGES.weaver} 金币
+2. 纺织大师工钱：每回合 ${WAGES.master} 金币
+3. 香囊师工钱：每回合 ${WAGES.sachet_maker} 金币
+4. 需多少雇多少
+
+🔮 牙行密语之策：
+1. 手头有余钱时，早些买下传闻
+2. 囤住揭晓的货品，锁定第二阶段的利润
+3. 在打探消息与其他投资之间留有余地
+
+🛒 采买之策：
+1. 先为维护费与工钱留足本钱
+2. 挑选物有所值的货物
+3. 优先考虑港口特产与已揭晓的内情
+${
+  horizon
+    ? `
+🧭 海图之策：
+1. 先把整个航段读完：每张卡片都写明下一站，本回合的市场能提前两回合筹划
+2. 集市日最适合手头有钱可花的回合，船坞最适合正该升级的回合
+3. 会馆让一次寻常的雇佣直接得到熟练匠人，不妨在那一回合添一位新匠人
+4. 税关在结算时抽税更重，趁早用掉它免费的传闻，并为多出的税留好余钱
+5. 庙宇是难关当前卸下负担最稳妥的途径；它的价格随航段上涨，需要就趁早
+6. 海盗水域利害兼有：船舱带着金币时，若订单没有着落，切勿驶入
+7. 见闻里写概率的词，就是掷骰真正使用的权重。若某个选择可能在考核之前落下「欠下人情」，请把它押上的分量与眼前将到期的要求放在一起掂量
+8. 当庙宇路远，或香火钱超出钱袋时，一则能卸下负担的见闻就值得一停。「名声不佳」会悄悄压薄每一笔订单，直到其中一重负担卸下为止
+9. 一枚玉印会贯穿整个航程，所有更低的玉印也一直生效，选择之前请把整套叠加与名望加成放在一起掂量
+10. 每日航程只有一次机会。花出第一枚金币之前，先在大厅卡片上读一读它的首场考核与敕令
+11. 航海宝鉴乐见你的足迹广博：每样内容只在初次呈上时留下印记，所以抽取与绘图都放得开的航程，能更快填满书卷
+
+⚖️ 考核之策：
+1. 下一场考核与它的敕令始终写在状态面板上。为本回合采买之前，先读一遍
+2. 从航段最后一回合起就备好贡金，而不是把它花在最后一船货上
+3. 完成订单的功业要求在本回合内交付，所以在它开场之前就要备好足够的货。持有金币的功业要求你把钱留住，而不是交出去
+4. 征课是交易板上的一笔真订单：把它当作本回合的第一笔交付，并记住它免征增值税
+5. 当敕令让运费或增值税翻倍时，宁可做少而大的订单，也不要做许多零碎的小单
+6. 朝廷监视之下仍可航行，但下一次要求会更重。请留有余地地过关，不要押上最后一枚金币
+`
+    : ""
+}${
+    solo
+      ? `
+🧭 独自航行之策：
+1. 没有港口可以借钱，所以手头的金币至少要比将到的账单多出 30 金币
+2. 也没有易物：按自己订单板的需要采买，不要指望日后能换
+3. 独自航行无人称霸，但声望与名望仍会如实记录
+`
+      : ""
+  }
+${
+  solo
+    ? ""
+    : `🔄 易物之策：
+1. 用多余的主材换你真正短缺的那一种
+2. 一笔薄利的金币报价，往往比等下一回合的市场更快拿到想要的货
+3. 若你更想自己留住那份材料，就撤回久无人接的报价
+
+`
+}🤝 交易之策：
+1. 优先完成利润最高的订单
+2. 把运费对利润的影响计入盘算
+3. 成品订单利润丰厚，但要缴纳增值税
+
+⚠️ 风险控制：
+1. 算清每回合的固定开销：维护费加工钱
+2. 让资金稳稳高于固定开销
+3. 避免扩张过快，拖垮周转
+
+🏴‍☠️ 海盗与护航：
+1. 护航费随你身上的金币上涨，所以恰在你最拮据、风险也最小的时候，它最便宜
+2. 当你携带的金币足够多，一旦失去便伤筋动骨时，雇一支护航
+3. 本就没什么可失的时候，不雇护航也是合理的赌注
+${
+  solo
+    ? ""
+    : `
+🆘 借款与放贷：
+1. 还得起就尽早还，别等第 ${cfg.rounds} 回合被自动扣除
+2. 放贷会提升你自己的声望，所以帮一位显然还得上的船长，很少是坏买卖
+3. 留意你一路借出去了多少：在真正收回之前，那仍是你的金币
+
+🛡️ 担保之策：
+1. 只为那种你自己也愿意借出金币的借款担保：你担着同样的风险，却拿不到贷方那份全额声望
+2. 只押上你赔得起的数额，与直接放贷是同一道理
+3. 为一位显然就要翻身的船长担保，比为航程将尽、回天乏术的一笔晚贷担保更稳妥
+`
+}
+💾 常按 Ctrl+S 保存航程！`;
 }

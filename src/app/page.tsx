@@ -6,11 +6,13 @@ import { disconnectSocket, onSessionRevoked } from "@/lib/realtime";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { Lobby } from "@/components/portmasters/Lobby";
 import { GameRoom } from "@/components/portmasters/GameRoom";
+import { useLocale } from "@/lib/i18n";
 import { Anchor } from "lucide-react";
 
 type Status = "loading" | "auth" | "lobby" | "game";
 
 export default function Home() {
+  const { locale } = useLocale();
   const [user, setUser] = useState<SelfUser | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [room, setRoom] = useState<RoomDetail | null>(null);
@@ -102,7 +104,9 @@ export default function Home() {
           <div className="pm-grad-primary h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg">
             <Anchor className="h-6 w-6 text-white" />
           </div>
-          <span className="text-sm">Reading the tide tables…</span>
+          <span className="text-sm">
+            {locale === "zh" ? "正在查阅潮汐表…" : "Reading the tide tables…"}
+          </span>
         </div>
       </div>
     );

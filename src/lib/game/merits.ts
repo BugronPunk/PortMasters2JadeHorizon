@@ -40,7 +40,14 @@ export type MeritId =
 // No icon field here on purpose: this file stays framework agnostic (see
 // the header), so the lucide-react icon for each id lives client side
 // instead, in the MeritIcon component in src/components/portmasters/shared.tsx.
-export type MeritDef = { id: MeritId; name: string; desc: string };
+export type MeritDef = {
+  id: MeritId;
+  name: string;
+  desc: string;
+  // [BILINGUAL] The same badge in Chinese, read by the client screens.
+  nameZh: string;
+  descZh: string;
+};
 
 // minLevel/minScore below intentionally read from RENOWN_TITLES and
 // MERCHANT_RATINGS rather than repeating the numbers, so a future tier
@@ -50,28 +57,44 @@ export const MERITS: MeritDef[] = [
     id: "first_voyage",
     name: "First Landfall",
     desc: "Complete your first voyage.",
+    nameZh: "初次靠岸",
+    descZh: "完成你的第一段航程。",
   },
   {
     id: "first_crown",
     name: "Sea Master",
     desc: "Get crowned Sea Master for the first time.",
+    nameZh: "海上霸主",
+    descZh: "首次获封海上霸主。",
   },
   {
     id: "king_of_silk_road",
     name: topRating.label,
     desc: `End a single voyage with ${topRating.minScore}+ Reputation.`,
+    nameZh: topRating.labelZh ?? topRating.label,
+    descZh: `以 ${topRating.minScore} 点以上声望结束一段航程。`,
   },
   {
     id: "renown_legend",
     name: topTitle.title,
     desc: `Reach Renown Level ${topTitle.minLevel}.`,
+    nameZh: topTitle.titleZh,
+    descZh: `达到名望 ${topTitle.minLevel} 级。`,
   },
   {
     id: "iron_hull",
     name: "Iron Hull",
     desc: "Complete three voyages in a row without going bankrupt.",
+    nameZh: "铁骨船身",
+    descZh: "连续三段航程未以破产收场。",
   },
-  { id: "century_club", name: "Century Club", desc: "Complete ten voyages." },
+  {
+    id: "century_club",
+    name: "Century Club",
+    desc: "Complete ten voyages.",
+    nameZh: "十度扬帆",
+    descZh: "完成十段航程。",
+  },
   // Difficulty scoped. These are the only merits tied to a tier, and they are
   // what make choosing rougher waters worth something permanently, alongside
   // the Renown multiplier (see renownXpMultiplier in ./difficulty).
@@ -79,16 +102,22 @@ export const MERITS: MeritDef[] = [
     id: "open_water_captain",
     name: "Open Water Captain",
     desc: `Finish an ${openWaters.name} voyage without going bankrupt.`,
+    nameZh: "远洋船长",
+    descZh: `完成一段${openWaters.nameZh ?? openWaters.name}航程且未破产。`,
   },
   {
     id: "storm_sovereign",
     name: "Storm Sovereign",
     desc: `Get crowned Sea Master on a ${monsoon.name} voyage.`,
+    nameZh: "风暴之主",
+    descZh: `在${monsoon.nameZh ?? monsoon.name}航程中获封海上霸主。`,
   },
   {
     id: "eye_of_the_storm",
     name: "Eye of the Storm",
     desc: `Finish a ${monsoon.name} voyage with ${EYE_OF_THE_STORM_REPUTATION}+ Reputation.`,
+    nameZh: "风眼",
+    descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程。`,
   },
 ];
 

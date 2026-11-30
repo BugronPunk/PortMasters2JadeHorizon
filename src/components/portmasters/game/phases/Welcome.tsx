@@ -1,12 +1,15 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { APP_NAME, STARTING_STOCK } from "@/lib/game/constants";
+import { APP_NAME, ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { Ship, BookOpen } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
+import { useLocale, localeName, tn } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
+import { uiString } from "@/lib/i18n/strings";
 import { Avatar } from "../../shared";
 import { OriginPicker } from "../../OriginPicker";
 import type { PhaseSync } from "./PhaseShared";
@@ -18,9 +21,11 @@ import type { PhaseSync } from "./PhaseShared";
 function HarborRoster({
   members,
   ids,
+  locale,
 }: {
   members: PublicUser[];
   ids: string[];
+  locale: "en" | "zh";
 }) {
   if (ids.length === 0) return null;
   const byId = new Map(members.map((m) => [m.id, m]));
@@ -41,7 +46,9 @@ function HarborRoster({
         })}
       </div>
       <div className="text-xs text-muted-foreground">
-        {ids.length} captain{ids.length !== 1 ? "s" : ""} in the harbor
+        {locale === "zh"
+          ? `${ids.length} 位${uiString("captain", locale)}在港内`
+          : `${ids.length} captain${ids.length !== 1 ? "s" : ""} in the harbor`}
       </div>
     </div>
   );
@@ -89,6 +96,7 @@ export function Welcome({
   isHost: boolean;
   onShowTutorial: () => void;
 }) {
+  const { locale } = useLocale();
   const harborIds = phaseSync.ready?.requiredUserIds ?? [];
   // [HORIZON 01] A solo voyage needs only its one captain; the two captain
   // floor is a harbor rule. The room also starts itself, so this button is
@@ -100,26 +108,32 @@ export function Welcome({
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const [firstRaid, laterRaid] = cfg.pirateChance;
   const raidLine =
-    laterRaid === undefined || laterRaid === firstRaid
-      ? `${pct(firstRaid)} chance of losing all Gold each round`
-      : `${pct(firstRaid)} chance of losing all Gold each round, ${pct(laterRaid)} past the midpoint`;
+    locale === "zh"
+      ? laterRaid === undefined || laterRaid === firstRaid
+        ? `每回合有${pct(firstRaid)}概率失去全部金币`
+        : `每回合有${pct(firstRaid)}概率失去全部金币，后半段升至${pct(laterRaid)}`
+      : laterRaid === undefined || laterRaid === firstRaid
+        ? `${pct(firstRaid)} chance of losing all Gold each round`
+        : `${pct(firstRaid)} chance of losing all Gold each round, ${pct(laterRaid)} past the midpoint`;
   const stock = Object.entries(STARTING_STOCK)
-    .map(([item, qty]) => `${item}×${qty}`)
+    .map(([item, qty]) => `${localeName(item, ITEM_NAMES_ZH, locale)}×${qty}`)
     .join(", ");
   return (
     <div className="max-w-3xl mx-auto text-center py-4">
       <div className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-1">
-        <span className="pm-text-sea">⚓ {APP_NAME} 🚢</span>
+        <span className="pm-text-sea">
+          ⚓ {uiString("app_name", locale)} 🚢
+        </span>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
         {game.mode === "horizon"
           ? game.solo
-            ? `🌊 ${cfg.rounds} rounds await. Clear the Emperor's Assessments and finish the voyage.`
-            : `🌊 ${cfg.rounds} rounds await. Clear the Emperor's Assessments.`
-          : `🌊 ${cfg.rounds} rounds await. Become the Sea Master!`}
+            ? `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}. ${uiString("clear_assessments", locale)}`
+            : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}. ${uiString("clear_assessments_harbor", locale)}`
+          : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}. ${uiString("become_sea_master", locale)}`}
       </p>
       <div className="flex flex-col items-center gap-3 mb-6">
-        <HarborRoster members={members} ids={harborIds} />
+        <HarborRoster members={members} ids={harborIds} locale={locale} />
         {isHost ? (
           <>
             <Button
@@ -134,24 +148,23 @@ export function Welcome({
             >
               <Ship className="h-5 w-5 mr-2" />
               {canStart
-                ? "Start the Voyage"
-                : `Need at least 2 captains (${harborIds.length}/2)`}
+                ? uiString("start_voyage", locale)
+                : `${uiString("need_captains", locale)} (${harborIds.length}/2)`}
             </Button>
             {phaseSync.startError && (
               <p className="text-xs text-rose-600 dark:text-rose-400">
-                {phaseSync.startError}
+                {localizeServerText(phaseSync.startError, locale)}
               </p>
             )}
           </>
         ) : (
           <div className="text-sm text-muted-foreground">
-            ⏳ Waiting for the host to start the voyage… ({harborIds.length} in
-            harbor)
+            ⏳ {uiString("waiting_for_host", locale)} ({harborIds.length})
           </div>
         )}
         <Button variant="ghost" className="rounded-xl" onClick={onShowTutorial}>
           <BookOpen className="h-4 w-4 mr-2" />
-          New Player Tutorial
+          {uiString("new_player_tutorial", locale)}
         </Button>
       </div>
       {/* [HORIZON 07] Every captain in a Horizon room picks their own
@@ -174,64 +187,64 @@ export function Welcome({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left max-w-2xl mx-auto">
         <InfoCard
           tone="emerald"
-          title="🚀 Starting Resources"
-          rows={[`📦 ${stock}`, `💰 ${game.money} Gold starting funds`]}
+          title={`🚀 ${uiString("starting_resources", locale)}`}
+          rows={[`📦 ${stock}`, `💰 ${game.money} ${uiString("gold", locale)}`]}
         />
         <InfoCard
           tone="amber"
-          title="⏱️ Production Delay"
+          title={`⏱️ ${uiString("production_delay", locale)}`}
           rows={[
-            "Assign task now → item arrives at Phase 3",
-            "Artisans don't produce instantly!",
+            uiString("production_delay_line1", locale),
+            uiString("production_delay_line2", locale),
           ]}
         />
         <InfoCard
           tone="sea"
-          title="💸 Round End Costs"
+          title={`💸 ${uiString("round_end_costs", locale)}`}
           rows={[
-            `🔧 Maintenance: ${cfg.maintenance} Gold (fixed each round)`,
-            "👥 Wages settled at Phase 3, not on hire",
+            `🔧 ${uiString("maintenance", locale)}: ${cfg.maintenance} ${uiString("gold", locale)}`,
+            `👥 ${uiString("wages_at_phase3", locale)}`,
           ]}
         />
         <InfoCard
           tone="rose"
-          title="🧾 Taxes Explained"
+          title={`🧾 ${uiString("taxes_explained", locale)}`}
           rows={[
-            "VAT: 5% of finished good profit margin",
-            "Income Tax: 10% of round net profit",
+            uiString("vat_explained", locale),
+            uiString("income_tax_explained", locale),
           ]}
         />
         <InfoCard
           tone="amber"
-          title="🏴‍☠️ Pirates"
+          title={`🏴‍☠️ ${uiString("pirates_info", locale)}`}
           rows={[
             raidLine,
             game.solo
-              ? "Hire an escort to blunt a raid. A lone captain has no harbor to borrow from."
-              : "Hire an escort, or ask the harbor for a loan",
+              ? uiString("solo_pirate_tip", locale)
+              : uiString("hire_escort_or_loan", locale),
           ]}
         />
         {game.mode === "horizon" && (
           <InfoCard
             tone="sea"
-            title="⚖️ Imperial Assessments"
+            title={`⚖️ ${uiString("assessments_info", locale)}`}
             rows={[
-              "Due on the last round of each leg, after wages and maintenance",
-              "Tribute, Levy, or Feat. Clear the final one for +25 Reputation",
+              uiString("assessment_line1", locale),
+              uiString("assessment_line2", locale),
             ]}
           />
         )}
       </div>
       <div className="max-w-2xl mx-auto mt-3 space-y-2">
         <div className="rounded-lg bg-teal-500/[0.06] border border-teal-500/15 px-3.5 py-2.5 text-xs">
-          <strong>🔄 4 Phases per Round:</strong> 1️⃣ Buy at Ports
-          {game.solo ? "" : " (+ 🤝 Barter)"} → 2️⃣ Fill Trade Orders → 3️⃣
-          Pirates, Wages & Maintenance → 4️⃣ Upgrade Ship
+          <strong>🔄 {uiString("phases_per_round", locale)}:</strong>{" "}
+          {locale === "zh"
+            ? `1️⃣ 港口采购${game.solo ? "" : "(+ 🤝 易物)"} → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
+            : `1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
         </div>
         <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3.5 py-2.5 text-xs">
-          <strong>💡 New Captain Tip:</strong> Rely on raw material orders
-          early. Hire artisans only when you can sustain at least 2 rounds of
-          wages. Always keep funds &gt; Maintenance + All Wages.
+          <strong>💡 {uiString("new_captain_tip", locale)}:</strong>{" "}
+          {uiString("new_captain_tip_body", locale)}
         </div>
       </div>
     </div>
