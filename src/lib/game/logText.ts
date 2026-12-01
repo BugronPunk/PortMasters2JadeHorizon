@@ -611,7 +611,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^📜 The Imperial Writ is spent\.$/,
-    zh: () => "📜 朝廷敕令已用去。",
+    zh: () => "📜 皇命恩诏已用去。",
   },
   { re: /^✅ Assessment passed\.$/, zh: () => "✅ 考核通过。" },
   {
@@ -633,7 +633,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🪲 The Jade Cicada sings: your creditors take what you hold, and the voyage sails on with 0 Gold\.$/,
-    zh: () => "🪲 玉蝉轻鸣：债主取走你手中的一切，航程以 0 金币继续。",
+    zh: () => "🪲 翠玉金蝉轻鸣：债主取走你手中的一切，航程以 0 金币继续。",
   },
 
   // ===== Round settlement and the phases around it =====
@@ -679,7 +679,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^📒 Lacquer Ledger: three or more orders this round, so no income tax is due$/,
-    zh: () => "📒 漆册记账：本回合完成三笔以上订单，无需缴纳所得税",
+    zh: () => "📒 漆面账册：本回合完成三笔以上订单，无需缴纳所得税",
   },
   {
     re: /^🏛️ No profit, no income tax due$/,
@@ -798,7 +798,7 @@ const RULES: Rule[] = [
   {
     re: /^🔮 Farsight: 'Word from (.+): High demand for (.+)!' \(free\)$/,
     zh: (m) =>
-      `🔮 远见：『${tr(m[1])}传来消息：${tr(m[2])}需求正旺！』（免费）`,
+      `🔮 千里慧眼：『${tr(m[1])}传来消息：${tr(m[2])}需求正旺！』（免费）`,
   },
   {
     re: /^⚓=== Round (\d+) · Phase 1: Port Purchase ===$/,
@@ -820,7 +820,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🌾 The Grain Inspector's edict: two fewer cargo lots at market this round\.$/,
-    zh: () => "🌾 粮巡视的敕令：本回合市场少两批货物。",
+    zh: () => "🌾 粮道巡检的敕令：本回合市场少两批货物。",
   },
   {
     re: /^🎪 Market Day at (.+): two extra cargo lots crowd the quay\.$/,
@@ -847,15 +847,15 @@ const RULES: Rule[] = [
   },
   {
     re: /^⛵ Fleet of Treasures: freight (\d+) Gold cheaper$/,
-    zh: (m) => `⛵ 宝船船队：运费省下 ${m[1]} 金币`,
+    zh: (m) => `⛵ 万宝商船：运费省下 ${m[1]} 金币`,
   },
   {
     re: /^♻️ Salvage Crane: Refunded (\d+) Gold of freight!$/,
-    zh: (m) => `♻️ 打捞吊臂：退回 ${m[1]} 金币运费！`,
+    zh: (m) => `♻️ 沧海沉钩：退回 ${m[1]} 金币运费！`,
   },
   {
     re: /^🚨 AUDIT! Tax Evasion Ledger triggered\. Lost 20 Gold!$/,
-    zh: () => "🚨 查账！避税账簿被识破，损失 20 金币！",
+    zh: () => "🚨 查账！避税账本被识破，损失 20 金币！",
   },
   {
     re: /^🤝 Broker's Commission \((\d+)%\): (\d+) Gold$/,
@@ -931,7 +931,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🏮 Celadon Lantern: that rumor cost nothing\.$/,
-    zh: () => "🏮 青瓷灯：这条传闻分文未花。",
+    zh: () => "🏮 青瓷宝灯：这条传闻分文未花。",
   },
   {
     re: /^🤝=== Round (\d+) · Phase 2: Trade Transaction ===$/,
@@ -939,11 +939,11 @@ const RULES: Rule[] = [
   },
   {
     re: /^🛍️ Merchants Converge: One extra order appeared\.$/,
-    zh: () => "🛍️ 商贾云集：多出一笔订单。",
+    zh: () => "🛍️ 万商云集：多出一笔订单。",
   },
   {
     re: /^🍵 Teahouse Token: one extra buyer joined your board\.$/,
-    zh: () => "🍵 茶楼筹子：又有一位买家来到你的交易板。",
+    zh: () => "🍵 茶楼金牌：又有一位买家来到你的交易板。",
   },
   {
     re: /^📜 Imperial Mandate at (.+): (.+) for (\d+) Gold\. The Emperor's commission is exempt from VAT\.$/,
@@ -1005,7 +1005,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^❌ The Admiralty Envoy has forbidden escorts this round$/,
-    zh: () => "❌ 海防使本回合禁止雇佣护航",
+    zh: () => "❌ 水师钦差本回合禁止雇佣护航",
   },
   {
     re: /^🛡️ Hired an escort for (\d+) Gold\. Safe passage guaranteed this round\.$/,

@@ -60,13 +60,13 @@ A solo voyage has no second captain to barter with, so it skips the Barter step 
 
 The host picks a tier when creating the harbor. It sets the length of the voyage, how much of the content opens up, and how hard the sea pushes back.
 
-| Tier              | Rounds | Charters        | Pirate odds       | Renown | The pitch                                                                                                                         |
-| ----------------- | ------ | --------------- | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| 🌤️ Fair Winds     | 8      | none            | 20%               | 1.0x   | Eight rounds on the founding trade. Room to learn the rhythm before the money runs tight.                                         |
-| 🌊 Open Waters    | 12     | rounds 4 and 8  | 22% rising to 30% | 1.25x  | The charter opens twice and the market swells from six cards to ten, with pirates that bite past the midpoint.                    |
-| ⛈️ Monsoon Season | 16     | rounds 6 and 11 | 28% rising to 38% | 1.6x   | Back loaded and unforgiving. The largest imperial mandates fall late, and a corrupt broker may leak your position to the pirates. |
+| Tier              | Rounds | Charters (classic) | Pirate odds       | Renown | The pitch                                                                                                                         |
+| ----------------- | ------ | ------------------ | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 🌤️ Fair Winds     | 8      | none               | 20%               | 1.0x   | Eight rounds on the founding trade. Room to learn the rhythm before the money runs tight.                                         |
+| 🌊 Open Waters    | 12     | rounds 4 and 8     | 22% rising to 30% | 1.25x  | The charter opens twice and the market swells from six cards to ten, with pirates that bite past the midpoint.                    |
+| ⛈️ Monsoon Season | 16     | rounds 6 and 11    | 28% rising to 38% | 1.6x   | Back loaded and unforgiving. The largest imperial mandates fall late, and a corrupt broker may leak your position to the pirates. |
 
-A charter opens the next tier of goods, ports and artisans mid voyage: porcelain clay and copper ore with their potters and coppersmiths first, then spices and pearls with their perfumers and jewelers. On a classic voyage Fair Winds never leaves the founding trade, which is what keeps the entry tier exactly the game it has always been. On a Horizon Voyage each new leg opens the next content tier instead, so Fair Winds opens its one charter at the start of leg two. The full design rationale lives in [docs/DIFFICULTY_TIERS.md](docs/DIFFICULTY_TIERS.md).
+A charter opens the next tier of goods, ports and artisans mid voyage: porcelain clay and copper ore with their potters and coppersmiths first, then spices and pearls with their perfumers and jewelers. On a classic voyage Fair Winds never leaves the founding trade, which is what keeps the entry tier exactly the game it has always been. On a Horizon Voyage each new leg opens the next content tier instead: Fair Winds opens its one charter in round 5, Open Waters in rounds 5 and 9, and Monsoon Season in rounds 7 and 13. The full design rationale lives in [docs/DIFFICULTY_TIERS.md](docs/DIFFICULTY_TIERS.md).
 
 On a Horizon Voyage the tier also sets the legs and the Assessments. Fair Winds runs 4 then 4 rounds, with Assessments on rounds 4 and 8. Open Waters runs 4, 4, 4 with Assessments on rounds 4, 8 and 12. Monsoon Season runs 6, 6, 4 with Assessments on rounds 6, 12 and 16. Tribute demands start at 45, 70 and 90 Gold and rise with each leg.
 
@@ -85,7 +85,7 @@ A solo voyage is always a Horizon Voyage. It is private, never listed, and takes
 Seven systems shape the mode around that core:
 
 - **The Sea Chart.** Every Horizon round opens on a chart that lays the leg out in columns. Pick a port of call, and its market and any trait apply for the round. Traits include Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters, and Temple, and each card previews the ports it leads to next round.
-- **Trade Lines.** Every boon, module, and curio belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. Two pieces light a line's first bonus and a third lights its capstone, unless an origin says otherwise, and Horizon drafts lean toward lines that are one piece short.
+- **Trade Lines.** Every boon and ship module belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. So do fourteen of the sixteen Jade Curios; the Jade Cicada and the Imperial Writ belong to none. Two pieces light a line's first bonus and a third lights its capstone, unless an origin says otherwise, and Horizon drafts lean toward lines that are one piece short.
 - **Tidings.** Some chart cards hold a short story with one real choice. Each answer states its stakes, the outcome is rolled once, and a reload shows the same result rather than rolling again.
 - **Captain Origins.** Each captain begins with an origin: a starting loadout plus one rule that holds for the whole voyage. Some origins unlock as Renown grows.
 - **Jade Seals.** A harder ladder above each tier. Seal I is open from the start, completing a voyage at a seal opens the next, every lower seal stays in force, and each seal adds ten percent to the Renown the voyage pays.
@@ -104,7 +104,8 @@ These are the systems that make a harbor different from several people playing s
 - **Bequest Routing** lets a bankrupt captain redirect a still outstanding loan they lent to a different, still active captain in the harbor, right from the Bankruptcy screen, so a repayment that lands after their own voyage is over goes somewhere it can still be spent.
 - **Harbor Watch** gives the host a way to mute one captain's harbor chat for the rest of the voyage without touching their Gold, cargo, ship, or progress, a much smaller tool than restarting the whole harbor.
 - **Colorblind Safe Palette** swaps every good's color for a second mapping built around distinguishability under the common forms of color vision deficiency, toggled per player from the game header and remembered on that device.
-- **Fleet Ticker** is a slim strip pinned under the header, showing every captain's round, phase, Gold, and Reputation at a glance on every screen size, complementing the fuller Harbor Roster rather than replacing it.
+- **Bilingual Harbor** lets each captain switch every player facing word between English and Simplified Chinese from the sign in screen, the Lobby, or the game header, with the choice remembered on that device.
+- **Fleet Ticker** is a slim strip pinned under the header, showing every captain's phase, Gold, and Reputation at a glance on every screen size, with the round shown during most play phases, complementing the fuller Harbor Roster rather than replacing it.
 - **Direct barter offers** can be addressed to one named captain instead of the whole harbor. Nobody else sees the offer or can accept it.
 
 ### What carries across voyages
@@ -208,6 +209,9 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 | `npm run build`       | `prisma generate` then `next build`.                                                                                                                          |
 | `npm run start`       | Applies pending migrations with `prisma migrate deploy`, then serves the production build. Does not build for you.                                            |
 | `npm run lint`        | ESLint through the flat config in `eslint.config.mjs`.                                                                                                        |
+| `npm run typecheck`   | `tsc --noEmit`. The compiler alone, with no lint or tests.                                                                                                    |
+| `npm run check`       | Lint, the whole test suite, and the type check, in sequence.                                                                                                  |
+| `npm run verify`      | `check` followed by a production build.                                                                                                                       |
 | `npm test`            | The whole suite, fourteen files in sequence.                                                                                                                  |
 | `npm run test:e2e`    | The Playwright scenarios against an isolated instance of the app. Slower, and not part of `npm test`.                                                         |
 | `npm run db:push`     | Syncs the schema straight to the database without recording a migration. Fastest way to a working local database.                                             |

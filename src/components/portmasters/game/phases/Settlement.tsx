@@ -237,7 +237,7 @@ function SettlementBills({
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">
             {locale === "zh"
-              ? "在工资和维护费结算后检查。"
+              ? "在工钱和维护费结算后检查。"
               : "Checked after the wages and maintenance above are paid."}
             {assessmentEdict
               ? ` ${assessmentEdict.icon} ${tn(assessmentEdict, "name", locale)}: ${tn(assessmentEdict, "desc", locale)}`

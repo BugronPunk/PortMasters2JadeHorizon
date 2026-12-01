@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
+import { localizeServerText } from "@/lib/i18n/serverText";
 
 const VERB: Record<LoggedAction, string> = {
   ban: "banned",
@@ -168,7 +169,7 @@ export function ModerationLog({
                     {e.reason && (
                       <span className="text-muted-foreground">
                         {" "}
-                        · {e.reason}
+                        · {zh ? localizeServerText(e.reason, "zh") : e.reason}
                       </span>
                     )}
                     <div className="text-[10px] text-muted-foreground mt-0.5">

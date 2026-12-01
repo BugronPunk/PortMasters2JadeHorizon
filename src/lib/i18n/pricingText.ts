@@ -71,7 +71,7 @@ const EXACT_ZH: Record<string, string> = {
   "Loom line (1g off per unit)": "织造商路（每份减免1金币）",
   "Kiln line (1g off per unit)": "窑火商路（每份减免1金币）",
   // Wages and the boon lookup fallback
-  "Artisan wage": "匠人工资",
+  "Artisan wage": "匠人工钱",
   "Active boon": "生效福缘",
 };
 
@@ -111,7 +111,7 @@ function translate(label: string): string | null {
   m = label.match(/^(.+) wage$/);
   if (m) {
     const name = WORKER_NAMES.get(m[1]);
-    if (name) return `${name}工资`;
+    if (name) return `${name}工钱`;
   }
   m = label.match(/^(.+) module$/);
   if (m) {

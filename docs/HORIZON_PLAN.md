@@ -146,7 +146,7 @@ Wave Two. Effort: substantial.
 | Pirate Waters | Raid chance 10 points higher, and orders pay 20% more                                                    |
 | Temple        | Pay to shed one Burden (06), or buy a Jade Curio from a choice of two (04), at prices that rise each leg |
 
-- In a Horizon room each captain charts their own course, since every market is already per captain. The Harbor Pulse can also count the fleet's choices, so a port most captains crowd into gets dearer the next round.
+- In a Horizon room each captain charts their own course, since every market is already per captain.
 
 **Built on.**
 
@@ -155,9 +155,9 @@ Wave Two. Effort: substantial.
 - A new `phases/SeaChart.tsx` panel, routed by `GamePhasePanel`.
 - `GameState` gains the leg's `chart`, the `portOfCall` and the `route` sailed so far, which the Almanac records.
 - Trait effects go through `modifierFlags` and the quote functions, the way boons already do.
-- The crowded port rule feeds the existing pulse tally (`addPulseReport`).
+- The crowded port rule was not built: the pulse tally (`addPulseReport`) still counts goods, not ports.
 
-**Tests.** A chart is identical for the same seed, and every port in it is reachable. Over many seeds a port of call measurably tilts its market. Every trait's quote matches its settlement.
+**Tests.** A chart is identical for the same seed, and every port in it is reachable. Every trait's quote matches its settlement. The market tilt at a port of call is not yet covered by a test.
 
 ### 03. Imperial Assessments
 
@@ -227,7 +227,7 @@ Wave One. Effort: moderate, mostly content.
 
 | Curio             | Line          | Effect                                                                  |
 | ----------------- | ------------- | ----------------------------------------------------------------------- |
-| Weaver's Thimble  | Loom          | Every Weaver you hire arrives skilled                                   |
+| Weaver's Thimble  | Loom          | Every Weaver and Master Weaver you hire arrives skilled                 |
 | Dragon Kiln Ember | Kiln          | Celadon Ware and Bronze Mirror orders pay 10% more                      |
 | Tide Table        | Freight       | Freight floors at 3 Gold instead of 5 before module discounts           |
 | Celadon Lantern   | Broker        | Your first rumor each round is free                                     |
@@ -255,7 +255,7 @@ Wave Two. Effort: light to moderate. Built.
 
 **The situation today.** The 28 boons and modules stand alone. Choosing a module is a comparison of numbers, and nothing rewards collecting pieces that belong together.
 
-**What the player sees.** Every boon, module and curio card carries a line badge. The status panel shows each line's count, and a line lights up at two pieces and again at three, naming its bonus.
+**What the player sees.** Every boon and module card carries a line badge, and so does every curio card that belongs to a line. The status panel shows each line's count, and a line lights up at two pieces and again at three, naming its bonus.
 
 **Rules.**
 
@@ -286,7 +286,7 @@ Wave Two. Effort: light to moderate. Built.
 
 - In a Horizon Voyage the boon and module drafts lean toward lines a captain is one piece short of. Classic drafts are unchanged.
 
-**Built on.** A `line` field on `Boon` and `Module` in `src/lib/game/constants.ts`, which classic code ignores, and a `lineCounts` helper in `src/lib/game/engine/core.ts`. `activeBoonId` on `GameState` keeps the round's boon as a piece, and `lineLit` gates every threshold. Bonuses are applied through the quote and settlement functions, so a card badge and its charge can never disagree. The draft weighting extends the per boon weights `draftBoons` already uses in `src/lib/game/engine/boons.ts`, and gives `rollModuleChoices` its first weights; the classic module draw keeps its original uniform path exactly. A shared `TradeLineBadge` marks every boon, module, and curio card, and the Ship tab lists each line, its count, and the bonuses it is applying.
+**Built on.** A `line` field on `Boon` and `Module` in `src/lib/game/constants.ts`, which classic code ignores, and a `lineCounts` helper in `src/lib/game/engine/core.ts`. `activeBoonId` on `GameState` keeps the round's boon as a piece, and `lineLit` gates every threshold. Bonuses are applied through the quote and settlement functions, so a card badge and its charge can never disagree. The draft weighting extends the per boon weights `draftBoons` already uses in `src/lib/game/engine/boons.ts`, and gives `rollModuleChoices` its first weights; the classic module draw keeps its original uniform path exactly. A shared `TradeLineBadge` marks every boon and module card, along with every curio card that belongs to a line, and the Ship tab lists each line, its count, and the bonuses it is applying.
 
 **Tests.** Counts and thresholds. Every bonus's quote matches its settlement. A classic voyage never applies a line bonus.
 
@@ -368,7 +368,7 @@ Wave Three. Effort: light to moderate. Built.
 
 Each seal also adds 10% to the tier's Renown multiplier.
 
-**Built on.** `DIFFICULTIES` in `src/lib/game/difficulty.ts` is already one data table with a Renown multiplier. A `SEALS` table and a `sealedConfig` function hand every reader of the tier table the sealed numbers. `Room` gains `seal`. `statsByDifficulty` on `CaptainLegacy` already stores each tier's crowns and best score. It gains `highestSeal`, under separate Horizon keys so classic records never mix with Horizon ones.
+**Built on.** `DIFFICULTIES` in `src/lib/game/difficulty.ts` is already one data table with a Renown multiplier. A `SEALS` table, read through one getter per effect, hands every reader of the tier table the sealed numbers. `Room` gains `seal`. `statsByDifficulty` on `CaptainLegacy` already stores each tier's crowns and best score. It gains `highestSeal`, under separate Horizon keys so classic records never mix with Horizon ones.
 
 **As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid chance, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
 
@@ -408,7 +408,7 @@ Wave Three. Effort: moderate. Built.
 
 **As built.** `src/lib/game/almanac.ts` builds the catalogue from the same content tables the engine reads, so a page cannot describe content that no longer exists. The launch book holds 16 curios, every boon, every module, every port, 24 Tidings, and 6 origins. `CaptainLegacy.almanac` stores the seen and used sets as one JSON column, and `POST /api/almanac` merges a delta and drops unknown keys. `VoyageRecord` is written from `maybeConcludeVoyage` and read back as the last fifty voyages. In a Horizon Voyage the Renown starting Gold bonus is zero, while the classic voyage keeps it. `CaptainLegacyCard` opens the book.
 
-**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Each voyage writes one record. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, and `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog.
+**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, and `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog. The voyage record write is not yet covered by a test.
 
 ### 10. Daily Voyage
 
@@ -438,7 +438,7 @@ Wave Three. Effort: moderate, and substantial once server replay is added. Built
 
 **As built.** `src/lib/game/daily.ts` derives the waters, the origin, the name, and the seed `daily:<dayKey>` from the UTC day key alone. `DailyResult` carries the unique `(userId, dayKey)` pair, inserted in the same transaction as the daily room, so a second start is refused by the database rather than by a check that could race. A daily is a private solo Horizon Voyage, carries no seal, and cannot be restarted through either the server or the command bar. Its board ranks the captains this account has sailed with, read from shared `VoyageRecord` rooms, by legs cleared, then Reputation, then Gold. A Horizon room may also set `sharedChart`, which drops the user id from the chart seed so the room charts the same route while every other board stays personal.
 
-**Tests.** Two captains on the same day see identical boards. A second attempt is refused. Results rank in the stated order. A whole voyage reproduces from its seed and its actions. `scripts/tests/unit.horizon.ts` pins the rotation, the ranking, and the saved state, `scripts/tests/e2e/scenarios/dailyVoyage.ts` drives the card, the resume path, the refused restart, the progress write, and the endgame, and `scripts/tests/e2e/scenarios/jadeSeals.ts` covers the shared chart.
+**Tests.** Two captains on the same day see identical boards. A second attempt is refused. Results rank in the stated order. A whole voyage can be resumed from its saved state. Server action replay, which would reproduce it from its seed and its actions, is not built. `scripts/tests/unit.horizon.ts` pins the rotation, the ranking, and the saved state, `scripts/tests/e2e/scenarios/dailyVoyage.ts` drives the card, the resume path, the refused restart, the progress write, and the endgame, and `scripts/tests/e2e/scenarios/jadeSeals.ts` covers the shared chart.
 
 ## Order of work
 

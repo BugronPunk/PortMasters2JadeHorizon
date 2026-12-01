@@ -500,32 +500,34 @@ test("farsight: reveals one Broker's rumor for free at the start of Phase 1", ()
 });
 
 test("kiln_and_forge_guild: Celadon Ware and Bronze Mirror orders pay +15%", () => {
-  const s = freshState("open_waters", 4);
-  applyBoon(s, boon("kiln_and_forge_guild"), []);
-  s.inventory["Bronze Mirror"] = 5;
-  s.customerCards = [
-    order({
-      id: 0,
-      resources: [{ type: "Bronze Mirror", required: 1 }],
-      reward: 100,
-      isProductOrder: true,
-    }),
-  ];
-  const before = s.money;
-  const expected = expectedProductOrderDelta(
-    s,
-    "Bronze Mirror",
-    100,
-    1,
-    false,
-    [0.15],
-  );
-  completeOrder(s, 0, []);
-  assertEqual(
-    s.money - before,
-    expected,
-    "reward boosted 15% AFTER VAT is deducted, before freight",
-  );
+  for (const product of ["Bronze Mirror", "Celadon Ware"]) {
+    const s = freshState("open_waters", 4);
+    applyBoon(s, boon("kiln_and_forge_guild"), []);
+    s.inventory[product] = 5;
+    s.customerCards = [
+      order({
+        id: 0,
+        resources: [{ type: product, required: 1 }],
+        reward: 100,
+        isProductOrder: true,
+      }),
+    ];
+    const before = s.money;
+    const expected = expectedProductOrderDelta(
+      s,
+      product,
+      100,
+      1,
+      false,
+      [0.15],
+    );
+    completeOrder(s, 0, []);
+    assertEqual(
+      s.money - before,
+      expected,
+      `${product}: reward boosted 15% AFTER VAT is deducted, before freight`,
+    );
+  }
 });
 
 test("kiln_and_forge_guild: does not pay on tier1 raw goods", () => {
@@ -642,17 +644,23 @@ test("bureau_token: does not pay on tier2 goods", () => {
 });
 
 test("kiln_cellar: Porcelain Clay and Copper Ore cost 2 Gold less per unit", () => {
-  const s = freshState("open_waters", 4);
-  s.shipLevel = 1;
-  equipModule(s, mod("kiln_cellar"), null, []);
-  const card: ResourceCard = {
-    id: 0,
-    port: "Fuzhou Port",
-    resources: [{ type: "Copper Ore", quantity: 3, price: 12 }],
-    totalCost: 36,
-    isProductCard: false,
-  };
-  assertEqual(explainCardPrice(s, card).final, 30, "36 - (3 units * 2g) = 30");
+  for (const product of ["Porcelain Clay", "Copper Ore"]) {
+    const s = freshState("open_waters", 4);
+    s.shipLevel = 1;
+    equipModule(s, mod("kiln_cellar"), null, []);
+    const card: ResourceCard = {
+      id: 0,
+      port: "Fuzhou Port",
+      resources: [{ type: product, quantity: 3, price: 12 }],
+      totalCost: 36,
+      isProductCard: false,
+    };
+    assertEqual(
+      explainCardPrice(s, card).final,
+      30,
+      `${product}: 36 - (3 units * 2g) = 30`,
+    );
+  }
 });
 
 test("ocean_relay: one extra Broker's Whisper rumor, at no extra cost", () => {
@@ -680,32 +688,34 @@ test("ocean_relay: one extra Broker's Whisper rumor, at no extra cost", () => {
 suite("tier2 boons and modules");
 
 test("exotic_treasures: Foreign Balm and Pearl String orders pay +15%", () => {
-  const s = freshState("open_waters", 9); // tier2 unlocked (opens at round 8), no mandate collision on round 9
-  applyBoon(s, boon("exotic_treasures"), []);
-  s.inventory["Foreign Balm"] = 5;
-  s.customerCards = [
-    order({
-      id: 0,
-      resources: [{ type: "Foreign Balm", required: 1 }],
-      reward: 100,
-      isProductOrder: true,
-    }),
-  ];
-  const before = s.money;
-  const expected = expectedProductOrderDelta(
-    s,
-    "Foreign Balm",
-    100,
-    1,
-    false,
-    [0.15],
-  );
-  completeOrder(s, 0, []);
-  assertEqual(
-    s.money - before,
-    expected,
-    "reward boosted 15% AFTER VAT is deducted, before freight",
-  );
+  for (const product of ["Foreign Balm", "Pearl String"]) {
+    const s = freshState("open_waters", 9); // tier2 unlocked (opens at round 8), no mandate collision on round 9
+    applyBoon(s, boon("exotic_treasures"), []);
+    s.inventory[product] = 5;
+    s.customerCards = [
+      order({
+        id: 0,
+        resources: [{ type: product, required: 1 }],
+        reward: 100,
+        isProductOrder: true,
+      }),
+    ];
+    const before = s.money;
+    const expected = expectedProductOrderDelta(
+      s,
+      product,
+      100,
+      1,
+      false,
+      [0.15],
+    );
+    completeOrder(s, 0, []);
+    assertEqual(
+      s.money - before,
+      expected,
+      `${product}: reward boosted 15% AFTER VAT is deducted, before freight`,
+    );
+  }
 });
 
 test("exotic_treasures: does not pay on tier1 goods", () => {
@@ -795,17 +805,23 @@ test("merchants_converge: one extra trade order appears on the board", () => {
 });
 
 test("foreign_quarter_pass: Spices and Pearls cost 3 Gold less per unit", () => {
-  const s = freshState("open_waters", 8);
-  s.shipLevel = 1;
-  equipModule(s, mod("foreign_quarter_pass"), null, []);
-  const card: ResourceCard = {
-    id: 0,
-    port: "Srivijaya Port",
-    resources: [{ type: "Spices", quantity: 3, price: 16 }],
-    totalCost: 48,
-    isProductCard: false,
-  };
-  assertEqual(explainCardPrice(s, card).final, 39, "48 - (3 units * 3g) = 39");
+  for (const product of ["Spices", "Pearls"]) {
+    const s = freshState("open_waters", 8);
+    s.shipLevel = 1;
+    equipModule(s, mod("foreign_quarter_pass"), null, []);
+    const card: ResourceCard = {
+      id: 0,
+      port: "Srivijaya Port",
+      resources: [{ type: product, quantity: 3, price: 16 }],
+      totalCost: 48,
+      isProductCard: false,
+    };
+    assertEqual(
+      explainCardPrice(s, card).final,
+      39,
+      `${product}: 48 - (3 units * 3g) = 39`,
+    );
+  }
 });
 
 test("persian_dome_compass: pirate raid risk cut by 30%", () => {

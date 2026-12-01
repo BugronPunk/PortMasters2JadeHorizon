@@ -125,7 +125,7 @@ export function NotificationHistoryModal({
           </DialogTitle>
           <DialogDescription className="sr-only">
             {zh
-              ? "本次航行以来的每一条账簿、港口消息与私信"
+              ? "本次航行以来的每一条日志、港口消息与私信"
               : "Every ledger update, harbor message, and direct message this session"}
           </DialogDescription>
         </DialogHeader>
@@ -622,7 +622,7 @@ export function PlayerDetailModal({
               <ProfileStatTile
                 icon={<Ship className="h-3.5 w-3.5" />}
                 value={detail.shipLevel}
-                label={zh ? "船级" : "Ship Level"}
+                label={zh ? "船只等级" : "Ship Level"}
                 toneClassName="text-teal-600 dark:text-teal-400"
               />
             </div>

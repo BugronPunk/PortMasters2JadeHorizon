@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { api, type SelfUser } from "@/lib/api";
+import { api, apiErrorText, type SelfUser } from "@/lib/api";
 import type { AdminPlayer, BulkOutcome } from "@/lib/admin/actions";
 import {
   BAN_REASON_MAX_LENGTH,
@@ -115,7 +115,7 @@ export function BulkActionDialog({
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const { locale } = useLocale();
   const zh = locale === "zh";
 
@@ -178,13 +178,8 @@ export function BulkActionDialog({
       );
       onDone();
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : zh
-            ? "出了点问题"
-            : "Something went wrong";
-      setError(zh ? localizeServerText(message, "zh") : message);
+      setError(err);
+      const message = err instanceof Error ? err.message : "";
       if (/only the admin|moderators and the admin|this door/i.test(message)) {
         onForbidden();
       }
@@ -230,7 +225,7 @@ export function BulkActionDialog({
                   (s) =>
                     `${s.target.displayName} (${
                       zh
-                        ? localizeServerText(s.reason.replace(/\.$/, ""), "zh")
+                        ? localizeServerText(s.reason, "zh").replace(/。$/, "")
                         : s.reason.replace(/\.$/, "")
                     })`,
                 )
@@ -291,9 +286,9 @@ export function BulkActionDialog({
           </div>
         )}
 
-        {error && (
+        {error != null && (
           <div className="rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs px-3 py-2">
-            {error}
+            {apiErrorText(error, locale, "Something went wrong", "出了点问题")}
           </div>
         )}
 

@@ -14,13 +14,12 @@ import type { GameState } from "@/lib/game/types";
  * [MANIFEST 18: Fleet Ticker] A glance at the whole harbor without opening
  * anyone's detail popup. MembersPanel already shows the same round, phase,
  * gold, and reputation for every captain, but it sits in the right column
- * of the desktop layout and, on any screen under the lg breakpoint, stacks
- * to the very bottom of the page behind the phase panel and the roster's
- * own scroll. This strip sits directly under the header instead, full
- * width, on every screen size, so the room's state is visible without
- * scrolling past anything. The live roster comes from useRoomRoster, the
- * same hook MembersPanel uses, rather than threading a second copy of that
- * state down from GameRoom.
+ * of the desktop layout and, on any screen under the lg breakpoint, it
+ * lives on the Crew tab, out of sight while the Voyage tab is open. This
+ * strip sits directly under the header instead, full width, on every
+ * screen size, so the room's state is visible without opening a tab. The
+ * live roster comes from useRoomRoster, the same hook MembersPanel uses,
+ * rather than threading a second copy of that state down from GameRoom.
  *
  * It renders even with a single captain. The old early return made the
  * whole layout jump down the moment a second player joined.

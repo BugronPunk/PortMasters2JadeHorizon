@@ -390,19 +390,21 @@ test("every curio offer was answered, and passes match offers", () => {
     botPassedNonFinal,
     "one curio offer for each earlier leg passed that was reached",
   );
-  if (bot.curioDrafts > 0)
-    assert(botState.curios.length >= 1, "a curio was kept");
+  assertEqual(
+    botState.curios.length,
+    bot.curioDrafts,
+    "one curio kept for each offer answered",
+  );
 });
 
-test("a completed bot voyage played every round and settled every Assessment", () => {
-  if (botState.outcome !== "completed") return;
+test("the bot voyage played every round and settled the earlier Assessment", () => {
   assertEqual(bot.rounds, 8, "all eight Fair Winds rounds played");
   assertEqual(botState.assessments.length, 2, "two Assessments");
-  for (const a of botState.assessments) {
+  for (const a of botState.assessments.filter((x) => !x.final)) {
     assertEqual(
       a.result !== undefined,
       true,
-      `round ${a.round} Assessment was settled before the journey ended`,
+      `round ${a.round} Assessment was settled before the final settlement`,
     );
   }
   assertEqual(botState.money >= 0, true, "no negative Gold at the end");
