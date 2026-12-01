@@ -1011,7 +1011,7 @@ test("the chart is seeded per leg, shaped by the leg, and never rerolled", () =>
     for (const card of prior) {
       assert(
         card.leads.length >= 1 && card.leads.length <= 2,
-        "every card leads to one or two ports next round",
+        "every card leads to at least one port, at most two, next round",
       );
       for (const lead of card.leads)
         assert(
