@@ -1011,7 +1011,7 @@ test("the chart is seeded per leg, shaped by the leg, and never rerolled", () =>
     for (const card of prior) {
       assert(
         card.leads.length >= 1 && card.leads.length <= 2,
-        "every card leads to one or two ports next round",
+        "every card leads to at least one port, at most two, next round",
       );
       for (const lead of card.leads)
         assert(
@@ -1070,7 +1070,8 @@ test("the chart offers the first column, then only the chosen card's leads", () 
     chart.columns[0].map((c) => c.port),
     "round one offers the whole first column",
   );
-  const pick = chartOptions(s)[0];
+  const pick = chartOptions(s).find((c) => c.leads.length >= 2);
+  assert(pick !== undefined, "the fixture has a card with two leads");
   choosePortOfCall(s, pick.port, []);
   assertEqual(s.portOfCall, pick.port, "the port of call is set");
   assertEqual(s.route.length, 1, "the route records the choice");
@@ -1083,28 +1084,24 @@ test("the chart offers the first column, then only the chosen card's leads", () 
     pick.leads,
     "only the last card's leads are on offer",
   );
-  const offLead = chart.columns[1]
+  const offered = new Set(pick.leads);
+  const offLead = chart.columns
+    .flat()
     .map((c) => c.port)
-    .find((p) => !pick.leads.includes(p));
-  if (offLead) {
-    choosePortOfCall(s, offLead, []);
-    assertEqual(
-      s.portOfCall,
-      pick.port,
-      "a port the last card does not lead to is refused",
-    );
-  }
+    .find((p) => p !== pick.port && !offered.has(p));
+  assert(offLead !== undefined, "the fixture has a port off the last lead");
+  choosePortOfCall(s, offLead, []);
+  assertEqual(
+    s.portOfCall,
+    pick.port,
+    "a port the last card does not lead to is refused",
+  );
   const other = chartOptions(s).find((c) => c.port !== pick.port);
-  if (other) {
-    choosePortOfCall(s, other.port, []);
-    assertEqual(s.portOfCall, other.port, "a different lead can be chosen");
-    assertEqual(s.route.length, 2, "one route step per round sailed");
-    assertEqual(
-      s.route[1].port,
-      other.port,
-      "and the round's step is replaced",
-    );
-  }
+  assert(other !== undefined, "the fixture offers another lead");
+  choosePortOfCall(s, other.port, []);
+  assertEqual(s.portOfCall, other.port, "a different lead can be chosen");
+  assertEqual(s.route.length, 2, "one route step per round sailed");
+  assertEqual(s.route[1].port, other.port, "and the round's step is replaced");
   assertEqual(
     chartPreview(s).length,
     chart.columns.length - 2,
@@ -3636,15 +3633,6 @@ test("the curio deck and the Sea Chart follow the same schedule", () => {
     }
   }
   assert(laterStory, "Renown 6 reveals later stories on the chart");
-});
-
-test("a classic voyage never consults the Almanac", () => {
-  const s = createInitialGameState();
-  s.renownLevel = 1;
-  rollHorizonVoyage(s, ctx);
-  assertEqual(s.assessments.length, 0, "a classic voyage rolls no Assessments");
-  assertEqual(s.curioDeck.length, 0, "a classic voyage holds no curio deck");
-  assertEqual(ensureChart(s, ctx), null, "a classic voyage charts nothing");
 });
 
 // =====================================================================

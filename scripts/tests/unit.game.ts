@@ -1076,7 +1076,7 @@ test("completeOrder: never sets _pendingDocksClaim a second time past the thresh
   assertEqual(
     s._pendingDocksClaim,
     undefined,
-    "the === guard is one shot: a 4th completed order never resets the claim",
+    "the === guard is one shot: a 6th completed order never resets the claim",
   );
 });
 

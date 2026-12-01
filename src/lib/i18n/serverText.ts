@@ -412,6 +412,15 @@ const RULES: Rule[] = [
     zh: () => "这位船长未被封禁。",
   },
 
+  {
+    re: /^Your session was ended by the harbor staff\.$/,
+    zh: () => "你的会话已被港务人员结束。",
+  },
+  {
+    re: /^removed (\d+) entries?$/,
+    zh: (m) => `移除了 ${m[1]} 条记录`,
+  },
+
   // ----- Names the server embeds in otherwise localized payloads -----
   { re: /^Imperial Edict$/, zh: () => "朝廷敕令" },
   { re: /^another captain$/, zh: () => "另一位船长" },

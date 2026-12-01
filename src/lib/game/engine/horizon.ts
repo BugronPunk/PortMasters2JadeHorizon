@@ -274,9 +274,12 @@ function rollChart(
       if (removable) leadSets[idx].delete(removable);
       leadSets[idx].add(port);
     }
-    // Occasionally a card offers a second way onward.
+    // Every card leads to two next ports when two are available, so the
+    // captain always faces a real choice rather than a forced one. Cards
+    // in the second-to-last column point at the single Assessment port and
+    // stay at one lead by necessity; all others get a second.
     leadSets.forEach((set) => {
-      if (set.size < 2 && rng() < 0.5) {
+      if (set.size < 2) {
         const extra = nextPorts.filter((p) => !set.has(p));
         if (extra.length) set.add(pick(rng, extra));
       }

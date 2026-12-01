@@ -200,7 +200,7 @@ export function WorkerMgmt({
             <div className="text-[9px] opacity-90">
               {locale === "zh" ? "成品产出" : "Items produced"}
               <br />
-              {locale === "zh" ? "+ 支付工资" : "+ wages paid"}
+              {locale === "zh" ? "+ 支付工钱" : "+ wages paid"}
             </div>
           </div>
           <div className="bg-fuchsia-600 text-white rounded-md py-1.5">
@@ -213,7 +213,7 @@ export function WorkerMgmt({
         <div className="mt-2 text-emerald-700 dark:text-emerald-300">
           {locale === "zh" ? (
             <>
-              💡 材料<strong>立即</strong>消耗。成品产出和工资扣除在
+              💡 材料<strong>立即</strong>消耗。成品产出和工钱扣除在
               <strong>第三阶段</strong>结算。
             </>
           ) : (
@@ -270,7 +270,7 @@ export function WorkerMgmt({
           <h3 className="text-center font-semibold mb-2 text-orange-700 dark:text-orange-300">
             💰{" "}
             {locale === "zh"
-              ? "待付工资：第三阶段扣除"
+              ? "待付工钱：第三阶段扣除"
               : "Pending Payroll: Deducted at Phase 3"}
           </h3>
           <div className="text-xs space-y-0.5">
@@ -294,7 +294,7 @@ export function WorkerMgmt({
                 </div>
               ))}
             <div className="flex justify-between border-t border-orange-500/20 pt-1 mt-1 font-bold">
-              <span>💸 {locale === "zh" ? "工资合计" : "Total Wages Due"}</span>
+              <span>💸 {locale === "zh" ? "工钱合计" : "Total Wages Due"}</span>
               <span className="text-rose-600 dark:text-rose-400">
                 {totalWages} {uiString("gold", locale)}
               </span>

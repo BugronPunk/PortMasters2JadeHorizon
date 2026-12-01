@@ -332,5 +332,62 @@ test("finalising with no pending pick changes nothing", () => {
   assertEqual(g.phase, 0, "and the phase should be left alone");
 });
 
+suite("module draft: no duplicates, full swap batch on thin pool");
+
+test("handleModuleSelect ignores a module the captain already has installed", () => {
+  const g = createInitialGameState();
+  const logs: string[] = [];
+  g.shipLevel = 2;
+  // The captain already has smugglers_hold equipped.
+  g.equippedModules = [mod("smugglers_hold")];
+  // The draft mistakenly contains it again (simulates the stale pool scenario).
+  g._draftChoices = [mod("smugglers_hold"), mod("bulk_hauler")];
+
+  handleModuleSelect(g, 0, logs);
+  assertEqual(
+    g.equippedModules.length,
+    1,
+    "installing an already-equipped module must be silently rejected",
+  );
+  assertEqual(
+    g.equippedModules[0].id,
+    "smugglers_hold",
+    "the original equipped module must be unchanged",
+  );
+});
+
+test("swapping the pool always delivers the full batch size even on a thin pool", () => {
+  // Horizon mode, Renown 1: only 5 modules available (tier-0 minus renown-locked).
+  // With 2 equipped and 3 in the current batch there are 0 non-previous
+  // non-equipped options, so the fallback must extend to all non-equipped
+  // options (repeating the previous batch) to reach the full batch size.
+  const g = createInitialGameState(0, 1, 0, undefined, { mode: "horizon" });
+  const logs: string[] = [];
+  g.shipLevel = 2;
+
+  // Equip two modules from the available Renown-1 set.
+  g.equippedModules = [mod("bulk_hauler"), mod("artisans_workshop")];
+
+  startModuleDrafting(g);
+  const size = (g._draftChoices ?? []).length;
+  assert(
+    size > 0,
+    "setup: a fresh Horizon draft must offer at least one module",
+  );
+
+  swapModuleChoices(g, logs);
+  assertEqual(
+    (g._draftChoices ?? []).length,
+    size,
+    "a swap on a thin pool must still deliver the same number of options",
+  );
+  assert(
+    (g._draftChoices ?? []).every(
+      (m) => !g.equippedModules.some((eq) => eq.id === m.id),
+    ),
+    "none of the swapped choices may be a module the captain already has installed",
+  );
+});
+
 const ok = summary();
 process.exit(ok ? 0 : 1);

@@ -245,7 +245,7 @@ function VoyageCard({
     curios ? (zh ? `珍玩 ${curios}` : `curios ${curios}`) : "",
     voyage.build.shipLevel
       ? zh
-        ? `船级 ${voyage.build.shipLevel}`
+        ? `船只等级 ${voyage.build.shipLevel}`
         : `ship level ${voyage.build.shipLevel}`
       : "",
   ].filter(Boolean);

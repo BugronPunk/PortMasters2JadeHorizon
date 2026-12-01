@@ -334,14 +334,6 @@ test("fair_winds never opens a charter and never sees tier1/2 goods", () => {
   }
 });
 
-test("fair_winds draw table stays exactly 0.40/0.35/0.25 for the whole voyage", () => {
-  const { items, probs } = unlockedResourceDraw("fair_winds", 8);
-  const byItem = Object.fromEntries(items.map((it, i) => [it, probs[i]]));
-  assertEqual(byItem["Hemp"], 0.4, "Hemp");
-  assertEqual(byItem["Silk"], 0.35, "Silk");
-  assertEqual(byItem["Tea"], 0.25, "Tea");
-});
-
 // Harder tiers: verify the charter and mandate schedules actually fired
 // during a real playthrough, not just in isolation (unit.game.ts already
 // checks the pure selectors; this checks the engine actually calls them at

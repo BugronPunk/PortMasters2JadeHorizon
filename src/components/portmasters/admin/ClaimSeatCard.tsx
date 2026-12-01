@@ -4,12 +4,11 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { api, type SelfUser } from "@/lib/api";
+import { api, apiErrorText, type SelfUser } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
-import { localizeServerText } from "@/lib/i18n/serverText";
 import { Avatar } from "../shared";
 
 // What an ordinary player sees at /admin. While nobody holds the seat, it
@@ -30,7 +29,7 @@ export function ClaimSeatCard({
 }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const { locale } = useLocale();
   const zh = locale === "zh";
 
@@ -49,13 +48,7 @@ export function ClaimSeatCard({
       setKey("");
       onClaimed();
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : zh
-            ? "出了点问题"
-            : "Something went wrong";
-      setError(zh ? localizeServerText(message, "zh") : message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -142,9 +135,14 @@ export function ClaimSeatCard({
                 : "The first account to present the key becomes the game's one admin, for good. The seat never moves afterwards, so present it from the account you mean to keep."}
             </p>
           </div>
-          {error && (
+          {error != null && (
             <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-300 text-sm px-3.5 py-2.5">
-              {error}
+              {apiErrorText(
+                error,
+                locale,
+                "Something went wrong",
+                "出了点问题",
+              )}
             </div>
           )}
           <Button

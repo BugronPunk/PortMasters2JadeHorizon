@@ -32,6 +32,7 @@ import {
   tidingText,
   tidingTitle,
 } from "@/lib/game/tidings";
+import { TIDINGS_ZH } from "@/lib/game/tidings.zh";
 import {
   CHART_TRAIT_INFO,
   type GameContext,
@@ -332,7 +333,10 @@ export function SeaChart({
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {locale === "zh"
-                  ? (storyRecord.resultZh ?? storyRecord.result)
+                  ? (storyRecord.resultZh ??
+                    TIDINGS_ZH[storyRecord.tiding]?.choices[storyRecord.choice]
+                      ?.outcomes[storyRecord.outcome] ??
+                    storyRecord.result)
                   : storyRecord.result}
               </p>
               <p className="text-[11px] text-muted-foreground/80 mt-2">

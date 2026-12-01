@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   api,
+  apiErrorText,
   type ChatMessage,
   type DailyResponse,
   type PublicUser,
@@ -123,8 +124,8 @@ export function Lobby({
 
   // Each window owns its own error line, so a failed join never reads like a
   // failed harbor creation sitting behind a closed dialog.
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<unknown>(null);
+  const [joinError, setJoinError] = useState<unknown>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // [HORIZON 01] A solo voyage is its own dialog: private, always Horizon,
@@ -143,7 +144,7 @@ export function Lobby({
   const [soloSeal, setSoloSeal] = useState(0);
   // [HORIZON 10] A multiplayer Horizon room may share one Sea Chart.
   const [createSharedChart, setCreateSharedChart] = useState(false);
-  const [soloError, setSoloError] = useState<string | null>(null);
+  const [soloError, setSoloError] = useState<unknown>(null);
   // [HORIZON 10] Today's Daily Voyage and this captain's attempt at it.
   const [daily, setDaily] = useState<DailyResponse | null>(null);
   const [dailyBusy, setDailyBusy] = useState(false);
@@ -325,7 +326,7 @@ export function Lobby({
       setCreateOpen(false);
       onEnterRoom(room);
     } catch (e) {
-      setCreateError(e instanceof Error ? e.message : t("failed_chart"));
+      setCreateError(e);
     } finally {
       setBusy(false);
     }
@@ -351,7 +352,7 @@ export function Lobby({
       setSoloOpen(false);
       onEnterRoom(room);
     } catch (e) {
-      setSoloError(e instanceof Error ? e.message : t("failed_solo"));
+      setSoloError(e);
     } finally {
       setBusy(false);
     }
@@ -400,7 +401,10 @@ export function Lobby({
 
   async function joinByCode() {
     if (joinCode.trim().length !== 6) {
-      setJoinError(t("harbor_code_hint"));
+      setJoinError({
+        en: uiString("harbor_code_hint", "en"),
+        zh: uiString("harbor_code_hint", "zh"),
+      });
       return;
     }
     setBusy(true);
@@ -411,7 +415,7 @@ export function Lobby({
       setJoinOpen(false);
       onEnterRoom(room);
     } catch (e) {
-      setJoinError(e instanceof Error ? e.message : t("failed_join"));
+      setJoinError(e);
     } finally {
       setBusy(false);
     }
@@ -884,7 +888,10 @@ export function Lobby({
                         <div className="min-w-0 flex-1 basis-[min(100%,13rem)]">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                             <span className="min-w-0 text-[14px] leading-tight font-semibold pm-wrap">
-                              {normalizeRoomName(room.name)}
+                              {localizeServerText(
+                                normalizeRoomName(room.name),
+                                locale,
+                              )}
                             </span>
                             <Pill tone="sea">
                               {roomTide.icon} {tn(roomTide, "badge", locale)}
@@ -1427,7 +1434,7 @@ export function Lobby({
             )}
 
             <AnimatePresence initial={false}>
-              {createError && (
+              {createError != null && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
@@ -1435,7 +1442,12 @@ export function Lobby({
                   className="pm-chart-error overflow-hidden"
                 >
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-2 text-[12px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                    {localizeServerText(createError, locale)}
+                    {apiErrorText(
+                      createError,
+                      locale,
+                      uiString("failed_chart", "en"),
+                      uiString("failed_chart", "zh"),
+                    )}
                   </div>
                 </motion.div>
               )}
@@ -1614,7 +1626,7 @@ export function Lobby({
             />
 
             <AnimatePresence initial={false}>
-              {soloError && (
+              {soloError != null && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
@@ -1622,7 +1634,12 @@ export function Lobby({
                   className="pm-solo-error overflow-hidden"
                 >
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-2 text-[12px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                    {localizeServerText(soloError, locale)}
+                    {apiErrorText(
+                      soloError,
+                      locale,
+                      uiString("failed_solo", "en"),
+                      uiString("failed_solo", "zh"),
+                    )}
                   </div>
                 </motion.div>
               )}
@@ -1752,7 +1769,7 @@ export function Lobby({
             </div>
 
             <AnimatePresence initial={false}>
-              {joinError && (
+              {joinError != null && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
@@ -1760,7 +1777,12 @@ export function Lobby({
                   className="overflow-hidden"
                 >
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-2 text-[12px] leading-relaxed text-rose-700 dark:text-rose-300 pm-wrap">
-                    {localizeServerText(joinError, locale)}
+                    {apiErrorText(
+                      joinError,
+                      locale,
+                      uiString("failed_join", "en"),
+                      uiString("failed_join", "zh"),
+                    )}
                   </div>
                 </motion.div>
               )}

@@ -81,6 +81,7 @@ import { cn, normalizeRoomName } from "@/lib/utils";
 import { useColorPreference } from "@/lib/useColorPreference";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
+import { localizeServerText } from "@/lib/i18n/serverText";
 import { LocaleToggle } from "./LocaleToggle";
 import {
   acceptBarterOffer,
@@ -1031,7 +1032,7 @@ export function GameRoom({
             <div className="min-w-0">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <h1 className="pm-serif min-w-0 text-[14px] leading-tight font-semibold tracking-tight pm-wrap sm:text-[15px]">
-                  {normalizeRoomName(room.name)}
+                  {localizeServerText(normalizeRoomName(room.name), locale)}
                 </h1>
                 <Pill tone="sea" className="shrink-0">
                   <Users className="h-3 w-3" /> {members.length}
@@ -1119,11 +1120,11 @@ export function GameRoom({
       {/* Main layout */}
       <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-2.5 px-2.5 pt-2.5 pb-3 sm:px-5 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:pt-1.5 [@media(max-height:520px)]:pb-1.5">
         {/* [MANIFEST 18: Fleet Ticker] Full width on every screen size, so
-            the whole harbor's headline numbers are visible without scrolling
-            past the phase panel first, which the roster below already
-            requires on anything under the lg breakpoint. It always renders,
-            even for a lone captain, so a second arrival never shoves the
-            entire workspace downward. */}
+            the whole harbor's headline numbers are visible whichever tab is
+            open; on a narrow screen the roster sits on the Crew tab, out of
+            sight while the Voyage tab is open. It always renders, even for a
+            lone captain, so a second arrival never shoves the entire
+            workspace downward. */}
         <FleetTicker
           socket={socket}
           roomId={room.id}

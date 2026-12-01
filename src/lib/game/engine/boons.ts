@@ -300,9 +300,12 @@ export function moduleDraftSize(state: GameState): number {
   return activeChartTrait(state) === "shipyard" ? 4 : 3;
 }
 
-// Same rule as the boon draft above: a swap never repeats the batch the
-// captain is looking at. The fallback for a nearly exhausted pool keeps the
-// exclusion, so an already drafted module cannot come back on a reroll.
+// A swap never repeats the batch the captain is looking at, and the draft
+// never offers a module the captain already has installed. When the
+// non-previous, non-equipped pool is too small to fill a full batch, the
+// fallback allows the previous batch to reappear rather than offering a
+// duplicate of something already installed. In a small Renown-1 Horizon
+// pool this can happen as early as the first swap.
 function rollModuleChoices(
   state: GameState,
   stream: string = "module",
@@ -321,7 +324,13 @@ function rollModuleChoices(
   const available = eligible.filter(
     (m) => !state.equippedModules.some((eq) => eq.id === m.id),
   );
-  const pool = available.length >= size ? available : eligible;
+  // Never offer a module the captain has already installed. If too few
+  // non-previous, non-equipped options exist, repeat from the previous batch
+  // rather than leaking equipped modules into the offer.
+  const noEquipped = MODULES.filter(
+    (m) => !state.equippedModules.some((eq) => eq.id === m.id),
+  );
+  const pool = available.length >= size ? available : noEquipped;
   const picks: Module[] = [];
   const copy = [...pool];
   // [HORIZON 05] The module draft leans toward a line the captain is one piece
@@ -390,6 +399,9 @@ export function handleModuleSelect(
 ) {
   const mod = state._draftChoices?.[idx];
   if (!mod) return;
+  // This module should never appear in the draft if already installed, but
+  // guard anyway so a stale draft state can never push a duplicate install.
+  if (state.equippedModules.some((eq) => eq.id === mod.id)) return;
   if (state.equippedModules.length < state.shipLevel) {
     equipModule(state, mod, null, logs);
     // Direct installs resolve immediately, so the pick is final: drop it
