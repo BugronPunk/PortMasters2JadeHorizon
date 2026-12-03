@@ -256,8 +256,10 @@ function SettlementBills({
       {assessment && assessmentDemand && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.07] p-3.5 my-3.5">
           <h3 className="font-semibold text-amber-700 dark:text-amber-300 mb-1.5">
-            ⚖️ {uiString("assessment", locale)} · {uiString("leg", locale)}{" "}
-            {assessment.leg}
+            ⚖️ {uiString("assessment", locale)} ·{" "}
+            {locale === "zh"
+              ? `第 ${assessment.leg} 航段`
+              : `${uiString("leg", locale)} ${assessment.leg}`}
             {assessment.final
               ? locale === "zh"
                 ? "（终审）"

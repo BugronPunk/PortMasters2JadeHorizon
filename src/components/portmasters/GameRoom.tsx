@@ -879,7 +879,7 @@ export function GameRoom({
         {
           description:
             locale === "zh"
-              ? "可从港口大厅继续，但无法重启。新的航程会在下一个 UTC 零时到来。"
+              ? "可从港口大厅继续，但无法重启。新的航程会在世界标准时间零点到来。"
               : "It can be resumed from the Lobby, but not restarted. A new voyage comes at the next UTC day.",
         },
       );

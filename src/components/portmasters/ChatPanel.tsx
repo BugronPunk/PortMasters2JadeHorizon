@@ -150,7 +150,7 @@ export function ChatPanel({
       socket.off("chat:dm", onDm);
       socket.off("chat:muted", onMuted);
     };
-  }, [socket, mode, roomId, other?.id, me.id]);
+  }, [socket, mode, roomId, other?.id, me.id, locale]);
 
   // Follow the live edge only when the reader is already there. A layout
   // effect rather than a passive one so the new bubble is placed before the

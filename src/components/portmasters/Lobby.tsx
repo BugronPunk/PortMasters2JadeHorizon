@@ -791,7 +791,7 @@ export function Lobby({
                     ) : (
                       <span className="text-[10.5px] leading-snug text-muted-foreground pm-wrap">
                         {locale === "zh"
-                          ? "今日航程已经驶完，新的一段会在下一个 UTC 零时到来。"
+                          ? "今日航程已经驶完，新的一段会在世界标准时间零点到来。"
                           : "Today's voyage has been sailed. A new one comes at the next UTC day."}
                       </span>
                     )}
@@ -1389,7 +1389,7 @@ export function Lobby({
                         {tn(cfg, "tagline", locale)}
                       </p>
                       <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
-                        {cfg.rounds} {t("round")}
+                        {cfg.rounds} {locale === "zh" ? "回合" : "Rounds"}
                       </p>
                     </button>
                   );
@@ -1592,7 +1592,7 @@ export function Lobby({
                         {tn(cfg, "tagline", locale)}
                       </p>
                       <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
-                        {cfg.rounds} {t("round")}
+                        {cfg.rounds} {locale === "zh" ? "回合" : "Rounds"}
                       </p>
                     </button>
                   );
@@ -1838,7 +1838,7 @@ export function Lobby({
           <p className="text-[12px] leading-relaxed text-muted-foreground pm-wrap">
             {locale === "zh"
               ? "在经典航程中，名望每高出一级，下一段全新航程启航时便会多得一小笔金币，最多 +60。在远洋航程中，名望改为解锁航海宝鉴的页面与更多船长出身，玉印则沿自己的阶梯逐一开启。无论如何，名望都来自你驶向终局途中积攒的声望，因此只会增长，即使航程以破产告终也不例外。"
-              : "In a Classic voyage, each Renown level above the first grants a small Gold bonus at the start of your next fresh run, up to +60. In a Horizon Voyage, Renown opens the Almanac's pages and more Captain Origins instead, while the Jade Seals open on their own ladder as you clear each one. Either way it grows from the Reputation you bank on the way to the final round, so it only ever goes up, even on a voyage that ends in bankruptcy."}
+              : "In a Classic voyage, each Renown level above the first grants a small Gold bonus at the start of your next fresh voyage, up to +60. In a Horizon Voyage, Renown opens the Almanac's pages and more Captain Origins instead, while the Jade Seals open on their own ladder as you clear each one. Either way it grows from the Reputation you bank on the way to the final round, so it only ever goes up, even on a voyage that ends in bankruptcy."}
           </p>
         </DialogContent>
       </Dialog>

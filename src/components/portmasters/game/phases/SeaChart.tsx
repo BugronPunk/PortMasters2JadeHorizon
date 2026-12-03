@@ -118,10 +118,15 @@ export function SeaChart({
         🧭 {uiString("sea_chart", locale)}
       </div>
       <p className="text-sm text-muted-foreground mb-2">
-        {uiString("round", locale)} {game.currentRound}
-        {game.chart
-          ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
-          : ""}.{" "}
+        {locale === "zh"
+          ? `第 ${game.currentRound} 回合${
+              game.chart ? ` · 第 ${game.chart.leg} 航段` : ""
+            }。`
+          : `${uiString("round", locale)} ${game.currentRound}${
+              game.chart
+                ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
+                : ""
+            }.`}{" "}
         {options.length === 1
           ? uiString(
               assessment ? "chart_assessor_only" : "chart_one_port",

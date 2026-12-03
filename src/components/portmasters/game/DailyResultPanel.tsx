@@ -91,7 +91,7 @@ export function DailyResultPanel() {
       </div>
       <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
         {locale === "zh"
-          ? "每天仅有一次机会。新航程于次日零点（UTC）开启。"
+          ? "每天仅有一次机会。新航程于次日世界标准时间零点开启。"
           : "One attempt a day. A new voyage comes at the next UTC day."}
       </p>
     </div>

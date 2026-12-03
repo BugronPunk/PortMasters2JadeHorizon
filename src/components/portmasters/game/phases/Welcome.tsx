@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
+import { originGoldDelta } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { Ship, BookOpen } from "lucide-react";
@@ -107,16 +108,32 @@ export function Welcome({
   const cfg = difficultyConfig(game.difficulty);
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const [firstRaid, laterRaid] = cfg.pirateChance;
+  // Base tier odds only: the Smuggler origin and Jade Seal V each add to the
+  // chance once the voyage begins, so the card names what it is quoting.
   const raidLine =
     locale === "zh"
       ? laterRaid === undefined || laterRaid === firstRaid
-        ? `每回合有${pct(firstRaid)}概率失去全部金币`
-        : `每回合有${pct(firstRaid)}概率失去全部金币，后半段升至${pct(laterRaid)}`
+        ? `基础概率：每回合有${pct(firstRaid)}概率失去全部金币`
+        : `基础概率：每回合有${pct(firstRaid)}概率失去全部金币，后半段升至${pct(laterRaid)}`
       : laterRaid === undefined || laterRaid === firstRaid
-        ? `${pct(firstRaid)} chance of losing all Gold each round`
-        : `${pct(firstRaid)} chance of losing all Gold each round, ${pct(laterRaid)} past the midpoint`;
+        ? `Base chance: ${pct(firstRaid)} of losing all Gold each round`
+        : `Base chance: ${pct(firstRaid)} of losing all Gold each round, ${pct(laterRaid)} past the midpoint`;
+  // [HORIZON 07] The card previews the purse and the hold the voyage will
+  // actually open with, so a selected origin's Gold cost and its extra Silk
+  // are never a surprise after the first round. A solo voyage picks its
+  // origin in the Sail Alone dialog, so the stored origin is previewed here
+  // too, while a Horizon harbor updates this live as each captain picks.
+  const originId =
+    game.mode === "horizon" && !game.originApplied
+      ? (game.origin ?? "free_trader")
+      : null;
+  const previewMoney = game.money + (originId ? originGoldDelta(originId) : 0);
   const stock = Object.entries(STARTING_STOCK)
-    .map(([item, qty]) => `${localeName(item, ITEM_NAMES_ZH, locale)}×${qty}`)
+    .map(([item, qty]) => {
+      const held =
+        originId === "silk_heiress" && item === "Silk" ? qty + 6 : qty;
+      return `${localeName(item, ITEM_NAMES_ZH, locale)}×${held}`;
+    })
     .join(", ");
   // A Chinese sentence ends in a full stop of its own, so the hardcoded
   // English period after the round count does not leak into Chinese copy.
@@ -191,7 +208,10 @@ export function Welcome({
         <InfoCard
           tone="emerald"
           title={`🚀 ${uiString("starting_resources", locale)}`}
-          rows={[`📦 ${stock}`, `💰 ${game.money} ${uiString("gold", locale)}`]}
+          rows={[
+            `📦 ${stock}`,
+            `💰 ${previewMoney} ${uiString("gold", locale)}`,
+          ]}
         />
         <InfoCard
           tone="amber"
@@ -205,7 +225,7 @@ export function Welcome({
           tone="sea"
           title={`💸 ${uiString("round_end_costs", locale)}`}
           rows={[
-            `🔧 ${uiString("maintenance", locale)}: ${cfg.maintenance} ${uiString("gold", locale)}`,
+            `🔧 ${uiString("maintenance", locale)}: ${game.fixedCost} ${uiString("gold", locale)}`,
             `👥 ${uiString("wages_at_phase3", locale)}`,
           ]}
         />
@@ -242,8 +262,8 @@ export function Welcome({
         <div className="rounded-lg bg-teal-500/[0.06] border border-teal-500/15 px-3.5 py-2.5 text-xs">
           <strong>🔄 {uiString("phases_per_round", locale)}:</strong>{" "}
           {locale === "zh"
-            ? `1️⃣ 港口采购${game.solo ? "" : "(+ 🤝 易物)"} → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
-            : `1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
+            ? `🌿 福缘抽取 → 1️⃣ 港口采购${game.solo ? "" : "(+ 🤝 易物)"} → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
+            : `🌿 Boon Draft → 1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
         </div>
         <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3.5 py-2.5 text-xs">
           <strong>💡 {uiString("new_captain_tip", locale)}:</strong>{" "}

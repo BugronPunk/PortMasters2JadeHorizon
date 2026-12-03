@@ -75,6 +75,7 @@ import {
 } from "../lib/game/convoy";
 import { computeBackingResolution } from "../lib/game/backing";
 import { computeHarborPulse } from "../lib/game/harborPulse";
+import { checkpointRank } from "../lib/game/checkpoint";
 import { unlockedResources } from "../lib/game/pools";
 
 // ========== Types ==========
@@ -360,28 +361,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
   // Same guard, for "room:restart" below.
   const restartingRooms = new Set<string>();
 
-  // Order of the phases that make up one synchronized lap of a round. Only
-  // these nine are gated; substates like module drafting/swapping, and
-  // terminal ones like bankruptcy/endgame, are personal and never become a
-  // room checkpoint. [HORIZON 02] A Horizon Voyage opens each round on the
-  // chart, before the boon draft; a classic voyage never enters "chart", so
-  // the extra slot changes nothing for it.
-  const CHECKPOINT_PHASE_ORDER = [
-    "0",
-    "chart",
-    "5",
-    "1",
-    "barter",
-    "worker_mgmt",
-    "2",
-    "3",
-    "4",
-  ];
-  function checkpointRank(round: number, phase: string): number | null {
-    const idx = CHECKPOINT_PHASE_ORDER.indexOf(phase);
-    if (idx === -1) return null;
-    return round * CHECKPOINT_PHASE_ORDER.length + idx;
-  }
+  // The lap's phase order and ranking live in one shared module so the
+  // client hook and this server can never disagree about them.
 
   async function getCheckpoint(roomId: string): Promise<Checkpoint> {
     let cp = roomCheckpoints.get(roomId);

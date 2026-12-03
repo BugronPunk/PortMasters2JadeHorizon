@@ -1554,7 +1554,7 @@ export function tutorialSteps(
       title: "⚓ Welcome aboard",
       content: `<p>${APP_NAME} puts you on the ancient Silk Road. ${cfg.rounds} rounds, limited Gold, and a lot of merchants trying to outmaneuver you at every port.</p>
 <p>These waters are <strong>${cfg.name}</strong>: ${cfg.tagline}</p>
-${horizon ? `<p>This is a <strong>Horizon Voyage</strong>. The ${cfg.rounds} rounds are cut into ${legs.legs.length} legs (${legs.legs.join(" then ")} rounds), and every leg ends with an <strong>Imperial Assessment</strong>. ${legs.impoundOnFail ? "Fail one and the assessor impounds your ship, ending the voyage on the spot." : "On these gentler waters a failed Assessment only leaves you Under Watch."}</p>` : ""}
+${horizon ? `<p>This is a <strong>Horizon Voyage</strong>. The ${cfg.rounds} rounds are cut into ${legs.legs.length} legs (${legs.legs.join(" then ")} rounds), and every leg ends with an <strong>Imperial Assessment</strong>. ${legs.impoundOnFail ? "Fail one and the assessor impounds your ship, ending the voyage on the spot." : "On these gentler waters a failed Assessment leaves you Under Watch, raising the next demand by a quarter, except on the final leg, where a failed Assessment still completes the voyage without the Emperor's commendation."}</p>` : ""}
 ${solo ? "<p>You sail alone. There are no other captains, no bartering, and nobody to lend you Gold. The port market, the order board, and your own planning are the whole of it.</p>" : ""}
 <p>The rules are easy to pick up, but money is tight early on and a string of bad calls compounds quickly. This walks through the rules that catch new captains out most.</p>
 <p style="color:#777;font-size:13px">A few minutes to read. Saves a lot of frustrated restarts.</p>`,
@@ -1572,11 +1572,12 @@ ${horizon ? `<p>Starting Gold begins at <strong>${cfg.startingGold}</strong> on 
       content: `<p>Each of the ${cfg.rounds} rounds runs through ${horizon ? "these steps" : "four core phases"} in order${solo ? "" : ", with a quick bartering window right after buying"}:</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:8px;margin:12px 0">
   ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 Chart</strong><br><span style="font-size:12px;color:#444">Pick the round's port of call</span></div>` : ""}
+  <div style="background:#F3E5F5;border-radius:6px;padding:10px;border-left:3px solid #8E24AA"><strong>🌿 Boon Draft</strong><br><span style="font-size:12px;color:#444">Choose a boon for the round</span></div>
   <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ Buy</strong><br><span style="font-size:12px;color:#444">Stock up at port markets</span></div>
   ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 Barter</strong><br><span style="font-size:12px;color:#444">Swap goods with other captains</span></div>`}
   <div style="background:#E3F2FD;border-radius:6px;padding:10px;border-left:3px solid #2196F3"><strong>2️⃣ Trade</strong><br><span style="font-size:12px;color:#444">Sell to waiting buyers</span></div>
   <div style="background:#FFF3CD;border-radius:6px;padding:10px;border-left:3px solid #FFC107"><strong>3️⃣ Settle</strong><br><span style="font-size:12px;color:#444">Production lands, bills come due</span></div>
-  <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ Upgrade</strong><br><span style="font-size:12px;color:#444">Improve your ship</span></div>
+  <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ Shipyard</strong><br><span style="font-size:12px;color:#444">Improve your ship</span></div>
 </div>
 ${horizon ? "<p>A Horizon round opens on the <strong>Sea Chart</strong>: choose a port of call, then the Boon draft follows. The port holds that round's market, and its trait, if it has one, applies until the round ends.</p>" : ""}
 ${horizon ? "<p>On a round that closes a leg, the <strong>Imperial Assessment</strong> is checked right after the bills in Phase 3.</p>" : ""}
@@ -1639,7 +1640,7 @@ ${horizon ? "<p>One Edict, the Admiralty Envoy, closes the harbor to escorts for
   <div style="background:#E3F2FD;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
     <div style="font-size:22px">🔧</div>
     <div><strong>Ship Maintenance</strong><br>
-    <span style="font-size:12px;color:#444">${cfg.maintenance} Gold, every round, fixed</span></div>
+    <span style="font-size:12px;color:#444">${cfg.maintenance} Gold, due every round${horizon ? ", plus any Jade Seal surcharge" : ""}</span></div>
   </div>
   <div style="background:#FCE4EC;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
     <div style="font-size:22px">👥</div>
@@ -1689,7 +1690,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
   <li><strong>Feat</strong>: complete a number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid.</li>
 </ul>
 <p>Every Assessment also carries an <strong>Edict</strong> for the whole round, announced in advance. Edicts cover doubled freight, doubled VAT, two fewer cargo lots, no escorts, lower paying Silk orders, or a round with no boon at all.</p>
-<p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""} A Tribute you could not pay is not forgiven either: it falls due in full at your next Assessment, on top of that demand.`}</p>
+<p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""} A Tribute you could not pay is not forgiven either: it falls due in full at your next Assessment, on top of that demand. On the final leg, a failed Assessment still completes the voyage without the Emperor's commendation.`}</p>
 <p>Check the status panel or the settlement screen any time. Both read the same demand the assessor will check, every adjustment included.</p>`,
           },
           {
@@ -1701,9 +1702,9 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
           },
           {
             title: "🧵 Trade Lines",
-            content: `<p>Every boon, module, and curio belongs to one of seven <strong>Trade Lines</strong>: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger.</p>
+            content: `<p>Every boon and module belongs to one of seven <strong>Trade Lines</strong>: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. Fourteen of the sixteen curios do as well; the Jade Cicada and the Imperial Writ owe no line.</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
-  <li>Every equipped module and every curio you carry counts for the rest of the voyage.</li>
+  <li>Every equipped module counts for the rest of the voyage, and so does every curio that belongs to a line.</li>
   <li>The boon you draft counts for its round only.</li>
   <li>Two pieces of a line light its first bonus; a third lights its capstone, unless an origin lowers them.</li>
   <li>Horizon drafts lean toward lines you are one piece short of.</li>
@@ -1797,7 +1798,7 @@ export function tutorialStepsZh(
       title: "⚓ 登船",
       content: `<p>${APP_NAME_ZH} 带你回到古老的丝绸之路。${cfg.rounds} 个回合，有限的资金，港口里还有一众商人处处与你周旋。</p>
 <p>眼前这片水域为 <strong>${cfg.nameZh ?? cfg.name}</strong>：${cfg.taglineZh ?? cfg.tagline}</p>
-${horizon ? `<p>这是一段<strong>远洋航程</strong>。${cfg.rounds} 个回合被分为 ${legs.legs.length} 个航段（每段依次为 ${legs.legs.join("、")} 个回合），每个航段都以一场<strong>朝廷考核</strong>收尾。${legs.impoundOnFail ? "一旦失败，考核使将扣押你的船只，航程当场结束。" : "在这片温和的水域，考核失败只会让你处于朝廷监视之下。"}</p>` : ""}
+${horizon ? `<p>这是一段<strong>远洋航程</strong>。${cfg.rounds} 个回合被分为 ${legs.legs.length} 个航段（每段依次为 ${legs.legs.join("、")} 个回合），每个航段都以一场<strong>朝廷考核</strong>收尾。${legs.impoundOnFail ? "一旦失败，考核使将扣押你的船只，航程当场结束。" : "在这片温和的水域，考核失败会让你处于朝廷监视之下，下一次要求提高四分之一；只有最后一个航段例外，考核失败仍会完成航程，但得不到皇帝的嘉奖。"}</p>` : ""}
 ${solo ? "<p>你将独自航行。没有其他船长，没有以物易物，也没有人借钱给你。港口市场、订单板与自己的谋划，便是全部。</p>" : ""}
 <p>规则不难上手，但起步时银钱吃紧，一连串错误的决定会迅速累积。下面说说最容易让新船长翻船的几条规矩。</p>
 <p style="color:#777;font-size:13px">几分钟读完，能省下许多懊恼的重开。</p>`,
@@ -1815,11 +1816,12 @@ ${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startin
       content: `<p>${cfg.rounds} 个回合，每回合依次走过${horizon ? "以下步骤" : "四个核心阶段"}${solo ? "" : "，采购之后还有一小段以物易物的窗口"}：</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:8px;margin:12px 0">
   ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 海图</strong><br><span style="font-size:12px;color:#444">选定本回合的停靠港</span></div>` : ""}
+  <div style="background:#F3E5F5;border-radius:6px;padding:10px;border-left:3px solid #8E24AA"><strong>🌿 福缘抽取</strong><br><span style="font-size:12px;color:#444">为本回合挑选一项福缘</span></div>
   <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ 采购</strong><br><span style="font-size:12px;color:#444">在港口市场备货</span></div>
   ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 易物</strong><br><span style="font-size:12px;color:#444">与其他船长交换货物</span></div>`}
   <div style="background:#E3F2FD;border-radius:6px;padding:10px;border-left:3px solid #2196F3"><strong>2️⃣ 交易</strong><br><span style="font-size:12px;color:#444">向等候的买家售货</span></div>
   <div style="background:#FFF3CD;border-radius:6px;padding:10px;border-left:3px solid #FFC107"><strong>3️⃣ 结算</strong><br><span style="font-size:12px;color:#444">产出到位，账单到期</span></div>
-  <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ 升级</strong><br><span style="font-size:12px;color:#444">改装你的船只</span></div>
+  <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ 船坞</strong><br><span style="font-size:12px;color:#444">改装你的船只</span></div>
 </div>
 ${horizon ? "<p>远洋回合以<strong>海图</strong>开场：先选一处停靠港，随后抽取福缘。停靠港坐拥本回合的市场；若它带有特质，特质会一直生效到回合结束。</p>" : ""}
 ${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在第三阶段的账单之后立即核对。</p>" : ""}
@@ -1882,7 +1884,7 @@ ${horizon ? "<p>有一道敕令「水师钦差」，会在其回合内关闭港�
   <div style="background:#E3F2FD;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
     <div style="font-size:22px">🔧</div>
     <div><strong>船只维护</strong><br>
-    <span style="font-size:12px;color:#444">${cfg.maintenance} 金币，每回合固定</span></div>
+    <span style="font-size:12px;color:#444">${cfg.maintenance} 金币，每回合到期${horizon ? "，另加玉印附带的维护加价" : ""}</span></div>
   </div>
   <div style="background:#FCE4EC;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
     <div style="font-size:22px">👥</div>
@@ -1932,7 +1934,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或在支付本回合工钱和维护费后手中仍持有一定数额的金币。</li>
 </ul>
 <p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳下降，或整整一回合没有福缘。</p>
-<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。`}</p>
+<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
@@ -1944,9 +1946,9 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
           },
           {
             title: "🧵 商路",
-            content: `<p>每一份福缘、船只模块与珍玩，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。</p>
+            content: `<p>每一份福缘与船只模块，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。十六件珍玩中有十四件也是如此；玉蝉与皇命恩诏则不属于任何商路。</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
-  <li>每件已装配的船只模块与每件随身的珍玩，都在余下的航程中计入。</li>
+  <li>每件已装配的船只模块，以及每件属于商路的随身珍玩，都在余下的航程中计入。</li>
   <li>每回合抽取的福缘，只计当回合。</li>
   <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
   <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
@@ -2035,9 +2037,9 @@ ${
 • An Imperial Assessment falls on ${assessmentRounds.length === 1 ? "round" : "rounds"} ${assessmentRounds.join(", ")}
 • The Tributes asked are ${legs.tribute.map((g, i) => `Leg ${i + 1}: ${g} Gold`).join(", ")}
 • Each Assessment is a Tribute, a Levy, or a Feat, always with an Edict for the whole round
-• ${legs.impoundOnFail ? "A failed Assessment impounds your ship and ends the voyage" : "A failed Assessment leaves you Under Watch instead of ending the voyage"}
+• ${legs.impoundOnFail ? "A failed Assessment impounds your ship and ends the voyage" : "On any leg but the last, a failed Assessment leaves you Under Watch instead of ending the voyage; a failed final Assessment still completes the voyage, without the Emperor's commendation"}
 • Pass an earlier Assessment and choose one of three Jade Curios, or two under Seal VII; the final pass pays a Reputation commendation instead
-• Boons, modules, and curios belong to seven Trade Lines; two pieces light a line and a third lights its capstone, unless an origin lowers them
+• Boons and modules belong to seven Trade Lines, and so do fourteen of the sixteen curios; two pieces light a line and a third lights its capstone, unless an origin lowers them
 • Jade Seals sit above the waters: each seal stacks every lower one and adds ten percent to the Renown payout, and a completed run opens the next seal on that tier
 • Renown adds no starting Gold here: it opens Almanac pages and more Captain Origins
 • The Almanac in the Lobby records every curio, boon, module, port, Tiding, and origin you meet, plus your last fifty voyages
@@ -2059,7 +2061,7 @@ ${
 }
 🚢 Objective:
 Sail ${cfg.rounds} rounds, accumulate wealth and reputation!
-${horizon ? "Clear every Imperial Assessment your legs end on, and finish the voyage.\n" : ""}${solo ? "You sail alone: no bartering, no loans, and no crown at the end, only your own record.\n" : ""}
+${horizon ? "Weather each leg's Imperial Assessment, and finish the voyage.\n" : ""}${solo ? "You sail alone: no bartering, no loans, and no crown at the end, only your own record.\n" : ""}
 📦 Goods System:
 Raw Materials: Hemp (3 to 6💰), Silk (6 to 10💰), Tea (10 to 14💰)
 Finished Goods: Linen Clothes (30 to 42💰), Cotton Clothes (50 to 65💰),
@@ -2092,16 +2094,16 @@ ${
 `
 }
 🔧 Ship Modules:
-• Phase 4: Upgrade your ship to unlock Module Slots
+• Phase 4, the Shipyard: upgrade your ship to unlock Module Slots
 • Draft powerful modules to create unique synergies
-• Swap modules to adapt to your current run!
+• Swap modules to adapt to your current voyage!
 • A draft deals only from what this voyage has opened; ${laterTierNote}
 • Installed modules never return to a draft${horizon ? ", and Renown fences some off until its pages open" : ""}
 • A swap is free and once each round: it deals modules you were not just shown whenever enough remain
 • The draft screen states the exact pool, every lock, and when the rest arrives
 
 🧭 Boon Draft:
-• Phase 5: choose one boon for the coming round from the tiers this voyage has opened
+• Choose one boon for the coming round from the tiers this voyage has opened
 • The founding tier holds eight boons; ${laterTierNote}
 • Artisan's Inspiration waits until an artisan is on your roster, and Emergency Loan is common only while you hold under ${EMERGENCY_LOAN_PURSE} Gold
 • A swap costs 10 Gold${horizon ? " unless an Origin or Seal says otherwise" : ""} and is once each round: it deals boons you were not just offered
@@ -2169,7 +2171,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Levy: deliver goods as a trade order on your board, waiting at the port where the assessor ends the leg; clearing that order clears the Levy
 • Feat: complete a set number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid
 • Every Assessment brings an Edict for the whole round: doubled freight, doubled VAT, two fewer cargo lots, no escorts, thinner Silk orders, or a round with no boon
-• ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""} A Tribute you could not pay falls due in full at your next Assessment, on top of that demand.`}
+• ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""} A Tribute you could not pay falls due in full at your next Assessment, on top of that demand. On the final leg, a failed Assessment still completes the voyage without the Emperor's commendation.`}
 • The status panel and the settlement screen show the demand and its Edict with Under Watch and the Imperial Writ already counted in
 
 🏺 Jade Curios:
@@ -2205,7 +2207,8 @@ Captain's Legacy:
 • Check your current Renown level, title, and Sea Master crowns any time from the Lobby
 
 🌊 Round Phases:
-${horizon ? "0. Sea Chart: choose this round's port of call; its trait applies all round, and any Tiding is answered before Set Sail\n" : ""}1. Port Purchase: buy resources at ports (plus Broker rumors)
+${horizon ? "0. Sea Chart: choose this round's port of call; its trait applies all round, and any Tiding is answered before Set Sail\n" : ""}Boon Draft: choose this round's boon
+1. Port Purchase: buy resources at ports (plus Broker rumors)
 ${solo ? "" : "   ↳ Bartering window opens right after, before Trade Transaction\n"}2. Trade Transaction: complete orders
 3. Settlement: pirates may strike first, then wages and maintenance come due${solo ? "" : " (ask for a loan if you're short)"}${horizon ? "\n   ↳ On the last round of a leg, the Imperial Assessment is checked right after" : ""}
 4. Shipyard: upgrade your ship and rig modules
@@ -2257,9 +2260,9 @@ ${
 • 朝廷考核落在第 ${assessmentRounds.join("、")} 回合
 • 各航段的贡额为 ${legs.tribute.map((g, i) => `第 ${i + 1} 段：${g} 金币`).join("，")}
 • 每场考核是一份贡金、一次征课或一桩功业，且始终附带一道贯穿全回合的敕令
-• ${legs.impoundOnFail ? "考核失败会扣押你的船只，航程就此终结" : "考核失败只会让你处于朝廷监视之下，不会终结航程"}
+• ${legs.impoundOnFail ? "考核失败会扣押你的船只，航程就此终结" : "除最后一个航段外，考核失败只会让你处于朝廷监视之下，不会终结航程；最后一个航段失败仍会完成航程，只是得不到皇帝的嘉奖"}
 • 在较早的考核中过关，可从三件玉制珍玩中择一，玉印 VII 及以上只有两件可选；最后一次过关则以声望嘉奖相赠
-• 福缘、船只模块与珍玩分属七条商路；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
+• 福缘与船只模块分属七条商路，十六件珍玩中也有十四件如此；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 玉印高悬于水域之上：每枚玉印叠加所有更低的玉印，并让名望所得增加一成；在同一档完成航程，便开启下一枚玉印
 • 名望在此不带来启航资金：它开启航海宝鉴的书页与更多船长出身
 • 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程
@@ -2281,7 +2284,7 @@ ${
 }
 🚢 目标：
 航行 ${cfg.rounds} 个回合，积累财富与声望！
-${horizon ? "逐一通过各航段收尾的朝廷考核，走完全程。\n" : ""}${solo ? "你独自航行：没有易物，没有借款，终点也没有冠冕，只有你自己的纪录。\n" : ""}
+${horizon ? "闯过各航段收尾的朝廷考核，走完全程。\n" : ""}${solo ? "你独自航行：没有易物，没有借款，终点也没有冠冕，只有你自己的纪录。\n" : ""}
 📦 货物体系：
 主材：麻布（3 至 6💰）、丝绸（6 至 10💰）、茶叶（10 至 14💰）
 成品：麻衣（30 至 42💰）、布衣（50 至 65💰）、
@@ -2314,7 +2317,7 @@ ${
 `
 }
 🔧 船只模块：
-• 第四阶段：升级你的船只，开启船只模块槽位
+• 第四阶段「船坞」：升级你的船只，开启船只模块槽位
 • 抽取强力的船只模块，构筑独特的配合
 • 更换船只模块，随机应变，应对眼前的航程！
 • 抽取只会来自本航程已开放的档位；${laterTierNote}
@@ -2323,7 +2326,7 @@ ${
 • 抽取画面会写明确切的池子、每一道锁，以及其余内容何时到来
 
 🧭 福缘抽取：
-• 第五阶段：从本航程已开放的档位中，为下个回合挑选一项福缘
+• 从本航程已开放的档位中，为下个回合挑选一项福缘
 • 初始档有八种福缘；${laterTierNote}
 • 「匠人灵感」要等你雇到匠人才会出现；「紧急钱庄」只有在你手头不足 ${EMERGENCY_LOAN_PURSE} 金币时才算常见
 • 换一批要花 10 金币${horizon ? "，除非出身或玉印另有规定" : ""}，每回合限一次：只会给出刚才没有出现过的福缘
@@ -2391,7 +2394,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；清掉那笔订单，便清掉了征课
 • 功业：本回合内完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币
 • 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳缩水，或整整一回合没有福缘
-• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。`}
+• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}
 • 状态面板与结算界面所示的要求与敕令，都已把朝廷监视与皇命恩诏计入其中
 
 🏺 玉制珍玩：
@@ -2427,7 +2430,8 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 随时可从大厅查看你当前的名望等级、称号与海上霸主的冠冕数
 
 🌊 回合阶段：
-${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}1. 港口采购：在港口购买主材（以及牙行传闻）
+${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}福缘抽取：为本回合挑选一项福缘
+1. 港口采购：在港口购买主材（以及牙行传闻）
 ${solo ? "" : "   ↳ 随后开启易物窗口，在交易阶段之前\n"}2. 交易阶段：完成订单
 3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}
 4. 船坞：改良船只并装配船只模块
@@ -2486,7 +2490,7 @@ ${
 8. A Tiding that lifts a Burden is worth the stop when the Temple is far or its rite is beyond your purse. Ill Repute quietly cuts every order until one or the other lifts it
 9. A Jade Seal lasts the whole voyage and every lower seal stays in force, so weigh the full stack against the Renown bonus before you choose one
 10. The Daily Voyage is one attempt. Read its first Assessment and Edict on the Lobby card before you spend a coin
-11. The Almanac rewards variety: content only marks its page the first time it is offered, so a run that drafts and charts widely fills the book faster
+11. The Almanac rewards variety: content only marks its page the first time it is offered, so a voyage that drafts and charts widely fills the book faster
 
 ⚖️ Assessment Strategy:
 1. The next Assessment and its Edict are on the status panel. Read them before you buy for the round

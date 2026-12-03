@@ -110,7 +110,7 @@ export function MembersPanel({
           </span>
         </h3>
         <Pill tone="sea">
-          {members.length} {t("captains")}
+          {members.length} {t(members.length === 1 ? "captain" : "captains")}
         </Pill>
       </div>
 
@@ -177,13 +177,13 @@ export function MembersPanel({
                 </div>
                 <div className="mt-0.5 text-[10px] leading-snug text-muted-foreground pm-wrap">
                   {st
-                    ? `${t("round")} ${st.round} · ${phaseLabelFor(
+                    ? phaseLabelFor(
                         {
                           phase: st.phase as GameState["phase"],
                           currentRound: st.round,
                         },
                         locale,
-                      )}`
+                      )
                     : locale === "zh"
                       ? "加载中…"
                       : "loading…"}

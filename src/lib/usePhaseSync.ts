@@ -15,6 +15,7 @@ import {
   normalizeVoyageMode,
 } from "@/lib/game/difficulty";
 import { api } from "@/lib/api";
+import { checkpointRank } from "@/lib/game/checkpoint";
 
 export type ReadyState = {
   round: number;
@@ -23,27 +24,9 @@ export type ReadyState = {
   requiredUserIds: string[];
 };
 
-// Mirrors the server's CHECKPOINT_PHASE_ORDER + checkpointRank (see
-// src/server/realtime.ts).  Used on the client to detect when we've fallen
-// behind the room's synchronized checkpoint so we can catch up.
-// [HORIZON 02] "chart" joins the lap ahead of the Boon draft. A classic
-// voyage never enters it, so its ranking is unchanged.
-const CHECKPOINT_PHASE_ORDER = [
-  "0",
-  "chart",
-  "5",
-  "1",
-  "barter",
-  "worker_mgmt",
-  "2",
-  "3",
-  "4",
-];
-function checkpointRank(round: number, phase: string): number | null {
-  const idx = CHECKPOINT_PHASE_ORDER.indexOf(phase);
-  if (idx === -1) return null;
-  return round * CHECKPOINT_PHASE_ORDER.length + idx;
-}
+// The shared checkpoint ranking (src/lib/game/checkpoint.ts), used on the
+// client to detect when we've fallen behind the room's synchronized
+// checkpoint so we can catch up.
 
 /**
  * Gates the six recurring "everyone advances together" phase transitions
