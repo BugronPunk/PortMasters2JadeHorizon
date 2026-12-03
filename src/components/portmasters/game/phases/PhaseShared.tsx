@@ -21,7 +21,7 @@ export type Barter = ReturnType<typeof useBarter>;
 export type Aid = ReturnType<typeof useAid>;
 export type Backing = ReturnType<typeof useBacking>;
 
-// The Broker's Whispers summary shown on both boards. The hint differs
+// The Broker's Whisper summary shown on both boards. The hint differs
 // because Phase 1 points ahead to the guaranteed order and Phase 2 points
 // at the badge on the card itself.
 export function RumorBanner({
@@ -38,7 +38,7 @@ export function RumorBanner({
       <strong>
         {locale === "zh"
           ? "🗣️ 本回合生效的牙行密语："
-          : "🗣️ Broker's Whispers active this round:"}
+          : "🗣️ Broker's Whisper active this round:"}
       </strong>{" "}
       {intel.map((i, idx) => (
         <span key={idx}>

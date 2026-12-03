@@ -118,6 +118,9 @@ export function Welcome({
   const stock = Object.entries(STARTING_STOCK)
     .map(([item, qty]) => `${localeName(item, ITEM_NAMES_ZH, locale)}×${qty}`)
     .join(", ");
+  // A Chinese sentence ends in a full stop of its own, so the hardcoded
+  // English period after the round count does not leak into Chinese copy.
+  const stop = locale === "zh" ? "。" : ".";
   return (
     <div className="max-w-3xl mx-auto text-center py-4">
       <div className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-1">
@@ -128,9 +131,9 @@ export function Welcome({
       <p className="text-sm text-muted-foreground mb-4">
         {game.mode === "horizon"
           ? game.solo
-            ? `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}. ${uiString("clear_assessments", locale)}`
-            : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}. ${uiString("clear_assessments_harbor", locale)}`
-          : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}. ${uiString("become_sea_master", locale)}`}
+            ? `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("clear_assessments", locale)}`
+            : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("clear_assessments_harbor", locale)}`
+          : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("become_sea_master", locale)}`}
       </p>
       <div className="flex flex-col items-center gap-3 mb-6">
         <HarborRoster members={members} ids={harborIds} locale={locale} />

@@ -205,7 +205,7 @@ export function RumorBoardModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            {zh ? "牙行密语榜" : "Broker's Rumor Board"}
+            {zh ? "牙行密语榜" : "Broker's Whisper Board"}
           </DialogTitle>
           <DialogDescription>
             {zh

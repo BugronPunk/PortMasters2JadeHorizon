@@ -2077,7 +2077,7 @@ ${horizon ? horizonCharterCopy(cfg) : charterCopy(cfg)}
 • Income Tax: 10% on each round's net profit, charged as the round closes
 
 🔮 Broker's Whisper:
-• Phase 1: Click "Broker's Rumor Board" to open the window
+• Phase 1: Click "Broker's Whisper" to open the window
 • Spend 5 Gold to buy a "rumor" about Phase 2 demand
 • Revealed intel guarantees matching orders will appear
 • A rumor is always true and always delivered, on every tier${cfg.brokerCorruption ? `\n• Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid risk rises, and the log tells you when` : ""}
@@ -2299,7 +2299,7 @@ ${horizon ? horizonCharterCopyZh(cfg) : charterCopyZh(cfg)}
 • 所得税：按每回合净利润的 10% 征收，于回合结束时计征
 
 🔮 牙行密语：
-• 第一阶段：点击「牙行密语榜」打开窗口
+• 第一阶段：点击「牙行密语」打开窗口
 • 花费 5 金币，买一则关于第二阶段需求的「传闻」
 • 已探明的内情将确保对应的订单出现
 • 传闻永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的传闻，但方位会泄露，本回合的遇袭风险随之升高，事发时日志会有明言" : ""}

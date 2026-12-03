@@ -242,7 +242,6 @@ export {
   nextPhase,
   phaseLabel,
   phaseLabelFor,
-  phaseLabelZh,
   restartGame,
   setSail,
   showWelcome,

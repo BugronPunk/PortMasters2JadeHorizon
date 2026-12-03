@@ -106,7 +106,7 @@ These are the systems that make a harbor different from several people playing s
 - **Bequest Routing** lets a bankrupt captain redirect a still outstanding loan they lent to a different, still active captain in the harbor, right from the Bankruptcy screen, so a repayment that lands after their own voyage is over goes somewhere it can still be spent.
 - **Harbor Watch** gives the host a way to mute one captain's harbor chat for the rest of the voyage without touching their Gold, cargo, ship, or progress, a much smaller tool than restarting the whole harbor.
 - **Colorblind Safe Palette** swaps every good's color for a second mapping built around distinguishability under the common forms of color vision deficiency, toggled per player from the game header and remembered on that device.
-- **Bilingual Harbor** lets each captain switch every player facing word between English and Simplified Chinese from the sign in screen, the Lobby, or the game header, with the choice remembered on that device.
+- **Bilingual Harbor** lets each captain switch every player facing word between English and Simplified Chinese from the sign in screen, the Lobby, the game header, or the Harbor Office, with the choice remembered on that device.
 - **Fleet Ticker** is a slim strip pinned under the header, showing every captain's phase, Gold, and Reputation at a glance on every screen size, with the round shown during most play phases, complementing the fuller Harbor Roster rather than replacing it.
 - **Direct barter offers** can be addressed to one named captain instead of the whole harbor. Nobody else sees the offer or can accept it.
 
