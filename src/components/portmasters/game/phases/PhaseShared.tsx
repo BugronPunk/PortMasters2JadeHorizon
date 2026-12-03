@@ -44,8 +44,10 @@ export function RumorBanner({
         <span key={idx}>
           {idx > 0 && (locale === "zh" ? "、" : ", ")}
           <ItemIcon item={i.item} className="h-3.5 w-3.5" />{" "}
-          {localeName(i.item, ITEM_NAMES_ZH, locale)}（
-          {localeName(i.port, PORT_NAMES_ZH, locale)}）
+          {localeName(i.item, ITEM_NAMES_ZH, locale)}
+          {locale === "zh" ? "（" : " ("}
+          {localeName(i.port, PORT_NAMES_ZH, locale)}
+          {locale === "zh" ? "）" : ")"}
         </span>
       ))}
       <span className="text-muted-foreground"> {hint}</span>

@@ -6,6 +6,8 @@ import {
   activeChartTrait,
   finalizeModuleSwap,
   handleModuleSelect,
+  moduleDraftSize,
+  moduleSwapFreshCount,
   shipUpgradePrice,
   skipUpgrade,
   startModuleDrafting,
@@ -176,7 +178,10 @@ export function ModuleDraft({
 }) {
   const { locale } = useLocale();
   const picks = game._draftChoices ?? [];
-  const canSwap = !game.moduleSwapUsed && picks.length > 0;
+  // Modules a swap could deal that are not already on the table. With none,
+  // the engine refuses the swap, so the button says so instead of offering it.
+  const fresh = moduleSwapFreshCount(game);
+  const canSwap = !game.moduleSwapUsed && picks.length > 0 && fresh > 0;
   return (
     <div className="max-w-4xl mx-auto text-center">
       <div className="text-2xl font-bold mb-1">
@@ -207,11 +212,26 @@ export function ModuleDraft({
                 ? locale === "zh"
                   ? "✅ 本回合选项已重抽"
                   : "✅ Choices Swapped This Round"
-                : locale === "zh"
-                  ? "🎲 重抽选项（每回合一次）"
-                  : "🎲 Swap Choices (1 use/round)"}
+                : fresh === 0
+                  ? locale === "zh"
+                    ? "🎲 暂无新船械可换"
+                    : "🎲 No New Modules to Swap In"
+                  : locale === "zh"
+                    ? "🎲 重抽选项（每回合一次）"
+                    : "🎲 Swap Choices (1 use/round)"}
             </Button>
           </div>
+          {!game.moduleSwapUsed && fresh < moduleDraftSize(game) && (
+            <p className="text-xs text-muted-foreground -mt-2 mb-4">
+              {fresh === 0
+                ? locale === "zh"
+                  ? "其余船械都已装备或尚未解锁，暂时没有新的选项可以换入。"
+                  : "Every other module is installed or still locked, so there is nothing new to swap in yet."
+                : locale === "zh"
+                  ? `目前只有 ${fresh} 个新船械可抽，重抽时会保留本批的其余选项。`
+                  : `Only ${fresh} new ${fresh === 1 ? "module is" : "modules are"} left to draft, so a swap keeps the rest of this batch.`}
+            </p>
+          )}
           {/* A batch can deal four cards, and a thinning pool can deal
               fewer than three. The row centers every batch instead of
               leaving the last row lopsided. */}

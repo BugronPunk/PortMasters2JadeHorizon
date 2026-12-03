@@ -78,7 +78,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
     "在每个航段末尾核对的朝廷要求，紧随工钱与维护费之后。贡金索取金币，征课要求把货送到指定港口，功业要求完成订单或持有金币。考核失败会扣押船只或让你处于朝廷监视之下，视水域而定。",
   Tribute: "要求缴纳定额金币的朝廷考核。只有在你付得起全额时才会扣除。",
   Levy: "在你的交易板上放下一笔订单、要求把货送到指定港口的朝廷考核。清掉那笔订单便清掉了征课，且它免征增值税。",
-  Feat: "考核本回合表现的朝廷考核：完成一定数量的交易订单，或回合结束时持有一定数额的金币。",
+  Feat: "考核本回合表现的朝廷考核：完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币。",
   Edict:
     "随朝廷考核一同昭告、贯穿全回合的规则。敕令可能让运费或增值税翻倍、缩减市场、禁止护航、削减丝绸订单，或取消福缘抽取。",
   Burden:
@@ -123,11 +123,11 @@ for (const b of BURDENS) GLOSSARY_ZH[b.name] = b.descZh ?? b.desc;
 // [HORIZON 07] Each origin card reads its loadout and rule from the table, so
 // the hover text and the card itself can never disagree.
 for (const o of ORIGINS)
-  GLOSSARY_ZH[o.name] = `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule} ${
+  GLOSSARY_ZH[o.name] = `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule}${
     o.unlockLevel <= 1 ? "所有船长均可选择。" : `名望 ${o.unlockLevel} 级解锁。`
   }`;
 // [HORIZON 08] Each seal card reads its rule from the table, and its glossary
 // entry spells out where it sits in the stack.
 for (const s of SEALS)
   GLOSSARY_ZH[s.name] =
-    `玉印 ${sealRoman(s.level)}。${s.ruleZh ?? s.rule} 此印在玉印 ${sealRoman(s.level)} 及以上的航程中始终生效，且每枚玉印都让航程所得名望增加一成。`;
+    `玉印 ${sealRoman(s.level)}。${s.ruleZh ?? s.rule}此印在玉印 ${sealRoman(s.level)} 及以上的航程中始终生效，且每枚玉印都让航程所得名望增加一成。`;

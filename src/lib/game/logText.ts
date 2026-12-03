@@ -215,8 +215,12 @@ function demandZh(text: string): string {
   if (m) return `征课：将 ${goodsZh(m[1])} 送到 ${tr(m[2])}`;
   m = text.match(/^Feat: complete (\d+) trade orders in the round$/);
   if (m) return `功业：本回合完成 ${m[1]} 笔交易订单`;
+  m = text.match(/^Feat: hold (\d+) Gold after wages and maintenance$/);
+  if (m) return `功业：支付工钱和维护费后仍持有 ${m[1]} 金币`;
+  // The wording before the check moment was named. Kept so a ledger saved
+  // before that change still reads in Chinese.
   m = text.match(/^Feat: end the round holding (\d+) Gold$/);
-  if (m) return `功业：回合结束时持有 ${m[1]} 金币`;
+  if (m) return `功业：支付工钱和维护费后仍持有 ${m[1]} 金币`;
   return text;
 }
 
@@ -448,6 +452,14 @@ const RULES: Rule[] = [
     re: /^🔄 Swapped Module Choices for a fresh batch$/,
     zh: () => "🔄 已换上一批新的船械选项",
   },
+  {
+    re: /^🔄 Swapped Module Choices: (\d+) new, (\d+) kept from the last batch$/,
+    zh: (m) => `🔄 已更换船械选项：新增 ${m[1]} 个，保留上一批 ${m[2]} 个`,
+  },
+  {
+    re: /^❌ No other modules are available to swap in yet$/,
+    zh: () => "❌ 暂时没有其他船械可以换入",
+  },
 
   // ===== Convoy Ventures =====
   {
@@ -574,8 +586,20 @@ const RULES: Rule[] = [
     zh: (m) => `第 ${m[1]} 航段开始。本片水域有：${portsZh(m[2])}。`,
   },
   {
+    re: /^Leg (\d+) begins\. New waters join the chart: (.+)\.$/,
+    zh: (m) => `第 ${m[1]} 航段开始。新的水域加入海图：${portsZh(m[2])}。`,
+  },
+  {
     re: /^Choose the port of call: (.+)\.$/,
     zh: (m) => `选择停靠港：${portsZh(m[1])}。`,
+  },
+  {
+    re: /^Your course is set for (.+)\.$/,
+    zh: (m) => `本回合航向已定：${tr(m[1])}。`,
+  },
+  {
+    re: /^⚓ No port was chosen, so the ship sails for (.+), the first on the chart\.$/,
+    zh: (m) => `⚓ 未选择停靠港，船只驶向海图上的第一个港口：${tr(m[1])}。`,
   },
   {
     re: /^⚖️ The Emperor's assessor waits at (.+) this round\.$/,
@@ -590,8 +614,34 @@ const RULES: Rule[] = [
     zh: (m) => `⚖️ 贡金已缴：向朝廷考核使缴纳 ${m[1]} 金币。`,
   },
   {
-    re: /^⚖️ The assessor asks (\d+) Gold in tribute, and you hold (\d+)\.$/,
+    re: /^⚖️ The assessor asks (\d+) Gold in tribute, and you hold (-?\d+)\.$/,
     zh: (m) => `⚖️ 考核使索取 ${m[1]} 金币贡金，你持有 ${m[2]}。`,
+  },
+  {
+    re: /^⚖️ The assessor also collects the (\d+) Gold left unpaid from an earlier Tribute\.$/,
+    zh: (m) => `⚖️ 考核使一并追缴此前未缴的贡金 ${m[1]} 金币。`,
+  },
+  {
+    re: /^⚖️ The assessor asks (\d+) Gold in tribute plus the (\d+) Gold you owe, and you hold (-?\d+)\.$/,
+    zh: (m) =>
+      `⚖️ 考核使索取 ${m[1]} 金币贡金，外加你欠缴的 ${m[2]} 金币，你持有 ${m[3]}。`,
+  },
+  {
+    re: /^⚖️ The assessor asks to see (\d+) Gold in your hold after the (\d+) Gold you owe, and you hold (-?\d+)\.$/,
+    zh: (m) =>
+      `⚖️ 考核使要求你在补缴欠款 ${m[2]} 金币后仍持有 ${m[1]} 金币，你现有 ${m[3]}。`,
+  },
+  {
+    re: /^⚖️ You still owe (\d+) Gold from an unpaid Tribute and hold only (-?\d+)\.$/,
+    zh: (m) => `⚖️ 你仍欠缴贡金 ${m[1]} 金币，手中却只有 ${m[2]}。`,
+  },
+  {
+    re: /^⚖️ Arrears paid: (\d+) Gold\.$/,
+    zh: (m) => `⚖️ 已补缴欠款：${m[1]} 金币。`,
+  },
+  {
+    re: /^⚖️ The unpaid (\d+) Gold is carried to your next Assessment\.$/,
+    zh: (m) => `⚖️ 未缴的 ${m[1]} 金币将转入下一次考核。`,
   },
   {
     re: /^⚖️ The Imperial Levy was delivered in full\.$/,
@@ -606,7 +656,7 @@ const RULES: Rule[] = [
     zh: (m) => `⚖️ 考核使清点出 ${m[1]} 笔交易订单，要求为 ${m[2]} 笔。`,
   },
   {
-    re: /^⚖️ The assessor asks to see (\d+) Gold in your hold, and you hold (\d+)\.$/,
+    re: /^⚖️ The assessor asks to see (\d+) Gold in your hold, and you hold (-?\d+)\.$/,
     zh: (m) => `⚖️ 考核使要求你持有 ${m[1]} 金币，你现有 ${m[2]}。`,
   },
   {
@@ -1099,6 +1149,10 @@ const RULES: Rule[] = [
   {
     re: /^⚠️ Forced payment of (\d+) Gold \(Needed (\d+) Gold\)$/,
     zh: (m) => `⚠️ 被强制扣款 ${m[1]} 金币（应付 ${m[2]} 金币）`,
+  },
+  {
+    re: /^⚠️ No Gold left to pay the Ship Maintenance Fee of (\d+) Gold$/,
+    zh: (m) => `⚠️ 已无金币支付 ${m[1]} 金币的船只维护费`,
   },
   {
     re: /^⚠️ Funds depleted! Cannot continue sailing\.\.\.$/,

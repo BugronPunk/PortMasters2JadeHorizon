@@ -1680,11 +1680,11 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
             content: `<p>Each leg ends with an <strong>Imperial Assessment</strong>, checked right after wages and maintenance in Phase 3. The assessor asks one of three things:</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li><strong>Tribute</strong>: pay a fixed amount of Gold.</li>
-  <li><strong>Levy</strong>: deliver goods to a named port as a trade order on your board. Clearing that order is what clears the Levy.</li>
-  <li><strong>Feat</strong>: complete a number of trade orders in the round, or end the round holding a set amount of Gold.</li>
+  <li><strong>Levy</strong>: deliver goods as a trade order on your board. It waits at the port where the assessor ends the leg, and the goods change from voyage to voyage. Clearing that order is what clears the Levy.</li>
+  <li><strong>Feat</strong>: complete a number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid.</li>
 </ul>
 <p>Every Assessment also carries an <strong>Edict</strong> for the whole round, announced in advance. Edicts cover doubled freight, doubled VAT, two fewer cargo lots, no escorts, lower paying Silk orders, or a round with no boon at all.</p>
-<p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""}`}</p>
+<p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""} A Tribute you could not pay is not forgiven either: it falls due in full at your next Assessment, on top of that demand.`}</p>
 <p>Check the status panel or the settlement screen any time. Both read the same demand the assessor will check, every adjustment included.</p>`,
           },
           {
@@ -1924,11 +1924,11 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
             content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在第三阶段的匠人工钱与船只维护之后核对。考核使只问三件事之一：</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li><strong>贡金</strong>：缴纳一笔固定数额的金币。</li>
-  <li><strong>征课</strong>：作为交易板上的订单，向指定港口交付货物。清掉那笔订单，便是清掉了征课。</li>
-  <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或回合结束时手中持有一定数额的金币。</li>
+  <li><strong>征课</strong>：作为交易板上的订单交付货物。它在考核使所在、本航段最后停靠的港口等候，所需货物每次航程各不相同。清掉那笔订单，便是清掉了征课。</li>
+  <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或在支付本回合工钱和维护费后手中仍持有一定数额的金币。</li>
 </ul>
 <p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳下降，或整整一回合没有福缘。</p>
-<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""}`}</p>
+<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。`}</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
@@ -2142,10 +2142,10 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 ⚖️ Imperial Assessments:
 • Each leg ends with one, checked after wages and maintenance in Phase 3
 • Tribute: pay a set amount of Gold
-• Levy: deliver goods to a named port as a trade order on your board; clearing that order clears the Levy
-• Feat: complete a set number of trade orders in the round, or end the round holding a set amount of Gold
+• Levy: deliver goods as a trade order on your board, waiting at the port where the assessor ends the leg; clearing that order clears the Levy
+• Feat: complete a set number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid
 • Every Assessment brings an Edict for the whole round: doubled freight, doubled VAT, two fewer cargo lots, no escorts, thinner Silk orders, or a round with no boon
-• ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""}`}
+• ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""} A Tribute you could not pay falls due in full at your next Assessment, on top of that demand.`}
 • The status panel and the settlement screen show the demand and its Edict with Under Watch and the Imperial Writ already counted in
 
 🏺 Jade Curios:
@@ -2346,10 +2346,10 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 ⚖️ 朝廷考核：
 • 每个航段收尾一场，在第三阶段的工钱与维护之后核对
 • 贡金：缴纳一定数额的金币
-• 征课：作为交易板上的订单向指定港口交货；清掉那笔订单，便清掉了征课
-• 功业：本回合内完成一定数量的交易订单，或回合结束时持有一定数额的金币
+• 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；清掉那笔订单，便清掉了征课
+• 功业：本回合内完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币
 • 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳缩水，或整整一回合没有福缘
-• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""}`}
+• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。`}
 • 状态面板与结算界面所示的要求与敕令，都已把朝廷监视与皇命恩诏计入其中
 
 🏺 玉制珍玩：

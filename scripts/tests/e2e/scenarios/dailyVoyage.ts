@@ -8,6 +8,7 @@
 // the endgame panel that replaces the restart button.
 // =====================================================================
 import { io, type Socket } from "socket.io-client";
+import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
 import { openAuthedPage } from "../browser";
@@ -17,6 +18,20 @@ import { utcDayKey } from "../../../../src/lib/game/checkin";
 import { dailyDateLabel, dailyVoyageFor } from "../../../../src/lib/game/daily";
 import { createInitialGameState } from "../../../../src/lib/game/types";
 import type { DailyResponse } from "../../../../src/lib/api";
+
+// The day's Captain Origin can be the Pilgrim, whose voyage opens on a curio
+// draft before the first Sea Chart. Waits for whichever opening the day has
+// and, on a Pilgrim day, takes the first curio (or passes an empty tray), so
+// the chart opens just as it does for every other origin.
+async function reachSeaChart(page: Page) {
+  const chart = page.getByText("🧭 The Sea Chart", { exact: true });
+  const take = page.getByRole("button", { name: /Take this Curio/i }).first();
+  const pass = page.getByRole("button", { name: /Continue to the Sea Chart/i });
+  await chart.or(take).or(pass).first().waitFor({ timeout: 30_000 });
+  if (await take.isVisible()) await take.click();
+  else if (await pass.isVisible()) await pass.click();
+  await chart.waitFor({ timeout: 30_000 });
+}
 
 function waitForEvent<T>(
   socket: Socket,
@@ -224,9 +239,7 @@ export async function run(baseUrl: string): Promise<void> {
       await session.page
         .getByRole("button", { name: /Sail Today's Voyage/i })
         .click();
-      await session.page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 30_000 });
+      await reachSeaChart(session.page);
       const daily = await visitor.getDaily();
       assertEqual(
         daily.attemptUsed,
@@ -276,9 +289,7 @@ export async function run(baseUrl: string): Promise<void> {
       await session.page
         .getByRole("button", { name: /Resume today's voyage/i })
         .click();
-      await session.page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 30_000 });
+      await reachSeaChart(session.page);
       const after = await captain.getDaily();
       assertEqual(after.roomId, roomId, "expected the day's own room");
       assertEqual(rest.room.id !== roomId, true, "expected two distinct rooms");

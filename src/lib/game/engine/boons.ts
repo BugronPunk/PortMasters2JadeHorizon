@@ -300,45 +300,36 @@ export function moduleDraftSize(state: GameState): number {
   return activeChartTrait(state) === "shipyard" ? 4 : 3;
 }
 
-// A swap never repeats the batch the captain is looking at, and the draft
-// never offers a module the captain already has installed. When the
-// non-previous, non-equipped pool is too small to fill a full batch, the
-// fallback allows the previous batch to reappear rather than offering a
-// duplicate of something already installed. In a small Renown-1 Horizon
-// pool this can happen as early as the first swap.
-function rollModuleChoices(
-  state: GameState,
-  stream: string = "module",
-  previous: readonly string[] = [],
-): Module[] {
+// Every module this captain could be offered right now: unlocked for the
+// round, open at their Renown in a Horizon Voyage, and not already
+// installed. A draft never offers an installed module.
+function draftableModules(state: GameState): Module[] {
   const unlocked = unlockedModules(state, state.currentRound);
   // [HORIZON 09] Renown opens module pages, and a module still behind its
   // page is never offered in a Horizon Voyage. A classic voyage is untouched.
-  const MODULES =
+  const open =
     state.mode === "horizon"
       ? unlocked.filter((m) => moduleUnlockLevel(m.id) <= state.renownLevel)
       : unlocked;
-  const size = moduleDraftSize(state);
-  const excluded = new Set(previous);
-  const eligible = MODULES.filter((m) => !excluded.has(m.id));
-  const available = eligible.filter(
+  return open.filter(
     (m) => !state.equippedModules.some((eq) => eq.id === m.id),
   );
-  // Never offer a module the captain has already installed. If too few
-  // non-previous, non-equipped options exist, repeat from the previous batch
-  // rather than leaking equipped modules into the offer.
-  const noEquipped = MODULES.filter(
-    (m) => !state.equippedModules.some((eq) => eq.id === m.id),
-  );
-  const pool = available.length >= size ? available : noEquipped;
+}
+
+// Draws up to n modules from a pool without repeats.
+function drawModules(
+  state: GameState,
+  rng: () => number,
+  pool: readonly Module[],
+  n: number,
+): Module[] {
   const picks: Module[] = [];
   const copy = [...pool];
   // [HORIZON 05] The module draft leans toward a line the captain is one piece
   // short of. The classic path below stays the exact uniform draw it always
   // was, so nothing about a classic draft moves.
   const counts = state.mode === "horizon" ? lineCounts(state) : null;
-  const rng = streamRng(state, stream);
-  for (let i = 0; i < size; i++) {
+  for (let i = 0; i < n; i++) {
     if (!copy.length) break;
     if (!counts) {
       const idx = Math.floor(rng() * copy.length);
@@ -346,8 +337,8 @@ function rollModuleChoices(
       continue;
     }
     const weighted = copy.map((m) => {
-      const n = m.line ? counts[m.line] : 0;
-      return [m, n === 1 || n === 2 ? 2 : 1] as [Module, number];
+      const k = m.line ? counts[m.line] : 0;
+      return [m, k === 1 || k === 2 ? 2 : 1] as [Module, number];
     });
     const chosen = weightedPick(rng, weighted);
     picks.push(chosen);
@@ -357,6 +348,50 @@ function rollModuleChoices(
     );
   }
   return picks;
+}
+
+// A draft deals a full batch whenever the pool allows, and never an
+// installed module. A swap passes the batch the captain was looking at as
+// previous: every module outside that batch is dealt first, and only when
+// there are too few of them is the batch topped up from the previous one.
+// A small pool, such as a Renown 1 Horizon draft, can therefore keep some
+// of the old options, but never in place of a module the captain has not
+// yet been shown. swapModuleChoices refuses outright when nothing new is
+// left, so the swap is never spent on the same batch.
+function rollModuleChoices(
+  state: GameState,
+  stream: string = "module",
+  previous: readonly string[] = [],
+): Module[] {
+  const pool = draftableModules(state);
+  const size = moduleDraftSize(state);
+  const excluded = new Set(previous);
+  const rng = streamRng(state, stream);
+  const picks = drawModules(
+    state,
+    rng,
+    pool.filter((m) => !excluded.has(m.id)),
+    size,
+  );
+  if (picks.length < size) {
+    picks.push(
+      ...drawModules(
+        state,
+        rng,
+        pool.filter((m) => excluded.has(m.id)),
+        size - picks.length,
+      ),
+    );
+  }
+  return picks;
+}
+
+// How many modules a swap could deal that the captain is not already
+// looking at. Zero means a swap has nothing new to offer, so the Shipyard
+// leaves its button disabled and the engine refuses the swap.
+export function moduleSwapFreshCount(state: GameState): number {
+  const shown = new Set((state._draftChoices ?? []).map((m) => m.id));
+  return draftableModules(state).filter((m) => !shown.has(m.id)).length;
 }
 
 // Only rolls a fresh pool the first time this is called for the round
@@ -374,6 +409,9 @@ export function startModuleDrafting(state: GameState) {
 // Rerolls the current module pool, once per round, at no cost (unlike the
 // boon swap, the scarce resource here is the equippable slots themselves,
 // not gold). Available whether or not the pool's already been picked from.
+// When every module the captain could draft is already on the table, the
+// swap is refused and the allowance kept, and the log says how much of a
+// topped up batch is actually new.
 export function swapModuleChoices(state: GameState, logs: string[]) {
   if (state.moduleSwapUsed) {
     logs.push("❌ You've already swapped your module choices this round");
@@ -383,13 +421,21 @@ export function swapModuleChoices(state: GameState, logs: string[]) {
     logs.push("❌ Nothing to swap, draft your modules first");
     return;
   }
-  state._draftChoices = rollModuleChoices(
-    state,
-    "module:swap",
-    state._draftChoices.map((m) => m.id),
-  );
+  if (moduleSwapFreshCount(state) === 0) {
+    logs.push("❌ No other modules are available to swap in yet");
+    return;
+  }
+  const previous = state._draftChoices.map((m) => m.id);
+  state._draftChoices = rollModuleChoices(state, "module:swap", previous);
   state.moduleSwapUsed = true;
-  logs.push("🔄 Swapped Module Choices for a fresh batch");
+  const kept = state._draftChoices.filter((m) => previous.includes(m.id));
+  if (kept.length === 0) {
+    logs.push("🔄 Swapped Module Choices for a fresh batch");
+  } else {
+    logs.push(
+      `🔄 Swapped Module Choices: ${state._draftChoices.length - kept.length} new, ${kept.length} kept from the last batch`,
+    );
+  }
 }
 
 export function handleModuleSelect(

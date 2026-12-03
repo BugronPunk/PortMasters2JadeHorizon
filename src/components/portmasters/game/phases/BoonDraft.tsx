@@ -9,6 +9,7 @@ import {
   swapBoonChoices,
 } from "@/lib/game/engine";
 import type { GameContext, GameState } from "@/lib/game/types";
+import { sealBoonRerollCost, sealByLevel, sealRoman } from "@/lib/game/seals";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
@@ -64,6 +65,21 @@ export function BoonDraft({
   // the button's affordability and its price both read the engine's figure.
   const swapCost = boonRerollCost(game);
   const canSwap = !game.boonSwapUsed && game.money >= swapCost;
+  // [HORIZON 07, 08] A Classic voyage always charges 10 Gold. When a Horizon
+  // price differs, say why: Seal IV sets every swap at its own price, and
+  // the Free Trader's first swap each leg is free.
+  const whim = sealBoonRerollCost(game.seal) > 0 ? sealByLevel(4) : null;
+  const priceNote = game.boonSwapUsed
+    ? null
+    : whim
+      ? locale === "zh"
+        ? `${whim.icon} 玉印${sealRoman(whim.level)}「${whim.nameZh}」：每次换福缘都要付 ${swapCost} 金币。`
+        : `${whim.icon} Seal ${sealRoman(whim.level)}, ${whim.name}: every boon swap costs ${swapCost} Gold.`
+      : swapCost === 0
+        ? locale === "zh"
+          ? "🧭 自由商人每个航段的第一次换福缘免费，之后每次 10 金币。"
+          : "🧭 The Free Trader swaps boons free once each leg. After that a swap costs 10 Gold."
+        : null;
   // [HORIZON 03] The Ministry of Rites edict forbids boons this round and
   // empties the draft. Without a way past it the captain would sit in front
   // of three empty slots forever.
@@ -121,10 +137,13 @@ export function BoonDraft({
                 ? "🔄 换一批（本段首次免费）"
                 : "🔄 Swap Boons (free, first this leg)"
               : locale === "zh"
-                ? `🔄 换一批（${swapCost}💰）`
+                ? `🔄 换一批（${swapCost}💰，每回合一次）`
                 : `🔄 Swap Boons (${swapCost}💰, 1 use/round)`}
         </Button>
       </div>
+      {priceNote && (
+        <p className="text-xs text-muted-foreground -mt-2 mb-4">{priceNote}</p>
+      )}
       <motion.div
         className="grid grid-cols-1 sm:grid-cols-3 gap-4"
         initial="hidden"

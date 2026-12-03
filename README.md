@@ -84,7 +84,7 @@ A solo voyage is always a Horizon Voyage. It is private, never listed, and takes
 
 Seven systems shape the mode around that core:
 
-- **The Sea Chart.** Every Horizon round opens on a chart that lays the leg out in columns. Pick a port of call, and its market and any trait apply for the round. Traits include Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters, and Temple, and each card previews the ports it leads to next round.
+- **The Sea Chart.** Every Horizon round opens on a chart that lays the leg out in columns. Pick a port of call, and its market and any trait apply for the round. Each leg adds new ports to those already open, and a port is not offered two rounds running. Traits include Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters, and Temple, and each card names the goods its market leans toward and previews the ports it leads to next round.
 - **Trade Lines.** Every boon and ship module belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. So do fourteen of the sixteen Jade Curios; the Jade Cicada and the Imperial Writ belong to none. Two pieces light a line's first bonus and a third lights its capstone, unless an origin says otherwise, and Horizon drafts lean toward lines that are one piece short.
 - **Tidings.** Some chart cards hold a short story with one real choice. Each answer states its stakes, the outcome is rolled once, and a reload shows the same result rather than rolling again.
 - **Captain Origins.** Each captain begins with an origin: a starting loadout plus one rule that holds for the whole voyage. Some origins unlock as Renown grows.

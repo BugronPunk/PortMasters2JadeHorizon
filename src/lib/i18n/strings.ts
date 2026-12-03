@@ -286,6 +286,14 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Sea Chart -----
   choose_port: { en: "Choose your port of call", zh: "选择本回合港口" },
+  chart_one_port: {
+    en: "Only one port is reachable this round",
+    zh: "本回合只有一个港口可去",
+  },
+  chart_assessor_only: {
+    en: "The assessor's port is your only course this round",
+    zh: "本回合唯一的航向是考核使所在的港口",
+  },
   final_port: {
     en: "This is the leg's final port.",
     zh: "这是本航段的最后一个港口。",

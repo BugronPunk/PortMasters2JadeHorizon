@@ -30,6 +30,7 @@ import {
   swapModuleChoices,
   handleModuleSelect,
   finalizeModuleSwap,
+  moduleSwapFreshCount,
   startBoonDrafting,
   startModuleDrafting,
 } from "../../src/lib/game/engine";
@@ -332,7 +333,7 @@ test("finalising with no pending pick changes nothing", () => {
   assertEqual(g.phase, 0, "and the phase should be left alone");
 });
 
-suite("module draft: no duplicates, full swap batch on thin pool");
+suite("module draft: no duplicates, honest swaps on a thin pool");
 
 test("handleModuleSelect ignores a module the captain already has installed", () => {
   const g = createInitialGameState();
@@ -356,36 +357,93 @@ test("handleModuleSelect ignores a module the captain already has installed", ()
   );
 });
 
-test("swapping the pool always delivers the full batch size even on a thin pool", () => {
-  // Horizon mode, Renown 1: only 5 modules available (tier-0 minus renown-locked).
-  // With 2 equipped and 3 in the current batch there are 0 non-previous
-  // non-equipped options, so the fallback must extend to all non-equipped
-  // options (repeating the previous batch) to reach the full batch size.
-  const g = createInitialGameState(0, 1, 0, undefined, { mode: "horizon" });
+// A Horizon draft at Renown 1 opens five tier 0 modules: the eight in the
+// table minus the three the Almanac holds back. That is the thinnest pool a
+// captain meets, so it is where a swap runs short of new modules.
+const horizonRenownOne = (): GameState =>
+  createInitialGameState(0, 1, 0, undefined, { mode: "horizon" });
+
+test("a swap deals every new module before keeping any from the last batch", () => {
+  const g = horizonRenownOne();
   const logs: string[] = [];
   g.shipLevel = 2;
-
-  // Equip two modules from the available Renown-1 set.
-  g.equippedModules = [mod("bulk_hauler"), mod("artisans_workshop")];
-
   startModuleDrafting(g);
-  const size = (g._draftChoices ?? []).length;
+  const first = (g._draftChoices ?? []).map((m) => m.id);
+  assertEqual(first.length, 3, "setup: the first draft deals a full batch");
+  assertEqual(
+    moduleSwapFreshCount(g),
+    2,
+    "setup: two of the five modules are not on the table",
+  );
+
+  swapModuleChoices(g, logs);
+  const second = (g._draftChoices ?? []).map((m) => m.id);
+  assertEqual(second.length, 3, "the swap still deals a full batch");
+  assertEqual(
+    second.filter((id) => !first.includes(id)).length,
+    2,
+    "both modules the captain had not seen must be in the new batch",
+  );
   assert(
-    size > 0,
-    "setup: a fresh Horizon draft must offer at least one module",
+    g.moduleSwapUsed,
+    "a swap that dealt something new spends the allowance",
+  );
+  assert(
+    logs.some(
+      (l) =>
+        l === "🔄 Swapped Module Choices: 2 new, 1 kept from the last batch",
+    ),
+    "the log must say how much of the batch is new, not call it a fresh batch",
+  );
+});
+
+test("with nothing new to deal, the swap is refused and the allowance kept", () => {
+  const g = horizonRenownOne();
+  const logs: string[] = [];
+  g.shipLevel = 2;
+  // Two installed leave exactly three draftable modules, all on the table.
+  g.equippedModules = [mod("bulk_hauler"), mod("artisans_workshop")];
+  startModuleDrafting(g);
+  const before = (g._draftChoices ?? []).map((m) => m.id).join(",");
+  assertEqual(
+    moduleSwapFreshCount(g),
+    0,
+    "setup: nothing new is left to draft",
   );
 
   swapModuleChoices(g, logs);
   assertEqual(
-    (g._draftChoices ?? []).length,
-    size,
-    "a swap on a thin pool must still deliver the same number of options",
+    (g._draftChoices ?? []).map((m) => m.id).join(","),
+    before,
+    "the batch on the table must stay as it was",
+  );
+  assert(!g.moduleSwapUsed, "a refused swap must not spend the allowance");
+  assert(
+    logs.includes("❌ No other modules are available to swap in yet"),
+    "the refusal must say why",
   );
   assert(
     (g._draftChoices ?? []).every(
       (m) => !g.equippedModules.some((eq) => eq.id === m.id),
     ),
-    "none of the swapped choices may be a module the captain already has installed",
+    "a draft never offers a module the captain already has installed",
+  );
+});
+
+test("a classic draft has enough modules that a swap is always entirely new", () => {
+  const g = createInitialGameState();
+  const logs: string[] = [];
+  g.shipLevel = 2;
+  startModuleDrafting(g);
+  const first = (g._draftChoices ?? []).map((m) => m.id);
+  swapModuleChoices(g, logs);
+  assert(
+    (g._draftChoices ?? []).every((m) => !first.includes(m.id)),
+    "a classic swap must not repeat the batch it replaced",
+  );
+  assert(
+    logs.includes("🔄 Swapped Module Choices for a fresh batch"),
+    "an entirely new batch keeps the fresh batch message",
   );
 });
 

@@ -83,7 +83,7 @@ export const GLOSSARY: Record<string, string> = {
   Tribute:
     "An Imperial Assessment that asks for a set amount of Gold. It is taken only if you can pay it in full.",
   Levy: "An Imperial Assessment that places an order on your trade board for goods delivered to a named port. Clearing that order clears the Levy, and it is exempt from VAT.",
-  Feat: "An Imperial Assessment of the round itself: complete a set number of trade orders, or end the round holding a set amount of Gold.",
+  Feat: "An Imperial Assessment of the round itself: complete a set number of trade orders, or hold a set amount of Gold once the wages and maintenance for the round are paid.",
   Edict:
     "A rule announced with an Imperial Assessment and held for that whole round. An Edict can double freight or VAT, shrink the market, forbid escorts, thin Silk orders, or cancel the boon draft.",
   Burden:

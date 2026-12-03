@@ -376,7 +376,14 @@ export function showWelcome(state: GameState, logs: string[]) {
 export function setSail(state: GameState, logs: string[]) {
   if (state.phase !== "chart") return;
   if (!state.portOfCall) {
-    const first = chartOptions(state)[0];
+    const options = chartOptions(state);
+    const first = options[0];
+    // With a real choice on the table, say the course was taken by default
+    // rather than letting the first card look like the captain's own pick.
+    if (first && options.length > 1)
+      logs.push(
+        `⚓ No port was chosen, so the ship sails for ${first.port}, the first on the chart.`,
+      );
     if (first) choosePortOfCall(state, first.port, logs);
   }
   if (!state.portOfCall || pendingTiding(state)) return;
