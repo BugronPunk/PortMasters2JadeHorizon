@@ -1541,7 +1541,6 @@ export function tutorialSteps(
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
   const watch = burdenById("under_watch");
-  const phaseCols = solo ? 2 : 3;
   // [HORIZON 07] The origin cards, written from the same table the picker
   // reads, so the tutorial cannot drift from what the choice actually does.
   const originList = ORIGINS.map(
@@ -1571,7 +1570,7 @@ ${horizon ? `<p>Starting Gold begins at <strong>${cfg.startingGold}</strong> on 
     {
       title: "🔄 How a round works",
       content: `<p>Each of the ${cfg.rounds} rounds runs through ${horizon ? "these steps" : "four core phases"} in order${solo ? "" : ", with a quick bartering window right after buying"}:</p>
-<div style="display:grid;grid-template-columns:repeat(${phaseCols},1fr);gap:8px;margin:12px 0">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:8px;margin:12px 0">
   ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 Chart</strong><br><span style="font-size:12px;color:#444">Pick the round's port of call</span></div>` : ""}
   <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ Buy</strong><br><span style="font-size:12px;color:#444">Stock up at port markets</span></div>
   ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 Barter</strong><br><span style="font-size:12px;color:#444">Swap goods with other captains</span></div>`}
@@ -1636,16 +1635,16 @@ ${horizon ? "<p>One Edict, the Admiralty Envoy, closes the harbor to escorts for
     {
       title: "💸 Phase 3: Settlement",
       content: `<p>Once the pirates are dealt with, two bills come due:</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-  <div style="background:#E3F2FD;border-radius:6px;padding:10px;text-align:center">
-    <div style="font-size:22px;margin-bottom:4px">🔧</div>
-    <strong>Ship Maintenance</strong><br>
-    <span style="font-size:12px;color:#444">${cfg.maintenance} Gold, every round, fixed</span>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:8px;margin:12px 0">
+  <div style="background:#E3F2FD;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
+    <div style="font-size:22px">🔧</div>
+    <div><strong>Ship Maintenance</strong><br>
+    <span style="font-size:12px;color:#444">${cfg.maintenance} Gold, every round, fixed</span></div>
   </div>
-  <div style="background:#FCE4EC;border-radius:6px;padding:10px;text-align:center">
-    <div style="font-size:22px;margin-bottom:4px">👥</div>
-    <strong>Artisan Wages</strong><br>
-    <span style="font-size:12px;color:#444">${wageRange(cfg)} Gold per person per round</span>
+  <div style="background:#FCE4EC;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
+    <div style="font-size:22px">👥</div>
+    <div><strong>Artisan Wages</strong><br>
+    <span style="font-size:12px;color:#444">${wageRange(cfg)} Gold per person per round</span></div>
   </div>
 </div>
 <p style="font-size:13px;color:#333">The <strong>Round End Obligations</strong> panel in the sidebar shows exactly what is owed. Check it before spending anything.</p>
@@ -1785,7 +1784,6 @@ export function tutorialStepsZh(
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
   const watch = burdenById("under_watch");
-  const phaseCols = solo ? 2 : 3;
   const originList = ORIGINS.map((o) => {
     const name = o.nameZh ?? o.name;
     const loadout = o.loadoutZh ?? o.loadout;
@@ -1815,7 +1813,7 @@ ${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startin
     {
       title: "🔄 一回合的流程",
       content: `<p>${cfg.rounds} 个回合，每回合依次走过${horizon ? "以下步骤" : "四个核心阶段"}${solo ? "" : "，采购之后还有一小段以物易物的窗口"}：</p>
-<div style="display:grid;grid-template-columns:repeat(${phaseCols},1fr);gap:8px;margin:12px 0">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:8px;margin:12px 0">
   ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 海图</strong><br><span style="font-size:12px;color:#444">选定本回合的停靠港</span></div>` : ""}
   <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ 采购</strong><br><span style="font-size:12px;color:#444">在港口市场备货</span></div>
   ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 易物</strong><br><span style="font-size:12px;color:#444">与其他船长交换货物</span></div>`}
@@ -1880,16 +1878,16 @@ ${horizon ? "<p>有一道敕令「水师钦差」，会在其回合内关闭港�
     {
       title: "💸 第三阶段：结算",
       content: `<p>打发走海盗之后，两份账单到期：</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-  <div style="background:#E3F2FD;border-radius:6px;padding:10px;text-align:center">
-    <div style="font-size:22px;margin-bottom:4px">🔧</div>
-    <strong>船只维护</strong><br>
-    <span style="font-size:12px;color:#444">${cfg.maintenance} 金币，每回合固定</span>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:8px;margin:12px 0">
+  <div style="background:#E3F2FD;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
+    <div style="font-size:22px">🔧</div>
+    <div><strong>船只维护</strong><br>
+    <span style="font-size:12px;color:#444">${cfg.maintenance} 金币，每回合固定</span></div>
   </div>
-  <div style="background:#FCE4EC;border-radius:6px;padding:10px;text-align:center">
-    <div style="font-size:22px;margin-bottom:4px">👥</div>
-    <strong>匠人工钱</strong><br>
-    <span style="font-size:12px;color:#444">每人每回合 ${wageRangeZh(cfg)} 金币</span>
+  <div style="background:#FCE4EC;border-radius:6px;padding:10px;display:flex;align-items:center;gap:10px">
+    <div style="font-size:22px">👥</div>
+    <div><strong>匠人工钱</strong><br>
+    <span style="font-size:12px;color:#444">每人每回合 ${wageRangeZh(cfg)} 金币</span></div>
   </div>
 </div>
 <p style="font-size:13px;color:#333">侧栏中的<strong>回合末应付款</strong>面板会列明确切的数目。花任何一笔钱之前，先看一眼。</p>

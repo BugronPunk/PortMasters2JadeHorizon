@@ -38,10 +38,14 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  footer,
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  // A row pinned under the scrolling body, so controls such as a wizard's
+  // Continue button stay in reach on a short landscape screen.
+  footer?: React.ReactNode;
 }) {
   const { locale } = useLocale();
   return (
@@ -62,6 +66,9 @@ function DialogContent({
         <div className="pm-scroll grid min-h-0 flex-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-6">
           {children}
         </div>
+        {footer && (
+          <div className="shrink-0 border-t px-5 py-3 sm:px-6">{footer}</div>
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
