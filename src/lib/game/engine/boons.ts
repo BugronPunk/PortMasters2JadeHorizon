@@ -308,6 +308,11 @@ export function selectBoon(
   boonId: string,
   logs: string[],
 ) {
+  // Only an offered boon can be locked in, and only during the draft itself.
+  // A stale or crafted request can neither grant an unchosen boon nor run the
+  // draft a second time after the round has already moved on.
+  if (state.phase !== 5) return;
+  if (!state.boonChoices.some((b) => b.id === boonId)) return;
   const boon = BOONS.find((b) => b.id === boonId);
   if (!boon) return;
   logs.push(`🧭 Boon Locked In: ${boon.icon} ${boon.name}`);

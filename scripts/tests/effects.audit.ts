@@ -1151,13 +1151,13 @@ test("a crew of only charter artisans can still be offered Artisan's Inspiration
 });
 
 // =====================================================================
-// Cross check: every Boon and Module in the game data actually got audited
-// above. If a new one is added without a matching test, this fails loudly
-// instead of silently under covering the content.
+// Cross check: every Boon and Module in the game data appears in the audit
+// checklist below. The list is kept by hand, so it catches a new entry added
+// without a matching audit, but it cannot prove that a test still exists.
 // =====================================================================
 suite("coverage cross check");
 
-test("every BOONS id has exactly one dedicated audit test above", () => {
+test("every BOONS id appears in the audit checklist", () => {
   const auditedIds = [
     "silk_wind",
     "favorable_tides",
@@ -1187,7 +1187,7 @@ test("every BOONS id has exactly one dedicated audit test above", () => {
   );
 });
 
-test("every MODULES id has exactly one dedicated audit test above", () => {
+test("every MODULES id appears in the audit checklist", () => {
   const auditedIds = [
     "smugglers_hold",
     "bulk_hauler",

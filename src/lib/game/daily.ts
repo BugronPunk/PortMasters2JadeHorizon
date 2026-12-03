@@ -13,7 +13,7 @@
 // origin walks the ORIGINS table evenly. There are no seals on a daily: the
 // day is the difficulty, and every captain gets the same one.
 // =====================================================================
-import { ORIGINS, originById, type OriginId } from "./constants";
+import { ORIGINS, type OriginId } from "./constants";
 import type { Difficulty } from "./difficulty";
 import { utcDayKey } from "./checkin";
 
@@ -90,10 +90,6 @@ export function dailyDateLabel(
   if (locale === "zh") return `${year}年${month}月${day}日`;
   const name = MONTHS[month - 1] ?? "";
   return `${day} ${name} ${year}`.trim();
-}
-
-export function dailyVoyageLabel(dayKey: string): string {
-  return `${dailyDateLabel(dayKey)} · ${originById(dailyOriginFor(dayKey)).name}`;
 }
 
 // ========== The day's board ==========

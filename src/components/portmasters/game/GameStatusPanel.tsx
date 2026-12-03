@@ -152,10 +152,22 @@ export function GameStatusPanel({
       <div className="shrink-0">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
           <span className="text-muted-foreground">
-            🌊 {uiString("round", locale)}{" "}
-            <b className="text-foreground">
-              {game.currentRound}/{game.maxRounds}
-            </b>
+            {locale === "zh" ? (
+              <>
+                🌊 第{" "}
+                <b className="text-foreground">
+                  {game.currentRound}/{game.maxRounds}
+                </b>{" "}
+                回合
+              </>
+            ) : (
+              <>
+                🌊 {uiString("round", locale)}{" "}
+                <b className="text-foreground">
+                  {game.currentRound}/{game.maxRounds}
+                </b>
+              </>
+            )}
           </span>
           <span
             className="truncate text-foreground/80"
@@ -227,7 +239,9 @@ export function GameStatusPanel({
                     : `Assessment in Round ${upcoming.round}`}
               </span>
               <span className="shrink-0 text-muted-foreground">
-                {uiString("leg", locale)} {upcoming.leg}
+                {locale === "zh"
+                  ? `第 ${upcoming.leg} 航段`
+                  : `${uiString("leg", locale)} ${upcoming.leg}`}
               </span>
             </div>
             <div className="mt-0.5 text-foreground/85">
@@ -548,7 +562,11 @@ export function GameStatusPanel({
                 label={
                   <Term term="Wages">
                     👥 {uiString("wages", locale)}
-                    {nW > 0 ? ` (${nW} ${uiString("artisans", locale)})` : ""}
+                    {nW > 0
+                      ? locale === "zh"
+                        ? `（${nW} 名匠人）`
+                        : ` (${nW} ${nW === 1 ? "Artisan" : "Artisans"})`
+                      : ""}
                   </Term>
                 }
               >

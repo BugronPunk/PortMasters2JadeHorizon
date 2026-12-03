@@ -44,7 +44,7 @@ export const GLOSSARY: Record<string, string> = {
 
   // Core stats
   Reputation:
-    "Your score for the voyage, roughly your accumulated trading profit. Highest reputation when the voyage ends wins.",
+    "Your score for the voyage, roughly your accumulated trading profit. The highest Reputation among the captains who finish the voyage wins; a ship impounded by a failed Assessment never finishes.",
   Gold: "Your spendable funds. If you cannot cover wages and maintenance when they come due, the voyage ends in bankruptcy.",
   VAT: "A 5% tax on the profit margin of finished good sales (selling price minus material cost minus wage). Raw material sales aren't taxed this way.",
   "Income Tax":
@@ -59,7 +59,7 @@ export const GLOSSARY: Record<string, string> = {
     "What your hired artisans cost per round, paid at Phase 3 whether they produced anything or not.",
   Boon: "A bonus you draft at the start of each round, lasting that round only. It's picked personally, so your three choices differ from everyone else's.",
   "Trade Line":
-    "A family of boons, modules, and curios built around one trade. A Horizon captain counts every equipped module and every curio aboard, plus the boon drafted this round: two pieces light the line's first bonus, and a third lights its capstone, unless an origin says otherwise.",
+    "A family of boons, modules, and curios built around one trade. A Horizon captain counts every equipped module and every curio aboard that belongs to that line, plus the boon drafted this round: two pieces light the line's first bonus, and a third lights its capstone, unless an origin says otherwise.",
   Module:
     "A permanent ship upgrade, drafted from the Shipyard once you have a free slot. Stays equipped until you swap it out.",
   Barter:
@@ -79,7 +79,7 @@ export const GLOSSARY: Record<string, string> = {
     "Who a captain is before the voyage begins: a starting loadout plus one lasting rule, chosen before Set Sail and kept for the whole voyage. Each captain picks their own, and some origins unlock as Renown grows.",
   Leg: "One stretch of a Horizon Voyage. Each leg ends on an Imperial Assessment, and most legs open new goods, ports, and artisans when they begin.",
   "Imperial Assessment":
-    "A demand checked at the end of a Horizon leg, right after wages and maintenance. Tribute asks for Gold, a Levy asks for goods delivered to a named port, and a Feat asks for completed orders or Gold held. A failed Assessment either impounds the ship or leaves you Under Watch, depending on the waters.",
+    "A demand checked at the end of a Horizon leg, right after wages and maintenance. Tribute asks for Gold, a Levy asks for goods delivered to a named port, and a Feat asks for completed orders or Gold held. A failed Assessment either impounds the ship or leaves you Under Watch, depending on the waters. On Fair Winds, a failed final Assessment only forgoes the Emperor's commendation.",
   Tribute:
     "An Imperial Assessment that asks for a set amount of Gold. It is taken only if you can pay it in full.",
   Levy: "An Imperial Assessment that places an order on your trade board for goods delivered to a named port. Clearing that order clears the Levy, and it is exempt from VAT.",

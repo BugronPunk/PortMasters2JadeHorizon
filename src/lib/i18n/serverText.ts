@@ -145,7 +145,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^Today's Daily Voyage has already been sailed\. A new one comes at the next UTC day\.$/,
-    zh: () => "今日的每日航程已经驶完。新的一段会在下一个 UTC 零时到来。",
+    zh: () => "今日的每日航程已经驶完。新的一段会在世界标准时间零点到来。",
   },
   {
     re: /^Today's Daily Voyage is already under way\.$/,
@@ -341,7 +341,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^The admin console is switched off on this server: no ADMIN_KEY is configured\.$/,
-    zh: () => "本服务器的管理员控制台未开启：没有配置 ADMIN_KEY。",
+    zh: () => "本服务器的管理员控制台未开启：没有配置管理员密钥。",
   },
   { re: /^Enter the admin key\.$/, zh: () => "请输入管理员密钥。" },
   {

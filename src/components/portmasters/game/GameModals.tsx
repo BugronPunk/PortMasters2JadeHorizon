@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -336,11 +336,67 @@ export function TutorialModal({
   const s = steps[step];
   const pct = Math.round(((step + 1) / total) * 100);
   const isLast = step === total - 1;
+  // Only the area above the footer scrolls, so each page opens at its top
+  // rather than at the scroll position the previous page was left in.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (bodyRef.current?.parentElement) {
+      bodyRef.current.parentElement.scrollTop = 0;
+    }
+  }, [step]);
 
   function close() {
     setStep(0);
     onOpenChange(false);
   }
+
+  // Pinned under the text rather than placed inside it, so Back, the counter,
+  // Continue, and Skip stay in reach on a short landscape screen while the
+  // text above scrolls.
+  const footer = (
+    <>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          disabled={step === 0}
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+        >
+          <ChevronLeft className="h-3.5 w-3.5" /> {uiString("back", locale)}
+        </Button>
+        <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
+          {zh ? `${step + 1} / ${total}` : `${step + 1} of ${total}`}
+        </span>
+        {isLast ? (
+          <Button
+            size="sm"
+            className="justify-self-end pm-grad-primary text-white"
+            onClick={close}
+          >
+            🚢 {zh ? "扬帆出海！" : "Set Sail!"}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            className="justify-self-end pm-grad-primary text-white"
+            onClick={() => setStep((s) => s + 1)}
+          >
+            {uiString("continue", locale)}{" "}
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+      <div className="text-center mt-2">
+        <button
+          onClick={close}
+          className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2"
+        >
+          {zh ? "跳过教程" : "Skip tutorial"}
+        </button>
+      </div>
+    </>
+  );
 
   return (
     <Dialog
@@ -350,7 +406,7 @@ export function TutorialModal({
         onOpenChange(v);
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg" footer={footer}>
         <DialogHeader>
           <DialogTitle className="text-base leading-tight pr-6">
             {s.title}
@@ -363,49 +419,10 @@ export function TutorialModal({
         </DialogHeader>
         <Progress value={pct} className="h-1.5 mb-4" />
         <div
+          ref={bodyRef}
           className="text-[13.5px] leading-relaxed text-foreground/90 min-h-[160px] [&_p]:mb-2 [&_div]:mb-1"
           dangerouslySetInnerHTML={{ __html: s.content }}
         />
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mt-3 pt-3 border-t">
-          <Button
-            variant="outline"
-            size="sm"
-            className="justify-self-start"
-            disabled={step === 0}
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> {uiString("back", locale)}
-          </Button>
-          <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
-            {zh ? `${step + 1} / ${total}` : `${step + 1} of ${total}`}
-          </span>
-          {isLast ? (
-            <Button
-              size="sm"
-              className="justify-self-end pm-grad-primary text-white"
-              onClick={close}
-            >
-              🚢 {zh ? "扬帆出海！" : "Set Sail!"}
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              className="justify-self-end pm-grad-primary text-white"
-              onClick={() => setStep((s) => s + 1)}
-            >
-              {uiString("continue", locale)}{" "}
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          )}
-        </div>
-        <div className="text-center mt-2">
-          <button
-            onClick={close}
-            className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2"
-          >
-            {zh ? "跳过教程" : "Skip tutorial"}
-          </button>
-        </div>
       </DialogContent>
     </Dialog>
   );

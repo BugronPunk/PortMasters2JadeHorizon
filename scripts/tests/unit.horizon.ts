@@ -73,7 +73,6 @@ import {
   dailyOriginFor,
   dailyProgressFromSave,
   dailyVoyageFor,
-  dailyVoyageLabel,
   rankDailyResults,
 } from "../../src/lib/game/daily";
 import {
@@ -1137,6 +1136,33 @@ test("jade_cicada: the first bankruptcy becomes a 0 Gold survival, once", () => 
     "the second time is a real bankruptcy",
   );
   assertEqual(s.outcome, "bankrupt", "outcome reported");
+});
+
+test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", () => {
+  const s = withCurio("jade_cicada");
+  s.phase = 3;
+  s.currentRound = 1;
+  s.money = 0;
+  s.fixedCost = 15;
+  s.workers.weaver.push({
+    task: null,
+    progress: 0,
+    producedCount: 0,
+    isSkilled: false,
+  });
+  const logs: string[] = [];
+  finishSettlement(s, logs);
+  assertEqual(s.gameOver, false, "voyage survives");
+  assertEqual(s.phase, 4, "moves on");
+  assert(s.curiosSpent.includes("jade_cicada"), "curio spent");
+  assert(
+    !logs.some(
+      (line) =>
+        line.includes("Reputation collapsed") ||
+        line.includes("Cannot continue sailing"),
+    ),
+    "no bankruptcy announced when the Curio saves the settlement",
+  );
 });
 
 test("imperial_writ: the next Assessment asks 20% less, then the Writ is spent", () => {
@@ -4134,11 +4160,6 @@ test("a day key names itself in the card", () => {
     dailyDateLabel("nonsense"),
     "nonsense",
     "a damaged day key reads as itself",
-  );
-  assertEqual(
-    dailyVoyageLabel("2026-11-29"),
-    `29 November 2026 · ${originById(dailyOriginFor("2026-11-29")).name}`,
-    "the card joins the day and the origin",
   );
 });
 

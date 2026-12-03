@@ -147,7 +147,7 @@ export function GameControlPanel({
           size="sm"
           className="rounded-lg"
           onClick={onGuide}
-          title={zh ? "航海指南" : "Navigation guide"}
+          title={zh ? "航海指南" : "Navigation Guide"}
         >
           <BookOpen className="mr-1.5 h-4 w-4" /> {zh ? "指南" : "Guide"}
         </Button>

@@ -25,27 +25,19 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Common UI -----
   ready: { en: "Ready", zh: "准备就绪" },
-  waiting: { en: "Waiting...", zh: "等待中..." },
   cancel: { en: "Cancel", zh: "取消" },
   close: { en: "Close", zh: "关闭" },
   back: { en: "Back", zh: "返回" },
-  next: { en: "Next", zh: "下一步" },
   start_voyage: { en: "Start the Voyage", zh: "启航" },
   set_sail: { en: "Set Sail", zh: "扬帆出海" },
   buy: { en: "Buy", zh: "购买" },
   hire: { en: "Hire", zh: "雇佣" },
   equip: { en: "Equip", zh: "装备" },
   swap: { en: "Swap", zh: "替换" },
-  accept: { en: "Accept", zh: "接受" },
-  decline: { en: "Decline", zh: "婉拒" },
   send: { en: "Send", zh: "发送" },
   chat: { en: "Chat", zh: "聊天" },
   new_player_tutorial: { en: "New Player Tutorial", zh: "新手教程" },
   continue: { en: "Continue", zh: "继续" },
-  skip: { en: "Skip", zh: "跳过" },
-  ok: { en: "OK", zh: "好" },
-  or: { en: "or", zh: "或" },
-  no: { en: "No", zh: "否" },
   you: { en: "You", zh: "你" },
 
   // ----- Game terms -----
@@ -54,27 +46,17 @@ const S: Record<string, Record<Locale, string>> = {
   renown: { en: "Renown", zh: "名望" },
   round: { en: "Round", zh: "回合" },
   leg: { en: "Leg", zh: "航段" },
-  voyage: { en: "Voyage", zh: "航程" },
-  harbor: { en: "Harbor", zh: "港" },
   captain: { en: "Captain", zh: "船长" },
   captains: { en: "Captains", zh: "船长" },
   artisans: { en: "Artisans", zh: "匠人" },
-  boon: { en: "Boon", zh: "福缘" },
-  module: { en: "Module", zh: "船只模块" },
   curio: { en: "Jade Curio", zh: "玉制珍玩" },
   seal: { en: "Jade Seal", zh: "玉印" },
   burden: { en: "Burden", zh: "负担" },
   origin: { en: "Captain Origin", zh: "船长出身" },
   trade_line: { en: "Trade Lines", zh: "商路" },
   assessment: { en: "Imperial Assessment", zh: "朝廷考核" },
-  tribute: { en: "Tribute", zh: "贡金" },
-  levy: { en: "Levy", zh: "征课" },
-  feat: { en: "Feat", zh: "功业" },
-  tiding: { en: "Tiding", zh: "见闻" },
-  almanac: { en: "The Almanac", zh: "航海宝鉴" },
   daily_voyage: { en: "Daily Voyage", zh: "每日航程" },
   sea_chart: { en: "The Sea Chart", zh: "海图" },
-  escort: { en: "Escort", zh: "护航" },
   freight: { en: "Freight", zh: "运费" },
   maintenance: { en: "Maintenance", zh: "维护费" },
   wages: { en: "Wages", zh: "工钱" },
@@ -82,7 +64,6 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Lobby -----
   lobby_title: { en: "Lobby", zh: "大厅" },
-  join: { en: "Join", zh: "加入" },
   leave: { en: "Leave the harbor", zh: "离开港口" },
   online: { en: "Online", zh: "在线" },
   in_harbor: { en: "In a harbor", zh: "港内" },
@@ -98,10 +79,6 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Imperial Assessments and Jade Curios over the same harbor race. Finish cleanly to stay in the running.",
     zh: "在港口竞赛中加入朝廷考核和玉制珍玩。顺利完成方可继续角逐。",
   },
-  difficulty: { en: "Difficulty", zh: "难度" },
-  mode: { en: "Mode", zh: "模式" },
-  classic: { en: "Classic", zh: "经典" },
-  horizon: { en: "Horizon", zh: "远洋" },
   connecting: { en: "Connecting", zh: "连接中" },
   sign_out: { en: "Sign out", zh: "登出" },
   daily_check_in: { en: "Daily Check In", zh: "每日签到" },
@@ -158,7 +135,7 @@ const S: Record<string, Record<Locale, string>> = {
   taxes_explained: { en: "Taxes Explained", zh: "税制说明" },
   pirates_info: { en: "Pirates", zh: "海盗" },
   assessments_info: { en: "Imperial Assessments", zh: "朝廷考核" },
-  phases_per_round: { en: "4 Phases per Round", zh: "每回合4个阶段" },
+  phases_per_round: { en: "Round Flow", zh: "每回合流程" },
   need_captains: { en: "Need at least 2 captains", zh: "至少需要2位船长" },
   waiting_for_host: {
     en: "Waiting for the host to start the voyage",
@@ -218,7 +195,6 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Status panel -----
   ship_level: { en: "Ship Level", zh: "船只等级" },
   module_slots: { en: "Module Slots", zh: "船只模块槽位" },
-  inventory: { en: "Inventory", zh: "库存" },
   raw_materials: { en: "Raw Materials", zh: "原材料" },
   finished_goods: { en: "Finished Goods", zh: "成品" },
   round_revenue: { en: "Round Revenue", zh: "本回合收入" },
@@ -440,19 +416,6 @@ const S: Record<string, Record<Locale, string>> = {
   guaranteed: { en: "Guaranteed", zh: "保底" },
   emperor_mandate: { en: "Emperor's Mandate", zh: "朝廷旨意" },
 
-  // ----- Word on the Docks -----
-
-  // ----- Port traits -----
-  market_day: { en: "Market Day", zh: "集市日" },
-  guild_hall: { en: "Guild Hall", zh: "会馆" },
-  customs_house: { en: "Customs House", zh: "税关" },
-  pirate_waters: { en: "Pirate Waters", zh: "海盗水域" },
-  temple: { en: "Temple", zh: "庙宇" },
-
-  // ----- Tidewatch -----
-
-  // ----- Backing -----
-
   // ----- GameRoom header -----
   solo_horizon: { en: "Solo Horizon", zh: "独航远洋" },
   horizon_voyage: { en: "Horizon Voyage", zh: "远洋航程" },
@@ -467,7 +430,6 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Use a colorblind safe palette for goods",
     zh: "使用色觉友好配色",
   },
-  backing: { en: "Backing", zh: "担保" },
 };
 
 export function uiString(key: string, locale: Locale): string {

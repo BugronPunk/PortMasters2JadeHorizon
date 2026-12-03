@@ -188,9 +188,12 @@ export function processProduction(state: GameState, logs: string[]) {
   }
 }
 
+// `announce` lets the settlement caller hold back the bankruptcy line until
+// it knows the Jade Cicada is not about to rescue the captain.
 export function payWages(
   state: GameState,
   logs: string[],
+  announce = true,
 ): true | "bankruptcy" {
   // One pass over the roster rather than a hardcoded line per artisan type, so
   // a charter that brings new artisans is paid for without touching this.
@@ -213,13 +216,14 @@ export function payWages(
     `⚠️ Insufficient funds! Needed: ${total} Gold, Have: ${state.money} Gold`,
   );
   logs.push("💥 Could not pay wages, artisans strike...");
-  logs.push("💥 Reputation collapsed, forced bankruptcy!");
+  if (announce) logs.push("💥 Reputation collapsed, forced bankruptcy!");
   return "bankruptcy";
 }
 
 export function payMaintenance(
   state: GameState,
   logs: string[],
+  announce = true,
 ): true | "bankruptcy" {
   const cost = maintenanceDue(state);
   if (state.money >= cost) {
@@ -235,13 +239,13 @@ export function payMaintenance(
     state.maintenanceCosts += paid;
     state.roundCosts += paid;
     logs.push(`⚠️ Forced payment of ${paid} Gold (Needed ${cost} Gold)`);
-    logs.push("⚠️ Funds depleted! Cannot continue sailing...");
+    if (announce) logs.push("⚠️ Funds depleted! Cannot continue sailing...");
     return "bankruptcy";
   }
   // An empty purse, most often because a raid took every coin this round,
   // has nothing to pay with. Say so, rather than ending the voyage under a
   // maintenance header with no line beneath it.
   logs.push(`⚠️ No Gold left to pay the Ship Maintenance Fee of ${cost} Gold`);
-  logs.push("⚠️ Funds depleted! Cannot continue sailing...");
+  if (announce) logs.push("⚠️ Funds depleted! Cannot continue sailing...");
   return "bankruptcy";
 }

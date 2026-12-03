@@ -49,7 +49,9 @@ export function GameLogPanel({
               : "📜 CAPTAIN'S LEDGER"}
         </span>
         <span className="text-[10px] text-muted-foreground/60">
-          {locale === "zh" ? `${logs.length} 条` : `${logs.length} entries`}
+          {locale === "zh"
+            ? `${logs.length} 条`
+            : `${logs.length} ${logs.length === 1 ? "entry" : "entries"}`}
         </span>
       </div>
       <div

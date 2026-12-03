@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
+import type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
 
 export type VentureContributor = {
   userId: string;
@@ -21,21 +22,17 @@ export type ConvoyVenture = {
   contributions: VentureContributor[];
 };
 
-export type VentureSettlement = {
-  userId: string;
-  name: string;
-  amount: number;
-};
-
-// [MANIFEST 04 fix] "filled" pays CONVOY_VENTURE_PAYOUT_MULTIPLIER times a
-// contributor's own stake, and is the one outcome that can ever happen once
-// per voyage, room wide (see hasRoomClaimedVenture in
-// src/server/realtime.ts). "failed" refunds only
-// CONVOY_VENTURE_FAILURE_REFUND_RATE after a venture's own deadline round
-// passes short of target. "destroyed" refunds every contributor in full: a
-// different venture in the same room's voyage reached "filled" first and
-// claimed the one shared chance before this one got the chance to.
-export type VentureOutcome = "filled" | "failed" | "destroyed";
+// The settlement and outcome types live with the pure venture logic in
+// src/lib/game/convoy.ts so the server and this hook cannot drift apart.
+// "filled" pays CONVOY_VENTURE_PAYOUT_MULTIPLIER times a contributor's own
+// stake, and is the one outcome that can ever happen once per voyage, room
+// wide (see hasRoomClaimedVenture in src/server/realtime.ts). "failed"
+// refunds only CONVOY_VENTURE_FAILURE_REFUND_RATE after a venture's own
+// deadline round passes short of target. "destroyed" refunds every
+// contributor in full: a different venture in the same room's voyage
+// reached "filled" first and claimed the one shared chance before this one
+// got the chance to.
+export type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
 
 /**
  * [MANIFEST 04: Convoy Ventures] The shared, multi round board of open

@@ -153,21 +153,23 @@ function startPhase3(state: GameState, logs: string[]) {
 export function finishSettlement(state: GameState, logs: string[]) {
   logs.push("\n💰=== Paying Artisan Wages ===");
   let saved = false;
-  const wageResult = payWages(state, logs);
+  const wageResult = payWages(state, logs, false);
   if (wageResult === "bankruptcy") {
-    if (!spendJadeCicada(state, "wages", logs)) return goBankrupt(state);
+    if (!spendJadeCicada(state, "wages", logs)) {
+      logs.push("💥 Reputation collapsed, forced bankruptcy!");
+      return goBankrupt(state);
+    }
     saved = true;
   }
   logs.push(
     `\n🔧=== Round ${state.currentRound} · Phase 3: Ship Maintenance ===`,
   );
-  const maintResult = payMaintenance(state, logs);
-  if (
-    maintResult === "bankruptcy" &&
-    !saved &&
-    !spendJadeCicada(state, "maintenance", logs)
-  ) {
-    return goBankrupt(state);
+  const maintResult = payMaintenance(state, logs, false);
+  if (maintResult === "bankruptcy" && !saved) {
+    if (!spendJadeCicada(state, "maintenance", logs)) {
+      logs.push("⚠️ Funds depleted! Cannot continue sailing...");
+      return goBankrupt(state);
+    }
   }
   const assessment = currentAssessment(state);
   const verdict = settleAssessment(state, logs);
