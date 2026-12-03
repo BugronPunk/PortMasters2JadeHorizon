@@ -241,7 +241,7 @@ function VoyageCard({
   const date = new Date(voyage.createdAt);
   const seal = voyage.seal > 0 ? sealByLevel(voyage.seal) : null;
   const buildParts = [
-    modules ? (zh ? `船械 ${modules}` : `modules ${modules}`) : "",
+    modules ? (zh ? `船只模块 ${modules}` : `modules ${modules}`) : "",
     curios ? (zh ? `珍玩 ${curios}` : `curios ${curios}`) : "",
     voyage.build.shipLevel
       ? zh

@@ -19,12 +19,25 @@
 // draftBoons weights the offer against the captain's own position, which
 // is why it reads inventory and roster before picking.
 // =====================================================================
-import { BOONS, edictById, type Boon, type Module } from "../constants";
+import {
+  BOONS,
+  BOONS_TIER0,
+  BOONS_TIER1,
+  BOONS_TIER2,
+  EMERGENCY_LOAN_PURSE,
+  MODULES,
+  MODULES_TIER0,
+  MODULES_TIER1,
+  MODULES_TIER2,
+  edictById,
+  type Boon,
+  type Module,
+} from "../constants";
 // [HORIZON 09] The Almanac's unlock schedule for modules. A Horizon Voyage
 // offers only what the captain's Renown has opened; a classic voyage keeps
 // exactly the pool it has always had.
 import { moduleUnlockLevel } from "../almanac";
-import { horizonLegFor } from "../difficulty";
+import { horizonLegFor, tierOpensOn, unlockedTierFor } from "../difficulty";
 import { sealBoonRerollCost } from "../seals";
 import { unlockedBoons, unlockedModules } from "../pools";
 import { weightedPick } from "../rng";
@@ -33,14 +46,11 @@ import { activeEdict, lineCounts, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
 import { startPhase1 } from "./market";
 
-// A swap must show the captain something new. The previous batch is passed
-// in so no option can repeat; the pool is always wider than one batch, so
-// this never trims the offer. A normal round's first draft passes nothing.
-function draftBoons(
-  state: GameState,
-  stream: string = "boon",
-  previous: readonly string[] = [],
-): Boon[] {
+// The weight every boon carries in this captain's draft right now: its own
+// situational weight, times the Horizon line lean. Zero leaves a boon out of
+// the draft entirely. draftBoons and boonDraftPool both read this, so the
+// draft and the note that explains it can never disagree.
+function boonWeights(state: GameState): Map<string, number> {
   const gs = {
     money: state.money,
     inventory: state.inventory,
@@ -65,7 +75,7 @@ function draftBoons(
     // ones, and a crew of nothing but potters or jewelers was never offered
     // a boon that pays every working artisan.
     artisan_inspiration: () => (gs.artisans > 0 ? 3.0 : 0.0),
-    emergency_loan: () => (gs.money < 30 ? 4.0 : 0.2),
+    emergency_loan: () => (gs.money < EMERGENCY_LOAN_PURSE ? 4.0 : 0.2),
     tax_shelter: () => 1.5,
     hemp_monopoly: () =>
       (gs.inventory["Hemp"] || 0) < 5 || gs.weavers.length > 0 ? 2.0 : 1.0,
@@ -99,10 +109,25 @@ function draftBoons(
     const n = counts[b.line];
     return n === 1 || n === 2 ? 2 : 1;
   };
+  const weights = new Map<string, number>();
+  for (const b of unlockedBoons(state, state.currentRound))
+    weights.set(b.id, weightFuncs[b.id]() * lean(b));
+  return weights;
+}
+
+// A swap must show the captain something new. The previous batch is passed
+// in so no option can repeat; the pool is always wider than one batch, so
+// this never trims the offer. A normal round's first draft passes nothing.
+function draftBoons(
+  state: GameState,
+  stream: string = "boon",
+  previous: readonly string[] = [],
+): Boon[] {
   const excluded = new Set(previous);
+  const weights = boonWeights(state);
   const available = unlockedBoons(state, state.currentRound)
     .filter((b) => !excluded.has(b.id))
-    .map((b) => [b, weightFuncs[b.id]() * lean(b)] as [Boon, number])
+    .map((b) => [b, weights.get(b.id) ?? 0] as [Boon, number])
     .filter(([, w]) => w > 0);
   const picks: Boon[] = [];
   const pool = [...available];
@@ -384,6 +409,99 @@ function rollModuleChoices(
     );
   }
   return picks;
+}
+
+// ========== What a draft can deal, and why the rest is missing ==========
+// Both drafts draw from far fewer items than the Almanac lists: content
+// opens tier by tier, a Horizon Voyage holds three founding modules back
+// until Renown, an installed module is never offered, and two founding boons
+// wait on the captain's situation. The draft screens print these reports so
+// a short pool reads as the rule it is, not as a broken swap.
+
+// A content tier this voyage has not opened yet: how many items of the kind
+// it holds and the round it opens on, or null when this voyage never opens
+// it. leg is the Horizon leg that round begins, and null on a classic voyage.
+export type LaterTier = {
+  count: number;
+  round: number | null;
+  leg: number | null;
+};
+
+function laterTiers(
+  state: GameState,
+  tiers: readonly (readonly unknown[])[],
+): LaterTier[] {
+  const open = unlockedTierFor(state, state.currentRound);
+  const out: LaterTier[] = [];
+  for (let tier = open + 1; tier < tiers.length; tier++) {
+    const round = tierOpensOn(state, tier);
+    out.push({
+      count: tiers[tier].length,
+      round,
+      leg:
+        round !== null && state.mode === "horizon"
+          ? horizonLegFor(state.difficulty, round)
+          : null,
+    });
+  }
+  return out;
+}
+
+export type BoonDraftPool = {
+  // Every boon in the game, and how many this round's draft can deal.
+  total: number;
+  offerable: number;
+  later: LaterTier[];
+  // Open, but left out of the draft until an artisan is on the roster.
+  waitsForArtisan: Boon | null;
+  // Open, but rare while the purse holds EMERGENCY_LOAN_PURSE or more.
+  rareLoan: Boon | null;
+};
+
+export function boonDraftPool(state: GameState): BoonDraftPool {
+  const weights = boonWeights(state);
+  const open = unlockedBoons(state, state.currentRound);
+  const artisan = open.find((b) => b.id === "artisan_inspiration");
+  const loan = open.find((b) => b.id === "emergency_loan");
+  return {
+    total: BOONS.length,
+    offerable: open.filter((b) => (weights.get(b.id) ?? 0) > 0).length,
+    later: laterTiers(state, [BOONS_TIER0, BOONS_TIER1, BOONS_TIER2]),
+    waitsForArtisan:
+      artisan && (weights.get(artisan.id) ?? 0) === 0 ? artisan : null,
+    rareLoan: loan && state.money >= EMERGENCY_LOAN_PURSE ? loan : null,
+  };
+}
+
+export type ModuleDraftPool = {
+  // Every module in the game, and how many this round's draft can deal.
+  total: number;
+  offerable: number;
+  installed: Module[];
+  // Open by tier but still behind the captain's Renown, Horizon only.
+  renownLocked: { module: Module; level: number }[];
+  later: LaterTier[];
+};
+
+export function moduleDraftPool(state: GameState): ModuleDraftPool {
+  const installed = state.equippedModules;
+  const renownLocked =
+    state.mode === "horizon"
+      ? unlockedModules(state, state.currentRound)
+          .filter(
+            (m) =>
+              moduleUnlockLevel(m.id) > state.renownLevel &&
+              !installed.some((eq) => eq.id === m.id),
+          )
+          .map((m) => ({ module: m, level: moduleUnlockLevel(m.id) }))
+      : [];
+  return {
+    total: MODULES.length,
+    offerable: draftableModules(state).length,
+    installed: [...installed],
+    renownLocked,
+    later: laterTiers(state, [MODULES_TIER0, MODULES_TIER1, MODULES_TIER2]),
+  };
 }
 
 // How many modules a swap could deal that the captain is not already

@@ -425,6 +425,16 @@ export function unlockedTierFor(voyage: unknown, roundNo: number): number {
   return highest;
 }
 
+// The round a content tier opens on in this voyage, or null when the voyage
+// never opens it (a classic Fair Winds voyage opens nothing past the founding
+// tier, and a Horizon Fair Winds voyage never reaches the third). The draft
+// screens read this to say when the boons and modules not yet on offer arrive.
+export function tierOpensOn(voyage: unknown, tier: number): number | null {
+  if (tier <= 0) return 1;
+  const round = scheduleOf(voyage).tierUnlock[tier];
+  return typeof round === "number" ? round : null;
+}
+
 // Everything from tier 0 up to whatever has opened, in tier order. The generic
 // keeps this usable for every pool (resources, products, ports, boons, modules)
 // without each one restating the accumulation.

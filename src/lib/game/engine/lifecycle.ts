@@ -527,9 +527,9 @@ export function phaseLabelZh(state: {
     case 4:
       return `第${state.currentRound}回合 · 船坞`;
     case "module_draft":
-      return "抽选船械";
+      return "抽选船只模块";
     case "module_swap":
-      return "更换船械";
+      return "更换船只模块";
     case "curio_draft":
       return "挑选珍玩";
     case "bankruptcy":

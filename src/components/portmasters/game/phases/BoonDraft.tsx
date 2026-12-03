@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
+  boonDraftPool,
   boonRerollCost,
   selectBoon,
   skipBoon,
@@ -13,6 +14,7 @@ import { sealBoonRerollCost, sealByLevel, sealRoman } from "@/lib/game/seals";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
+import { boonPoolLines, joinPoolLines } from "@/lib/i18n/draftPoolText";
 import { ReadyBar } from "../ReadyBar";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
@@ -141,9 +143,18 @@ export function BoonDraft({
                 : `🔄 Swap Boons (${swapCost}💰, 1 use/round)`}
         </Button>
       </div>
-      {priceNote && (
-        <p className="text-xs text-muted-foreground -mt-2 mb-4">{priceNote}</p>
-      )}
+      {/* What this draft can deal and why the rest is missing: a short pool
+          is a rule of the voyage, and the swap only ever deals boons the
+          captain was not just offered. */}
+      <div className="-mt-2 mb-4 space-y-1 text-xs text-muted-foreground">
+        {priceNote && <p>{priceNote}</p>}
+        <p className="mx-auto max-w-2xl pm-wrap">
+          {joinPoolLines(
+            boonPoolLines(boonDraftPool(game), locale, !game.boonSwapUsed),
+            locale,
+          )}
+        </p>
+      </div>
       <motion.div
         className="grid grid-cols-1 sm:grid-cols-3 gap-4"
         initial="hidden"

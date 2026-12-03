@@ -60,7 +60,7 @@ const S: Record<string, Record<Locale, string>> = {
   captains: { en: "Captains", zh: "船长" },
   artisans: { en: "Artisans", zh: "匠人" },
   boon: { en: "Boon", zh: "福缘" },
-  module: { en: "Module", zh: "船械" },
+  module: { en: "Module", zh: "船只模块" },
   curio: { en: "Jade Curio", zh: "玉制珍玩" },
   seal: { en: "Jade Seal", zh: "玉印" },
   burden: { en: "Burden", zh: "负担" },
@@ -217,7 +217,7 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Status panel -----
   ship_level: { en: "Ship Level", zh: "船只等级" },
-  module_slots: { en: "Module Slots", zh: "船械槽位" },
+  module_slots: { en: "Module Slots", zh: "船只模块槽位" },
   inventory: { en: "Inventory", zh: "库存" },
   raw_materials: { en: "Raw Materials", zh: "原材料" },
   finished_goods: { en: "Finished Goods", zh: "成品" },
@@ -225,9 +225,9 @@ const S: Record<string, Record<Locale, string>> = {
   ship_tab: { en: "Ship", zh: "船只" },
   cargo_tab: { en: "Cargo", zh: "货舱" },
   log_tab: { en: "Log", zh: "日志" },
-  equipped_modules: { en: "Equipped Modules", zh: "已装备船械" },
+  equipped_modules: { en: "Equipped Modules", zh: "已装备船只模块" },
   jade_curios_held: { en: "Jade Curios", zh: "持有玉制珍玩" },
-  no_modules: { en: "No modules equipped", zh: "尚未装备船械" },
+  no_modules: { en: "No modules equipped", zh: "尚未装备船只模块" },
   no_curios: { en: "No curios yet", zh: "尚无玉制珍玩" },
   per_unit: { en: "per unit", zh: "每件" },
   reward: { en: "Reward", zh: "报酬" },
@@ -257,7 +257,7 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Shipyard -----
   upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
-  draft_module: { en: "Draft Module", zh: "抽取船械" },
+  draft_module: { en: "Draft Module", zh: "抽取船只模块" },
   upgrade_cost: { en: "Upgrade Cost", zh: "升级费用" },
 
   // ----- Barter -----

@@ -137,10 +137,12 @@ export {
 // ========== Boons and ship modules ==========
 export {
   applyBoon,
+  boonDraftPool,
   boonRerollCost,
   equipModule,
   finalizeModuleSwap,
   handleModuleSelect,
+  moduleDraftPool,
   moduleDraftSize,
   moduleSwapFreshCount,
   selectBoon,
@@ -151,6 +153,9 @@ export {
   swapBoonChoices,
   swapModuleChoices,
   upgradeShip,
+  type BoonDraftPool,
+  type LaterTier,
+  type ModuleDraftPool,
 } from "./engine/boons";
 
 // ========== Pirates and escorts ==========

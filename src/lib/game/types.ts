@@ -134,7 +134,7 @@ export const CHART_TRAIT_INFO: Record<
     icon: "🛠️",
     desc: "Ship upgrades cost 25% less here, and the module draft offers four choices.",
     nameZh: "船坞",
-    descZh: "在此升级船只便宜四分之一，船械抽取提供四个选项。",
+    descZh: "在此升级船只便宜四分之一，船只模块抽取提供四个选项。",
   },
   guild_hall: {
     name: "Guild Hall",

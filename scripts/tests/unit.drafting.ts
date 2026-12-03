@@ -18,6 +18,10 @@
 // original choice. Getting those two backwards would either duplicate a
 // module or silently lose one from the draft.
 //
+// The last suite pins the pool reports both draft screens print
+// (boonDraftPool, moduleDraftPool) and their wording, so the note that says
+// why a pool is short always uses the draft's own numbers.
+//
 // Run with: npx tsx scripts/tests/unit.drafting.ts
 // =====================================================================
 import { suite, test, assert, assertEqual, summary } from "./harness";
@@ -26,15 +30,22 @@ import {
   type GameState,
 } from "../../src/lib/game/types";
 import {
+  boonDraftPool,
   swapBoonChoices,
   swapModuleChoices,
   handleModuleSelect,
   finalizeModuleSwap,
+  hireWorker,
+  moduleDraftPool,
   moduleSwapFreshCount,
   startBoonDrafting,
   startModuleDrafting,
 } from "../../src/lib/game/engine";
-import { MODULES_TIER0 } from "../../src/lib/game/constants";
+import { guideText, MODULES_TIER0 } from "../../src/lib/game/constants";
+import {
+  boonPoolLines,
+  modulePoolLines,
+} from "../../src/lib/i18n/draftPoolText";
 
 const mod = (id: string) => MODULES_TIER0.find((m) => m.id === id)!;
 
@@ -444,6 +455,157 @@ test("a classic draft has enough modules that a swap is always entirely new", ()
   assert(
     logs.includes("🔄 Swapped Module Choices for a fresh batch"),
     "an entirely new batch keeps the fresh batch message",
+  );
+});
+
+// The draft screens print what a draft can deal and why the rest is
+// missing, read from these reports. A short pool is the voyage's rule
+// (tiers, Renown, installed modules, a boon's own condition), and the note
+// has to say so in the same numbers the draft itself uses.
+suite("draft pool notes: what a draft can deal and why");
+
+test("a Renown 1 Horizon module draft names the Renown locks and the later legs", () => {
+  const g = createInitialGameState(0, 1, 0, "open_waters", {
+    mode: "horizon",
+  });
+  const pool = moduleDraftPool(g);
+  assertEqual(pool.total, 14, "every module in the game");
+  assertEqual(pool.offerable, 5, "eight founding modules minus three locks");
+  assertEqual(
+    pool.renownLocked
+      .map((r) => `${r.module.id}@${r.level}`)
+      .sort()
+      .join(","),
+    "salvage_crane@2,smugglers_hold@4,tax_evasion@4",
+    "the three founding modules behind Renown",
+  );
+  assertEqual(
+    pool.later.map((t) => `${t.count}@leg${t.leg}`).join(","),
+    "3@leg2,3@leg3",
+    "the later tiers open with legs two and three",
+  );
+  const en = modulePoolLines(pool, "en").join(" ");
+  assert(
+    en.includes("Salvage Crane opens at Renown 2") &&
+      en.includes("Smuggler's Hold and Tax Evasion Ledger open at Renown 4"),
+    `the English note names each lock: ${en}`,
+  );
+});
+
+test("an installed module leaves the count and is named in the note", () => {
+  const g = createInitialGameState(0, 1, 0, "open_waters", {
+    mode: "horizon",
+  });
+  g.shipLevel = 2;
+  g.equippedModules = [mod("bulk_hauler")];
+  const pool = moduleDraftPool(g);
+  assertEqual(pool.offerable, 4, "one fewer once installed");
+  assertEqual(pool.installed[0]?.id, "bulk_hauler", "named as installed");
+  // The note's count is the draft's own: a first draft and a swap between
+  // them show every module the note counts.
+  startModuleDrafting(g);
+  const seen = new Set((g._draftChoices ?? []).map((m) => m.id));
+  swapModuleChoices(g, []);
+  for (const m of g._draftChoices ?? []) seen.add(m.id);
+  assertEqual(seen.size, pool.offerable, "draft and swap cover the count");
+});
+
+test("a classic draft has no Renown locks and opens later tiers by round", () => {
+  const g = createInitialGameState(0, 1, 0, "open_waters");
+  const pool = moduleDraftPool(g);
+  assertEqual(pool.offerable, 8, "all eight founding modules");
+  assertEqual(pool.renownLocked.length, 0, "Renown gates only Horizon");
+  assertEqual(
+    pool.later.map((t) => `${t.count}@r${t.round}:${t.leg}`).join(","),
+    "3@r4:null,3@r8:null",
+    "classic tiers open on their charter rounds",
+  );
+  const fair = moduleDraftPool(createInitialGameState(0, 1, 0, "fair_winds"));
+  assertEqual(
+    fair.later.every((t) => t.round === null),
+    true,
+    "a classic Fair Winds voyage never opens a later tier",
+  );
+  assert(
+    modulePoolLines(fair, "en").includes(
+      "6 more never come up in this voyage.",
+    ),
+    "the note says so",
+  );
+});
+
+test("the boon note counts what the draft can deal and names the waiting boons", () => {
+  const g = createInitialGameState(0, 1, 0, "open_waters", {
+    mode: "horizon",
+  });
+  g.money = 100;
+  let pool = boonDraftPool(g);
+  assertEqual(pool.total, 14, "every boon in the game");
+  assertEqual(pool.offerable, 7, "eight founding boons minus one waiting");
+  assertEqual(
+    pool.waitsForArtisan?.id,
+    "artisan_inspiration",
+    "waits for an artisan",
+  );
+  assertEqual(pool.rareLoan?.id, "emergency_loan", "rare with a full purse");
+  hireWorker(g, "weaver", []);
+  g.money = 20;
+  pool = boonDraftPool(g);
+  assertEqual(pool.offerable, 8, "an artisan aboard opens the eighth");
+  assertEqual(pool.waitsForArtisan, null, "no longer waiting");
+  assertEqual(pool.rareLoan, null, "a thin purse makes the loan common");
+});
+
+test("every note reads in one language only", () => {
+  const states = [
+    createInitialGameState(0, 1, 0, "open_waters", { mode: "horizon" }),
+    createInitialGameState(0, 1, 0, "fair_winds"),
+    createInitialGameState(0, 1, 0, "monsoon", { mode: "horizon" }),
+  ];
+  states[0].equippedModules = [mod("bulk_hauler"), mod("silk_monopoly")];
+  for (const g of states) {
+    const zh = [
+      ...boonPoolLines(boonDraftPool(g), "zh", true),
+      ...modulePoolLines(moduleDraftPool(g), "zh"),
+    ].join("");
+    const en = [
+      ...boonPoolLines(boonDraftPool(g), "en", true),
+      ...modulePoolLines(moduleDraftPool(g), "en"),
+    ].join(" ");
+    assert(!/[A-Za-z]{3,}/.test(zh), `Chinese note keeps English: ${zh}`);
+    assert(!/[\u3400-\u9fff]/.test(en), `English note holds Chinese: ${en}`);
+  }
+});
+
+test("the rules guide explains drafts and swaps in both languages", () => {
+  const horizon = guideText("open_waters", "horizon");
+  assert(horizon.includes("Boon Draft"), "boons have their own section");
+  assert(
+    horizon.includes("the later tiers open on rounds 5 and 9"),
+    "the guide names when the later tiers arrive",
+  );
+  assert(
+    horizon.includes("Installed modules never return to a draft"),
+    "installed modules are explained",
+  );
+  assert(
+    horizon.includes("A swap costs 10 Gold"),
+    "the boon swap price is explained",
+  );
+  const classic = guideText("fair_winds");
+  assert(
+    classic.includes("no later tier ever opens in these waters"),
+    "a Fair Winds voyage says the later tiers never open",
+  );
+  const zh = guideText("open_waters", "horizon", false, "zh");
+  assert(zh.includes("福缘抽取"), "the Chinese guide has the boon section");
+  assert(
+    zh.includes("后续档位在第 5、9 回合开放"),
+    "the Chinese guide names the tier rounds",
+  );
+  assert(
+    zh.includes("已装备的船只模块不会再出现"),
+    "the Chinese guide explains installed modules",
   );
 });
 

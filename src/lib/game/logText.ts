@@ -365,7 +365,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🎉 Ship Upgraded to Level (\d+)! \+1 Module Slot, \+5 Discount$/,
-    zh: (m) => `🎉 船只升至 ${m[1]} 级！船械槽 +1，运费折扣 +5`,
+    zh: (m) => `🎉 船只升至 ${m[1]} 级！船只模块槽 +1，运费折扣 +5`,
   },
   {
     re: /^🛠️ The Shipyard trait took 25% off the yard's price\.$/,
@@ -442,23 +442,23 @@ const RULES: Rule[] = [
   },
   {
     re: /^❌ You've already swapped your module choices this round$/,
-    zh: () => "❌ 本回合你已经换过一次船械选项",
+    zh: () => "❌ 本回合你已经换过一次船只模块选项",
   },
   {
     re: /^❌ Nothing to swap, draft your modules first$/,
-    zh: () => "❌ 没有可以更换的选项，请先抽取船械",
+    zh: () => "❌ 没有可以更换的选项，请先抽取船只模块",
   },
   {
     re: /^🔄 Swapped Module Choices for a fresh batch$/,
-    zh: () => "🔄 已换上一批新的船械选项",
+    zh: () => "🔄 已换上一批新的船只模块选项",
   },
   {
     re: /^🔄 Swapped Module Choices: (\d+) new, (\d+) kept from the last batch$/,
-    zh: (m) => `🔄 已更换船械选项：新增 ${m[1]} 个，保留上一批 ${m[2]} 个`,
+    zh: (m) => `🔄 已更换船只模块选项：新增 ${m[1]} 个，保留上一批 ${m[2]} 个`,
   },
   {
     re: /^❌ No other modules are available to swap in yet$/,
-    zh: () => "❌ 暂时没有其他船械可以换入",
+    zh: () => "❌ 暂时没有其他船只模块可以换入",
   },
 
   // ===== Convoy Ventures =====
@@ -778,7 +778,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🚢=== Round (\d+) · Phase 4: Shipyard & Modules ===$/,
-    zh: (m) => `🚢=== 第 ${m[1]} 回合 · 第四阶段：船坞与船械 ===`,
+    zh: (m) => `🚢=== 第 ${m[1]} 回合 · 第四阶段：船坞与船只模块 ===`,
   },
   { re: /^⏭️ Skipped Shipyard Actions$/, zh: () => "⏭️ 已跳过船坞操作" },
   {

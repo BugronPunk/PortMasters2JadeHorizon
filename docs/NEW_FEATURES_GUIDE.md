@@ -473,6 +473,7 @@ A Captain Origin is who you are before the voyage begins. Each origin is a start
 - A small line badge on every boon card and module card, and on every Jade Curio card that belongs to a line, naming its line and, on a Horizon Voyage, showing how many pieces of that line you hold as 0/3 through 3/3.
 - A badge turns to its line's color at two pieces and adds a soft glow at three, and the Ship tab of your status panel lists all seven lines under your modules and above your curios, with how many are lit out of seven and the exact light and capstone text for any line at two or three pieces.
 - The same badges on the modules offered in the Shipyard and on the modules already installed, so a swap can be judged by its line as well as its own effect. The swap button says when no other module is left to draft, and a note says when only part of a swapped batch can be new.
+- A note under the boon and module drafts stating what the draft can deal this round and why the rest is missing: the tier and leg schedule, any Renown lock on a module, every installed module, the two boons that wait on the captain's situation, and when the closed tiers arrive. The rules guide carries the same explanation in both languages.
 - An origin picker on the Welcome screen of a Horizon harbor, one card per origin, with locked cards naming the Renown they need and a starting funds line that previews the true opening purse.
 - The same picker in the Sail Alone dialog, with The Free Trader selected by default.
 - An Origin row at the top of the Ship tab naming the origin you sailed with.
@@ -642,7 +643,7 @@ Look for the language button in the top right of the sign in screen, the Lobby h
 
 ### What you will actually see on screen
 
-The whole interface changes at once, with no reload and no lost progress. Chinese text uses the same parchment and jade styling as English, and the game's own vocabulary stays consistent throughout: 声望 for Reputation, 名望 for Renown, 朝廷考核 for Imperial Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, 船械 for Module, and 玉制珍玩 for Jade Curio. Tooltips, the Almanac, and the resolved card of a Tiding all follow the switch as well.
+The whole interface changes at once, with no reload and no lost progress. Chinese text uses the same parchment and jade styling as English, and the game's own vocabulary stays consistent throughout: 声望 for Reputation, 名望 for Renown, 朝廷考核 for Imperial Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, 船只模块 for Module, and 玉制珍玩 for Jade Curio. Tooltips, the Almanac, and the resolved card of a Tiding all follow the switch as well.
 
 ### Step by step: how to confirm it is working
 
@@ -652,7 +653,7 @@ A single captain can confirm this alone. For the per captain claim, sit a second
 2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch, and confirm the language button now shows the other language.
 3. Start or resume a voyage and press the language button mid round. Confirm the current screen changes at once, your Gold, cargo, and phase are untouched, and the other captain's screen stays in their own language.
 4. Hover any underlined term and confirm the glossary tooltip is in the same language as the screen.
-5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Confirm both guides and every Almanac page, including Tidings and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
+5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Confirm both guides and every Almanac page, including the boon and module draft sections, Tidings, and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
 6. Answer a Tiding and confirm the resolved card and its result line are in the current language.
 
 ---

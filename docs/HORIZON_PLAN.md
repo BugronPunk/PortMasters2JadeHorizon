@@ -478,6 +478,8 @@ A review of the Assessments, the Sea Chart, the swaps and the port names led to 
 4. The assessor's port is drawn on its own stream of the chart seed. A Levy waits at that port, and its goods are drawn per voyage within the template's shape and worth.
 5. A module swap deals every module the captain has not seen before keeping any from the last batch, and is refused, without spending the allowance, when nothing new is left. Its log says how much of the batch is new.
 6. Screens and logs now say when a round has a single port, when the first port was taken by default, why a boon swap costs what it does, what each port is known for, and when an escort would leave the captain short of an Assessment.
+7. The boon and module draft screens now print the exact pool for the round: how many of each exist, how many can come up, every Renown lock and installed module that shrinks it, the two boons that wait on the captain's situation, and the rounds the closed tiers open on. Both rules guides gained a section explaining the drafts and both swaps in their own language.
+8. A language sweep found and fixed the last English leaks in Chinese mode: the moderation log's one entry clear, the Broker's Whispers port brackets, the freight formula on the status panel, and stray spaces in the origin and seal tooltips. New tests pin the admin note and every ledger line a whole voyage writes.
 
 ## Open questions
 
