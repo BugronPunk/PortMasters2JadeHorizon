@@ -26,6 +26,8 @@ import {
 import {
   fireWorker,
   payWages,
+  payMaintenance,
+  maintenanceDue,
   hireWorker,
   getHireCost,
 } from "../../src/lib/game/engine";
@@ -206,6 +208,32 @@ test("exactly enough Gold pays in full rather than tipping into bankruptcy", () 
 
   assertEqual(payWages(g, logs), true, "an exact balance should still pay");
   assertEqual(g.money, 0, "the purse should be emptied exactly");
+});
+
+suite("payMaintenance");
+
+test("an empty purse still says why the voyage ends", () => {
+  // The usual way to arrive here is a raid that took every coin this round.
+  const g = createInitialGameState();
+  const logs: string[] = [];
+  g.money = 0;
+  const due = maintenanceDue(g);
+
+  assertEqual(
+    payMaintenance(g, logs),
+    "bankruptcy",
+    "nothing to pay with is bankruptcy",
+  );
+  assert(
+    logs.includes(
+      `⚠️ No Gold left to pay the Ship Maintenance Fee of ${due} Gold`,
+    ),
+    "the log must name the fee that could not be paid",
+  );
+  assert(
+    logs.includes("⚠️ Funds depleted! Cannot continue sailing..."),
+    "and close with the same line a forced payment uses",
+  );
 });
 
 const ok = summary();

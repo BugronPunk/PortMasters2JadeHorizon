@@ -238,5 +238,10 @@ export function payMaintenance(
     logs.push("⚠️ Funds depleted! Cannot continue sailing...");
     return "bankruptcy";
   }
+  // An empty purse, most often because a raid took every coin this round,
+  // has nothing to pay with. Say so, rather than ending the voyage under a
+  // maintenance header with no line beneath it.
+  logs.push(`⚠️ No Gold left to pay the Ship Maintenance Fee of ${cost} Gold`);
+  logs.push("⚠️ Funds depleted! Cannot continue sailing...");
   return "bankruptcy";
 }

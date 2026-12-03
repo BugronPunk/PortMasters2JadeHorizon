@@ -15,6 +15,7 @@ import { useLocale } from "@/lib/i18n";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { AdminConsole } from "@/components/portmasters/admin/AdminConsole";
 import { ClaimSeatCard } from "@/components/portmasters/admin/ClaimSeatCard";
+import { LocaleToggle } from "@/components/portmasters/LocaleToggle";
 
 type View =
   | { kind: "loading" }
@@ -111,6 +112,9 @@ export default function AdminPage() {
     return (
       <div className="pm-canvas min-h-screen w-full flex items-center justify-center p-4">
         <div className="w-full max-w-md space-y-4">
+          <div className="flex justify-end">
+            <LocaleToggle />
+          </div>
           <ClaimSeatCard
             me={view.me}
             configured={view.configured}

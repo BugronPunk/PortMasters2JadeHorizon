@@ -134,7 +134,7 @@ export const CHART_TRAIT_INFO: Record<
     icon: "🛠️",
     desc: "Ship upgrades cost 25% less here, and the module draft offers four choices.",
     nameZh: "船坞",
-    descZh: "在此升级船只便宜四分之一，船械抽取提供四个选项。",
+    descZh: "在此升级船只便宜四分之一，船只模块抽取提供四个选项。",
   },
   guild_hall: {
     name: "Guild Hall",
@@ -535,6 +535,11 @@ export type GameState = {
   curiosSpent: string[];
   // [HORIZON 03] Burdens carried, by id (see BURDENS in ./constants).
   burdens: string[];
+  // [HORIZON 03] Tribute a captain failed to pay on Fair Winds, where a
+  // failure does not end the voyage. It falls due in full at the next
+  // Assessment, on top of that Assessment's own demand, so letting a Tribute
+  // lapse never costs less than paying it. Zero when nothing is owed.
+  tributeArrears: number;
   // [HORIZON 06] Every Tiding resolved this voyage, in order. A round's own
   // record both keeps the chart from offering its story twice and gives the
   // chart screen the resolved card to show.
@@ -686,6 +691,13 @@ export function normalizeHorizonFields(
   game.curioChoices = ids(raw.curioChoices, CURIOS);
   game.curiosSpent = ids(raw.curiosSpent, CURIOS);
   game.burdens = ids(raw.burdens, BURDENS);
+  // A save from before arrears existed owes nothing.
+  game.tributeArrears =
+    typeof raw.tributeArrears === "number" &&
+    Number.isFinite(raw.tributeArrears) &&
+    raw.tributeArrears > 0
+      ? Math.floor(raw.tributeArrears)
+      : 0;
   // [HORIZON 06] A record has to name a real round, a known port, and a
   // plausible outcome index. Its tiding and choice ids are kept as strings:
   // the content table may grow, and an unknown story simply never resolves
@@ -850,6 +862,7 @@ export function normalizeHorizonFields(
     game.curioChoices = [];
     game.curiosSpent = [];
     game.burdens = [];
+    game.tributeArrears = 0;
     game.tidingHistory = [];
     game.chart = null;
     game.portOfCall = null;
@@ -944,6 +957,7 @@ export function createInitialGameState(
     curioChoices: [],
     curiosSpent: [],
     burdens: [],
+    tributeArrears: 0,
     tidingHistory: [],
     rumorsThisRound: 0,
     renownLevel,

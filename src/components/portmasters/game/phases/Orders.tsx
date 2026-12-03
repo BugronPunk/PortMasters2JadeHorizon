@@ -282,7 +282,7 @@ export function Orders({
                   </span>
                 ) : o.isBrokerFavor ? (
                   <span className="text-emerald-600 dark:text-emerald-400 shrink-0">
-                    🤝 {locale === "zh" ? "牙行代卖" : "Broker's Favor"}
+                    🤝 {locale === "zh" ? "牙行恩惠" : "Broker's Favor"}
                   </span>
                 ) : (
                   matchesIntel && (

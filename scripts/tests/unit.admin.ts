@@ -19,6 +19,7 @@ import {
   type ModerationAction,
   type Role,
 } from "../../src/lib/admin/rules";
+import { localizeServerText } from "../../src/lib/i18n/serverText";
 
 const admin = { id: "admin", role: "admin" as Role };
 const modA = { id: "modA", role: "moderator" as Role };
@@ -263,6 +264,29 @@ test("accounts are throttled independently and a success clears the slate", () =
   assert(t.check("b").allowed, "b is untouched");
   t.clear("a");
   assert(t.check("a").allowed, "a is clear after a correct key");
+});
+
+// [BILINGUAL] The moderation log stores the server's own English note on a
+// clear ("removed 1 entry", "removed 3 entries"), and the console translates
+// it for a Chinese reader. The singular once slipped past a plural pattern.
+suite("moderation log notes in Chinese");
+
+test("a clear of one entry and of several both read in Chinese", () => {
+  assertEqual(
+    localizeServerText("removed 1 entry", "zh"),
+    "移除了 1 条记录",
+    "one entry",
+  );
+  assertEqual(
+    localizeServerText("removed 3 entries", "zh"),
+    "移除了 3 条记录",
+    "several entries",
+  );
+  assertEqual(
+    localizeServerText("removed 1 entry", "en"),
+    "removed 1 entry",
+    "English passes through untouched",
+  );
 });
 
 process.exit(summary() ? 0 : 1);

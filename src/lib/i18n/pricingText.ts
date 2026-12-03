@@ -45,27 +45,27 @@ const EXACT_ZH: Record<string, string> = {
   "Minimum freight (Tide Table curio)": "最低运费（潮汐宝图）",
   "Freight line (2g off)": "航运商路（减免2金币）",
   "Freight line capstone (capped at 10g)": "航运商路终章（封顶10金币）",
-  "Bulk Hauler Rigging module": "散货索具船械",
-  "Overdrive Engine module": "超载引擎船械",
+  "Bulk Hauler Rigging module": "散货索具船只模块",
+  "Overdrive Engine module": "超载引擎船只模块",
   "Silk Road Monopoly module (Silk freight waived)":
-    "丝路垄断船械（丝绸货物免运费）",
+    "丝路垄断船只模块（丝绸货物免运费）",
   "The Salt Commissioner's edict (freight doubled)": "盐政监察敕令（运费翻倍）",
   // Taxes
   "Average material cost": "材料平均成本",
   "5% VAT on the margin": "利润增值税5%",
-  "Tax Evasion Ledger module (halved)": "避税账本船械（减半）",
+  "Tax Evasion Ledger module (halved)": "避税账本船只模块（减半）",
   "Ledger line capstone (halved)": "账房商路终章（减半）",
   "The Customs Censor's edict (VAT doubled)": "榷税御史敕令（增值税翻倍）",
   // Market cards and expected prices
   "Silkworm Basket curio (1g off per Silk)":
     "蚕丝宝篓珍玩（每份丝绸减免1金币）",
   "Loom line (1g off per Hemp or Silk)": "织造商路（每份麻布或丝绸减免1金币）",
-  "Kiln Cellar module (2g off per unit)": "窑火地窖船械（每份减免2金币）",
+  "Kiln Cellar module (2g off per unit)": "窑火地窖船只模块（每份减免2金币）",
   "Kiln line (1g off per Porcelain Clay or Copper Ore)":
     "窑火商路（每份瓷土或铜矿减免1金币）",
   "Foreign Quarter Pass module (3g off per unit)":
-    "蕃坊通令船械（每份减免3金币）",
-  "Smuggler's Hold module (15% off)": "走私暗舱船械（减免15%）",
+    "蕃坊通令船只模块（每份减免3金币）",
+  "Smuggler's Hold module (15% off)": "走私暗舱船只模块（减免15%）",
   "Floor at 0 Gold": "最低为零金币",
   "Silkworm Basket curio (1g off per unit)": "蚕丝宝篓珍玩（每份减免1金币）",
   "Loom line (1g off per unit)": "织造商路（每份减免1金币）",
@@ -116,7 +116,7 @@ function translate(label: string): string | null {
   m = label.match(/^(.+) module$/);
   if (m) {
     const name = MODULE_NAMES.get(m[1]);
-    if (name) return `${name}船械`;
+    if (name) return `${name}船只模块`;
   }
   return null;
 }

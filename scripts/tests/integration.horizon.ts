@@ -55,6 +55,7 @@ import {
 import { FINAL_ASSESSMENT_REPUTATION } from "../../src/lib/game/engine";
 import { difficultyConfig } from "../../src/lib/game/difficulty";
 import { MODULES } from "../../src/lib/game/constants";
+import { translateLogEntry } from "../../src/lib/game/logText";
 import {
   createInitialGameState,
   normalizeHorizonFields,
@@ -271,6 +272,8 @@ test("the voyage completed with the final commendation and all eight rounds play
 // =====================================================================
 type BotRun = {
   state: GameState;
+  // Every ledger line the voyage wrote, for the bilingual check below.
+  logs: string[];
   rounds: number;
   curioDrafts: number;
   sawMandate: boolean;
@@ -333,6 +336,7 @@ function runBotVoyage(): BotRun {
 
   const run: BotRun = {
     state,
+    logs,
     rounds: 0,
     curioDrafts: 0,
     sawMandate: false,
@@ -375,6 +379,24 @@ test("the ending flags agree with each other", () => {
     assertEqual(botState.gameOver, true, "the endgame is game over");
     assertEqual(botState.outcome, "completed", "Fair Winds never impounds");
   }
+});
+
+// [BILINGUAL] The ledger is written in English and translated line by line
+// when a Chinese reader opens it. A line the translator does not know falls
+// back to English, so a whole voyage is the cheapest net for a new log line
+// that shipped without its Chinese.
+test("every ledger line the voyage wrote reads fully in Chinese", () => {
+  const leaks = bot.logs
+    .flatMap((entry) => entry.split("\n"))
+    .filter((line) => line.trim())
+    .map((line) => translateLogEntry(line, "zh"))
+    .filter((zh) => /[A-Za-z]{3,}/.test(zh.replace(/\b[IVX]+\b/g, "")));
+  assert(bot.logs.length > 50, "the voyage wrote a full ledger");
+  assertEqual(
+    leaks.length,
+    0,
+    `lines left in English: ${JSON.stringify(leaks.slice(0, 3))}`,
+  );
 });
 
 test("the solo bot never saw a mandate", () => {

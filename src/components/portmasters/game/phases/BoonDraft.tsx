@@ -3,15 +3,18 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
+  boonDraftPool,
   boonRerollCost,
   selectBoon,
   skipBoon,
   swapBoonChoices,
 } from "@/lib/game/engine";
 import type { GameContext, GameState } from "@/lib/game/types";
+import { sealBoonRerollCost, sealByLevel, sealRoman } from "@/lib/game/seals";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
+import { boonPoolLines, joinPoolLines } from "@/lib/i18n/draftPoolText";
 import { ReadyBar } from "../ReadyBar";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
@@ -64,6 +67,21 @@ export function BoonDraft({
   // the button's affordability and its price both read the engine's figure.
   const swapCost = boonRerollCost(game);
   const canSwap = !game.boonSwapUsed && game.money >= swapCost;
+  // [HORIZON 07, 08] A Classic voyage always charges 10 Gold. When a Horizon
+  // price differs, say why: Seal IV sets every swap at its own price, and
+  // the Free Trader's first swap each leg is free.
+  const whim = sealBoonRerollCost(game.seal) > 0 ? sealByLevel(4) : null;
+  const priceNote = game.boonSwapUsed
+    ? null
+    : whim
+      ? locale === "zh"
+        ? `${whim.icon} 玉印${sealRoman(whim.level)}「${whim.nameZh}」：每次换福缘都要付 ${swapCost} 金币。`
+        : `${whim.icon} Seal ${sealRoman(whim.level)}, ${whim.name}: every boon swap costs ${swapCost} Gold.`
+      : swapCost === 0
+        ? locale === "zh"
+          ? "🧭 自由商人每个航段的第一次换福缘免费，之后每次 10 金币。"
+          : "🧭 The Free Trader swaps boons free once each leg. After that a swap costs 10 Gold."
+        : null;
   // [HORIZON 03] The Ministry of Rites edict forbids boons this round and
   // empties the draft. Without a way past it the captain would sit in front
   // of three empty slots forever.
@@ -121,9 +139,21 @@ export function BoonDraft({
                 ? "🔄 换一批（本段首次免费）"
                 : "🔄 Swap Boons (free, first this leg)"
               : locale === "zh"
-                ? `🔄 换一批（${swapCost}💰）`
+                ? `🔄 换一批（${swapCost}💰，每回合一次）`
                 : `🔄 Swap Boons (${swapCost}💰, 1 use/round)`}
         </Button>
+      </div>
+      {/* What this draft can deal and why the rest is missing: a short pool
+          is a rule of the voyage, and the swap only ever deals boons the
+          captain was not just offered. */}
+      <div className="-mt-2 mb-4 space-y-1 text-xs text-muted-foreground">
+        {priceNote && <p>{priceNote}</p>}
+        <p className="mx-auto max-w-2xl pm-wrap">
+          {joinPoolLines(
+            boonPoolLines(boonDraftPool(game), locale, !game.boonSwapUsed),
+            locale,
+          )}
+        </p>
       </div>
       <motion.div
         className="grid grid-cols-1 sm:grid-cols-3 gap-4"

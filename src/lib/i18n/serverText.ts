@@ -416,8 +416,11 @@ const RULES: Rule[] = [
     re: /^Your session was ended by the harbor staff\.$/,
     zh: () => "你的会话已被港务人员结束。",
   },
+  // The clear writes "entry" for one and "entries" for more. A plural made
+  // with "s?" would match "entrie" and miss the singular, which is how a
+  // one entry clear used to stay English in Chinese mode.
   {
-    re: /^removed (\d+) entries?$/,
+    re: /^removed (\d+) (?:entry|entries)$/,
     zh: (m) => `移除了 ${m[1]} 条记录`,
   },
 

@@ -19,12 +19,25 @@
 // draftBoons weights the offer against the captain's own position, which
 // is why it reads inventory and roster before picking.
 // =====================================================================
-import { BOONS, edictById, type Boon, type Module } from "../constants";
+import {
+  BOONS,
+  BOONS_TIER0,
+  BOONS_TIER1,
+  BOONS_TIER2,
+  EMERGENCY_LOAN_PURSE,
+  MODULES,
+  MODULES_TIER0,
+  MODULES_TIER1,
+  MODULES_TIER2,
+  edictById,
+  type Boon,
+  type Module,
+} from "../constants";
 // [HORIZON 09] The Almanac's unlock schedule for modules. A Horizon Voyage
 // offers only what the captain's Renown has opened; a classic voyage keeps
 // exactly the pool it has always had.
 import { moduleUnlockLevel } from "../almanac";
-import { horizonLegFor } from "../difficulty";
+import { horizonLegFor, tierOpensOn, unlockedTierFor } from "../difficulty";
 import { sealBoonRerollCost } from "../seals";
 import { unlockedBoons, unlockedModules } from "../pools";
 import { weightedPick } from "../rng";
@@ -33,14 +46,11 @@ import { activeEdict, lineCounts, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
 import { startPhase1 } from "./market";
 
-// A swap must show the captain something new. The previous batch is passed
-// in so no option can repeat; the pool is always wider than one batch, so
-// this never trims the offer. A normal round's first draft passes nothing.
-function draftBoons(
-  state: GameState,
-  stream: string = "boon",
-  previous: readonly string[] = [],
-): Boon[] {
+// The weight every boon carries in this captain's draft right now: its own
+// situational weight, times the Horizon line lean. Zero leaves a boon out of
+// the draft entirely. draftBoons and boonDraftPool both read this, so the
+// draft and the note that explains it can never disagree.
+function boonWeights(state: GameState): Map<string, number> {
   const gs = {
     money: state.money,
     inventory: state.inventory,
@@ -65,7 +75,7 @@ function draftBoons(
     // ones, and a crew of nothing but potters or jewelers was never offered
     // a boon that pays every working artisan.
     artisan_inspiration: () => (gs.artisans > 0 ? 3.0 : 0.0),
-    emergency_loan: () => (gs.money < 30 ? 4.0 : 0.2),
+    emergency_loan: () => (gs.money < EMERGENCY_LOAN_PURSE ? 4.0 : 0.2),
     tax_shelter: () => 1.5,
     hemp_monopoly: () =>
       (gs.inventory["Hemp"] || 0) < 5 || gs.weavers.length > 0 ? 2.0 : 1.0,
@@ -99,10 +109,25 @@ function draftBoons(
     const n = counts[b.line];
     return n === 1 || n === 2 ? 2 : 1;
   };
+  const weights = new Map<string, number>();
+  for (const b of unlockedBoons(state, state.currentRound))
+    weights.set(b.id, weightFuncs[b.id]() * lean(b));
+  return weights;
+}
+
+// A swap must show the captain something new. The previous batch is passed
+// in so no option can repeat; the pool is always wider than one batch, so
+// this never trims the offer. A normal round's first draft passes nothing.
+function draftBoons(
+  state: GameState,
+  stream: string = "boon",
+  previous: readonly string[] = [],
+): Boon[] {
   const excluded = new Set(previous);
+  const weights = boonWeights(state);
   const available = unlockedBoons(state, state.currentRound)
     .filter((b) => !excluded.has(b.id))
-    .map((b) => [b, weightFuncs[b.id]() * lean(b)] as [Boon, number])
+    .map((b) => [b, weights.get(b.id) ?? 0] as [Boon, number])
     .filter(([, w]) => w > 0);
   const picks: Boon[] = [];
   const pool = [...available];
@@ -300,45 +325,36 @@ export function moduleDraftSize(state: GameState): number {
   return activeChartTrait(state) === "shipyard" ? 4 : 3;
 }
 
-// A swap never repeats the batch the captain is looking at, and the draft
-// never offers a module the captain already has installed. When the
-// non-previous, non-equipped pool is too small to fill a full batch, the
-// fallback allows the previous batch to reappear rather than offering a
-// duplicate of something already installed. In a small Renown-1 Horizon
-// pool this can happen as early as the first swap.
-function rollModuleChoices(
-  state: GameState,
-  stream: string = "module",
-  previous: readonly string[] = [],
-): Module[] {
+// Every module this captain could be offered right now: unlocked for the
+// round, open at their Renown in a Horizon Voyage, and not already
+// installed. A draft never offers an installed module.
+function draftableModules(state: GameState): Module[] {
   const unlocked = unlockedModules(state, state.currentRound);
   // [HORIZON 09] Renown opens module pages, and a module still behind its
   // page is never offered in a Horizon Voyage. A classic voyage is untouched.
-  const MODULES =
+  const open =
     state.mode === "horizon"
       ? unlocked.filter((m) => moduleUnlockLevel(m.id) <= state.renownLevel)
       : unlocked;
-  const size = moduleDraftSize(state);
-  const excluded = new Set(previous);
-  const eligible = MODULES.filter((m) => !excluded.has(m.id));
-  const available = eligible.filter(
+  return open.filter(
     (m) => !state.equippedModules.some((eq) => eq.id === m.id),
   );
-  // Never offer a module the captain has already installed. If too few
-  // non-previous, non-equipped options exist, repeat from the previous batch
-  // rather than leaking equipped modules into the offer.
-  const noEquipped = MODULES.filter(
-    (m) => !state.equippedModules.some((eq) => eq.id === m.id),
-  );
-  const pool = available.length >= size ? available : noEquipped;
+}
+
+// Draws up to n modules from a pool without repeats.
+function drawModules(
+  state: GameState,
+  rng: () => number,
+  pool: readonly Module[],
+  n: number,
+): Module[] {
   const picks: Module[] = [];
   const copy = [...pool];
   // [HORIZON 05] The module draft leans toward a line the captain is one piece
   // short of. The classic path below stays the exact uniform draw it always
   // was, so nothing about a classic draft moves.
   const counts = state.mode === "horizon" ? lineCounts(state) : null;
-  const rng = streamRng(state, stream);
-  for (let i = 0; i < size; i++) {
+  for (let i = 0; i < n; i++) {
     if (!copy.length) break;
     if (!counts) {
       const idx = Math.floor(rng() * copy.length);
@@ -346,8 +362,8 @@ function rollModuleChoices(
       continue;
     }
     const weighted = copy.map((m) => {
-      const n = m.line ? counts[m.line] : 0;
-      return [m, n === 1 || n === 2 ? 2 : 1] as [Module, number];
+      const k = m.line ? counts[m.line] : 0;
+      return [m, k === 1 || k === 2 ? 2 : 1] as [Module, number];
     });
     const chosen = weightedPick(rng, weighted);
     picks.push(chosen);
@@ -357,6 +373,143 @@ function rollModuleChoices(
     );
   }
   return picks;
+}
+
+// A draft deals a full batch whenever the pool allows, and never an
+// installed module. A swap passes the batch the captain was looking at as
+// previous: every module outside that batch is dealt first, and only when
+// there are too few of them is the batch topped up from the previous one.
+// A small pool, such as a Renown 1 Horizon draft, can therefore keep some
+// of the old options, but never in place of a module the captain has not
+// yet been shown. swapModuleChoices refuses outright when nothing new is
+// left, so the swap is never spent on the same batch.
+function rollModuleChoices(
+  state: GameState,
+  stream: string = "module",
+  previous: readonly string[] = [],
+): Module[] {
+  const pool = draftableModules(state);
+  const size = moduleDraftSize(state);
+  const excluded = new Set(previous);
+  const rng = streamRng(state, stream);
+  const picks = drawModules(
+    state,
+    rng,
+    pool.filter((m) => !excluded.has(m.id)),
+    size,
+  );
+  if (picks.length < size) {
+    picks.push(
+      ...drawModules(
+        state,
+        rng,
+        pool.filter((m) => excluded.has(m.id)),
+        size - picks.length,
+      ),
+    );
+  }
+  return picks;
+}
+
+// ========== What a draft can deal, and why the rest is missing ==========
+// Both drafts draw from far fewer items than the Almanac lists: content
+// opens tier by tier, a Horizon Voyage holds three founding modules back
+// until Renown, an installed module is never offered, and two founding boons
+// wait on the captain's situation. The draft screens print these reports so
+// a short pool reads as the rule it is, not as a broken swap.
+
+// A content tier this voyage has not opened yet: how many items of the kind
+// it holds and the round it opens on, or null when this voyage never opens
+// it. leg is the Horizon leg that round begins, and null on a classic voyage.
+export type LaterTier = {
+  count: number;
+  round: number | null;
+  leg: number | null;
+};
+
+function laterTiers(
+  state: GameState,
+  tiers: readonly (readonly unknown[])[],
+): LaterTier[] {
+  const open = unlockedTierFor(state, state.currentRound);
+  const out: LaterTier[] = [];
+  for (let tier = open + 1; tier < tiers.length; tier++) {
+    const round = tierOpensOn(state, tier);
+    out.push({
+      count: tiers[tier].length,
+      round,
+      leg:
+        round !== null && state.mode === "horizon"
+          ? horizonLegFor(state.difficulty, round)
+          : null,
+    });
+  }
+  return out;
+}
+
+export type BoonDraftPool = {
+  // Every boon in the game, and how many this round's draft can deal.
+  total: number;
+  offerable: number;
+  later: LaterTier[];
+  // Open, but left out of the draft until an artisan is on the roster.
+  waitsForArtisan: Boon | null;
+  // Open, but rare while the purse holds EMERGENCY_LOAN_PURSE or more.
+  rareLoan: Boon | null;
+};
+
+export function boonDraftPool(state: GameState): BoonDraftPool {
+  const weights = boonWeights(state);
+  const open = unlockedBoons(state, state.currentRound);
+  const artisan = open.find((b) => b.id === "artisan_inspiration");
+  const loan = open.find((b) => b.id === "emergency_loan");
+  return {
+    total: BOONS.length,
+    offerable: open.filter((b) => (weights.get(b.id) ?? 0) > 0).length,
+    later: laterTiers(state, [BOONS_TIER0, BOONS_TIER1, BOONS_TIER2]),
+    waitsForArtisan:
+      artisan && (weights.get(artisan.id) ?? 0) === 0 ? artisan : null,
+    rareLoan: loan && state.money >= EMERGENCY_LOAN_PURSE ? loan : null,
+  };
+}
+
+export type ModuleDraftPool = {
+  // Every module in the game, and how many this round's draft can deal.
+  total: number;
+  offerable: number;
+  installed: Module[];
+  // Open by tier but still behind the captain's Renown, Horizon only.
+  renownLocked: { module: Module; level: number }[];
+  later: LaterTier[];
+};
+
+export function moduleDraftPool(state: GameState): ModuleDraftPool {
+  const installed = state.equippedModules;
+  const renownLocked =
+    state.mode === "horizon"
+      ? unlockedModules(state, state.currentRound)
+          .filter(
+            (m) =>
+              moduleUnlockLevel(m.id) > state.renownLevel &&
+              !installed.some((eq) => eq.id === m.id),
+          )
+          .map((m) => ({ module: m, level: moduleUnlockLevel(m.id) }))
+      : [];
+  return {
+    total: MODULES.length,
+    offerable: draftableModules(state).length,
+    installed: [...installed],
+    renownLocked,
+    later: laterTiers(state, [MODULES_TIER0, MODULES_TIER1, MODULES_TIER2]),
+  };
+}
+
+// How many modules a swap could deal that the captain is not already
+// looking at. Zero means a swap has nothing new to offer, so the Shipyard
+// leaves its button disabled and the engine refuses the swap.
+export function moduleSwapFreshCount(state: GameState): number {
+  const shown = new Set((state._draftChoices ?? []).map((m) => m.id));
+  return draftableModules(state).filter((m) => !shown.has(m.id)).length;
 }
 
 // Only rolls a fresh pool the first time this is called for the round
@@ -374,6 +527,9 @@ export function startModuleDrafting(state: GameState) {
 // Rerolls the current module pool, once per round, at no cost (unlike the
 // boon swap, the scarce resource here is the equippable slots themselves,
 // not gold). Available whether or not the pool's already been picked from.
+// When every module the captain could draft is already on the table, the
+// swap is refused and the allowance kept, and the log says how much of a
+// topped up batch is actually new.
 export function swapModuleChoices(state: GameState, logs: string[]) {
   if (state.moduleSwapUsed) {
     logs.push("❌ You've already swapped your module choices this round");
@@ -383,13 +539,21 @@ export function swapModuleChoices(state: GameState, logs: string[]) {
     logs.push("❌ Nothing to swap, draft your modules first");
     return;
   }
-  state._draftChoices = rollModuleChoices(
-    state,
-    "module:swap",
-    state._draftChoices.map((m) => m.id),
-  );
+  if (moduleSwapFreshCount(state) === 0) {
+    logs.push("❌ No other modules are available to swap in yet");
+    return;
+  }
+  const previous = state._draftChoices.map((m) => m.id);
+  state._draftChoices = rollModuleChoices(state, "module:swap", previous);
   state.moduleSwapUsed = true;
-  logs.push("🔄 Swapped Module Choices for a fresh batch");
+  const kept = state._draftChoices.filter((m) => previous.includes(m.id));
+  if (kept.length === 0) {
+    logs.push("🔄 Swapped Module Choices for a fresh batch");
+  } else {
+    logs.push(
+      `🔄 Swapped Module Choices: ${state._draftChoices.length - kept.length} new, ${kept.length} kept from the last batch`,
+    );
+  }
 }
 
 export function handleModuleSelect(

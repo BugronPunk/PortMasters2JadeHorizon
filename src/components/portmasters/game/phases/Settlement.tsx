@@ -9,7 +9,10 @@ import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { roundsFor } from "@/lib/game/difficulty";
 import {
+  arrearsDue,
+  assessmentGoldNeeded,
   currentAssessment,
+  describeArrears,
   describeDemand,
   escortAvailable,
   escortCost as escortCostFor,
@@ -48,6 +51,30 @@ function PirateAttack({
   const leak = game.brokerTippedPirates;
   // [HORIZON 03] The Admiralty Envoy closes the harbor to escorts this round.
   const canEscort = escortAvailable(game);
+  // [HORIZON 03] The escort is paid from the same purse the Assessment checks
+  // once wages and maintenance are paid. Say so when the fee would decide the
+  // result, or when the captain is short of it either way.
+  const goldNeeded = assessmentGoldNeeded(game);
+  const bills =
+    WORKER_TYPES.reduce(
+      (sum, w) =>
+        sum + (game.workers[w.id] ?? []).length * getHireCost(game, w.id),
+      0,
+    ) + maintenanceDue(game);
+  const leftWithout = game.money - bills;
+  const leftWith = leftWithout - escortCost;
+  const assessmentNote =
+    goldNeeded <= 0
+      ? null
+      : leftWithout < goldNeeded
+        ? locale === "zh"
+          ? `⚖️ 即使不雇护航，付完工钱和维护费后你也只剩 ${leftWithout} 金币，不够本回合考核所需的 ${goldNeeded} 金币。`
+          : `⚖️ Even without an escort you would hold ${leftWithout} Gold after wages and maintenance, short of the ${goldNeeded} Gold this round's Assessment needs.`
+        : canEscort && leftWith < goldNeeded
+          ? locale === "zh"
+            ? `⚖️ 雇了护航，付完工钱和维护费后你只剩 ${leftWith} 金币，不够本回合考核所需的 ${goldNeeded} 金币。`
+            : `⚖️ With an escort you would hold ${leftWith} Gold after wages and maintenance, short of the ${goldNeeded} Gold this round's Assessment needs.`
+          : null;
   return (
     <div className="max-w-xl mx-auto text-center py-4">
       <div className="text-5xl mb-2">🏴‍☠️</div>
@@ -66,6 +93,11 @@ function PirateAttack({
             {locale === "zh"
               ? "有牙行暗通海盗泄露了你的位置，袭扰概率已计入。"
               : "A corrupt broker leaked your position this round, so the odds above are already raised."}
+          </p>
+        )}
+        {assessmentNote && (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            {assessmentNote}
           </p>
         )}
       </div>
@@ -235,6 +267,11 @@ function SettlementBills({
           <div className="text-sm">
             {describeDemand(assessmentDemand, locale)}
           </div>
+          {arrearsDue(game) > 0 && (
+            <div className="text-sm text-rose-700 dark:text-rose-300">
+              {describeArrears(arrearsDue(game), locale)}
+            </div>
+          )}
           <p className="text-[11px] text-muted-foreground mt-1">
             {locale === "zh"
               ? "在工钱和维护费结算后检查。"

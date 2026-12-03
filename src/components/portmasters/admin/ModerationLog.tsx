@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Eraser, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, apiErrorText } from "@/lib/api";
 import type { ModerationLogEntry } from "@/lib/admin/actions";
 import type { LoggedAction } from "@/lib/admin/rules";
 import { Button } from "@/components/ui/button";
@@ -104,7 +104,12 @@ export function ModerationLog({
       onCleared();
     } catch (err) {
       toast.error(zh ? "无法清空日志" : "Could not clear the log", {
-        description: err instanceof Error ? err.message : undefined,
+        description: apiErrorText(
+          err,
+          locale,
+          "Something went wrong",
+          "出了点问题",
+        ),
       });
     } finally {
       setClearing(false);

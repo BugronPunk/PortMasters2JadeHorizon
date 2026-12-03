@@ -10,6 +10,7 @@ import {
   HORIZON_LEGS,
   difficultyConfig,
   horizonAssessmentRounds,
+  tierOpensOn,
   unlockedTierFor,
   type Difficulty,
   type DifficultyConfig,
@@ -486,7 +487,7 @@ export const TRADE_LINES: TradeLine[] = [
     icon: "⚓",
     light:
       "Every order's freight is 2 Gold cheaper, never below its minimum, before module discounts.",
-    lightZh: "每张订单运费便宜2金币，不低于下限，船械折扣另算。",
+    lightZh: "每张订单运费便宜2金币，不低于下限，船只模块折扣另算。",
     capstone: "No order's freight exceeds 10 Gold before any Edict changes it.",
     capstoneZh: "在敕令改动之前，任何订单运费不超过10金币。",
     tone: "border-sky-500/30 text-sky-200",
@@ -597,7 +598,7 @@ export const ORIGINS: Origin[] = [
     loadout: "Ship level 1, 25 Gold less",
     loadoutZh: "船只1级，少25金币",
     rule: "Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer four choices.",
-    ruleZh: "船坞升级便宜10金币（在船坞折扣之前计算），船械抽选给4个选项。",
+    ruleZh: "船坞升级便宜10金币（在船坞折扣之前计算），船只模块抽选给4个选项。",
     unlockLevel: 2,
   },
   {
@@ -681,7 +682,7 @@ export const BOONS_TIER0: Boon[] = [
     icon: "🌊",
     desc: "Freight is 4 Gold cheaper on every order this round, never below 5 Gold (3 with the Tide Table), before module discounts.",
     descZh:
-      "本回合所有订单运费减4金币，不低于5金币（持有潮汐宝图则不低于3金币），船械折扣另算。",
+      "本回合所有订单运费减4金币，不低于5金币（持有潮汐宝图则不低于3金币），船只模块折扣另算。",
     line: "freight",
     modifiers: { transport_flat_discount: 4 },
   },
@@ -816,6 +817,11 @@ export const BOONS_TIER2: Boon[] = [
 ];
 
 export const BOONS: Boon[] = [...BOONS_TIER0, ...BOONS_TIER1, ...BOONS_TIER2];
+
+// Emergency Loan is the rescue boon: the draft offers it often only while the
+// purse holds less than this, and rarely otherwise. The draft weights, the
+// draft screen's note and the rules guide all read this one figure.
+export const EMERGENCY_LOAN_PURSE = 30;
 
 export type Module = {
   id: string;
@@ -1036,7 +1042,7 @@ export const CURIOS: Curio[] = [
     nameZh: "潮汐宝图",
     icon: "📅",
     desc: "Freight floors at 3 Gold instead of 5 before module discounts.",
-    descZh: "运费下限从5金币降至3金币，船械折扣另算。",
+    descZh: "运费下限从5金币降至3金币，船只模块折扣另算。",
     line: "freight",
     tier: 0,
   },
@@ -1499,7 +1505,7 @@ function charterCopyZh(cfg: DifficultyConfig): string {
     );
     return `• 第 ${round} 回合：${listOfZh(goods)}进入市场，${listOfZh(artisans)}可供雇佣`;
   });
-  return `\n🗺️ 丝路特许：\n${lines.join("\n")}\n• 每次特许还会拓宽两块板面，并为抽选增添新的福缘与船械\n`;
+  return `\n🗺️ 丝路特许：\n${lines.join("\n")}\n• 每次特许还会拓宽两块板面，并为抽选增添新的福缘与船只模块\n`;
 }
 
 // [BILINGUAL] Chinese mirror of horizonCharterCopy.
@@ -1519,7 +1525,7 @@ function horizonCharterCopyZh(cfg: DifficultyConfig): string {
     );
     return `• 第 ${round} 回合：${listOfZh(goods)}进入市场，${listOfZh(artisans)}可供雇佣`;
   });
-  return `\n🗺️ 航路渐开：\n${lines.join("\n")}\n• 每多一个航段，两块板面都会拓宽，福缘与船械的抽选也随之丰富\n`;
+  return `\n🗺️ 航路渐开：\n${lines.join("\n")}\n• 每多一个航段，两块板面都会拓宽，福缘与船只模块的抽选也随之丰富\n`;
 }
 
 export function tutorialSteps(
@@ -1680,11 +1686,11 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
             content: `<p>Each leg ends with an <strong>Imperial Assessment</strong>, checked right after wages and maintenance in Phase 3. The assessor asks one of three things:</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li><strong>Tribute</strong>: pay a fixed amount of Gold.</li>
-  <li><strong>Levy</strong>: deliver goods to a named port as a trade order on your board. Clearing that order is what clears the Levy.</li>
-  <li><strong>Feat</strong>: complete a number of trade orders in the round, or end the round holding a set amount of Gold.</li>
+  <li><strong>Levy</strong>: deliver goods as a trade order on your board. It waits at the port where the assessor ends the leg, and the goods change from voyage to voyage. Clearing that order is what clears the Levy.</li>
+  <li><strong>Feat</strong>: complete a number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid.</li>
 </ul>
 <p>Every Assessment also carries an <strong>Edict</strong> for the whole round, announced in advance. Edicts cover doubled freight, doubled VAT, two fewer cargo lots, no escorts, lower paying Silk orders, or a round with no boon at all.</p>
-<p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""}`}</p>
+<p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""} A Tribute you could not pay is not forgiven either: it falls due in full at your next Assessment, on top of that demand.`}</p>
 <p>Check the status panel or the settlement screen any time. Both read the same demand the assessor will check, every adjustment included.</p>`,
           },
           {
@@ -1911,7 +1917,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
 <p>有些港口带有<strong>特质</strong>。特质按航段逐港随机，落笔之前先读卡：</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li>🎪 <strong>集市日</strong>：市场上多出两批货物。</li>
-  <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船械抽取提供四个选项。</li>
+  <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船只模块抽取提供四个选项。</li>
   <li>🏯 <strong>会馆</strong>：在此雇得的匠人一到手便是熟练匠。</li>
   <li>🧾 <strong>税关</strong>：传闻免费，但结算时所得税高出五个百分点。</li>
   <li>🏴‍☠️ <strong>海盗水域</strong>：订单酬劳多两成，海盗来袭的概率在各项减免之前高出十个百分点。</li>
@@ -1924,11 +1930,11 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
             content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在第三阶段的匠人工钱与船只维护之后核对。考核使只问三件事之一：</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
   <li><strong>贡金</strong>：缴纳一笔固定数额的金币。</li>
-  <li><strong>征课</strong>：作为交易板上的订单，向指定港口交付货物。清掉那笔订单，便是清掉了征课。</li>
-  <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或回合结束时手中持有一定数额的金币。</li>
+  <li><strong>征课</strong>：作为交易板上的订单交付货物。它在考核使所在、本航段最后停靠的港口等候，所需货物每次航程各不相同。清掉那笔订单，便是清掉了征课。</li>
+  <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或在支付本回合工钱和维护费后手中仍持有一定数额的金币。</li>
 </ul>
 <p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳下降，或整整一回合没有福缘。</p>
-<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""}`}</p>
+<p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。`}</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
@@ -1940,9 +1946,9 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
           },
           {
             title: "🧵 商路",
-            content: `<p>每一份福缘、船械与珍玩，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。</p>
+            content: `<p>每一份福缘、船只模块与珍玩，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
-  <li>每件已装配的船械与每件随身的珍玩，都在余下的航程中计入。</li>
+  <li>每件已装配的船只模块与每件随身的珍玩，都在余下的航程中计入。</li>
   <li>每回合抽取的福缘，只计当回合。</li>
   <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
   <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
@@ -1963,7 +1969,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
           {
             title: "🪙 玉印、航海宝鉴与每日航程",
             content: `<p><strong>玉印</strong>是每一档水域之上更险峻的阶梯。玉印 I 一开始便可选择；在同一档下以某枚玉印完成远洋航程，便开启下一枚。所有更低的玉印依然生效，且每枚玉印都会让航程所得名望增加一成。在「开设港口」或「独自启航」对话框中选择玉印；超出你纪录的玉印会被锁住，并写明须先通过的是哪一枚。</p>
-<p><strong>航海宝鉴</strong>是伴随你账号的书卷。名望开启书页，每一件珍玩、福缘、船械、港口、见闻与出身，初次呈上时充盈书页，被选用后再添一枚「已用」的印记。「航程」页会记住你最近五十段远航。从大厅的船长传承卡片打开它。</p>
+<p><strong>航海宝鉴</strong>是伴随你账号的书卷。名望开启书页，每一件珍玩、福缘、船只模块、港口、见闻与出身，初次呈上时充盈书页，被选用后再添一枚「已用」的印记。「航程」页会记住你最近五十段远航。从大厅的船长传承卡片打开它。</p>
 <p><strong>每日航程</strong>是每天一次、由同一粒种子生长的航程，对所有船长一视同仁：同样的水域、出身、海图、市场与考核。它独自进行，不附玉印，只有一次机会。你可以续上，却不能重来。它的榜单按通过的航段、再按声望、再按金币，为与你同行过的船长排位。</p>`,
           },
         ]
@@ -2003,6 +2009,15 @@ export function guideText(
   const mandates = horizon ? [] : mandateRounds(cfg);
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
+  // When the second and third content tiers open in this voyage, worded once
+  // for the boon and module notes below. An empty list means they never open
+  // here, which is true of a classic Fair Winds voyage.
+  const laterTierRounds = [1, 2]
+    .map((tier) => tierOpensOn({ difficulty, mode }, tier))
+    .filter((round): round is number => round !== null);
+  const laterTierNote = laterTierRounds.length
+    ? `the later tiers open on round${laterTierRounds.length === 1 ? "" : "s"} ${laterTierRounds.join(" and ")}`
+    : "no later tier ever opens in these waters";
   const watch = burdenById("under_watch");
   const owed = burdenById("owed_favor");
   const ill = burdenById("ill_repute");
@@ -2062,7 +2077,7 @@ ${horizon ? horizonCharterCopy(cfg) : charterCopy(cfg)}
 • Income Tax: 10% on each round's net profit, charged as the round closes
 
 🔮 Broker's Whisper:
-• Phase 1: Click "Broker's Rumor Board" to open the window
+• Phase 1: Click "Broker's Whisper" to open the window
 • Spend 5 Gold to buy a "rumor" about Phase 2 demand
 • Revealed intel guarantees matching orders will appear
 • A rumor is always true and always delivered, on every tier${cfg.brokerCorruption ? `\n• Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid risk rises, and the log tells you when` : ""}
@@ -2082,6 +2097,17 @@ ${
 • Phase 4: Upgrade your ship to unlock Module Slots
 • Draft powerful modules to create unique synergies
 • Swap modules to adapt to your current run!
+• A draft deals only from what this voyage has opened; ${laterTierNote}
+• Installed modules never return to a draft${horizon ? ", and Renown fences some off until its pages open" : ""}
+• A swap is free and once each round: it deals modules you were not just shown whenever enough remain
+• The draft screen states the exact pool, every lock, and when the rest arrives
+
+🧭 Boon Draft:
+• Phase 5: choose one boon for the coming round from the tiers this voyage has opened
+• The founding tier holds eight boons; ${laterTierNote}
+• Artisan's Inspiration waits until an artisan is on your roster, and Emergency Loan is common only while you hold under ${EMERGENCY_LOAN_PURSE} Gold
+• A swap costs 10 Gold${horizon ? " unless an Origin or Seal says otherwise" : ""} and is once each round: it deals boons you were not just offered
+• The draft screen states the exact pool, every condition, and when the rest arrives
 
 🏴‍☠️ Pirates and Escorts:
 • Phase 3, before the bills below: ${raidCopy(cfg)} of losing every Gold coin you're carrying
@@ -2142,10 +2168,10 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 ⚖️ Imperial Assessments:
 • Each leg ends with one, checked after wages and maintenance in Phase 3
 • Tribute: pay a set amount of Gold
-• Levy: deliver goods to a named port as a trade order on your board; clearing that order clears the Levy
-• Feat: complete a set number of trade orders in the round, or end the round holding a set amount of Gold
+• Levy: deliver goods as a trade order on your board, waiting at the port where the assessor ends the leg; clearing that order clears the Levy
+• Feat: complete a set number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid
 • Every Assessment brings an Edict for the whole round: doubled freight, doubled VAT, two fewer cargo lots, no escorts, thinner Silk orders, or a round with no boon
-• ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""}`}
+• ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""} A Tribute you could not pay falls due in full at your next Assessment, on top of that demand.`}
 • The status panel and the settlement screen show the demand and its Edict with Under Watch and the Imperial Writ already counted in
 
 🏺 Jade Curios:
@@ -2207,6 +2233,13 @@ export function guideTextZh(
   const mandates = horizon ? [] : mandateRounds(cfg);
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
+  // The Chinese twin of the later tier note in guideText above.
+  const laterTierRounds = [1, 2]
+    .map((tier) => tierOpensOn({ difficulty, mode }, tier))
+    .filter((round): round is number => round !== null);
+  const laterTierNote = laterTierRounds.length
+    ? `后续档位在第 ${laterTierRounds.join("、")} 回合开放`
+    : "这片水域不会开放后续档位";
   const watch = burdenById("under_watch");
   const owed = burdenById("owed_favor");
   const ill = burdenById("ill_repute");
@@ -2228,10 +2261,10 @@ ${
 • 每场考核是一份贡金、一次征课或一桩功业，且始终附带一道贯穿全回合的敕令
 • ${legs.impoundOnFail ? "考核失败会扣押你的船只，航程就此终结" : "考核失败只会让你处于朝廷监视之下，不会终结航程"}
 • 在较早的考核中过关，可从三件玉制珍玩中择一，玉印 VII 及以上只有两件可选；最后一次过关则以声望嘉奖相赠
-• 福缘、船械与珍玩分属七条商路；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
+• 福缘、船只模块与珍玩分属七条商路；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 玉印高悬于水域之上：每枚玉印叠加所有更低的玉印，并让名望所得增加一成；在同一档完成航程，便开启下一枚玉印
 • 名望在此不带来启航资金：它开启航海宝鉴的书页与更多船长出身
-• 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船械、港口、见闻与出身，以及最近五十段航程
+• 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程
 • 每日航程是每天一次、由同一粒种子生长的航程，对所有船长一视同仁，可续不可重来
 • 远洋港口可以共用一张海图：每位船长绘出同样的港口与见闻，而市场与订单各自独立
 • 远洋航程不安排朝廷旨意；那些回合由朝廷考核接管
@@ -2266,7 +2299,7 @@ ${horizon ? horizonCharterCopyZh(cfg) : charterCopyZh(cfg)}
 • 所得税：按每回合净利润的 10% 征收，于回合结束时计征
 
 🔮 牙行密语：
-• 第一阶段：点击「牙行密语榜」打开窗口
+• 第一阶段：点击「牙行密语」打开窗口
 • 花费 5 金币，买一则关于第二阶段需求的「传闻」
 • 已探明的内情将确保对应的订单出现
 • 传闻永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的传闻，但方位会泄露，本回合的遇袭风险随之升高，事发时日志会有明言" : ""}
@@ -2282,10 +2315,21 @@ ${
 • 想让某位船长而不是手快的人接到你的报价？挂单时在「对象」下选中其名字：此单只有你们二人可见
 `
 }
-🔧 船械：
-• 第四阶段：升级你的船只，开启船械槽位
-• 抽取强力的船械，构筑独特的配合
-• 更换船械，随机应变，应对眼前的航程！
+🔧 船只模块：
+• 第四阶段：升级你的船只，开启船只模块槽位
+• 抽取强力的船只模块，构筑独特的配合
+• 更换船只模块，随机应变，应对眼前的航程！
+• 抽取只会来自本航程已开放的档位；${laterTierNote}
+• 已装备的船只模块不会再出现${horizon ? "，部分船只模块还要等名望翻到相应书页" : ""}
+• 换一批免费，每回合限一次：只要还有没见过的船只模块，就优先给出刚才没有出现过的选择
+• 抽取画面会写明确切的池子、每一道锁，以及其余内容何时到来
+
+🧭 福缘抽取：
+• 第五阶段：从本航程已开放的档位中，为下个回合挑选一项福缘
+• 初始档有八种福缘；${laterTierNote}
+• 「匠人灵感」要等你雇到匠人才会出现；「紧急钱庄」只有在你手头不足 ${EMERGENCY_LOAN_PURSE} 金币时才算常见
+• 换一批要花 10 金币${horizon ? "，除非出身或玉印另有规定" : ""}，每回合限一次：只会给出刚才没有出现过的福缘
+• 抽取画面会写明确切的池子、每一项条件，以及其余内容何时到来
 
 🏴‍☠️ 海盗与护航：
 • 第三阶段、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
@@ -2337,7 +2381,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
       ? `
 🧭 港口特质：
 • 集市日：该港市场多出两批货物
-• 船坞：船只升级费用便宜四分之一，船械抽取提供四个选项
+• 船坞：船只升级费用便宜四分之一，船只模块抽取提供四个选项
 • 会馆：以此为停靠港时雇得的匠人，一到手便是熟练匠
 • 税关：牙行传闻免费，所得税高出五个百分点
 • 海盗水域：订单酬劳多两成，海盗掷骰在各项减免之前高出十个百分点
@@ -2346,10 +2390,10 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 ⚖️ 朝廷考核：
 • 每个航段收尾一场，在第三阶段的工钱与维护之后核对
 • 贡金：缴纳一定数额的金币
-• 征课：作为交易板上的订单向指定港口交货；清掉那笔订单，便清掉了征课
-• 功业：本回合内完成一定数量的交易订单，或回合结束时持有一定数额的金币
+• 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；清掉那笔订单，便清掉了征课
+• 功业：本回合内完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币
 • 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳缩水，或整整一回合没有福缘
-• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""}`}
+• ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。`}
 • 状态面板与结算界面所示的要求与敕令，都已把朝廷监视与皇命恩诏计入其中
 
 🏺 玉制珍玩：
@@ -2359,10 +2403,10 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 
 🧵 商路：
 • 共七条：织造、窑火、航运、牙行、南洋、匠坊、账房
-• 每件已装配的船械与每件随身的珍玩，整个航程都计入；当回合的福缘只计到回合结束
+• 每件已装配的船只模块与每件随身的珍玩，整个航程都计入；当回合的福缘只计到回合结束
 • 集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 「船只」页会列出每条商路、件数，以及每个已点亮的门槛正在生效的加成
-• 远洋的福缘与船械抽取，会倾向于你只差一件便能点亮的商路
+• 远洋的福缘与船只模块抽取，会倾向于你只差一件便能点亮的商路
 
 👁️ 负担：
 • ${watch?.descZh ?? watch?.desc ?? ""}
@@ -2388,7 +2432,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 ${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}1. 港口采购：在港口购买主材（以及牙行传闻）
 ${solo ? "" : "   ↳ 随后开启易物窗口，在交易阶段之前\n"}2. 交易阶段：完成订单
 3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}
-4. 船坞：改良船只并装配船械
+4. 船坞：改良船只并装配船只模块
 
 ⌨️ 快捷键：
 • Ctrl+S：保存游戏

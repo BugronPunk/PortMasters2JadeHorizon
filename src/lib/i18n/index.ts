@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import React from "react";
+import { toast } from "sonner";
 import { uiString } from "./strings";
 
 export type Locale = "en" | "zh";
@@ -49,6 +50,11 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
+    // A toast is drawn once, in the language it was fired in, so one still
+    // on screen after the switch would sit in the new interface in the old
+    // tongue. Clear them; anything important is also in the in game
+    // notification history, which redraws on every render.
+    toast.dismiss();
     try {
       localStorage.setItem(STORAGE_KEY, l);
     } catch {}

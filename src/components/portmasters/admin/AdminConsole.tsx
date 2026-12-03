@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, type SelfUser } from "@/lib/api";
+import { api, apiErrorText, type SelfUser } from "@/lib/api";
 import type { AdminPlayer, ModerationLogEntry } from "@/lib/admin/actions";
 import {
   bulkEligibility,
@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
 import { Avatar, Pill } from "../shared";
+import { LocaleToggle } from "../LocaleToggle";
 import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
 import { PlayerActionDialog, type PendingAction } from "./PlayerActionDialog";
@@ -112,13 +113,18 @@ export function AdminConsole({
       });
     } catch (err) {
       toast.error(zh ? "无法载入船长名册" : "Could not load the roster", {
-        description: err instanceof Error ? err.message : undefined,
+        description: apiErrorText(
+          err,
+          locale,
+          "Something went wrong",
+          "出了点问题",
+        ),
       });
       void recheckRole();
     } finally {
       setLoadingPlayers(false);
     }
-  }, [search, page, recheckRole, zh]);
+  }, [search, page, recheckRole, locale, zh]);
 
   const loadLog = useCallback(async () => {
     setLoadingLog(true);
@@ -220,6 +226,7 @@ export function AdminConsole({
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <LocaleToggle />
             <Link href="/" className="pm-pressable">
               <Pill tone="sea">
                 <ArrowLeft className="h-3 w-3" />{" "}

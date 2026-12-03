@@ -9,6 +9,7 @@ import {
   choosePortOfCall,
   isAssessmentChartRound,
   pendingTiding,
+  portGoods,
   resolveTiding,
   setSail,
   shedBurdenAtTemple,
@@ -20,6 +21,8 @@ import {
 import {
   burdenById,
   curioById,
+  ICONS,
+  ITEM_NAMES_ZH,
   PORT_NAMES_ZH,
   type Burden,
   type Curio,
@@ -118,7 +121,13 @@ export function SeaChart({
         {uiString("round", locale)} {game.currentRound}
         {game.chart
           ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
-          : ""}. {uiString("choose_port", locale)}
+          : ""}.{" "}
+        {options.length === 1
+          ? uiString(
+              assessment ? "chart_assessor_only" : "chart_one_port",
+              locale,
+            )
+          : uiString("choose_port", locale)}
       </p>
       {!game.solo && (
         <ReadyBar
@@ -162,6 +171,9 @@ export function SeaChart({
               const cardTrait = game.chart?.traits[card.port];
               const info = cardTrait ? CHART_TRAIT_INFO[cardTrait] : null;
               const isSelected = selected === card.port;
+              // What this port's market leans toward, so cards differ by
+              // more than their names.
+              const goods = portGoods(game, card.port);
               return (
                 <motion.div
                   key={card.port}
@@ -185,6 +197,19 @@ export function SeaChart({
                   <div className="font-semibold text-foreground mb-2">
                     {localeName(card.port, PORT_NAMES_ZH, locale)}
                   </div>
+                  {goods.length > 0 && (
+                    <div className="text-[11px] text-muted-foreground mb-2">
+                      {locale === "zh"
+                        ? "特产（此处更多也更便宜）："
+                        : "Known for (more of it, and cheaper): "}
+                      {goods
+                        .map(
+                          (g) =>
+                            `${ICONS[g] ?? ""}${localeName(g, ITEM_NAMES_ZH, locale)}`,
+                        )
+                        .join(locale === "zh" ? "、" : ", ")}
+                    </div>
+                  )}
                   {info && (
                     <div className="rounded-lg border border-teal-500/25 bg-teal-500/[0.06] px-2.5 py-1.5 mb-2 text-[11px] leading-relaxed">
                       <div className="font-semibold">

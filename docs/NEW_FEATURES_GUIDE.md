@@ -446,7 +446,7 @@ The [Horizon Plan](HORIZON_PLAN.md) adds a second way to play beside the classic
 
 A Horizon Voyage cuts the game into legs. Fair Winds has two legs of four rounds; Open Waters has three legs of four; Monsoon Season has legs of six, six and four. On the last round of each leg the Emperor's assessor checks one demand, right after your wages and maintenance are paid. Pass it and you choose one of three Jade Curios, or two under Seal VII, to keep for the rest of the voyage. Pass the final one and the voyage is complete, with 25 extra Reputation. Fail on Fair Winds and you sail on Under Watch, which raises the next demand by a quarter. Fail on Open Waters or Monsoon Season and your ship is impounded, ending the voyage on the spot.
 
-Every round opens on the Sea Chart. The leg is laid out as columns, one per round, and each port card names the ports it leads to next round. Choose one port of call, then Set Sail. The port holds that round's market, and if it carries a trait, the trait applies until the round ends. The traits are Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters, and Temple. The Temple lets you pay to lift a Burden, or buy a Jade Curio from a choice of two, at prices that rise each leg.
+Every round opens on the Sea Chart. The leg is laid out as columns, one per round, and each port card names the ports it leads to next round. Choose one port of call, then Set Sail. Each new leg keeps every port already opened and adds its own, and a port you have just sailed from is not offered again the next round unless the leg has too few ports to avoid it. The port holds that round's market, and if it carries a trait, the trait applies until the round ends. The traits are Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters, and Temple. The Temple lets you pay to lift a Burden, or buy a Jade Curio from a choice of two, at prices that rise each leg.
 
 Some chart cards carry a Tiding marker. Choosing that port opens a short story with one real choice. Each answer lists its stakes in plain words, and where an answer can go more than one way, an odds word taken from the actual weights the roll uses: likely, possibly, or rarely. An outcome can pay Gold or cargo, cost you either, hire a skilled artisan, grant a Jade Curio, lay a Burden, or lift one. Set Sail stays closed until the Tiding is answered, and the resolved card stays on the chart for the rest of the round. A reload shows the same result rather than rolling again.
 
@@ -454,7 +454,7 @@ Trade Lines are the build layer underneath everything else on a Horizon Voyage. 
 
 Each line has its own pair of rewards. Loom makes Hemp and Silk cost 1 Gold less per unit, then pays 15% more on Brocade and Sachet orders. Kiln does the same for Porcelain Clay and Copper Ore, then Celadon Ware and Bronze Mirror. Freight takes 2 Gold off every order's shipping, never below its minimum and before module discounts, then caps any order's shipping at 10 Gold before any Edict changes it. Broker makes rumors cost 2 Gold less, then pays 15% more on orders backed by a revealed tip. Southern Seas lowers pirate raid risk by 10%, then pays 15% more on Foreign Balm and Pearl String orders. Crew cuts wages by 10%, then gives every working artisan one extra item. Ledger lowers income tax by 2 points, then halves VAT.
 
-Every Assessment round also brings an Edict, a rule for that round only: doubled freight, doubled VAT, two fewer cargo lots, no escorts, Silk orders paying 20% less, or no boon at all. The demand itself is one of three kinds. A Tribute asks for Gold. A Levy asks for goods, delivered through a mandatory order on your trade board. A Feat asks for a deed within the round, such as filling three orders or holding a stated sum of Gold after the bills.
+Every Assessment round also brings an Edict, a rule for that round only: doubled freight, doubled VAT, two fewer cargo lots, no escorts, Silk orders paying 20% less, or no boon at all. The demand itself is one of three kinds. A Tribute asks for Gold. A Levy asks for goods, delivered through a mandatory order on your trade board; the goods change from voyage to voyage, and the Levy waits at the assessor's port, the last stop of the leg's chart. A Feat asks for a deed within the round, such as filling three orders or holding a stated sum of Gold after the bills.
 
 A solo voyage is always a Horizon Voyage. Choose Sail Alone in the lobby, pick a tier, and the voyage starts at once. It is private, takes no other captains, and skips bartering. Loans, aid, backing, Convoy Ventures, Word on the Docks and Tidewatch Alerts stay out of it, while the Harbor Pulse still reacts to your own buying. Nobody is crowned Sea Master on a solo voyage, but Renown and the merits that do not need a crown still count.
 
@@ -462,16 +462,18 @@ A Captain Origin is who you are before the voyage begins. Each origin is a start
 
 ### What you will actually see on screen
 
-- A Sea Chart as the first screen of every Horizon round, with a column of port cards, each naming its trait, any Tiding marker, and the ports it leads to next.
+- A Sea Chart as the first screen of every Horizon round, with a column of port cards, each naming the goods it is known for, its trait, any Tiding marker, and the ports it leads to next. A round with only one card says the course is set instead of asking you to choose.
 - A parchment Tiding card after choosing a marked port, listing each answer with its stakes and odds, and a resolved card that stays for the round once answered.
 - A Burdens row in the status panel listing whatever weighs on you, and the Temple's rites to lift one.
 - A Jade Curio shelf under the ship modules in your status panel, listing every curio you carry and marking any that are spent.
-- A status panel line naming the next Assessment, its round, its demand and its Edict, from the first round of the leg onward.
+- A status panel line naming the next Assessment, its round, its demand and its Edict, from the first round of the leg onward, plus a line for any Tribute still owed.
+- A note on the pirate screen of an Assessment round when an escort would leave you short of the Gold the Assessment needs after wages and maintenance, or when you are short of it either way.
 - A curio draft after a passed Assessment on a leg that is not the last, showing three cards to choose from, or two under Seal VII.
 - An Assessment report in the round log after maintenance: the demand, whether it passed, and any Under Watch or impounding that follows.
 - A small line badge on every boon card and module card, and on every Jade Curio card that belongs to a line, naming its line and, on a Horizon Voyage, showing how many pieces of that line you hold as 0/3 through 3/3.
 - A badge turns to its line's color at two pieces and adds a soft glow at three, and the Ship tab of your status panel lists all seven lines under your modules and above your curios, with how many are lit out of seven and the exact light and capstone text for any line at two or three pieces.
-- The same badges on the modules offered in the Shipyard and on the modules already installed, so a swap can be judged by its line as well as its own effect.
+- The same badges on the modules offered in the Shipyard and on the modules already installed, so a swap can be judged by its line as well as its own effect. The swap button says when no other module is left to draft, and a note says when only part of a swapped batch can be new.
+- A note under the boon and module drafts stating what the draft can deal this round and why the rest is missing: the tier and leg schedule, any Renown lock on a module, every installed module, the two boons that wait on the captain's situation, and when the closed tiers arrive. The rules guide carries the same explanation in both languages.
 - An origin picker on the Welcome screen of a Horizon harbor, one card per origin, with locked cards naming the Renown they need and a starting funds line that previews the true opening purse.
 - The same picker in the Sail Alone dialog, with The Free Trader selected by default.
 - An Origin row at the top of the Ship tab naming the origin you sailed with.
@@ -486,7 +488,7 @@ You can do all of this alone.
 3. On a later round, look for a card marked "A Tiding waits here". Choose that port and confirm the parchment story appears. Confirm each answer lists its stakes and, where there is more than one outcome, an odds word. Confirm Set Sail is disabled until you answer, that the resolved card then stays, and that the Tiding cannot be answered twice.
 4. Open the status panel and confirm the next Assessment is shown for round 4, with its demand and its Edict.
 5. On round 4, take the Edict into account while you play, then finish the round. Confirm the log reports the Assessment after maintenance, and confirm your Gold was charged if the demand was a Tribute. If you passed, confirm the curio offer appears (three, or two under Seal VII) and the one you pick lands on the curio shelf.
-6. If you failed on Fair Winds, confirm Under Watch appears in your status and the next Assessment's demand is higher by a quarter. Confirm no curio offer appears.
+6. If you failed on Fair Winds, confirm Under Watch appears in your status and the next Assessment's demand is higher by a quarter. Confirm no curio offer appears. If the failed demand was a Tribute, confirm the status panel and the settlement screen also show the unpaid sum as due, and that the next Assessment takes it along with its own demand.
 7. Finish round 8. Confirm a pass ends the voyage as completed with 25 extra Reputation, and confirm no crown is awarded on the solo voyage.
 8. Start a second solo voyage on Open Waters and fail an Assessment. Confirm the ship is impounded, the voyage ends at once, and no curio is offered.
 9. Start a solo Horizon voyage on Fair Winds and open the first boon draft. Confirm each boon card carries a line badge naming its line and reading 0/3.
@@ -633,15 +635,15 @@ A single captain can confirm all of this alone. For the shared chart, you need a
 
 ### What it actually does, in plain words
 
-Every player facing word in the game can be read in English or in Simplified Chinese: the sign in screen and Lobby, the tutorial and both help guides, every phase panel, dialog, tooltip, notification, glossary entry, error message, and every content table (waters, goods, artisans, boons, ship modules, Jade Curios, Edicts, Burdens, origins, seals, ports, port traits, and Tidings). The choice is personal. It does not change the rules, the seed, the market, or anything another captain sees, and switching mid voyage never touches your Gold, cargo, ship, or progress.
+Every player facing word in the game can be read in English or in Simplified Chinese: the sign in screen and Lobby, the Harbor Office, the tutorial and both help guides, every phase panel, dialog, tooltip, notification, glossary entry, error message, and every content table (waters, goods, artisans, boons, ship modules, Jade Curios, Edicts, Burdens, origins, seals, ports, port traits, and Tidings). The choice is personal. It does not change the rules, the seed, the market, or anything another captain sees, and switching mid voyage never touches your Gold, cargo, ship, or progress.
 
 ### Where to find it and how to use it
 
-Look for the language button in the top right of the sign in screen, the Lobby header, and the in voyage header. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Press it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
+Look for the language button in the top right of the sign in screen, the Lobby header, the in voyage header, and the Harbor Office. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Press it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
 
 ### What you will actually see on screen
 
-The whole interface changes at once, with no reload and no lost progress. Chinese text uses the same parchment and jade styling as English, and the game's own vocabulary stays consistent throughout: 声望 for Reputation, 名望 for Renown, 朝廷考核 for Imperial Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, 船械 for Module, and 玉制珍玩 for Jade Curio. Tooltips, the Almanac, and the resolved card of a Tiding all follow the switch as well.
+The whole interface changes at once, with no reload and no lost progress. Chinese text uses the same parchment and jade styling as English, and the game's own vocabulary stays consistent throughout: 声望 for Reputation, 名望 for Renown, 朝廷考核 for Imperial Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, 船只模块 for Module, and 玉制珍玩 for Jade Curio. Tooltips, the Almanac, and the resolved card of a Tiding all follow the switch as well.
 
 ### Step by step: how to confirm it is working
 
@@ -651,7 +653,7 @@ A single captain can confirm this alone. For the per captain claim, sit a second
 2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch, and confirm the language button now shows the other language.
 3. Start or resume a voyage and press the language button mid round. Confirm the current screen changes at once, your Gold, cargo, and phase are untouched, and the other captain's screen stays in their own language.
 4. Hover any underlined term and confirm the glossary tooltip is in the same language as the screen.
-5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Confirm both guides and every Almanac page, including Tidings and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
+5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Confirm both guides and every Almanac page, including the boon and module draft sections, Tidings, and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
 6. Answer a Tiding and confirm the resolved card and its result line are in the current language.
 
 ---
@@ -681,7 +683,7 @@ A single captain can confirm this alone. For the per captain claim, sit a second
 | The Almanac             | Only the captain whose book it is                                                            | Open the Almanac on the Captain's Legacy card: seven tabs of pages, Seen and Used marks, the Renown schedule, and the last fifty voyages                                                                                                                                    | Always available; pages open as Renown rises, and marks arrive as content is offered and chosen                                                              |
 | Daily Voyage            | Every captain, with a board limited to the captains they have sailed with                    | A Lobby card with the day's waters, origin, first Assessment, and One attempt pill; The Daily Board dialog; and the ending panel in place of a restart                                                                                                                      | One attempt per UTC day; resumable but never restartable, with a new voyage at each UTC day                                                                  |
 | Shared Sea Chart        | Every captain in a Horizon harbor that turns it on                                           | A Shared Sea Chart switch in Chart a Harbor, a Shared Sea Chart pill on the harbor card, and the same port cards and Tiding markers for the whole harbor                                                                                                                    | Chosen when the harbor is created; markets, orders, drafts, and Assessments stay personal to each captain                                                    |
-| Bilingual Harbor        | Entirely personal; each captain picks their own language                                     | A language button on the sign in screen, the Lobby header, and the in voyage header, with every screen, dialog, tooltip, notification, and content table following it                                                                                                       | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
+| Bilingual Harbor        | Entirely personal; each captain picks their own language                                     | A language button on the sign in screen, the Lobby header, the in voyage header, and the Harbor Office, with every screen, dialog, tooltip, notification, and content table following it                                                                                    | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
 
 ---
 

@@ -26,7 +26,11 @@ import {
   CURIOS,
   EDICTS,
   MODULES,
+  COMMODITIES,
+  RECIPES,
   ORIGINS,
+  PORTS_TIER0,
+  PORTS_TIER1,
   TRADE_LINES,
   guideText,
   ITEMS,
@@ -42,6 +46,7 @@ import {
 } from "../../src/lib/game/constants";
 import {
   HORIZON_LEGS,
+  MANDATE_TEMPLATES,
   difficultyConfig,
   escortRateFor,
   horizonAssessmentRounds,
@@ -116,6 +121,9 @@ import {
   calcVAT,
   chartOptions,
   chartPortsForLeg,
+  chartNewPortsForLeg,
+  assessorPortForLeg,
+  portGoods,
   chartPreview,
   chooseCurio,
   choosePortOfCall,
@@ -166,6 +174,7 @@ import {
   rumorQuote,
   rumorUnitCost,
   scaledDemand,
+  assessmentGoldNeeded,
   setSail,
   settleAssessment,
   shedBurdenAtTemple,
@@ -186,6 +195,7 @@ import {
   UNDER_WATCH_SCALE,
   upgradeShip,
 } from "../../src/lib/game/engine";
+import { rollAssessmentSchedule } from "../../src/lib/game/engine/horizon";
 import {
   countsAsSolvent,
   crownWinner,
@@ -452,6 +462,153 @@ test("a failed Tribute on Fair Winds leaves Under Watch instead of ending the vo
   assertEqual(s.phase, 4, "moves on to the Shipyard");
 });
 
+test("a lapsed Tribute on Fair Winds is carried to the next Assessment", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.phase = 3;
+  s.money = 0;
+  s.fixedCost = 0;
+  s.assessments = [
+    assessment(4, { kind: "tribute", gold: 45 }),
+    assessment(8, { kind: "tribute", gold: 120 }, { leg: 2, final: true }),
+  ];
+  const logs: string[] = [];
+  finishSettlement(s, logs);
+  assertEqual(s.tributeArrears, 45, "the unpaid Tribute is owed");
+  assert(
+    logs.includes("⚖️ The unpaid 45 Gold is carried to your next Assessment."),
+    "the log says the sum is carried",
+  );
+});
+
+test("a failed Levy or Feat carries nothing of its own", () => {
+  const s = horizonState("fair_winds", 4, false);
+  s.phase = 3;
+  s.money = 0;
+  s.fixedCost = 0;
+  s.orderCount = 0;
+  s.assessments = [
+    assessment(4, { kind: "feat", feat: "orders", count: 3 }),
+    assessment(8, { kind: "tribute", gold: 120 }, { leg: 2, final: true }),
+  ];
+  finishSettlement(s, []);
+  assertEqual(s.assessments[0].result, "failed", "setup: the Feat fails");
+  assertEqual(s.tributeArrears, 0, "only an unpaid Tribute is owed");
+});
+
+test("arrears fall due on top of Under Watch, so a lapse never costs less than paying", () => {
+  const finalWith = (money: number) => {
+    const s = horizonState("fair_winds", 8, false);
+    s.phase = 3;
+    s.money = money;
+    s.fixedCost = 0;
+    s.burdens = ["under_watch"];
+    s.tributeArrears = 45;
+    s.assessments = [
+      assessment(8, { kind: "tribute", gold: 120 }, { leg: 2, final: true }),
+    ];
+    finishSettlement(s, []);
+    return s;
+  };
+  const due = Math.ceil(120 * UNDER_WATCH_SCALE) + 45;
+  assert(due > 45 + 120, "the lapse costs more than paying both on time");
+  const short = finalWith(due - 1);
+  assertEqual(
+    short.assessments[0].result,
+    "failed",
+    "one Gold short of the demand plus arrears fails",
+  );
+  assertEqual(short.money, due - 1, "a failed check takes nothing");
+  assertEqual(
+    short.tributeArrears,
+    0,
+    "the voyage is done, so nothing is carried",
+  );
+  const paid = finalWith(due);
+  assertEqual(
+    paid.assessments[0].result,
+    "passed",
+    "demand plus arrears passes",
+  );
+  assertEqual(paid.money, 0, "both sums are taken");
+  assertEqual(paid.tributeArrears, 0, "and nothing is owed afterwards");
+});
+
+test("a Levy delivered while arrears go unpaid still fails", () => {
+  const levyWith = (money: number) => {
+    const s = horizonState("fair_winds", 8, false);
+    s.tributeArrears = 45;
+    s.assessments = [
+      assessment(
+        8,
+        {
+          kind: "levy",
+          port: "Quanzhou Port",
+          resources: [{ type: "Hemp", required: 2 }],
+          reward: 30,
+        },
+        { leg: 2, final: true },
+      ),
+    ];
+    startPhase2(s, ctx, []);
+    const levy = s.customerCards.find((o) => o.isLevy)!;
+    s.inventory.Hemp = 5;
+    s.money = 100;
+    completeOrder(s, levy.id, []);
+    s.money = money;
+    s.phase = 3;
+    s.fixedCost = 0;
+    const logs: string[] = [];
+    finishSettlement(s, logs);
+    return { s, logs };
+  };
+  const short = levyWith(44);
+  assertEqual(
+    short.s.assessments[0].result,
+    "failed",
+    "delivery alone is not enough",
+  );
+  assert(
+    short.logs.includes(
+      "⚖️ You still owe 45 Gold from an unpaid Tribute and hold only 44.",
+    ),
+    "the log says the arrears were the problem",
+  );
+  const paid = levyWith(45);
+  assertEqual(
+    paid.s.assessments[0].result,
+    "passed",
+    "delivery and arrears pass",
+  );
+  assertEqual(paid.s.money, 0, "the arrears are taken");
+});
+
+test("assessmentGoldNeeded counts the arrears on top of the demand", () => {
+  const s = horizonState("fair_winds", 8, false);
+  s.tributeArrears = 45;
+  s.assessments = [
+    assessment(
+      8,
+      { kind: "feat", feat: "hold_gold", gold: 180 },
+      { leg: 2, final: true },
+    ),
+  ];
+  assertEqual(assessmentGoldNeeded(s), 225, "hold 180 after paying 45");
+  s.assessments = [
+    assessment(
+      8,
+      { kind: "feat", feat: "orders", count: 5 },
+      { leg: 2, final: true },
+    ),
+  ];
+  assertEqual(
+    assessmentGoldNeeded(s),
+    45,
+    "an orders Feat needs only the arrears",
+  );
+  s.tributeArrears = 0;
+  assertEqual(assessmentGoldNeeded(s), 0, "and nothing once nothing is owed");
+});
+
 test("a failed Assessment on Open Waters impounds the ship and ends the voyage", () => {
   const s = horizonState("open_waters", 4, false);
   s.phase = 3;
@@ -530,6 +687,131 @@ test("a Levy appears as an Imperial order and is cleared by delivering it", () =
   assertEqual(s.assessments[0].result, "passed", "delivery clears the Levy");
 });
 
+// Every Levy a run of seeds rolls, with the leg it fell on.
+function levies(
+  difficulty: Difficulty,
+  seeds: number,
+  chartSeed?: (seed: string) => string,
+): {
+  leg: number;
+  seed: string;
+  demand: Extract<AssessmentDemand, { kind: "levy" }>;
+}[] {
+  const out: {
+    leg: number;
+    seed: string;
+    demand: Extract<AssessmentDemand, { kind: "levy" }>;
+  }[] = [];
+  for (let i = 0; i < seeds; i++) {
+    const seed = `levy:${difficulty}:${i}`;
+    for (const a of rollAssessmentSchedule(
+      seed,
+      difficulty,
+      0,
+      chartSeed?.(seed) ?? seed,
+    ))
+      if (a.demand.kind === "levy")
+        out.push({ leg: a.leg, seed, demand: a.demand });
+  }
+  return out;
+}
+
+test("a Levy waits at the port the chart ends its leg on", () => {
+  for (const difficulty of [
+    "fair_winds",
+    "open_waters",
+    "monsoon",
+  ] as Difficulty[]) {
+    const found = levies(difficulty, 60);
+    assert(found.length > 0, `${difficulty}: the seeds roll some Levies`);
+    for (const { leg, seed, demand } of found)
+      assertEqual(
+        demand.port,
+        assessorPortForLeg(seed, 0, leg),
+        `${difficulty} leg ${leg}: the Levy names the assessor's port`,
+      );
+  }
+  // And the voyage itself charts that same port as the leg's last stop.
+  const s = createInitialGameState(0, 1, 0, "open_waters", {
+    mode: "horizon",
+    solo: true,
+  });
+  const voyageCtx: GameContext = { seedBase: "levy:voyage" };
+  beginVoyage(s, voyageCtx, []);
+  const first = s.assessments[0];
+  const chart = s.chart!;
+  assertEqual(
+    chart.columns[chart.columns.length - 1][0].port,
+    assessorPortForLeg("levy:voyage", 0, 1),
+    "the first leg's chart ends at the assessor's port",
+  );
+  if (first.demand.kind === "levy")
+    assertEqual(
+      first.demand.port,
+      chart.columns[chart.columns.length - 1][0].port,
+      "and a Levy there names it",
+    );
+});
+
+test("on a shared chart every captain's Levy names the same port", () => {
+  const shared = (_: string) => "room:shared";
+  for (const { leg, demand } of levies("open_waters", 60, shared))
+    assertEqual(
+      demand.port,
+      assessorPortForLeg("room:shared", 0, leg),
+      `leg ${leg}: the port comes from the shared chart seed, not the captain's own`,
+    );
+});
+
+test("Levy goods vary by voyage but keep the template's shape and worth", () => {
+  const value = (g: string) =>
+    RECIPES[g]?.value ??
+    (COMMODITIES[g]
+      ? (COMMODITIES[g].basePrice[0] + COMMODITIES[g].basePrice[1]) / 2
+      : 0);
+  for (const difficulty of [
+    "fair_winds",
+    "open_waters",
+    "monsoon",
+  ] as Difficulty[]) {
+    const sets = new Map<number, Set<string>>();
+    for (const { leg, demand } of levies(difficulty, 120)) {
+      const template = MANDATE_TEMPLATES[Math.min(leg, 3) - 1].resources;
+      assertArrayEqual(
+        demand.resources.map((r) => r.required),
+        template.map((r) => r.required),
+        `${difficulty} leg ${leg}: the same counts as the template`,
+      );
+      assertEqual(
+        new Set(demand.resources.map((r) => r.type)).size,
+        demand.resources.length,
+        `${difficulty} leg ${leg}: no good is asked for twice`,
+      );
+      demand.resources.forEach((r, i) => {
+        const was = template[i].type;
+        assertEqual(
+          !!RECIPES[r.type],
+          !!RECIPES[was],
+          `${difficulty} leg ${leg}: ${r.type} is the same kind as ${was}`,
+        );
+        const ratio = value(r.type) / value(was);
+        assert(
+          ratio >= 0.5 && ratio <= 2,
+          `${difficulty} leg ${leg}: ${r.type} is worth between half and double ${was}`,
+        );
+      });
+      const key = demand.resources.map((r) => r.type).join("+");
+      if (!sets.has(leg)) sets.set(leg, new Set());
+      sets.get(leg)!.add(key);
+    }
+    for (const [leg, keys] of sets)
+      assert(
+        keys.size > 1,
+        `${difficulty} leg ${leg}: the Levy is not the same list every voyage`,
+      );
+  }
+});
+
 test("describeDemand names each demand plainly", () => {
   assertEqual(
     describeDemand({ kind: "tribute", gold: 45 }),
@@ -553,7 +835,7 @@ test("describeDemand names each demand plainly", () => {
   );
   assertEqual(
     describeDemand({ kind: "feat", feat: "hold_gold", gold: 90 }),
-    "Feat: end the round holding 90 Gold",
+    "Feat: hold 90 Gold after wages and maintenance",
     "feat hold",
   );
 });
@@ -1057,9 +1339,154 @@ test("a new leg charts fresh waters and opens on its whole first column", () => 
     "the new leg opens on its whole first column",
   );
   assert(
-    chartPortsForLeg(2).includes(chart.columns[0][0].port),
-    "the second leg sails the tier one ports",
+    chart.columns[0].some((c) =>
+      (PORTS_TIER1 as readonly string[]).includes(c.port),
+    ),
+    "the second leg opens on a column that shows its new waters",
   );
+});
+
+test("a port card names the open goods its market leans toward", () => {
+  const leg1 = charted(1);
+  assertArrayEqual(
+    portGoods(leg1, "Quanzhou Port"),
+    ["Hemp", "Tea"],
+    "the home coast before any charter",
+  );
+  const leg2 = charted(5);
+  assertArrayEqual(
+    portGoods(leg2, "Quanzhou Port"),
+    ["Hemp", "Tea", "Porcelain Clay"],
+    "a later leg's goods join a home port's list",
+  );
+  assertArrayEqual(
+    portGoods(leg2, "Fuzhou Port"),
+    ["Porcelain Clay"],
+    "a new port is known for its own good",
+  );
+});
+
+test("a later leg keeps every port already opened and features its new waters", () => {
+  assertArrayEqual(
+    [...chartPortsForLeg(2)],
+    [...PORTS_TIER0, ...PORTS_TIER1],
+    "the second leg adds the tier one ports to the home coast",
+  );
+  assertArrayEqual(
+    [...chartNewPortsForLeg(2)],
+    [...PORTS_TIER1],
+    "and names only those as new",
+  );
+  for (let epoch = 0; epoch < 40; epoch++) {
+    const first = charted(5, epoch).chart!.columns[0].map((c) => c.port);
+    assert(
+      first.some((p) => (PORTS_TIER1 as readonly string[]).includes(p)),
+      `epoch ${epoch}: the leg's first round shows a port it just opened`,
+    );
+  }
+});
+
+// Charts every leg of every tier, a few epochs each, for the rules below.
+function everyLegChart(): {
+  label: string;
+  s: GameState;
+  leg: number;
+  epoch: number;
+}[] {
+  const out: { label: string; s: GameState; leg: number; epoch: number }[] = [];
+  for (const difficulty of [
+    "fair_winds",
+    "open_waters",
+    "monsoon",
+  ] as Difficulty[]) {
+    const legs = HORIZON_LEGS[difficulty].legs;
+    legs.forEach((_, i) => {
+      const first = legs.slice(0, i).reduce((t, n) => t + n, 0) + 1;
+      for (let epoch = 0; epoch < 25; epoch++) {
+        const s = createInitialGameState(0, 1, epoch, difficulty, {
+          mode: "horizon",
+          solo: true,
+        });
+        s.currentRound = first;
+        startCharting(s, [], ctx);
+        out.push({
+          label: `${difficulty} leg ${i + 1} epoch ${epoch}`,
+          s,
+          leg: i + 1,
+          epoch,
+        });
+      }
+    });
+  }
+  return out;
+}
+
+test("a port is not offered two rounds running unless the pool is too thin", () => {
+  for (const { label, s, leg, epoch } of everyLegChart()) {
+    const cols = s.chart!.columns.map((col) => col.map((c) => c.port));
+    const assessor = cols[cols.length - 1][0];
+    for (let i = 1; i < cols.length - 1; i++) {
+      const beforeAssessor = i === cols.length - 2;
+      const repeats = cols[i].filter((p) => cols[i - 1].includes(p));
+      if (repeats.length === 0) continue;
+      const open = chartPortsForLeg(leg).filter(
+        (p) => !cols[i - 1].includes(p) && !(beforeAssessor && p === assessor),
+      );
+      assert(
+        open.length < 2,
+        `${label}: column ${i} repeats ${repeats} with ${open.length} fresh ports open`,
+      );
+    }
+    if (leg > 1) {
+      for (let i = 1; i < cols.length; i++)
+        assert(
+          !cols[i].some((p) => cols[i - 1].includes(p)),
+          `${label}: a pool this wide never repeats a port between rounds`,
+        );
+      assert(
+        !cols[0].includes(assessorPortForLeg(ctx.seedBase, epoch, leg - 1)),
+        `${label}: the leg does not open on the port the last leg ended at`,
+      );
+    }
+  }
+});
+
+test("the assessor's port closes the leg and is never the stop before it", () => {
+  for (const { label, s, leg, epoch } of everyLegChart()) {
+    const cols = s.chart!.columns.map((col) => col.map((c) => c.port));
+    const assessor = cols[cols.length - 1];
+    assertArrayEqual(
+      assessor,
+      [assessorPortForLeg(ctx.seedBase, epoch, leg)],
+      `${label}: the last column is the leg's assessor port alone`,
+    );
+    if (cols.length > 1)
+      assert(
+        !cols[cols.length - 2].includes(assessor[0]),
+        `${label}: the round before the Assessment sails somewhere else`,
+      );
+  }
+});
+
+test("every chart card leads into the next column and every stop is reachable", () => {
+  for (const { label, s } of everyLegChart()) {
+    const cols = s.chart!.columns;
+    for (let i = 0; i < cols.length - 1; i++) {
+      const next = cols[i + 1].map((c) => c.port);
+      for (const card of cols[i]) {
+        assert(card.leads.length > 0, `${label}: ${card.port} leads somewhere`);
+        assert(
+          card.leads.every((p) => next.includes(p)),
+          `${label}: ${card.port} leads only into the next column`,
+        );
+      }
+      for (const port of next)
+        assert(
+          cols[i].some((c) => c.leads.includes(port)),
+          `${label}: ${port} can be reached`,
+        );
+    }
+  }
 });
 
 test("the chart offers the first column, then only the chosen card's leads", () => {

@@ -431,12 +431,12 @@ export function Lobby({
       toast.error(
         locale === "zh" ? "无法进入那座港口" : "Could not enter that harbor",
         {
-          description:
-            e instanceof Error
-              ? e.message
-              : locale === "zh"
-                ? "港务官没有回应。"
-                : "The harbor master did not answer.",
+          description: apiErrorText(
+            e,
+            locale,
+            "The harbor master did not answer.",
+            "港务官没有回应。",
+          ),
         },
       );
     } finally {

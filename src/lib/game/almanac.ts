@@ -195,7 +195,7 @@ export const ALMANAC_TYPE_LABEL: Record<AlmanacType, string> = {
 export const ALMANAC_TYPE_LABEL_ZH: Record<AlmanacType, string> = {
   curio: "玉制珍玩",
   boon: "福缘",
-  module: "船械",
+  module: "船只模块",
   port: "港口",
   tiding: "海上见闻",
   origin: "船长出身",
@@ -216,7 +216,7 @@ export const ALMANAC_HINT: Record<AlmanacType, string> = {
 export const ALMANAC_HINT_ZH: Record<AlmanacType, string> = {
   curio: "通过一次朝廷考核，即可获赠一件玉制珍玩。",
   boon: "每回合开始时抽取一份福缘。",
-  module: "在船坞抽取一件船械。",
+  module: "在船坞抽取一件船只模块。",
   port: "在海图上规划航线。",
   tiding: "选择一处带有海上见闻标记的航点。",
   origin: "启航前选择一位船长出身。",

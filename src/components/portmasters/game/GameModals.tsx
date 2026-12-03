@@ -205,7 +205,7 @@ export function RumorBoardModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            {zh ? "牙行密语榜" : "Broker's Rumor Board"}
+            {zh ? "牙行密语榜" : "Broker's Whisper Board"}
           </DialogTitle>
           <DialogDescription>
             {zh
@@ -702,11 +702,11 @@ export function PlayerDetailModal({
               <div className="space-y-3.5">
                 <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
                   <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    {zh ? "🔧 已装配船械" : "🔧 Equipped Modules"}
+                    {zh ? "🔧 已装配船只模块" : "🔧 Equipped Modules"}
                   </h4>
                   {detail.equippedModules.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      {zh ? "尚未装配船械。" : "No modules installed."}
+                      {zh ? "尚未装配船只模块。" : "No modules installed."}
                     </p>
                   ) : (
                     <div className="space-y-1">

@@ -133,6 +133,9 @@ Wave Two. Effort: substantial.
 **Rules.**
 
 - Each leg's chart is rolled when the leg begins, on the `chart` stream: one column of two or three ports per round, each port leading to one or two ports in the next column, and the leg's last column holding the Assessment port alone.
+- A leg charts every port the voyage has opened, so the horizon widens rather than moves: the home coast in the first leg, with Fuzhou and Goryeo joining in the second and Srivijaya and Dashi in the third. The ports a leg opens weigh double, and its first column always shows at least one of them.
+- A port is not offered two rounds running unless the pool is too thin to deal two ports without a repeat, and the round before the Assessment never offers the assessor's port. The assessor's port is drawn on its own stream of the chart seed, so a shared chart puts every captain's assessor in the same place.
+- A round with a single card says the course is set rather than asking for a choice, and if a captain sails without choosing on a round that had several cards, the log says the first card was taken by default.
 - The port of call sets the market. Resource cards are bought at that port, so its own goods carry the home port price, and the draw leans toward them (first number: the port's goods weigh double). Other goods and finished products still appear, so no port is a dead end.
 - Order boards are unchanged: buyers still come from every open port.
 - Each port may carry one trait, rolled when that leg's chart is rolled. Most ports carry none.
@@ -173,8 +176,8 @@ Wave One. Effort: moderate.
 
 - There are three kinds of demand:
   - **Tribute:** pay a sum of Gold at the end of settlement.
-  - **Levy:** deliver specific goods. The levy waits on the trade board as a mandatory order that pays a token sum and no VAT. The mandate templates are the first set.
-  - **Feat:** a deed within the round, such as completing three orders, or ending the round with a stated sum of Gold on hand.
+  - **Levy:** deliver specific goods. The levy waits on the trade board as a mandatory order that pays a token sum and no VAT. The mandate templates set its shape, how many goods and how many of each, and every voyage draws the goods themselves from those its leg has opened, each of the same kind as the template's and worth between half and double it. The Levy waits at the assessor's port, which the leg's chart ends on, so the port it names is the port the captain is in that round.
+  - **Feat:** a deed within the round, such as completing three orders, or holding a stated sum of Gold once that round's wages and maintenance are paid, which is checked before the Shipyard.
 - Every Assessment brings one **edict** for its round, rolled per voyage:
 
 | Edict                 | Effect on the Assessment round          |
@@ -196,17 +199,17 @@ Wave One. Effort: moderate.
 
 - The demand is checked after wages and maintenance, so a captain always knows what they have left to pay with.
 - Passing the final Assessment completes the voyage and pays a Reputation bonus (first number: 25) in place of a curio.
-- Failing on Open Waters or Monsoon Season impounds the ship and ends the voyage. Failing on Fair Winds puts the captain **Under Watch**, a Burden that raises the next Assessment's demand by 25%. Failing the final Assessment there still completes the voyage, without the bonus.
+- Failing on Open Waters or Monsoon Season impounds the ship and ends the voyage. Failing on Fair Winds puts the captain **Under Watch**, a Burden that raises the next Assessment's demand by 25%. A Tribute left unpaid there is not forgiven: it falls due in full at the next Assessment, on top of that demand, and that Assessment passes only if it is paid as well, so letting a Tribute lapse always costs more than paying it. Failing the final Assessment there still completes the voyage, without the bonus.
 
 **Built on.**
 
-- `MANDATE_TEMPLATES` and the trade board's mandate styling (`isMandate` on `OrderCard`) carry the Levy.
+- `MANDATE_TEMPLATES` give the Levy its shape and reward, and the trade board's mandate styling (`isMandate` on `OrderCard`) carries it.
 - `HORIZON_LEGS` schedules the Assessments, so the classic `mandates` table is untouched.
 - The check runs at the end of `finishSettlement` in `src/lib/game/engine/lifecycle.ts`, before `startPhase4`. The curio choice is a personal step like `module_draft`, not a room checkpoint.
 - `GameState` gains the voyage's `assessments`, rolled when the voyage starts on the `assessment` stream, and the `outcome` field.
 - `CaptainStatus` in `src/server/realtime.ts` gains `outcome`. `maybeConcludeVoyage` crowns only a `"completed"` voyage and counts only `"completed"` as solvent for merits and the Iron Hull streak.
 
-**Tests.** Tribute is taken once, at the right moment. A Levy settles like a mandate. A failed Assessment ends the voyage as impounded on Open Waters and puts the captain Under Watch on Fair Winds. A defaulter is never crowned. Every edict's quote matches its settlement.
+**Tests.** Tribute is taken once, at the right moment. A Levy settles like a mandate. A failed Assessment ends the voyage as impounded on Open Waters and puts the captain Under Watch on Fair Winds. An unpaid Tribute on Fair Winds is collected with the next Assessment. A defaulter is never crowned. Every edict's quote matches its settlement.
 
 ### 04. Jade Curios
 
@@ -465,6 +468,19 @@ Every wave ships with the player guide, the glossary (`src/lib/game/glossary.ts`
 6. Horizon Voyage is the shipped name.
 7. The Harbor Pulse stays in a solo voyage and reacts to the captain's own buying.
 
+## Changes on 2 December 2026
+
+A review of the Assessments, the Sea Chart, the swaps and the port names led to these rule changes. The sections above already read the new way.
+
+1. A Tribute left unpaid on Fair Winds is carried as arrears and falls due in full at the next Assessment, on top of that demand, with Under Watch still raising the demand. Letting a Tribute lapse now always costs more than paying it.
+2. A Feat of holding names the moment it is checked: after wages and maintenance, before the Shipyard.
+3. Each leg charts every port the voyage has opened, its new ports weighted double and shown in its first column. A port is not offered two rounds running unless the pool is too thin.
+4. The assessor's port is drawn on its own stream of the chart seed. A Levy waits at that port, and its goods are drawn per voyage within the template's shape and worth.
+5. A module swap deals every module the captain has not seen before keeping any from the last batch, and is refused, without spending the allowance, when nothing new is left. Its log says how much of the batch is new.
+6. Screens and logs now say when a round has a single port, when the first port was taken by default, why a boon swap costs what it does, what each port is known for, and when an escort would leave the captain short of an Assessment.
+7. The boon and module draft screens now print the exact pool for the round: how many of each exist, how many can come up, every Renown lock and installed module that shrinks it, the two boons that wait on the captain's situation, and the rounds the closed tiers open on. Both rules guides gained a section explaining the drafts and both swaps in their own language.
+8. A language sweep found and fixed the last English leaks in Chinese mode: the moderation log's one entry clear, the Broker's Whispers port brackets, the freight formula on the status panel, and stray spaces in the origin and seal tooltips. New tests pin the admin note and every ledger line a whole voyage writes.
+
 ## Open questions
 
 - **Fair Winds' second leg.** Opening Fuzhou and Goryeo there is new for that tier. Playtests should confirm it is not too much for a first voyage.
@@ -485,6 +501,7 @@ Every wave ships with the player guide, the glossary (`src/lib/game/glossary.ts`
 | Edict               | The rule an Assessment imposes on its round                                     |
 | Impounded           | The outcome of failing an Assessment where that ends the voyage                 |
 | Under Watch         | The Burden for failing an Assessment on Fair Winds                              |
+| Arrears             | A Tribute left unpaid on Fair Winds, due in full at the next Assessment         |
 | Jade Curio          | A treasure kept for the whole voyage                                            |
 | Trade Line          | A family of boons, modules and curios that pays a bonus at two and three pieces |
 | Tiding              | A short story event with a choice                                               |

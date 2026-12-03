@@ -15,6 +15,8 @@ import {
   originById,
 } from "@/lib/game/constants";
 import {
+  arrearsDue,
+  describeArrears,
   describeDemand,
   getHireCost,
   lineCounts,
@@ -231,6 +233,11 @@ export function GameStatusPanel({
             <div className="mt-0.5 text-foreground/85">
               {describeDemand(upcomingDemand, locale)}
             </div>
+            {arrearsDue(game) > 0 && (
+              <div className="mt-0.5 text-rose-700 dark:text-rose-300">
+                {describeArrears(arrearsDue(game), locale)}
+              </div>
+            )}
             {upcomingEdict && (
               <div className="mt-0.5 text-muted-foreground">
                 {upcomingEdict.icon} {tn(upcomingEdict, "name", locale)}:{" "}
@@ -364,7 +371,9 @@ export function GameStatusPanel({
             }
           >
             <span className="text-[10px] text-muted-foreground">
-              max({minFreight(game)}, n×2 − {discount})
+              {locale === "zh"
+                ? `取 ${minFreight(game)} 与 n×2 − ${discount} 中较大者`
+                : `max(${minFreight(game)}, n×2 − ${discount})`}
             </span>
           </Row>
           <Row label={uiString("equipped_modules", locale)}>

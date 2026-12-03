@@ -49,13 +49,13 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "Income Tax":
     "按每回合净利润征收的 10% 所得税，于船坞阶段之后、其余费用结清之后计征。港口带有税关特质时，该回合再加五个百分点。",
   Freight:
-    "完成交易订单时的运费，按运送的件数计算。船只等级、部分福缘与船械都能降低它。",
+    "完成交易订单时的运费，按运送的件数计算。船只等级、部分福缘与船只模块都能降低它。",
   Maintenance: "船只每回合的固定维护费，在第三阶段到期，不论当回合经营如何。",
-  "Ship Level": "提升船械槽位数量，并降低运费。在第四阶段的船坞中升级。",
+  "Ship Level": "提升船只模块槽位数量，并降低运费。在第四阶段的船坞中升级。",
   Wages: "雇佣匠人每回合的工钱，在第三阶段支付，无论他们是否开工。",
   Boon: "每回合开始时抽取的福缘，只在当回合有效。每人各自抽取，所以你的三个选项与旁人不同。",
   "Trade Line":
-    "围绕同一种货贸聚成的福缘、船械与珍玩。远洋船长会统计全部已装配的船械与随船珍玩，外加当回合抽取的福缘：集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身另有规定。",
+    "围绕同一种货贸聚成的福缘、船只模块与珍玩。远洋船长会统计全部已装配的船只模块与随船珍玩，外加当回合抽取的福缘：集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身另有规定。",
   Module:
     "永久的船只升级，在船坞中抽选，占用一个空槽。装上后一直生效，直到你换下它。",
   Barter:
@@ -78,7 +78,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
     "在每个航段末尾核对的朝廷要求，紧随工钱与维护费之后。贡金索取金币，征课要求把货送到指定港口，功业要求完成订单或持有金币。考核失败会扣押船只或让你处于朝廷监视之下，视水域而定。",
   Tribute: "要求缴纳定额金币的朝廷考核。只有在你付得起全额时才会扣除。",
   Levy: "在你的交易板上放下一笔订单、要求把货送到指定港口的朝廷考核。清掉那笔订单便清掉了征课，且它免征增值税。",
-  Feat: "考核本回合表现的朝廷考核：完成一定数量的交易订单，或回合结束时持有一定数额的金币。",
+  Feat: "考核本回合表现的朝廷考核：完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币。",
   Edict:
     "随朝廷考核一同昭告、贯穿全回合的规则。敕令可能让运费或增值税翻倍、缩减市场、禁止护航、削减丝绸订单，或取消福缘抽取。",
   Burden:
@@ -93,7 +93,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
     "从海图中为当回合选定的港口。它坐拥当回合的市场；若带有特质，特质会一直生效到回合结束。",
   "Market Day": "港口特质：本港市场额外提供两批货物。",
   Shipyard:
-    "港口特质：该回合升级费用便宜四分之一，船械抽取提供四个选项。船坞阶段本身在任何航程中都一样运转。",
+    "港口特质：该回合升级费用便宜四分之一，船只模块抽取提供四个选项。船坞阶段本身在任何航程中都一样运转。",
   "Guild Hall": "港口特质：以此为停靠港时雇得的匠人，一到手便是熟练匠。",
   "Customs House":
     "港口特质：本回合牙行密语免费，所得税高出五个百分点，所以忙碌的一回合在结算时花费更重。",
@@ -108,7 +108,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "Jade Seal":
     "在航程水域之上的更严苛设定，扬帆之前选择。选定的玉印之下每一枚也都生效，且每枚玉印让航程所得名望增加一成。在同一档以某枚玉印完成航程，便开启该档的下一枚。",
   "The Almanac":
-    "船长的账号级书卷，记录每一件珍玩、福缘、船械、港口、见闻与出身，以及最近五十段航程。名望开启书页，每一条在初次呈上时标记为「已见」，被选用后标记为「已用」。从大厅的船长传承卡片打开。",
+    "船长的账号级书卷，记录每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程。名望开启书页，每一条在初次呈上时标记为「已见」，被选用后标记为「已用」。从大厅的船长传承卡片打开。",
   "Daily Voyage":
     "每天一段固定种子的航程，对所有船长而言，水域、出身、海图、市场与考核都相同。可续不可重来。它的榜单按通过的航段、再按声望、再按金币，为与你同行过的船长排位。",
   "Shared Sea Chart":
@@ -123,11 +123,11 @@ for (const b of BURDENS) GLOSSARY_ZH[b.name] = b.descZh ?? b.desc;
 // [HORIZON 07] Each origin card reads its loadout and rule from the table, so
 // the hover text and the card itself can never disagree.
 for (const o of ORIGINS)
-  GLOSSARY_ZH[o.name] = `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule} ${
+  GLOSSARY_ZH[o.name] = `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule}${
     o.unlockLevel <= 1 ? "所有船长均可选择。" : `名望 ${o.unlockLevel} 级解锁。`
   }`;
 // [HORIZON 08] Each seal card reads its rule from the table, and its glossary
 // entry spells out where it sits in the stack.
 for (const s of SEALS)
   GLOSSARY_ZH[s.name] =
-    `玉印 ${sealRoman(s.level)}。${s.ruleZh ?? s.rule} 此印在玉印 ${sealRoman(s.level)} 及以上的航程中始终生效，且每枚玉印都让航程所得名望增加一成。`;
+    `玉印 ${sealRoman(s.level)}。${s.ruleZh ?? s.rule}此印在玉印 ${sealRoman(s.level)} 及以上的航程中始终生效，且每枚玉印都让航程所得名望增加一成。`;
