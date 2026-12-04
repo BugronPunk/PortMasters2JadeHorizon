@@ -70,9 +70,16 @@ export function TextModal({
   text: string;
 }) {
   const { locale } = useLocale();
+  const footer = (
+    <div className="flex justify-end">
+      <Button variant="secondary" onClick={() => onOpenChange(false)}>
+        {uiString("close", locale)}
+      </Button>
+    </div>
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {icon}
@@ -82,14 +89,9 @@ export function TextModal({
             {description}
           </DialogDescription>
         </DialogHeader>
-        <pre className="whitespace-pre-wrap font-sans text-[12px] leading-relaxed bg-muted/40 rounded-lg p-3.5 max-h-[60vh] overflow-y-auto pm-scroll">
+        <pre className="whitespace-pre-wrap font-sans text-[12.5px] leading-relaxed bg-muted/40 rounded-lg p-3.5">
           {text}
         </pre>
-        <div className="flex justify-end">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {uiString("close", locale)}
-          </Button>
-        </div>
       </DialogContent>
     </Dialog>
   );
@@ -387,7 +389,7 @@ export function TutorialModal({
           </Button>
         )}
       </div>
-      <div className="text-center mt-2">
+      <div className="pm-manual-skip text-center mt-2">
         <button
           onClick={close}
           className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2"
@@ -406,7 +408,7 @@ export function TutorialModal({
         onOpenChange(v);
       }}
     >
-      <DialogContent className="max-w-lg" footer={footer}>
+      <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
         <DialogHeader>
           <DialogTitle className="text-base leading-tight pr-6">
             {s.title}
@@ -417,10 +419,10 @@ export function TutorialModal({
               : `Tutorial step ${step + 1} of ${total}`}
           </DialogDescription>
         </DialogHeader>
-        <Progress value={pct} className="h-1.5 mb-4" />
+        <Progress value={pct} className="h-1.5" />
         <div
           ref={bodyRef}
-          className="text-[13.5px] leading-relaxed text-foreground/90 min-h-[160px] [&_p]:mb-2 [&_div]:mb-1"
+          className="text-[13.5px] leading-relaxed text-foreground/90 [&_p]:mb-2 [&_div]:mb-1"
           dangerouslySetInnerHTML={{ __html: s.content }}
         />
       </DialogContent>

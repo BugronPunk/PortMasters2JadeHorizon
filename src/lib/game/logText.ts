@@ -1160,7 +1160,7 @@ const RULES: Rule[] = [
   },
 ];
 
-export function translateLogLine(line: string, locale: Locale): string {
+function translateLogLine(line: string, locale: Locale): string {
   if (locale !== "zh" || !line) return line;
   for (const rule of RULES) {
     const match = line.match(rule.re);

@@ -130,17 +130,25 @@ export async function PUT(req: NextRequest) {
     : { plausible: true, severity: "ok" as const, findings: [] };
 
   const json = JSON.stringify(data);
-  // Only ever set the mark, never clear it. A save that was implausible once
-  // stays flagged even if every later save looks ordinary, since the point
-  // is that this account claimed it at all. The severity rides alongside so
-  // the voyage conclusion can act on an impossible one without having to
-  // read the note (see maybeConcludeVoyage in src/server/realtime.ts).
-  const flag = verdict.plausible
-    ? {}
-    : {
-        integritySeverity: verdict.severity,
-        integrityNote: describeFindings(verdict.findings),
-      };
+  // Only ever set or escalate the integrity mark, never clear or downgrade
+  // it: a voyage that once sent an "impossible" figure must keep that severity
+  // even if a later save falls back into the "suspect" band or normalizes.
+  const existing = verdict.plausible
+    ? null
+    : await db.gameState.findUnique({
+        where: { userId_roomId: { userId: user.id, roomId } },
+        select: { integritySeverity: true },
+      });
+  const keepExistingImpossible =
+    existing?.integritySeverity === "impossible" &&
+    verdict.severity !== "impossible";
+  const flag =
+    verdict.plausible || keepExistingImpossible
+      ? {}
+      : {
+          integritySeverity: verdict.severity,
+          integrityNote: describeFindings(verdict.findings),
+        };
 
   if (!verdict.plausible) {
     console.warn(

@@ -83,7 +83,7 @@ export function tidingUnlockLevel(id: string): number {
   return 6;
 }
 
-export function originAlmanacUnlockLevel(id: string): number {
+function originAlmanacUnlockLevel(id: string): number {
   return ORIGINS.find((o) => o.id === id)?.unlockLevel ?? 1;
 }
 
@@ -222,7 +222,7 @@ export const ALMANAC_HINT_ZH: Record<AlmanacType, string> = {
   origin: "启航前选择一位船长出身。",
 };
 
-export const ALMANAC_KEY_SET = new Set(ALMANAC_ENTRIES.map((e) => e.key));
+const ALMANAC_KEY_SET = new Set(ALMANAC_ENTRIES.map((e) => e.key));
 
 export function almanacKey(type: AlmanacType, id: string): string {
   return `${type}:${id}`;

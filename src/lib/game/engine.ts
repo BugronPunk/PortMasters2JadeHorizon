@@ -184,6 +184,7 @@ export {
   chartPortsForLeg,
   chartPreview,
   choosePortOfCall,
+  courseLockedThisRound,
   currentAssessment,
   dealCurioOffer,
   demandScale,

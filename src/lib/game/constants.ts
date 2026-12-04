@@ -1612,7 +1612,7 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
 <div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
   📌 <strong>Finished goods</strong> (Linen Clothes, Cotton Clothes, Brocade, Sachet) pay two to three times more than raw materials. The catch is they need artisans, and artisans take a full round to deliver. That is covered next.
 </div>
-${mandates.length ? `<p style="font-size:13px;margin-top:10px">📜 On voyage${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a <strong>mandate</strong>: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than a single hold carries, so plan to barter or borrow to fill it.</p>` : ""}
+${mandates.length ? `<p style="font-size:13px;margin-top:10px">📜 On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a <strong>mandate</strong>: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than a single hold carries, so plan to barter or borrow to fill it.</p>` : ""}
 ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ On a leg whose Assessment is a <strong>Levy</strong>, the Emperor's order appears on your trade board. Completing it is what clears the Levy, and it is the only order exempt from VAT.</p>` : ""}`,
     },
     {
@@ -1774,7 +1774,7 @@ function wageRangeZh(cfg: DifficultyConfig): string {
 // [BILINGUAL] The tutorial in Chinese, written step for step against the
 // English one above so a rule edit lands in both. Figures, phase counts and
 // Charter data still come from the same config, never retyped.
-export function tutorialStepsZh(
+function tutorialStepsZh(
   difficulty: Difficulty,
   mode: VoyageMode = "classic",
   solo = false,
@@ -2113,7 +2113,7 @@ ${
 • Phase 3, before the bills below: ${raidCopy(cfg)} of losing every Gold coin you're carrying
 • Hire an escort for ${escortPct(cfg)} of your current Gold to guarantee safe passage instead
 • The choice has to be made before that round's pirates are rolled for
-${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Imperial Mandates:\n• On voyage${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
+${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Imperial Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
     solo
       ? ""
       : `📣 Word on the Docks:
@@ -2224,7 +2224,7 @@ ${solo ? "" : "   ↳ Bartering window opens right after, before Trade Transacti
 
 // [BILINGUAL] The full rules guide in Chinese, section for section against
 // the English one above. Every figure still comes from the same config.
-export function guideTextZh(
+function guideTextZh(
   difficulty: Difficulty,
   mode: VoyageMode = "classic",
   solo = false,
@@ -2554,7 +2554,7 @@ ${
 
 // [BILINGUAL] The strategy tips in Chinese, section for section against the
 // English one above.
-export function tipsTextZh(
+function tipsTextZh(
   difficulty: Difficulty,
   mode: VoyageMode = "classic",
   solo = false,

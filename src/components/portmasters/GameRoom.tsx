@@ -88,6 +88,7 @@ import {
   applyTidewatchSurge,
   claimWordOnTheDocksReward,
   clearRedirectedLoan,
+  completeBarterPhase,
   contributeToVenture,
   grantLoan,
   nextPhase,
@@ -851,9 +852,20 @@ export function GameRoom({
     }
   }, [room.id, state.game, locale]);
 
+  const canAdvancePhase =
+    !phaseSync.waiting &&
+    [1, 2, 3, 4, "barter", "worker_mgmt"].includes(state.game.phase);
+
   const handleNext = useCallback(() => {
+    if (!canAdvancePhase) return;
+    if (state.game.phase === "barter") {
+      phaseSync.markReady((g, l) =>
+        completeBarterPhase(g, barter.takeMyOpenRefunds(), l),
+      );
+      return;
+    }
     phaseSync.markReady((g, l) => nextPhase(g, ctx, l));
-  }, [phaseSync, ctx]);
+  }, [canAdvancePhase, state.game.phase, phaseSync, barter, ctx]);
 
   const handleSetSail = useCallback(() => {
     phaseSync.startGame();
@@ -1187,8 +1199,6 @@ export function GameRoom({
                   myLegacy={myLegacy}
                   onRestart={handleRestart}
                   onShowRumors={() => setRumorOpen(true)}
-                  onShowGuide={() => setGuideOpen(true)}
-                  onShowTips={() => setTipsOpen(true)}
                   onShowTutorial={() => setTutOpen(true)}
                   colorFor={colorFor}
                 />

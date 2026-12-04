@@ -505,7 +505,7 @@ export function phaseLabel(state: {
 // [BILINGUAL] The same label in Chinese, read by every screen that can run
 // in the harbor's other tongue. Kept beside the English one so the two
 // can never drift phase by phase.
-export function phaseLabelZh(state: {
+function phaseLabelZh(state: {
   phase: GameState["phase"];
   currentRound: GameState["currentRound"];
 }): string {

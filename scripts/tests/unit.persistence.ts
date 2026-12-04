@@ -64,7 +64,6 @@ suite("normalizeWorkerRoster");
 
 const IDLE: Worker = {
   task: null,
-  progress: 0,
   producedCount: 0,
   isSkilled: false,
 };

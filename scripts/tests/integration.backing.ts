@@ -167,7 +167,6 @@ function debtState(money: number, owed: number) {
       counterpartyId: "lender-1",
       counterpartyName: "Lender L",
       amount: owed,
-      roundBorrowed: 1,
     },
   ];
   return state;

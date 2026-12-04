@@ -10,7 +10,7 @@
 // opens each round on the chart, before the boon draft; a classic
 // voyage never enters "chart", so the extra slot changes nothing for it.
 // =====================================================================
-export const CHECKPOINT_PHASE_ORDER = [
+const CHECKPOINT_PHASE_ORDER = [
   "0",
   "chart",
   "5",

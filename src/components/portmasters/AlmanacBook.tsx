@@ -318,7 +318,10 @@ export function AlmanacBook({
     let alive = true;
     api.getAlmanac().then(
       (data) => {
-        if (alive) setBook(data);
+        if (alive) {
+          setError(null);
+          setBook(data);
+        }
       },
       (err: unknown) => {
         if (!alive) return;

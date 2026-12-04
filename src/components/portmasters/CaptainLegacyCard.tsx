@@ -15,7 +15,7 @@ import {
   type CaptainLegacySummary,
 } from "@/lib/game/legacy";
 import { BROKERS_FAVOR_UNLOCK_LEVEL } from "@/lib/game/constants";
-import { sealRoman } from "@/lib/game/seals";
+import { MAX_SEAL, sealRoman } from "@/lib/game/seals";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "@/lib/game/difficulty";
 import { MERITS } from "@/lib/game/merits";
 import { MeritIcon } from "./shared";
@@ -248,9 +248,13 @@ export function CaptainLegacyCard({
                   </span>{" "}
                   <span className="text-muted-foreground">
                     ·{" "}
-                    {locale === "zh"
-                      ? `玉印 ${sealRoman(next)} 可选`
-                      : `Seal ${sealRoman(next)} open`}
+                    {done >= MAX_SEAL
+                      ? locale === "zh"
+                        ? "全印通关"
+                        : "All seals cleared"
+                      : locale === "zh"
+                        ? `玉印 ${sealRoman(next)} 可选`
+                        : `Seal ${sealRoman(next)} open`}
                   </span>
                 </span>
               ))}

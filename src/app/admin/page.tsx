@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Anchor, Loader2 } from "lucide-react";
 import { api, type SelfUser } from "@/lib/api";
+import { disconnectSocket } from "@/lib/realtime";
 import { isStaff, type Role } from "@/lib/admin/rules";
 import { useLocale } from "@/lib/i18n";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
@@ -32,6 +33,7 @@ export default function AdminPage() {
     try {
       const { user } = await api.me();
       if (!user) {
+        disconnectSocket();
         setView({ kind: "signedOut" });
         return;
       }
@@ -48,6 +50,7 @@ export default function AdminPage() {
             },
       );
     } catch {
+      disconnectSocket();
       setView({ kind: "signedOut" });
     }
   }, []);
@@ -85,6 +88,7 @@ export default function AdminPage() {
     } catch {
       /* ignore */
     }
+    disconnectSocket();
     setView({ kind: "signedOut" });
   }
 

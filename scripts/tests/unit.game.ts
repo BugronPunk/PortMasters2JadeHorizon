@@ -1102,7 +1102,6 @@ function stateWithLoanGiven(): GameState {
       counterpartyId: "borrower1",
       counterpartyName: "Captain Borrower",
       amount: 40,
-      roundBorrowed: 2,
     },
   ];
   return s;
@@ -1144,7 +1143,6 @@ test("clearRedirectedLoan only removes the matching debt, leaving any other outs
     counterpartyId: "borrower2",
     counterpartyName: "Captain Other",
     amount: 15,
-    roundBorrowed: 3,
   });
   clearRedirectedLoan(s, "debt1", "Captain Ally", []);
   assertEqual(s.loansGiven.length, 1, "only debt1 was removed");

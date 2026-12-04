@@ -41,7 +41,7 @@ You will need two captains (call them Captain A and Captain B) in the same harbo
 
 1. Start a voyage with both captains in the harbor.
 2. On Round 1's Port Purchase phase, have Captain A buy every Silk card available on the board, as many as they can afford, and skip every Hemp and Tea card entirely. At the same time, have Captain B buy every Hemp and every Tea card available, and skip every Silk card entirely.
-3. Finish Round 1 normally: complete the Bartering window (skip it if you like), go through Trade Transaction, Settlement, and Upgrade as usual, then let the voyage move into Round 2.
+3. Finish Round 1 normally: complete the Bartering window (skip it if you like), go through Trade Transaction, Settlement, and Shipyard as usual, then let the voyage move into Round 2.
 4. When Round 2's Port Purchase phase opens, look closely at the Silk prices on the board compared to what you remember seeing in Round 1. They should read a little higher than a typical Round 1 Silk price. Compare that against Hemp and Tea, which should read a little lower than what you saw in Round 1.
 5. The shift is subtle by design (up to about a twelve percent lean, not a doubling or halving of price), so do not expect it to jump out at you on a single card. The most reliable way to actually notice it is to look at several Silk cards across the round and compare the general price level, not just one card in isolation.
 
@@ -731,11 +731,11 @@ The design source for all eighteen, with what each one does and why, now lives i
 
 **Planned, not yet built:**
 
-11. Partial Sight (manifest entry 06)
-12. House Rally (manifest entry 09)
-13. Ages of the Ledger (manifest entry 10)
-14. Captain's Rival (manifest entry 11)
-15. Quick Start Match (manifest entry 17)
+12. Partial Sight (manifest entry 06)
+13. House Rally (manifest entry 09)
+14. Ages of the Ledger (manifest entry 10)
+15. Captain's Rival (manifest entry 11)
+16. Quick Start Match (manifest entry 17)
 
 **Not coming, not pending:**
 

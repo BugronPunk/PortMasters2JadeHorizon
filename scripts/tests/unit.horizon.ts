@@ -126,6 +126,7 @@ import {
   chartPreview,
   chooseCurio,
   choosePortOfCall,
+  courseLockedThisRound,
   completeOrder,
   completePhase1,
   currentAssessment,
@@ -1051,7 +1052,6 @@ test("foremans_whistle: promotion lands after the first item, not the second", (
   const s = withCurio("foremans_whistle");
   s.workers.weaver.push({
     task: "Linen Clothes",
-    progress: 0,
     producedCount: 0,
     isSkilled: false,
   });
@@ -1062,7 +1062,6 @@ test("foremans_whistle: promotion lands after the first item, not the second", (
   const plain = horizonState();
   plain.workers.weaver.push({
     task: "Linen Clothes",
-    progress: 0,
     producedCount: 0,
     isSkilled: false,
   });
@@ -1146,7 +1145,6 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
   s.fixedCost = 15;
   s.workers.weaver.push({
     task: null,
-    progress: 0,
     producedCount: 0,
     isSkilled: false,
   });
@@ -1718,6 +1716,67 @@ test("the Temple sells a curio from two and lifts a Burden at the leg's price", 
   rite.chart = { ...rite.chart!, leg: 2 };
   assertEqual(templeShedCost(rite), TEMPLE_SHED_COST[1], "leg two asks more");
   assertEqual(templeCurioCost(rite), TEMPLE_CURIO_COST[1], "for a curio too");
+});
+
+test("using a Temple action locks the port of call for the round while keeping other Temple services open", () => {
+  const s = charted();
+  s.curioDeck = CURIOS.map((c) => c.id).slice(0, 5);
+  s.burdens = ["under_watch"];
+  const options = chartOptions(s);
+  assert(options.length >= 2, "setup: at least two ports offered");
+  const templePort = options[0].port;
+  const otherPort = options[1].port;
+  s.chart!.traits[templePort] = "temple";
+  s.chart!.traits[otherPort] = "market_day";
+  s.money = templeCurioCost(s) + templeShedCost(s);
+
+  choosePortOfCall(s, templePort, []);
+  assertEqual(
+    courseLockedThisRound(s),
+    false,
+    "merely browsing a Temple still allows switching ports",
+  );
+  choosePortOfCall(s, otherPort, []);
+  assertEqual(s.portOfCall, otherPort, "can switch before committing");
+  choosePortOfCall(s, templePort, []);
+  const firstCurio = s.templeCurioChoices[0];
+  takeTempleCurio(s, firstCurio, []);
+  assertEqual(
+    courseLockedThisRound(s),
+    true,
+    "buying a curio locks the port of call for the round",
+  );
+
+  // Switching away to reopen the Temple tray or claim another port is refused.
+  choosePortOfCall(s, otherPort, []);
+  assertEqual(s.portOfCall, templePort, "cannot switch ports after curio buy");
+  assertEqual(s.templeCurioChoices.length, 0, "the curio tray stays closed");
+
+  // Staying at the same Temple still allows shedding a Burden.
+  shedBurdenAtTemple(s, "under_watch", []);
+  assertEqual(s.burdens.length, 0, "Temple rite still works at the same stop");
+
+  // Reloading keeps the lock for the round; advancing rounds clears it.
+  const reloaded = JSON.parse(JSON.stringify(s)) as GameState;
+  normalizeHorizonFields(reloaded, { mode: "horizon", solo: true });
+  assertEqual(courseLockedThisRound(reloaded), true, "lock survives reload");
+  reloaded.currentRound += 1;
+  assertEqual(
+    courseLockedThisRound(reloaded),
+    false,
+    "a later round clears the prior round's Temple lock",
+  );
+
+  // Shedding a Burden first also locks the port of call for that round.
+  const rite = charted();
+  rite.burdens = ["ill_repute"];
+  const rOpts = chartOptions(rite);
+  rite.chart!.traits[rOpts[0].port] = "temple";
+  rite.money = templeShedCost(rite);
+  choosePortOfCall(rite, rOpts[0].port, []);
+  shedBurdenAtTemple(rite, "ill_repute", []);
+  choosePortOfCall(rite, rOpts[1].port, []);
+  assertEqual(rite.portOfCall, rOpts[0].port, "rite locks the port too");
 });
 
 test("the leg's last round is the lone Assessment port", () => {
@@ -2514,7 +2573,7 @@ test("Crew at two pieces cuts wages and at three adds an item to every artisan",
   );
   s.money = 500;
   s.workers.weaver = [
-    { task: "Linen Clothes", progress: 0, producedCount: 0, isSkilled: false },
+    { task: "Linen Clothes", producedCount: 0, isSkilled: false },
   ];
   const paid = s.money;
   payWages(s, []);
@@ -2529,7 +2588,7 @@ test("Crew at two pieces cuts wages and at three adds an item to every artisan",
   three.equippedModules = [pieceModule("artisans_workshop")];
   three.curios = ["foremans_whistle", "rice_wine_cask"];
   three.workers.weaver = [
-    { task: "Linen Clothes", progress: 0, producedCount: 0, isSkilled: false },
+    { task: "Linen Clothes", producedCount: 0, isSkilled: false },
   ];
   processProduction(three, []);
   assertEqual(
@@ -2544,7 +2603,6 @@ test("Crew at two pieces cuts wages and at three adds an item to every artisan",
     weaver: [
       {
         task: "Linen Clothes",
-        progress: 0,
         producedCount: 0,
         isSkilled: false,
       },
