@@ -472,7 +472,6 @@ test("restartGame resets state and stamps the new difficulty's rounds/gold", () 
   s.currentRound = 5;
   s.workers.weaver.push({
     task: "Linen Clothes",
-    progress: 0,
     producedCount: 3,
     isSkilled: true,
   });

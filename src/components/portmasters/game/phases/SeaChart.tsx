@@ -7,6 +7,7 @@ import {
   chartOptions,
   chartPreview,
   choosePortOfCall,
+  courseLockedThisRound,
   isAssessmentChartRound,
   pendingTiding,
   portGoods,
@@ -16,7 +17,6 @@ import {
   takeTempleCurio,
   templeCurioCost,
   templeShedCost,
-  tidingDoneThisRound,
 } from "@/lib/game/engine";
 import {
   burdenById,
@@ -81,7 +81,7 @@ export function SeaChart({
   const storyRecord = game.tidingHistory.find(
     (r) => r.round === game.currentRound,
   );
-  const storyLocked = tidingDoneThisRound(game);
+  const courseLocked = courseLockedThisRound(game);
 
   if (phaseSync.waiting) {
     return (
@@ -247,7 +247,7 @@ export function SeaChart({
                         ? "pm-grad-emerald text-white"
                         : "pm-grad-gold text-amber-950 font-semibold",
                     )}
-                    disabled={storyLocked && !isSelected}
+                    disabled={courseLocked && !isSelected}
                     onClick={() =>
                       act((g, l) => choosePortOfCall(g, card.port, l))
                     }

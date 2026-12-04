@@ -76,33 +76,11 @@ export function calcTransportCost(
   totalItems: number,
   hasSilk = false,
 ): number {
-  const floor = minFreight(state);
-  let base = totalItems * 2;
-  let discount = state.shipLevel * 5;
-  if (state.modifierFlags.transport_flat_discount)
-    discount += state.modifierFlags.transport_flat_discount;
-  let cost = Math.max(floor, base - discount);
-  if (hasSilk && state.modifierFlags.transport_silk_discount)
-    cost = Math.max(
-      floor,
-      Math.floor(cost * state.modifierFlags.transport_silk_discount),
-    );
-  // [HORIZON 05] The Freight line, before the module discounts so its two
-  // Gold cut still respects the same minimum every other early discount does.
-  if (lineLit(state, "freight", 2)) cost = Math.max(floor, cost - 2);
-  if (lineLit(state, "freight", 3)) cost = Math.min(cost, 10);
-  if (hasModule(state, "bulk_hauler")) cost = Math.max(0, cost - totalItems);
-  if (hasModule(state, "overdrive_engine")) cost = Math.max(0, cost - 5);
-  if (hasModule(state, "silk_monopoly") && hasSilk) cost = 0;
-  // [HORIZON 03] The Salt Commissioner doubles whatever freight is left.
-  if (activeEdict(state) === "salt_commissioner") cost *= 2;
-  return Math.max(0, cost);
+  return explainTransportCost(state, totalItems, hasSilk).final;
 }
 
-// A separate, display only mirror of calcTransportCost above. Kept as its
-// own function rather than having calcTransportCost delegate to it, so the
-// balance critical "preserved verbatim" math above never has to change to
-// accommodate a tooltip.
+// Single source of truth for freight pricing: used both by calcTransportCost
+// at settlement and by the order breakdown tooltip.
 export function explainTransportCost(
   state: GameState,
   totalItems: number,
@@ -202,31 +180,11 @@ export function calcVAT(
   product: string,
   sellingPrice: number,
 ): number {
-  const recipe = RECIPES[product];
-  let matCost = 0;
-  for (const [m, a] of Object.entries(recipe.materials)) {
-    matCost +=
-      ((COMMODITIES[m].basePrice[0] + COMMODITIES[m].basePrice[1]) / 2) * a;
-  }
-  const workerCost = WAGES[recipe.worker_type];
-  const taxable = sellingPrice - matCost - workerCost;
-  if (taxable > 0) {
-    let vat = Math.floor(taxable * 0.05);
-    if (state.modifierFlags.vat_discount)
-      vat = Math.floor(vat * (1 - state.modifierFlags.vat_discount));
-    if (hasModule(state, "tax_evasion")) vat = Math.floor(vat * 0.5);
-    // [HORIZON 05] The Ledger line capstone halves whatever VAT is left.
-    if (lineLit(state, "ledger", 3)) vat = Math.floor(vat * 0.5);
-    // [HORIZON 03] The Customs Censor doubles whatever VAT is left.
-    if (activeEdict(state) === "customs_censor") vat *= 2;
-    return vat;
-  }
-  return 0;
+  return explainVAT(state, product, sellingPrice).final;
 }
 
-// Display only mirror of calcVAT above, same reasoning as
-// explainTransportCost: the tooltip gets its own copy of the math instead
-// of touching the function the actual sale relies on.
+// Single source of truth for VAT pricing: used both by calcVAT at settlement
+// and by the order breakdown tooltip.
 export function explainVAT(
   state: GameState,
   product: string,

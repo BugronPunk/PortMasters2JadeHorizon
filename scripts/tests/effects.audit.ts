@@ -180,7 +180,6 @@ test("artisan_inspiration: +1 item produced by every working artisan this round"
   applyBoon(s, boon("artisan_inspiration"), []);
   s.workers.weaver.push({
     task: "Linen Clothes",
-    progress: 0,
     producedCount: 0,
     isSkilled: false,
   });
@@ -281,7 +280,6 @@ test("artisans_workshop: +1 item produced, wages +20%", () => {
   equipModule(s, mod("artisans_workshop"), null, []);
   s.workers.weaver.push({
     task: "Linen Clothes",
-    progress: 0,
     producedCount: 0,
     isSkilled: false,
   });
@@ -1136,7 +1134,6 @@ test("a crew of only charter artisans can still be offered Artisan's Inspiration
   const s = freshState("open_waters", 6);
   s.workers.potter.push({
     task: null,
-    progress: 0,
     producedCount: 0,
     isSkilled: false,
   });

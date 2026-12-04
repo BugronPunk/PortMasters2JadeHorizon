@@ -61,7 +61,7 @@ export type Phase =
 export type VoyageOutcome =
   "completed" | "bankrupt" | "defaulted" | "impounded";
 
-export const VOYAGE_OUTCOMES: readonly VoyageOutcome[] = [
+const VOYAGE_OUTCOMES: readonly VoyageOutcome[] = [
   "completed",
   "bankrupt",
   "defaulted",
@@ -320,7 +320,6 @@ export type IntelItem = {
 
 export type Worker = {
   task: string | null;
-  progress: number;
   producedCount: number;
   isSkilled: boolean;
 };
@@ -335,7 +334,6 @@ export type Loan = {
   counterpartyId: string;
   counterpartyName: string;
   amount: number;
-  roundBorrowed: number;
 };
 
 export type GameState = {
@@ -517,6 +515,10 @@ export type GameState = {
   // [HORIZON 02] The Temple's curio choice while the chart is open. Empty
   // everywhere else.
   templeCurioChoices: string[];
+  // The round in which the captain already committed to a Temple stop (bought
+  // a curio or shed a Burden), locking the port of call for the rest of
+  // that round so the captain cannot switch ports or reopen the tray.
+  templeUsedRound: number | null;
   // [HORIZON 03] The voyage's Imperial Assessments, one per leg, rolled once
   // as a Horizon Voyage begins (see rollHorizonVoyage) and empty on a classic
   // voyage, which is what keeps every edict and Assessment rule off it.
@@ -792,6 +794,11 @@ export function normalizeHorizonFields(
     ? (raw.route as unknown[]).filter(isRouteStep)
     : [];
   game.templeCurioChoices = ids(raw.templeCurioChoices, CURIOS);
+  game.templeUsedRound =
+    typeof raw.templeUsedRound === "number" &&
+    Number.isFinite(raw.templeUsedRound)
+      ? raw.templeUsedRound
+      : null;
   // An Assessment has to carry everything the assessor, the status panel,
   // and the Levy board will read later, not just a recognisable shape. A
   // damaged save that slipped a demand with no resources, or a Tribute with
@@ -868,6 +875,7 @@ export function normalizeHorizonFields(
     game.portOfCall = null;
     game.route = [];
     game.templeCurioChoices = [];
+    game.templeUsedRound = null;
   }
 }
 
@@ -951,6 +959,7 @@ export function createInitialGameState(
     portOfCall: null,
     route: [],
     templeCurioChoices: [],
+    templeUsedRound: null,
     assessments: [],
     curios: [],
     curioDeck: [],

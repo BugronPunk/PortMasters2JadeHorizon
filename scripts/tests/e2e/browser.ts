@@ -39,7 +39,7 @@ export async function closeBrowser(): Promise<void> {
 // "there's a dialog in the way"; it just times out waiting on an element
 // that a screenshot shows is right there. Dismissed here, once, so every
 // scenario using openAuthedPage gets a clean slate without repeating this.
-export async function dismissTutorialIfPresent(page: Page): Promise<void> {
+async function dismissTutorialIfPresent(page: Page): Promise<void> {
   const skip = page.getByRole("button", { name: "Skip tutorial" });
   try {
     await skip.waitFor({ state: "visible", timeout: 2500 });

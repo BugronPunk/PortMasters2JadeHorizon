@@ -78,7 +78,6 @@ export function applyOrigin(state: GameState, logs: string[]): void {
       state.inventory["Silk"] = (state.inventory["Silk"] ?? 0) + 6;
       state.workers.master.push({
         task: null,
-        progress: 0,
         producedCount: 0,
         isSkilled: true,
       });

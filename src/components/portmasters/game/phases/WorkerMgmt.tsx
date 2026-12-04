@@ -327,7 +327,7 @@ export function WorkerMgmt({
                 .join(locale === "zh" ? " 或 " : " or ")}
               ,{" "}
               <span className="text-orange-600 dark:text-orange-400">
-                {WAGES[r.id]} {locale === "zh" ? "金币/回合" : "Gold/round"}
+                {r.cost} {locale === "zh" ? "金币/回合" : "Gold/round"}
               </span>
             </div>
           ))}

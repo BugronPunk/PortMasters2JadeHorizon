@@ -62,7 +62,6 @@ export function hireWorker(state: GameState, type: string, logs: string[]) {
   const skill = hireSkillSource(state, type);
   list.push({
     task: null,
-    progress: 0,
     producedCount: 0,
     isSkilled: skill !== null,
   });
@@ -133,7 +132,6 @@ export function assignTask(
       for (const [m, a] of Object.entries(recipe.materials))
         state.inventory[m] -= a;
       worker.task = task;
-      worker.progress = 0;
       const matTxt = Object.entries(recipe.materials)
         .map(([m, a]) => `${ICONS[m]}${m}×${a}`)
         .join(" + ");
@@ -152,7 +150,7 @@ export function processProduction(state: GameState, logs: string[]) {
   // can only ever have hired an unlocked one, and an empty list costs nothing.
   const allLists = WORKER_TYPES.map((w) => ({
     list: state.workers[w.id] ?? [],
-    name: w.plural.replace(/s$/, ""),
+    name: w.label,
   }));
   for (const { list, name } of allLists) {
     for (const w of list) {
@@ -182,7 +180,6 @@ export function processProduction(state: GameState, logs: string[]) {
           logs.push(`⭐ ${name} Promotion! Can now produce 2 items per round!`);
         }
         w.task = null;
-        w.progress = 0;
       }
     }
   }

@@ -1,6 +1,6 @@
 // =====================================================================
 // [BILINGUAL] UI string dictionary for English / Chinese bilingual UI.
-// Every player-facing label, tooltip, and message that is not a game
+// Every player facing label, tooltip, and message that is not a game
 // data item (those live as nameZh/descZh on the data tables themselves)
 // is looked up here by a snake_case key. Falls back to English, then
 // to the key itself, so a missing entry never crashes the UI.
@@ -404,8 +404,6 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Notifications -----
   new_messages: { en: "New messages", zh: "新消息" },
   notifications: { en: "Notifications", zh: "通知" },
-
-  // ----- Convoy venture -----
 
   // ----- Purchase phase -----
   broker_whisper_panel: { en: "Broker's Whisper", zh: "牙行密语" },

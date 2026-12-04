@@ -71,7 +71,7 @@ export function lineCounts(state: GameState): Record<TradeLineId, number> {
   return counts;
 }
 
-export function tradeLineCount(state: GameState, line: TradeLineId): number {
+function tradeLineCount(state: GameState, line: TradeLineId): number {
   return lineCounts(state)[line];
 }
 

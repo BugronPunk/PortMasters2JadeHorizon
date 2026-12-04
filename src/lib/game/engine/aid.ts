@@ -28,7 +28,6 @@ export function receiveLoan(
     counterpartyId: loan.fromUserId,
     counterpartyName: loan.fromName,
     amount: loan.amount,
-    roundBorrowed: state.currentRound,
   });
   logs.push(
     `🆘 ${loan.fromName} lent you ${loan.amount} Gold. Repay it before the voyage ends, or it's deducted automatically.`,
@@ -77,7 +76,6 @@ export function grantLoan(
     counterpartyId: loan.borrowerId,
     counterpartyName: loan.borrowerName,
     amount: loan.amount,
-    roundBorrowed: state.currentRound,
   });
   const repGain = grantHelperReputation(
     state,

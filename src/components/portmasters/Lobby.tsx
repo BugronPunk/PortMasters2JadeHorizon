@@ -308,7 +308,7 @@ export function Lobby({
   }, [onlineIdsKey]);
 
   async function createRoom() {
-    if (!newName.trim()) return;
+    if (busy || !newName.trim()) return;
     setBusy(true);
     setCreateError(null);
     try {
@@ -336,7 +336,7 @@ export function Lobby({
   // server forces both flags itself; they are sent anyway so the request
   // says plainly what it is asking for.
   async function createSoloRoom() {
-    if (!soloName.trim()) return;
+    if (busy || !soloName.trim()) return;
     setBusy(true);
     setSoloError(null);
     try {
@@ -400,6 +400,7 @@ export function Lobby({
   }
 
   async function joinByCode() {
+    if (busy) return;
     if (joinCode.trim().length !== 6) {
       setJoinError({
         en: uiString("harbor_code_hint", "en"),
@@ -1265,7 +1266,6 @@ export function Lobby({
                 }
                 maxLength={40}
                 autoFocus
-                onKeyDown={(e) => e.key === "Enter" && createRoom()}
               />
             </div>
 
@@ -1526,7 +1526,6 @@ export function Lobby({
                 }
                 maxLength={40}
                 autoFocus
-                onKeyDown={(e) => e.key === "Enter" && createSoloRoom()}
               />
             </div>
 
@@ -1759,7 +1758,6 @@ export function Lobby({
                 spellCheck={false}
                 className="h-12 text-center font-mono text-lg tracking-[0.38em] uppercase"
                 maxLength={6}
-                onKeyDown={(e) => e.key === "Enter" && joinByCode()}
               />
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
                 {locale === "zh"

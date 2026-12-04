@@ -74,10 +74,10 @@ export const UNDER_WATCH_SCALE = 1.25;
 export const IMPERIAL_WRIT_SCALE = 0.8;
 export const FINAL_ASSESSMENT_REPUTATION = 25;
 // A Feat of orders asks this many completed orders in the round, by leg.
-export const FEAT_ORDERS_BY_LEG: readonly number[] = [3, 4, 5];
+const FEAT_ORDERS_BY_LEG: readonly number[] = [3, 4, 5];
 // A Feat of holding asks for this multiple of the leg's Tribute in hand after
 // the bills. It is kept, not paid, which is why it asks for more.
-export const FEAT_HOLD_SHARE = 1.5;
+const FEAT_HOLD_SHARE = 1.5;
 
 // How often each kind of demand is rolled, as relative weights.
 const DEMAND_WEIGHTS: Array<[AssessmentDemand["kind"], number]> = [
@@ -242,13 +242,13 @@ export function rollHorizonVoyage(state: GameState, ctx: GameContext): void {
 // and the leg, a reload rebuilds the same leg exactly, and rolling a later
 // leg late (a captain who joins mid voyage) still draws what everyone else
 // on that voyage would have drawn.
-export const CHART_TRAIT_CHANCE = 0.3;
+const CHART_TRAIT_CHANCE = 0.3;
 // [HORIZON 06] How often a chart stop carries a Tiding marker. It is rolled
 // after the columns and leads, on the same chart stream, so a reload cannot
 // move a story to another port.
-export const TIDING_CHANCE = 0.45;
+const TIDING_CHANCE = 0.45;
 // [HORIZON 06] The burden a censor's favor lays on the next Assessment.
-export const OWED_FAVOR_SCALE = 1.2;
+const OWED_FAVOR_SCALE = 1.2;
 // [HORIZON 02] Market Day's extra cargo lots.
 export const MARKET_DAY_EXTRA_LOTS = 2;
 // [HORIZON 02] Temple prices by leg: shedding a Burden, then a curio.
@@ -421,7 +421,7 @@ function rollChart(
     }
     // Every card leads to two next ports when two are available, so the
     // captain always faces a real choice rather than a forced one. Cards
-    // in the second-to-last column point at the single Assessment port and
+    // in the second to last column point at the single Assessment port and
     // stay at one lead by necessity; all others get a second.
     leadSets.forEach((set) => {
       if (set.size < 2) {
@@ -558,7 +558,8 @@ function openTempleOffer(state: GameState, logs: string[]) {
 }
 
 // Sets the round's port of call. Clicking a different card before the room
-// sails simply replaces the choice; the Temple's offer follows the card.
+// sails simply replaces the choice until a Tiding or Temple action commits
+// the captain to that stop for the round.
 export function choosePortOfCall(
   state: GameState,
   port: string,
@@ -566,10 +567,10 @@ export function choosePortOfCall(
 ) {
   if (state.mode !== "horizon" || state.phase !== "chart") return;
   if (!chartOptions(state).some((c) => c.port === port)) return;
-  // [HORIZON 06] Once the stop's story is answered, the course is set. The
-  // choice cannot be switched afterward, or a story's outcome could be
-  // pocketed and the port changed to collect a second one.
-  if (state.tidingHistory.some((r) => r.round === state.currentRound)) return;
+  // [HORIZON 06] Once the stop's story is answered or a Temple rite/curio
+  // purchase has been used, the course is set for the round so a captain
+  // cannot pocket an outcome and switch ports for another trait or tray.
+  if (courseLockedThisRound(state)) return;
   if (state.portOfCall === port) return;
   state.portOfCall = port;
   state.route = state.route.filter((r) => r.round !== state.currentRound);
@@ -585,7 +586,7 @@ export function choosePortOfCall(
 }
 
 // [HORIZON 06] The chart card the captain is standing on, if any.
-export function currentChartCard(state: GameState): ChartPort | undefined {
+function currentChartCard(state: GameState): ChartPort | undefined {
   const chart = state.chart;
   if (!chart || !state.portOfCall) return undefined;
   const offset = state.currentRound - chart.rounds[0];
@@ -596,6 +597,17 @@ export function currentChartCard(state: GameState): ChartPort | undefined {
 // so the chart cannot be farmed by picking and switching.
 export function tidingDoneThisRound(state: GameState): boolean {
   return state.tidingHistory.some((r) => r.round === state.currentRound);
+}
+
+// Whether a Temple curio purchase or Burden rite was already used this round.
+function templeDoneThisRound(state: GameState): boolean {
+  return state.templeUsedRound === state.currentRound;
+}
+
+// Once a captain commits to a stop's Tiding or Temple service, switching to a
+// different port of call on this round's chart is locked.
+export function courseLockedThisRound(state: GameState): boolean {
+  return tidingDoneThisRound(state) || templeDoneThisRound(state);
 }
 
 // The story waiting at the chosen port, if it has not been answered yet.
@@ -757,7 +769,6 @@ function applyTidingEffects(
       } else {
         list.push({
           task: null,
-          progress: 0,
           producedCount: 0,
           isSkilled: true,
         });
@@ -867,6 +878,7 @@ export function takeTempleCurio(state: GameState, id: string, logs: string[]) {
   state.curios.push(id);
   state.curioDeck = state.curioDeck.filter((x) => x !== id);
   state.templeCurioChoices = [];
+  state.templeUsedRound = state.currentRound;
   logs.push(
     `⛩️ Bought ${curio.icon} ${curio.name} at the temple for ${cost} Gold. ${curio.desc}`,
   );
@@ -890,6 +902,7 @@ export function shedBurdenAtTemple(
   state.money -= cost;
   state.roundCosts += cost;
   state.burdens = state.burdens.filter((b) => b !== burdenId);
+  state.templeUsedRound = state.currentRound;
   const burden = burdenById(burdenId);
   logs.push(
     cost === 0
@@ -910,6 +923,7 @@ export function startCharting(
   state.phase = "chart";
   state.portOfCall = null;
   state.templeCurioChoices = [];
+  state.templeUsedRound = null;
   const chart = ensureChart(state, ctx);
   if (!chart) return;
   logs.push(`\n🧭=== Round ${state.currentRound} · The Sea Chart ===`);
@@ -1058,7 +1072,7 @@ export function levyOrderFor(
   };
 }
 
-export type AssessmentVerdict = "none" | "passed" | "failed";
+type AssessmentVerdict = "none" | "passed" | "failed";
 
 // Tribute still owed from an earlier Assessment (see tributeArrears in
 // ../types). Read through here so a save that predates arrears owes nothing.
