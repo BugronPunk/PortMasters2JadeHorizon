@@ -743,6 +743,43 @@
   max-height: calc(100dvh - 1.5rem);
 }
 
+/* User manual dialogs (Tutorial, Navigation Guide, Trade Strategy Advice):
+   fluid, viewport-proportional frames tuned per device class rather than a
+   single hardcoded box, so short pages avoid excess dead space while longer
+   Classic and Horizon pages expand cleanly up to a comfortable reading cap. */
+.pm-manual-dialog {
+  width: calc(100dvw - 1.5rem);
+  max-width: 34rem;
+  min-height: min(22rem, 62dvh);
+  max-height: min(82dvh, calc(100dvh - 1.5rem));
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .pm-manual-dialog {
+    width: clamp(32rem, 78dvw, 40rem);
+    max-width: calc(100dvw - 2rem);
+    min-height: clamp(22rem, 42dvh, 28rem);
+    max-height: min(74dvh, calc(100dvh - 2rem));
+  }
+  .pm-manual-dialog > .pm-scroll {
+    gap: 0.9rem;
+    padding: 1.25rem 1.4rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pm-manual-dialog {
+    width: clamp(34rem, 48dvw, 44rem);
+    max-width: calc(100dvw - 3rem);
+    min-height: clamp(23rem, 46dvh, 29rem);
+    max-height: min(78dvh, calc(100dvh - 3rem));
+  }
+  .pm-manual-dialog > .pm-scroll {
+    gap: 0.9rem;
+    padding: 1.35rem 1.5rem;
+  }
+}
+
 /* The two creation dialogs keep a wide, low shape: the choices that make
    up the decision sit in columns, and every row that reads as a whole
    (the note, an error, the actions) spans the full width. */
@@ -891,6 +928,24 @@
   .pm-dialog-shell > div {
     padding: 1rem;
   }
+  /* Landscape phones trade height for width: widen the manual so text wraps
+     into fewer lines, and trim chrome padding so the reading area stays open. */
+  .pm-manual-dialog {
+    width: min(calc(100dvw - 1.5rem), 46rem);
+    max-width: calc(100dvw - 1.5rem);
+    min-height: min(18rem, calc(100dvh - 1rem));
+    max-height: calc(100dvh - 0.75rem);
+  }
+  .pm-manual-dialog > .pm-scroll {
+    gap: 0.55rem;
+    padding: 0.8rem 1rem;
+  }
+  .pm-manual-dialog > .pm-dialog-footer {
+    padding: 0.45rem 1rem;
+  }
+  .pm-manual-dialog .pm-manual-skip {
+    margin-top: 0.25rem;
+  }
 
   /* On a short landscape screen the creation dialogs keep their column
      shape but trim their padding, so the action row stays within reach. */
@@ -987,5 +1042,21 @@
   }
   .pm-dialog-shell {
     max-height: calc(100dvh - 0.5rem);
+  }
+  .pm-manual-dialog {
+    width: min(calc(100dvw - 1rem), 48rem);
+    max-width: calc(100dvw - 1rem);
+    min-height: calc(100dvh - 0.75rem);
+    max-height: calc(100dvh - 0.5rem);
+  }
+  .pm-manual-dialog > .pm-scroll {
+    gap: 0.45rem;
+    padding: 0.65rem 0.95rem;
+  }
+  .pm-manual-dialog > .pm-dialog-footer {
+    padding: 0.35rem 0.95rem;
+  }
+  .pm-manual-dialog .pm-manual-skip {
+    margin-top: 0.15rem;
   }
 }

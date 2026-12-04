@@ -63,11 +63,13 @@ function DialogContent({
         )}
         {...props}
       >
-        <div className="pm-scroll grid min-h-0 flex-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-6">
+        <div className="pm-scroll grid min-h-0 flex-1 content-start gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-6">
           {children}
         </div>
         {footer && (
-          <div className="shrink-0 border-t px-5 py-3 sm:px-6">{footer}</div>
+          <div className="pm-dialog-footer shrink-0 border-t px-5 py-3 sm:px-6">
+            {footer}
+          </div>
         )}
         {showCloseButton && (
           <DialogPrimitive.Close
