@@ -7,24 +7,22 @@
 // works. Still requires being signed in, just not shared membership.
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { jsonError, requireAuth } from "@/lib/apiAuth";
 import { legacySummaryFromRow } from "@/lib/game/legacy";
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ userId: string }> },
 ) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
   const { userId } = await params;
 
   const other = await db.user.findUnique({
     where: { id: userId },
     select: { id: true },
   });
-  if (!other)
-    return NextResponse.json({ error: "Captain not found" }, { status: 404 });
+  if (!other) return jsonError("Captain not found", 404);
 
   const legacy = await db.captainLegacy.findUnique({ where: { userId } });
   const merits = await db.captainMerit.findMany({

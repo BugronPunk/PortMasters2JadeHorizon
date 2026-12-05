@@ -4,6 +4,7 @@
 // POST /api/admin/claim.
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { parseJsonBody } from "@/lib/apiAuth";
 import { moderationFailure, requireAdmin } from "@/lib/admin/guard";
 import { setModerator } from "@/lib/admin/actions";
 
@@ -17,19 +18,12 @@ export async function POST(
   if (user instanceof NextResponse) return user;
   const { id } = await params;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = Schema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Role must be moderator or player." },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(
+    req,
+    Schema,
+    "Role must be moderator or player.",
+  );
+  if (!parsed.ok) return parsed.response;
 
   try {
     const target = await setModerator(

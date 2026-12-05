@@ -2,40 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
+import type {
+  AidRequest,
+  GrantedLoan,
+  RedirectedLoanClosed,
+  RepaidLoan,
+} from "./realtimeTypes";
 
-export type AidRequest = {
-  id: string;
-  fromUserId: string;
-  fromName: string;
-  amount: number;
-  round: number;
-};
-
-export type GrantedLoan = {
-  requestId: string;
-  borrowerId: string;
-  borrowerName: string;
-  helperId: string;
-  helperName: string;
-  amount: number;
-  round: number;
-};
-
-export type RepaidLoan = {
-  debtId: string;
-  amount: number;
-  fromUserId: string;
-  fromName: string;
-};
-
-// [MANIFEST 07: Bequest Routing] Fires only on the original lender's own
-// client, only for a loan they redirected before it was repaid: the Gold
-// already went to the redirect target via onRepaid on their client
-// instead, this is purely "stop tracking a debt that is no longer open."
-export type RedirectedLoanClosed = {
-  debtId: string;
-  redirectedToName: string;
-};
+export type {
+  AidRequest,
+  GrantedLoan,
+  RedirectedLoanClosed,
+  RepaidLoan,
+} from "./realtimeTypes";
 
 /**
  * Phase 3's shared "I'm short, can someone help" board: a thin relay

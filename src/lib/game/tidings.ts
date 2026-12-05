@@ -654,7 +654,7 @@ export const TIDINGS: Tiding[] = [
     choice(
       "decline",
       "Decline",
-      out(100, "You keep your coin and drink your tea.", {
+      out(100, "You keep your Gold and drink your tea.", {
         kind: "reputation",
         amount: 2,
       }),

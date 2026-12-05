@@ -31,7 +31,23 @@ const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
   const httpServer = createServer((req, res) => handle(req, res));
-  attachRealtime(httpServer);
+  const io = attachRealtime(httpServer);
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`> Received ${signal}, shutting down gracefully...`);
+    io.close(() => {
+      httpServer.close(() => {
+        process.exit(0);
+      });
+    });
+    // Force exit if lingering keepalive sockets refuse to close within 5s.
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
 
   httpServer.listen(port, () => {
     console.log(

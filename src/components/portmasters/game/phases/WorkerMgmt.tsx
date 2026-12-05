@@ -170,7 +170,7 @@ export function WorkerMgmt({
         {locale === "zh"
           ? `当前资金：${game.money} 金币`
           : `Current Funds: ${game.money} Gold`}{" "}
-        | 📦 {locale === "zh" ? "库存见左侧" : "See Inventory on the left"}
+        | 📦 {locale === "zh" ? "库存见船只栏" : "See Inventory under Ship"}
       </p>
 
       <div className="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 p-3.5 mb-4 text-xs">
@@ -238,7 +238,7 @@ export function WorkerMgmt({
               <div key={r} className="flex items-center text-[11px] py-0.5">
                 <ItemIcon item={r} className="mr-1.5 h-3.5 w-3.5" />
                 <span className="flex-1" style={{ color: resolveColor(r) }}>
-                  {localeName(r, ITEM_NAMES_ZH, locale)}
+                  <Term term={r}>{localeName(r, ITEM_NAMES_ZH, locale)}</Term>
                 </span>
                 <b style={{ color: resolveColor(r) }}>
                   {game.inventory[r] || 0}
@@ -254,7 +254,7 @@ export function WorkerMgmt({
               <div key={r} className="flex items-center text-[11px] py-0.5">
                 <ItemIcon item={r} className="mr-1.5 h-3.5 w-3.5" />
                 <span className="flex-1" style={{ color: resolveColor(r) }}>
-                  {localeName(r, ITEM_NAMES_ZH, locale)}
+                  <Term term={r}>{localeName(r, ITEM_NAMES_ZH, locale)}</Term>
                 </span>
                 <b style={{ color: resolveColor(r) }}>
                   {game.inventory[r] || 0}

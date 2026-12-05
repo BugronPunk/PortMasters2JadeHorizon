@@ -172,6 +172,14 @@ export class KeyAttemptThrottle {
   }
 
   recordFailure(userId: string): void {
+    // Prune stale entries across other users when the map grows large so a
+    // sustained server does not hold old failure timestamps indefinitely.
+    if (this.failures.size > 500) {
+      const cutoff = this.now() - this.windowMs;
+      for (const [id, times] of this.failures) {
+        if (!times.some((t) => t > cutoff)) this.failures.delete(id);
+      }
+    }
     this.failures.set(userId, [...this.recent(userId), this.now()]);
   }
 

@@ -3,24 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
+import type {
+  ConvoyVentureSummary as ConvoyVenture,
+  VentureContributor,
+} from "./realtimeTypes";
 
-export type VentureContributor = {
-  userId: string;
-  name: string;
-  amount: number;
-};
-
-export type ConvoyVenture = {
-  id: string;
-  posterId: string;
-  posterName: string;
-  targetGold: number;
-  deadlineRound: number;
-  payoutMultiplier: number;
-  status: string;
-  total: number;
-  contributions: VentureContributor[];
-};
+export type {
+  ConvoyVentureSummary as ConvoyVenture,
+  VentureContributor,
+} from "./realtimeTypes";
 
 // The settlement and outcome types live with the pure venture logic in
 // src/lib/game/convoy.ts so the server and this hook cannot drift apart.

@@ -3,13 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
-import { BARTER_ITEMS, ICONS, ITEM_NAMES_ZH } from "@/lib/game/constants";
-import {
-  completeBarterPhase,
-  getOwnedAmount,
-  postBarterOffer,
-  refundBarterOffer,
-} from "@/lib/game/engine";
+import { ICONS, ITEM_NAMES_ZH } from "@/lib/game/constants";
+import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
+import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
@@ -25,7 +21,6 @@ import { ReadyFooter, type Barter, type PhaseSync } from "./PhaseShared";
 
 export function BarterPhase({
   game,
-  act,
   barter,
   myUserId,
   phaseSync,
@@ -38,21 +33,24 @@ export function BarterPhase({
   myUserId: string;
   phaseSync: PhaseSync;
   members: PublicUser[];
-  // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
-  // plain COLORS lookup when a caller hasn't wired useColorPreference in.
   colorFor?: (item: string) => string | undefined;
 }) {
   const { locale } = useLocale();
   const resolveColor = itemColorResolver(colorFor);
-  const items = BARTER_ITEMS as readonly string[];
+  const unlockedItems = [
+    "Gold",
+    ...unlockedResources(game, game.currentRound),
+    ...unlockedProducts(game, game.currentRound),
+  ];
+  const offerItems = unlockedItems.concat(
+    Object.keys(game.inventory).filter(
+      (k) => !unlockedItems.includes(k) && getOwnedAmount(game, k) > 0,
+    ),
+  );
   const [offerItem, setOfferItem] = useState<string>("Hemp");
   const [offerAmount, setOfferAmount] = useState(1);
   const [requestItem, setRequestItem] = useState<string>("Gold");
   const [requestAmount, setRequestAmount] = useState(1);
-  // "" means an ordinary open offer, anyone in the harbor can see and
-  // accept it. Any other value is another captain's user id: a direct
-  // offer, visible only to the two of us, a safeguard against a third
-  // captain accepting a trade someone else already agreed to first.
   const [targetUserId, setTargetUserId] = useState("");
 
   const owned = getOwnedAmount(game, offerItem);
@@ -67,9 +65,7 @@ export function BarterPhase({
 
   function submitOffer() {
     if (!canPost) return;
-    act((g, l) => {
-      postBarterOffer(g, offerItem, offerAmount, requestItem, requestAmount, l);
-    });
+    // Server confirms valid posts via barter:posted before escrowing local goods.
     barter.post(
       offerItem,
       offerAmount,
@@ -83,9 +79,7 @@ export function BarterPhase({
   }
 
   function cancelOffer(o: BarterOffer) {
-    act((g, l) => {
-      refundBarterOffer(g, o.offerItem, o.offerAmount, l);
-    });
+    // Wait for server barter:canceled confirmation so concurrent accepts cannot double credit.
     barter.cancel(o.id);
   }
 
@@ -129,7 +123,7 @@ export function BarterPhase({
             onChange={(e) => setOfferItem(e.target.value)}
             className={selectClass}
           >
-            {items.map((it) => (
+            {offerItems.map((it) => (
               <option key={it} value={it}>
                 {ICONS[it]} {localeName(it, ITEM_NAMES_ZH, locale)}
               </option>
@@ -150,7 +144,7 @@ export function BarterPhase({
             onChange={(e) => setRequestItem(e.target.value)}
             className={selectClass}
           >
-            {items.map((it) => (
+            {unlockedItems.map((it) => (
               <option key={it} value={it}>
                 {ICONS[it]} {localeName(it, ITEM_NAMES_ZH, locale)}
               </option>
@@ -272,7 +266,9 @@ export function BarterPhase({
                     <span style={{ color: resolveColor(o.offerItem) }}>
                       <ItemIcon item={o.offerItem} className="h-3.5 w-3.5" />{" "}
                       {o.offerAmount}{" "}
-                      {localeName(o.offerItem, ITEM_NAMES_ZH, locale)}
+                      <Term term={o.offerItem}>
+                        {localeName(o.offerItem, ITEM_NAMES_ZH, locale)}
+                      </Term>
                     </span>
                     <span className="text-muted-foreground">
                       {uiString("request", locale)}
@@ -280,7 +276,9 @@ export function BarterPhase({
                     <span style={{ color: resolveColor(o.requestItem) }}>
                       <ItemIcon item={o.requestItem} className="h-3.5 w-3.5" />{" "}
                       {o.requestAmount}{" "}
-                      {localeName(o.requestItem, ITEM_NAMES_ZH, locale)}
+                      <Term term={o.requestItem}>
+                        {localeName(o.requestItem, ITEM_NAMES_ZH, locale)}
+                      </Term>
                     </span>
                     {isDirect && (
                       <span className="rounded-full bg-teal-500/15 px-1.5 py-0.5 text-[9px] font-medium text-teal-700 dark:text-teal-300">

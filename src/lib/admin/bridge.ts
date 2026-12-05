@@ -13,6 +13,8 @@
 // trick src/lib/db.ts already uses to keep a single Prisma client.
 // =====================================================================
 
+import type { LeaveRoomResult } from "../rooms";
+
 export type RealtimeModeration = {
   // Drops every socket the captain holds, clears their seat in any room
   // they were in, and tells that room why. `notice` is the system line
@@ -20,6 +22,11 @@ export type RealtimeModeration = {
   // reason so their screen can explain what just happened.
   ejectUser(userId: string, notice: string): void;
   onlineUserIds(): string[];
+  // Syncs room departure initiated over REST (leave / logout) with active sockets.
+  leaveRoomsForUser(
+    userId: string,
+    outcomes: Array<{ roomId: string; result: LeaveRoomResult }>,
+  ): void;
 };
 
 const KEY = "__portmastersRealtimeModeration";

@@ -123,7 +123,20 @@ export default function Home() {
         onAuthed={(u) => {
           setSignOutNotice(null);
           setUser(u);
-          setStatus("lobby");
+          setStatus("loading");
+          api
+            .getActiveRoom()
+            .then((active) => {
+              if (active.room) {
+                setRoom(active.room);
+                setStatus("game");
+              } else {
+                setStatus("lobby");
+              }
+            })
+            .catch(() => {
+              setStatus("lobby");
+            });
         }}
       />
     );
@@ -146,18 +159,10 @@ export default function Home() {
     <Lobby
       me={user}
       onEnterRoom={(r) => {
-        // Fetch full room detail (members + chat) before entering.
-        api
-          .getRoom(r.id)
-          .then(({ room: detail }) => {
-            setRoom(detail);
-            setStatus("game");
-          })
-          .catch(() => {
-            // Fall back to the summary if detail fetch fails.
-            setRoom({ ...r, isMember: true });
-            setStatus("game");
-          });
+        // GameRoom loads full room detail and recent chat itself on mount,
+        // so pass the freshly joined summary directly.
+        setRoom({ ...r, isMember: true });
+        setStatus("game");
       }}
       onLogout={handleLogout}
     />

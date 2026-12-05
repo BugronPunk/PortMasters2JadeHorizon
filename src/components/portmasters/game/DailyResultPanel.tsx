@@ -16,6 +16,7 @@ import { DailyBoard } from "../DailyBoard";
 export function DailyResultPanel() {
   const { locale } = useLocale();
   const [daily, setDaily] = useState<DailyResponse | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -23,9 +24,14 @@ export function DailyResultPanel() {
       api
         .getDaily()
         .then((data) => {
-          if (alive) setDaily(data);
+          if (alive) {
+            setDaily(data);
+            setLoadFailed(false);
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (alive) setLoadFailed(true);
+        });
     };
     load();
     const timer = setInterval(load, 5000);
@@ -35,7 +41,16 @@ export function DailyResultPanel() {
     };
   }, []);
 
-  if (!daily) return null;
+  if (!daily) {
+    if (!loadFailed) return null;
+    return (
+      <div className="rounded-xl border border-rose-500/25 bg-rose-500/5 p-3 text-center text-[11px] text-rose-600 dark:text-rose-300">
+        {locale === "zh"
+          ? "暂时无法载入每日航程榜单。"
+          : "Could not load today's Daily Voyage standings right now."}
+      </div>
+    );
+  }
   const mine = daily.board.find((row) => row.isMe);
   const cfg = difficultyConfig(daily.difficulty);
   const originObj = ORIGINS.find((o) => o.id === daily.origin.id);

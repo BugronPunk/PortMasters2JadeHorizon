@@ -154,7 +154,7 @@ Wave Two. Effort: substantial.
 **Built on.**
 
 - `COMMODITIES` in `src/lib/game/constants.ts` already maps every good to its ports, and `genResourceCard` already prices by home port. The chart passes the port of call in place of `pick(rng, pools.ports)` and tilts `pools.draw`.
-- A new `"chart"` phase in the `Phase` union, added to `CHECKPOINT_PHASE_ORDER` in `src/server/realtime.ts` ahead of `"5"`. A classic room never reaches it, so its checkpoints are unchanged.
+- A new `"chart"` phase in the `Phase` union, added to `CHECKPOINT_PHASE_ORDER` in `src/lib/game/checkpoint.ts` ahead of `"5"`. A classic room never reaches it, so its checkpoints are unchanged.
 - A new `phases/SeaChart.tsx` panel, routed by `GamePhasePanel`.
 - `GameState` gains the leg's `chart`, the `portOfCall` and the `route` sailed so far, which the Almanac records.
 - Trait effects go through `modifierFlags` and the quote functions, the way boons already do.
@@ -207,7 +207,7 @@ Wave One. Effort: moderate.
 - `HORIZON_LEGS` schedules the Assessments, so the classic `mandates` table is untouched.
 - The check runs at the end of `finishSettlement` in `src/lib/game/engine/lifecycle.ts`, before `startPhase4`. The curio choice is a personal step like `module_draft`, not a room checkpoint.
 - `GameState` gains the voyage's `assessments`, rolled when the voyage starts on the `assessment` stream, and the `outcome` field.
-- `CaptainStatus` in `src/server/realtime.ts` gains `outcome`. `maybeConcludeVoyage` crowns only a `"completed"` voyage and counts only `"completed"` as solvent for merits and the Iron Hull streak.
+- `CaptainStatus` in `src/lib/realtimeTypes.ts` gains `outcome`. `maybeConcludeVoyage` in `src/server/realtime/conclusion.ts` crowns only a `"completed"` voyage and counts only `"completed"` as solvent for merits and the Iron Hull streak.
 
 **Tests.** Tribute is taken once, at the right moment. A Levy settles like a mandate. A failed Assessment ends the voyage as impounded on Open Waters and puts the captain Under Watch on Fair Winds. An unpaid Tribute on Fair Winds is collected with the next Assessment. A defaulter is never crowned. Every edict's quote matches its settlement.
 

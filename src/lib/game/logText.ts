@@ -818,7 +818,7 @@ const RULES: Rule[] = [
   {
     re: /^🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins the Port Purchase board, every round, for the rest of this voyage\.$/,
     zh: () =>
-      "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的每个回合，港口采买板都会多出一批货物。",
+      "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的每个回合，港口采购板都会多出一批货物。",
   },
   {
     re: /^❌ Insufficient funds! Need (\d+) Gold, Have (\d+) Gold$/,
@@ -852,7 +852,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^⚓=== Round (\d+) · Phase 1: Port Purchase ===$/,
-    zh: (m) => `⚓=== 第 ${m[1]} 回合 · 第一阶段：港口采买 ===`,
+    zh: (m) => `⚓=== 第 ${m[1]} 回合 · 第一阶段：港口采购 ===`,
   },
   {
     re: /^💰 Current Funds: (\d+) Gold$/,
@@ -880,10 +880,10 @@ const RULES: Rule[] = [
     re: /^⚓ The market is held at (.+), your port of call\.$/,
     zh: (m) => `⚓ 集市设在你的停靠港 ${tr(m[1])}。`,
   },
-  { re: /^⏭️ Purchasing skipped$/, zh: () => "⏭️ 已跳过采买" },
+  { re: /^⏭️ Purchasing skipped$/, zh: () => "⏭️ 已跳过采购" },
   {
     re: /^✅ Purchasing ended, bought (\d+) batches$/,
-    zh: (m) => `✅ 采买结束，共购入 ${m[1]} 批`,
+    zh: (m) => `✅ 采购结束，共购入 ${m[1]} 批`,
   },
 
   // ===== Trade orders and the Broker =====

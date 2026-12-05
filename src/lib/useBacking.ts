@@ -2,37 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
+import type {
+  BackingCovered,
+  BackingResolved,
+  OutstandingLoan,
+} from "./realtimeTypes";
 
-export type OutstandingLoan = {
-  debtId: string;
-  borrowerId: string;
-  borrowerName: string;
-  lenderId: string;
-  lenderName: string;
-  amount: number;
-  round: number;
-  backerId?: string;
-  backerName?: string;
-  backedAmount?: number;
-  // [MANIFEST 07: Bequest Routing] Set only once the lender (typically
-  // from the Bankruptcy screen) has redirected future repayment on this
-  // specific loan; see the redirect action below.
-  redirectToUserId?: string;
-  redirectToName?: string;
-};
-
-export type BackingResolved = {
-  debtId: string;
-  refundAmount: number;
-  calledAmount: number;
-};
-
-export type BackingCovered = {
-  debtId: string;
-  amount: number;
-  backerName: string;
-  borrowerName: string;
-};
+export type {
+  BackingCovered,
+  BackingResolved,
+  OutstandingLoan,
+} from "./realtimeTypes";
 
 /**
  * [MANIFEST 05: Backing] Room wide visibility into every outstanding loan

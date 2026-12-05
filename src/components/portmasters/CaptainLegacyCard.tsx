@@ -52,15 +52,21 @@ export function CaptainLegacyCard({
       : 100;
   const favorUnlocked = level >= BROKERS_FAVOR_UNLOCK_LEVEL;
   const favorLevelsToGo = BROKERS_FAVOR_UNLOCK_LEVEL - level;
-  // Crowns and best score split by the waters they were earned on. Only tiers
-  // this captain has actually sailed appear, so a new account sees nothing
-  // extra while a veteran sees where their crowns were really won. Optional
-  // chaining guards a cached response written before this field existed.
-  const perTier = DIFFICULTY_ORDER.map((key) => ({
-    key,
-    cfg: DIFFICULTIES[key],
-    stats: legacy.statsByDifficulty?.[key],
-  })).filter((t) => t.stats && (t.stats.crowns > 0 || t.stats.bestScore > 0));
+  // Crowns and best score split by waters (classic and Horizon separately).
+  const perTier = DIFFICULTY_ORDER.flatMap((key) => [
+    {
+      statKey: key,
+      horizon: false,
+      cfg: DIFFICULTIES[key],
+      stats: legacy.statsByDifficulty?.[key],
+    },
+    {
+      statKey: `horizon:${key}`,
+      horizon: true,
+      cfg: DIFFICULTIES[key],
+      stats: legacy.statsByDifficulty?.[`horizon:${key}`],
+    },
+  ]).filter((t) => t.stats && (t.stats.crowns > 0 || t.stats.bestScore > 0));
   // [HORIZON 08] The seal ladder per tier. The highest completed seal and the
   // next one it opens, read from the Horizon records so a classic voyage on
   // the same tier never touches this row.
@@ -191,13 +197,18 @@ export function CaptainLegacyCard({
           </div>
           {perTier.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {perTier.map(({ key, cfg, stats }) => (
-                <Tooltip key={key}>
+              {perTier.map(({ statKey, horizon, cfg, stats }) => (
+                <Tooltip key={statKey}>
                   <TooltipTrigger asChild>
                     <span className="inline-flex max-w-full cursor-default items-center gap-1 rounded-full border border-foreground/[0.06] bg-card/50 px-2 py-0.5 text-[10px] pm-wrap">
                       <span>{cfg.icon}</span>
                       <span className="text-muted-foreground">
                         {tn(cfg, "badge", locale)}
+                        {horizon
+                          ? locale === "zh"
+                            ? " · 天涯"
+                            : " · Horizon"
+                          : ""}
                       </span>
                       {stats!.crowns > 0 && (
                         <span className="inline-flex items-center gap-0.5 font-semibold">
@@ -213,6 +224,11 @@ export function CaptainLegacyCard({
                   <TooltipContent>
                     <div className="font-semibold">
                       {tn(cfg, "name", locale)}
+                      {horizon
+                        ? locale === "zh"
+                          ? "（天涯海角）"
+                          : " (Horizon)"
+                        : ""}
                     </div>
                     <div className="text-muted-foreground">
                       {locale === "zh"

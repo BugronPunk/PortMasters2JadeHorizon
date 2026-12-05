@@ -178,22 +178,25 @@ export function ChatPanel({
     setShowJump(!atBottom);
   }
 
-  async function send() {
+  function send() {
     const content = input.trim();
-    if (!content || sending) return;
+    if (!content || sending || !socket?.connected) return;
     setSending(true);
-    setInput("");
     stickRef.current = true;
     setShowJump(false);
+    let sent = false;
     try {
       if (mode === "room" && roomId) {
-        // Echo handled by the server broadcast to the room, including self.
-        socket?.emit("chat:room", { roomId, content });
+        socket.emit("chat:room", { roomId, content });
+        sent = true;
       } else if (mode === "lobby") {
-        socket?.emit("chat:lobby", { content });
+        socket.emit("chat:lobby", { content });
+        sent = true;
       } else if (mode === "dm" && other) {
-        socket?.emit("chat:dm", { recipientId: other.id, content });
+        socket.emit("chat:dm", { recipientId: other.id, content });
+        sent = true;
       }
+      if (sent) setInput("");
     } finally {
       setSending(false);
     }

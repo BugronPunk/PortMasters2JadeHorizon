@@ -103,12 +103,21 @@ export function AdminConsole({
       const res = await api.admin.players(search, page);
       setPlayers(res.players);
       setTotal(res.total);
-      // Anyone still selected is refreshed to what the server just said,
-      // and anyone gone (deleted) drops out of the selection.
+      // Refresh matching captains and drop anyone deleted from this page.
       setSelected((prev) => {
         if (prev.size === 0) return prev;
+        const onPage = new Map(res.players.map((p) => [p.id, p]));
         const next = new Map(prev);
-        for (const p of res.players) if (next.has(p.id)) next.set(p.id, p);
+        for (const [id, p] of onPage) {
+          if (next.has(id)) next.set(id, p);
+        }
+        // Only remove IDs that could reasonably belong to the current unfiltered view;
+        // on search or paginated views a captain can belong on another page.
+        if (!search && res.total <= PLAYER_PAGE_SIZE) {
+          for (const id of Array.from(next.keys())) {
+            if (!onPage.has(id)) next.delete(id);
+          }
+        }
         return next;
       });
     } catch (err) {
@@ -231,9 +240,9 @@ export function AdminConsole({
               <Pill tone="sea">
                 <ArrowLeft className="h-3 w-3" />{" "}
                 <span className="hidden sm:inline">
-                  {zh ? "返回港口大厅" : "Back to the Lobby"}
+                  {zh ? "返回大厅" : "Back to the Lobby"}
                 </span>
-                <span className="sm:hidden">{zh ? "港口" : "Harbor"}</span>
+                <span className="sm:hidden">{zh ? "大厅" : "Lobby"}</span>
               </Pill>
             </Link>
             <div className="flex items-center gap-2 pl-2 border-l border-black/5 dark:border-white/10">
@@ -249,7 +258,7 @@ export function AdminConsole({
                 size="icon"
                 className="h-9 w-9 rounded-full"
                 onClick={onSignOut}
-                title={zh ? "退出登录" : "Sign out"}
+                title={zh ? "登出" : "Sign out"}
               >
                 <LogOut className="h-4 w-4" />
               </Button>

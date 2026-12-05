@@ -1,16 +1,15 @@
 // GET /api/messages/dm/[otherUserId]: direct message history with another user
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { jsonError, requireAuth } from "@/lib/apiAuth";
 import { PUBLIC_USER_SELECT, publicUser } from "@/lib/publicUser";
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ otherUserId: string }> },
 ) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
   const { otherUserId } = await params;
 
   if (otherUserId === user.id) {
@@ -21,8 +20,7 @@ export async function GET(
     where: { id: otherUserId },
     select: PUBLIC_USER_SELECT,
   });
-  if (!other)
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  if (!other) return jsonError("User not found", 404);
 
   const msgs = await db.message.findMany({
     where: {
@@ -31,14 +29,14 @@ export async function GET(
         { senderId: otherUserId, recipientId: user.id },
       ],
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: { createdAt: "desc" },
     take: 200,
     include: { sender: { select: PUBLIC_USER_SELECT } },
   });
 
   return NextResponse.json({
     other,
-    messages: msgs.map((m) => ({
+    messages: msgs.reverse().map((m) => ({
       id: m.id,
       content: m.content,
       createdAt: m.createdAt,

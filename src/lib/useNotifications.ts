@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type NotificationItem = {
   id: string;
@@ -32,6 +32,12 @@ export function useNotificationCenter() {
   const [current, setCurrent] = useState<NotificationItem | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    };
+  }, []);
 
   const dismissCurrent = useCallback(() => {
     if (dismissTimer.current) clearTimeout(dismissTimer.current);

@@ -262,8 +262,8 @@ export function Welcome({
         <div className="rounded-lg bg-teal-500/[0.06] border border-teal-500/15 px-3.5 py-2.5 text-xs">
           <strong>🔄 {uiString("phases_per_round", locale)}:</strong>{" "}
           {locale === "zh"
-            ? `🌿 福缘抽取 → 1️⃣ 港口采购${game.solo ? "" : "(+ 🤝 易物)"} → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
-            : `🌿 Boon Draft → 1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
+            ? `🌿 福缘抽取 → 1️⃣ 港口采购${game.solo ? "" : "（+ 🤝 易物）"} → 👥 匠人管理 → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
+            : `🌿 Boon Draft → 1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 👥 Artisan Management → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
         </div>
         <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3.5 py-2.5 text-xs">
           <strong>💡 {uiString("new_captain_tip", locale)}:</strong>{" "}

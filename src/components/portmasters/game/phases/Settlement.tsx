@@ -28,6 +28,7 @@ import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { HandCoins, ShieldCheck, Skull, X } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
+import { Term } from "../../Term";
 import {
   ReadyFooter,
   type Aid,
@@ -85,7 +86,7 @@ function PirateAttack({
         <p className="text-sm text-muted-foreground">
           {locale === "zh"
             ? `本回合费用结算前，你的船队需要穿越险域。海盗发现你的概率为${raidPct}%，一旦得手将夺走你全部金币。雇佣护航可确保安全通过，或冒险省下这笔钱。`
-            : `Before this round's bills come due, your ship has to clear open water. There's a ${raidPct}% chance pirates find you and take every Gold coin aboard. Hire an escort to sail through safely, or risk it and save the Gold.`}
+            : `Before this round's bills come due, your ship has to clear open water. There's a ${raidPct}% chance pirates find you and take all your Gold aboard. Hire an escort to sail through safely, or risk it and save the Gold.`}
         </p>
         {leak && (
           <p className="text-sm text-amber-600 dark:text-amber-400">
@@ -224,7 +225,7 @@ function SettlementBills({
         </h3>
         <div className="flex justify-between text-[13px] py-0.5">
           <span>
-            👥 {uiString("wages", locale)} ({nWorkers}{" "}
+            👥 <Term term="Wages">{uiString("wages", locale)}</Term> ({nWorkers}{" "}
             {locale === "zh" ? "位匠人" : `artisan${nWorkers !== 1 ? "s" : ""}`}
             )
           </span>
@@ -233,16 +234,28 @@ function SettlementBills({
           </span>
         </div>
         <div className="flex justify-between text-sm py-0.5">
-          <span>🔧 {uiString("maintenance", locale)}</span>
+          <span>
+            🔧 <Term term="Maintenance">{uiString("maintenance", locale)}</Term>
+          </span>
           <span className="font-bold">
             {maintCost} {uiString("gold", locale)}
           </span>
         </div>
         {game.maintenancePenalty > 0 && (
           <div className="text-[11px] text-muted-foreground pl-2.5">
-            {locale === "zh"
-              ? `↳ 基础 ${game.fixedCost} 金币 + 超载引擎罚金 ${game.maintenancePenalty} 金币`
-              : `↳ Base ${game.fixedCost}g + Overdrive Engine penalty ${game.maintenancePenalty}g`}
+            {locale === "zh" ? (
+              <>
+                ↳ 基础 {game.fixedCost} 金币 +{" "}
+                <Term term="Overdrive Engine">超载引擎</Term>罚金{" "}
+                {game.maintenancePenalty} 金币
+              </>
+            ) : (
+              <>
+                ↳ Base {game.fixedCost}g +{" "}
+                <Term term="Overdrive Engine">Overdrive Engine</Term> penalty{" "}
+                {game.maintenancePenalty}g
+              </>
+            )}
           </div>
         )}
         <div className="flex justify-between text-sm py-0.5 border-t border-orange-500/20 pt-1.5 mt-1.5 font-bold">
@@ -256,7 +269,11 @@ function SettlementBills({
       {assessment && assessmentDemand && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.07] p-3.5 my-3.5">
           <h3 className="font-semibold text-amber-700 dark:text-amber-300 mb-1.5">
-            ⚖️ {uiString("assessment", locale)} ·{" "}
+            ⚖️{" "}
+            <Term term="Imperial Assessment">
+              {uiString("assessment", locale)}
+            </Term>{" "}
+            ·{" "}
             {locale === "zh"
               ? `第 ${assessment.leg} 航段`
               : `${uiString("leg", locale)} ${assessment.leg}`}
@@ -278,9 +295,16 @@ function SettlementBills({
             {locale === "zh"
               ? "在工钱和维护费结算后检查。"
               : "Checked after the wages and maintenance above are paid."}
-            {assessmentEdict
-              ? ` ${assessmentEdict.icon} ${tn(assessmentEdict, "name", locale)}: ${tn(assessmentEdict, "desc", locale)}`
-              : ""}
+            {assessmentEdict && (
+              <>
+                {" "}
+                {assessmentEdict.icon}{" "}
+                <Term term={assessmentEdict.name}>
+                  {tn(assessmentEdict, "name", locale)}
+                </Term>
+                : {tn(assessmentEdict, "desc", locale)}
+              </>
+            )}
           </p>
         </div>
       )}

@@ -179,8 +179,18 @@ export function BulkActionDialog({
       onDone();
     } catch (err) {
       setError(err);
-      const message = err instanceof Error ? err.message : "";
-      if (/only the admin|moderators and the admin|this door/i.test(message)) {
+      const enMessage =
+        err &&
+        typeof err === "object" &&
+        "en" in err &&
+        typeof err.en === "string"
+          ? err.en
+          : err instanceof Error
+            ? err.message
+            : "";
+      if (
+        /only the admin|moderators and the admin|this door/i.test(enMessage)
+      ) {
         onForbidden();
       }
     } finally {

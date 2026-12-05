@@ -8,13 +8,8 @@
 // RNG, which is what makes it the safest part of the engine to reason
 // about and the natural first real subsystem to stand on its own.
 //
-// The explain* functions are deliberate duplicates of their calc*
-// counterparts rather than the calc* functions delegating to them. That
-// keeps the balance critical math, ported verbatim from the original
-// single player build, from ever having to change shape to accommodate a
-// tooltip. The cost of that choice is that a balance change has to be made
-// in two places; the benefit is that a tooltip bug can never become a
-// pricing bug.
+// calc* helpers share the discount, bonus, and margin rules with the explain*
+// helpers below so UI price tooltips stay aligned with actual transactions.
 // =====================================================================
 import {
   BOONS,

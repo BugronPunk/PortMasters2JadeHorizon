@@ -56,7 +56,7 @@ export function PriceBreakdownTooltip({
   );
 }
 
-export function ExpectedPriceTooltip({ price }: { price: ExpectedPrice }) {
+function ExpectedPriceTooltip({ price }: { price: ExpectedPrice }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   return (

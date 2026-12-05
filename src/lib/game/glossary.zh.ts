@@ -9,7 +9,20 @@
 // for Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, and
 // 玉制珍玩 for Jade Curios.
 // =====================================================================
-import { BOONS, BURDENS, CURIOS, EDICTS, MODULES, ORIGINS } from "./constants";
+import {
+  BOONS,
+  BURDENS,
+  COMMODITIES,
+  CURIOS,
+  EDICTS,
+  ITEM_NAMES_ZH,
+  MODULES,
+  ORIGINS,
+  PORTS_TIER0,
+  PORTS_TIER1,
+  PORTS_TIER2,
+  TRADE_LINES,
+} from "./constants";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "./difficulty";
 import { SEALS, sealRoman } from "./seals";
 
@@ -21,8 +34,16 @@ const roughestRaid = roughest.pirateChance[roughest.pirateChance.length - 1];
 export const GLOSSARY_ZH: Record<string, string> = {
   // Raw materials
   Hemp: "便宜的原材料，港口有售。织女用它织成麻衣，也可搭配丝绸织成布衣。",
-  Silk: "较贵的原材料。可制作布衣、绫罗绸缎与香囊，航路开放后还可制作蕃香脂与珠链。大多数高价配方都离不开丝绸。",
+  Silk: "较贵的原材料。可制作布衣、绫罗绸缎与香囊，最终档航线开放后还可制作蕃香脂与珠链。大多数高价配方都离不开丝绸。",
   Tea: "原材料，只用于制作香囊，需与丝绸搭配。",
+  "Porcelain Clay":
+    "高阶主材，第一档航线开放后可于泉州港与福州港购得。陶匠投入 3 份瓷土可烧制 1 件青瓷器。",
+  "Copper Ore":
+    "高阶主材，第一档航线开放后可于广州港与高丽港购得。铜匠投入 3 份铜矿可铸造 1 面紫铜镜。",
+  Spices:
+    "珍稀南洋主材，最终档航线开放后可于三佛齐港与大食港购得。香料师将 2 份香料搭配 1 匹丝绸调制为蕃香脂。",
+  Pearls:
+    "最昂贵的主材，最终档航线开放后可于广州港与三佛齐港购得。珠宝匠将 2 颗珍珠搭配 1 匹丝绸串成珠链。",
 
   // Finished goods
   "Linen Clothes":
@@ -30,16 +51,32 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "Cotton Clothes":
     "织女的成品：投入 2 匹麻布加 1 匹丝绸，产出 1 件布衣。比麻衣更值钱，用料也更多。",
   Brocade:
-    "纺织大师的成品：投入 3 匹丝绸，产出 1 匹绫罗绸缎。任何丝路特许开放之前，它已是价值最高的成品之一。",
+    "纺织大师的成品：投入 3 匹丝绸，产出 1 匹绫罗绸缎。后续高阶航线开放之前，已是价值最高的成品之一。",
   Sachet:
-    "香囊师的成品：投入 1 匹丝绸加 2 份茶叶，产出 1 只香囊。特许开放之前价值最高的成品，也是唯一用到茶叶的成品。",
+    "香囊师的成品：投入 1 匹丝绸加 2 份茶叶，产出 1 只香囊。高阶航线开放之前价值最高的成品，也是唯一用到茶叶的成品。",
+  "Bronze Mirror":
+    "铜匠的成品：投入 3 份铜矿，产出 1 面紫铜镜。随第一档航线解锁，价值高于布衣。",
+  "Celadon Ware":
+    "陶匠的成品：投入 3 份瓷土，产出 1 件青瓷器。随第一档航线解锁，价值高于绫罗绸缎。",
+  "Foreign Balm":
+    "香料师的成品：投入 2 份香料加 1 匹丝绸，产出 1 罐蕃香脂。随最终档航线解锁，报酬高于香囊。",
+  "Pearl String":
+    "珠宝匠的成品：投入 2 颗珍珠加 1 匹丝绸，产出 1 串珠链。丝路上价值最高的成品。",
 
   // Artisans
   Weaver: "制作麻衣或布衣。工钱在第三阶段结算，无论当回合是否在岗。",
   "Master Weaver":
     "制作麻衣、布衣或绫罗绸缎。工钱比织女高，也是唯一能做绫罗绸缎的匠人。",
   "Sachet Maker":
-    "制作香囊。特许开放之前雇佣费最高的匠人，但香囊也是报酬最好的成品。",
+    "制作香囊。后续高阶航线开放之前雇佣费最高的匠人，但香囊也是早期报酬最好的成品。",
+  Coppersmith:
+    "第一档航线开放后可雇佣，能将铜矿铸为紫铜镜。每回合第三阶段收取工钱，无论是否开工。",
+  Potter:
+    "第一档航线开放后可雇佣，能将瓷土烧成青瓷器。每回合第三阶段收取工钱，无论是否开工。",
+  Perfumer:
+    "最终档航线开放后可雇佣，能将香料与丝绸调制成蕃香脂。每回合第三阶段收取工钱，无论是否开工。",
+  Jeweler:
+    "最终档航线开放后可雇佣，能将珍珠与丝绸制为珠链。工钱最高，也能制成最值钱的成品。",
 
   // Core stats
   Reputation:
@@ -113,6 +150,11 @@ export const GLOSSARY_ZH: Record<string, string> = {
     "每天一段固定种子的航程，对所有船长而言，水域、出身、海图、市场与考核都相同。可续不可重来。它的榜单按通过的航段、再按声望、再按金币，为与你同行过的船长排位。",
   "Shared Sea Chart":
     "远洋港口的一项设置，让每位船长绘出同样的港口与见闻。市场、订单、抽选与考核仍各自独立。",
+  "Emperor's Mandate":
+    "于阔海风云或季风时节的指定回合向全港船长同时发布的朝廷大单，免征增值税。",
+  "Broker's Favor":
+    "名望达 5 级后，每段航程可在第二阶段调用一次，为舱中任意货物召来确定买家。牙行按要求数量比例抽取佣金。",
+  Guaranteed: "因你本回合早些时候买下或获得的牙行密语而必定现身的交易订单。",
 };
 
 for (const b of BOONS) GLOSSARY_ZH[b.name] = b.descZh ?? b.desc;
@@ -131,3 +173,27 @@ for (const o of ORIGINS)
 for (const s of SEALS)
   GLOSSARY_ZH[s.name] =
     `玉印 ${sealRoman(s.level)}。${s.ruleZh ?? s.rule}此印在玉印 ${sealRoman(s.level)} 及以上的航程中始终生效，且每枚玉印都让航程所得名望增加一成。`;
+
+for (const l of TRADE_LINES)
+  GLOSSARY_ZH[`${l.name} line`] =
+    `${l.nameZh ?? l.name}商路。两件：${l.lightZh ?? l.light} 三件：${l.capstoneZh ?? l.capstone}`;
+
+const PORT_TIER_DESCS_ZH = [
+  "近海港口",
+  "外岛港口（第一档）",
+  "远洋港口（最终档）",
+];
+for (const [tier, ports] of [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2].entries()) {
+  for (const port of ports) {
+    const goods = Object.entries(COMMODITIES)
+      .filter(([, c]) => c.ports.includes(port))
+      .map(([g]) => ITEM_NAMES_ZH[g] ?? g);
+    const list =
+      goods.length > 2
+        ? `${goods.slice(0, -1).join("、")}与${goods[goods.length - 1]}`
+        : goods.join("与");
+    GLOSSARY_ZH[port] = goods.length
+      ? `${PORT_TIER_DESCS_ZH[tier]}。特产${list}，在此购入可低于基础价 1 金币。`
+      : `${PORT_TIER_DESCS_ZH[tier]}。`;
+  }
+}

@@ -6,7 +6,19 @@
 // label across the status panel, the phase screens, and the player
 // detail popup.
 // =====================================================================
-import { BOONS, BURDENS, CURIOS, EDICTS, MODULES, ORIGINS } from "./constants";
+import {
+  BOONS,
+  BURDENS,
+  COMMODITIES,
+  CURIOS,
+  EDICTS,
+  MODULES,
+  ORIGINS,
+  PORTS_TIER0,
+  PORTS_TIER1,
+  PORTS_TIER2,
+  TRADE_LINES,
+} from "./constants";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "./difficulty";
 import { SEALS, sealRoman } from "./seals";
 
@@ -21,8 +33,16 @@ const roughestRaid = roughest.pirateChance[roughest.pirateChance.length - 1];
 export const GLOSSARY: Record<string, string> = {
   // Raw materials
   Hemp: "A cheap raw material, bought at port. Weavers turn it into Linen Clothes, or combine it with Silk for Cotton Clothes.",
-  Silk: "A pricier raw material. Goes into Cotton Clothes, Brocade, and Sachets, plus Foreign Balm and Pearl String once the second charter opens. Most of the high value recipes need it.",
+  Silk: "A pricier raw material. Goes into Cotton Clothes, Brocade, and Sachets, plus Foreign Balm and Pearl String once the final tier unlocks. Most of the high value recipes need it.",
   Tea: "A raw material used only in Sachets, alongside Silk.",
+  "Porcelain Clay":
+    "A mid tier raw material found at Quanzhou and Fuzhou once the first tier unlocks. Potters fire 3 Porcelain Clay into Celadon Ware.",
+  "Copper Ore":
+    "A mid tier raw material found at Guangzhou and Goryeo once the first tier unlocks. Coppersmiths cast 3 Copper Ore into a Bronze Mirror.",
+  Spices:
+    "A rare southern raw material from Srivijaya and Dashi once the final tier unlocks. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.",
+  Pearls:
+    "The costliest raw material, traded at Guangzhou and Srivijaya once the final tier unlocks. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.",
 
   // Finished goods
   "Linen Clothes":
@@ -30,9 +50,17 @@ export const GLOSSARY: Record<string, string> = {
   "Cotton Clothes":
     "A Weaver's product: 2 Hemp + 1 Silk in. Worth more than Linen Clothes, costs more to make.",
   Brocade:
-    "A Master Weaver's product: 3 Silk in. One of the two most valuable finished goods before any charter opens.",
+    "A Master Weaver's product: 3 Silk in. One of the two most valuable finished goods at the start of a voyage.",
   Sachet:
-    "A Sachet Maker's product: 1 Silk + 2 Tea in. The most valuable finished good before any charter opens, and the only one that needs Tea.",
+    "A Sachet Maker's product: 1 Silk + 2 Tea in. The most valuable finished good at the start of a voyage, and the only one that needs Tea.",
+  "Bronze Mirror":
+    "A Coppersmith's product: 3 Copper Ore in, one mirror out. Unlocks with the first tier and trades above Cotton Clothes.",
+  "Celadon Ware":
+    "A Potter's product: 3 Porcelain Clay in, one vessel out. Unlocks with the first tier and surpasses Brocade in value.",
+  "Foreign Balm":
+    "A Perfumer's product: 2 Spices + 1 Silk in, one jar out. Unlocks with the final tier and pays even more than a Sachet.",
+  "Pearl String":
+    "A Jeweler's product: 2 Pearls + 1 Silk in, one strand out. The highest value finished good on the Silk Road.",
 
   // Artisans
   Weaver:
@@ -40,11 +68,19 @@ export const GLOSSARY: Record<string, string> = {
   "Master Weaver":
     "Makes Linen Clothes, Cotton Clothes, or Brocade. Pricier than a Weaver, and the only one who can make Brocade.",
   "Sachet Maker":
-    "Makes Sachets. The most expensive artisan to hire before any charter opens, but Sachets pay the best of those goods.",
+    "Makes Sachets. The most expensive artisan to hire at the start of a voyage before later tiers unlock, and Sachets pay the best of those early goods.",
+  Coppersmith:
+    "Casts Copper Ore into Bronze Mirrors once the first tier unlocks. Costs a wage every round at Phase 3, whether working or idle.",
+  Potter:
+    "Fires Porcelain Clay into Celadon Ware once the first tier unlocks. Costs a wage every round at Phase 3, whether working or idle.",
+  Perfumer:
+    "Blends Spices and Silk into Foreign Balm once the final tier unlocks. Costs a wage every round at Phase 3, whether working or idle.",
+  Jeweler:
+    "Crafts Pearls and Silk into Pearl Strings once the final tier unlocks. Carries the highest wage, but makes the most valuable product.",
 
   // Core stats
   Reputation:
-    "Your score for the voyage, roughly your accumulated trading profit. The highest Reputation among the captains who finish the voyage wins; a ship impounded by a failed Assessment never finishes.",
+    "Your standing for the voyage, roughly your accumulated trading profit. The highest Reputation among the captains who finish the voyage wins; a ship impounded by a failed Assessment never finishes.",
   Gold: "Your spendable funds. If you cannot cover wages and maintenance when they come due, the voyage ends in bankruptcy.",
   VAT: "A 5% tax on the profit margin of finished good sales (selling price minus material cost minus wage). Raw material sales aren't taxed this way.",
   "Income Tax":
@@ -64,7 +100,7 @@ export const GLOSSARY: Record<string, string> = {
     "A permanent ship upgrade, drafted from the Shipyard once you have a free slot. Stays equipped until you swap it out.",
   Barter:
     "A short window right after buying where captains trade directly with each other instead of through the market. Post what you have for what you want; the offered amount is set aside the moment you post it, and comes back to you if it's canceled or nobody takes it.",
-  "Pirate Attack": `A chance, rolled at Phase 3 before wages and maintenance come due, of losing every Gold coin you're carrying. The odds follow the voyage's tier: ${pct(calmest.pirateChance[0])} on ${calmest.name}, up to ${pct(roughestRaid)} late in ${roughest.name}. Hire an escort beforehand to guarantee safe passage instead of risking it.`,
+  "Pirate Attack": `A chance, rolled at Phase 3 before wages and maintenance come due, of losing all the Gold you're carrying. The odds follow the voyage's tier: ${pct(calmest.pirateChance[0])} on ${calmest.name}, up to ${pct(roughestRaid)} late in ${roughest.name}. Hire an escort beforehand to guarantee safe passage instead of risking it.`,
   Escort: `Guarantees safe passage from that round's pirate attack, for a share of your current Gold: ${pct(calmest.escortCostRate)} on ${calmest.name}, up to ${pct(roughest.escortCostRate)} on ${roughest.name}. Once hired, the round's pirates are no longer a risk.`,
   "Financial Aid":
     "A loan from another captain when you can't cover this round's wages or maintenance on your own. The lender's Gold transfers to you immediately; you owe it back before the voyage ends, or it's deducted automatically and handed to them on the final round.",
@@ -120,6 +156,12 @@ export const GLOSSARY: Record<string, string> = {
     "One seeded voyage a day, the same waters, origin, chart, markets, and Assessments for every captain. It can be resumed but never restarted. Its board ranks the captains you have sailed with by legs cleared, then Reputation, then Gold.",
   "Shared Sea Chart":
     "A Horizon harbor setting where every captain charts the same ports and meets the same Tidings. Markets, orders, drafts, and Assessments stay personal to each captain.",
+  "Emperor's Mandate":
+    "A large imperial commission dealt to every captain on the same round of Open Waters or Monsoon Season. Exempt from VAT.",
+  "Broker's Favor":
+    "Once per voyage past Renown 5, summon a guaranteed buyer in Phase 2 for any good in your hold. The Broker takes a commission scaling with the ask.",
+  Guaranteed:
+    "An order backed by a Broker's Whisper you gathered earlier this round, guaranteed to appear on your board.",
 };
 
 for (const b of BOONS) GLOSSARY[b.name] = b.desc;
@@ -140,3 +182,27 @@ for (const o of ORIGINS)
 for (const s of SEALS)
   GLOSSARY[s.name] =
     `Jade Seal ${sealRoman(s.level)}. ${s.rule} It is in force on every voyage at Seal ${sealRoman(s.level)} or above, and each seal adds ten percent to the Renown the voyage pays.`;
+
+for (const l of TRADE_LINES)
+  GLOSSARY[`${l.name} line`] =
+    `${l.name} Trade Line. 2 pieces: ${l.light} 3 pieces: ${l.capstone}`;
+
+const PORT_TIER_DESCS = [
+  "Home waters port",
+  "Outer islands port (first tier)",
+  "Far waters port (final tier)",
+];
+for (const [tier, ports] of [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2].entries()) {
+  for (const port of ports) {
+    const goods = Object.entries(COMMODITIES)
+      .filter(([, c]) => c.ports.includes(port))
+      .map(([g]) => g);
+    const list =
+      goods.length > 2
+        ? `${goods.slice(0, -1).join(", ")}, and ${goods[goods.length - 1]}`
+        : goods.join(" and ");
+    GLOSSARY[port] = goods.length
+      ? `${PORT_TIER_DESCS[tier]}. Known for ${list}, which trade 1 Gold under base price here.`
+      : `${PORT_TIER_DESCS[tier]}.`;
+  }
+}

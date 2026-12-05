@@ -1,13 +1,10 @@
 // POST /api/checkin: claim today's daily check in reward for the current
 // user. One claim per UTC day; grants escalating Renown XP and advances the
-// seven day cycle (see src/lib/game/checkin.ts). Together with the voyage
-// conclusion write in src/server/realtime.ts, this is the only place a
-// CaptainLegacy row is ever written.
+// seven day cycle (see src/lib/game/checkin.ts).
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { isPrismaUniqueError, requireAuth } from "@/lib/apiAuth";
 import {
-  DEFAULT_LEGACY_SUMMARY,
   legacySummaryFromRow,
   levelForRenownXP,
   type LegacyRowLike,
@@ -32,105 +29,67 @@ function stateOf(row: LegacyRow | null): CheckInState {
 }
 
 export async function POST() {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
   const today = utcDayKey();
-  const prior = (await db.captainLegacy.findUnique({
-    where: { userId: user.id },
-  })) as LegacyRow | null;
-  // Fetched once up front: every response below is for the one signed in
-  // user and a check in never changes their merits.
-  const meritRows = await db.captainMerit.findMany({
-    where: { userId: user.id },
-    select: { meritId: true },
-  });
-  const meritIds = meritRows.map((m) => m.meritId);
 
-  const result = applyCheckIn(stateOf(prior), today);
-  if (!result) {
-    // Already claimed today: report the current state so the client can just
-    // render "come back tomorrow" rather than treat it as an error.
-    return NextResponse.json({
-      claimed: false,
-      legacy: legacySummaryFromRow(prior, meritIds),
-      checkIn: checkInStatus(stateOf(prior), today),
-    });
-  }
-
-  const newXP = (prior?.renownXP ?? 0) + result.xp;
-  const newLevel = levelForRenownXP(newXP);
-  const priorLevel = prior?.renownLevel ?? 1;
-
-  // Guarded write: the update only lands while the row still shows a date
-  // other than today (or none yet), so two requests racing on the same day
-  // can grant the reward at most once. A row with a null date (never checked
-  // in) has to be matched explicitly, since SQL `date != today` is not true
-  // for NULL.
-  const guarded = await db.captainLegacy.updateMany({
-    where: {
-      userId: user.id,
-      OR: [{ lastCheckInDate: null }, { NOT: { lastCheckInDate: today } }],
-    },
-    data: {
-      renownXP: newXP,
-      renownLevel: newLevel,
-      checkInCount: result.next.checkInCount,
-      lastCheckInDate: result.next.lastCheckInDate,
-    },
-  });
-
-  if (guarded.count === 0) {
-    if (!prior) {
-      // No row existed on read: this is the account's very first write.
-      try {
-        await db.captainLegacy.create({
-          data: {
-            userId: user.id,
-            renownXP: newXP,
-            renownLevel: newLevel,
-            checkInCount: result.next.checkInCount,
-            lastCheckInDate: result.next.lastCheckInDate,
-          },
-        });
-        return NextResponse.json({
-          claimed: true,
-          day: result.day,
-          xpGained: result.xp,
-          leveledUp: newLevel > priorLevel,
-          legacy: {
-            ...DEFAULT_LEGACY_SUMMARY,
-            renownXP: newXP,
-            renownLevel: newLevel,
-          },
-          checkIn: checkInStatus(result.next, today),
-        });
-      } catch {
-        // Another request created the row first. Fall through to report the
-        // now current (already claimed) state.
+  const runAttempt = () =>
+    db.$transaction(async (tx) => {
+      const [prior, meritRows] = await Promise.all([
+        tx.captainLegacy.findUnique({ where: { userId: user.id } }),
+        tx.captainMerit.findMany({
+          where: { userId: user.id },
+          select: { meritId: true },
+        }),
+      ]);
+      const meritIds = meritRows.map((m) => m.meritId);
+      const row = prior as LegacyRow | null;
+      const result = applyCheckIn(stateOf(row), today);
+      if (!result) {
+        return {
+          claimed: false as const,
+          legacy: legacySummaryFromRow(row, meritIds),
+          checkIn: checkInStatus(stateOf(row), today),
+        };
       }
-    }
-    const fresh = (await db.captainLegacy.findUnique({
-      where: { userId: user.id },
-    })) as LegacyRow | null;
-    return NextResponse.json({
-      claimed: false,
-      legacy: legacySummaryFromRow(fresh, meritIds),
-      checkIn: checkInStatus(stateOf(fresh), today),
-    });
-  }
 
-  return NextResponse.json({
-    claimed: true,
-    day: result.day,
-    xpGained: result.xp,
-    leveledUp: newLevel > priorLevel,
-    legacy: {
-      ...legacySummaryFromRow(prior, meritIds),
-      renownXP: newXP,
-      renownLevel: newLevel,
-    },
-    checkIn: checkInStatus(result.next, today),
-  });
+      const newXP = (row?.renownXP ?? 0) + result.xp;
+      const newLevel = levelForRenownXP(newXP);
+      const priorLevel = row?.renownLevel ?? 1;
+      const saved = await tx.captainLegacy.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          renownXP: newXP,
+          renownLevel: newLevel,
+          checkInCount: result.next.checkInCount,
+          lastCheckInDate: result.next.lastCheckInDate,
+        },
+        update: {
+          renownXP: newXP,
+          renownLevel: newLevel,
+          checkInCount: result.next.checkInCount,
+          lastCheckInDate: result.next.lastCheckInDate,
+        },
+      });
+      return {
+        claimed: true as const,
+        day: result.day,
+        xpGained: result.xp,
+        leveledUp: newLevel > priorLevel,
+        legacy: legacySummaryFromRow(saved as LegacyRow, meritIds),
+        checkIn: checkInStatus(result.next, today),
+      };
+    });
+
+  try {
+    return NextResponse.json(await runAttempt());
+  } catch (err) {
+    if (isPrismaUniqueError(err)) {
+      // Retry once if two initial CaptainLegacy creates raced on the user row.
+      return NextResponse.json(await runAttempt());
+    }
+    throw err;
+  }
 }

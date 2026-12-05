@@ -1569,12 +1569,13 @@ ${horizon ? `<p>Starting Gold begins at <strong>${cfg.startingGold}</strong> on 
     },
     {
       title: "🔄 How a round works",
-      content: `<p>Each of the ${cfg.rounds} rounds runs through ${horizon ? "these steps" : "four core phases"} in order${solo ? "" : ", with a quick bartering window right after buying"}:</p>
+      content: `<p>Each of the ${cfg.rounds} rounds runs through these steps in order${solo ? "" : ", with a quick bartering window right after buying"}:</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:8px;margin:12px 0">
   ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 Chart</strong><br><span style="font-size:12px;color:#444">Pick the round's port of call</span></div>` : ""}
   <div style="background:#F3E5F5;border-radius:6px;padding:10px;border-left:3px solid #8E24AA"><strong>🌿 Boon Draft</strong><br><span style="font-size:12px;color:#444">Choose a boon for the round</span></div>
   <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ Buy</strong><br><span style="font-size:12px;color:#444">Stock up at port markets</span></div>
   ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 Barter</strong><br><span style="font-size:12px;color:#444">Swap goods with other captains</span></div>`}
+  <div style="background:#E8EAF6;border-radius:6px;padding:10px;border-left:3px solid #3F51B5"><strong>👥 Artisans</strong><br><span style="font-size:12px;color:#444">Hire &amp; assign craft work</span></div>
   <div style="background:#E3F2FD;border-radius:6px;padding:10px;border-left:3px solid #2196F3"><strong>2️⃣ Trade</strong><br><span style="font-size:12px;color:#444">Sell to waiting buyers</span></div>
   <div style="background:#FFF3CD;border-radius:6px;padding:10px;border-left:3px solid #FFC107"><strong>3️⃣ Settle</strong><br><span style="font-size:12px;color:#444">Production lands, bills come due</span></div>
   <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ Shipyard</strong><br><span style="font-size:12px;color:#444">Improve your ship</span></div>
@@ -1621,11 +1622,18 @@ ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ On a leg whose Ass
 <div style="background:#C62828;color:#fff;border-radius:6px;padding:12px;margin:12px 0;text-align:center;font-size:14px;font-weight:bold;line-height:1.7">
   Assign a task this round.<br>The goods are ready next round, not this one.
 </div>
-<p style="font-size:13px;color:#333;line-height:1.6">Weavers (8g), Master Weavers (12g), and Sachet Makers (20g) all charge wages <strong>every round</strong>, even when idle. Only hire once you have enough Gold to cover at least two rounds of wages alongside your other bills.</p>`,
+<p style="font-size:13px;color:#333;line-height:1.6">${WORKER_TYPES.filter(
+        (w) =>
+          w.tier === 0 || tierOpensOn({ difficulty, mode }, w.tier) !== null,
+      )
+        .map((w) => `${w.plural} (${w.wage}g)`)
+        .join(
+          ", ",
+        )} all charge wages <strong>every round</strong>, even when idle. Only hire once you have enough Gold to cover at least two rounds of wages alongside your other bills.</p>`,
     },
     {
       title: "🏴‍☠️ Pirates at Phase 3",
-      content: `<p>Before the bills below come due each round, there's ${raidCopy(cfg)} that pirates find your ship and take every coin you're carrying.</p>
+      content: `<p>Before the bills below come due each round, there's ${raidCopy(cfg)} that pirates find your ship and take all the Gold you're carrying.</p>
 <p>You get one choice before that roll happens: hire an escort for ${escortPct(cfg)} of your current Gold and sail through guaranteed safe, or set sail anyway and keep the Gold if the pirates don't show.</p>
 ${cfg.brokerCorruption ? `<p>In these waters a broker can be corrupt. The rumor you buy is still true and still arrives, always, but a corrupt one also leaks your position to the pirates. The log says so plainly when it happens, and the odds you see already include it.</p>` : ""}
 ${horizon ? "<p>One Edict, the Admiralty Envoy, closes the harbor to escorts for its round. While it is in force the escort button is disabled, and that round is sailed on luck alone.</p>" : ""}
@@ -1648,7 +1656,7 @@ ${horizon ? "<p>One Edict, the Admiralty Envoy, closes the harbor to escorts for
     <span style="font-size:12px;color:#444">${wageRange(cfg)} Gold per person per round</span></div>
   </div>
 </div>
-<p style="font-size:13px;color:#333">The <strong>Round End Obligations</strong> panel in the sidebar shows exactly what is owed. Check it before spending anything.</p>
+<p style="font-size:13px;color:#333">The <strong>Dues</strong> tab in the sidebar shows exactly what Round End Obligations are owed. Check it before spending anything.</p>
 ${solo ? `<p style="font-size:13px;color:#333">There is no harbor to borrow from on a solo voyage. If the bills exceed your Gold, the voyage ends here, so keep a cushion bigger than the bills.</p>` : `<p style="font-size:13px;color:#333">Coming up short isn't the end on its own. Right there on the settlement screen, you can ask another captain in the harbor for a loan, and they can send it to you on the spot if they've got the Gold to spare. Just repay it before the voyage's last round ends, or it comes out of your funds automatically and goes straight to them.</p>`}
 ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, the <strong>Imperial Assessment</strong> is checked right after these bills. The settlement screen names the demand and any Edict before you commit, so read it while you can still change course.</p>` : ""}`,
     },
@@ -1813,12 +1821,13 @@ ${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startin
     },
     {
       title: "🔄 一回合的流程",
-      content: `<p>${cfg.rounds} 个回合，每回合依次走过${horizon ? "以下步骤" : "四个核心阶段"}${solo ? "" : "，采购之后还有一小段以物易物的窗口"}：</p>
+      content: `<p>${cfg.rounds} 个回合，每回合依次走过以下步骤${solo ? "" : "，采购之后还有一小段以物易物的窗口"}：</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:8px;margin:12px 0">
   ${horizon ? `<div style="background:#E0F2F1;border-radius:6px;padding:10px;border-left:3px solid #00796B"><strong>🧭 海图</strong><br><span style="font-size:12px;color:#444">选定本回合的停靠港</span></div>` : ""}
   <div style="background:#F3E5F5;border-radius:6px;padding:10px;border-left:3px solid #8E24AA"><strong>🌿 福缘抽取</strong><br><span style="font-size:12px;color:#444">为本回合挑选一项福缘</span></div>
   <div style="background:#E8F5E9;border-radius:6px;padding:10px;border-left:3px solid #4CAF50"><strong>1️⃣ 采购</strong><br><span style="font-size:12px;color:#444">在港口市场备货</span></div>
   ${solo ? "" : `<div style="background:#FFF8E1;border-radius:6px;padding:10px;border-left:3px solid #FFA000"><strong>🤝 易物</strong><br><span style="font-size:12px;color:#444">与其他船长交换货物</span></div>`}
+  <div style="background:#E8EAF6;border-radius:6px;padding:10px;border-left:3px solid #3F51B5"><strong>👥 匠人</strong><br><span style="font-size:12px;color:#444">雇佣与指派制造</span></div>
   <div style="background:#E3F2FD;border-radius:6px;padding:10px;border-left:3px solid #2196F3"><strong>2️⃣ 交易</strong><br><span style="font-size:12px;color:#444">向等候的买家售货</span></div>
   <div style="background:#FFF3CD;border-radius:6px;padding:10px;border-left:3px solid #FFC107"><strong>3️⃣ 结算</strong><br><span style="font-size:12px;color:#444">产出到位，账单到期</span></div>
   <div style="background:#FCE4EC;border-radius:6px;padding:10px;border-left:3px solid #E91E63"><strong>4️⃣ 船坞</strong><br><span style="font-size:12px;color:#444">改装你的船只</span></div>
@@ -1865,7 +1874,14 @@ ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ 若某航段的考
 <div style="background:#C62828;color:#fff;border-radius:6px;padding:12px;margin:12px 0;text-align:center;font-size:14px;font-weight:bold;line-height:1.7">
   本回合派下活计。<br>成品要到下个回合才交付，不是这一个。
 </div>
-<p style="font-size:13px;color:#333;line-height:1.6">织女（8 金币）、纺织大师（12 金币）、香囊师（20 金币）<strong>每回合</strong>都要开工钱，闲时也一样。等你手头的金币足以在支付其他账单之外，还够垫付至少两回合的工钱，再考虑雇人。</p>`,
+<p style="font-size:13px;color:#333;line-height:1.6">${WORKER_TYPES.filter(
+        (w) =>
+          w.tier === 0 || tierOpensOn({ difficulty, mode }, w.tier) !== null,
+      )
+        .map((w) => `${w.pluralZh}（${w.wage} 金币）`)
+        .join(
+          "、",
+        )}<strong>每回合</strong>都要开工钱，闲时也一样。等你手头的金币足以在支付其他账单之外，还够垫付至少两回合的工钱，再考虑雇人。</p>`,
     },
     {
       title: "🏴‍☠️ 第三阶段的海盗",
@@ -1892,7 +1908,7 @@ ${horizon ? "<p>有一道敕令「水师钦差」，会在其回合内关闭港�
     <span style="font-size:12px;color:#444">每人每回合 ${wageRangeZh(cfg)} 金币</span></div>
   </div>
 </div>
-<p style="font-size:13px;color:#333">侧栏中的<strong>回合末应付款</strong>面板会列明确切的数目。花任何一笔钱之前，先看一眼。</p>
+<p style="font-size:13px;color:#333">侧栏中的<strong>「费用」</strong>页会列明回合末应付款的确切数目。花任何一笔钱之前，先看一眼。</p>
 ${solo ? `<p style="font-size:13px;color:#333">独自航行时没有港口可以借钱。若账单超过手头金币，航程便在此终结，所以请留出比账单更厚实的余量。</p>` : `<p style="font-size:13px;color:#333">一时短缺本身并不要命。就在结算界面上，你可以向港内另一位船长求借；对方若有余钱，可当场相借。记得在航程最后一回合结束前归还，否则会自动从你的资金中划出，直接送到对方账上。</p>`}
 ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，<strong>朝廷考核</strong>会在这些账单之后立即核对。结算界面会在你确认之前写明要求与相关敕令，趁还能改弦更张，务必细读。</p>` : ""}`,
     },
@@ -1983,7 +1999,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li>只有当你能垫付<strong>整整两回合的工钱</strong>时，才雇匠人。</li>
   <li>第四阶段的船只升级利上滚利。别跳过它们。</li>
   ${solo ? "<li>独自航程没有借款，也没有易物。钱袋要比在港口时更厚实，并在每次结算之前想好临时筹钱的法子。</li>" : "<li>被海盗或一个糟糕的回合逼到墙角？在断定航程终结之前，先向港内开口借款。</li>"}
-  ${horizon ? "<li>下一场朝廷考核与它的敕令，始终写在状态面板上。为本回合采买之前，先读一遍。</li>" : ""}
+  ${horizon ? "<li>下一场朝廷考核与它的敕令，始终写在状态面板上。为本回合采购之前，先读一遍。</li>" : ""}
   ${horizon ? "<li>一张能凑齐商路的卡片，往往胜过一张单看更强的卡片。抽取之前，看看「船只」页。</li>" : ""}
   ${horizon ? "<li>出身的规矩贯穿整个航程。顺势而为：为它偏爱的那条商路添砖加瓦；若你是朝圣者，就把每一则见闻都读遍。</li>" : ""}
   ${horizon ? "<li>一枚玉印会叠加所有更低的玉印，选择之前请把详情卡片读完。航海宝鉴记得你遇见的每一页，而每日航程每天只有一次，可续不可重来。</li>" : ""}
@@ -2110,7 +2126,7 @@ ${
 • The draft screen states the exact pool, every condition, and when the rest arrives
 
 🏴‍☠️ Pirates and Escorts:
-• Phase 3, before the bills below: ${raidCopy(cfg)} of losing every Gold coin you're carrying
+• Phase 3, before the bills below: ${raidCopy(cfg)} of losing all Gold you carry
 • Hire an escort for ${escortPct(cfg)} of your current Gold to guarantee safe passage instead
 • The choice has to be made before that round's pirates are rolled for
 ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Imperial Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
@@ -2209,17 +2225,18 @@ Captain's Legacy:
 🌊 Round Phases:
 ${horizon ? "0. Sea Chart: choose this round's port of call; its trait applies all round, and any Tiding is answered before Set Sail\n" : ""}Boon Draft: choose this round's boon
 1. Port Purchase: buy resources at ports (plus Broker rumors)
-${solo ? "" : "   ↳ Bartering window opens right after, before Trade Transaction\n"}2. Trade Transaction: complete orders
+${solo ? "" : "   ↳ Bartering window opens right after, before Artisan Management\n"}Artisan Management: hire artisans and assign craft work (completes next round)
+2. Trade Transaction: complete orders
 3. Settlement: pirates may strike first, then wages and maintenance come due${solo ? "" : " (ask for a loan if you're short)"}${horizon ? "\n   ↳ On the last round of a leg, the Imperial Assessment is checked right after" : ""}
 4. Shipyard: upgrade your ship and rig modules
 
 ⌨️ Shortcuts:
-• Ctrl+S: Save Game
+• Ctrl+S: Save Voyage
 • Ctrl+N: Next Phase
 • Ctrl+R: Restart (host only)
-• F1: Instructions
+• F1: Navigation Guide
 
-⚓ Bon Voyage and Good Luck!`;
+⚓ Fair winds and calm seas, Captain!`;
 }
 
 // [BILINGUAL] The full rules guide in Chinese, section for section against
@@ -2346,7 +2363,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 
 🌊 潮讯：
 • 当港内众人的声望之和越过 ${TIDEWATCH_SURGE_THRESHOLD}，港口便会察觉这队人马正热气腾腾
-• 从下一次港口采购起，每位船长的采买板各多出一批货物，直至航程结束
+• 从下一次港口采购起，每位船长的采购板各多出一批货物，直至航程结束
 • 这不会改变航程长短，也不会改变你见到的货物档次，只是市场更热闹一些
 `
   }${
@@ -2354,7 +2371,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
       ? ""
       : `
 ⚓ 同舟投资：
-• 在船长侧栏的「应付款」页可以找到：任何船长都能发起一桩同舟投资，设定金币目标与截止回合
+• 在船长侧栏的「费用」页可以找到：任何船长都能发起一桩同舟投资，设定金币目标与截止回合
 • 港内任何人，包括发起者，都可以在截止之前随时投入金币
 • 如期达成，投资便告成立：每位出资人都按出资比例，连本带利收回多出 ${Math.round((CONVOY_VENTURE_PAYOUT_MULTIPLIER - 1) * 100)}% 的金币
 • 错过截止，投资失败：每位出资人只收回自己那份的 ${Math.round(CONVOY_VENTURE_FAILURE_REFUND_RATE * 100)}%，余下的就此沉没
@@ -2432,17 +2449,18 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 🌊 回合阶段：
 ${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}福缘抽取：为本回合挑选一项福缘
 1. 港口采购：在港口购买主材（以及牙行传闻）
-${solo ? "" : "   ↳ 随后开启易物窗口，在交易阶段之前\n"}2. 交易阶段：完成订单
+${solo ? "" : "   ↳ 随后开启易物窗口，在匠人管理之前\n"}匠人管理：雇佣匠人并指派下回合的生产活计
+2. 交易阶段：完成订单
 3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}
 4. 船坞：改良船只并装配船只模块
 
 ⌨️ 快捷键：
-• Ctrl+S：保存游戏
+• Ctrl+S：保存航程
 • Ctrl+N：下一阶段
 • Ctrl+R：重新开始（仅限房主）
-• F1：说明
+• F1：航海指南
 
-⚓ 一路顺风，好运相随！`;
+⚓ 一路顺风，利市百倍！`;
 }
 
 export function tipsText(
@@ -2462,10 +2480,12 @@ export function tipsText(
 3. Calculate total expenditure before buying
 
 👥 Artisan Management:
-1. Weaver Wage: ${WAGES.weaver} Gold / Round
-2. Master Weaver Wage: ${WAGES.master} Gold / Round
-3. Sachet Maker Wage: ${WAGES.sachet_maker} Gold / Round
-4. Hire only as needed
+${WORKER_TYPES.filter(
+  (w) => w.tier === 0 || tierOpensOn({ difficulty, mode }, w.tier) !== null,
+)
+  .map((w, i) => `${i + 1}. ${w.label} Wage: ${w.wage} Gold / Round`)
+  .join("\n")}
+• Hire only as needed
 
 🔮 Broker's Whisper Strategy:
 1. Buy rumors early if you have spare Gold
@@ -2566,20 +2586,22 @@ function tipsTextZh(
 💰 银钱打理：
 1. 始终为开销留一笔预备金
 2. 维护费加工钱，是每回合固定的支出
-3. 采买之前，先把总开销算清
+3. 采购之前，先把总开销算清
 
 👥 匠人打理：
-1. 织女工钱：每回合 ${WAGES.weaver} 金币
-2. 纺织大师工钱：每回合 ${WAGES.master} 金币
-3. 香囊师工钱：每回合 ${WAGES.sachet_maker} 金币
-4. 需多少雇多少
+${WORKER_TYPES.filter(
+  (w) => w.tier === 0 || tierOpensOn({ difficulty, mode }, w.tier) !== null,
+)
+  .map((w, i) => `${i + 1}. ${w.labelZh}工钱：每回合 ${w.wage} 金币`)
+  .join("\n")}
+• 需多少雇多少
 
 🔮 牙行密语之策：
 1. 手头有余钱时，早些买下传闻
 2. 囤住揭晓的货品，锁定第二阶段的利润
 3. 在打探消息与其他投资之间留有余地
 
-🛒 采买之策：
+🛒 采购之策：
 1. 先为维护费与工钱留足本钱
 2. 挑选物有所值的货物
 3. 优先考虑港口特产与已揭晓的内情
@@ -2600,7 +2622,7 @@ ${
 11. 航海宝鉴乐见你的足迹广博：每样内容只在初次呈上时留下印记，所以抽取与绘图都放得开的航程，能更快填满书卷
 
 ⚖️ 考核之策：
-1. 下一场考核与它的敕令始终写在状态面板上。为本回合采买之前，先读一遍
+1. 下一场考核与它的敕令始终写在状态面板上。为本回合采购之前，先读一遍
 2. 从航段最后一回合起就备好贡金，而不是把它花在最后一船货上
 3. 完成订单的功业要求在本回合内交付，所以在它开场之前就要备好足够的货。持有金币的功业要求你把钱留住，而不是交出去
 4. 征课是交易板上的一笔真订单：把它当作本回合的第一笔交付，并记住它免征增值税
@@ -2613,7 +2635,7 @@ ${
       ? `
 🧭 独自航行之策：
 1. 没有港口可以借钱，所以手头的金币至少要比将到的账单多出 30 金币
-2. 也没有易物：按自己订单板的需要采买，不要指望日后能换
+2. 也没有易物：按自己订单板的需要采购，不要指望日后能换
 3. 独自航行无人称霸，但声望与名望仍会如实记录
 `
       : ""

@@ -303,7 +303,7 @@ const RULES: Rule[] = [
   {
     re: /^🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins every captain's Port Purchase board, for the rest of this voyage\.$/,
     zh: () =>
-      "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的日子里，每位船长的港口采买板都会多出一批货物。",
+      "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的日子里，每位船长的港口采购板都会多出一批货物。",
   },
   {
     re: /^📣 Word on the Docks: (.+) was first to complete (\d+) trade orders this voyage, and pockets (\d+) Gold for it!$/,

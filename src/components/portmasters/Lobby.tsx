@@ -79,7 +79,7 @@ import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
 import { OriginPicker } from "./OriginPicker";
 import { SealPicker } from "./SealPicker";
 import { sealRoman, sealStartingGoldPenalty } from "@/lib/game/seals";
-import { useLocale, tn } from "@/lib/i18n";
+import { useLocale, tn, type Locale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { dailyDateLabel } from "@/lib/game/daily";
 import { uiString } from "@/lib/i18n/strings";
@@ -159,14 +159,16 @@ export function Lobby({
   const [chatTab, setChatTab] = useState<"harbor" | "direct">("harbor");
   const [lobbyMessages, setLobbyMessages] = useState<ChatMessage[]>([]);
   const [lobbyLoading, setLobbyLoading] = useState(true);
+  const [roomsError, setRoomsError] = useState(false);
 
   const refreshRooms = useCallback(async () => {
     setLoadingRooms(true);
     try {
       const { rooms } = await api.listRooms();
       setRooms(rooms);
+      setRoomsError(false);
     } catch {
-      /* ignore */
+      setRoomsError(true);
     } finally {
       setLoadingRooms(false);
     }
@@ -851,25 +853,46 @@ export function Lobby({
                     </span>
                     <div className="min-w-0 flex-1 lg:flex-none">
                       <p className="pm-serif text-base font-semibold">
-                        {locale === "zh"
-                          ? "潮上暂无港口"
-                          : "No harbors on the tide"}
+                        {roomsError
+                          ? locale === "zh"
+                            ? "暂时无法联络港务清单"
+                            : "Could not reach harbor listings"
+                          : locale === "zh"
+                            ? "潮上暂无港口"
+                            : "No harbors on the tide"}
                       </p>
                       <p className="mt-0.5 max-w-xs text-[12px] leading-relaxed text-muted-foreground pm-balance sm:max-w-none lg:max-w-xs">
-                        {locale === "zh"
-                          ? "率先开设一座港口，下一位船长到来时便会看见它泊在这里。"
-                          : "Be the first to chart one, and the next captain to arrive will see it waiting here."}
+                        {roomsError
+                          ? locale === "zh"
+                            ? "请检查网络连接后点击刷新重试。"
+                            : "Check your connection and press Refresh to try again."
+                          : locale === "zh"
+                            ? "率先开设一座港口，下一位船长到来时便会看见它泊在这里。"
+                            : "Be the first to chart one, and the next captain to arrive will see it waiting here."}
                       </p>
                     </div>
                     <Button
                       size="sm"
                       className="shrink-0"
                       onClick={() => {
-                        setCreateError(null);
-                        setCreateOpen(true);
+                        if (roomsError) {
+                          void refreshRooms();
+                        } else {
+                          setCreateError(null);
+                          setCreateOpen(true);
+                        }
                       }}
                     >
-                      <Plus className="size-3.5" /> {t("chart_harbor")}
+                      {roomsError ? (
+                        <>
+                          <RefreshCw className="size-3.5" />{" "}
+                          {locale === "zh" ? "重试" : "Retry"}
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="size-3.5" /> {t("chart_harbor")}
+                        </>
+                      )}
                     </Button>
                   </div>
                 ) : (
@@ -1345,57 +1368,17 @@ export function Lobby({
               </div>
             </div>
 
-            <div className="pm-chart-waters">
-              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                <Label className="text-[13px] font-semibold">
-                  {locale === "zh" ? "水域" : "Waters"}
-                </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {DIFFICULTY_ORDER.map((key) => {
-                  const cfg = DIFFICULTIES[key];
-                  const active = difficulty === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setDifficulty(key);
-                        setCreateSeal((s) =>
-                          Math.min(
-                            s,
-                            sealsUnlockedFor(legacy.statsByDifficulty, key),
-                          ),
-                        );
-                      }}
-                      aria-pressed={active}
-                      className={cn(
-                        "min-w-0 cursor-pointer rounded-xl border p-2.5 text-left transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-0.5",
-                        active
-                          ? "border-primary/45 bg-primary/[0.09] shadow-[0_0_0_1px_oklch(0.55_0.1_172_/_0.2)]"
-                          : "border-foreground/[0.09] bg-card/50 hover:border-foreground/20",
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span>{cfg.icon}</span>
-                        <span className="min-w-0 text-[12px] font-semibold pm-wrap">
-                          {tn(cfg, "badge", locale)}
-                        </span>
-                      </div>
-                      <p className="pm-create-tagline mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                        {tn(cfg, "tagline", locale)}
-                      </p>
-                      <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
-                        {cfg.rounds} {locale === "zh" ? "回合" : "Rounds"}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <WatersSelector
+              className="pm-chart-waters"
+              difficulty={difficulty}
+              locale={locale}
+              onSelect={(key) => {
+                setDifficulty(key);
+                setCreateSeal((s) =>
+                  Math.min(s, sealsUnlockedFor(legacy.statsByDifficulty, key)),
+                );
+              }}
+            />
 
             {/* [HORIZON 08] A Jade Seal is a Horizon Voyage setting, so it
                 appears only once that voyage is chosen. */}
@@ -1547,57 +1530,17 @@ export function Lobby({
               )}
             </div>
 
-            <div className="pm-solo-waters">
-              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                <Label className="text-[13px] font-semibold">
-                  {locale === "zh" ? "水域" : "Waters"}
-                </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {DIFFICULTY_ORDER.map((key) => {
-                  const cfg = DIFFICULTIES[key];
-                  const active = soloDifficulty === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setSoloDifficulty(key);
-                        setSoloSeal((s) =>
-                          Math.min(
-                            s,
-                            sealsUnlockedFor(legacy.statsByDifficulty, key),
-                          ),
-                        );
-                      }}
-                      aria-pressed={active}
-                      className={cn(
-                        "min-w-0 cursor-pointer rounded-xl border p-2.5 text-left transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-0.5",
-                        active
-                          ? "border-primary/45 bg-primary/[0.09] shadow-[0_0_0_1px_oklch(0.55_0.1_172_/_0.2)]"
-                          : "border-foreground/[0.09] bg-card/50 hover:border-foreground/20",
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span>{cfg.icon}</span>
-                        <span className="min-w-0 text-[12px] font-semibold pm-wrap">
-                          {tn(cfg, "badge", locale)}
-                        </span>
-                      </div>
-                      <p className="pm-create-tagline mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-                        {tn(cfg, "tagline", locale)}
-                      </p>
-                      <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
-                        {cfg.rounds} {locale === "zh" ? "回合" : "Rounds"}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <WatersSelector
+              className="pm-solo-waters"
+              difficulty={soloDifficulty}
+              locale={locale}
+              onSelect={(key) => {
+                setSoloDifficulty(key);
+                setSoloSeal((s) =>
+                  Math.min(s, sealsUnlockedFor(legacy.statsByDifficulty, key)),
+                );
+              }}
+            />
 
             {/* [HORIZON 09] A Horizon Voyage starts without the Renown Gold
                 bonus; Renown unlocks content instead. The preview has to
@@ -1923,6 +1866,64 @@ export function Lobby({
           </p>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function WatersSelector({
+  difficulty,
+  onSelect,
+  locale,
+  className,
+}: {
+  difficulty: Difficulty;
+  onSelect: (key: Difficulty) => void;
+  locale: Locale;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+        <Label className="text-[13px] font-semibold">
+          {locale === "zh" ? "水域" : "Waters"}
+        </Label>
+        <span className="text-[11px] text-muted-foreground">
+          {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
+        </span>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {DIFFICULTY_ORDER.map((key) => {
+          const cfg = DIFFICULTIES[key];
+          const active = difficulty === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onSelect(key)}
+              aria-pressed={active}
+              className={cn(
+                "min-w-0 cursor-pointer rounded-xl border p-2.5 text-left transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-0.5",
+                active
+                  ? "border-primary/45 bg-primary/[0.09] shadow-[0_0_0_1px_oklch(0.55_0.1_172_/_0.2)]"
+                  : "border-foreground/[0.09] bg-card/50 hover:border-foreground/20",
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span>{cfg.icon}</span>
+                <span className="min-w-0 text-[12px] font-semibold pm-wrap">
+                  {tn(cfg, "badge", locale)}
+                </span>
+              </div>
+              <p className="pm-create-tagline mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
+                {tn(cfg, "tagline", locale)}
+              </p>
+              <p className="pm-create-rounds mt-1 text-[10.5px] font-semibold tracking-wide text-foreground/65 uppercase">
+                {cfg.rounds} {locale === "zh" ? "回合" : "Rounds"}
+              </p>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

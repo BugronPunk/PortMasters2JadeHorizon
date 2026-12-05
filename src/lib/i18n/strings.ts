@@ -82,7 +82,7 @@ const S: Record<string, Record<Locale, string>> = {
   connecting: { en: "Connecting", zh: "连接中" },
   sign_out: { en: "Sign out", zh: "登出" },
   daily_check_in: { en: "Daily Check In", zh: "每日签到" },
-  captains_legacy: { en: "Captain's Legacy", zh: "船长传奇" },
+  captains_legacy: { en: "Captain's Legacy", zh: "船长传承" },
   harbor_office: { en: "Harbor Office", zh: "港务衙门" },
   open_harbors: { en: "Open Harbors", zh: "开放中的港口" },
   refresh_harbors: { en: "Refresh harbors", zh: "刷新港口" },
@@ -211,7 +211,7 @@ const S: Record<string, Record<Locale, string>> = {
   raw_material: { en: "Raw Material", zh: "原材料" },
 
   // ----- Endgame -----
-  final_score: { en: "Final Score", zh: "最终成绩" },
+  final_score: { en: "Final Standings", zh: "最终排名" },
   voyage_complete: { en: "Voyage Complete", zh: "航程结束" },
   bankrupt_title: { en: "Bankrupt", zh: "破产" },
   impounded: { en: "Ship Impounded", zh: "船只被扣" },
@@ -275,8 +275,8 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "这是本航段的最后一个港口。",
   },
   leg_begins_all: {
-    en: "The leg begins once every captain has chosen.",
-    zh: "所有船长选好后，新航段开始。",
+    en: "Waiting for captains before setting sail.",
+    zh: "等待各位船长选定后再行起锚。",
   },
 
   // ----- Bankruptcy -----

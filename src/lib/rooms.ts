@@ -85,23 +85,36 @@ export async function joinRoom(
   | { ok: true; room: ReturnType<typeof roomSummary> }
   | { ok: false; error: string }
 > {
-  const alreadyMember = room.members.some((m) => m.userId === userId);
-  if (!alreadyMember && room.solo) {
-    return { ok: false, error: SOLO_VOYAGE_MESSAGE };
-  }
-  if (!alreadyMember && room.started) {
-    return { ok: false, error: VOYAGE_UNDER_WAY_MESSAGE };
-  }
-  await db.roomMember.upsert({
-    where: { userId_roomId: { userId, roomId: room.id } },
-    create: { userId, roomId: room.id },
-    update: {},
+  return db.$transaction(async (tx) => {
+    const fresh = await tx.room.findUnique({
+      where: { id: room.id },
+      select: {
+        solo: true,
+        started: true,
+        members: { where: { userId }, select: { id: true } },
+      },
+    });
+    if (!fresh) return { ok: false, error: "Room not found" };
+    const alreadyMember = fresh.members.length > 0;
+    if (!alreadyMember && fresh.solo) {
+      return { ok: false, error: SOLO_VOYAGE_MESSAGE };
+    }
+    if (!alreadyMember && fresh.started) {
+      return { ok: false, error: VOYAGE_UNDER_WAY_MESSAGE };
+    }
+    if (!alreadyMember) {
+      await tx.roomMember.upsert({
+        where: { userId_roomId: { userId, roomId: room.id } },
+        create: { userId, roomId: room.id },
+        update: {},
+      });
+    }
+    const updated = await tx.room.findUniqueOrThrow({
+      where: { id: room.id },
+      include: ROOM_SUMMARY_INCLUDE,
+    });
+    return { ok: true, room: roomSummary(updated) };
   });
-  const fresh = await db.room.findUniqueOrThrow({
-    where: { id: room.id },
-    include: ROOM_SUMMARY_INCLUDE,
-  });
-  return { ok: true, room: roomSummary(fresh) };
 }
 
 // ========== Leaving ==========

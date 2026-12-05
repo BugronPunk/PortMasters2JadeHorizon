@@ -29,12 +29,25 @@ import {
 } from "./harness";
 import {
   BOONS,
+  BURDENS,
+  CURIOS,
+  EDICTS,
+  ITEMS,
   MODULES,
+  ORIGINS,
+  PORTS_TIER0,
+  PORTS_TIER1,
+  PORTS_TIER2,
   RECIPES,
+  TRADE_LINES,
+  WORKER_TYPES,
   workerType,
   type Boon,
   type Module,
 } from "../../src/lib/game/constants";
+import { SEALS } from "../../src/lib/game/seals";
+import { GLOSSARY } from "../../src/lib/game/glossary";
+import { GLOSSARY_ZH } from "../../src/lib/game/glossary.zh";
 import {
   applyBoon,
   calcTransportCost,
@@ -63,6 +76,7 @@ import {
   startPhase2,
 } from "../../src/lib/game/engine";
 import {
+  CHART_TRAIT_INFO,
   createInitialGameState,
   type GameState,
   type GameContext,
@@ -1211,6 +1225,38 @@ test("every MODULES id appears in the audit checklist", () => {
   assert(
     stale.length === 0,
     `Audited ids no longer in MODULES (renamed/removed?): ${stale.join(", ")}`,
+  );
+});
+
+test("every good, artisan, trait, and entity has both EN and ZH glossary entries", () => {
+  const keys = [
+    ...ITEMS,
+    ...WORKER_TYPES.map((w) => w.label),
+    ...Object.values(CHART_TRAIT_INFO).map((t) => t.name),
+    ...BOONS.map((b) => b.name),
+    ...MODULES.map((m) => m.name),
+    ...CURIOS.map((c) => c.name),
+    ...EDICTS.map((e) => e.name),
+    ...BURDENS.map((b) => b.name),
+    ...ORIGINS.map((o) => o.name),
+    ...SEALS.map((s) => s.name),
+    ...PORTS_TIER0,
+    ...PORTS_TIER1,
+    ...PORTS_TIER2,
+    ...TRADE_LINES.map((l) => `${l.name} line`),
+    "Emperor's Mandate",
+    "Broker's Favor",
+    "Guaranteed",
+  ];
+  const missingEn = keys.filter((k) => !GLOSSARY[k]?.trim());
+  const missingZh = keys.filter((k) => !GLOSSARY_ZH[k]?.trim());
+  assert(
+    missingEn.length === 0,
+    `Missing English glossary entries: ${missingEn.join(", ")}`,
+  );
+  assert(
+    missingZh.length === 0,
+    `Missing Chinese glossary entries: ${missingZh.join(", ")}`,
   );
 });
 

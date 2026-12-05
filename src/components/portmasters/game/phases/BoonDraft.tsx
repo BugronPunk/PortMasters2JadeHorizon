@@ -40,13 +40,22 @@ export function BoonDraft({
   // the same "x/y ready" readout everyone else gets, rather than leaving
   // a now meaningless set of cards on screen.
   if (phaseSync.waiting) {
+    const emptyDraft = picks.length === 0;
     return (
       <div className="max-w-md mx-auto text-center py-10">
         <div className="text-2xl font-bold mb-1 pm-text-gold">
-          {locale === "zh" ? "🧭 福缘已锁定" : "🧭 Boon Locked In"}
+          {emptyDraft
+            ? locale === "zh"
+              ? "🏯 礼部谕令"
+              : "🏯 The Ministry of Rites"
+            : locale === "zh"
+              ? "🧭 福缘已锁定"
+              : "🧭 Boon Locked In"}
         </div>
         <p className="text-sm text-muted-foreground mb-5">
-          {uiString("leg_begins_all", locale)}
+          {locale === "zh"
+            ? "等待其余船长准备就绪。"
+            : "Waiting for every captain to get ready."}
         </p>
         <ReadyBar
           ready={phaseSync.ready}
@@ -58,7 +67,13 @@ export function BoonDraft({
           className="rounded-xl"
           onClick={phaseSync.cancelReady}
         >
-          {locale === "zh" ? "↩️ 重新选择福缘" : "↩️ Choose a different Boon"}
+          {emptyDraft
+            ? locale === "zh"
+              ? "↩️ 取消就绪"
+              : "↩️ Cancel ready"
+            : locale === "zh"
+              ? "↩️ 重新选择福缘"
+              : "↩️ Choose a different Boon"}
         </Button>
       </div>
     );

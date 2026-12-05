@@ -175,7 +175,7 @@ Financial Aid already let one captain lend Gold to another who was short on wage
 
 The pledge comes out of your own Gold the instant it is accepted, exactly the same moment a barter offer or an aid loan already leaves your hands. From there it just sits in reserve. If the loan is eventually repaid in full, whether the borrower pays it back themselves or it gets settled automatically at the end of the voyage, your whole pledge comes back to you untouched, plus a small Reputation bonus for having genuinely put Gold at risk that paid off. That bonus is smaller than what the lender themselves earns for the same loan, since backing is a supporting role, not the one doing the actual lending.
 
-If instead the borrower comes up short, your pledge is what covers the gap, up to whatever you pledged and not a Gold coin more. The lender still eats any shortfall bigger than your pledge; backing narrows the lender's risk, it does not erase it. Whatever part of your pledge was not actually needed comes back to you regardless, you are never left worse off than the amount that genuinely had to cover the shortfall.
+If instead the borrower comes up short, your pledge is what covers the gap, up to whatever you pledged and not one Gold more. The lender still eats any shortfall bigger than your pledge; backing narrows the lender's risk, it does not erase it. Whatever part of your pledge was not actually needed comes back to you regardless, you are never left worse off than the amount that genuinely had to cover the shortfall.
 
 Only one captain can back any given loan, and you cannot back a loan you are already the lender or the borrower on, since you already have your own stake in how that one turns out.
 
