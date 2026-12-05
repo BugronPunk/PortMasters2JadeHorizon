@@ -1626,7 +1626,7 @@ ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ On a leg whose Ass
         (w) =>
           w.tier === 0 || tierOpensOn({ difficulty, mode }, w.tier) !== null,
       )
-        .map((w) => `${w.plural} (${w.wage}g)`)
+        .map((w) => `${w.plural} (${w.wage} Gold)`)
         .join(
           ", ",
         )} all charge wages <strong>every round</strong>, even when idle. Only hire once you have enough Gold to cover at least two rounds of wages alongside your other bills.</p>`,
@@ -1656,7 +1656,7 @@ ${horizon ? "<p>One Edict, the Admiralty Envoy, closes the harbor to escorts for
     <span style="font-size:12px;color:#444">${wageRange(cfg)} Gold per person per round</span></div>
   </div>
 </div>
-<p style="font-size:13px;color:#333">The <strong>Dues</strong> tab in the sidebar shows exactly what Round End Obligations are owed. Check it before spending anything.</p>
+<p style="font-size:13px;color:#333">The <strong>Dues</strong> tab in the sidebar shows exactly what you owe when the round ends. Check it before spending anything.</p>
 ${solo ? `<p style="font-size:13px;color:#333">There is no harbor to borrow from on a solo voyage. If the bills exceed your Gold, the voyage ends here, so keep a cushion bigger than the bills.</p>` : `<p style="font-size:13px;color:#333">Coming up short isn't the end on its own. Right there on the settlement screen, you can ask another captain in the harbor for a loan, and they can send it to you on the spot if they've got the Gold to spare. Just repay it before the voyage's last round ends, or it comes out of your funds automatically and goes straight to them.</p>`}
 ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, the <strong>Imperial Assessment</strong> is checked right after these bills. The settlement screen names the demand and any Edict before you commit, so read it while you can still change course.</p>` : ""}`,
     },

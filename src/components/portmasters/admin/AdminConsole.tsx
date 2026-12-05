@@ -6,6 +6,7 @@ import {
   Anchor,
   ArrowLeft,
   Ban,
+  Download,
   Loader2,
   LogOut,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   Trash2,
   Undo2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -38,6 +40,7 @@ import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
 import { PlayerActionDialog, type PendingAction } from "./PlayerActionDialog";
 import { BulkActionDialog } from "./BulkActionDialog";
+import { ImportCaptainsDialog } from "./ImportCaptainsDialog";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -84,6 +87,8 @@ export function AdminConsole({
     () => new Map(),
   );
   const [bulk, setBulk] = useState<BulkAction | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // A 403 from any console route means this account's authority changed
   // while the console was open; ask the server rather than guessing from
@@ -171,6 +176,54 @@ export function AdminConsole({
     void loadPlayers();
     void loadLog();
   }, [loadPlayers, loadLog]);
+
+  // Saves the roster as a file named for the day it was taken. The export
+  // is logged on the server, so the log is read again afterwards.
+  async function exportRoster() {
+    setExporting(true);
+    try {
+      const file = await api.admin.exportCaptains();
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(file, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      // A compact date (20261204), so the name carries no dash.
+      link.download = `portmasters_captains_${file.exportedAt.slice(0, 10).replace(/-/g, "")}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      // Released a moment later, since some browsers still read the link
+      // after the click returns.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const n = file.captains.length;
+      toast.success(
+        zh
+          ? `已导出 ${n} 位船长`
+          : `Exported ${n} ${n === 1 ? "captain" : "captains"}`,
+        {
+          description: zh
+            ? "文件中含有每位船长的密码哈希，请妥善保管，切勿外传。"
+            : "The file holds every captain's password hash. Keep it private.",
+        },
+      );
+      void loadLog();
+    } catch (err) {
+      toast.error(zh ? "无法导出船长名册" : "Could not export the roster", {
+        description: apiErrorText(
+          err,
+          locale,
+          "Something went wrong",
+          "出了点问题",
+        ),
+      });
+      void recheckRole();
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const toggle = useCallback(
     (id: string) => {
@@ -286,25 +339,68 @@ export function AdminConsole({
                       : `${total} registered accounts.`}{" "}
                   {me.role === "admin"
                     ? zh
-                      ? "你可以封禁、任命版主、删除账号，可逐个处理，也可勾选批量处理。"
-                      : "You can ban, appoint moderators, and delete accounts, one at a time or as a selection."
+                      ? "你可以封禁、任命版主、删除账号，可逐个处理，也可勾选批量处理；还可以导出或导入整份船长名册。"
+                      : "You can ban, appoint moderators, and delete accounts, one at a time or as a selection, and export or import the whole roster."
                     : zh
                       ? "你可以封禁和解封船长，可逐个处理，也可勾选批量处理。职衔与删除由管理员处理。"
                       : "You can ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="rounded-full"
-                onClick={refresh}
-                disabled={loadingPlayers}
-                title={zh ? "刷新" : "Refresh"}
-              >
-                <RefreshCw
-                  className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
-                />
-              </Button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {me.role === "admin" && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-lg"
+                      onClick={exportRoster}
+                      disabled={exporting}
+                      title={
+                        zh
+                          ? "将所有船长的账号下载为名册文件"
+                          : "Download every captain's account as a roster file"
+                      }
+                    >
+                      {exporting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {zh ? "导出" : "Export"}
+                      </span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-lg"
+                      onClick={() => setImporting(true)}
+                      title={
+                        zh
+                          ? "从名册文件新增或更新船长"
+                          : "Add or update captains from a roster file"
+                      }
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">
+                        {zh ? "导入" : "Import"}
+                      </span>
+                    </Button>
+                  </>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={refresh}
+                  disabled={loadingPlayers}
+                  title={zh ? "刷新" : "Refresh"}
+                >
+                  <RefreshCw
+                    className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
+                  />
+                </Button>
+              </div>
             </div>
 
             <div className="relative mb-3">
@@ -495,6 +591,17 @@ export function AdminConsole({
             refresh();
           }}
           onForbidden={recheckRole}
+        />
+      )}
+
+      {importing && (
+        <ImportCaptainsDialog
+          onClose={() => setImporting(false)}
+          onDone={() => {
+            setImporting(false);
+            refresh();
+          }}
+          onFailed={recheckRole}
         />
       )}
 

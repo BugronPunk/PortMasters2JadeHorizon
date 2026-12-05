@@ -37,7 +37,10 @@ export async function GET() {
 }
 
 const CreateSchema = z.object({
-  name: z.string().min(1).max(40),
+  name: z
+    .string()
+    .min(1, "Harbor name must not be blank.")
+    .max(40, "Harbor names can be at most 40 characters."),
   isPublic: z.boolean().optional().default(true),
   difficulty: z.string().optional(),
   mode: z.string().optional(),

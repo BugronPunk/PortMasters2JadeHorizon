@@ -500,7 +500,7 @@ export function GameRoom({
 
   // Fires once, the moment every captain still seated in the room has
   // reached either the endgame screen or bankruptcy (see
-  // maybeConcludeVoyage in src/server/realtime.ts): who was crowned Sea
+  // maybeConcludeVoyage in src/server/realtime/conclusion.ts): who was crowned Sea
   // Master, and everyone's final standing. Refetches my own Captain's
   // Legacy right after, since that's the one place its Renown XP,
   // level, and Sea Master crown count actually change. Cleared on
@@ -1224,12 +1224,16 @@ export function GameRoom({
                     </kbd>{" "}
                     {locale === "zh" ? "下一阶段" : "Next Phase"}
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
-                      Ctrl+R
-                    </kbd>{" "}
-                    {locale === "zh" ? "重启" : "Restart"}
-                  </span>
+                  {/* Only offered to the captain who can actually use it:
+                      the host, on a voyage that allows a restart. */}
+                  {isHost && !room.dailyKey && (
+                    <span className="inline-flex items-center gap-1">
+                      <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
+                        Ctrl+R
+                      </kbd>{" "}
+                      {locale === "zh" ? "重启" : "Restart"}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1">
                     <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                       F1

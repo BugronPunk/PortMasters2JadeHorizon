@@ -30,9 +30,11 @@ export type ModerationAction =
   "ban" | "unban" | "delete" | "promote" | "demote";
 
 // Everything the log can record. The console only ever issues the five
-// actions above; "claim" is written by the seat claim itself, and
-// "clear_log" is the one entry a log clear leaves behind.
-export type LoggedAction = ModerationAction | "claim" | "clear_log";
+// actions above to a captain; "claim" is written by the seat claim itself,
+// "clear_log" is the one entry a log clear leaves behind, and "export" and
+// "import" record the admin moving the captain roster out or in.
+export type LoggedAction =
+  ModerationAction | "claim" | "clear_log" | "export" | "import";
 
 export type ModerationSubject = { id: string; role: Role };
 

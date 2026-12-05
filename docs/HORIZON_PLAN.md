@@ -25,7 +25,7 @@ Every number here is a first draft, there to make the design concrete. Each wave
 
 Jade Horizon began as a copy of PortMasters 2 Parallel Release, and apart from the harbor backdrop it still matches that build system for system. Two problems follow. The game has no identity of its own, and a newcomer who arrives alone cannot play at all, because a room needs two captains to set sail.
 
-The Horizon Voyage answers both. It is a run based voyage that a captain can start alone in one click, with a route and a build that change from voyage to voyage, a reason to come back every day, and a long road to mastery. It is aimed first at new players.
+The Horizon Voyage answers both. It is a roguelike voyage that a captain can start alone in one click, with a route and a build that change from voyage to voyage, a reason to come back every day, and a long road to mastery. It is aimed first at new players.
 
 ## The twist: your ledger is your health bar
 
@@ -373,7 +373,7 @@ Each seal also adds 10% to the tier's Renown multiplier.
 
 **Built on.** `DIFFICULTIES` in `src/lib/game/difficulty.ts` is already one data table with a Renown multiplier. A `SEALS` table, read through one getter per effect, hands every reader of the tier table the sealed numbers. `Room` gains `seal`. `statsByDifficulty` on `CaptainLegacy` already stores each tier's crowns and best score. It gains `highestSeal`, under separate Horizon keys so classic records never mix with Horizon ones.
 
-**As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid chance, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
+**As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid chance, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime/conclusion.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
 
 **Tests.** Each seal's effect, the stacking, the unlock ladder and the multiplier are pinned in `scripts/tests/unit.horizon.ts`. `scripts/tests/e2e/scenarios/jadeSeals.ts` proves the server's ladder, the classic zero, the solo chart rule, the shared chart, and the picker.
 
@@ -445,8 +445,8 @@ Wave Three. Effort: moderate, and substantial once server replay is added. Built
 
 ## Order of work
 
-1. **Wave One, a run you can start alone:** 01 Solo Voyages, 03 Imperial Assessments and 04 Jade Curios, together with the `outcome` field. The `outcome` field comes first, since Assessments end voyages through it, and curios can be tested by granting them directly before Assessments exist. Done when a new account can sail alone through a Fair Winds Horizon Voyage, clear both Assessments, collect curios and finish, while every existing test and end to end scenario still passes.
-2. **Wave Two, every run different:** 02 The Sea Chart (built), 05 Trade Lines (built), 06 Tidings (built) and 07 Captain Origins (built). Done when two voyages on the same tier play visibly differently by route, origin and build.
+1. **Wave One, a voyage you can start alone:** 01 Solo Voyages, 03 Imperial Assessments and 04 Jade Curios, together with the `outcome` field. The `outcome` field comes first, since Assessments end voyages through it, and curios can be tested by granting them directly before Assessments exist. Done when a new account can sail alone through a Fair Winds Horizon Voyage, clear both Assessments, collect curios and finish, while every existing test and end to end scenario still passes.
+2. **Wave Two, every voyage different:** 02 The Sea Chart (built), 05 Trade Lines (built), 06 Tidings (built) and 07 Captain Origins (built). Done when two voyages on the same tier play visibly differently by route, origin and build.
 3. **Wave Three, reasons to come back:** 09 The Almanac (built), 08 Jade Seals (built) and 10 Daily Voyage (built). The Almanac came first, since the daily board reads its voyage records. Done when a returning captain has content to unlock, a harder seal to attempt, and a voyage of the day.
 
 Every wave ships with the player guide, the glossary (`src/lib/game/glossary.ts`), the in game guide and the tutorial (`guideText` and `tutorialSteps` in `src/lib/game/constants.ts`) brought up to date, and with a balance pass on its first numbers.

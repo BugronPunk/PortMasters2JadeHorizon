@@ -104,8 +104,20 @@ const RULES: Rule[] = [
     zh: () => "这个船长名已被注册。",
   },
   {
-    re: /^Username may only contain letters, numbers and underscores$/,
+    re: /^Captain names may only contain letters, numbers and underscores\.$/,
     zh: () => "船长名只能包含字母、数字与下划线。",
+  },
+  {
+    re: /^Captain names need 3 to 20 characters\.$/,
+    zh: () => "船长名须为 3 到 20 个字符。",
+  },
+  {
+    re: /^Passwords need 6 to 72 characters\.$/,
+    zh: () => "密码须为 6 到 72 个字符。",
+  },
+  {
+    re: /^Display names need 1 to 24 characters\.$/,
+    zh: () => "显示名称须为 1 到 24 个字符。",
   },
   {
     re: /^Too small: expected string to have >=(\d+) characters$/,
@@ -118,6 +130,22 @@ const RULES: Rule[] = [
   {
     re: /^Invalid input: expected string, received undefined$/,
     zh: () => "输入内容有误。",
+  },
+  // Any other default validation message (a number out of range, a wrong
+  // type, an unknown option). The game's own forms never send these, but a
+  // crafted request can, and the answer should still read in Chinese.
+  {
+    re: /^(?:Too small|Too big|Invalid input|Invalid option): /,
+    zh: () => "输入内容有误。",
+  },
+  { re: /^Harbor name must not be blank\.$/, zh: () => "港口名称不能为空。" },
+  {
+    re: /^Harbor names can be at most (\d+) characters\.$/,
+    zh: (m) => `港口名称至多 ${m[1]} 个字符。`,
+  },
+  {
+    re: /^(.+) unlocks at Renown Level (\d+)\.$/,
+    zh: (m) => `${gameName(m[1])}需达到名望等级 ${m[2]} 才能解锁。`,
   },
   {
     re: /^A (\d+) character room code is required$/,
@@ -152,8 +180,8 @@ const RULES: Rule[] = [
     zh: () => "今日的每日航程已经开始。",
   },
   {
-    re: /^The daily voyage could not set sail\. Try again\.$/,
-    zh: () => "每日航程未能起航，请再试一次。",
+    re: /^Today's Daily Voyage could not set sail\. Try again\.$/,
+    zh: () => "今日的每日航程未能起航，请再试一次。",
   },
 
   // ----- Socket: barters, aid, backing, ventures -----
@@ -422,6 +450,27 @@ const RULES: Rule[] = [
   {
     re: /^removed (\d+) (?:entry|entries)$/,
     zh: (m) => `移除了 ${m[1]} 条记录`,
+  },
+
+  // ----- The captain roster: export and import -----
+  {
+    re: /^That file is not a valid captain roster, so nothing was imported\.$/,
+    zh: () => "该文件不是有效的船长名册，因此没有导入任何内容。",
+  },
+  {
+    re: /^The import request was not in the expected form\.$/,
+    zh: () => "导入请求的格式不正确。",
+  },
+  {
+    re: /^The roster changed while the import was running, so nothing was written\. Please try again\.$/,
+    zh: () => "导入进行期间名册发生了变化，因此没有写入任何内容。请再试一次。",
+  },
+  // The log reasons an export and an import leave behind.
+  { re: /^(\d+) captains?$/, zh: (m) => `${m[1]} 位船长` },
+  {
+    re: /^(\d+) created, (\d+) updated, (\d+) unchanged, (\d+) skipped$/,
+    zh: (m) =>
+      `新建 ${m[1]} 位，更新 ${m[2]} 位，未变 ${m[3]} 位，跳过 ${m[4]} 位`,
   },
 
   // ----- Names the server embeds in otherwise localized payloads -----

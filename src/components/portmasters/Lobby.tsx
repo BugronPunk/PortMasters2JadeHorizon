@@ -189,7 +189,7 @@ export function Lobby({
   }, [refreshRooms]);
 
   // A captain's Renown only ever changes when a voyage concludes (see
-  // maybeConcludeVoyage in src/server/realtime.ts), which never happens
+  // maybeConcludeVoyage in src/server/realtime/conclusion.ts), which never happens
   // while sitting in the lobby, so a plain fetch on mount is enough; no
   // polling needed like the room list above.
   useEffect(() => {
@@ -1524,8 +1524,8 @@ export function Lobby({
                 <>
                   ⚖️ <b className="text-foreground">Imperial Assessments</b>{" "}
                   fall due each leg. 🏺{" "}
-                  <b className="text-foreground">Jade Curios</b> last the run.
-                  No loans, backing, or Convoy Ventures.
+                  <b className="text-foreground">Jade Curios</b> last the whole
+                  voyage. No loans, backing, or Convoy Ventures.
                 </>
               )}
             </div>

@@ -106,7 +106,7 @@ export function almanacUnlockLevel(type: AlmanacType, id: string): number {
 
 // ========== The catalogue ==========
 const PORT_TIER_LABELS = ["Home waters", "Outer islands", "Far waters"];
-const PORT_TIER_LABELS_ZH = ["近海", "外岛", "远洋"];
+const PORT_TIER_LABELS_ZH = ["近海", "外岛", "远海"];
 
 function portEntries(): AlmanacEntry[] {
   const tiers = [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2];

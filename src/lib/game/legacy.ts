@@ -6,8 +6,9 @@
 // Reputation banked on the way to the final round is now worth something once
 // the voyage ends too: it becomes Renown XP, carried across every harbor
 // that captain ever sails in. Pure functions only, so both the client
-// (the Captain's Legacy card) and the server (src/server/realtime.ts,
-// the one place a CaptainLegacy row is ever written) can import this
+// (the Captain's Legacy card) and the server (src/server/realtime/conclusion.ts, where a voyage pays
+// out its Renown, alongside the check in route and the admin's roster
+// import) can import this
 // without pulling in anything React or Prisma specific.
 // =====================================================================
 import { MAX_SEAL, highestSealUnlocked, normalizeSeal } from "./seals";
@@ -216,7 +217,7 @@ export function recordVoyageInStats(
 }
 
 // Shape returned by GET /api/legacy (and its [userId]/batch siblings) and
-// carried on room:voyage_complete standings (see src/server/realtime.ts).
+// carried on room:voyage_complete standings (see src/server/realtime/conclusion.ts).
 // A brand new captain with no CaptainLegacy row yet is simply level 1
 // with nothing banked, rather than a special "no data" case the UI needs
 // to branch on. meritIds is every Captain's Merit (see merits.ts) this

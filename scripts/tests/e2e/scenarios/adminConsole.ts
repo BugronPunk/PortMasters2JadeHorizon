@@ -5,12 +5,15 @@
 // real browser to make sure /admin renders the console for the admin and
 // the claim form for everyone else. The permission matrix itself is unit
 // tested in scripts/tests/unit.admin.ts; this checks that the routes wire
-// it up, that a ban really ends a session, and that the log records it.
+// it up, that a ban really ends a session, that the log records it, and
+// that the captain roster survives an export and an import intact.
 // =====================================================================
+import { readFileSync } from "fs";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, statusOf, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";
 import { E2E_ADMIN_KEY } from "../server";
+import { SESSION_COOKIE_NAME, verifyPassword } from "../../../../src/lib/auth";
 
 type Status = { role: string; configured: boolean; seatTaken: boolean };
 type Roster = {
@@ -33,6 +36,25 @@ type Log = {
 type Outcome = {
   done: { id: string }[];
   skipped: { id: string; displayName: string | null; reason: string }[];
+};
+type RosterEntry = {
+  username: string;
+  displayName: string;
+  passwordHash: string;
+  renownLevel: number;
+};
+type RosterFile = {
+  format: string;
+  version: number;
+  exportedAt: string;
+  captains: RosterEntry[];
+};
+type ImportResult = {
+  applied: boolean;
+  created: { username: string }[];
+  updated: { username: string }[];
+  unchanged: number;
+  skipped: { username: string }[];
 };
 
 export async function run(baseUrl: string): Promise<void> {
@@ -326,6 +348,230 @@ export async function run(baseUrl: string): Promise<void> {
     );
   });
 
+  // ---------- The captain roster: export and import ----------
+  // Reads an error reply whole. The client above keeps only the message,
+  // and a refused import also lists its problems.
+  async function postRaw(client: TestClient, path: string, body: unknown) {
+    const res = await fetch(`${baseUrl}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `${SESSION_COOKIE_NAME}=${client.sessionToken}`,
+      },
+      body: JSON.stringify(body),
+    });
+    return {
+      status: res.status,
+      body: (await res.json()) as {
+        problems?: { row: number | null; code: string }[];
+      },
+    };
+  }
+
+  let exported: RosterFile | null = null;
+  const entryFor = (username: string): RosterEntry => {
+    const entry = exported?.captains.find((c) => c.username === username);
+    if (!entry) throw new Error(`${username} is missing from the export`);
+    return entry;
+  };
+  const imported = uniqueUsername("imp");
+  let importFile: RosterFile | null = null;
+
+  await test("only the admin can export or import the captain roster", async () => {
+    assertEqual(
+      await statusOf(mod.get("/api/admin/players/export")),
+      403,
+      "a moderator cannot export",
+    );
+    assertEqual(
+      await statusOf(mod.post("/api/admin/players/import", { file: {} })),
+      403,
+      "a moderator cannot import",
+    );
+    assertEqual(
+      await statusOf(crew[2].get("/api/admin/players/export")),
+      403,
+      "a captain cannot export",
+    );
+  });
+
+  await test("the export carries every captain with a password hash that still signs them in, and is logged", async () => {
+    exported = await admin.get<RosterFile>("/api/admin/players/export");
+    assertEqual(exported.format, "portmasters_captains", "the format marker");
+    assertEqual(exported.version, 1, "the version");
+    const names = exported.captains.map((c) => c.username);
+    for (const name of [adminName, modName, crewNames[2]]) {
+      assert(names.includes(name), `${name} is in the export`);
+    }
+    assert(!names.includes(crewNames[0]), "a deleted account is not");
+    const entry = entryFor(crewNames[2]);
+    assertEqual(
+      Object.keys(entry).join(","),
+      "username,displayName,passwordHash,renownLevel",
+      "exactly the four fields",
+    );
+    assertEqual(entry.displayName, "Crew 2", "the display name");
+    assertEqual(entry.renownLevel, 1, "the Renown level");
+    assert(
+      verifyPassword("testpass123", entry.passwordHash),
+      "the hash still matches the captain's password",
+    );
+    const log = await admin.get<Log>("/api/admin/log");
+    assert(
+      log.entries.some(
+        (e) => e.action === "export" && e.actorName === admin.user!.displayName,
+      ),
+      "the export is logged with the admin's name",
+    );
+  });
+
+  await test("a file with any invalid entry is refused whole, and nothing is written", async () => {
+    const newcomer = uniqueUsername("bad");
+    const hash = entryFor(crewNames[2]).passwordHash;
+    const res = await postRaw(admin, "/api/admin/players/import", {
+      apply: true,
+      file: {
+        ...exported,
+        captains: [
+          {
+            username: newcomer,
+            displayName: "Newcomer",
+            passwordHash: hash,
+            renownLevel: 2,
+          },
+          {
+            username: "x",
+            displayName: "Nobody",
+            passwordHash: hash,
+            renownLevel: 1,
+          },
+        ],
+      },
+    });
+    assertEqual(res.status, 400, "refused");
+    assert(
+      !!res.body.problems?.some((p) => p.row === 2 && p.code === "username"),
+      "the bad entry is named",
+    );
+    assertEqual(
+      await statusOf(new TestClient(baseUrl).login(newcomer, "testpass123")),
+      401,
+      "the valid entry beside it was not created either",
+    );
+  });
+
+  await test("a preview writes nothing, and the import then does exactly what it previewed", async () => {
+    const crewEntry = entryFor(crewNames[2]);
+    importFile = {
+      ...exported!,
+      captains: [
+        // Same password hash, new name and level: updated.
+        { ...crewEntry, displayName: "Crew Two", renownLevel: 5 },
+        // Exactly as exported: unchanged.
+        entryFor(modName),
+        // A name this server has never seen: created.
+        {
+          username: imported,
+          displayName: "Imported",
+          passwordHash: crewEntry.passwordHash,
+          renownLevel: 4,
+        },
+        // The admin's name under someone else's password: skipped, so a
+        // file can never take over an account that already exists here.
+        {
+          username: adminName,
+          displayName: "Usurper",
+          passwordHash: crewEntry.passwordHash,
+          renownLevel: 99,
+        },
+      ],
+    };
+    const preview = await admin.post<ImportResult>(
+      "/api/admin/players/import",
+      { file: importFile },
+    );
+    assertEqual(preview.applied, false, "without apply it is a preview");
+    assertEqual(preview.created.map((c) => c.username).join(), imported, "new");
+    assertEqual(
+      preview.updated.map((c) => c.username).join(),
+      crewNames[2],
+      "updated",
+    );
+    assertEqual(preview.unchanged, 1, "unchanged");
+    assertEqual(
+      preview.skipped.map((c) => c.username).join(),
+      adminName,
+      "skipped",
+    );
+    assertEqual(
+      await statusOf(new TestClient(baseUrl).login(imported, "testpass123")),
+      401,
+      "the preview created nobody",
+    );
+
+    const result = await admin.post<ImportResult>("/api/admin/players/import", {
+      file: importFile,
+      apply: true,
+    });
+    assertEqual(result.applied, true, "applied");
+    assertEqual(
+      JSON.stringify({ ...result, applied: false }),
+      JSON.stringify(preview),
+      "the import did exactly what the preview showed",
+    );
+
+    const newcomer = new TestClient(baseUrl);
+    await newcomer.login(imported, "testpass123");
+    assertEqual(
+      newcomer.user?.displayName,
+      "Imported",
+      "the new captain signs in with the password behind the hash",
+    );
+    const { legacy } = await admin.get<{
+      legacy: { renownLevel: number; renownXP: number };
+    }>(`/api/legacy/${crewIds[2]}`);
+    assertEqual(legacy.renownLevel, 5, "the Renown level was updated");
+    assertEqual(legacy.renownXP, 1000, "with the XP that holds level 5");
+    assertEqual(
+      (await crew[2].me()).user?.displayName,
+      "Crew Two",
+      "the display name was updated, and the session kept",
+    );
+    const adminAgain = new TestClient(baseUrl);
+    await adminAgain.login(adminName, "testpass123");
+    const adminMe = (await adminAgain.me()).user;
+    assertEqual(
+      adminMe?.displayName,
+      admin.user!.displayName,
+      "the admin's own account is untouched",
+    );
+    assertEqual(adminMe?.role, "admin", "and still holds the seat");
+    const log = await admin.get<Log>("/api/admin/log");
+    assertEqual(
+      log.entries.find((e) => e.action === "import")?.reason,
+      "1 created, 1 updated, 1 unchanged, 1 skipped",
+      "the import is logged with its counts",
+    );
+  });
+
+  await test("importing the same file again changes nothing", async () => {
+    const again = await admin.post<ImportResult>("/api/admin/players/import", {
+      file: importFile,
+      apply: true,
+    });
+    assertEqual(
+      again.created.length + again.updated.length,
+      0,
+      "nothing left to write",
+    );
+    assertEqual(again.unchanged, 3, "everything it wrote now matches");
+    assertEqual(
+      again.skipped.length,
+      1,
+      "and the admin's name is still skipped",
+    );
+  });
+
   await test("only the admin can clear the log, and the clear leaves its own entry behind", async () => {
     assertEqual(
       await statusOf(mod.delete("/api/admin/log")),
@@ -371,6 +617,110 @@ export async function run(baseUrl: string): Promise<void> {
       assert(
         !!body && body.includes("Moderator"),
         "the moderator badge renders",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("the console exports a file and imports one through its preview, in either language", async () => {
+    const { context, page } = await openAuthedPage(baseUrl, admin);
+    try {
+      await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      await page
+        .getByRole("heading", { name: "Harbor Office" })
+        .waitFor({ timeout: 10_000 });
+
+      const [download] = await Promise.all([
+        page.waitForEvent("download", { timeout: 10_000 }),
+        page.getByRole("button", { name: "Export", exact: true }).click(),
+      ]);
+      assert(
+        /^portmasters_captains_\d{8}\.json$/.test(download.suggestedFilename()),
+        `the file is named for the day: ${download.suggestedFilename()}`,
+      );
+      const saved = JSON.parse(
+        readFileSync((await download.path())!, "utf8"),
+      ) as RosterFile;
+      assert(
+        saved.captains.some((c) => c.username === imported),
+        "the download is the current roster",
+      );
+
+      // A broken file is explained in the browser and never sent.
+      await page.getByRole("button", { name: "Import", exact: true }).click();
+      const input = page.locator('input[type="file"]');
+      await input.setInputFiles({
+        name: "broken.json",
+        mimeType: "application/json",
+        buffer: Buffer.from("{ not a roster"),
+      });
+      await page
+        .getByText("This file cannot be imported")
+        .waitFor({ timeout: 10_000 });
+
+      // A valid one goes through the preview, then lands.
+      const webName = uniqueUsername("web");
+      const hash = saved.captains.find(
+        (c) => c.username === crewNames[2],
+      )!.passwordHash;
+      await input.setInputFiles({
+        name: "roster.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(
+          JSON.stringify({
+            ...saved,
+            captains: [
+              {
+                username: webName,
+                displayName: "Web Captain",
+                passwordHash: hash,
+                renownLevel: 2,
+              },
+            ],
+          }),
+        ),
+      });
+      await page.getByText("Review the import").waitFor({ timeout: 10_000 });
+      await page.getByRole("button", { name: "Import 1 captain" }).click();
+      await page.getByText("Roster imported").waitFor({ timeout: 10_000 });
+      const web = new TestClient(baseUrl);
+      await web.login(webName, "testpass123");
+      assertEqual(
+        web.user?.displayName,
+        "Web Captain",
+        "the captain the browser imported can sign in",
+      );
+
+      // The same dialog in Chinese carries no English at all.
+      await page.getByRole("button", { name: "Switch to Chinese" }).click();
+      await page.getByRole("button", { name: "导入", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText("导入船长").waitFor({ timeout: 10_000 });
+      const text = (await dialog.textContent()) ?? "";
+      assert(!/[A-Za-z]/.test(text), `no English in Chinese: ${text}`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("a moderator's console offers no export or import", async () => {
+    const { context, page } = await openAuthedPage(baseUrl, mod);
+    try {
+      await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      await page
+        .getByRole("heading", { name: "Harbor Office" })
+        .waitFor({ timeout: 10_000 });
+      await page.getByText("Moderation log").first().waitFor();
+      assertEqual(
+        await page.getByRole("button", { name: "Export", exact: true }).count(),
+        0,
+        "no export button",
+      );
+      assertEqual(
+        await page.getByRole("button", { name: "Import", exact: true }).count(),
+        0,
+        "no import button",
       );
     } finally {
       await context.close();

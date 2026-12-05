@@ -28,6 +28,8 @@ const VERB: Record<LoggedAction, string> = {
   demote: "removed the moderator badge from",
   claim: "took the admin seat",
   clear_log: "cleared the moderation log",
+  export: "exported the captain roster",
+  import: "imported a captain roster",
 };
 
 const VERB_ZH: Record<LoggedAction, string> = {
@@ -38,6 +40,8 @@ const VERB_ZH: Record<LoggedAction, string> = {
   demote: "撤销了版主职衔：",
   claim: "认领了管理员席位",
   clear_log: "清空了审核日志",
+  export: "导出了船长名册",
+  import: "导入了船长名册",
 };
 
 const TONE: Record<LoggedAction, string> = {
@@ -48,13 +52,18 @@ const TONE: Record<LoggedAction, string> = {
   demote: "bg-zinc-400",
   claim: "bg-teal-500",
   clear_log: "bg-zinc-500",
+  export: "bg-sky-600",
+  import: "bg-indigo-500",
 };
 
-// A claim and a log clear are the entries whose actor and target are the
-// same account, so naming the target again would only read as a stutter.
+// The entries whose actor and target are the same account (a claim, a log
+// clear, the roster moving out or in), where naming the target again would
+// only read as a stutter.
 const SELF_TARGETED: ReadonlySet<LoggedAction> = new Set([
   "claim",
   "clear_log",
+  "export",
+  "import",
 ]);
 
 function when(iso: string, zh: boolean): string {
@@ -140,8 +149,8 @@ export function ModerationLog({
         <div className="flex-1 flex items-center justify-center text-center px-6">
           <p className="text-xs text-muted-foreground/80 leading-relaxed">
             {zh
-              ? "尚无任何记录。每一次封禁、职衔变更与删除都会出现在这里，最新的在最前。"
-              : "Nothing recorded yet. Every ban, role change and deletion will show up here, newest first."}
+              ? "尚无任何记录。每一次封禁、职衔变更、删除、导出与导入都会出现在这里，最新的在最前。"
+              : "Nothing recorded yet. Every ban, role change, deletion, export and import will show up here, newest first."}
           </p>
         </div>
       ) : (

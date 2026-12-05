@@ -33,16 +33,16 @@ const roughestRaid = roughest.pirateChance[roughest.pirateChance.length - 1];
 export const GLOSSARY: Record<string, string> = {
   // Raw materials
   Hemp: "A cheap raw material, bought at port. Weavers turn it into Linen Clothes, or combine it with Silk for Cotton Clothes.",
-  Silk: "A pricier raw material. Goes into Cotton Clothes, Brocade, and Sachets, plus Foreign Balm and Pearl String once the final tier unlocks. Most of the high value recipes need it.",
+  Silk: "A pricier raw material. Goes into Cotton Clothes, Brocade, and Sachets, plus Foreign Balm and Pearl String once the final tier of goods opens. Most of the high value recipes need it.",
   Tea: "A raw material used only in Sachets, alongside Silk.",
   "Porcelain Clay":
-    "A mid tier raw material found at Quanzhou and Fuzhou once the first tier unlocks. Potters fire 3 Porcelain Clay into Celadon Ware.",
+    "A mid priced raw material found at Quanzhou and Fuzhou once the first new tier of goods opens. Potters fire 3 Porcelain Clay into Celadon Ware.",
   "Copper Ore":
-    "A mid tier raw material found at Guangzhou and Goryeo once the first tier unlocks. Coppersmiths cast 3 Copper Ore into a Bronze Mirror.",
+    "A mid priced raw material found at Guangzhou and Goryeo once the first new tier of goods opens. Coppersmiths cast 3 Copper Ore into a Bronze Mirror.",
   Spices:
-    "A rare southern raw material from Srivijaya and Dashi once the final tier unlocks. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.",
+    "A rare southern raw material from Srivijaya and Dashi once the final tier of goods opens. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.",
   Pearls:
-    "The costliest raw material, traded at Guangzhou and Srivijaya once the final tier unlocks. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.",
+    "The costliest raw material, traded at Guangzhou and Srivijaya once the final tier of goods opens. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.",
 
   // Finished goods
   "Linen Clothes":
@@ -54,11 +54,11 @@ export const GLOSSARY: Record<string, string> = {
   Sachet:
     "A Sachet Maker's product: 1 Silk + 2 Tea in. The most valuable finished good at the start of a voyage, and the only one that needs Tea.",
   "Bronze Mirror":
-    "A Coppersmith's product: 3 Copper Ore in, one mirror out. Unlocks with the first tier and trades above Cotton Clothes.",
+    "A Coppersmith's product: 3 Copper Ore in, one mirror out. Unlocks with the first new tier of goods and trades above Cotton Clothes.",
   "Celadon Ware":
-    "A Potter's product: 3 Porcelain Clay in, one vessel out. Unlocks with the first tier and surpasses Brocade in value.",
+    "A Potter's product: 3 Porcelain Clay in, one vessel out. Unlocks with the first new tier of goods and surpasses Brocade in value.",
   "Foreign Balm":
-    "A Perfumer's product: 2 Spices + 1 Silk in, one jar out. Unlocks with the final tier and pays even more than a Sachet.",
+    "A Perfumer's product: 2 Spices + 1 Silk in, one jar out. Unlocks with the final tier of goods and pays even more than a Sachet.",
   "Pearl String":
     "A Jeweler's product: 2 Pearls + 1 Silk in, one strand out. The highest value finished good on the Silk Road.",
 
@@ -68,15 +68,15 @@ export const GLOSSARY: Record<string, string> = {
   "Master Weaver":
     "Makes Linen Clothes, Cotton Clothes, or Brocade. Pricier than a Weaver, and the only one who can make Brocade.",
   "Sachet Maker":
-    "Makes Sachets. The most expensive artisan to hire at the start of a voyage before later tiers unlock, and Sachets pay the best of those early goods.",
+    "Makes Sachets. The most expensive artisan to hire before any new tier of goods opens, and Sachets pay the best of those early goods.",
   Coppersmith:
-    "Casts Copper Ore into Bronze Mirrors once the first tier unlocks. Costs a wage every round at Phase 3, whether working or idle.",
+    "Casts Copper Ore into Bronze Mirrors once the first new tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
   Potter:
-    "Fires Porcelain Clay into Celadon Ware once the first tier unlocks. Costs a wage every round at Phase 3, whether working or idle.",
+    "Fires Porcelain Clay into Celadon Ware once the first new tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
   Perfumer:
-    "Blends Spices and Silk into Foreign Balm once the final tier unlocks. Costs a wage every round at Phase 3, whether working or idle.",
+    "Blends Spices and Silk into Foreign Balm once the final tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
   Jeweler:
-    "Crafts Pearls and Silk into Pearl Strings once the final tier unlocks. Carries the highest wage, but makes the most valuable product.",
+    "Crafts Pearls and Silk into Pearl Strings once the final tier of goods opens. Carries the highest wage, but makes the most valuable product.",
 
   // Core stats
   Reputation:
@@ -159,7 +159,7 @@ export const GLOSSARY: Record<string, string> = {
   "Emperor's Mandate":
     "A large imperial commission dealt to every captain on the same round of Open Waters or Monsoon Season. Exempt from VAT.",
   "Broker's Favor":
-    "Once per voyage past Renown 5, summon a guaranteed buyer in Phase 2 for any good in your hold. The Broker takes a commission scaling with the ask.",
+    "From Renown Level 5, once per voyage, summon a guaranteed buyer in Phase 2 for any good in your hold. The Broker takes a commission that grows with the ask.",
   Guaranteed:
     "An order backed by a Broker's Whisper you gathered earlier this round, guaranteed to appear on your board.",
 };
@@ -189,8 +189,8 @@ for (const l of TRADE_LINES)
 
 const PORT_TIER_DESCS = [
   "Home waters port",
-  "Outer islands port (first tier)",
-  "Far waters port (final tier)",
+  "Outer islands port, opened with the first new tier of goods",
+  "Far waters port, opened with the final tier of goods",
 ];
 for (const [tier, ports] of [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2].entries()) {
   for (const port of ports) {

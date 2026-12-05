@@ -22,9 +22,12 @@ export type RealtimeModeration = {
   // reason so their screen can explain what just happened.
   ejectUser(userId: string, notice: string): void;
   onlineUserIds(): string[];
-  // Syncs room departure initiated over REST (leave / logout) with active sockets.
+  // Syncs a departure made over REST (leaving a room, signing out) with the
+  // captain's live sockets. The route passes the name, since a captain who
+  // leaves from a tab with no socket open still deserves to be named.
   leaveRoomsForUser(
     userId: string,
+    displayName: string,
     outcomes: Array<{ roomId: string; result: LeaveRoomResult }>,
   ): void;
 };

@@ -251,9 +251,9 @@ function SettlementBills({
               </>
             ) : (
               <>
-                ↳ Base {game.fixedCost}g +{" "}
+                ↳ Base {game.fixedCost} Gold +{" "}
                 <Term term="Overdrive Engine">Overdrive Engine</Term> penalty{" "}
-                {game.maintenancePenalty}g
+                {game.maintenancePenalty} Gold
               </>
             )}
           </div>

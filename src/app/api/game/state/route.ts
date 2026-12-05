@@ -118,8 +118,10 @@ export async function PUT(req: NextRequest) {
     update: { data: json, ...flag },
   });
 
-  // Update open Daily Board progress only for plausible runs, and never
-  // overwrite a DailyResult row already sealed by voyage conclusion.
+  // Update open Daily Board progress unless this save, or any earlier one,
+  // was judged impossible (a suspect save still counts, the same line the
+  // voyage conclusion draws), and never overwrite a DailyResult row already
+  // sealed by the conclusion.
   const impossible =
     verdict.severity === "impossible" ||
     existing?.integritySeverity === "impossible";

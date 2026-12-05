@@ -43,8 +43,8 @@ const EXACT_ZH: Record<string, string> = {
   // Transport
   "Minimum freight": "最低运费",
   "Minimum freight (Tide Table curio)": "最低运费（潮汐宝图）",
-  "Freight line (2g off)": "航运商路（减免2金币）",
-  "Freight line capstone (capped at 10g)": "航运商路终章（封顶10金币）",
+  "Freight line (2 Gold off)": "航运商路（减免2金币）",
+  "Freight line capstone (capped at 10 Gold)": "航运商路终章（封顶10金币）",
   "Bulk Hauler Rigging module": "散货索具船只模块",
   "Overdrive Engine module": "超载引擎船只模块",
   "Silk Road Monopoly module (Silk freight waived)":
@@ -57,19 +57,22 @@ const EXACT_ZH: Record<string, string> = {
   "Ledger line capstone (halved)": "账房商路终章（减半）",
   "The Customs Censor's edict (VAT doubled)": "榷税御史敕令（增值税翻倍）",
   // Market cards and expected prices
-  "Silkworm Basket curio (1g off per Silk)":
+  "Silkworm Basket curio (1 Gold off per Silk)":
     "蚕丝宝篓珍玩（每份丝绸减免1金币）",
-  "Loom line (1g off per Hemp or Silk)": "织造商路（每份麻布或丝绸减免1金币）",
-  "Kiln Cellar module (2g off per unit)": "窑火地窖船只模块（每份减免2金币）",
-  "Kiln line (1g off per Porcelain Clay or Copper Ore)":
+  "Loom line (1 Gold off per Hemp or Silk)":
+    "织造商路（每份麻布或丝绸减免1金币）",
+  "Kiln Cellar module (2 Gold off per unit)":
+    "窑火地窖船只模块（每份减免2金币）",
+  "Kiln line (1 Gold off per Porcelain Clay or Copper Ore)":
     "窑火商路（每份瓷土或铜矿减免1金币）",
-  "Foreign Quarter Pass module (3g off per unit)":
+  "Foreign Quarter Pass module (3 Gold off per unit)":
     "蕃坊通令船只模块（每份减免3金币）",
   "Smuggler's Hold module (15% off)": "走私暗舱船只模块（减免15%）",
   "Floor at 0 Gold": "最低为零金币",
-  "Silkworm Basket curio (1g off per unit)": "蚕丝宝篓珍玩（每份减免1金币）",
-  "Loom line (1g off per unit)": "织造商路（每份减免1金币）",
-  "Kiln line (1g off per unit)": "窑火商路（每份减免1金币）",
+  "Silkworm Basket curio (1 Gold off per unit)":
+    "蚕丝宝篓珍玩（每份减免1金币）",
+  "Loom line (1 Gold off per unit)": "织造商路（每份减免1金币）",
+  "Kiln line (1 Gold off per unit)": "窑火商路（每份减免1金币）",
   // Wages and the boon lookup fallback
   "Artisan wage": "匠人工钱",
   "Active boon": "生效福缘",
@@ -85,18 +88,18 @@ function translate(label: string): string | null {
     const name = BOON_NAMES.get(m[1]) ?? MODULE_NAMES.get(m[1]);
     if (name) return `${name}（减免${m[2]}%）`;
   }
-  m = label.match(/^(.+) \((\d+)g off\)$/);
+  m = label.match(/^(.+) \((\d+) Gold off\)$/);
   if (m) {
     const name = BOON_NAMES.get(m[1]);
     if (name) return `${name}（减免${m[2]}金币）`;
   }
-  m = label.match(/^(.+) \((\d+)g off per unit\)$/);
+  m = label.match(/^(.+) \((\d+) Gold off per unit\)$/);
   if (m) {
     const name =
       BOON_NAMES.get(m[1]) ?? MODULE_NAMES.get(m[1]) ?? CURIO_NAMES.get(m[1]);
     if (name) return `${name}（每份减免${m[2]}金币）`;
   }
-  m = label.match(/^(.+) \((\d+)g off per Hemp\)$/);
+  m = label.match(/^(.+) \((\d+) Gold off per Hemp\)$/);
   if (m) {
     const name = BOON_NAMES.get(m[1]);
     if (name) return `${name}（每份麻布减免${m[2]}金币）`;
@@ -160,7 +163,7 @@ export function priceModifier(modifier: string, locale: Locale): string {
     EXACT_ZH[modifier] ??
     translate(modifier) ??
     modifier
-      .replace(/ \((\d+)g off per unit\)$/, "（每份减免$1金币）")
+      .replace(/ \((\d+) Gold off per unit\)$/, "（每份减免$1金币）")
       .replace(/ \((\d+)% off\)$/, "（减免$1%）")
   );
 }

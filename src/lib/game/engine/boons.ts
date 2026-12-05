@@ -259,8 +259,9 @@ export function skipBoon(state: GameState, ctx: GameContext, logs: string[]) {
 // the next leg without any reset hook to remember.
 export function boonRerollCost(state: GameState): number {
   // [HORIZON 08] A Costly Whim sets the price to 20 Gold. It applies to every
-  // reroll, including the Free Trader's first of a leg, because the seal is
-  // meant to be felt on every run, not only on an unsealed one.
+  // reroll, including the Free Trader's first of a leg, because a seal is
+  // meant to be felt on every reroll of a sealed voyage (the origin's own rule
+  // says as much: free unless a Jade Seal sets a price).
   const sealedCost = sealBoonRerollCost(state.seal);
   if (sealedCost > 0) return sealedCost;
   if (

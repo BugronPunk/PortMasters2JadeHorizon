@@ -13,7 +13,9 @@ export async function POST(
   const { id } = await params;
 
   const result = await leaveRoomForUser(user.id, id);
-  realtimeModeration()?.leaveRoomsForUser(user.id, [{ roomId: id, result }]);
+  realtimeModeration()?.leaveRoomsForUser(user.id, user.displayName, [
+    { roomId: id, result },
+  ]);
 
   return NextResponse.json({ ok: true });
 }

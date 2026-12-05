@@ -28,7 +28,7 @@ import type { GameState } from "@/lib/game/types";
 
 /**
  * Live roster of room members, collapsed down to what matters at a glance:
- * gold, reputation, and whether they're still in the run. Click a row to
+ * gold, reputation, and whether they're still in the voyage. Click a row to
  * open the full detail popup (cargo, workers, log) in GameModals.tsx.
  */
 export function MembersPanel({

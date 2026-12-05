@@ -367,7 +367,7 @@ This one is not a harbor system either. It is the moderation console for the who
 
 ### What it actually does, in plain words
 
-There is one admin for the whole game and any number of moderators the admin appoints. A moderator can ban a captain and lift the ban again; the admin can also appoint and dismiss moderators and delete accounts outright, one at a time or several at once. Every action is written to a log with the name of whoever did it.
+There is one admin for the whole game and any number of moderators the admin appoints. A moderator can ban a captain and lift the ban again; the admin can also appoint and dismiss moderators and delete accounts outright, one at a time or several at once. The admin can also export every account to a file and import such a file back, which is how accounts move to a new server. Every action is written to a log with the name of whoever did it.
 
 A ban is immediate. The banned captain is signed out everywhere at once, dropped from whatever harbor they were sailing in, and cannot sign in again until the ban is lifted. Their Renown and merits are untouched; a lifted ban gives back exactly the account they had.
 
@@ -379,7 +379,7 @@ If you are a moderator or the admin, a "Harbor Office" chip appears in the lobby
 
 - **If you are banned while playing:** your screen returns to the sign in page within a second, with a note at the top explaining that you were banned and the reason given. Trying to sign in again shows the same reason. Everyone still in your harbor sees a system line in chat saying you were banned and why, and your seat is freed the same way as if you had left.
 - **If you are a moderator:** the office lists every account with a search box, a checkbox per captain, and Ban or Lift ban buttons on each row. Selecting several captains brings up a bar to ban or unban them together with one reason; the confirmation dialog says exactly who will be reached and who will be skipped and why (already banned, the admin, another moderator, yourself).
-- **If you are the admin:** the same, plus Make moderator, Remove moderator and Delete on each row, Delete in the selection bar, and a Clear log button on the moderation log. Clearing the log leaves one entry behind recording that you cleared it and how many entries went.
+- **If you are the admin:** the same, plus Make moderator, Remove moderator and Delete on each row, Delete in the selection bar, and a Clear log button on the moderation log. Clearing the log leaves one entry behind recording that you cleared it and how many entries went. Export and Import buttons sit above the roster: Export saves every account's captain name, display name, password hash and Renown level to a file, and Import shows exactly which captains a file would create, update or skip before you confirm it. A file with any invalid entry is refused whole, with every problem listed.
 
 ### Step by step: how to confirm it is working
 
@@ -392,6 +392,9 @@ A single captain can confirm the claim flow alone on a fresh server; the rest ne
 5. Lift the ban and confirm the third account can sign in again with everything intact.
 6. As the moderator, try the Delete button on any row. Confirm there is none. As the admin, delete the third account and confirm it can no longer sign in.
 7. As the admin, clear the log. Confirm one entry remains, naming you and the number of entries removed.
+8. As the admin, press Export and open the file. Confirm it lists every account with its captain name, display name, password hash and Renown level, and that the log records the export.
+9. In that file, raise one captain's Renown level, then copy that captain's entry and give the copy a new captain name. Import the file and confirm the preview shows one updated captain and one new captain. Confirm the import, then sign in as the new captain with the copied captain's password.
+10. Break one entry in the file (a captain name of two letters will do) and import it. Confirm it is refused with that entry named, and that nothing changed.
 
 ---
 

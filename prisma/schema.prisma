@@ -220,9 +220,11 @@ model GameState {
 // any room. Everything else in this schema is scoped to one room (or
 // one player within one room); this table is deliberately the one
 // exception, keyed only on userId. The voyage conclusion check in
-// src/server/realtime.ts is where Renown, crowns, and
-// consecutiveSolventVoyages get written; Daily Check In's two columns
-// are written from POST /api/checkin instead (see src/lib/game/checkin.ts).
+// src/server/realtime/conclusion.ts is where crowns, best scores,
+// consecutiveSolventVoyages and most Renown get written. POST /api/checkin
+// writes Daily Check In's two columns and the Renown XP it pays (see
+// src/lib/game/checkin.ts), and the admin's roster import sets a Renown
+// level directly (see src/lib/admin/captainFile.ts).
 // See src/lib/game/legacy.ts for the level curve, titles, and the
 // starting Gold bonus this unlocks.
 model CaptainLegacy {
@@ -291,7 +293,7 @@ model CaptainMerit {
 }
 
 // [HORIZON 09] One finished voyage, written by the conclusion check in
-// src/server/realtime.ts and read by the Almanac's voyages page and the Daily
+// src/server/realtime/conclusion.ts and read by the Almanac's voyages page and the Daily
 // Voyage board. Account wide like CaptainLegacy. Kept as its own table rather
 // than a JSON column because the page lists the most recent fifty, and a board
 // filters by day; both are queries a JSON blob would only make slower.

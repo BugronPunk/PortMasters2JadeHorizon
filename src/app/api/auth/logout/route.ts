@@ -24,7 +24,11 @@ export async function POST() {
         result: await leaveRoomForUser(user.id, roomId),
       });
     }
-    realtimeModeration()?.leaveRoomsForUser(user.id, outcomes);
+    realtimeModeration()?.leaveRoomsForUser(
+      user.id,
+      user.displayName,
+      outcomes,
+    );
   }
 
   if (token) {

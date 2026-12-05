@@ -12,9 +12,23 @@
 // the room, not what makes the ban real.
 // =====================================================================
 import { timingSafeEqual } from "crypto";
+import type { Prisma } from "../../../generated/prisma";
 import { db } from "../db";
+import { hueFromString } from "../publicUser";
 import { leaveRoomForUser, roomIdsForUser, roomMemberIds } from "../rooms";
 import { realtimeModeration } from "./bridge";
+import {
+  buildCaptainFile,
+  importedRenownXP,
+  importReport,
+  planCaptainImport,
+  rosterExportNote,
+  rosterImportNote,
+  type CaptainFile,
+  type CaptainRecord,
+  type ExistingCaptain,
+  type ImportReport,
+} from "./captainFile";
 import {
   BULK_LIMIT,
   bulkEligibility,
@@ -63,13 +77,16 @@ export function adminKeyMatches(candidate: string): boolean {
 
 // ========== Audit log ==========
 
+// `client` is the transaction when the entry has to land or fail together
+// with the change it describes, as an import's does.
 async function record(
   actor: { id: string; displayName: string },
   action: LoggedAction,
   target: { id: string; displayName: string },
   reason?: string,
+  client: Prisma.TransactionClient = db,
 ) {
-  await db.moderationLog.create({
+  await client.moderationLog.create({
     data: {
       actorId: actor.id,
       actorName: actor.displayName,
@@ -434,4 +451,143 @@ export async function clearModerationLog(actor: Actor): Promise<number> {
     `removed ${count} ${count === 1 ? "entry" : "entries"}`,
   );
   return count;
+}
+
+// ========== Moving the captain roster out and in ==========
+// Admin only, enforced by the routes. The file itself, and every rule about
+// what a valid one looks like, lives in ./captainFile.
+
+// Oldest account first, so a file read top to bottom follows the order the
+// harbor filled up in, and an import into an empty server keeps that order.
+export async function exportCaptains(actor: Actor): Promise<CaptainFile> {
+  const rows = await db.user.findMany({
+    orderBy: [{ createdAt: "asc" }, { username: "asc" }],
+    select: {
+      username: true,
+      displayName: true,
+      passwordHash: true,
+      legacy: { select: { renownLevel: true } },
+    },
+  });
+  const file = buildCaptainFile(
+    rows.map((r) => ({
+      username: r.username,
+      displayName: r.displayName,
+      passwordHash: r.passwordHash,
+      renownLevel: r.legacy?.renownLevel ?? 1,
+    })),
+    new Date(),
+  );
+  // The file carries every password hash on the server, so who took one and
+  // when is exactly what the log is for.
+  await record(actor, "export", actor, rosterExportNote(rows.length));
+  return file;
+}
+
+async function existingCaptains(
+  client: Prisma.TransactionClient,
+): Promise<Map<string, ExistingCaptain>> {
+  const rows = await client.user.findMany({
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      passwordHash: true,
+      legacy: { select: { renownLevel: true, renownXP: true } },
+    },
+  });
+  return new Map(
+    rows.map((r) => [
+      r.username,
+      {
+        id: r.id,
+        displayName: r.displayName,
+        passwordHash: r.passwordHash,
+        renownLevel: r.legacy?.renownLevel ?? 1,
+        renownXP: r.legacy?.renownXP ?? 0,
+      },
+    ]),
+  );
+}
+
+// Well above the half second a full file takes, for a slow volume.
+const IMPORT_TIMEOUT_MS = 30_000;
+
+// `captains` must already have passed readCaptainFile. Without `apply` this
+// only reads, which is how the console previews a file. With it, the plan is
+// worked out again inside the transaction that writes it, so it reflects the
+// server at that instant rather than at preview time, and the log entry
+// commits or rolls back with the rest.
+export async function importCaptains(
+  actor: Actor,
+  captains: CaptainRecord[],
+  apply: boolean,
+): Promise<ImportReport> {
+  if (!apply) {
+    return importReport(
+      planCaptainImport(captains, await existingCaptains(db)),
+      false,
+    );
+  }
+  try {
+    return await db.$transaction(
+      async (tx) => {
+        const plan = planCaptainImport(captains, await existingCaptains(tx));
+        for (const c of plan.create) {
+          await tx.user.create({
+            data: {
+              username: c.username,
+              displayName: c.displayName,
+              passwordHash: c.passwordHash,
+              avatarHue: hueFromString(c.username),
+              legacy: {
+                create: {
+                  renownLevel: c.renownLevel,
+                  renownXP: importedRenownXP(c.renownLevel, null),
+                },
+              },
+            },
+          });
+        }
+        for (const u of plan.update) {
+          if (u.record.displayName !== u.before.displayName) {
+            await tx.user.update({
+              where: { id: u.id },
+              data: { displayName: u.record.displayName },
+            });
+          }
+          if (u.record.renownLevel !== u.before.renownLevel) {
+            const renown = {
+              renownLevel: u.record.renownLevel,
+              renownXP: u.renownXP,
+            };
+            await tx.captainLegacy.upsert({
+              where: { userId: u.id },
+              create: { userId: u.id, ...renown },
+              update: renown,
+            });
+          }
+        }
+        const report = importReport(plan, true);
+        await record(actor, "import", actor, rosterImportNote(report), tx);
+        return report;
+      },
+      { timeout: IMPORT_TIMEOUT_MS },
+    );
+  } catch (err) {
+    // Defensive: a captain name that appeared after the plan was read. The
+    // whole transaction has already rolled back, so nothing is half imported.
+    if (
+      err &&
+      typeof err === "object" &&
+      "code" in err &&
+      err.code === "P2002"
+    ) {
+      throw new ModerationError(
+        409,
+        "The roster changed while the import was running, so nothing was written. Please try again.",
+      );
+    }
+    throw err;
+  }
 }

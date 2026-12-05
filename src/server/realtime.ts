@@ -1867,15 +1867,14 @@ export function attachRealtime(httpServer: HttpServer): Server {
 
   function leaveRoomsForUser(
     userId: string,
+    displayName: string,
     outcomes: Array<{ roomId: string; result: LeaveRoomResult }>,
   ) {
     if (outcomes.length === 0) return;
     const outcomeMap = new Map(outcomes.map((o) => [o.roomId, o.result]));
-    let displayName = "A captain";
     for (const sid of Array.from(userSockets.get(userId) ?? [])) {
       const s = sockets.get(sid);
       const live = io.sockets.sockets.get(sid);
-      if (s?.user.displayName) displayName = s.user.displayName;
       if (s?.roomId && outcomeMap.has(s.roomId)) {
         live?.leave(`room:${s.roomId}`);
         s.roomId = null;

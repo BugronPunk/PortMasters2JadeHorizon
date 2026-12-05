@@ -5,7 +5,6 @@
 // into Node server code).
 // =====================================================================
 import type { PublicUser } from "./publicUser";
-import type { VentureOutcome, VentureSettlement } from "./game/convoy";
 import type { VoyageOutcome } from "./game/types";
 
 export type { VentureOutcome, VentureSettlement } from "./game/convoy";

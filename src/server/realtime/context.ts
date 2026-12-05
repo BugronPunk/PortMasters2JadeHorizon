@@ -116,7 +116,7 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     roomId: string,
   ): Array<PublicUser & { socketId: string }> {
     const members: Array<PublicUser & { socketId: string }> = [];
-    for (const [userId, sids] of userSockets) {
+    for (const sids of userSockets.values()) {
       let matched: { user: PublicUser; socketId: string } | null = null;
       for (const sid of sids) {
         const st = sockets.get(sid);

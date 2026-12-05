@@ -11,17 +11,28 @@ import {
 } from "@/lib/apiAuth";
 import { hueFromString } from "@/lib/publicUser";
 
+// Each rule names its own field, so a refusal says which box to fix. The
+// sign up form checks none of these itself; this is where they are told.
+const NAME_LENGTH = "Captain names need 3 to 20 characters.";
+const PASSWORD_LENGTH = "Passwords need 6 to 72 characters.";
+const DISPLAY_LENGTH = "Display names need 1 to 24 characters.";
+
 const Schema = z.object({
   username: z
     .string()
-    .min(3)
-    .max(20)
+    .min(3, NAME_LENGTH)
+    .max(20, NAME_LENGTH)
     .regex(
       /^[a-zA-Z0-9_]+$/,
-      "Username may only contain letters, numbers and underscores",
+      "Captain names may only contain letters, numbers and underscores.",
     ),
-  password: z.string().min(6).max(72),
-  displayName: z.string().trim().min(1).max(24).optional(),
+  password: z.string().min(6, PASSWORD_LENGTH).max(72, PASSWORD_LENGTH),
+  displayName: z
+    .string()
+    .trim()
+    .min(1, DISPLAY_LENGTH)
+    .max(24, DISPLAY_LENGTH)
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {

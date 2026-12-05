@@ -1,6 +1,6 @@
 // =====================================================================
 // [HORIZON 02, 03, 04] The Sea Chart, Imperial Assessments and Jade Curios:
-// the systems that turn a Horizon Voyage into a run (see
+// the systems that make a Horizon Voyage a roguelike voyage (see
 // docs/HORIZON_PLAN.md).
 //
 // Everything a Horizon Voyage decides by chance is decided once, as the
