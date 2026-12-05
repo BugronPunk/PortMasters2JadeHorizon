@@ -12,6 +12,7 @@ import type {
   ModerationLogEntry,
 } from "@/lib/admin/actions";
 import type { BulkAction, Role } from "@/lib/admin/rules";
+import type { CaptainFile, ImportReport } from "@/lib/admin/captainFile";
 import { currentLocale, type Locale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 
@@ -367,5 +368,9 @@ export const api = {
     log: () => jfetch<{ entries: ModerationLogEntry[] }>("/api/admin/log"),
     clearLog: () =>
       jfetch<{ removed: number }>("/api/admin/log", { method: "DELETE" }),
+    // The captain roster, admin only. An import without apply is a preview.
+    exportCaptains: () => jfetch<CaptainFile>("/api/admin/players/export"),
+    importCaptains: (file: unknown, apply: boolean) =>
+      post<ImportReport>("/api/admin/players/import", { file, apply }),
   },
 };

@@ -34,6 +34,7 @@ import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import { clockTime, cn } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
 import { Avatar, Pill, ItemIcon } from "../shared";
+import { Term } from "../Term";
 import { CaptainLegacyCard } from "../CaptainLegacyCard";
 import {
   Sparkles,
@@ -482,7 +483,7 @@ function CargoColumn({
         <div key={item} className="flex items-center text-[12px] py-0.5">
           <ItemIcon item={item} className="mr-1.5 h-3.5 w-3.5" />
           <span className="flex-1" style={{ color: colorFor(item) }}>
-            {localeName(item, ITEM_NAMES_ZH, locale)}
+            <Term term={item}>{localeName(item, ITEM_NAMES_ZH, locale)}</Term>
           </span>
           <b style={{ color: colorFor(item) }}>{inventory[item] || 0}</b>
         </div>
@@ -735,7 +736,10 @@ export function PlayerDetailModal({
                         const desc = row ? tn(row, "desc", locale) : m.desc;
                         return (
                           <div key={m.id} className="text-[12px]">
-                            {m.icon} <strong>{name}</strong>
+                            {m.icon}{" "}
+                            <strong>
+                              <Term term={m.name}>{name}</Term>
+                            </strong>
                             {zh ? "：" : ": "}
                             {desc}
                           </div>

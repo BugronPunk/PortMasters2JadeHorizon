@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Socket } from "socket.io-client";
 import type { PublicUser } from "@/lib/api";
-import { useRoomRoster } from "@/lib/useRoomRoster";
+import {
+  sortRosterByStanding,
+  useRoomRoster,
+  type RoomRosterState,
+} from "@/lib/useRoomRoster";
 import { Avatar, OnlineDot, Pill } from "./shared";
 import { cn } from "@/lib/utils";
 import {
@@ -24,7 +28,7 @@ import type { GameState } from "@/lib/game/types";
 
 /**
  * Live roster of room members, collapsed down to what matters at a glance:
- * gold, reputation, and whether they're still in the run. Click a row to
+ * gold, reputation, and whether they're still in the voyage. Click a row to
  * open the full detail popup (cargo, workers, log) in GameModals.tsx.
  */
 export function MembersPanel({
@@ -34,6 +38,7 @@ export function MembersPanel({
   initialMembers,
   hostId,
   onSelectPlayer,
+  roster,
 }: {
   socket: Socket | null;
   roomId: string;
@@ -41,20 +46,18 @@ export function MembersPanel({
   initialMembers: (PublicUser & { joinedAt?: string })[];
   hostId: string;
   onSelectPlayer: (userId: string) => void;
+  roster?: RoomRosterState;
 }) {
-  // Roster, per captain status, and the host's mute list all come from the
-  // shared hook, which FleetTicker uses too; only the system notice feed
-  // below is this panel's own, since nothing else renders it.
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
-  const { members, statuses, mutedUserIds } = useRoomRoster(
-    socket,
+  const fallback = useRoomRoster(
+    roster ? null : socket,
     roomId,
     initialMembers,
+    hostId,
   );
+  const { members, statuses, mutedUserIds } = roster ?? fallback;
   const [systemNotes, setSystemNotes] = useState<string[]>([]);
-  // Named viewerIsHost, not isHost, so it never shadows the per row "is this
-  // row the host" check further down.
   const viewerIsHost = me.id === hostId;
 
   // The room channel itself is joined (and rejoined on every reconnect)
@@ -81,15 +84,7 @@ export function MembersPanel({
     };
   }, [socket, roomId]);
 
-  // Sort: me first, then by reputation desc, then gold desc.
-  const sorted = [...members].sort((a, b) => {
-    if (a.id === me.id) return -1;
-    if (b.id === me.id) return 1;
-    const ra = statuses[a.id]?.reputation ?? -1;
-    const rb = statuses[b.id]?.reputation ?? -1;
-    if (rb !== ra) return rb - ra;
-    return (statuses[b.id]?.gold ?? 0) - (statuses[a.id]?.gold ?? 0);
-  });
+  const sorted = sortRosterByStanding(members, statuses, me.id);
 
   const latestNote = systemNotes[systemNotes.length - 1];
   // [BILINGUAL] The server writes these notices once, for the whole room;

@@ -9,10 +9,12 @@
 // only brute force this console can face.
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { parseJsonBody, jsonError } from "@/lib/apiAuth";
 import { requireSignedIn } from "@/lib/admin/guard";
 import {
   adminKeyConfigured,
   adminKeyMatches,
+  adminSeatTaken,
   claimAdminSeat,
 } from "@/lib/admin/actions";
 import { KeyAttemptThrottle } from "@/lib/admin/rules";
@@ -29,51 +31,38 @@ export async function POST(req: NextRequest) {
   if (user instanceof NextResponse) return user;
 
   if (!adminKeyConfigured()) {
-    return NextResponse.json(
-      {
-        error:
-          "The admin console is switched off on this server: no ADMIN_KEY is configured.",
-      },
-      { status: 503 },
+    return jsonError(
+      "The admin console is switched off on this server: no ADMIN_KEY is configured.",
+      503,
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = Schema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Enter the admin key." },
-      { status: 400 },
-    );
+  const parsed = await parseJsonBody(req, Schema, "Enter the admin key.");
+  if (!parsed.ok) return parsed.response;
+
+  // Reject once the single admin seat is taken so this route never acts as a
+  // key oracle after initial setup.
+  if (await adminSeatTaken()) {
+    return jsonError(SEAT_TAKEN_MESSAGE, 409);
   }
 
   const gate = attempts.check(user.id);
   if (!gate.allowed) {
     const minutes = Math.max(1, Math.ceil(gate.retryAfterMs / 60_000));
-    return NextResponse.json(
-      {
-        error: `Too many wrong keys. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`,
-      },
-      { status: 429 },
+    return jsonError(
+      `Too many wrong keys. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+      429,
     );
   }
 
   if (!adminKeyMatches(parsed.data.key)) {
     attempts.recordFailure(user.id);
-    return NextResponse.json(
-      { error: "That is not the admin key." },
-      { status: 403 },
-    );
+    return jsonError("That is not the admin key.", 403);
   }
   attempts.clear(user.id);
 
   if ((await claimAdminSeat(user)) === "taken") {
-    return NextResponse.json({ error: SEAT_TAKEN_MESSAGE }, { status: 409 });
+    return jsonError(SEAT_TAKEN_MESSAGE, 409);
   }
   return NextResponse.json({ role: "admin" });
 }

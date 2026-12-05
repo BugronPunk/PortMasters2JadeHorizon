@@ -12,6 +12,7 @@ import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
 import { useLocale, localeName } from "@/lib/i18n";
 import { ReadyBar } from "../ReadyBar";
 import { ItemIcon } from "../../shared";
+import { Term } from "../../Term";
 
 // Shared types and components used across multiple phase screens (see the
 // phases/ folder). Split out of GamePhasePanel.tsx, which used to hold every
@@ -44,7 +45,7 @@ export function RumorBanner({
         <span key={idx}>
           {idx > 0 && (locale === "zh" ? "、" : ", ")}
           <ItemIcon item={i.item} className="h-3.5 w-3.5" />{" "}
-          {localeName(i.item, ITEM_NAMES_ZH, locale)}
+          <Term term={i.item}>{localeName(i.item, ITEM_NAMES_ZH, locale)}</Term>
           {locale === "zh" ? "（" : " ("}
           {localeName(i.port, PORT_NAMES_ZH, locale)}
           {locale === "zh" ? "）" : ")"}

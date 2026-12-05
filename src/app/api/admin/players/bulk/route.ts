@@ -4,11 +4,8 @@
 // says exactly who was reached and who was skipped, with the reason.
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  moderationFailure,
-  requireAdmin,
-  requireStaff,
-} from "@/lib/admin/guard";
+import { jsonError, parseJsonBody } from "@/lib/apiAuth";
+import { moderationFailure, requireStaff } from "@/lib/admin/guard";
 import { applyToMany } from "@/lib/admin/actions";
 import {
   BAN_REASON_MAX_LENGTH,
@@ -23,28 +20,21 @@ const Schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = Schema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: `Pick an action and between 1 and ${BULK_LIMIT} captains.`,
-      },
-      { status: 400 },
-    );
-  }
+  const user = await requireStaff();
+  if (user instanceof NextResponse) return user;
+
+  const parsed = await parseJsonBody(
+    req,
+    Schema,
+    `Pick an action and between 1 and ${BULK_LIMIT} captains.`,
+  );
+  if (!parsed.ok) return parsed.response;
   const { action, ids } = parsed.data;
 
-  // Deletion is the admin's alone; bans are for any staff. Same doors as
-  // the single captain routes.
-  const user =
-    action === "delete" ? await requireAdmin() : await requireStaff();
-  if (user instanceof NextResponse) return user;
+  // Deletion is the admin's alone; bans are for any staff.
+  if (action === "delete" && user.role !== "admin") {
+    return jsonError("Only the admin can do that.", 403);
+  }
 
   const reason =
     action === "ban" ? normalizeBanReason(parsed.data.reason) : undefined;

@@ -425,11 +425,11 @@ export function useGameSession(
     state.game.outcome,
   ]);
 
-  // Autosave (debounced) to the server.
+  // Autosave to the server (flushed immediately when a voyage ends so the
+  // conclusion check reads final route, build, and legsCleared).
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Mirrors the latest game state / unsaved changes flag outside React state so
-  // the unmount cleanup below can see them without becoming stale.
   const latestGameRef = useRef(state.game);
+  const lastSavedAtRef = useRef(0);
   const dirtyRef = useRef(false);
 
   useEffect(() => {
@@ -437,35 +437,41 @@ export function useGameSession(
     latestGameRef.current = state.game;
     dirtyRef.current = true;
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    dispatch({ type: "SET_SAVING", saving: true, at: state.lastSavedAt ?? 0 });
+    dispatch({
+      type: "SET_SAVING",
+      saving: true,
+      at: lastSavedAtRef.current,
+    });
+    const delay = state.game.gameOver ? 0 : 700;
     saveTimer.current = setTimeout(async () => {
       try {
         await api.saveGameState(roomId, latestGameRef.current);
         dirtyRef.current = false;
-        dispatch({ type: "SET_SAVING", saving: false, at: Date.now() });
+        const now = Date.now();
+        lastSavedAtRef.current = now;
+        dispatch({ type: "SET_SAVING", saving: false, at: now });
       } catch {
         dispatch({
           type: "SET_SAVING",
           saving: false,
-          at: state.lastSavedAt ?? 0,
+          at: lastSavedAtRef.current,
         });
       }
-    }, 700);
+    }, delay);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
   }, [state.game, state.loaded, roomId]);
 
-  // Flush any unsaved changes immediately. Call this before deliberately
-  // leaving a room so the debounce window above can't silently drop the
-  // player's last action.
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     if (!dirtyRef.current) return;
     try {
       await api.saveGameState(roomId, latestGameRef.current);
       dirtyRef.current = false;
-      dispatch({ type: "SET_SAVING", saving: false, at: Date.now() });
+      const now = Date.now();
+      lastSavedAtRef.current = now;
+      dispatch({ type: "SET_SAVING", saving: false, at: now });
     } catch {
       // Leave dirtyRef set so the unmount safety net below still tries once more.
     }

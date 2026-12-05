@@ -430,6 +430,11 @@ export function snapToCheckpoint(
   // [HORIZON 03] A captain landing mid voyage still needs the Assessments
   // everyone else rolled at the start; the roll is idempotent and seeded.
   rollHorizonVoyage(state, ctx);
+  // Apply the captain's starting Origin once so late joiners receive their
+  // starting Gold/equipment just like captains who launched from phase 0.
+  if (state.mode === "horizon" && !state.originApplied) {
+    applyOrigin(state, logs);
+  }
   switch (phaseStr) {
     case "chart":
       startCharting(state, logs, ctx);

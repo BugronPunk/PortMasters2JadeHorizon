@@ -14,6 +14,12 @@ import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Avatar, MeritIcon } from "../../shared";
 import { CaptainLegacyCard } from "../../CaptainLegacyCard";
+import { SealTooltipContent } from "../../SealPicker";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { DailyResultPanel } from "../DailyResultPanel";
 
 export function Endgame({
@@ -65,18 +71,25 @@ export function Endgame({
         📈 {uiString("rating", locale)}: {rating}
       </div>
       {game.mode === "horizon" && game.seal > 0 && (
-        <div
-          data-seal-endgame
-          className="mx-auto mb-4 max-w-sm rounded-xl border border-amber-600/25 bg-amber-500/[0.06] px-3 py-2 text-[12px] leading-snug"
-        >
-          🪙 {uiString("seal", locale)} {sealRoman(game.seal)} ·{" "}
-          {(() => {
-            const s = sealByLevel(game.seal);
-            return s ? tn(s, "name", locale) : uiString("seal", locale);
-          })()}{" "}
-          · {uiString("renown", locale)} ×
-          {sealRenownMultiplier(game.seal).toFixed(1)}
-        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              data-seal-endgame
+              className="mx-auto mb-4 max-w-sm cursor-help rounded-xl border border-amber-600/25 bg-amber-500/[0.06] px-3 py-2 text-[12px] leading-snug"
+            >
+              🪙 {uiString("seal", locale)} {sealRoman(game.seal)} ·{" "}
+              {(() => {
+                const s = sealByLevel(game.seal);
+                return s ? tn(s, "name", locale) : uiString("seal", locale);
+              })()}{" "}
+              · {uiString("renown", locale)} ×
+              {sealRenownMultiplier(game.seal).toFixed(1)}
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <SealTooltipContent seal={game.seal} />
+          </TooltipContent>
+        </Tooltip>
       )}
 
       {voyageResult ? (

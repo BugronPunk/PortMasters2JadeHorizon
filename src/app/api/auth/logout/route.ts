@@ -4,21 +4,31 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 import { clearSessionCookie, getCurrentUser } from "@/lib/apiAuth";
-import { leaveRoomForUser, roomIdsForUser } from "@/lib/rooms";
+import { realtimeModeration } from "@/lib/admin/bridge";
+import {
+  leaveRoomForUser,
+  roomIdsForUser,
+  type LeaveRoomResult,
+} from "@/lib/rooms";
 
 export async function POST() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE_NAME)?.value;
 
-  // Logging out means leaving every room this account was sitting in, not
-  // just ending the browser session. Otherwise a player who logs out
-  // without first clicking "Leave" stays a permanent member, and a room
-  // they were the only one left in never gets cleaned up.
   const user = await getCurrentUser();
   if (user) {
+    const outcomes: Array<{ roomId: string; result: LeaveRoomResult }> = [];
     for (const roomId of await roomIdsForUser(user.id)) {
-      await leaveRoomForUser(user.id, roomId);
+      outcomes.push({
+        roomId,
+        result: await leaveRoomForUser(user.id, roomId),
+      });
     }
+    realtimeModeration()?.leaveRoomsForUser(
+      user.id,
+      user.displayName,
+      outcomes,
+    );
   }
 
   if (token) {

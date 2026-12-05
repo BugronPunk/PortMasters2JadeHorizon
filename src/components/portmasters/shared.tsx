@@ -194,6 +194,7 @@ export function PanelHeading({
 
 // A quiet placeholder for empty lists and empty conversations.
 export function EmptyState({
+  icon: Icon = Anchor,
   title,
   hint,
   className,
@@ -211,7 +212,7 @@ export function EmptyState({
       )}
     >
       <span className="mb-2 grid size-9 place-items-center rounded-full border border-foreground/10 bg-primary/[0.05] text-muted-foreground">
-        <Anchor className="size-4" strokeWidth={1.8} />
+        <Icon className="size-4" strokeWidth={1.8} />
       </span>
       <p className="text-[12.5px] leading-relaxed text-muted-foreground pm-wrap">
         <span className="font-semibold text-foreground/80">{title}</span>

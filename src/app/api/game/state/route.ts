@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { jsonError, parseJsonBody, requireAuth } from "@/lib/apiAuth";
 import {
   checkSave,
   describeFindings,
@@ -12,24 +12,11 @@ import {
 import { dailyProgressFromSave } from "@/lib/game/daily";
 
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
   const roomId = req.nextUrl.searchParams.get("roomId");
   if (!roomId) return NextResponse.json({ state: null });
 
-  const state = await db.gameState.findUnique({
-    where: { userId_roomId: { userId: user.id, roomId } },
-  });
-
-  // Always load the room's difficulty so the client can seed a fresh voyage on
-  // the right tier and refresh a restored one from the room. The room is the
-  // single source of truth for difficulty (a save can predate a restart that
-  // changed it), the same reason renownLevel is refreshed on load.
-  // A brand new captain (no save yet) should also drop into the voyage at
-  // wherever the room currently is, not back at round 1. The room's
-  // checkpoint is what the synchronized ready check (src/server/realtime.ts)
-  // keeps everyone else lined up against.
   const room = await db.room.findUnique({
     where: { id: roomId },
     select: {
@@ -40,40 +27,39 @@ export async function GET(req: NextRequest) {
       mode: true,
       solo: true,
       origin: true,
-      // [HORIZON 08, 10] The room's seal, shared chart setting, and daily day
-      // key, all part of how a fresh state is seeded.
       seal: true,
       sharedChart: true,
       dailyKey: true,
+      members: { where: { userId: user.id }, select: { id: true } },
     },
   });
-  const difficulty = room?.difficulty ?? "fair_winds";
-  // [HORIZON 01] The room is the source of truth for the voyage's mode and
-  // solo flag too, for the same reason it is for difficulty.
-  const mode = room?.mode ?? "classic";
-  const solo = room?.solo ?? false;
-  // [HORIZON 07] A solo room's origin. Null for multiplayer, where each
-  // captain's own save carries their choice.
-  const origin = room?.origin ?? null;
-  const checkpoint =
-    !state && room
-      ? {
-          currentRound: room.currentRound,
-          currentPhase: room.currentPhase,
-          voyageEpoch: room.voyageEpoch,
-        }
-      : null;
+  if (!room) return jsonError("Room not found", 404);
+  if (room.members.length === 0) {
+    return jsonError("Not a member of that room", 403);
+  }
+
+  const state = await db.gameState.findUnique({
+    where: { userId_roomId: { userId: user.id, roomId } },
+  });
+
+  const checkpoint = !state
+    ? {
+        currentRound: room.currentRound,
+        currentPhase: room.currentPhase,
+        voyageEpoch: room.voyageEpoch,
+      }
+    : null;
 
   return NextResponse.json({
     state: state?.data ?? null,
     checkpoint,
-    difficulty,
-    mode,
-    solo,
-    origin,
-    seal: room?.seal ?? 0,
-    sharedChart: room?.sharedChart ?? false,
-    dailyKey: room?.dailyKey ?? null,
+    difficulty: room.difficulty,
+    mode: room.mode,
+    solo: room.solo,
+    origin: room.origin,
+    seal: room.seal,
+    sharedChart: room.sharedChart,
+    dailyKey: room.dailyKey,
   });
 }
 
@@ -83,43 +69,18 @@ const SaveSchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = SaveSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid input" }, { status: 400 });
-  }
+  const parsed = await parseJsonBody(req, SaveSchema, "Invalid input");
+  if (!parsed.ok) return parsed.response;
   const { roomId, data } = parsed.data;
 
-  // Must be a member of the room to save state there.
   const member = await db.roomMember.findUnique({
     where: { userId_roomId: { userId: user.id, roomId } },
   });
-  if (!member)
-    return NextResponse.json(
-      { error: "Not a member of that room" },
-      { status: 403 },
-    );
+  if (!member) return jsonError("Not a member of that room", 403);
 
-  // [MANIFEST 13: Ledger Integrity Pass] The one guard on an endpoint that
-  // otherwise writes whatever arrives. The save is still accepted either
-  // way: a captain mid voyage must never lose their game to a false
-  // positive, and the ceiling in integrity.ts is set from the theoretical
-  // maximum precisely so it cannot produce one. What an implausible save
-  // does earn is a permanent mark on the row, so the account level features
-  // that later read standings can decline to trust it.
-  //
-  // Judged against the room's own currentRound rather than anything in the
-  // payload. That is the one number here the client cannot forge: the
-  // synchronized ready check in src/server/realtime.ts owns it.
   const room = await db.room.findUnique({
     where: { id: roomId },
     select: { currentRound: true, dailyKey: true },
@@ -130,15 +91,10 @@ export async function PUT(req: NextRequest) {
     : { plausible: true, severity: "ok" as const, findings: [] };
 
   const json = JSON.stringify(data);
-  // Only ever set or escalate the integrity mark, never clear or downgrade
-  // it: a voyage that once sent an "impossible" figure must keep that severity
-  // even if a later save falls back into the "suspect" band or normalizes.
-  const existing = verdict.plausible
-    ? null
-    : await db.gameState.findUnique({
-        where: { userId_roomId: { userId: user.id, roomId } },
-        select: { integritySeverity: true },
-      });
+  const existing = await db.gameState.findUnique({
+    where: { userId_roomId: { userId: user.id, roomId } },
+    select: { integritySeverity: true },
+  });
   const keepExistingImpossible =
     existing?.integritySeverity === "impossible" &&
     verdict.severity !== "impossible";
@@ -162,19 +118,20 @@ export async function PUT(req: NextRequest) {
     update: { data: json, ...flag },
   });
 
-  // [HORIZON 10] While a Daily Voyage is under way, the day's board follows
-  // the live save so the captain's own progress and their friends' progress
-  // rank before anyone reaches the endgame. The conclusion updates the same
-  // row once more with the final outcome.
-  if (room?.dailyKey) {
+  // Update open Daily Board progress unless this save, or any earlier one,
+  // was judged impossible (a suspect save still counts, the same line the
+  // voyage conclusion draws), and never overwrite a DailyResult row already
+  // sealed by the conclusion.
+  const impossible =
+    verdict.severity === "impossible" ||
+    existing?.integritySeverity === "impossible";
+  if (room?.dailyKey && !impossible) {
     const progress = dailyProgressFromSave(data);
     await db.dailyResult.updateMany({
-      where: { userId: user.id, dayKey: room.dailyKey },
+      where: { userId: user.id, dayKey: room.dailyKey, completed: false },
       data: progress,
     });
   }
 
-  // Deliberately unchanged in shape. A tampering client learns nothing about
-  // whether it tripped the guard, and an honest one has nothing to act on.
   return NextResponse.json({ ok: true, updatedAt: record.updatedAt });
 }

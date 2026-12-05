@@ -3,7 +3,7 @@
 // POST /api/daily: start the day's attempt, once.
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { isPrismaUniqueError, requireAuth } from "@/lib/apiAuth";
 import { PUBLIC_USER_SELECT } from "@/lib/publicUser";
 import {
   generateRoomCode,
@@ -23,12 +23,19 @@ import {
 import { edictById, originById } from "@/lib/game/constants";
 import { normalizeDifficulty } from "@/lib/game/difficulty";
 
+function findUserDailyRoom(userId: string, dayKey: string) {
+  return db.room.findFirst({
+    where: { dailyKey: dayKey, members: { some: { userId } } },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
 // The attempt row is the source of truth for "one a day". It is inserted in
 // the same transaction as the room, so a captain either has both or neither.
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
   const dayKey = utcDayKey();
   const voyage = dailyVoyageFor(dayKey);
@@ -39,11 +46,7 @@ export async function GET() {
     db.dailyResult.findUnique({
       where: { userId_dayKey: { userId: user.id, dayKey } },
     }),
-    db.room.findFirst({
-      where: { dailyKey: dayKey, members: { some: { userId: user.id } } },
-      select: { id: true },
-      orderBy: { createdAt: "desc" },
-    }),
+    findUserDailyRoom(user.id, dayKey),
   ]);
 
   // The first Assessment, drawn from the same seed and stream the voyage
@@ -146,9 +149,8 @@ export async function GET() {
 }
 
 export async function POST() {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
   const dayKey = utcDayKey();
   const voyage = dailyVoyageFor(dayKey);
@@ -157,11 +159,7 @@ export async function POST() {
     where: { userId_dayKey: { userId: user.id, dayKey } },
   });
   if (prior) {
-    const room = await db.room.findFirst({
-      where: { dailyKey: dayKey, members: { some: { userId: user.id } } },
-      select: { id: true },
-      orderBy: { createdAt: "desc" },
-    });
+    const room = await findUserDailyRoom(user.id, dayKey);
     return NextResponse.json(
       {
         error: room
@@ -176,9 +174,6 @@ export async function POST() {
 
   try {
     const room = await db.$transaction(async (tx) => {
-      // The unique (userId, dayKey) row is written with the room, so two
-      // simultaneous requests cannot both win. The second hits the unique
-      // constraint and rolls its room back with it.
       await tx.dailyResult.create({
         data: {
           userId: user.id,
@@ -187,13 +182,11 @@ export async function POST() {
           origin: voyage.origin,
         },
       });
-      const created = await tx.room.create({
+      return tx.room.create({
         data: {
           code: generateRoomCode(),
           name: voyage.name,
           hostId: user.id,
-          // A daily is one captain's own attempt, never listed and never
-          // joined. It is still a Horizon Voyage in every other respect.
           isPublic: false,
           mode: "horizon",
           solo: true,
@@ -206,22 +199,11 @@ export async function POST() {
         },
         include: ROOM_SUMMARY_INCLUDE,
       });
-      return created;
     });
     return NextResponse.json({ room: roomSummary(room) });
   } catch (e) {
-    // A concurrent start lost the race. Recover the winner's room so the
-    // client can resume instead of reporting a faceless failure.
-    const known =
-      e && typeof e === "object" && "code" in e && e.code === "P2002";
-    if (known) {
-      const room = await db.room.findFirst({
-        where: {
-          dailyKey: dayKey,
-          members: { some: { userId: user.id } },
-        },
-        select: { id: true },
-      });
+    if (isPrismaUniqueError(e)) {
+      const room = await findUserDailyRoom(user.id, dayKey);
       return NextResponse.json(
         {
           error: "Today's Daily Voyage is already under way.",
@@ -233,7 +215,7 @@ export async function POST() {
     }
     console.error("[daily] could not start the day's voyage", e);
     return NextResponse.json(
-      { error: "The daily voyage could not set sail. Try again." },
+      { error: "Today's Daily Voyage could not set sail. Try again." },
       { status: 500 },
     );
   }

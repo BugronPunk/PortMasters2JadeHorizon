@@ -2,7 +2,11 @@
 
 import type { Socket } from "socket.io-client";
 import type { PublicUser } from "@/lib/api";
-import { useRoomRoster } from "@/lib/useRoomRoster";
+import {
+  sortRosterByStanding,
+  useRoomRoster,
+  type RoomRosterState,
+} from "@/lib/useRoomRoster";
 import { Avatar } from "./shared";
 import { cn } from "@/lib/utils";
 import { Coins, Trophy, SkullIcon } from "lucide-react";
@@ -30,26 +34,23 @@ export function FleetTicker({
   me,
   initialMembers,
   solo,
+  roster,
 }: {
   socket: Socket | null;
   roomId: string;
   me: PublicUser;
   initialMembers: (PublicUser & { joinedAt?: string })[];
   solo?: boolean;
+  roster?: RoomRosterState;
 }) {
   const { locale } = useLocale();
-  const { members, statuses } = useRoomRoster(socket, roomId, initialMembers);
-
-  // Me first, then the same reputation and gold ordering MembersPanel uses,
-  // so a captain finds their own chip in the same spot in both places.
-  const sorted = [...members].sort((a, b) => {
-    if (a.id === me.id) return -1;
-    if (b.id === me.id) return 1;
-    const ra = statuses[a.id]?.reputation ?? -1;
-    const rb = statuses[b.id]?.reputation ?? -1;
-    if (rb !== ra) return rb - ra;
-    return (statuses[b.id]?.gold ?? 0) - (statuses[a.id]?.gold ?? 0);
-  });
+  const fallback = useRoomRoster(
+    roster ? null : socket,
+    roomId,
+    initialMembers,
+  );
+  const { members, statuses } = roster ?? fallback;
+  const sorted = sortRosterByStanding(members, statuses, me.id);
 
   return (
     <div className="pm-paper flex h-11 shrink-0 items-center overflow-hidden rounded-2xl px-2.5 [@media(max-height:520px)]:h-9">

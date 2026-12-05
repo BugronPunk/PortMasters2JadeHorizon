@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { isPrismaUniqueError, parseJsonBody, requireAuth } from "@/lib/apiAuth";
 import {
   ALMANAC_ENTRIES,
   ALMANAC_UNLOCK_SCHEDULE,
@@ -38,9 +38,8 @@ function parseJsonObject(raw: string): Record<string, unknown> {
 }
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
   const [legacy, voyages] = await Promise.all([
     db.captainLegacy.findUnique({
@@ -104,40 +103,39 @@ const DiscoverSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
-  let body: unknown;
+  const parsed = await parseJsonBody(req, DiscoverSchema);
+  if (!parsed.ok) return parsed.response;
+
+  const saveDiscoveries = () =>
+    db.$transaction(async (tx) => {
+      const prior = await tx.captainLegacy.findUnique({
+        where: { userId: user.id },
+        select: { almanac: true },
+      });
+      const almanac = mergeAlmanac(
+        prior?.almanac,
+        parsed.data.seen ?? [],
+        parsed.data.used ?? [],
+      );
+      await tx.captainLegacy.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, almanac },
+        update: { almanac },
+      });
+    });
+
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    await saveDiscoveries();
+  } catch (err) {
+    if (isPrismaUniqueError(err)) {
+      await saveDiscoveries();
+    } else {
+      throw err;
+    }
   }
-  const parsed = DiscoverSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid input" },
-      { status: 400 },
-    );
-  }
-
-  // Read the prior book, merge, and write. Unknown keys are dropped by
-  // mergeAlmanac, so a client cannot stuff the column with arbitrary text.
-  const prior = await db.captainLegacy.findUnique({
-    where: { userId: user.id },
-    select: { almanac: true },
-  });
-  const almanac = mergeAlmanac(
-    prior?.almanac,
-    parsed.data.seen ?? [],
-    parsed.data.used ?? [],
-  );
-  await db.captainLegacy.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id, almanac },
-    update: { almanac },
-  });
 
   return NextResponse.json({ ok: true });
 }

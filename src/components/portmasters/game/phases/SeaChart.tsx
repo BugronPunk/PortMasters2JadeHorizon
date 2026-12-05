@@ -49,6 +49,16 @@ import { Term } from "../../Term";
 import { ReadyBar } from "../ReadyBar";
 import type { PhaseSync } from "./PhaseShared";
 
+// Joins a list of port names with hoverable specialty tooltips.
+function renderPortList(ports: string[], sep: string, locale: "en" | "zh") {
+  return ports.map((port, idx) => (
+    <span key={port}>
+      {idx > 0 && sep}
+      <Term term={port}>{localeName(port, PORT_NAMES_ZH, locale)}</Term>
+    </span>
+  ));
+}
+
 // [HORIZON 02] The Sea Chart: the first screen of every Horizon round. A
 // leg is charted as columns of port cards, one column per round, and the
 // captain picks the round's port of call before the Boon draft opens. The
@@ -106,7 +116,13 @@ export function SeaChart({
           className="rounded-xl"
           onClick={phaseSync.cancelReady}
         >
-          {locale === "zh" ? "↩️ 更换停靠港" : "↩️ Change the port of call"}
+          {courseLocked
+            ? locale === "zh"
+              ? "↩️ 返回海图"
+              : "↩️ Return to the Sea Chart"
+            : locale === "zh"
+              ? "↩️ 更换停靠港"
+              : "↩️ Change the port of call"}
         </Button>
       </div>
     );
@@ -207,12 +223,15 @@ export function SeaChart({
                       {locale === "zh"
                         ? "特产（此处更多也更便宜）："
                         : "Known for (more of it, and cheaper): "}
-                      {goods
-                        .map(
-                          (g) =>
-                            `${ICONS[g] ?? ""}${localeName(g, ITEM_NAMES_ZH, locale)}`,
-                        )
-                        .join(locale === "zh" ? "、" : ", ")}
+                      {goods.map((g, idx) => (
+                        <span key={g}>
+                          {idx > 0 && (locale === "zh" ? "、" : ", ")}
+                          {ICONS[g] ?? ""}
+                          <Term term={g}>
+                            {localeName(g, ITEM_NAMES_ZH, locale)}
+                          </Term>
+                        </span>
+                      ))}
                     </div>
                   )}
                   {info && (
@@ -234,11 +253,20 @@ export function SeaChart({
                           : "📜 A Tiding waits here"}
                       </div>
                     )}
-                    {card.leads.length > 0
-                      ? locale === "zh"
-                        ? `前方可达 ${card.leads.map((p) => localeName(p, PORT_NAMES_ZH, locale)).join("、")}。`
-                        : `Leads onward to ${card.leads.join(", ")}.`
-                      : uiString("final_port", locale)}
+                    {card.leads.length > 0 ? (
+                      locale === "zh" ? (
+                        <>
+                          前方可达 {renderPortList(card.leads, "、", locale)}。
+                        </>
+                      ) : (
+                        <>
+                          Leads onward to{" "}
+                          {renderPortList(card.leads, ", ", locale)}.
+                        </>
+                      )
+                    ) : (
+                      uiString("final_port", locale)
+                    )}
                   </div>
                   <Button
                     className={cn(
@@ -382,15 +410,17 @@ export function SeaChart({
               <span className="font-semibold">
                 {locale === "zh" ? "前方水域：" : "The waters ahead: "}
               </span>
-              {preview
-                .map((p) =>
-                  locale === "zh"
-                    ? `第 ${p.round} 回合 ${p.ports
-                        .map((port) => localeName(port, PORT_NAMES_ZH, locale))
-                        .join(" 或 ")}`
-                    : `R${p.round} ${p.ports.join(" or ")}`,
-                )
-                .join(" · ")}
+              {preview.map((p, idx) => (
+                <span key={p.round}>
+                  {idx > 0 && " · "}
+                  {locale === "zh" ? `第 ${p.round} 回合 ` : `R${p.round} `}
+                  {renderPortList(
+                    p.ports,
+                    locale === "zh" ? " 或 " : " or ",
+                    locale,
+                  )}
+                </span>
+              ))}
             </div>
           )}
 
@@ -505,7 +535,7 @@ function TempleShop({
               >
                 <div className="text-left">
                   <div className="text-xs font-semibold">
-                    {b.icon} {tn(b, "name", locale)}
+                    {b.icon} <Term term={b.name}>{tn(b, "name", locale)}</Term>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
                     {tn(b, "desc", locale)}

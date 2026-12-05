@@ -359,7 +359,7 @@ test("handleModuleSelect ignores a module the captain already has installed", ()
   assertEqual(
     g.equippedModules.length,
     1,
-    "installing an already-equipped module must be silently rejected",
+    "installing a module that is already equipped must be silently rejected",
   );
   assertEqual(
     g.equippedModules[0].id,

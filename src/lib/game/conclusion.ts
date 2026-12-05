@@ -1,7 +1,7 @@
 // =====================================================================
 // PortMasters 2: Jade Horizon: how a voyage's endings become a crown
 //
-// [HORIZON 03] The rules maybeConcludeVoyage in src/server/realtime.ts
+// [HORIZON 03] The rules maybeConcludeVoyage in src/server/realtime/conclusion.ts
 // applies once a whole room has finished: which ending each captain reached,
 // who may be crowned Sea Master, and who counts as solvent for merits and
 // the Iron Hull streak. Pure functions only, pulled out of the socket closure

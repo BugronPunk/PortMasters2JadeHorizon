@@ -141,7 +141,7 @@ Extends a shipped feature. Effort: light. **Shipped.**
 
 **Why this fits.** It respects what already shipped instead of redoing it, and answers the one real gap the shipped version leaves open: Gold that currently has nowhere useful to go once its original owner is out of the voyage.
 
-**System notes.** Built as `redirectToUserId`/`redirectToName` on the server's own `LoanRecord`, set only by the lender through a new `loan:redirect` event, checked at the same `aid:repay` settlement point `src/server/realtime.ts` already runs when a debt is repaid. One nuance the original proposal did not anticipate: the original lender's own client still carries the loan in its local `loansGiven` list, and since `aid:repaid` now goes to the redirect target instead of them, they would never otherwise learn it closed. A second event that moves no Gold, `aid:redirected`, tells their client to stop tracking it (see `clearRedirectedLoan` in `src/lib/game/engine/aid.ts`) without crediting them a second time. The Bankruptcy screen itself gained a `members`/`backing` prop pair to render the picker, both optional so no other caller of that screen needs to change.
+**System notes.** Built as `redirectToUserId`/`redirectToName` on the persisted `Loan` row (see `prisma/schema.prisma`), set only by the lender through a new `loan:redirect` event, checked at the same `aid:repay` settlement point `src/server/realtime.ts` already runs when a debt is repaid. One nuance the original proposal did not anticipate: the original lender's own client still carries the loan in its local `loansGiven` list, and since `aid:repaid` now goes to the redirect target instead of them, they would never otherwise learn it closed. A second event that moves no Gold, `aid:redirected`, tells their client to stop tracking it (see `clearRedirectedLoan` in `src/lib/game/engine/aid.ts`) without crediting them a second time. The Bankruptcy screen itself gained a `members`/`backing` prop pair to render the picker, both optional so no other caller of that screen needs to change.
 
 ## III. Identity and the long game
 
@@ -199,7 +199,7 @@ New mechanism. Effort: moderate.
 
 **Why this fits.** This game is built for small groups who already know each other and keep coming back, exactly as laid out in the audience section above. A running record of a specific rivalry between two specific people is worth more here than a global leaderboard would ever be, since the entire point of a global leaderboard, comparing yourself to strangers, is not how this game's own onboarding expects anyone to play it.
 
-**System notes.** One new small table keyed on an unordered pair of user ids, written at the same voyage conclusion checkpoint in `src/server/realtime.ts` that already writes Renown, Merits, and `statsByDifficulty` for everyone finishing at once.
+**System notes.** One new small table keyed on an unordered pair of user ids, written at the same voyage conclusion checkpoint in `src/server/realtime/conclusion.ts` that already writes Renown, Merits, and `statsByDifficulty` for everyone finishing at once.
 
 ### 12. Voyage Chronicle
 

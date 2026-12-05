@@ -5,7 +5,6 @@ import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import {
   completePhase1,
   explainCardPrice,
-  explainExpectedPrice,
   getCardFinalCost,
   purchaseCard,
 } from "@/lib/game/engine";
@@ -20,11 +19,7 @@ import { Anchor } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
 import { ItemIcon } from "../../shared";
-import {
-  PriceBreakdownTooltip,
-  ExpectedPriceTooltip,
-  priceAwareTermContent,
-} from "../PriceTooltips";
+import { PriceBreakdownTooltip, priceAwareTermContent } from "../PriceTooltips";
 import { ReadyFooter, RumorBanner, type PhaseSync } from "./PhaseShared";
 
 // Every raw material and product this voyage has opened gets a price preview
@@ -58,9 +53,7 @@ function MarketPriceReference({
             key={item}
             term={item}
             className="shrink-0"
-            content={
-              <ExpectedPriceTooltip price={explainExpectedPrice(game, item)} />
-            }
+            content={priceAwareTermContent(game, item, locale)}
           >
             <span
               className="shrink-0 text-[11px] whitespace-nowrap"

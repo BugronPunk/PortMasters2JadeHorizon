@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { parseJsonBody, requireAuth } from "@/lib/apiAuth";
 import {
   legacySummaryFromRow,
   type CaptainLegacySummary,
@@ -15,19 +15,11 @@ import {
 const BatchSchema = z.object({ userIds: z.array(z.string()).max(200) });
 
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = BatchSchema.safeParse(body);
-  if (!parsed.success)
-    return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  const parsed = await parseJsonBody(req, BatchSchema, "Invalid input");
+  if (!parsed.ok) return parsed.response;
 
   const ids = [...new Set(parsed.data.userIds)];
   const rows = await db.captainLegacy.findMany({

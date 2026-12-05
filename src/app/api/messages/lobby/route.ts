@@ -1,13 +1,12 @@
 // GET /api/messages/lobby: recent messages from the harbor wide lobby chat
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { requireAuth } from "@/lib/apiAuth";
 import { PUBLIC_USER_SELECT, publicUser } from "@/lib/publicUser";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
   // A lobby message is the one row with neither a room nor a recipient.
   const msgs = await db.message.findMany({

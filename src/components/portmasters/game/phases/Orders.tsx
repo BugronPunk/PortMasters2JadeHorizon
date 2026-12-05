@@ -278,16 +278,25 @@ export function Orders({
                 </span>
                 {o.isMandate ? (
                   <span className="pm-text-gold shrink-0 font-bold">
-                    📜 {uiString("emperor_mandate", locale)}
+                    📜{" "}
+                    <Term term={o.isLevy ? "Levy" : "Emperor's Mandate"}>
+                      {uiString("emperor_mandate", locale)}
+                    </Term>
                   </span>
                 ) : o.isBrokerFavor ? (
                   <span className="text-emerald-600 dark:text-emerald-400 shrink-0">
-                    🤝 {locale === "zh" ? "牙行恩惠" : "Broker's Favor"}
+                    🤝{" "}
+                    <Term term="Broker's Favor">
+                      {locale === "zh" ? "牙行恩惠" : "Broker's Favor"}
+                    </Term>
                   </span>
                 ) : (
                   matchesIntel && (
                     <span className="text-amber-600 dark:text-amber-400 shrink-0">
-                      🔮 {uiString("guaranteed", locale)}
+                      🔮{" "}
+                      <Term term="Guaranteed">
+                        {uiString("guaranteed", locale)}
+                      </Term>
                     </span>
                   )
                 )}
@@ -346,14 +355,20 @@ export function Orders({
                 {quote.bonuses.length > 0 && (
                   <div className="text-[10px] text-emerald-700 dark:text-emerald-300 pm-wrap">
                     ✨{" "}
-                    {quote.bonuses
-                      .map((b) => {
-                        const signed = `${b.amount >= 0 ? "+" : ""}${b.amount}`;
-                        return locale === "zh"
-                          ? `${entityNameZh(b.name) ?? b.name} ${signed}`
-                          : `${b.name} ${signed}`;
-                      })
-                      .join(locale === "zh" ? "、" : ", ")}{" "}
+                    {quote.bonuses.map((b, idx) => {
+                      const signed = `${b.amount >= 0 ? "+" : ""}${b.amount}`;
+                      const label =
+                        locale === "zh"
+                          ? (entityNameZh(b.name) ?? b.name)
+                          : b.name;
+                      const termKey = b.name.replace(/'s edict$/, "");
+                      return (
+                        <span key={`${b.name}:${idx}`}>
+                          {idx > 0 && (locale === "zh" ? "、" : ", ")}
+                          <Term term={termKey}>{label}</Term> {signed}
+                        </span>
+                      );
+                    })}{" "}
                     {uiString("gold", locale)}
                   </div>
                 )}

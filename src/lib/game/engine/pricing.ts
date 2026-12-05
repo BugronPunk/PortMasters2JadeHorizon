@@ -8,13 +8,8 @@
 // RNG, which is what makes it the safest part of the engine to reason
 // about and the natural first real subsystem to stand on its own.
 //
-// The explain* functions are deliberate duplicates of their calc*
-// counterparts rather than the calc* functions delegating to them. That
-// keeps the balance critical math, ported verbatim from the original
-// single player build, from ever having to change shape to accommodate a
-// tooltip. The cost of that choice is that a balance change has to be made
-// in two places; the benefit is that a tooltip bug can never become a
-// pricing bug.
+// calc* helpers share the discount, bonus, and margin rules with the explain*
+// helpers below so UI price tooltips stay aligned with actual transactions.
 // =====================================================================
 import {
   BOONS,
@@ -116,7 +111,7 @@ export function explainTransportCost(
       cost - state.modifierFlags.transport_flat_discount,
     );
     steps.push({
-      label: `${boonNameForModifierKey("transport_flat_discount")} (${state.modifierFlags.transport_flat_discount}g off)`,
+      label: `${boonNameForModifierKey("transport_flat_discount")} (${state.modifierFlags.transport_flat_discount} Gold off)`,
       delta: next - cost,
     });
     cost = next;
@@ -136,13 +131,13 @@ export function explainTransportCost(
   if (lineLit(state, "freight", 2)) {
     const next = Math.max(floor, cost - 2);
     if (next !== cost) {
-      steps.push({ label: "Freight line (2g off)", delta: next - cost });
+      steps.push({ label: "Freight line (2 Gold off)", delta: next - cost });
       cost = next;
     }
   }
   if (lineLit(state, "freight", 3) && cost > 10) {
     steps.push({
-      label: "Freight line capstone (capped at 10g)",
+      label: "Freight line capstone (capped at 10 Gold)",
       delta: 10 - cost,
     });
     cost = 10;
@@ -304,7 +299,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction}g off per Hemp)`,
+        label: `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction} Gold off per Hemp)`,
         delta: -reduction,
       });
       cost -= reduction;
@@ -318,7 +313,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: "Silkworm Basket curio (1g off per Silk)",
+        label: "Silkworm Basket curio (1 Gold off per Silk)",
         delta: -reduction,
       });
       cost -= reduction;
@@ -333,7 +328,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: "Loom line (1g off per Hemp or Silk)",
+        label: "Loom line (1 Gold off per Hemp or Silk)",
         delta: -reduction,
       });
       cost -= reduction;
@@ -349,7 +344,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: "Kiln Cellar module (2g off per unit)",
+        label: "Kiln Cellar module (2 Gold off per unit)",
         delta: -reduction,
       });
       cost -= reduction;
@@ -366,7 +361,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: "Kiln line (1g off per Porcelain Clay or Copper Ore)",
+        label: "Kiln line (1 Gold off per Porcelain Clay or Copper Ore)",
         delta: -reduction,
       });
       cost -= reduction;
@@ -382,7 +377,7 @@ export function explainCardPrice(
     );
     if (reduction > 0) {
       steps.push({
-        label: "Foreign Quarter Pass module (3g off per unit)",
+        label: "Foreign Quarter Pass module (3 Gold off per unit)",
         delta: -reduction,
       });
       cost -= reduction;
@@ -439,13 +434,13 @@ export function explainExpectedPrice(
       min = Math.max(0, min - state.modifierFlags.hemp_price_reduction);
       max = Math.max(0, max - state.modifierFlags.hemp_price_reduction);
       modifiers.push(
-        `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction}g off per unit)`,
+        `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction} Gold off per unit)`,
       );
     }
     if (itemType === "Silk" && hasCurio(state, "silkworm_basket")) {
       min = Math.max(0, min - 1);
       max = Math.max(0, max - 1);
-      modifiers.push("Silkworm Basket curio (1g off per unit)");
+      modifiers.push("Silkworm Basket curio (1 Gold off per unit)");
     }
     // [HORIZON 05] The Loom line, the same coin off Hemp and Silk the market
     // card breakdown applies.
@@ -455,7 +450,7 @@ export function explainExpectedPrice(
     ) {
       min = Math.max(0, min - 1);
       max = Math.max(0, max - 1);
-      modifiers.push("Loom line (1g off per unit)");
+      modifiers.push("Loom line (1 Gold off per unit)");
     }
     // The same per unit module discounts explainCardPrice applies, in the same
     // order. This estimate used to skip both, so a captain with either module
@@ -466,7 +461,7 @@ export function explainExpectedPrice(
     ) {
       min = Math.max(0, min - 2);
       max = Math.max(0, max - 2);
-      modifiers.push("Kiln Cellar module (2g off per unit)");
+      modifiers.push("Kiln Cellar module (2 Gold off per unit)");
     }
     // [HORIZON 05] The Kiln line's extra coin, on top of the module's two.
     if (
@@ -475,7 +470,7 @@ export function explainExpectedPrice(
     ) {
       min = Math.max(0, min - 1);
       max = Math.max(0, max - 1);
-      modifiers.push("Kiln line (1g off per unit)");
+      modifiers.push("Kiln line (1 Gold off per unit)");
     }
     if (
       (itemType === "Spices" || itemType === "Pearls") &&
@@ -483,7 +478,7 @@ export function explainExpectedPrice(
     ) {
       min = Math.max(0, min - 3);
       max = Math.max(0, max - 3);
-      modifiers.push("Foreign Quarter Pass module (3g off per unit)");
+      modifiers.push("Foreign Quarter Pass module (3 Gold off per unit)");
     }
     if (hasModule(state, "smugglers_hold")) {
       min = Math.floor(min * 0.85);

@@ -43,6 +43,10 @@ Railway’s filesystem is cleared on every deploy, so the SQLite file must live 
 
 The admin console at `/admin` stays closed until the service has an `ADMIN_KEY` variable. Set it on the Railway service alongside `DATABASE_URL`, using something long and random, then sign in to the deployed game with the account that should run the harbor, open `/admin`, and present the key. That account becomes the one admin, permanently, and can appoint moderators from there. Choose the account with care: the seat is claimed exactly once, and after that the key opens nothing for anyone, the admin included. The key is never written to the database, so rotating it is just changing the variable and redeploying. If the admin account is ever lost, the seat is released only by hand, by clearing that account's `role` column in the database, after which the key works exactly once more.
 
+### Moving captains to a new deployment
+
+Accounts move through the Harbor Office, not by copying the database file. Export the roster from the old server's office, then on the new server sign in, claim the admin seat, and import the file. Every captain arrives with their own password, display name and Renown level; rooms, saved voyages, merits, roles and the moderation log stay behind. If you claimed the new seat under a captain name that is also in the file, that entry is skipped, because a new registration always gets a freshly salted password hash. Claim the seat from a captain name the file does not hold if you want that old account carried across intact.
+
 ### Picking up a schema change
 
 Schema changes are committed as migrations under `prisma/migrations/` (`npm run db:migrate` locally to generate one). `prisma migrate deploy` runs automatically on every boot via the `start` script and only applies migrations that have not run yet, so a deploy never replays history. There is nothing extra to run by hand in production.

@@ -19,6 +19,7 @@ import { uiString } from "@/lib/i18n/strings";
 export function GameControlPanel({
   game,
   saving,
+  lastSavedAt,
   isHost,
   onSetSail,
   onNextPhase,
@@ -33,14 +34,13 @@ export function GameControlPanel({
 }: {
   game: GameState;
   saving: boolean;
+  lastSavedAt?: number | null;
   isHost: boolean;
   onSetSail: () => void;
   onNextPhase: () => void;
   onGuide: () => void;
   onSave: () => void;
   onRestart: () => void;
-  // [HORIZON 10] A Daily Voyage is one attempt. The server refuses a restart,
-  // so the command bar does not offer one either.
   canRestart?: boolean;
   waiting: boolean;
   readyCount: number;
@@ -57,7 +57,7 @@ export function GameControlPanel({
   let nextDisabled = true;
 
   if (game.gameOver) {
-    startText = zh ? "⚠️ 航程结束" : "⚠️ Game Over";
+    startText = zh ? "⚠️ 航程结束" : "⚠️ Voyage Ended";
     startDisabled = true;
     nextDisabled = true;
   } else if (game.phase === 0) {
@@ -131,6 +131,11 @@ export function GameControlPanel({
         <span
           className="hidden items-center gap-1.5 px-2 text-[11px] text-muted-foreground md:inline-flex"
           aria-live="polite"
+          title={
+            lastSavedAt
+              ? `${zh ? "上次保存" : "Last saved"} ${new Date(lastSavedAt).toLocaleTimeString()}`
+              : undefined
+          }
         >
           {saving ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

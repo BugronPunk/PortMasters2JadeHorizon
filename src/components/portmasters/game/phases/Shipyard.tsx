@@ -327,7 +327,8 @@ export function ModuleSwap({
       {newMod && (
         <p className="text-sm text-muted-foreground mb-4">
           {locale === "zh" ? "新" : "New"}: {newMod.icon}{" "}
-          {tn(newMod, "name", locale)}: {tn(newMod, "desc", locale)}
+          <Term term={newMod.name}>{tn(newMod, "name", locale)}</Term>:{" "}
+          {tn(newMod, "desc", locale)}
         </p>
       )}
       <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 my-4 space-y-2 text-left">

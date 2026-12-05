@@ -2,23 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
+import type { BarterOffer } from "./realtimeTypes";
 
-export type BarterOffer = {
-  id: string;
-  fromUserId: string;
-  fromName: string;
-  offerItem: string;
-  offerAmount: number;
-  requestItem: string;
-  requestAmount: number;
-  // Set only on a direct offer, aimed at one specific captain rather than
-  // the whole room. Unset for an ordinary open offer. The server never
-  // even sends a direct offer to anyone but its poster and this one named
-  // target (see visibleBarterOffers in src/server/realtime.ts), so if this
-  // is set on an offer I can see, it's always either mine or aimed at me.
-  targetUserId?: string;
-  targetName?: string;
-};
+export type { BarterOffer } from "./realtimeTypes";
 
 export type BarterRefund = { item: string; amount: number };
 
@@ -43,20 +29,26 @@ export function useBarter(
   roomId: string,
   myUserId: string,
   onFulfilled: (offer: BarterOffer, accepterId: string) => void,
+  onPosted?: (offer: BarterOffer) => void,
+  onCanceled?: (offer: BarterOffer) => void,
 ) {
   const [offers, setOffers] = useState<BarterOffer[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // Always rebuilt from the latest "barter:update" broadcast below, never
-  // tracked separately, the server's board is the single source of truth
-  // for what's still open, so deriving from it here means there's no extra
-  // bookkeeping that could drift out of sync with it.
   const myOpenRef = useRef<Map<string, BarterRefund>>(new Map());
 
   const onFulfilledRef = useRef(onFulfilled);
   useEffect(() => {
     onFulfilledRef.current = onFulfilled;
   }, [onFulfilled]);
+  const onPostedRef = useRef(onPosted);
+  useEffect(() => {
+    onPostedRef.current = onPosted;
+  }, [onPosted]);
+  const onCanceledRef = useRef(onCanceled);
+  useEffect(() => {
+    onCanceledRef.current = onCanceled;
+  }, [onCanceled]);
 
   useEffect(() => {
     if (!socket) return;
@@ -70,6 +62,14 @@ export function useBarter(
           mine.set(o.id, { item: o.offerItem, amount: o.offerAmount });
       }
       myOpenRef.current = mine;
+    };
+    const onPostedEvent = (data: { roomId: string; offer: BarterOffer }) => {
+      if (data.roomId !== roomId) return;
+      onPostedRef.current?.(data.offer);
+    };
+    const onCanceledEvent = (data: { roomId: string; offer: BarterOffer }) => {
+      if (data.roomId !== roomId) return;
+      onCanceledRef.current?.(data.offer);
     };
     const onFulfilledEvent = (data: {
       roomId: string;
@@ -94,6 +94,8 @@ export function useBarter(
     };
 
     socket.on("barter:update", onUpdate);
+    socket.on("barter:posted", onPostedEvent);
+    socket.on("barter:canceled", onCanceledEvent);
     socket.on("barter:fulfilled", onFulfilledEvent);
     socket.on("barter:accept:fail", onAcceptFail);
     socket.on("barter:error", onPostError);
@@ -101,6 +103,8 @@ export function useBarter(
 
     return () => {
       socket.off("barter:update", onUpdate);
+      socket.off("barter:posted", onPostedEvent);
+      socket.off("barter:canceled", onCanceledEvent);
       socket.off("barter:fulfilled", onFulfilledEvent);
       socket.off("barter:accept:fail", onAcceptFail);
       socket.off("barter:error", onPostError);

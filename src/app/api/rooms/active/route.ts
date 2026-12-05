@@ -24,13 +24,12 @@
 // them away.
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/apiAuth";
+import { requireAuth } from "@/lib/apiAuth";
 import { ROOM_SUMMARY_INCLUDE, roomSummary } from "@/lib/rooms";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireAuth();
+  if (user instanceof NextResponse) return user;
 
   // Nothing stops a captain holding seats in more than one room (RoomMember
   // is unique per user and room, not per user), so pick the seat they took

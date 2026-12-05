@@ -22,6 +22,7 @@ export type ReadyState = {
   phase: string;
   readyUserIds: string[];
   requiredUserIds: string[];
+  harborPulse?: Record<string, number>;
 };
 
 // The shared checkpoint ranking (src/lib/game/checkpoint.ts), used on the
@@ -130,10 +131,21 @@ export function usePhaseSync(
         serverRank > clientRank &&
         pendingFn.current
       ) {
+        if (String(g.phase) === "1") {
+          socket.emit("harbor:pulse:report", {
+            roomId,
+            round: g.currentRound,
+            tally: tallyPurchasesByResource(g),
+          });
+        }
         const fn = pendingFn.current;
         pendingFn.current = null;
         setWaiting(false);
-        act(fn);
+        const pulse = String(g.phase) === "5" ? data.harborPulse : undefined;
+        act((state, logs) => {
+          if (pulse) applyHarborPulse(state, pulse);
+          fn(state, logs);
+        });
         return;
       }
 
@@ -302,15 +314,8 @@ export function usePhaseSync(
     socket.on("room:restarted", onRestarted);
     socket.on("room:error", onError);
 
-    // Only request phase state once the socket is authenticated, otherwise
-    // the server silently drops the request (requireAuth returns null) and
-    // the ready state never initializes.  Same race fix as GameRoom's
-    // room:join effect: without this, a fast mount + slow auth path means
-    // the client never hears who's readied up.
-    if (authed) {
-      socket.emit("phase:state:request", { roomId });
-    }
-
+    // Sync initial/reconnected ready state only once `authed` flips true in the
+    // effect below, avoiding a duplicate request on mount when already authed.
     return () => {
       socket.off("phase:ready_update", onReadyUpdate);
       socket.off("phase:advance", onAdvance);
@@ -318,7 +323,7 @@ export function usePhaseSync(
       socket.off("room:restarted", onRestarted);
       socket.off("room:error", onError);
     };
-  }, [socket, roomId, act, authed, myUserId, ctx, solo]);
+  }, [socket, roomId, act, myUserId, ctx, solo]);
 
   // Once authed flips to true, fire the deferred phase:state:request so the
   // client gets the room's current checkpoint + ready set.  This covers the

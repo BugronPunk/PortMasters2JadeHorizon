@@ -25,6 +25,7 @@ import { useRealtime } from "@/lib/useRealtime";
 import { useGameSession } from "@/lib/useGameSession";
 import { usePhaseSync } from "@/lib/usePhaseSync";
 import { usePlayerDetail, type PlayerDetailData } from "@/lib/usePlayerDetail";
+import { useRoomRoster } from "@/lib/useRoomRoster";
 import { useBarter, type BarterOffer } from "@/lib/useBarter";
 import {
   useAid,
@@ -93,12 +94,14 @@ import {
   grantLoan,
   nextPhase,
   pledgeBacking,
+  postBarterOffer,
   purchaseIntel,
   receiveBackedCoverage,
   receiveBackingOutcome,
   receiveLoan,
   receiveRepayment,
   receiveVentureSettlement,
+  refundBarterOffer,
   repayLoan,
   settleBarterTrade,
 } from "@/lib/game/engine";
@@ -118,7 +121,7 @@ export function GameRoom({
 }) {
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
-  const { socket, connected, authed, onlineUsers } = useRealtime(me);
+  const { socket, connected, authed, authError, onlineUsers } = useRealtime(me);
   const { state, act, ctx, flush, startingGoldBonus, loadError, retry } =
     useGameSession(
       room.id,
@@ -162,7 +165,7 @@ export function GameRoom({
   });
   const sentAlmanac = useRef("");
   useEffect(() => {
-    if (!state.loaded) return;
+    if (!state.loaded || state.game.phase === 0) return;
     const found = discoveriesFromGameState(state.game);
     for (const key of found.seen) pendingAlmanac.current.seen.add(key);
     for (const key of found.used) pendingAlmanac.current.used.add(key);
@@ -172,19 +175,53 @@ export function GameRoom({
     const signature = `${seen.join("|")}::${used.join("|")}`;
     if (signature === sentAlmanac.current) return;
     const timer = setTimeout(() => {
-      sentAlmanac.current = signature;
-      api.discoverAlmanac(seen, used).catch(() => {
-        // A failed post is retried the next time the state changes; the
-        // voyage itself never waits on the book.
-      });
+      api
+        .discoverAlmanac(seen, used)
+        .then(() => {
+          sentAlmanac.current = signature;
+        })
+        .catch(() => {
+          // Retry happens on the next state change when sentAlmanac stays behind.
+        });
     }, 700);
     return () => clearTimeout(timer);
   }, [state.game, state.loaded]);
 
-  // A trade involving me just closed, on either side: as the one who
-  // clicked Trade (pay the requested item, receive the offered one), or
-  // as the original poster (receive the requested item, the offered
-  // side was already escrowed away the moment the offer was posted).
+  useEffect(() => {
+    if (!authError) return;
+    toast.error(
+      locale === "zh" ? localizeServerText(authError, "zh") : authError,
+    );
+  }, [authError, locale]);
+
+  useEffect(() => {
+    if (!phaseSync.startError || state.game.phase === 0) return;
+    toast.error(localizeServerText(phaseSync.startError, locale));
+  }, [phaseSync.startError, state.game.phase, locale]);
+
+  const onBarterPosted = useCallback(
+    (offer: BarterOffer) => {
+      act((g, l) =>
+        postBarterOffer(
+          g,
+          offer.offerItem,
+          offer.offerAmount,
+          offer.requestItem,
+          offer.requestAmount,
+          l,
+        ),
+      );
+    },
+    [act],
+  );
+  const onBarterCanceled = useCallback(
+    (offer: BarterOffer) => {
+      act((g, l) =>
+        refundBarterOffer(g, offer.offerItem, offer.offerAmount, l),
+      );
+    },
+    [act],
+  );
   const onBarterFulfilled = useCallback(
     (offer: BarterOffer, accepterId: string) => {
       if (accepterId === me.id) {
@@ -206,7 +243,14 @@ export function GameRoom({
     },
     [act, me.id],
   );
-  const barter = useBarter(socket, room.id, me.id, onBarterFulfilled);
+  const barter = useBarter(
+    socket,
+    room.id,
+    me.id,
+    onBarterFulfilled,
+    onBarterPosted,
+    onBarterCanceled,
+  );
 
   // A loan involving me just resolved, on either side: as the helper
   // (debit my Gold, the request I funded is now gone) or as the borrower
@@ -456,7 +500,7 @@ export function GameRoom({
 
   // Fires once, the moment every captain still seated in the room has
   // reached either the endgame screen or bankruptcy (see
-  // maybeConcludeVoyage in src/server/realtime.ts): who was crowned Sea
+  // maybeConcludeVoyage in src/server/realtime/conclusion.ts): who was crowned Sea
   // Master, and everyone's final standing. Refetches my own Captain's
   // Legacy right after, since that's the one place its Renown XP,
   // level, and Sea Master crown count actually change. Cleared on
@@ -607,7 +651,7 @@ export function GameRoom({
       toast(locale === "zh" ? "🌊 潮讯" : "🌊 Tidewatch Alert", {
         description:
           locale === "zh"
-            ? "港口注意到来往繁忙的船队。本段航程余下的日子里，港口采买板会多出一批货物。"
+            ? "港口注意到来往繁忙的船队。本段航程余下的日子里，港口采购板会多出一批货物。"
             : "The harbor takes notice of a bustling crew. One more cargo lot joins the Port Purchase board for the rest of this voyage.",
       });
     };
@@ -660,50 +704,33 @@ export function GameRoom({
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
 
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
-  const [members, setMembers] = useState<
+  const [restMembers, setRestMembers] = useState<
     Array<PublicUser & { joinedAt?: string }>
   >(room.members);
-
-  // The host can change (the original one left before the voyage even
-  // started, say), so this is kept live from the room:members broadcast
-  // rather than frozen at whatever it was when this component mounted.
-  // The member list is also kept live here so the DM candidate list and
-  // player detail modal always see the current roster, not just the
-  // snapshot that arrived via REST on mount.
-  const [hostId, setHostId] = useState<string>(room.host.id);
-  // [MANIFEST 14: Harbor Watch] Rides the same room:members broadcast
-  // hostId already reads live from; whether I'm muted only ever matters to
-  // my own client, which is why this derives amIMuted below rather than
-  // exposing the whole list past what MembersPanel needs to render it.
-  const [mutedUserIds, setMutedUserIds] = useState<string[]>([]);
-  useEffect(() => {
-    if (!socket) return;
-    const onMembers = (data: {
-      roomId: string;
-      members?: Array<PublicUser & { joinedAt?: string }>;
-      hostId: string | null;
-      mutedUserIds?: string[];
-    }) => {
-      if (data.roomId !== room.id) return;
-      if (data.hostId) setHostId(data.hostId);
-      if (data.members) setMembers(data.members);
-      if (data.mutedUserIds) setMutedUserIds(data.mutedUserIds);
-    };
-    socket.on("room:members", onMembers);
-    return () => {
-      socket.off("room:members", onMembers);
-    };
-  }, [socket, room.id]);
+  const roster = useRoomRoster(socket, room.id, restMembers, room.host.id);
+  const members = roster.members;
+  const hostId = roster.hostId ?? room.host.id;
   const isHost = hostId === me.id;
-  const amIMuted = mutedUserIds.includes(me.id);
+  const amIMuted = roster.mutedUserIds.has(me.id);
 
   // DM state
   const [dmTarget, setDmTarget] = useState<PublicUser | null>(null);
   const [dmHistory, setDmHistory] = useState<ChatMessage[]>([]);
-
-  // Which chat tab is showing, lifted out of the Tabs component itself so
-  // a notification click can jump the user straight to the right one.
   const [chatTab, setChatTab] = useState<"room" | "dm">("room");
+
+  const openDm = useCallback(
+    async (user: PublicUser) => {
+      if (user.id === me.id) return;
+      setDmTarget(user);
+      try {
+        const { messages } = await api.getDmHistory(user.id);
+        setDmHistory(messages);
+      } catch {
+        setDmHistory([]);
+      }
+    },
+    [me.id],
+  );
 
   // Load room detail (members + chat history) on mount.
   useEffect(() => {
@@ -713,43 +740,27 @@ export function GameRoom({
         const { room: detail, messages } = await api.getRoom(room.id);
         if (!alive) return;
         setRoomMessages(messages);
-        setMembers(detail.members);
+        setRestMembers(detail.members);
       } catch {
-        /* ignore */
+        if (!alive) return;
+        toast.error(
+          locale === "zh"
+            ? "未能载入港口聊天与船员详情。"
+            : "Could not refresh harbor roster and chat history.",
+        );
       }
     })();
     return () => {
       alive = false;
     };
-  }, [room.id]);
+  }, [room.id, locale]);
 
-  // Pop up a fifteen second notification for every action's worth of new ledger
-  // entries, grouped together. A single action like ending a round can
-  // write out half a dozen lines at once, and that should read as one
-  // event, not a flood of separate popups. It mirrors into the ledger
-  // itself at the same time since state.logs already holds the full
-  // history. Rendered as separate stacked lines (not one string joined
-  // with "\n") since a toast's default CSS collapses literal newlines.
-  //
-  // Driven by state.newLines (the lines the reducer's own APPLY case just
-  // added) rather than diffing state.logs.length against a remembered
-  // count. The length diff used to be how this worked, and it quietly broke
-  // for good the moment a voyage's ledger reached its cap of 500 entries: once
-  // logs.length pins at 500, trimming one entry off the front for every one
-  // pushed onto the back, the length never grows again, so every action
-  // from then on read as "nothing new" and stopped popping a toast at all
-  // (the permanent ledger panel kept recording them the whole time, since
-  // it just renders state.logs directly). newLines already knows exactly
-  // what a given action added, independent of how the array is trimmed.
+  // Show an event notification bubble for each batch of new ledger entries.
   useEffect(() => {
     if (!state.loaded) return;
     const lines = state.newLines
       .map((l) => l.trim())
       .filter((l) => l.length > 0)
-      // Section banners like "=== Round 1 · Phase 1 ===", and the plain
-      // "=====" rules that frame the welcome and game over summaries,
-      // organize the permanent ledger, but in the bubble they only crowd out
-      // the event that actually just happened, so the popup skips them.
       .filter((l) => !/^=+$/.test(l) && !/===\s.*===$/.test(l));
     if (lines.length === 0) return;
     notifications.push({
@@ -760,9 +771,7 @@ export function GameRoom({
     });
   }, [state.newLines, state.loaded, notifications.push]);
 
-  // Every room/DM message pops up as its own fifteen second notification too,
-  // regardless of which chat tab is currently open, so it's never missed.
-  // Clicking it jumps straight to the conversation it came from.
+  // Surface room and DM messages as event notifications when received.
   useEffect(() => {
     if (!socket) return;
     const onRoomMsg = (data: { roomId: string; message: ChatMessage }) => {
@@ -784,7 +793,7 @@ export function GameRoom({
         kind: "chat",
         onActivate: () => {
           setChatTab("dm");
-          openDm(message.sender);
+          void openDm(message.sender);
         },
       });
     };
@@ -794,17 +803,9 @@ export function GameRoom({
       socket.off("chat:room", onRoomMsg);
       socket.off("chat:dm", onDm);
     };
-  }, [socket, room.id, me.id, notifications.push]);
+  }, [socket, room.id, me.id, notifications.push, openDm]);
 
-  // First time tutorial hint.
-  //
-  // This flag was read but never written anywhere in the app, so the guard was
-  // always false and the guide reopened every time the room returned to phase
-  // 0. A restart does exactly that (restartGame calls showWelcome, which sets
-  // phase 0), which is why the guide replayed mid session. Recording the flag
-  // the moment the guide is dismissed is what actually makes it "first time".
-  // The ref is a second guard so it can fire at most once per mount even
-  // before the write lands.
+  // Show the onboarding tutorial once on phase 0 until dismissed.
   const autoTutorialFired = useRef(false);
   useEffect(() => {
     if (autoTutorialFired.current) return;
@@ -979,17 +980,6 @@ export function GameRoom({
     [playerDetail],
   );
 
-  async function openDm(user: PublicUser) {
-    if (user.id === me.id) return;
-    setDmTarget(user);
-    try {
-      const { messages } = await api.getDmHistory(user.id);
-      setDmHistory(messages);
-    } catch {
-      setDmHistory([]);
-    }
-  }
-
   function copyCode() {
     navigator.clipboard?.writeText(room.code).then(
       () =>
@@ -1001,7 +991,7 @@ export function GameRoom({
     );
   }
 
-  const onlineInLobby = onlineUsers.filter((u) => u.id !== me.id);
+  const onlineInLobby = onlineUsers.filter((u) => u.id !== me.id && !u.roomId);
 
   if (!state.loaded) {
     return (
@@ -1143,6 +1133,7 @@ export function GameRoom({
           me={me}
           initialMembers={members}
           solo={room.solo}
+          roster={roster}
         />
 
         {/* One workspace, two shapes. On a laptop or iPad every rail is in
@@ -1207,6 +1198,7 @@ export function GameRoom({
                 <GameControlPanel
                   game={state.game}
                   saving={state.saving}
+                  lastSavedAt={state.lastSavedAt}
                   isHost={isHost}
                   onSetSail={handleSetSail}
                   onNextPhase={handleNext}
@@ -1232,12 +1224,16 @@ export function GameRoom({
                     </kbd>{" "}
                     {locale === "zh" ? "下一阶段" : "Next Phase"}
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
-                      Ctrl+R
-                    </kbd>{" "}
-                    {locale === "zh" ? "重启" : "Restart"}
-                  </span>
+                  {/* Only offered to the captain who can actually use it:
+                      the host, on a voyage that allows a restart. */}
+                  {isHost && !room.dailyKey && (
+                    <span className="inline-flex items-center gap-1">
+                      <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
+                        Ctrl+R
+                      </kbd>{" "}
+                      {locale === "zh" ? "重启" : "Restart"}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1">
                     <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                       F1
@@ -1287,6 +1283,7 @@ export function GameRoom({
                 initialMembers={members}
                 hostId={hostId}
                 onSelectPlayer={handleSelectPlayer}
+                roster={roster}
               />
             </div>
           </TabsContent>
@@ -1443,7 +1440,7 @@ export function GameRoom({
           animate={{ opacity: 1, scale: 1 }}
           onClick={() => setTipsOpen(true)}
           className="fixed bottom-5 right-5 pm-grad-amber text-white rounded-full h-12 w-12 flex items-center justify-center shadow-lg z-40"
-          title={locale === "zh" ? "策略提示" : "Strategy tips"}
+          title={locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
         >
           <LifeBuoy className="h-5 w-5" />
         </motion.button>

@@ -3,30 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
+import type { ConvoyVentureSummary as ConvoyVenture } from "./realtimeTypes";
 
-export type VentureContributor = {
-  userId: string;
-  name: string;
-  amount: number;
-};
-
-export type ConvoyVenture = {
-  id: string;
-  posterId: string;
-  posterName: string;
-  targetGold: number;
-  deadlineRound: number;
-  payoutMultiplier: number;
-  status: string;
-  total: number;
-  contributions: VentureContributor[];
-};
+export type {
+  ConvoyVentureSummary as ConvoyVenture,
+  VentureContributor,
+} from "./realtimeTypes";
 
 // The settlement and outcome types live with the pure venture logic in
 // src/lib/game/convoy.ts so the server and this hook cannot drift apart.
 // "filled" pays CONVOY_VENTURE_PAYOUT_MULTIPLIER times a contributor's own
 // stake, and is the one outcome that can ever happen once per voyage, room
-// wide (see hasRoomClaimedVenture in src/server/realtime.ts). "failed"
+// wide (see hasRoomClaimedVenture in src/server/realtime/ventures.ts). "failed"
 // refunds only CONVOY_VENTURE_FAILURE_REFUND_RATE after a venture's own
 // deadline round passes short of target. "destroyed" refunds every
 // contributor in full: a different venture in the same room's voyage
@@ -58,7 +46,7 @@ export type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
  *
  * `locked` reflects whether this room has already used its one Convoy
  * Venture chance for the current voyage (see hasRoomClaimedVenture in
- * src/server/realtime.ts): once true, posting a new venture will always be
+ * src/server/realtime/ventures.ts): once true, posting a new venture will always be
  * rejected, and it only ever goes back to false on a fresh voyage.
  */
 export function useConvoy(

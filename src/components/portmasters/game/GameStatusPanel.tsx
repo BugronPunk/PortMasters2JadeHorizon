@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  BOONS,
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
   CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
   CONVOY_VENTURE_MAX_TARGET,
@@ -41,6 +42,12 @@ import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { itemColorResolver } from "@/lib/useColorPreference";
 import { Term } from "../Term";
+import { SealTooltipContent } from "../SealPicker";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { priceAwareTermContent } from "./PriceTooltips";
 import { GameLogPanel } from "./GameLogPanel";
 import { TradeLineBadge } from "./TradeLineBadge";
@@ -144,6 +151,11 @@ export function GameStatusPanel({
     : undefined;
   // [HORIZON 05] Every line's piece count, computed once for the ship tab.
   const lines = game.mode === "horizon" ? lineCounts(game) : null;
+  const activeBoon = game.activeBoonId
+    ? BOONS.find((b) => b.id === game.activeBoonId)
+    : undefined;
+  const [raidStart, raidLate] = cfg.pirateChance;
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -169,30 +181,51 @@ export function GameStatusPanel({
               </>
             )}
           </span>
-          <span
-            className="truncate text-foreground/80"
-            title={tn(cfg, "name", locale)}
-          >
-            {cfg.icon} {tn(cfg, "name", locale)}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="cursor-help truncate text-foreground/80">
+                {cfg.icon} {tn(cfg, "name", locale)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <div className="space-y-0.5">
+                <div className="font-semibold">
+                  {cfg.icon} {tn(cfg, "name", locale)}
+                </div>
+                <div className="opacity-85">{tn(cfg, "tagline", locale)}</div>
+                <div className="text-[11px] opacity-75">
+                  {locale === "zh"
+                    ? `${cfg.rounds} 回合 · 基础海盗概率 ${raidLate !== undefined && raidLate !== raidStart ? `${pct(raidStart)} 至 ${pct(raidLate)}` : pct(raidStart)}`
+                    : `${cfg.rounds} rounds · Base raid odds ${raidLate !== undefined && raidLate !== raidStart ? `${pct(raidStart)} to ${pct(raidLate)}` : pct(raidStart)}`}
+                </div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
         </div>
         {game.mode === "horizon" && game.seal > 0 && (
-          <div
-            data-seal-status
-            className="mb-1.5 flex items-center justify-between gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-2 py-1 text-[10px] leading-snug"
-          >
-            <span className="min-w-0 truncate font-semibold text-amber-700 dark:text-amber-300">
-              🪙 {uiString("seal", locale)} {sealRoman(game.seal)} ·{" "}
-              {(() => {
-                const s = sealByLevel(game.seal);
-                return s ? tn(s, "name", locale) : uiString("seal", locale);
-              })()}
-            </span>
-            <span className="shrink-0 text-muted-foreground">
-              {uiString("renown", locale)} ×
-              {sealRenownMultiplier(game.seal).toFixed(1)}
-            </span>
-          </div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div
+                data-seal-status
+                className="mb-1.5 flex cursor-help items-center justify-between gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-2 py-1 text-[10px] leading-snug"
+              >
+                <span className="min-w-0 truncate font-semibold text-amber-700 dark:text-amber-300">
+                  🪙 {uiString("seal", locale)} {sealRoman(game.seal)} ·{" "}
+                  {(() => {
+                    const s = sealByLevel(game.seal);
+                    return s ? tn(s, "name", locale) : uiString("seal", locale);
+                  })()}
+                </span>
+                <span className="shrink-0 text-muted-foreground">
+                  {uiString("renown", locale)} ×
+                  {sealRenownMultiplier(game.seal).toFixed(1)}
+                </span>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>
+              <SealTooltipContent seal={game.seal} />
+            </TooltipContent>
+          </Tooltip>
         )}
         <div className="grid grid-cols-3 gap-1.5">
           <Stat
@@ -254,15 +287,19 @@ export function GameStatusPanel({
             )}
             {upcomingEdict && (
               <div className="mt-0.5 text-muted-foreground">
-                {upcomingEdict.icon} {tn(upcomingEdict, "name", locale)}:{" "}
-                {tn(upcomingEdict, "desc", locale)}
+                {upcomingEdict.icon}{" "}
+                <Term term={upcomingEdict.name}>
+                  {tn(upcomingEdict, "name", locale)}
+                </Term>
+                : {tn(upcomingEdict, "desc", locale)}
               </div>
             )}
           </div>
         )}
         {watch && (
           <div className="mt-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-700 dark:text-amber-300">
-            {watch.icon} {tn(watch, "name", locale)}:{" "}
+            {watch.icon}{" "}
+            <Term term={watch.name}>{tn(watch, "name", locale)}</Term>:{" "}
             {tn(watch, "desc", locale)}
           </div>
         )}
@@ -356,17 +393,45 @@ export function GameStatusPanel({
         >
           {/* [HORIZON 07] Who this captain is, and the one rule the voyage
               is under because of it. */}
-          {game.mode === "horizon" && game.origin && (
-            <Row
-              label={
-                <Term term="Captain Origin">{uiString("origin", locale)}</Term>
-              }
-            >
-              <span data-origin={game.origin}>
-                {originById(game.origin).icon}{" "}
-                {tn(originById(game.origin), "name", locale)}
-              </span>
-            </Row>
+          {game.mode === "horizon" &&
+            game.origin &&
+            (() => {
+              const origin = originById(game.origin);
+              return (
+                <Row
+                  label={
+                    <Term term="Captain Origin">
+                      {uiString("origin", locale)}
+                    </Term>
+                  }
+                >
+                  <span data-origin={game.origin}>
+                    {origin.icon}{" "}
+                    <Term term={origin.name}>{tn(origin, "name", locale)}</Term>
+                  </span>
+                </Row>
+              );
+            })()}
+          {activeBoon && (
+            <div className="py-0.5">
+              <Row
+                label={
+                  <Term term="Boon">
+                    {locale === "zh" ? "当回合福缘" : "Active Boon"}
+                  </Term>
+                }
+              >
+                <span className="font-medium">
+                  {activeBoon.icon}{" "}
+                  <Term term={activeBoon.name}>
+                    {tn(activeBoon, "name", locale)}
+                  </Term>
+                </span>
+              </Row>
+              <div className="pl-1 text-[10px] text-muted-foreground">
+                {tn(activeBoon, "desc", locale)}
+              </div>
+            </div>
           )}
           <Row
             label={
@@ -404,7 +469,7 @@ export function GameStatusPanel({
               <div key={m.id} className="py-0.5 text-[11px]">
                 <span className="mr-1">{m.icon}</span>
                 <span className="text-foreground/90">
-                  {tn(m, "name", locale)}
+                  <Term term={m.name}>{tn(m, "name", locale)}</Term>
                 </span>
                 <div className="pl-5 text-[10px] text-muted-foreground">
                   {tn(m, "desc", locale)}
@@ -494,7 +559,7 @@ export function GameStatusPanel({
                     >
                       <span className="mr-1">{c.icon}</span>
                       <span className="text-foreground/90">
-                        {tn(c, "name", locale)}
+                        <Term term={c.name}>{tn(c, "name", locale)}</Term>
                       </span>
                       {spent && (
                         <span className="ml-1 text-[9px] uppercase tracking-wide text-muted-foreground">
@@ -527,7 +592,7 @@ export function GameStatusPanel({
                       <div key={id} className="py-0.5 text-[11px]">
                         <span className="mr-1">{b.icon}</span>
                         <span className="text-foreground/90">
-                          {tn(b, "name", locale)}
+                          <Term term={b.name}>{tn(b, "name", locale)}</Term>
                         </span>
                         <div className="pl-5 text-[10px] text-muted-foreground">
                           {tn(b, "desc", locale)}
@@ -786,16 +851,25 @@ function ConvoyVenturesSection({
   function submitPost() {
     const t = Math.floor(Number(target));
     const r = Math.floor(Number(roundsAhead));
-    if (!Number.isFinite(t) || !Number.isFinite(r)) return;
+    if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(r) || r <= 0) return;
+    convoy.clearError();
     convoy.post(t, game.currentRound + r);
-    setTarget("");
-    setRoundsAhead(String(CONVOY_VENTURE_MIN_ROUNDS_AHEAD));
+    if (
+      t >= CONVOY_VENTURE_MIN_TARGET &&
+      t <= CONVOY_VENTURE_MAX_TARGET &&
+      r >= CONVOY_VENTURE_MIN_ROUNDS_AHEAD &&
+      r <= maxRoundsAhead
+    ) {
+      setTarget("");
+      setRoundsAhead(String(CONVOY_VENTURE_MIN_ROUNDS_AHEAD));
+    }
   }
 
   function submitContribute(ventureId: string) {
     const raw = contributions[ventureId];
     const amount = Math.floor(Number(raw));
     if (!Number.isFinite(amount) || amount <= 0) return;
+    convoy.clearError();
     convoy.contribute(ventureId, amount);
     setContributions((c) => ({ ...c, [ventureId]: "" }));
   }
@@ -807,8 +881,16 @@ function ConvoyVenturesSection({
       </div>
 
       {convoy.error && (
-        <div className="mb-1.5 rounded bg-rose-500/10 px-2 py-1 text-[10px] text-rose-600 dark:text-rose-300">
-          {localizeServerText(convoy.error, locale)}
+        <div className="mb-1.5 flex items-center justify-between gap-2 rounded bg-rose-500/10 px-2 py-1 text-[10px] text-rose-600 dark:text-rose-300">
+          <span>{localizeServerText(convoy.error, locale)}</span>
+          <button
+            type="button"
+            onClick={convoy.clearError}
+            aria-label={locale === "zh" ? "关闭提示" : "Dismiss error"}
+            className="shrink-0 opacity-75 hover:opacity-100"
+          >
+            ✕
+          </button>
         </div>
       )}
 
@@ -843,7 +925,10 @@ function ConvoyVenturesSection({
                 min={CONVOY_VENTURE_MIN_TARGET}
                 max={CONVOY_VENTURE_MAX_TARGET}
                 value={target}
-                onChange={(e) => setTarget(e.target.value)}
+                onChange={(e) => {
+                  convoy.clearError();
+                  setTarget(e.target.value);
+                }}
                 placeholder={`${CONVOY_VENTURE_MIN_TARGET}+`}
                 className="h-7 text-[11px]"
               />

@@ -744,7 +744,7 @@
 }
 
 /* User manual dialogs (Tutorial, Navigation Guide, Trade Strategy Advice):
-   fluid, viewport-proportional frames tuned per device class rather than a
+   fluid frames that scale with the viewport, tuned per device class rather than a
    single hardcoded box, so short pages avoid excess dead space while longer
    Classic and Horizon pages expand cleanly up to a comfortable reading cap. */
 .pm-manual-dialog {

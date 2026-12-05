@@ -152,3 +152,29 @@ export function SealPicker({
     </div>
   );
 }
+
+// Reusable tooltip body for the active Jade Seal banner in GameStatusPanel and
+// Endgame, showing the chosen seal, its Renown multiplier, and every stacked
+// seal hardship currently in force.
+export function SealTooltipContent({ seal }: { seal: number }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const chosen = sealByLevel(seal);
+  if (!chosen) return null;
+  const active = SEALS.filter((s) => s.level <= seal);
+  const pct = Math.round((sealRenownMultiplier(seal) - 1) * 100);
+  return (
+    <div className="space-y-1">
+      <div className="font-semibold">
+        {chosen.icon} {uiString("seal", locale)} {sealRoman(chosen.level)}:{" "}
+        {tn(chosen, "name", locale)} ({zh ? `名望 +${pct}%` : `+${pct}% Renown`}
+        )
+      </div>
+      {active.map((s) => (
+        <div key={s.level} className="text-[11px] opacity-90">
+          {sealRoman(s.level)}. {tn(s, "rule", locale)}
+        </div>
+      ))}
+    </div>
+  );
+}
