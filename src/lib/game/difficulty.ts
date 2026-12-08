@@ -157,7 +157,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
     summary:
       "Sixteen rounds, back loaded and unforgiving. The market swells to eleven cards, the largest imperial mandates fall late, and a corrupt broker may leak your position to the pirates.",
     summaryZh:
-      "十六回合，后程艰险，不留余地。市场扩至十一张牌，最大的朝廷旨意落在末段，且腐败掮客可能将你的行踪泄露给海盗。",
+      "十六回合，后程艰险，不留余地。市场扩至十一张牌，最大的朝廷旨意落在末段，且腐败牙行可能将你的行踪泄露给海盗。",
     rounds: 16,
     startingGold: 90,
     maintenance: 22,

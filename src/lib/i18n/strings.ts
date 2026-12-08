@@ -71,8 +71,8 @@ const S: Record<string, Record<Locale, string>> = {
   sail_alone: { en: "Sail Alone", zh: "独自启航" },
   classic_name: { en: "Classic Voyage", zh: "经典航程" },
   classic_desc: {
-    en: "The harbor race as it has always sailed. Highest Reputation takes the Sea Master crown.",
-    zh: "传统的港口竞赛。声望最高者获封海上霸主。",
+    en: "The harbor race as it has always sailed. The highest Reputation among those who finish takes the Sea Master crown.",
+    zh: "传统的港口竞赛。顺利完成航程者中声望最高的一位获封海上霸主。",
   },
   horizon_name: { en: "Horizon Voyage", zh: "远洋航程" },
   horizon_desc: {
@@ -240,7 +240,7 @@ const S: Record<string, Record<Locale, string>> = {
   captains_exchange: { en: "Captain's Exchange", zh: "船长易物" },
   offer: { en: "Offer", zh: "我出" },
   request: { en: "Request", zh: "我要" },
-  post_offer: { en: "Post Offer", zh: "发布订单" },
+  post_offer: { en: "Post Offer", zh: "发布报价" },
   just_for_you: { en: "Just for you", zh: "仅你可见" },
 
   // ----- Worker management -----
@@ -261,7 +261,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
 
   // ----- Sea Chart -----
-  choose_port: { en: "Choose your port of call", zh: "选择本回合港口" },
+  choose_port: { en: "Choose your port of call", zh: "选择本回合的停靠港" },
   chart_one_port: {
     en: "Only one port is reachable this round",
     zh: "本回合只有一个港口可去",
@@ -376,7 +376,6 @@ const S: Record<string, Record<Locale, string>> = {
   },
 
   // ----- Auth decorative -----
-  auth_kicker: { en: "Captain's Registry", zh: "船长名录" },
   auth_bottom: {
     en: "Sail with another captain, or chart a course alone. Open this page in another browser to share the voyage.",
     zh: "与同伴共航，或独自远征。在另一个浏览器中打开此页即可共享航程。",
@@ -426,7 +425,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   colorblind_off: {
     en: "Use a colorblind safe palette for goods",
-    zh: "使用色觉友好配色",
+    zh: "为货物使用色觉友好配色",
   },
 };
 

@@ -309,6 +309,12 @@ export function useGameSession(
           game.debts = game.debts ?? [];
           game.loansGiven = game.loansGiven ?? [];
           game.defaultedDebt = game.defaultedDebt ?? false;
+          // A save written before the ledger split out non freight Horizon
+          // costs has no tally; without this it would read as undefined and
+          // poison the next round's settlement arithmetic.
+          game.otherCosts = Number.isFinite(game.otherCosts)
+            ? game.otherCosts
+            : 0;
           // Refresh Renown from the freshly loaded legacy so a captain who
           // leveled up since this voyage was saved gets the current unlock
           // state; fall back to the saved value (then 1) if legacy is missing.

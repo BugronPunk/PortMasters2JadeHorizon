@@ -321,7 +321,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     choices: {
       honor_it: {
         label: "按货单送到",
-        outcomes: ["你把它送到，她的家人付了酬劳。"],
+        outcomes: ["你把它送到，她的家人付了报酬。"],
       },
       keep_it: {
         label: "卖掉上面的秘密",

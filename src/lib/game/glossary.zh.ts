@@ -80,7 +80,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
 
   // Core stats
   Reputation:
-    "你在本段航程中的评分，大致等于累计的贸易利润。走完全程的船长之中声望最高者获胜；被考核扣押的船只则无法走完全程。",
+    "你在本段航程中的声望，大致等于累计的贸易利润。顺利完成航程的船长之中声望最高者获胜；借贷违约或被考核扣押的船长都不参与角逐。",
   Gold: "你可以支配的资金。工钱与维护费到期时若金币不足，航程便以破产告终。",
   VAT: "对成品销售利润征收的 5% 增值税（售价减去材料成本，再减去工钱）。出售主材不征此税。",
   "Income Tax":
@@ -92,7 +92,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
   Wages: "雇佣匠人每回合的工钱，在第三阶段支付，无论他们是否开工。",
   Boon: "每回合开始时抽取的福缘，只在当回合有效。每人各自抽取，所以你的三个选项与旁人不同。",
   "Trade Line":
-    "围绕同一种货贸聚成的福缘、船只模块与珍玩。远洋船长会统计全部已装配的船只模块，以及随船珍玩中属于该商路者，外加当回合抽取的福缘：集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身另有规定。",
+    "围绕同一类货物聚成的福缘、船只模块与珍玩。远洋船长会统计全部已装配的船只模块，以及随船珍玩中属于该商路者，外加当回合抽取的福缘：集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身另有规定。",
   Module:
     "永久的船只升级，在船坞中抽选，占用一个空槽。装上后一直生效，直到你换下它。",
   Barter:
@@ -100,8 +100,8 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "Pirate Attack": `在第三阶段、工钱与维护费到期之前掷骰，可能夺走你随身的每一枚金币。概率随水域档次变化：${calmest.nameZh ?? calmest.name}为 ${pct(calmest.pirateChance[0])}，${roughest.nameZh ?? roughest.name}后期高达 ${pct(roughestRaid)}。提前雇一支护航，便可确保平安通过。`,
   Escort: `花去当前金币的一定比例，确保本回合免受海盗袭扰：${calmest.nameZh ?? calmest.name}为 ${pct(calmest.escortCostRate)}，${roughest.nameZh ?? roughest.name}高达 ${pct(roughest.escortCostRate)}。雇佣之后，本回合的海盗不再是威胁。`,
   "Financial Aid":
-    "当你的金币不足以支付本回合工钱或维护费时，向另一位船长借款。对方的金币立刻转到你手里；你需在航程结束前归还，否则会在最后一回合自动扣除并交还对方。",
-  Debt: "借款之后欠另一位船长的金币。最好在最后一回合结束前归还。若到时仍还不清，欠款会直接从你的资金中划出，航程以借贷违约收场，而不是顺利完成。",
+    "当你的金币不足以支付本回合工钱或维护费时，向另一位船长借款。对方的金币立刻转到你手里；你需在航程结束前归还，否则会在航程结束时自动扣除并交还对方。",
+  Debt: "借款之后欠另一位船长的金币。请在最后一回合结束前归还。若到时仍还不清，欠款会直接从你的资金中划出，航程以借贷违约收场，而不是顺利完成。",
 
   // [HORIZON 01, 03, 04] Horizon Voyage terms. The named curios, edicts, and
   // burdens below are generated from the content tables at the bottom of this
@@ -135,7 +135,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "Customs House":
     "港口特质：本回合牙行密语免费，所得税高出五个百分点，所以忙碌的一回合在结算时花费更重。",
   "Pirate Waters":
-    "港口特质：本回合订单酬劳多两成，但结算时海盗掷骰在各项减免之前高出十个百分点。",
+    "港口特质：本回合订单报酬多两成，但结算时海盗掷骰在各项减免之前高出十个百分点。",
   Temple:
     "港口特质：花些钱卸下一重负担，或从两件中选购一件玉制珍玩。两样价格都随航段递增。",
 
@@ -151,7 +151,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "Shared Sea Chart":
     "远洋港口的一项设置，让每位船长绘出同样的港口与见闻。市场、订单、抽选与考核仍各自独立。",
   "Emperor's Mandate":
-    "于阔海风云或季风时节的指定回合向全港船长同时发布的朝廷大单，免征增值税。",
+    "在碧波远航或惊涛骇浪的指定回合，向全港船长同时发布的朝廷旨意，免征增值税。",
   "Broker's Favor":
     "名望达 5 级后，每段航程可在第二阶段调用一次，为舱中任意货物召来确定买家。牙行按要求数量比例抽取佣金。",
   Guaranteed: "因你本回合早些时候买下或获得的牙行密语而必定现身的交易订单。",

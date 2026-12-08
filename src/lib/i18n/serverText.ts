@@ -361,7 +361,7 @@ const RULES: Rule[] = [
   // ----- Admin notices that reach players -----
   {
     re: /^(.+) was banned from the harbor\. Reason: (.*)$/,
-    zh: (m) => `${m[1]} 已被逐出港口。原因：${m[2]}。`,
+    zh: (m) => `${m[1]} 已被港口封禁。原因：${m[2]}。`,
   },
   {
     re: /^(.+)'s account was removed by the admin\.$/,

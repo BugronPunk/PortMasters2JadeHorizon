@@ -602,10 +602,106 @@
   mask-image: linear-gradient(to top, #000 18%, transparent 96%);
 }
 
-/* The auth panel's quiet dawn. Pure light and ink wash: a gold sun above
-   soft jade ranges and a calm sea, painted edge to edge behind the copy.
-   Nothing here is a drawn object; the atmosphere does the work and the
-   words carry the meaning. */
+/* =====================================================================
+   The captain's registry: sign in and register
+   ---------------------------------------------------------------------
+   One landscape card with a stable footprint at every size class, so
+   switching between the two modes never resizes the frame. The left half
+   tells the harbor's story, the right half holds the form. Short landscape
+   screens fold into a compact centered card; tall narrow screens settle
+   into a single column.
+   ===================================================================== */
+.pm-auth-page {
+  --pm-auth-gutter: clamp(0.65rem, 3.2vmin, 1.25rem);
+  min-height: 100dvh;
+  padding: var(--pm-auth-gutter);
+  /* Keep the ledger clear of a landscape phone's notch and rounded sides. */
+  padding-left: max(var(--pm-auth-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--pm-auth-gutter), env(safe-area-inset-right));
+}
+
+.pm-auth-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(30rem, 100%);
+  height: min(31.25rem, calc(100dvh - (var(--pm-auth-gutter) * 2)));
+  max-height: calc(100dvh - (var(--pm-auth-gutter) * 2));
+  border-radius: 1.5rem;
+  overflow: hidden;
+}
+
+/* The illustrated half. Warm dawn light, jade ranges, and a low sun,
+   painted as atmosphere rather than objects. */
+.pm-auth-art {
+  --pm-auth-ink: oklch(0.3 0.032 246);
+  --pm-auth-soft: oklch(0.41 0.032 238);
+  --pm-auth-gold: oklch(0.47 0.09 72);
+
+  display: none;
+  position: relative;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: clamp(1.35rem, 3vh, 1.7rem);
+  color: var(--pm-auth-ink);
+  border-right: 1px solid var(--border);
+  background:
+    radial-gradient(
+      92% 66% at 88% 8%,
+      oklch(0.945 0.06 86 / 0.7),
+      transparent 62%
+    ),
+    radial-gradient(
+      90% 70% at 0% 100%,
+      oklch(0.9 0.04 168 / 0.42),
+      transparent 66%
+    ),
+    linear-gradient(
+      158deg,
+      oklch(0.988 0.018 92) 0%,
+      oklch(0.967 0.027 118) 48%,
+      oklch(0.948 0.032 176) 100%
+    );
+}
+.dark .pm-auth-art {
+  --pm-auth-ink: oklch(0.95 0.012 90);
+  --pm-auth-soft: oklch(0.8 0.02 228);
+  --pm-auth-gold: oklch(0.85 0.09 82);
+
+  border-right-color: oklch(1 0 0 / 0.08);
+  background:
+    radial-gradient(
+      92% 66% at 88% 8%,
+      oklch(0.34 0.05 80 / 0.5),
+      transparent 62%
+    ),
+    radial-gradient(
+      90% 70% at 0% 100%,
+      oklch(0.28 0.04 190 / 0.5),
+      transparent 66%
+    ),
+    linear-gradient(
+      158deg,
+      oklch(0.255 0.032 235) 0%,
+      oklch(0.215 0.028 240) 100%
+    );
+}
+
+/* A fine gold frame inside the art, like a print mounted on the panel. */
+.pm-auth-art::before {
+  content: "";
+  position: absolute;
+  inset: 0.7rem;
+  z-index: 0;
+  border: 1px solid oklch(0.76 0.09 82 / 0.2);
+  border-radius: 1.1rem;
+  pointer-events: none;
+}
+.dark .pm-auth-art::before {
+  border-color: oklch(0.82 0.09 82 / 0.13);
+}
+
 .pm-auth-scene {
   position: absolute;
   inset: 0;
@@ -615,18 +711,26 @@
 }
 .pm-auth-scene-sun {
   position: absolute;
-  top: 30%;
-  right: 6%;
-  width: 58%;
+  top: 18%;
+  right: -8%;
+  width: 68%;
   aspect-ratio: 1;
   border-radius: 999px;
   background: radial-gradient(
     circle at 50% 50%,
-    oklch(0.9 0.095 84 / 0.42),
-    oklch(0.92 0.07 86 / 0.15) 48%,
+    oklch(0.9 0.095 84 / 0.4),
+    oklch(0.92 0.07 86 / 0.14) 48%,
     transparent 70%
   );
   filter: blur(3px);
+}
+.dark .pm-auth-scene-sun {
+  background: radial-gradient(
+    circle at 50% 50%,
+    oklch(0.8 0.08 84 / 0.32),
+    oklch(0.66 0.06 80 / 0.1) 48%,
+    transparent 70%
+  );
 }
 .pm-auth-scene-range-far,
 .pm-auth-scene-range-near {
@@ -654,6 +758,24 @@
     );
   filter: blur(7px);
 }
+.dark .pm-auth-scene-range-far {
+  background:
+    radial-gradient(
+      48% 100% at 18% 100%,
+      oklch(0.5 0.04 176 / 0.2),
+      transparent 68%
+    ),
+    radial-gradient(
+      42% 100% at 46% 100%,
+      oklch(0.48 0.04 182 / 0.16),
+      transparent 66%
+    ),
+    radial-gradient(
+      54% 100% at 78% 100%,
+      oklch(0.5 0.045 170 / 0.18),
+      transparent 68%
+    );
+}
 .pm-auth-scene-range-near {
   height: 31%;
   background:
@@ -674,18 +796,46 @@
     );
   filter: blur(2.5px);
 }
+.dark .pm-auth-scene-range-near {
+  background:
+    radial-gradient(
+      46% 100% at 26% 100%,
+      oklch(0.42 0.04 184 / 0.28),
+      transparent 66%
+    ),
+    radial-gradient(
+      52% 100% at 64% 100%,
+      oklch(0.4 0.04 188 / 0.24),
+      transparent 64%
+    ),
+    radial-gradient(
+      40% 100% at 90% 100%,
+      oklch(0.43 0.045 180 / 0.22),
+      transparent 62%
+    );
+}
 .pm-auth-scene-ridge {
   position: absolute;
   left: 8%;
   right: 8%;
-  bottom: 28%;
+  bottom: 27%;
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent,
     oklch(0.68 0.09 80 / 0.26) 12%,
-    oklch(0.76 0.1 82 / 0.4) 50%,
+    oklch(0.76 0.1 82 / 0.42) 50%,
     oklch(0.68 0.09 80 / 0.26) 88%,
+    transparent
+  );
+}
+.dark .pm-auth-scene-ridge {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    oklch(0.82 0.09 82 / 0.16) 12%,
+    oklch(0.86 0.1 84 / 0.28) 50%,
+    oklch(0.82 0.09 82 / 0.16) 88%,
     transparent
   );
 }
@@ -701,6 +851,535 @@
   );
   -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 96%);
   mask-image: linear-gradient(to top, #000 18%, transparent 96%);
+}
+.dark .pm-auth-scene-sea {
+  background: linear-gradient(
+    to top,
+    oklch(0.55 0.05 190 / 0.16),
+    transparent 84%
+  );
+}
+
+/* --- The story column --- */
+.pm-auth-identity {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pm-auth-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.72rem;
+  box-shadow: 0 3px 10px -5px oklch(0.33 0.07 168 / 0.42);
+}
+.pm-auth-mark-sm {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 0.6rem;
+}
+.pm-auth-identity .pm-kicker {
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+}
+.pm-auth-title-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.14rem;
+}
+.pm-auth-wordmark {
+  flex-shrink: 0;
+  font-size: 1.1rem;
+  line-height: 1.08;
+  font-weight: 600;
+}
+.pm-auth-identity-seal {
+  flex-shrink: 0;
+  border-radius: 0.28rem;
+  padding: 0.14rem 0.32rem;
+  font-size: 0.48rem;
+}
+.pm-auth-locale {
+  border: 1px solid oklch(0.42 0.035 80 / 0.14);
+  background: oklch(1 0 0 / 0.34);
+}
+.pm-auth-locale:hover {
+  background: oklch(1 0 0 / 0.62);
+}
+.dark .pm-auth-locale {
+  border-color: oklch(1 0 0 / 0.12);
+  background: oklch(1 0 0 / 0.05);
+}
+.dark .pm-auth-locale:hover {
+  background: oklch(1 0 0 / 0.1);
+}
+
+.pm-auth-hero {
+  position: relative;
+  z-index: 1;
+  margin-block: auto;
+  padding-block: clamp(0.9rem, 3vh, 1.6rem);
+  max-width: 19rem;
+}
+.pm-auth-tide {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.15rem;
+  line-height: 1.05;
+  color: var(--pm-auth-gold);
+}
+.pm-auth-tide::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  max-width: 3.25rem;
+  background: linear-gradient(90deg, oklch(0.76 0.1 82 / 0.65), transparent);
+}
+.dark .pm-auth-tide::after {
+  background: linear-gradient(90deg, oklch(0.85 0.08 82 / 0.45), transparent);
+}
+.pm-auth-hero-title {
+  margin-top: 0.55rem;
+  font-size: clamp(1.55rem, 1.8vw, 1.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+  color: var(--pm-auth-ink);
+}
+.pm-auth-hero-desc {
+  margin-top: 0.65rem;
+  max-width: 17rem;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--pm-auth-soft);
+}
+
+.pm-auth-note {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  border-radius: 0.85rem;
+  padding: 0.7rem 0.85rem 0.55rem;
+}
+.pm-auth-quote {
+  font-size: 1rem;
+  line-height: 1.3;
+  color: oklch(0.34 0.055 72);
+}
+.dark .pm-auth-quote {
+  color: oklch(0.91 0.04 82);
+}
+.pm-auth-note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  margin-top: 0.4rem;
+}
+.pm-auth-quote-by {
+  font-size: 0.54rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pm-auth-gold);
+  text-align: right;
+}
+
+/* --- The form column --- */
+.pm-auth-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(1.05rem, 4vw, 1.6rem);
+}
+.pm-auth-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 20rem;
+  margin-inline: auto;
+}
+
+.pm-auth-brandbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: clamp(0.7rem, 2.2vh, 1rem);
+}
+.pm-auth-brand-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+.pm-auth-brand-name {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  line-height: 1.12;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pm-auth-brand-tag {
+  font-size: 0.62rem;
+  line-height: 1.25;
+  color: var(--muted-foreground);
+}
+.pm-auth-brand-seal {
+  flex-shrink: 0;
+  border-radius: 0.3rem;
+  padding: 0.16rem 0.36rem;
+  font-size: 0.5rem;
+}
+
+.pm-auth-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.pm-auth-heading {
+  margin-bottom: clamp(0.75rem, 2vh, 1rem);
+}
+.pm-auth-title {
+  font-size: clamp(1.35rem, 0.5vw + 1.1rem, 1.6rem);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.pm-auth-sub {
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.pm-auth-notice {
+  margin-bottom: clamp(0.65rem, 1.8vh, 0.9rem);
+}
+
+.pm-auth-tabs-root {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+.pm-auth-tabs {
+  /* The track's inset and border sit at the outer edges but not at the seam.
+     Matching the seam gap to twice that inset keeps the active pill and both
+     labels optically centered in their halves. */
+  --pm-auth-tab-inset: 0.16rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The row must stay inside the track's padding. Otherwise the trigger's
+     line box and padding push the active thumb past the bottom edge. */
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  column-gap: calc(2 * var(--pm-auth-tab-inset) + 2px);
+  width: 100%;
+  height: 2rem;
+  margin: 0 auto;
+  padding: var(--pm-auth-tab-inset);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: oklch(0.951 0.014 88 / 0.8);
+}
+.pm-auth-tabs button {
+  height: 100%;
+  min-height: 0;
+  padding-block: 0;
+  line-height: 1;
+  font-size: 0.72rem;
+}
+.dark .pm-auth-tabs {
+  border-color: oklch(1 0 0 / 0.1);
+  background: oklch(1 0 0 / 0.05);
+}
+
+.pm-auth-form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.pm-auth-fields {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.pm-auth-field {
+  min-width: 0;
+}
+.pm-auth-label {
+  font-size: 0.7rem;
+  line-height: 1;
+  font-weight: 600;
+}
+.pm-auth-hint {
+  font-size: 0.58rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+.pm-auth-input {
+  height: 2.25rem;
+  padding-inline: 0.72rem;
+  font-size: 0.8rem;
+}
+.pm-auth-submit {
+  height: 2.3rem;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+}
+.pm-auth-quiet {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid oklch(0.42 0.035 80 / 0.1);
+  color: var(--muted-foreground);
+}
+.dark .pm-auth-quiet {
+  border-top-color: oklch(1 0 0 / 0.08);
+}
+.pm-auth-quiet p {
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+/* Tablets and wider phones in portrait get a slightly more generous card. */
+@media (min-width: 640px) {
+  .pm-auth-card {
+    width: min(26rem, 100%);
+    height: min(32.5rem, calc(100dvh - (var(--pm-auth-gutter) * 2)));
+    border-radius: 1.6rem;
+  }
+  .pm-auth-panel {
+    padding: 1.6rem;
+  }
+}
+
+/* Laptops and iPads in landscape: the full two column registry card. The
+   fixed height is what keeps the frame steady while the form changes. */
+@media (min-width: 1024px) and (orientation: landscape) {
+  .pm-auth-page {
+    --pm-auth-gutter: 1.25rem;
+  }
+  .pm-auth-card {
+    width: min(48rem, 100%);
+    height: 30rem;
+    min-height: 0;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    border-radius: 1.6rem;
+  }
+  .pm-auth-art {
+    display: flex;
+  }
+  .pm-auth-brandbar {
+    display: none;
+  }
+  .pm-auth-panel {
+    padding: clamp(1.35rem, 3vh, 1.65rem);
+  }
+  .pm-auth-title {
+    font-size: clamp(1.4rem, 0.5vw + 1.25rem, 1.6rem);
+  }
+  .pm-auth-tabs-root {
+    gap: 0.72rem;
+  }
+}
+
+/* Phones and short windows in landscape: a compact card with the heading and
+   form in one column, centered so the mode switch sits on the card's axis.
+   The fields keep their two column rhythm so the register form never needs
+   to scroll on a phone. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .pm-auth-page {
+    --pm-auth-gutter: 0.35rem;
+  }
+  .pm-auth-card {
+    width: min(34rem, 100%);
+    height: min(calc(100dvh - (var(--pm-auth-gutter) * 2)), 24rem);
+    min-height: 0;
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 1.1rem;
+  }
+  .pm-auth-art {
+    display: none;
+  }
+  .pm-auth-brandbar {
+    display: flex;
+    gap: 0.45rem;
+  }
+  .pm-auth-panel {
+    padding: clamp(0.45rem, 1.6vh, 0.7rem) clamp(0.8rem, 2.4vw, 1.3rem);
+  }
+  .pm-auth-body {
+    max-width: 26rem;
+  }
+  .pm-auth-brandbar {
+    margin-bottom: 0.3rem;
+  }
+  .pm-auth-mark-sm {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.55rem;
+  }
+  .pm-auth-brand-name {
+    font-size: 0.8rem;
+  }
+  .pm-auth-brand-tag {
+    font-size: 0.58rem;
+  }
+  .pm-auth-brand-seal {
+    font-size: 0.48rem;
+  }
+  .pm-auth-main {
+    justify-content: center;
+  }
+  .pm-auth-intro {
+    align-self: center;
+    padding-right: 0;
+  }
+  .pm-auth-heading {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    margin-bottom: 0.45rem;
+  }
+  .pm-auth-tabs-root {
+    align-self: stretch;
+    gap: 0.4rem;
+  }
+  .pm-auth-quiet {
+    display: none;
+  }
+  .pm-auth-title {
+    font-size: clamp(1rem, 1.2vh + 0.8rem, 1.3rem);
+  }
+  .pm-auth-sub {
+    margin-top: 0.25rem;
+    font-size: 0.65rem;
+    line-height: 1.4;
+  }
+  .pm-auth-tabs {
+    height: 1.9rem;
+  }
+  .pm-auth-tabs button {
+    font-size: 0.68rem;
+  }
+  .pm-auth-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem 0.5rem;
+  }
+  .pm-auth-fields .pm-auth-field:nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+  .pm-auth-field > div:first-child {
+    margin-bottom: 0.15rem;
+  }
+  .pm-auth-label {
+    font-size: 0.63rem;
+  }
+  .pm-auth-hint {
+    display: none;
+  }
+  .pm-auth-input {
+    height: 2rem;
+    padding-inline: 0.62rem;
+    font-size: 0.76rem;
+  }
+  .pm-auth-submit {
+    height: 2.05rem;
+    margin-top: 0.4rem;
+    font-size: 0.76rem;
+  }
+  .pm-auth-notice {
+    margin-bottom: 0.4rem;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.66rem;
+  }
+}
+
+/* The shortest landscape phones: keep only what the form needs, and let
+   the two columns carry the height. */
+@media (orientation: landscape) and (max-height: 470px) {
+  .pm-auth-card {
+    border-radius: 0.9rem;
+  }
+  .pm-auth-panel {
+    padding: 0.4rem 0.65rem;
+  }
+  .pm-auth-brandbar {
+    gap: 0.4rem;
+    margin-bottom: 0.25rem;
+  }
+  .pm-auth-heading {
+    margin-bottom: 0.35rem;
+  }
+  .pm-auth-brand-tag {
+    display: none;
+  }
+  .pm-auth-mark-sm {
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 0.5rem;
+  }
+  .pm-auth-brand-name {
+    font-size: 0.76rem;
+  }
+  .pm-auth-title {
+    font-size: 1rem;
+  }
+  .pm-auth-sub {
+    margin-top: 0.2rem;
+    max-width: 14rem;
+    font-size: 0.6rem;
+    line-height: 1.4;
+  }
+  .pm-auth-tabs {
+    height: 1.8rem;
+  }
+  .pm-auth-tabs button {
+    font-size: 0.66rem;
+  }
+  .pm-auth-fields {
+    gap: 0.25rem 0.45rem;
+  }
+  .pm-auth-field > div:first-child {
+    margin-bottom: 0.1rem;
+  }
+  .pm-auth-label {
+    font-size: 0.6rem;
+  }
+  .pm-auth-input {
+    height: 1.9rem;
+    padding-inline: 0.55rem;
+    font-size: 0.72rem;
+  }
+  .pm-auth-submit {
+    height: 1.9rem;
+    margin-top: 0.3rem;
+    font-size: 0.72rem;
+  }
+  .pm-auth-notice {
+    margin-bottom: 0.3rem;
+    padding: 0.25rem 0.45rem;
+    font-size: 0.62rem;
+  }
 }
 @keyframes pm-dawn-breathe {
   0%,
@@ -777,6 +1456,16 @@
   .pm-manual-dialog > .pm-scroll {
     gap: 0.9rem;
     padding: 1.35rem 1.5rem;
+  }
+}
+
+/* Laptop tutorial frame: a slightly narrower, taller card than the manual.
+   Mouse and trackpad laptops keep it; touch tablets stay on the manual
+   proportions, and the phone rules below are untouched. */
+@media (min-width: 1024px) and (min-aspect-ratio: 3/2) and (hover: hover) and (pointer: fine) {
+  .pm-tutorial-dialog {
+    width: clamp(32rem, 45dvw, 41rem);
+    min-height: clamp(24rem, 52dvh, 32rem);
   }
 }
 
@@ -866,62 +1555,6 @@
   }
 }
 @media (max-height: 640px) and (orientation: landscape) {
-  .pm-auth-form {
-    padding: 0.8rem 1.1rem;
-  }
-  .pm-auth-heading {
-    margin-bottom: 0.55rem;
-  }
-  .pm-auth-title {
-    margin-top: 0;
-    font-size: 1.35rem;
-    line-height: 1.15;
-  }
-  .pm-auth-sub {
-    margin-top: 0.15rem;
-    font-size: 0.78rem;
-    line-height: 1.35;
-  }
-  .pm-auth-tabs {
-    height: 2.35rem;
-    margin-bottom: 0.5rem;
-  }
-  .pm-auth-tabs button {
-    font-size: 12px;
-  }
-  .pm-auth-fields {
-    gap: 0.4rem;
-  }
-  .pm-auth-field {
-    margin-top: 0;
-  }
-  .pm-auth-field > div:first-child {
-    margin-bottom: 0.2rem;
-  }
-  .pm-auth-field label {
-    font-size: 11px;
-  }
-  .pm-auth-hint {
-    font-size: 9.5px;
-  }
-  .pm-auth-input {
-    height: 2.25rem;
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
-    font-size: 13px;
-  }
-  .pm-auth-submit {
-    height: 2.4rem;
-    margin-top: 0.55rem;
-  }
-  .pm-auth-notice,
-  .pm-auth-notice + div {
-    margin-bottom: 0.5rem;
-  }
-  .pm-auth-quiet,
-  .pm-auth-note {
-    display: none;
-  }
   .pm-dialog-shell {
     max-height: calc(100dvh - 0.75rem);
   }
@@ -992,54 +1625,16 @@
   }
 }
 
+/* Short landscape laptops keep the same tutorial card; touch-first short
+   screens fall through to the full bleed rules below. */
+@media (min-width: 1024px) and (max-height: 640px) and (orientation: landscape) and (min-aspect-ratio: 3/2) and (hover: hover) and (pointer: fine) {
+  .pm-tutorial-dialog {
+    width: min(calc(100dvw - 1.5rem), 40rem);
+    min-height: min(26rem, calc(100dvh - 1rem));
+  }
+}
+
 @media (max-height: 560px) and (orientation: landscape) {
-  .pm-auth-card {
-    max-width: 38rem;
-    grid-template-columns: minmax(0, 1fr) !important;
-    border-radius: 1.35rem;
-  }
-  .pm-auth-art {
-    display: none !important;
-  }
-  .pm-auth-brandbar {
-    display: flex !important;
-    margin-bottom: 0.3rem;
-  }
-  .pm-auth-brandbar > span:first-child {
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.65rem;
-  }
-  .pm-auth-heading {
-    margin-bottom: 0.4rem;
-  }
-  .pm-auth-title {
-    font-size: 1.2rem;
-  }
-  .pm-auth-sub {
-    display: none;
-  }
-  .pm-auth-form {
-    padding: 0.55rem 0.9rem;
-  }
-  .pm-auth-tabs {
-    height: 2.1rem;
-    margin-bottom: 0.35rem;
-  }
-  .pm-auth-input {
-    height: 2.1rem;
-  }
-  .pm-auth-submit {
-    height: 2.25rem;
-    margin-top: 0.4rem;
-  }
-  .pm-auth-field > div:first-child {
-    margin-bottom: 0.1rem;
-  }
-  .pm-auth-notice {
-    padding: 0.4rem 0.6rem;
-    font-size: 10.5px;
-  }
   .pm-dialog-shell {
     max-height: calc(100dvh - 0.5rem);
   }

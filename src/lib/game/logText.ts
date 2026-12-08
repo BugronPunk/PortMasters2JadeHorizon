@@ -102,6 +102,12 @@ for (const t of RENOWN_TITLES) add(t.title, t.titleZh);
 // Tidings are keyed in a parallel table, so the map is rebuilt by id and
 // by outcome position, the same pairing the resolved card relies on.
 const TIDING_CHOICES: [string, string][] = [];
+// The ledger writes one line per resolved choice, label and outcome together.
+// Several stories reuse a plain label like "Leave it" or "Decline", so a map
+// keyed by the label alone would hand a later story the first story's Chinese
+// label. The full line is unique, so it is the primary key and the label
+// prefix stays only as a fallback.
+const TIDING_LINES: [string, string][] = [];
 for (const story of TIDINGS) {
   const z = TIDINGS_ZH[story.id];
   if (!z) continue;
@@ -112,12 +118,18 @@ for (const story of TIDINGS) {
     if (!zc) continue;
     add(choice.label, zc.label);
     TIDING_CHOICES.push([choice.label, zc.label]);
-    choice.outcomes.forEach((outcome, i) => add(outcome.text, zc.outcomes[i]));
+    choice.outcomes.forEach((outcome, i) => {
+      add(outcome.text, zc.outcomes[i]);
+      TIDING_LINES.push([
+        `${choice.label}. ${outcome.text}`,
+        `${zc.label}。${zc.outcomes[i]}`,
+      ]);
+    });
   }
 }
 
 // The order bonus lines, pushed onto the ledger from the trade quote.
-add("👘 Silk Monopoly: +20% Reward!", "👘 丝路垄断：酬劳 +20%！");
+add("👘 Silk Monopoly: +20% Reward!", "👘 丝路垄断：报酬 +20%！");
 add(
   "👘 The Silk Censor's edict: this Silk order pays 20% less.",
   "👘 丝绸御史的敕令：这笔丝绸订单少付两成。",
@@ -126,25 +138,25 @@ add(
   "🌫️ Ill Repute: this order pays 5% less.",
   "🌫️ 名声不佳：这笔订单少付 5%。",
 );
-add("🏮 Kiln and Forge Guild: +15% Reward!", "🏮 陶铜联号：酬劳 +15%！");
-add("🎫 Maritime Bureau Token: +10% Reward!", "🎫 市舶金符：酬劳 +10%！");
-add("💎 Exotic Treasures: +15% Reward!", "💎 蕃国奇珍：酬劳 +15%！");
-add("🔥 Dragon Kiln Ember: +10% Reward!", "🔥 龙窑余烬：酬劳 +10%！");
-add("⚖️ Spice Merchant's Scale: +10% Reward!", "⚖️ 香料宝秤：酬劳 +10%！");
+add("🏮 Kiln and Forge Guild: +15% Reward!", "🏮 陶铜联号：报酬 +15%！");
+add("🎫 Maritime Bureau Token: +10% Reward!", "🎫 市舶金符：报酬 +10%！");
+add("💎 Exotic Treasures: +15% Reward!", "💎 蕃国奇珍：报酬 +15%！");
+add("🔥 Dragon Kiln Ember: +10% Reward!", "🔥 龙窑余烬：报酬 +10%！");
+add("⚖️ Spice Merchant's Scale: +10% Reward!", "⚖️ 香料宝秤：报酬 +10%！");
 add(
   "🧮 Quanzhou Abacus: +10% on the round's first order!",
-  "🧮 泉州算盘：本回合首笔订单酬劳 +10%！",
+  "🧮 泉州算盘：本回合首笔订单报酬 +10%！",
 );
-add("🧵 Loom line: +15% Reward!", "🧵 织造商路：酬劳 +15%！");
-add("🏮 Kiln line: +15% Reward!", "🏮 窑火商路：酬劳 +15%！");
-add("🧭 Southern Seas line: +15% Reward!", "🧭 南洋商路：酬劳 +15%！");
+add("🧵 Loom line: +15% Reward!", "🧵 织造商路：报酬 +15%！");
+add("🏮 Kiln line: +15% Reward!", "🏮 窑火商路：报酬 +15%！");
+add("🧭 Southern Seas line: +15% Reward!", "🧭 南洋商路：报酬 +15%！");
 add(
   "🕵️ Broker line: this tipped order pays +15%!",
-  "🕵️ 牙行商路：这笔密语保底的订单酬劳 +15%！",
+  "🕵️ 牙行商路：这笔密语保底的订单报酬 +15%！",
 );
 add(
   "🏴‍☠️ Pirate Waters: +20% Reward! The crossing is watched.",
-  "🏴‍☠️ 海盗水域：酬劳 +20%！这段航路有人盯着。",
+  "🏴‍☠️ 海盗水域：报酬 +20%！这段航路有人盯着。",
 );
 
 function tr(text: string): string {
@@ -402,7 +414,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🧭=== The Navigator's Compass ===$/,
-    zh: () => "🧭=== 领航者的罗盘 ===",
+    zh: () => "🧭=== 福缘罗盘 ===",
   },
   {
     re: /^The Ministry of Rites forbids boons this round\. Sail on without one\.$/,
@@ -487,7 +499,7 @@ const RULES: Rule[] = [
   // ===== Horizon Voyage: chart, tidings, temple, Assessment =====
   {
     re: /^⛩️ The temple keeper sets two jade pieces before you, for a price that rises with each leg\.$/,
-    zh: () => "⛩️ 庙祝在你面前摆出两件玉器，价钱随航段递增。",
+    zh: () => "⛩️ 庙祝在你面前摆出两件玉制珍玩，价钱随航段递增。",
   },
   {
     re: /^⚓ Port of call set: (.+)\.$/,
@@ -549,6 +561,9 @@ const RULES: Rule[] = [
   {
     re: /^📜 (.+)$/,
     zh: (m) => {
+      for (const [line, lineZh] of TIDING_LINES) {
+        if (m[1] === line) return `📜 ${lineZh}`;
+      }
       for (const [label, labelZh] of TIDING_CHOICES) {
         if (m[1].startsWith(`${label}. `)) {
           return `📜 ${labelZh}。${tr(m[1].slice(label.length + 2))}`;
@@ -716,6 +731,10 @@ const RULES: Rule[] = [
     zh: (m) => `${m[1]}⚓ 运费：${m[2]} 金币`,
   },
   {
+    re: /^( *)🧾 Other Costs: (\d+) Gold$/,
+    zh: (m) => `${m[1]}🧾 其他支出：${m[2]} 金币`,
+  },
+  {
     re: /^( *)👥 Wages: (\d+) Gold$/,
     zh: (m) => `${m[1]}👥 工钱：${m[2]} 金币`,
   },
@@ -745,7 +764,7 @@ const RULES: Rule[] = [
   },
   { re: /^⏭️ Trading skipped$/, zh: () => "⏭️ 已跳过交易" },
   {
-    re: /^✅ Trading ended, completed (\d+) trades$/,
+    re: /^✅ Trading ended, completed (\d+) trades?$/,
     zh: (m) => `✅ 交易结束，共完成 ${m[1]} 笔`,
   },
   {
@@ -766,7 +785,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^🎮 (.+) · Voyage Impounded$/,
-    zh: (m) => `🎮 ${appNameZh(m[1])} · 航程被扣押`,
+    zh: (m) => `🎮 ${appNameZh(m[1])} · 船只被扣押`,
   },
   {
     re: /^💰 Final Funds: (\d+) Gold$/,
@@ -790,8 +809,10 @@ const RULES: Rule[] = [
     zh: (m) => `🧾 累计缴税：${m[1]} 金币`,
   },
   {
-    re: /^📈 Rank: (.+)$/,
-    zh: (m) => `📈 评价：${ratingZh(m[1])}`,
+    // Rank was this line's old name, kept so a ledger saved before the
+    // wording changed still reads in Chinese.
+    re: /^📈 (?:Rank|Rating): (.+)$/,
+    zh: (m) => `📈 评级：${ratingZh(m[1])}`,
   },
   {
     re: /^⚖️=== The Emperor's Assessments ===$/,
@@ -842,7 +863,7 @@ const RULES: Rule[] = [
     zh: (m) => `${m[1]}✨ 折扣生效！省下 ${m[2]} 金币`,
   },
   {
-    re: /^📊 Purchased (\d+) cargo batches$/,
+    re: /^📊 Purchased (\d+) cargo batch(?:es)?$/,
     zh: (m) => `📊 已购入 ${m[1]} 批货物`,
   },
   {
@@ -882,7 +903,7 @@ const RULES: Rule[] = [
   },
   { re: /^⏭️ Purchasing skipped$/, zh: () => "⏭️ 已跳过采购" },
   {
-    re: /^✅ Purchasing ended, bought (\d+) batches$/,
+    re: /^✅ Purchasing ended, bought (\d+) batch(?:es)?$/,
     zh: (m) => `✅ 采购结束，共购入 ${m[1]} 批`,
   },
 
@@ -918,10 +939,10 @@ const RULES: Rule[] = [
   {
     re: /^( *)💰 Reward: (\d+) Gold · ⚓ Freight: (\d+) Gold = 📊 Net Profit: (-?\d+) Gold$/,
     zh: (m) =>
-      `${m[1]}💰 酬劳：${m[2]} 金币 · ⚓ 运费：${m[3]} 金币 = 📊 净利润：${m[4]} 金币`,
+      `${m[1]}💰 报酬：${m[2]} 金币 · ⚓ 运费：${m[3]} 金币 = 📊 净利润：${m[4]} 金币`,
   },
   {
-    re: /^📊 Completed (\d+) transactions$/,
+    re: /^📊 Completed (\d+) transactions?$/,
     zh: (m) => `📊 已完成 ${m[1]} 笔交易`,
   },
   {
@@ -969,7 +990,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^❌ Need (\d+) Gold for a rumor$/,
-    zh: (m) => `❌ 买一条传闻需要 ${m[1]} 金币`,
+    zh: (m) => `❌ 买一条密语需要 ${m[1]} 金币`,
   },
   {
     re: /^🧾 The Customs House waves the Broker's fee\.$/,
@@ -977,11 +998,11 @@ const RULES: Rule[] = [
   },
   {
     re: /^❌ Need (\d+) Gold for another rumor$/,
-    zh: (m) => `❌ 再买一条传闻需要 ${m[1]} 金币`,
+    zh: (m) => `❌ 再买一条密语需要 ${m[1]} 金币`,
   },
   {
     re: /^🏮 Celadon Lantern: that rumor cost nothing\.$/,
-    zh: () => "🏮 青瓷宝灯：这条传闻分文未花。",
+    zh: () => "🏮 青瓷宝灯：这条密语分文未花。",
   },
   {
     re: /^🤝=== Round (\d+) · Phase 2: Trade Transaction ===$/,
@@ -998,12 +1019,12 @@ const RULES: Rule[] = [
   {
     re: /^📜 Imperial Mandate at (.+): (.+) for (\d+) Gold\. The Emperor's commission is exempt from VAT\.$/,
     zh: (m) =>
-      `📜 ${tr(m[1])}的朝廷旨意：${goodsZh(m[2])}，酬劳 ${m[3]} 金币。朝廷差事免缴增值税。`,
+      `📜 ${tr(m[1])}的朝廷旨意：${goodsZh(m[2])}，报酬 ${m[3]} 金币。朝廷差事免缴增值税。`,
   },
   {
     re: /^⚖️ The Imperial Levy waits at (.+): (.+), paying (\d+) Gold\. Deliver it before settlement, or fail the Assessment\.$/,
     zh: (m) =>
-      `⚖️ 朝廷征课在 ${tr(m[1])} 等候：${goodsZh(m[2])}，酬劳 ${m[3]} 金币。请在结算前送达，否则考核失败。`,
+      `⚖️ 朝廷征课在 ${tr(m[1])} 等候：${goodsZh(m[2])}，报酬 ${m[3]} 金币。请在结算前送达，否则考核失败。`,
   },
 
   // ===== Origins =====

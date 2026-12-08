@@ -108,7 +108,7 @@ export function Purchase({
         intel={game.revealedIntel}
         hint={
           locale === "zh"
-            ? "（密语订单保证在第2阶段出现，请按需采购）。"
+            ? "（密语保底的订单保证在第2阶段出现，请按需采购）。"
             : "(a matching order is guaranteed in Phase 2, buy accordingly)."
         }
       />

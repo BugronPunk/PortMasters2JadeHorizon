@@ -82,7 +82,7 @@ export function TextModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center justify-center gap-2 sm:justify-start">
             {icon}
             {title}
           </DialogTitle>
@@ -212,7 +212,7 @@ export function RumorBoardModal({
           </DialogTitle>
           <DialogDescription>
             {zh
-              ? "花费金币，提前探知第二阶段的需求传闻！"
+              ? "花费金币，提前探知第二阶段的需求密语！"
               : "Spend Gold to reveal Phase 2 demand rumors!"}
           </DialogDescription>
         </DialogHeader>
@@ -223,7 +223,7 @@ export function RumorBoardModal({
           >
             🔮{" "}
             {zh
-              ? `购得${rumorCount}条传闻`
+              ? `购得${rumorCount}条密语`
               : rumorCount === 1
                 ? "Buy Rumor"
                 : `Buy ${rumorCount} Rumors`}{" "}
@@ -248,7 +248,7 @@ export function RumorBoardModal({
           ) : (
             <div className="text-muted-foreground text-center py-5 text-sm">
               {zh
-                ? "✨ 尚未有传闻揭晓……花费金币，听听牙行的低语。"
+                ? "✨ 尚未有密语揭晓……花费金币，听听牙行的低语。"
                 : "✨ No rumors revealed yet... Spend Gold to listen to the Broker's whispers."}
             </div>
           )}
@@ -358,11 +358,11 @@ export function TutorialModal({
   // text above scrolls.
   const footer = (
     <>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
         <Button
           variant="outline"
           size="sm"
-          className="justify-self-start"
+          className="justify-self-start [@media(max-width:360px)]:px-2.5"
           disabled={step === 0}
           onClick={() => setStep((s) => Math.max(0, s - 1))}
         >
@@ -374,7 +374,7 @@ export function TutorialModal({
         {isLast ? (
           <Button
             size="sm"
-            className="justify-self-end pm-grad-primary text-white"
+            className="justify-self-end pm-grad-primary text-white [@media(max-width:360px)]:px-2.5"
             onClick={close}
           >
             🚢 {zh ? "扬帆出海！" : "Set Sail!"}
@@ -382,7 +382,7 @@ export function TutorialModal({
         ) : (
           <Button
             size="sm"
-            className="justify-self-end pm-grad-primary text-white"
+            className="justify-self-end pm-grad-primary text-white [@media(max-width:360px)]:px-2.5"
             onClick={() => setStep((s) => s + 1)}
           >
             {uiString("continue", locale)}{" "}
@@ -409,9 +409,12 @@ export function TutorialModal({
         onOpenChange(v);
       }}
     >
-      <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
+      <DialogContent
+        className="pm-manual-dialog pm-tutorial-dialog sm:max-w-none"
+        footer={footer}
+      >
         <DialogHeader>
-          <DialogTitle className="text-base leading-tight pr-6">
+          <DialogTitle className="text-base leading-tight pr-0 sm:pr-6">
             {s.title}
           </DialogTitle>
           <DialogDescription className="sr-only">

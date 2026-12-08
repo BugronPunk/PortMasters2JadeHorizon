@@ -51,7 +51,7 @@ import { completePhase1, startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
 import { applyOrigin } from "./origins";
 import { resolvePirateAttack } from "./pirates";
-import { calcIncomeTax, incomeTaxRate, lacquerLedgerWaives } from "./pricing";
+import { calcIncomeTax, lacquerLedgerWaives } from "./pricing";
 import { payMaintenance, payWages, processProduction } from "./workers";
 
 // [HORIZON 02] ctx is optional on the two settlement entry points so the
@@ -72,11 +72,16 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
     totalCost -
     state.materialCosts -
     state.workerWages -
-    state.maintenanceCosts;
+    state.maintenanceCosts -
+    state.otherCosts;
   logs.push(`💸 Total Cost this round: ${totalCost} Gold`);
   logs.push(`   🔧 Maintenance: ${state.maintenanceCosts} Gold`);
   logs.push(`   📦 Materials: ${state.materialCosts} Gold`);
   logs.push(`   ⚓ Freight: ${freight} Gold`);
+  // Only shown when a Tiding loss or a temple purchase landed this round, so
+  // the familiar four line ledger is unchanged for every other captain.
+  if (state.otherCosts > 0)
+    logs.push(`   🧾 Other Costs: ${state.otherCosts} Gold`);
   logs.push(`   👥 Wages: ${state.workerWages} Gold`);
   const preTax = state.roundRevenue - totalCost;
   logs.push(`📈 Pre tax Profit: ${preTax} Gold`);
@@ -84,8 +89,12 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
   if (tax > 0) {
     state.money -= tax;
     state.incomeTaxPaid += tax;
-    const rate = incomeTaxRate(state) * 100;
-    logs.push(`🏛️ Income Tax Paid (${rate.toFixed(0)}%): ${tax} Gold`);
+    // Report the rate the purse actually paid, not the nominal rate: the
+    // Smuggler's Hold and Tax Evasion modules multiply the charge after
+    // incomeTaxRate has had its say, so the nominal figure could claim 10%
+    // while 12% (or 5%) was taken.
+    const rate = preTax > 0 ? Math.round((tax / preTax) * 100) : 0;
+    logs.push(`🏛️ Income Tax Paid (${rate}%): ${tax} Gold`);
   } else if (preTax > 0 && lacquerLedgerWaives(state))
     logs.push(
       "📒 Lacquer Ledger: three or more orders this round, so no income tax is due",
@@ -105,6 +114,7 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
   state.maintenanceCosts = 0;
   state.materialCosts = 0;
   state.workerWages = 0;
+  state.otherCosts = 0;
   state.currentRound++;
   if (state.currentRound > state.maxRounds) {
     settleOutstandingDebts(state, logs);
@@ -127,7 +137,10 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
 
 export function completePhase2(state: GameState, logs: string[]) {
   if (state.orderCount === 0) logs.push("⏭️ Trading skipped");
-  else logs.push(`✅ Trading ended, completed ${state.orderCount} trades`);
+  else
+    logs.push(
+      `✅ Trading ended, completed ${state.orderCount} trade${state.orderCount === 1 ? "" : "s"}`,
+    );
   startPhase3(state, logs);
 }
 
@@ -157,7 +170,7 @@ export function finishSettlement(state: GameState, logs: string[]) {
   if (wageResult === "bankruptcy") {
     if (!spendJadeCicada(state, "wages", logs)) {
       logs.push("💥 Reputation collapsed, forced bankruptcy!");
-      return goBankrupt(state);
+      return goBankrupt(state, logs);
     }
     saved = true;
   }
@@ -168,7 +181,7 @@ export function finishSettlement(state: GameState, logs: string[]) {
   if (maintResult === "bankruptcy" && !saved) {
     if (!spendJadeCicada(state, "maintenance", logs)) {
       logs.push("⚠️ Funds depleted! Cannot continue sailing...");
-      return goBankrupt(state);
+      return goBankrupt(state, logs);
     }
   }
   const assessment = currentAssessment(state);
@@ -188,7 +201,12 @@ export function finishSettlement(state: GameState, logs: string[]) {
   startPhase4(state, logs);
 }
 
-function goBankrupt(state: GameState) {
+// Bankruptcy ends this captain's voyage immediately, exactly as an impound
+// does, so outstanding loans are settled here too. Without this call the
+// server never hears the loan close: the lender is never credited what the
+// purse could cover, and a Backer's pledge is neither returned nor called.
+function goBankrupt(state: GameState, logs: string[]) {
+  settleOutstandingDebts(state, logs);
   state.gameOver = true;
   state.phase = "bankruptcy";
   state.outcome = "bankrupt";
@@ -279,7 +297,7 @@ function endGame(state: GameState, logs: string[]) {
     const r = merchantRatingForScore(state.score);
     rating = `${r.icon} ${r.label}`;
   }
-  logs.push(`📈 Rank: ${rating}`);
+  logs.push(`📈 Rating: ${rating}`);
   logs.push("=".repeat(50));
 }
 

@@ -155,7 +155,7 @@ export const CHART_TRAIT_INFO: Record<
     icon: "🏴‍☠️",
     desc: "Raid chance is 10 points higher before reductions, and orders pay 20% more.",
     nameZh: "海盗水域",
-    descZh: "各项减免之前，海盗掷骰高出十个百分点；订单酬劳多两成。",
+    descZh: "各项减免之前，海盗掷骰高出十个百分点；订单报酬多两成。",
   },
   temple: {
     name: "Temple",
@@ -372,12 +372,16 @@ export type GameState = {
   // for today's board without threading the room through every screen.
   dailyKey: string | null;
   // The round's ledger, read by the round end settlement and reset there:
-  // roundCosts is the round's whole bill, and materialCosts, workerWages and
-  // maintenanceCosts break parts of it out. vatPaid and incomeTaxPaid are
-  // never reset; they run for the whole voyage.
+  // roundCosts is the round's whole bill, and materialCosts, workerWages,
+  // maintenanceCosts and otherCosts break parts of it out. otherCosts holds
+  // the Horizon costs that are neither cargo nor freight (Tiding losses and
+  // temple purchases), so the settlement's Freight line stays freight instead
+  // of absorbing them. vatPaid and incomeTaxPaid are never reset; they run
+  // for the whole voyage.
   materialCosts: number;
   workerWages: number;
   maintenanceCosts: number;
+  otherCosts: number;
   vatPaid: number;
   incomeTaxPaid: number;
   roundRevenue: number;
@@ -978,6 +982,7 @@ export function createInitialGameState(
     materialCosts: 0,
     workerWages: 0,
     maintenanceCosts: 0,
+    otherCosts: 0,
     vatPaid: 0,
     incomeTaxPaid: 0,
     roundRevenue: 0,
