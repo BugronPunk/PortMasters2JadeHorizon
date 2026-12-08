@@ -338,7 +338,9 @@ export function purchaseCard(state: GameState, cardId: number, logs: string[]) {
     if (cost < card.totalCost)
       logs.push(`   ✨ Discount applied! Saved ${card.totalCost - cost} Gold`);
   }
-  logs.push(`📊 Purchased ${state.purchaseCount} cargo batches`);
+  logs.push(
+    `📊 Purchased ${state.purchaseCount} cargo batch${state.purchaseCount === 1 ? "" : "es"}`,
+  );
 }
 
 export function startPhase1(
@@ -451,7 +453,10 @@ export function startPhase1(
 
 export function completePhase1(state: GameState, logs: string[]) {
   if (state.purchaseCount === 0) logs.push("⏭️ Purchasing skipped");
-  else logs.push(`✅ Purchasing ended, bought ${state.purchaseCount} batches`);
+  else
+    logs.push(
+      `✅ Purchasing ended, bought ${state.purchaseCount} batch${state.purchaseCount === 1 ? "" : "es"}`,
+    );
   // [HORIZON 01 / MANIFEST 01] A solo room files no ready votes, so the
   // server's maybeAdvance never runs for it and can never hand back the
   // Harbor Pulse it builds at the top of a multiplayer round. The pulse is

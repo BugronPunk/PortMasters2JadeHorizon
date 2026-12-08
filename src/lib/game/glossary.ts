@@ -80,7 +80,7 @@ export const GLOSSARY: Record<string, string> = {
 
   // Core stats
   Reputation:
-    "Your standing for the voyage, roughly your accumulated trading profit. The highest Reputation among the captains who finish the voyage wins; a ship impounded by a failed Assessment never finishes.",
+    "Your standing for the voyage, roughly your accumulated trading profit. The highest Reputation among captains whose voyage is completed wins; a defaulted loan or a ship impounded by a failed Assessment stays out of the running.",
   Gold: "Your spendable funds. If you cannot cover wages and maintenance when they come due, the voyage ends in bankruptcy.",
   VAT: "A 5% tax on the profit margin of finished good sales (selling price minus material cost minus wage). Raw material sales aren't taxed this way.",
   "Income Tax":
@@ -103,7 +103,7 @@ export const GLOSSARY: Record<string, string> = {
   "Pirate Attack": `A chance, rolled at Phase 3 before wages and maintenance come due, of losing all the Gold you're carrying. The odds follow the voyage's tier: ${pct(calmest.pirateChance[0])} on ${calmest.name}, up to ${pct(roughestRaid)} late in ${roughest.name}. Hire an escort beforehand to guarantee safe passage instead of risking it.`,
   Escort: `Guarantees safe passage from that round's pirate attack, for a share of your current Gold: ${pct(calmest.escortCostRate)} on ${calmest.name}, up to ${pct(roughest.escortCostRate)} on ${roughest.name}. Once hired, the round's pirates are no longer a risk.`,
   "Financial Aid":
-    "A loan from another captain when you can't cover this round's wages or maintenance on your own. The lender's Gold transfers to you immediately; you owe it back before the voyage ends, or it's deducted automatically and handed to them on the final round.",
+    "A loan from another captain when you can't cover this round's wages or maintenance on your own. The lender's Gold transfers to you immediately; you owe it back before the voyage ends, or it's deducted automatically and handed to them when the voyage ends.",
   Debt: "Gold you owe another captain after taking a loan. Repay it any time before the final round ends. If you still can't cover it by then, the amount still owed comes straight out of your funds and the voyage finishes with a defaulted loan instead of a completed one.",
 
   // [HORIZON 01, 03, 04] Horizon Voyage terms. The named curios, edicts, and

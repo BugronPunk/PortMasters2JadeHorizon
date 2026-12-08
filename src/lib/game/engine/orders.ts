@@ -334,7 +334,9 @@ export function completeOrder(
   logs.push(
     `   💰 Reward: ${reward} Gold · ⚓ Freight: ${transport} Gold = 📊 Net Profit: ${reward - transport} Gold`,
   );
-  logs.push(`📊 Completed ${state.orderCount} transactions`);
+  logs.push(
+    `📊 Completed ${state.orderCount} transaction${state.orderCount === 1 ? "" : "s"}`,
+  );
   // [MANIFEST 02: Word on the Docks] Fires exactly once per voyage, the
   // instant this captain's own running total crosses the threshold, whether
   // or not they actually turn out to be first in the room. The React layer

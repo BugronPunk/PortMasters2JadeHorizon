@@ -421,15 +421,18 @@ export function explainExpectedPrice(
     : PRODUCT_PRICES[itemType];
   const modifiers: string[] = [];
 
+  // Merchant's Charm says every port purchase, and explainCardPrice charges it
+  // on finished goods as well as raw ones. The preview used to skip products,
+  // quoting an undiscounted range for exactly the cards the boon cheapens.
+  if (state.modifierFlags.purchase_discount) {
+    const factor = 1 - state.modifierFlags.purchase_discount;
+    min = Math.floor(min * factor);
+    max = Math.floor(max * factor);
+    modifiers.push(
+      `${boonNameForModifierKey("purchase_discount")} (${Math.round(state.modifierFlags.purchase_discount * 100)}% off)`,
+    );
+  }
   if (isResource) {
-    if (state.modifierFlags.purchase_discount) {
-      const factor = 1 - state.modifierFlags.purchase_discount;
-      min = Math.floor(min * factor);
-      max = Math.floor(max * factor);
-      modifiers.push(
-        `${boonNameForModifierKey("purchase_discount")} (${Math.round(state.modifierFlags.purchase_discount * 100)}% off)`,
-      );
-    }
     if (itemType === "Hemp" && state.modifierFlags.hemp_price_reduction) {
       min = Math.max(0, min - state.modifierFlags.hemp_price_reduction);
       max = Math.max(0, max - state.modifierFlags.hemp_price_reduction);
@@ -480,11 +483,13 @@ export function explainExpectedPrice(
       max = Math.max(0, max - 3);
       modifiers.push("Foreign Quarter Pass module (3 Gold off per unit)");
     }
-    if (hasModule(state, "smugglers_hold")) {
-      min = Math.floor(min * 0.85);
-      max = Math.floor(max * 0.85);
-      modifiers.push("Smuggler's Hold module (15% off)");
-    }
+  }
+  // Smuggler's Hold is likewise charged on every card, products included, and
+  // after the per unit cuts, so the preview applies it in the same place.
+  if (hasModule(state, "smugglers_hold")) {
+    min = Math.floor(min * 0.85);
+    max = Math.floor(max * 0.85);
+    modifiers.push("Smuggler's Hold module (15% off)");
   }
 
   return { min, max, isProduct: !isResource, modifiers };

@@ -161,6 +161,18 @@ test("wages are billed per artisan and recorded in the round's cost ledger", () 
   assertEqual(g.roundCosts, rate * 3, "and in this round's cost ledger");
 });
 
+test("one artisan is billed in the singular", () => {
+  const g = crewed(1);
+  const logs: string[] = [];
+  payWages(g, logs);
+  assert(
+    logs.includes(
+      `💰 Paid wages for 1 Weaver: ${getHireCost(g, "weaver")} Gold`,
+    ),
+    "a lone weaver must not be logged as Weavers",
+  );
+});
+
 test("a mixed roster bills every artisan type, not just the first", () => {
   const g = crewed(2, "weaver");
   const logs: string[] = [];

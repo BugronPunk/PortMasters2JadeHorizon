@@ -757,7 +757,7 @@ export const BOONS_TIER1: Boon[] = [
     nameZh: "千里慧眼",
     icon: "🔮",
     desc: "Reveals one Broker's rumor for free this round.",
-    descZh: "本回合免费获得1条牙行密语线索。",
+    descZh: "本回合免费获得1条牙行密语。",
     line: "broker",
     modifiers: { free_intel: 1 },
   },
@@ -885,7 +885,7 @@ export const MODULES_TIER0: Module[] = [
     nameZh: "牙行网络",
     icon: "🕵️",
     desc: "Rumors cost 2 Gold each, and every purchase reveals up to 2.",
-    descZh: "每条密语2金币，每次购买最多显示2条线索。",
+    descZh: "每条密语2金币，每次购买最多显示2条。",
     line: "broker",
   },
   {
@@ -916,7 +916,7 @@ export const MODULES_TIER1: Module[] = [
     nameZh: "市舶金符",
     icon: "🎫",
     desc: "Charter goods (Porcelain Clay, Copper Ore and their products) pay +10% on orders.",
-    descZh: "新航线货品（瓷土、铜矿、紫铜镜与青瓷器）订单收入提高10%。",
+    descZh: "特许货物（瓷土、铜矿、紫铜镜与青瓷器）订单报酬提高10%。",
     line: "kiln",
   },
   {
@@ -934,7 +934,7 @@ export const MODULES_TIER1: Module[] = [
     nameZh: "远洋通译",
     icon: "📡",
     desc: "Broker's Whisper reveals 1 extra rumor at no extra cost.",
-    descZh: "牙行密语每次额外显示1条线索，不增加花费。",
+    descZh: "每次购买额外揭示1条密语，不增加花费。",
     line: "broker",
   },
 ];
@@ -1561,7 +1561,7 @@ ${solo ? "<p>You sail alone. There are no other captains, no bartering, and nobo
     },
     {
       title: "🏆 What you're playing for",
-      content: `<p>After ${cfg.rounds} rounds, the captain with the highest Reputation wins the title of <strong>Sea Master</strong>. Reputation comes from trade profits and fulfilled orders.</p>
+      content: `<p>After ${cfg.rounds} rounds, the captain with the highest Reputation among those who complete the voyage wins the title of <strong>Sea Master</strong>. Reputation comes from trade profits and fulfilled orders.</p>
 ${horizon ? `<p>Each leg also closes with an <strong>Imperial Assessment</strong>, on ${assessmentRounds.length === 1 ? "round" : "rounds"} ${assessmentRounds.join(", ")} on these waters. Passing every one keeps the voyage alive and earns the Emperor's commendation at the end.</p>` : ""}
 ${solo ? "<p>A solo voyage crowns no one, since there is no one to race. Your Reputation and Renown are recorded all the same.</p>" : ""}
 <p>One rule overrides everything else: <strong>do not go bankrupt</strong>. If you cannot cover wages or maintenance when they come due, your voyage ends on the spot. There is no coming back from it.</p>
@@ -1813,7 +1813,7 @@ ${solo ? "<p>你将独自航行。没有其他船长，没有以物易物，也�
     },
     {
       title: "🏆 你在争什么",
-      content: `<p>${cfg.rounds} 个回合之后，声望最高的船长将赢得<strong>海上霸主</strong>的称号。声望来自贸易利润与完成的订单。</p>
+      content: `<p>${cfg.rounds} 个回合之后，在顺利完成航程的船长中，声望最高者将赢得<strong>海上霸主</strong>的称号。声望来自贸易利润与完成的订单。</p>
 ${horizon ? `<p>每个航段还会以一场<strong>朝廷考核</strong>收尾，在这片水域落于第 ${assessmentRounds.join("、")} 回合。悉数通过，航程得以延续，终章还将赢得皇上的嘉许。</p>` : ""}
 ${solo ? "<p>独自航行没有对手，也就无人称霸。你的声望与名望仍会如实记录。</p>" : ""}
 <p>有一条规矩压过一切：<strong>不要破产</strong>。若在匠人工钱或船只维护到期时无力支付，航程当场结束，无可挽回。</p>
@@ -1840,7 +1840,7 @@ ${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在�
       title: "🏪 第一阶段：采购",
       content: `<p>港口市场有麻布、丝绸、茶叶，价格每回合浮动。此时买入${solo ? "" : "，需要的话再去易物"}，第二阶段卖出。这便是核心循环。</p>
 ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、港口与匠人。完整指南会逐一列出它们到来时的回合。</p>" : ""}
-<p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求传闻，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
+<p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求密语，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
 <div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
   💡 头两三个回合，安心做主材生意。它们买入的当回合就能卖出，不用等，也没有风险。
 </div>`,
@@ -1860,12 +1860,12 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
         ]),
     {
       title: "📋 第二阶段：交付订单",
-      content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、酬劳与运费，扣去费用与税之后剩下的，才归你所有。</p>
+      content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、报酬与运费，扣去费用与税之后剩下的，才归你所有。</p>
 <p>一个阶段之内，只要货舱承受得起，你想交多少笔订单都可以。</p>
 <div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
   📌 <strong>成品</strong>（麻衣、布衣、绫罗绸缎、香囊）的售价是主材的两三倍。代价是它们需要匠人，而匠人交付要整整一个回合。下一个陷阱就由此而来。
 </div>
-${mandates.length ? `<p style="font-size:13px;margin-top:10px">📜 在第 ${mandates.join("、")} 回合，皇上会下<strong>旨意</strong>：一笔酬劳固定的大订单，也是唯一免征增值税的订单。它常常超过单舱的承载，需靠易物或借款来凑齐。</p>` : ""}
+${mandates.length ? `<p style="font-size:13px;margin-top:10px">📜 在第 ${mandates.join("、")} 回合，皇上会下<strong>旨意</strong>：一笔报酬固定的大订单，也是唯一免征增值税的订单。它常常超过单舱的承载，需靠易物或借款来凑齐。</p>` : ""}
 ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ 若某航段的考核为<strong>征课</strong>，皇上的订单便会出现在你的交易板上。完成它，便是清缴征课的方式，也是唯一免征增值税的订单。</p>` : ""}`,
     },
     {
@@ -1887,7 +1887,7 @@ ${horizon ? `<p style="font-size:13px;margin-top:10px">⚖️ 若某航段的考
       title: "🏴‍☠️ 第三阶段的海盗",
       content: `<p>每回合账单到期之前，海盗有 ${raidCopyZh(cfg)} 找到你的船，将你随身的金币尽数掠走。</p>
 <p>在那次掷骰发生之前，你有一次选择：花去现有金币的 ${escortPct(cfg)} 雇一支护航，确保平安通过；或者照常启航，海盗若未现身，金币便仍归你。</p>
-${cfg.brokerCorruption ? `<p>在这片水域，牙行可能腐败。你买来的传闻依然为真，也依然必定送达，但腐败的牙行会把你的方位泄露给海盗。事发时日志会写得明明白白，你看到的概率也已计入其中。</p>` : ""}
+${cfg.brokerCorruption ? `<p>在这片水域，牙行可能腐败。你买来的密语依然为真，也依然必定送达，但腐败的牙行会把你的方位泄露给海盗。事发时日志会写得明明白白，你看到的概率也已计入其中。</p>` : ""}
 ${horizon ? "<p>有一道敕令「水师钦差」，会在其回合内关闭港口的护航。敕令生效时护航按钮不可用，那一回合只能凭运气航行。</p>" : ""}
 <div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
   💡 护航费按你该回合携带的金币抽取，所以当你身上最没什么可失的时候，它恰恰最便宜。资金已然吃紧时，往往值得一买。
@@ -1935,8 +1935,8 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li>🎪 <strong>集市日</strong>：市场上多出两批货物。</li>
   <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船只模块抽取提供四个选项。</li>
   <li>🏯 <strong>会馆</strong>：在此雇得的匠人一到手便是熟练匠。</li>
-  <li>🧾 <strong>税关</strong>：传闻免费，但结算时所得税高出五个百分点。</li>
-  <li>🏴‍☠️ <strong>海盗水域</strong>：订单酬劳多两成，海盗来袭的概率在各项减免之前高出十个百分点。</li>
+  <li>🧾 <strong>税关</strong>：密语免费，但结算时所得税高出五个百分点。</li>
+  <li>🏴‍☠️ <strong>海盗水域</strong>：订单报酬多两成，海盗来袭的概率在各项减免之前高出十个百分点。</li>
   <li>⛩️ <strong>庙宇</strong>：花些钱卸下一重负担，或从两件玉制珍玩中挑选一件买下。两样价格都随航段递增。</li>
 </ul>
 <p style="font-size:13px;color:#333">卡片下方的「前方水域」会预告接下来的回合，值得绕道的特质，值得现在就纳入盘算。</p>`,
@@ -1949,13 +1949,13 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li><strong>征课</strong>：作为交易板上的订单交付货物。它在考核使所在、本航段最后停靠的港口等候，所需货物每次航程各不相同。清掉那笔订单，便是清掉了征课。</li>
   <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或在支付本回合工钱和维护费后手中仍持有一定数额的金币。</li>
 </ul>
-<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳下降，或整整一回合没有福缘。</p>
+<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单报酬下降，或整整一回合没有福缘。</p>
 <p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
             title: "🏺 玉制珍玩与负担",
-            content: `<p>在除最后一程之外的任何航段通过考核，考核使都会呈上三件<strong>玉制珍玩</strong>，玉印 VII 及以上只呈两件。择一随身，此后整个航程都与你同在。它们是细水长流的小小增益：更便宜的丝绸、免费的首次传闻、减半的护航费、更低的维护费、一次破产之际的救赎、下一场考核更宽松的要求，如此种种。</p>
+            content: `<p>在除最后一程之外的任何航段通过考核，考核使都会呈上三件<strong>玉制珍玩</strong>，玉印 VII 及以上只呈两件。择一随身，此后整个航程都与你同在。它们是细水长流的小小增益：更便宜的丝绸、免费的首次密语、减半的护航费、更低的维护费、一次破产之际的救赎、下一场考核更宽松的要求，如此种种。</p>
 <p>赠礼是个人的，每位船长各择其一；且落选之物就此离场，一段航程之内不会重复同一组选项。</p>
 <p><strong>负担</strong>是账簿的另一面。朝廷监视便是其一：${watch?.descZh ?? watch?.desc ?? ""} 那场考核结束后便自行解除。</p>
 <p>你的「船只」页会列明随船的珍玩，并标出已经用去的那几件。</p>`,
@@ -1969,7 +1969,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
   <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
 </ul>
-<p>「船只」页会列出每条商路及其件数。点亮的加成会落在界面所报的同一套价格、工钱与酬劳上，卡片与账单永远对得上。</p>`,
+<p>「船只」页会列出每条商路及其件数。点亮的加成会落在界面所报的同一套价格、工钱与报酬上，卡片与账单永远对得上。</p>`,
           },
           {
             title: "📜 海上见闻",
@@ -2160,7 +2160,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Can't cover this round's wages or maintenance? Ask the harbor for a loan, right on the settlement screen
 • Any captain with enough Gold can lend it to you on the spot; it's in your hands immediately
 • Repay it any time before the voyage's last round ends, or it's taken from your funds automatically and handed to your lender
-• Still short when the voyage finishes? That unpaid loan is what bankrupts you, not the round it was borrowed in
+• Still short when the voyage finishes? The shortfall is settled then and the voyage is marked as defaulted, not the round the Gold was borrowed in
 • Lending Gold raises your own reputation, scaled to how much you lent
 
 🛡️ Backing:
@@ -2219,7 +2219,7 @@ Captain's Legacy:
 • Every voyage's final Reputation becomes Renown XP on your account the moment the voyage ends, win or lose
 • Renown is permanent: it survives a restart and carries into every future voyage, in any harbor, unlike Gold, cargo, and ship level
 • ${horizon ? "In a Horizon Voyage, Renown adds no starting Gold: it opens Almanac pages and more Captain Origins. Jade Seals open by clearing each seal in turn" : "Each Renown level above the first grants a small Gold bonus at the start of your next fresh voyage, up to +60"}
-• ${solo ? "A solo voyage crowns no one, but your Reputation and Renown are recorded all the same" : "Whoever ends a voyage with the highest Reputation among everyone who reached the endgame screen is crowned Sea Master"}
+• ${solo ? "A solo voyage crowns no one, but your Reputation and Renown are recorded all the same" : "Whoever finishes with the highest Reputation among everyone who completed the voyage is crowned Sea Master"}
 • Check your current Renown level, title, and Sea Master crowns any time from the Lobby
 
 🌊 Round Phases:
@@ -2318,9 +2318,9 @@ ${horizon ? horizonCharterCopyZh(cfg) : charterCopyZh(cfg)}
 
 🔮 牙行密语：
 • 第一阶段：点击「牙行密语」打开窗口
-• 花费 5 金币，买一则关于第二阶段需求的「传闻」
+• 花费 5 金币，买一则关于第二阶段需求的「密语」
 • 已探明的内情将确保对应的订单出现
-• 传闻永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的传闻，但方位会泄露，本回合的遇袭风险随之升高，事发时日志会有明言" : ""}
+• 密语永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的密语，但方位会泄露，本回合的遇袭风险随之升高，事发时日志会有明言" : ""}
 ${
   solo
     ? ""
@@ -2353,7 +2353,7 @@ ${
 • 第三阶段、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
 • 花去现有金币的 ${escortPct(cfg)} 雇一支护航，便可确保平安通过
 • 这一选择必须在该回合的海盗掷骰之前做出
-${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔酬劳固定的大订单\n• 旨意订单是唯一免征增值税的订单\n• 港内每位船长分到同一份旨意，因此这是一场竞逐\n` : ""}${
+${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔报酬固定的大订单\n• 旨意订单是唯一免征增值税的订单\n• 港内每位船长分到同一份旨意，因此这是一场竞逐\n` : ""}${
     solo
       ? ""
       : `📣 码头传闻：
@@ -2384,7 +2384,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 付不出本回合的工钱或维护费？就在结算界面上向港口开口借款
 • 任何金币足够的船长都能当场相借；钱立刻到你手里
 • 在航程最后一回合结束前随时归还，否则会自动从你的资金中划出，交到债主手上
-• 航程结束时仍未还清？让你破产的是这笔未还的借款，而不是借它的那个回合
+• 航程结束时仍未还清？欠款会在那时结清，航程以借贷违约收场，而不是在借钱的回合就了断
 • 借出金币会提升你自己的声望，数额与借出的多少相称
 
 🛡️ 担保：
@@ -2401,8 +2401,8 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 集市日：该港市场多出两批货物
 • 船坞：船只升级费用便宜四分之一，船只模块抽取提供四个选项
 • 会馆：以此为停靠港时雇得的匠人，一到手便是熟练匠
-• 税关：牙行传闻免费，所得税高出五个百分点
-• 海盗水域：订单酬劳多两成，海盗掷骰在各项减免之前高出十个百分点
+• 税关：牙行密语免费，所得税高出五个百分点
+• 海盗水域：订单报酬多两成，海盗掷骰在各项减免之前高出十个百分点
 • 庙宇：花些钱卸下一重负担，或从两件玉制珍玩中挑一件买下，价格随航段递增
 
 ⚖️ 朝廷考核：
@@ -2410,7 +2410,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 贡金：缴纳一定数额的金币
 • 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；清掉那笔订单，便清掉了征课
 • 功业：本回合内完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币
-• 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单酬劳缩水，或整整一回合没有福缘
+• 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单报酬缩水，或整整一回合没有福缘
 • ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}
 • 状态面板与结算界面所示的要求与敕令，都已把朝廷监视与皇命恩诏计入其中
 
@@ -2443,12 +2443,12 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 每段航程的最终声望，不论胜负，都会在航程结束的那一刻化作你账号上的名望经验
 • 名望是永久的：它经得起重开，并伴你走进此后在任何港口出发的每一段航程，不像金币、货物与船只等级
 • ${horizon ? "在远洋航程中，名望不带来启航资金：它开启航海宝鉴的书页与更多船长出身。玉印须逐枚通过方能开启" : "名望每升一级，下一段全新航程启航时都会多得少许金币，至多 +60"}
-• ${solo ? "独自航行无人称霸，但你的声望与名望仍会如实记录" : "在走到终章画面的船长之中，声望最高者加冕海上霸主"}
+• ${solo ? "独自航行无人称霸，但你的声望与名望仍会如实记录" : "在顺利完成航程的船长之中，声望最高者加冕海上霸主"}
 • 随时可从大厅查看你当前的名望等级、称号与海上霸主的冠冕数
 
 🌊 回合阶段：
 ${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}福缘抽取：为本回合挑选一项福缘
-1. 港口采购：在港口购买主材（以及牙行传闻）
+1. 港口采购：在港口购买主材（以及牙行密语）
 ${solo ? "" : "   ↳ 随后开启易物窗口，在匠人管理之前\n"}匠人管理：雇佣匠人并指派下回合的生产活计
 2. 交易阶段：完成订单
 3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}
@@ -2597,8 +2597,8 @@ ${WORKER_TYPES.filter(
 • 需多少雇多少
 
 🔮 牙行密语之策：
-1. 手头有余钱时，早些买下传闻
-2. 囤住揭晓的货品，锁定第二阶段的利润
+1. 手头有余钱时，早些买下密语
+2. 囤住揭晓的货物，锁定第二阶段的利润
 3. 在打探消息与其他投资之间留有余地
 
 🛒 采购之策：
@@ -2612,7 +2612,7 @@ ${
 1. 先把整个航段读完：每张卡片都写明下一站，本回合的市场能提前两回合筹划
 2. 集市日最适合手头有钱可花的回合，船坞最适合正该升级的回合
 3. 会馆让一次寻常的雇佣直接得到熟练匠人，不妨在那一回合添一位新匠人
-4. 税关在结算时抽税更重，趁早用掉它免费的传闻，并为多出的税留好余钱
+4. 税关在结算时抽税更重，趁早用掉它免费的密语，并为多出的税留好余钱
 5. 庙宇是难关当前卸下负担最稳妥的途径；它的价格随航段上涨，需要就趁早
 6. 海盗水域利害兼有：船舱带着金币时，若订单没有着落，切勿驶入
 7. 见闻里写概率的词，就是掷骰真正使用的权重。若某个选择可能在考核之前落下「欠下人情」，请把它押上的分量与眼前将到期的要求放在一起掂量

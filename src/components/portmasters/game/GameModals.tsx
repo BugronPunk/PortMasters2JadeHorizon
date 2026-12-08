@@ -212,7 +212,7 @@ export function RumorBoardModal({
           </DialogTitle>
           <DialogDescription>
             {zh
-              ? "花费金币，提前探知第二阶段的需求传闻！"
+              ? "花费金币，提前探知第二阶段的需求密语！"
               : "Spend Gold to reveal Phase 2 demand rumors!"}
           </DialogDescription>
         </DialogHeader>
@@ -223,7 +223,7 @@ export function RumorBoardModal({
           >
             🔮{" "}
             {zh
-              ? `购得${rumorCount}条传闻`
+              ? `购得${rumorCount}条密语`
               : rumorCount === 1
                 ? "Buy Rumor"
                 : `Buy ${rumorCount} Rumors`}{" "}
@@ -248,7 +248,7 @@ export function RumorBoardModal({
           ) : (
             <div className="text-muted-foreground text-center py-5 text-sm">
               {zh
-                ? "✨ 尚未有传闻揭晓……花费金币，听听牙行的低语。"
+                ? "✨ 尚未有密语揭晓……花费金币，听听牙行的低语。"
                 : "✨ No rumors revealed yet... Spend Gold to listen to the Broker's whispers."}
             </div>
           )}

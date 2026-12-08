@@ -22,7 +22,9 @@ import {
   helperReputationCapFor,
 } from "../../src/lib/game/constants";
 import {
+  finishSettlement,
   grantLoan,
+  hireWorker,
   pledgeBacking,
   receiveBackedCoverage,
   receiveBackingOutcome,
@@ -221,6 +223,34 @@ test("a borrower who can cover the debt reports it in full and does not default"
   );
   assertEqual(calledAmount, 0, "the pledge is never called on");
   assertEqual(refundAmount, 20, "the pledge comes back whole");
+});
+
+test("a mid voyage bankruptcy still reports the loan closure", () => {
+  // Bankruptcy ends the voyage just as the final round does, so a loan
+  // outstanding at that moment must be settled. Leaving it open would strand
+  // the lender and the backer's pledge exactly as the zero Gold default above
+  // once did.
+  const state = createInitialGameState(0, 1, 0, "fair_winds");
+  state.money = 100;
+  hireWorker(state, "weaver", []);
+  state.money = 0;
+  state.debts = [
+    {
+      id: "debt-bankrupt",
+      counterpartyId: "lender-1",
+      counterpartyName: "Lender L",
+      amount: 60,
+    },
+  ];
+  const logs: string[] = [];
+  finishSettlement(state, logs);
+  assertEqual(state.phase, "bankruptcy", "unpayable wages end the voyage");
+  assert(state.gameOver, "the state is terminal");
+  const pending = state._pendingDebtSettlements ?? [];
+  assertEqual(pending.length, 1, "the loan closure is reported");
+  assertEqual(pending[0].amount, 0, "an empty purse reports exactly 0");
+  assert(state.defaultedDebt, "the default is recorded");
+  assertEqual(state.debts.length, 0, "the debt is cleared from the borrower");
 });
 
 // ========== The helper Reputation ceiling ==========

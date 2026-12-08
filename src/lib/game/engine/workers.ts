@@ -196,7 +196,11 @@ export function payWages(
   // a charter that brings new artisans is paid for without touching this.
   const bills = WORKER_TYPES.map((w) => {
     const count = (state.workers[w.id] ?? []).length;
-    return { count, plural: w.plural, due: count * getHireCost(state, w.id) };
+    return {
+      count,
+      noun: count === 1 ? w.label : w.plural,
+      due: count * getHireCost(state, w.id),
+    };
   }).filter((b) => b.due > 0);
   const total = bills.reduce((sum, b) => sum + b.due, 0);
   if (total === 0) return true;
@@ -205,7 +209,7 @@ export function payWages(
     state.workerWages += total;
     state.roundCosts += total;
     for (const b of bills) {
-      logs.push(`💰 Paid wages for ${b.count} ${b.plural}: ${b.due} Gold`);
+      logs.push(`💰 Paid wages for ${b.count} ${b.noun}: ${b.due} Gold`);
     }
     return true;
   }

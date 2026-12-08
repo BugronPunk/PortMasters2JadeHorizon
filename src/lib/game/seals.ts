@@ -55,7 +55,7 @@ export const SEALS: readonly Seal[] = [
     nameZh: "商路萧条",
     icon: "📉",
     rule: "One fewer trade order is dealt each round.",
-    ruleZh: "每回合少发一张贸易订单。",
+    ruleZh: "每回合少发一张交易订单。",
     effect: "One fewer order",
     effectZh: "订单少一张",
   },

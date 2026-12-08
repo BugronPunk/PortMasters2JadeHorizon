@@ -649,6 +649,7 @@ function applyTidingEffects(
         if (paid > 0) {
           state.money -= paid;
           state.roundCosts += paid;
+          state.otherCosts += paid;
         }
         parts.push(
           paid === due
@@ -875,6 +876,7 @@ export function takeTempleCurio(state: GameState, id: string, logs: string[]) {
   }
   state.money -= cost;
   state.roundCosts += cost;
+  state.otherCosts += cost;
   state.curios.push(id);
   state.curioDeck = state.curioDeck.filter((x) => x !== id);
   state.templeCurioChoices = [];
@@ -901,6 +903,7 @@ export function shedBurdenAtTemple(
   }
   state.money -= cost;
   state.roundCosts += cost;
+  state.otherCosts += cost;
   state.burdens = state.burdens.filter((b) => b !== burdenId);
   state.templeUsedRound = state.currentRound;
   const burden = burdenById(burdenId);

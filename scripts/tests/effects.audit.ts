@@ -48,6 +48,7 @@ import {
 import { SEALS } from "../../src/lib/game/seals";
 import { GLOSSARY } from "../../src/lib/game/glossary";
 import { GLOSSARY_ZH } from "../../src/lib/game/glossary.zh";
+import { translateLogEntry } from "../../src/lib/game/logText";
 import {
   applyBoon,
   calcTransportCost,
@@ -428,7 +429,7 @@ test("brokers_network: each rumor costs 2 Gold and a purchase reveals 2", () => 
   );
 });
 
-test("salvage_crane: 30% chance to refund the round's transport cost on order complete", () => {
+test("salvage_crane: 30% chance to refund an order's freight on completion", () => {
   const s = freshState();
   s.shipLevel = 1;
   equipModule(s, mod("salvage_crane"), null, []);
@@ -471,6 +472,30 @@ test("salvage_crane: 30% chance to refund the round's transport cost on order co
     s2.money,
     before2 - transport2 + 50,
     "salvage roll at or above 0.3: no refund",
+  );
+});
+
+test("ledger counts use the singular after one order", () => {
+  const s = freshState();
+  s.shipLevel = 1;
+  s.inventory["Hemp"] = 10;
+  s.customerCards = [
+    order({
+      id: 0,
+      resources: [{ type: "Hemp", required: 1 }],
+      reward: 50,
+      isProductOrder: false,
+    }),
+  ];
+  const logs: string[] = [];
+  completeOrder(s, 0, logs);
+  assert(
+    logs.includes("📊 Completed 1 transaction"),
+    "one completed order reads singular",
+  );
+  assert(
+    !logs.some((line) => line.includes("1 transactions")),
+    "no one transactions line",
   );
 });
 
@@ -946,7 +971,7 @@ test("explainVAT names the artisan who actually makes each good", () => {
   }
 });
 
-test("explainExpectedPrice applies the Kiln Cellar and Foreign Quarter Pass per unit cuts", () => {
+test("explainExpectedPrice applies purchase discounts and per unit cuts", () => {
   const plain = freshState("monsoon", 12);
   const s = freshState("monsoon", 12);
   s.equippedModules.push(mod("kiln_cellar"), mod("foreign_quarter_pass"));
@@ -963,6 +988,37 @@ test("explainExpectedPrice applies the Kiln Cellar and Foreign Quarter Pass per 
     assertEqual(after.min, before.min - cut, `${good} min`);
     assertEqual(after.max, before.max - cut, `${good} max`);
   }
+
+  // Finished goods carry the Merchant's Charm and Smuggler's Hold discounts
+  // their market cards charge, in the same order explainCardPrice applies them.
+  const charm = freshState("monsoon", 12);
+  charm.modifierFlags.purchase_discount = 0.15;
+  const productBefore = explainExpectedPrice(plain, "Sachet");
+  const productAfter = explainExpectedPrice(charm, "Sachet");
+  assertEqual(
+    productAfter.min,
+    Math.floor(productBefore.min * 0.85),
+    "Sachet with Merchant's Charm min",
+  );
+  assertEqual(
+    productAfter.max,
+    Math.floor(productBefore.max * 0.85),
+    "Sachet with Merchant's Charm max",
+  );
+  const hold = freshState("monsoon", 12);
+  hold.shipLevel = 1;
+  equipModule(hold, mod("smugglers_hold"), null, []);
+  const productHeld = explainExpectedPrice(hold, "Sachet");
+  assertEqual(
+    productHeld.min,
+    Math.floor(productBefore.min * 0.85),
+    "Sachet with Smuggler's Hold min",
+  );
+  assertEqual(
+    productHeld.max,
+    Math.floor(productBefore.max * 0.85),
+    "Sachet with Smuggler's Hold max",
+  );
 });
 
 test("quoteOrder predicts completeOrder to the coin, every deterministic effect included", () => {
@@ -1140,6 +1196,55 @@ test("the round end income tax counts each cost once", () => {
   );
   assert(logs.includes("   📦 Materials: 60 Gold"), "materials reported");
   assert(logs.includes("   ⚓ Freight: 51 Gold"), "freight is the remainder");
+});
+
+test("the round end ledger keeps non freight setbacks out of Freight", () => {
+  // Tiding losses and temple purchases add to roundCosts without being
+  // freight. Before they had their own bucket, they silently inflated the
+  // Freight line and made the breakdown disagree with the quote history.
+  const s = freshState();
+  s.phase = 4;
+  s.money = 1000;
+  s.roundRevenue = 300;
+  s.roundCosts = 150;
+  s.materialCosts = 60;
+  s.workerWages = 24;
+  s.maintenanceCosts = 15;
+  s.otherCosts = 20;
+  const logs: string[] = [];
+  skipUpgrade(s, logs);
+  assert(
+    logs.includes("   ⚓ Freight: 31 Gold"),
+    "freight is what remains after other costs are named",
+  );
+  assert(
+    logs.includes("   🧾 Other Costs: 20 Gold"),
+    "the non freight setbacks get their own line",
+  );
+  assertEqual(
+    translateLogEntry("   🧾 Other Costs: 20 Gold", "zh"),
+    "   🧾 其他支出：20 金币",
+    "the new ledger line reads in Chinese",
+  );
+});
+
+test("the income tax line reports the rate actually charged", () => {
+  // Smuggler's Hold multiplies the charge after incomeTaxRate is computed.
+  // Printing the nominal 10% next to 18 Gold taken overstated how much of
+  // the 150 Gold profit the captain kept.
+  const s = freshState();
+  s.shipLevel = 1;
+  equipModule(s, mod("smugglers_hold"), null, []);
+  s.phase = 4;
+  s.money = 1000;
+  s.roundRevenue = 300;
+  s.roundCosts = 150;
+  const logs: string[] = [];
+  skipUpgrade(s, logs);
+  assert(
+    logs.includes("🏛️ Income Tax Paid (12%): 18 Gold"),
+    "the log shows the effective 12% rate, not the nominal 10%",
+  );
 });
 
 test("a crew of only charter artisans can still be offered Artisan's Inspiration", () => {
