@@ -43,6 +43,7 @@ import type { GameContext, GameState, OrderCard } from "../types";
 import { activeEdict, hasCurio, hasModule, lineLit, streamRng } from "./core";
 import { activeChartTrait, levyOrderFor } from "./horizon";
 import {
+  dealPorts,
   genMixedOrder,
   genProductOrder,
   genRawOrder,
@@ -561,26 +562,38 @@ export function startPhase2(
     marketCountsFor(state, state.currentRound).order -
       sealOrderPenalty(state.seal),
   );
-  for (let i = 0; i < orderCount; i++) {
-    state.customerCards.push({ id: i, ...genMixedOrder(orderRng, orderPools) });
-  }
   const extraOrders = state.modifierFlags.extra_order ?? 0;
+  // [HORIZON 04] Teahouse Token adds one more buyer after the rest of the board.
+  const teahouse = hasCurio(state, "teahouse_token") ? 1 : 0;
+  // Every order on the board, Merchants and Teahouse included, takes its port
+  // from one dealt deck, so a name repeats only once the board outgrows the ports.
+  const boardPorts = dealPorts(
+    orderRng,
+    orderPools.ports,
+    orderCount + extraOrders + teahouse,
+  );
+  for (let i = 0; i < orderCount; i++) {
+    state.customerCards.push({
+      id: i,
+      ...genMixedOrder(orderRng, orderPools, boardPorts[i]),
+    });
+  }
   for (let i = 0; i < extraOrders; i++) {
     const nextId = orderCount + i;
     state.customerCards.push({
       id: nextId,
-      ...genMixedOrder(orderRng, orderPools),
+      ...genMixedOrder(orderRng, orderPools, boardPorts[nextId]),
     });
     logs.push("🛍️ Merchants Converge: One extra order appeared.");
   }
-  // [HORIZON 04] Teahouse Token: one more buyer, drawn from the same seeded
-  // stream after the rest of the board, so the cards before it never shift.
-  if (hasCurio(state, "teahouse_token")) {
+  // Drawn from the same seeded stream after the rest of the board, so the
+  // cards before it never shift.
+  if (teahouse) {
     const nextId =
       state.customerCards.reduce((m, c) => Math.max(m, c.id), -1) + 1;
     state.customerCards.push({
       id: nextId,
-      ...genMixedOrder(orderRng, orderPools),
+      ...genMixedOrder(orderRng, orderPools, boardPorts[nextId]),
     });
     logs.push("🍵 Teahouse Token: one extra buyer joined your board.");
   }

@@ -46,7 +46,7 @@ Five independent dials, each derived by a pure helper rather than hardcoded into
 | ----------------------- | ------------------------------ | -------------------------- | -------------------------- |
 | Resources               | Hemp, Silk, Tea                | Porcelain Clay, Copper Ore | Spices, Pearls             |
 | Products                | Linen, Cotton, Brocade, Sachet | Bronze Mirror, Celadon     | Foreign Balm, Pearl String |
-| Ports                   | 5 domestic                     | Fuzhou, Goryeo             | Srivijaya, Dashi           |
+| Ports                   | 7 domestic                     | Fuzhou, Goryeo             | Srivijaya, Dashi, Calicut  |
 | Artisans                | weaver, master, sachet maker   | coppersmith, potter        | perfumer, jeweler          |
 | Boons, Modules, Monsoon | tier 0 set                     | tier 1 set                 | tier 2 set                 |
 

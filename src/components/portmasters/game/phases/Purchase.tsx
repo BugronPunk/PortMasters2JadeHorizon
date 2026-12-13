@@ -6,6 +6,7 @@ import {
   completePhase1,
   explainCardPrice,
   getCardFinalCost,
+  portCheapens,
   purchaseCard,
 } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
@@ -88,6 +89,10 @@ export function Purchase({
 }) {
   const resolveColor = itemColorResolver(colorFor);
   const { locale } = useLocale();
+  // A Horizon board is held at the port of call, so every card names the same
+  // port. That name is shown once above the board instead of on each card.
+  const boardPort =
+    game.mode === "horizon" && game.portOfCall ? game.portOfCall : null;
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -113,6 +118,16 @@ export function Purchase({
         }
       />
       <MarketPriceReference game={game} colorFor={resolveColor} />
+      {boardPort && (
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <Term term={boardPort}>
+            <span>📍 {localeName(boardPort, PORT_NAMES_ZH, locale)}</span>
+          </Term>
+          <span className="text-xs font-normal text-muted-foreground">
+            {uiString("port_of_call", locale)}
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {game.resourceCards.map((c) => {
           const finalCost = getCardFinalCost(game, c);
@@ -130,8 +145,16 @@ export function Purchase({
               )}
             >
               <div className="px-3.5 py-2 text-xs font-semibold border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-between">
-                <span>📍 {localeName(c.port, PORT_NAMES_ZH, locale)}</span>
-                <span className="text-muted-foreground">
+                <span>
+                  {c.port !== boardPort && (
+                    <Term term={c.port}>
+                      <span>
+                        📍 {localeName(c.port, PORT_NAMES_ZH, locale)}
+                      </span>
+                    </Term>
+                  )}
+                </span>
+                <span className="shrink-0 whitespace-nowrap pl-2 text-muted-foreground">
                   {c.isProductCard
                     ? uiString("product", locale)
                     : uiString("raw_material", locale)}
@@ -139,7 +162,10 @@ export function Purchase({
               </div>
               <div className="p-3.5 flex-1 space-y-1.5">
                 {c.resources.map((r, i) => (
-                  <div key={i} className="flex items-center text-[12px]">
+                  <div
+                    key={i}
+                    className="flex flex-wrap items-center gap-y-0.5 text-[12px]"
+                  >
                     <ItemIcon item={r.type} className="mr-1.5 h-4 w-4" />
                     <Term
                       term={r.type}
@@ -153,7 +179,12 @@ export function Purchase({
                       </span>
                     </Term>
                     <span className="mx-1.5">×{r.quantity}</span>
-                    <span className="ml-auto text-muted-foreground">
+                    {!c.isProductCard && portCheapens(c.port, r.type) && (
+                      <span className="mr-1.5 whitespace-nowrap rounded bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {uiString("cheaper_here", locale)}
+                      </span>
+                    )}
+                    <span className="ml-auto whitespace-nowrap text-muted-foreground">
                       {uiString("per_unit", locale)}: {r.price}💰
                     </span>
                   </div>

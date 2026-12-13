@@ -74,16 +74,38 @@ export function poolsFor(state: GameState): MarketPools {
   };
 }
 
+// Deals one port per card from shuffled decks of the open ports. Every port
+// comes round once before any repeats, so a board shows a name twice only once
+// it holds more cards than there are open ports. Drawn from the board's own
+// seeded stream, so a reload rebuilds the same board.
+export function dealPorts(
+  rng: Rng,
+  ports: readonly string[],
+  count: number,
+): string[] {
+  const dealt: string[] = [];
+  while (dealt.length < count) {
+    const deck = [...ports];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = randInt(rng, 0, i);
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    dealt.push(...deck);
+  }
+  return dealt.slice(0, count);
+}
+
 export function genRawOrder(
   rng: Rng,
   pools: MarketPools,
   filter: string | null = null,
   quantityOverride?: number,
+  dealtPort: string | null = null,
 ): Omit<OrderCard, "id"> {
   const num = randInt(rng, 1, 3);
   const resources: { type: string; required: number }[] = [];
   const available = [...pools.resources];
-  const port = pick(rng, pools.ports);
+  const port = dealtPort ?? pick(rng, pools.ports);
   let total = 0;
   if (pools.resources.includes(filter ?? "")) {
     const req = quantityOverride ?? randInt(rng, 2, 5);
@@ -114,13 +136,14 @@ export function genProductOrder(
   pools: MarketPools,
   filter: string | null = null,
   quantityOverride?: number,
+  dealtPort: string | null = null,
 ): Omit<OrderCard, "id"> {
   const product =
     filter && pools.products.includes(filter)
       ? filter
       : pick(rng, pools.products);
   const req = quantityOverride ?? randInt(rng, 1, 3);
-  const port = pick(rng, pools.ports);
+  const port = dealtPort ?? pick(rng, pools.ports);
   const basePrice = randInt(
     rng,
     PRODUCT_PRICES[product][0],
@@ -149,18 +172,22 @@ export function genProductOrder(
 export function genMixedOrder(
   rng: Rng,
   pools: MarketPools,
+  dealtPort: string | null = null,
 ): Omit<OrderCard, "id"> {
-  return rng() < 0.5 ? genRawOrder(rng, pools) : genProductOrder(rng, pools);
+  return rng() < 0.5
+    ? genRawOrder(rng, pools, null, undefined, dealtPort)
+    : genProductOrder(rng, pools, null, undefined, dealtPort);
 }
 
 function genProductPurchaseCard(
   rng: Rng,
   pools: MarketPools,
   portOverride: string | null = null,
+  dealtPort: string | null = null,
 ): Omit<ResourceCard, "id"> {
   const product = pick(rng, pools.products);
   const qty = randInt(rng, 1, 2);
-  const port = portOverride ?? pick(rng, pools.ports);
+  const port = portOverride ?? dealtPort ?? pick(rng, pools.ports);
   const recipe = RECIPES[product];
   let matCost = 0;
   const details: string[] = [];
@@ -189,6 +216,13 @@ function genProductPurchaseCard(
   };
 }
 
+// A port that buys a good sells it a Gold under base price. The purchase
+// screen reads the same rule for its "Cheaper here" tag, so the tag and the
+// price cannot disagree.
+export function portCheapens(port: string, good: string): boolean {
+  return COMMODITIES[good]?.ports.includes(port) ?? false;
+}
+
 // [MANIFEST 01: The Harbor Pulse] pulse holds a per resource multiplier for
 // this round, e.g. { Silk: 0.08 } meaning Silk runs 8% pricier this round
 // because the room leaned into it last round. Optional and defaulted to an
@@ -199,14 +233,17 @@ function genProductPurchaseCard(
 // card is held at that port (so its own goods carry the home port price) and
 // the draw leans toward the goods that port is known for, at double weight;
 // everything else still appears, so no port is a dead end. With no port of
-// call (every classic voyage) the draw is exactly what it always was.
+// call (every classic voyage) the goods draw is what it always was, and each
+// card's port comes from the board's deal (see startPhase1) instead.
 function genResourceCard(
   rng: Rng,
   pools: MarketPools,
   pulse: Record<string, number> = {},
   portOverride: string | null = null,
+  dealtPort: string | null = null,
 ): Omit<ResourceCard, "id"> {
-  if (rng() < 0.3) return genProductPurchaseCard(rng, pools, portOverride);
+  if (rng() < 0.3)
+    return genProductPurchaseCard(rng, pools, portOverride, dealtPort);
   const num = randInt(rng, 1, 3);
   const resources: { type: string; quantity: number; price: number }[] = [];
   const available = [...pools.draw.items];
@@ -219,7 +256,7 @@ function genResourceCard(
     const total = probs.reduce((s, p) => s + p, 0);
     if (total > 0) probs = probs.map((p) => p / total);
   }
-  const port = portOverride ?? pick(rng, pools.ports);
+  const port = portOverride ?? dealtPort ?? pick(rng, pools.ports);
   for (let i = 0; i < num; i++) {
     if (!available.length) break;
     let r = rng(),
@@ -238,7 +275,7 @@ function genResourceCard(
     const qty = randInt(rng, 1, 3);
     const [min, max] = COMMODITIES[chosen].basePrice;
     const base = randInt(rng, min, max);
-    let price = COMMODITIES[chosen].ports.includes(port) ? base - 1 : base + 1;
+    let price = portCheapens(port, chosen) ? base - 1 : base + 1;
     const nudge = pulse[chosen];
     if (nudge) price = Math.max(1, Math.round(price * (1 + nudge)));
     resources.push({ type: chosen, quantity: qty, price });
@@ -443,10 +480,21 @@ export function startPhase1(
   const portOfCall = state.mode === "horizon" ? state.portOfCall : null;
   if (portOfCall)
     logs.push(`⚓ The market is held at ${portOfCall}, your port of call.`);
+  // With no port of call, the board's ports are dealt up front, so each card
+  // names a port the board has not yet shown until every open port has come round.
+  const boardPorts = portOfCall
+    ? null
+    : dealPorts(marketRng, marketPools.ports, purchaseCount);
   for (let i = 0; i < purchaseCount; i++) {
     state.resourceCards.push({
       id: i,
-      ...genResourceCard(marketRng, marketPools, state.harborPulse, portOfCall),
+      ...genResourceCard(
+        marketRng,
+        marketPools,
+        state.harborPulse,
+        portOfCall,
+        boardPorts?.[i] ?? null,
+      ),
     });
   }
 }

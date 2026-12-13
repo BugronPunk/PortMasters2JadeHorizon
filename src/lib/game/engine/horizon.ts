@@ -263,7 +263,7 @@ const CHART_TIER_PORTS: readonly (readonly string[])[] = [
 
 // The ports a leg's chart can use: every port the voyage has opened by that
 // leg. The first leg sails the home coast; the second adds Fuzhou and Goryeo
-// and the third Srivijaya and Dashi, matching the content tier each leg
+// and the third Srivijaya, Dashi and Calicut, matching the content tier each leg
 // opens, so the horizon widens instead of moving. A leg past the authored
 // tiers keeps every port.
 export function chartPortsForLeg(leg: number): readonly string[] {

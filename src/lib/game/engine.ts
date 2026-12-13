@@ -97,6 +97,7 @@ export {
   applyHarborPulse,
   applyTidewatchSurge,
   completePhase1,
+  portCheapens,
   purchaseCard,
   startPhase1,
   tallyPurchasesByResource,

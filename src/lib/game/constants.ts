@@ -159,9 +159,15 @@ export const PORTS_TIER0 = [
   "Ningbo Port",
   "Yangzhou Port",
   "Hangzhou Port",
+  "Xiamen Port",
+  "Wenzhou Port",
 ] as const;
 export const PORTS_TIER1 = ["Fuzhou Port", "Goryeo Port"] as const;
-export const PORTS_TIER2 = ["Srivijaya Port", "Dashi Port"] as const;
+export const PORTS_TIER2 = [
+  "Srivijaya Port",
+  "Dashi Port",
+  "Calicut Port",
+] as const;
 
 // [BILINGUAL] Lookup maps for item and port display names. Used by
 // localeName() so components can resolve a name without touching the
@@ -195,6 +201,9 @@ export const PORT_NAMES_ZH: Record<string, string> = {
   "Goryeo Port": "高丽港",
   "Srivijaya Port": "三佛齐港",
   "Dashi Port": "大食港",
+  "Xiamen Port": "厦门港",
+  "Wenzhou Port": "温州港",
+  "Calicut Port": "古里港",
 };
 
 export const RECIPES: Record<
@@ -239,20 +248,32 @@ export const COMMODITIES: Record<
   string,
   { ports: string[]; basePrice: [number, number] }
 > = {
-  Hemp: { ports: ["Quanzhou Port", "Ningbo Port"], basePrice: [3, 6] },
-  Silk: { ports: ["Hangzhou Port", "Yangzhou Port"], basePrice: [6, 10] },
-  Tea: { ports: ["Guangzhou Port", "Quanzhou Port"], basePrice: [10, 14] },
+  Hemp: {
+    ports: ["Quanzhou Port", "Ningbo Port", "Xiamen Port"],
+    basePrice: [3, 6],
+  },
+  Silk: {
+    ports: ["Hangzhou Port", "Yangzhou Port", "Xiamen Port"],
+    basePrice: [6, 10],
+  },
+  Tea: {
+    ports: ["Guangzhou Port", "Quanzhou Port", "Wenzhou Port"],
+    basePrice: [10, 14],
+  },
   "Porcelain Clay": {
-    ports: ["Quanzhou Port", "Fuzhou Port"],
+    ports: ["Quanzhou Port", "Fuzhou Port", "Wenzhou Port"],
     basePrice: [8, 12],
   },
   "Copper Ore": {
     ports: ["Guangzhou Port", "Goryeo Port"],
     basePrice: [10, 15],
   },
-  Spices: { ports: ["Srivijaya Port", "Dashi Port"], basePrice: [14, 20] },
+  Spices: {
+    ports: ["Srivijaya Port", "Dashi Port", "Calicut Port"],
+    basePrice: [14, 20],
+  },
   Pearls: {
-    ports: ["Guangzhou Port", "Srivijaya Port"],
+    ports: ["Guangzhou Port", "Srivijaya Port", "Calicut Port"],
     basePrice: [16, 24],
   },
 };

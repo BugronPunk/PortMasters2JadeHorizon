@@ -16,6 +16,7 @@ import {
 } from "./harness";
 import {
   DIFFICULTIES,
+  type Difficulty,
   normalizeDifficulty,
   roundsFor,
   unlockedTierFor,
@@ -270,7 +271,7 @@ test("unlockedPorts/Products/Boons/Modules grow in lockstep with the same tier s
     ["open_waters", 8, 2],
   ];
   for (const [diff, round, tier] of roundsAndTiers) {
-    const expectedPortCount = tier === 0 ? 5 : tier === 1 ? 7 : 9;
+    const expectedPortCount = tier === 0 ? 7 : tier === 1 ? 9 : 12;
     const expectedBoonCount = tier === 0 ? 8 : tier === 1 ? 11 : 14;
     const expectedModuleCount = tier === 0 ? 8 : tier === 1 ? 11 : 14;
     assertEqual(
@@ -288,6 +289,25 @@ test("unlockedPorts/Products/Boons/Modules grow in lockstep with the same tier s
       expectedModuleCount,
       `${diff} r${round} modules`,
     );
+  }
+});
+
+test("the open port pool holds one name more than the largest board, in every round and mode", () => {
+  for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[]) {
+    for (const mode of ["classic", "horizon"] as const) {
+      const voyage = { difficulty, mode };
+      for (let round = 1; round <= 16; round++) {
+        const counts = marketCountsFor(voyage, round);
+        // One card of headroom for Tidewatch Alert or Merchants Converge.
+        // Teahouse Token can still add one more on a Horizon board, so the
+        // largest boards may repeat a single name.
+        const largest = Math.max(counts.purchase, counts.order) + 1;
+        assert(
+          unlockedPorts(voyage, round).length >= largest,
+          `${difficulty} ${mode} r${round}: needs ${largest} port names`,
+        );
+      }
+    }
   }
 });
 

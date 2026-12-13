@@ -278,6 +278,8 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Waiting for captains before setting sail.",
     zh: "等待各位船长选定后再行起锚。",
   },
+  port_of_call: { en: "Port of call", zh: "停靠港" },
+  cheaper_here: { en: "Cheaper here", zh: "此港更便宜" },
 
   // ----- Bankruptcy -----
   bankrupt_body_solo: {
