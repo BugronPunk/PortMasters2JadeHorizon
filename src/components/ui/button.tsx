@@ -11,6 +11,12 @@ const buttonVariants = cva(
       variant: {
         default:
           "pm-grad-primary text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.33_0.075_168/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.33_0.075_168/0.45)]",
+        // The default's ramp, shadow and hover in the game's amber and in sea
+        // blue, for a call to action that should read as its own while
+        // still belonging beside the jade one.
+        amber:
+          "pm-grad-amber text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.4_0.1_50/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.4_0.1_50/0.45)]",
+        tide: "pm-grad-tide text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.32_0.065_232/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.32_0.065_232/0.45)]",
         destructive:
           "bg-destructive text-white shadow-[0_3px_10px_-5px_oklch(0.45_0.15_28/0.38)] hover:brightness-[1.035]",
         outline:

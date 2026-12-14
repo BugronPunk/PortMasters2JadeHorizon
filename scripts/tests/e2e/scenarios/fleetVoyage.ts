@@ -104,6 +104,16 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         (await pageB.locator('[data-fleet="charter"]').count()) === 0,
         "expected the guest not to see the host's charter card",
       );
+      // The guest is told the host can charter, without a button of its own.
+      await pageB
+        .locator('[data-fleet="charter-wait"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      assert(
+        (await pageB
+          .getByRole("button", { name: "Charter as a Fleet" })
+          .count()) === 0,
+        "expected no Charter as a Fleet button for a captain who is not the host",
+      );
     });
 
     await test("chartering opens the roster, and the host's Ensign reaches every captain", async () => {
@@ -202,6 +212,16 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
             box.y + box.height <= vp.height + 1,
           `expected the Fleet bar to fit inside a ${vp.width}x${vp.height} ${vp.name}`,
         );
+        // The dock shares the Fleet Ticker's row above the play area, so
+        // it never takes height from the phase the way a panel under it
+        // would.
+        const stage = await pageA
+          .getByText("🧭 The Sea Chart", { exact: true })
+          .boundingBox();
+        assert(
+          !!box && !!stage && box.y + box.height <= stage.y,
+          `expected the Fleet dock to sit above the play area on ${vp.name}`,
+        );
       }
     });
 
@@ -223,4 +243,81 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
     await ctxA.close();
     await ctxB.close();
   }
+
+  await test("a harbor without the Shared Sea Chart tells its host why it cannot sail as a fleet", async () => {
+    const captain = new TestClient(fleetOnUrl);
+    await captain.register(
+      uniqueUsername("fleetC"),
+      "testpass123",
+      "Chart Keeper",
+    );
+    await captain.createRoom({
+      name: "Personal Chart Harbor",
+      difficulty: "fair_winds",
+      mode: "horizon",
+      sharedChart: false,
+    });
+    const { context, page } = await openAuthedPage(fleetOnUrl, captain);
+    try {
+      await page
+        .locator('[data-fleet="charter-closed"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      assert(
+        (await page
+          .getByRole("button", { name: "Charter as a Fleet" })
+          .count()) === 0,
+        "expected no Charter as a Fleet button without the Shared Sea Chart",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("a chartered harbor with five captains stays in harbor", async () => {
+    const admiral = new TestClient(fleetOnUrl);
+    await admiral.register(
+      uniqueUsername("fleetD"),
+      "testpass123",
+      "Crowded Admiral",
+    );
+    const { room: crowded } = await admiral.createRoom({
+      name: "Crowded Fleet Harbor",
+      difficulty: "fair_winds",
+      mode: "horizon",
+      sharedChart: true,
+    });
+    for (let i = 1; i <= 4; i++) {
+      const mate = new TestClient(fleetOnUrl);
+      await mate.register(
+        uniqueUsername(`fleetE${i}`),
+        "testpass123",
+        `Crowded Mate ${i}`,
+      );
+      await mate.joinRoomByCode(crowded.code);
+    }
+    const { context, page } = await openAuthedPage(fleetOnUrl, admiral);
+    try {
+      await page.getByRole("button", { name: "Charter as a Fleet" }).click();
+      await page
+        .locator('[data-fleet="chartered"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await page
+        .getByRole("button", { name: /Start the Voyage/i })
+        .first()
+        .click();
+      await page
+        .getByText(
+          "A fleet can hold at most four captains. The extra captains must leave the harbor before the fleet sets sail.",
+          { exact: true },
+        )
+        .waitFor({ timeout: 10_000 });
+      assert(
+        (await page.getByText("🧭 The Sea Chart", { exact: true }).count()) ===
+          0,
+        "expected the crowded fleet to stay on the Welcome screen",
+      );
+    } finally {
+      await context.close();
+    }
+  });
 }

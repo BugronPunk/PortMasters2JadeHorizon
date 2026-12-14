@@ -36,6 +36,7 @@ import {
   recordVoyageInStats,
 } from "../../src/lib/game/legacy";
 import { MERITS } from "../../src/lib/game/merits";
+import { localizeServerText } from "../../src/lib/i18n/serverText";
 import { SEALS } from "../../src/lib/game/seals";
 import {
   FLEET_ENDINGS,
@@ -62,6 +63,8 @@ import {
   type FleetEvent,
   type FleetState,
   charterRefusal,
+  chartedStartRefusal,
+  FLEET_TOO_MANY_TO_SAIL,
   depositCap,
   fleetFlagOn,
   savedPurse,
@@ -825,6 +828,29 @@ test("only the host charters, before the voyage, a shared Horizon harbor on the 
     charterRefusal({ ...room, sharedChart: false }, "h"),
     "no_shared_chart",
     "a personal chart, where a Rendezvous could not meet",
+  );
+});
+
+test("a chartered harbor with more than four captains cannot set sail", () => {
+  assertSame(
+    [2, 3, 4].map((n) => chartedStartRefusal(true, n)),
+    [null, null, null],
+    "two to four captains sail as a fleet",
+  );
+  assertSame(
+    chartedStartRefusal(true, 5),
+    FLEET_TOO_MANY_TO_SAIL,
+    "a fifth captain keeps the fleet in harbor",
+  );
+  assertSame(
+    chartedStartRefusal(false, 6),
+    null,
+    "a harbor that is not chartered keeps its own rules",
+  );
+  assertSame(
+    localizeServerText(FLEET_TOO_MANY_TO_SAIL, "zh") !== FLEET_TOO_MANY_TO_SAIL,
+    true,
+    "the refusal reads in Chinese too",
   );
 });
 
@@ -5874,11 +5900,17 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
     {
       file: join("src", "server", "realtime.ts"),
       from: "./realtime/fleet",
-      names: ["fleetAdvance", "fleetDeparture", "registerFleetHandlers"],
+      names: [
+        "fleetAdvance",
+        "fleetDeparture",
+        "fleetStartRefusal",
+        "registerFleetHandlers",
+      ],
       uses: [
         [/registerFleetHandlers\(/g, 1],
         [/fleetAdvance\(/g, 1],
         [/fleetDeparture\(/g, 1],
+        [/fleetStartRefusal\(/g, 1],
       ] as [RegExp, number][],
     },
     {

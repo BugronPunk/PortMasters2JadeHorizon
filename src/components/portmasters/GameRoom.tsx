@@ -1164,14 +1164,32 @@ export function GameRoom({
             )}
           <AgeBanner className="min-w-0 flex-1 basis-[22rem]" />
         </div>
-        <FleetTicker
-          socket={socket}
-          roomId={room.id}
-          me={me}
-          initialMembers={members}
-          solo={room.solo}
-          roster={roster}
-        />
+        {/* [FLEET 12] The Fleet dock shares the Fleet Ticker's row, so a
+            fleet voyage keeps the same play area as every other harbor.
+            FleetLayer renders nothing outside a fleet harbor, and the
+            ticker then fills the row exactly as before. */}
+        <div className="flex shrink-0 flex-wrap items-stretch gap-1.5">
+          <div className="min-w-[min(100%,16rem)] flex-1">
+            <FleetTicker
+              socket={socket}
+              roomId={room.id}
+              me={me}
+              initialMembers={members}
+              solo={room.solo}
+              roster={roster}
+            />
+          </div>
+          <FleetLayer
+            socket={socket}
+            room={room}
+            isHost={isHost}
+            memberCount={members.length}
+            game={state.game}
+            act={act}
+            locale={locale}
+            myUserId={me.id}
+          />
+        </div>
 
         {/* One workspace, two shapes. On a laptop or iPad every rail is in
             view at once. On a narrow screen the same four panels become a
@@ -1232,18 +1250,6 @@ export function GameRoom({
                 />
               </div>
               <div className="shrink-0 space-y-2">
-                {/* [FLEET 03] Renders nothing unless Fleet is switched on and
-                    this is a shared Horizon harbor. */}
-                <FleetLayer
-                  socket={socket}
-                  room={room}
-                  isHost={isHost}
-                  memberCount={members.length}
-                  game={state.game}
-                  act={act}
-                  locale={locale}
-                  myUserId={me.id}
-                />
                 <GameControlPanel
                   game={state.game}
                   saving={state.saving}

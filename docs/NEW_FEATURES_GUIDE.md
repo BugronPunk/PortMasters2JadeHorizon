@@ -2,7 +2,7 @@
 
 This document is written for a player sitting down to actually play the game, not for a developer reading code. It explains each harbor system in plain language, tells you exactly where to look on screen, and walks through a specific set of steps you (and a friend, since most of these need two or more captains in the same harbor) can follow to confirm each one is really working while you play.
 
-Sixteen of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exist in the game right now, plus two additions outside that list: direct barter offers and the Harbor Office. The [Horizon Plan](HORIZON_PLAN.md) adds ten more features beside the harbor systems, all built: Solo Voyages, Imperial Assessments and Jade Curios from Wave One; The Sea Chart, Trade Lines, Tidings and Captain Origins from Wave Two; and Jade Seals, The Almanac and the Daily Voyage from Wave Three. Fleet Voyage, the cooperative mode outside both plans, is also built behind the `FLEET_ENABLED` flag and has its own record in [FLEET_PLAN.md](FLEET_PLAN.md). Two manifest entries are not coming: Trading Houses is superseded by Captain Origins, and Voyage Chronicle is closed because the Almanac now keeps its record. So you will not find either of those two if you go looking; that is expected and not a bug. The status list at the very bottom tells you exactly which is which, so check there first if you are ever unsure whether something should be visible yet.
+Sixteen of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exist in the game right now, plus two additions outside that list: direct barter offers and the Harbor Office. The [Horizon Plan](HORIZON_PLAN.md) adds ten more features beside the harbor systems, all built: Solo Voyages, Imperial Assessments and Jade Curios from Wave One; The Sea Chart, Trade Lines, Tidings and Captain Origins from Wave Two; and Jade Seals, The Almanac and the Daily Voyage from Wave Three. Fleet Voyage, the cooperative mode outside both plans, is also built behind the `FLEET_ENABLED` flag; its own section below says where to find it, and [FLEET_PLAN.md](FLEET_PLAN.md) holds its full rules. Two manifest entries are not coming: Trading Houses is superseded by Captain Origins, and Voyage Chronicle is closed because the Almanac now keeps its record. So you will not find either of those two if you go looking; that is expected and not a bug. The status list at the very bottom tells you exactly which is which, so check there first if you are ever unsure whether something should be visible yet.
 
 ## Before you start: where to actually look
 
@@ -866,6 +866,53 @@ You need two accounts, and for some checks at least one existing public harbor y
 
 ---
 
+## Fleet Voyage: sail together as one fleet
+
+### What it actually does, in plain words
+
+Fleet Voyage is a cooperative way to sail a Horizon Voyage. Two to four captains sail as one fleet against the voyage instead of against each other. Each captain still runs their own ship, purse, cargo, boons, modules, curios and origin. What the fleet shares is a Fleet Treasury of Gold, one Imperial Assessment for the whole fleet, the Red Sails pirate threat, and a set of Fleet Talents. The fleet wins or loses together.
+
+It is not a separate choice in the Lobby. It is a charter the host of a Horizon harbor makes before the voyage begins, and it exists only on a server that has switched it on. The full rules are in [FLEET_PLAN.md](FLEET_PLAN.md).
+
+### Where to find it and how to use it
+
+1. **The server must have it switched on.** Whoever runs the server sets `FLEET_ENABLED=1` (the local `.env`, or the service's variables in production) and restarts it. With the switch off, no Fleet screen appears anywhere.
+2. **Open Chart a Harbor in the Lobby.** Sail Alone, the Daily Voyage and Quick Start Match harbors can never sail as a fleet.
+3. **Choose Horizon Voyage and turn on Shared Sea Chart.** The switch sits under the seal picker and is off by default. It cannot be changed once the harbor exists, so a harbor charted without it must be charted again.
+4. **Bring two to four captains into the harbor.** A harbor has no seat limit of its own, but a chartered fleet with five or more captains cannot set sail until the extra captains leave.
+5. **As host, charter the fleet before starting.** The Fleet dock sits at the right end of the Fleet strip under the header, beside the captains. Press **Charter as a Fleet** there.
+6. **Set up the fleet.** **Set up the Fleet** opens the roles and Ensign dialog. Each captain may claim one Fleet Role, and no two captains hold the same one. The host picks the Fleet Ensign: only Ensign I is open at first, and each Fleet Triumph under an Ensign opens the next one on that tier.
+7. **Start the voyage as usual.** The fleet forms from the captains in the harbor as the voyage begins.
+
+### What you will actually see on screen
+
+- Everything Fleet shows sits in one slim dock at the right end of the Fleet strip under the header, in the same row as the captains, so a fleet voyage keeps the same play area as any other harbor. On a very narrow screen the dock moves under the strip rather than squeezing it.
+- Before the charter, the host's dock shows Fleet Voyage, a **Charter as a Fleet** button and a book icon for the **How a fleet sails** guide, with a short pitch on wide screens. Every other captain's dock reads "The host can charter", with no charter button; hovering it shows the full sentence.
+- In a Horizon harbor charted without the Shared Sea Chart, the host's dock reads "Needs the Shared Sea Chart"; hovering it explains how to chart a harbor that can sail as a fleet. The other captains see nothing.
+- When the harbor has fewer than two or more than four captains, the host's dock adds an amber "Two to four captains" chip.
+- After the charter, every captain's dock shows the chosen Ensign, the roles taken, **Set up the Fleet** and the guide icon.
+- During the voyage, the dock shows the Fleet Treasury and this leg's Fleet Tribute (as icons and numbers on a narrow screen), your role on a wide screen, a chip for this round's Formation, a Laid Up or ending chip when one applies, and a **Fleet** button. Tapping a chip opens the Fleet dialog.
+- The **Fleet** button opens the Fleet dialog. At the top are the Fleet Treasury, this leg's Fleet Tribute, Pardons left, the Red Sails, Fleet Honor, this round's Formation in full, any laid up notice, the Deposit field and any refusal. Below them are the briefing, the captains, the Fleet log, and whatever the fleet can do right now, such as Fleet Orders, hunting the Red Sails or posting a bounty, Grand Commissions, the Fleet Council vote, the Fleet Tiding ballot and, on the final leg, the Imperial Audience.
+- A refusal that arrives while no Fleet dialog is open appears as a toast, like the rest of the harbor's notices.
+- In Chinese the mode is 同舟航程, the charter button is 组建船队, and the fleet is 船队.
+
+### Step by step: how to confirm it is working
+
+You need two to four accounts, for example a second browser or a private window.
+
+1. Open `/api/fleet` on the server. Confirm it reports `{"enabled":true}`.
+2. As the first captain, chart a Horizon Voyage harbor with Shared Sea Chart on. Confirm the Fleet dock with a **Charter as a Fleet** button appears at the right end of the Fleet strip.
+3. As a second captain, join by code. Confirm your dock says the host can charter, with no charter button.
+4. As host, press **Charter as a Fleet**. Confirm both captains see "This harbor sails as a fleet." Open **Set up the Fleet**, claim a different role as each captain, and pick Ensign I as host. Confirm both captains see the same roles and Ensign.
+5. Start the voyage. Confirm both captains see the dock's Fleet Treasury and Fleet Tribute while the Sea Chart keeps its full height, and that the **Fleet** button opens the briefing and the Fleet log.
+6. Open the Fleet dialog and deposit some Gold. Confirm your purse falls by that amount and the Fleet Treasury rises by it on both screens.
+7. Reload a page mid voyage. Confirm the Fleet dock and the Fleet log come back as they were.
+8. Chart a Horizon harbor with Shared Sea Chart off. Confirm the host's dock says it needs the Shared Sea Chart and offers no charter.
+9. Bring a fifth captain into a chartered harbor and press **Start the Voyage**. Confirm the voyage does not start and the message asks the extra captains to leave.
+10. With the switch off, confirm no Fleet screen appears in any harbor and every harbor behaves exactly as before.
+
+---
+
 ## Quick reference: what to watch for, side by side
 
 | Feature                 | Who sees it                                                                                                               | Where it shows up                                                                                                                                                                                                                                                           | How often it can happen                                                                                                                                      |
@@ -896,6 +943,7 @@ You need two accounts, and for some checks at least one existing public harbor y
 | Ages of the Ledger      | Everyone, identically, on the shared UTC clock                                                                            | An Ages of the Ledger banner in the Lobby and at the top of the harbor, matching hint lines in Barter and Broker's Favor, log lines when an Age bonus fires, and an "Age of the Lender +N" Endgame badge when bonus Renown was banked                                       | Continuously; the active Age changes every 14 days on a fixed UTC schedule cycling Lender, Trader, and Broker, with per voyage caps on Lender and Trader     |
 | Captain's Rival         | Only the two captains comparing each other while seated in the same harbor                                                | A compact Captain's Rival line on the Captain's Legacy card inside another captain's detail popup, shown only when the pair has finished at least one voyage together                                                                                                       | One meeting recorded for every pair of honest captains at each voyage conclusion; ties count as meetings only, and forged finishers are excluded entirely    |
 | Quick Start Match       | Only the captain who presses the button; the harbor they join sees them arrive normally                                   | An opt in Quick Start Match card beside the public harbor list in the Lobby, switching to a searching message and Cancel button while queued                                                                                                                                | Any time in the Lobby; fills into an open public harbor with room below four members, or pairs two waiting captains into a fresh Quick Start Harbor          |
+| Fleet Voyage            | Two to four captains in a chartered Horizon harbor, identically                                                           | A Fleet dock at the right end of the Fleet strip under the header, before and during the voyage, and the Fleet dialog it opens                                                                                                                                              | Chartered once before each voyage by the host, on a server with `FLEET_ENABLED` switched on                                                                  |
 | Bilingual Harbor        | Entirely personal; each captain picks their own language                                                                  | A language button on the sign in screen, the Lobby header, the in voyage header, and the Harbor Office, with every screen, dialog, tooltip, notification, and content table following it                                                                                    | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
 
 ---

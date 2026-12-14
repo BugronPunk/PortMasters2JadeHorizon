@@ -73,6 +73,7 @@ import type { GameState } from "../../lib/game/types";
 import {
   bountyRedSails,
   charterRefusal,
+  chartedStartRefusal,
   claimFleetRole,
   createFleetState,
   deliverCommission,
@@ -286,7 +287,7 @@ async function captainShares(
   });
 }
 
-// What the fleet owes at this leg's Assessment, for the Fleet bar; null once
+// What the fleet owes at this leg's Assessment, for the Fleet dock; null once
 // the voyage is over.
 async function currentDue(
   roomId: string,
@@ -463,6 +464,20 @@ export async function fleetAdvance(
     console.error("[realtime:fleet:advance]", err);
     return undefined;
   }
+}
+
+// [FLEET 12] Why the host may not start a chartered harbor yet, as the
+// room's own error text, or null. Called from room:start after its own
+// checks; returns null without touching anything unless Fleet is switched on
+// and this harbor has been chartered as a fleet.
+export async function fleetStartRefusal(
+  roomId: string,
+  voyageEpoch: number,
+  captains: number,
+): Promise<string | null> {
+  if (!fleetEnabled()) return null;
+  const row = await loadRow(roomId, voyageEpoch);
+  return chartedStartRefusal(row !== null, captains);
 }
 
 // [FLEET 12] A captain who leaves the harbor during a fleet voyage stays on

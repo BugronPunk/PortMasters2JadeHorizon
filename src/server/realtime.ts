@@ -76,6 +76,7 @@ import { maybeConcludeVoyage } from "./realtime/conclusion";
 import {
   fleetAdvance,
   fleetDeparture,
+  fleetStartRefusal,
   registerFleetHandlers,
 } from "./realtime/fleet";
 
@@ -1751,6 +1752,17 @@ export function attachRealtime(httpServer: HttpServer): Server {
           roomId,
           error: "Need at least 2 captains in the harbor to set sail.",
         });
+        return;
+      }
+      // [FLEET 12] A chartered fleet holds at most four captains. Null while
+      // Fleet is off or the harbor is not chartered.
+      const fleetRefusal = await fleetStartRefusal(
+        roomId,
+        room.voyageEpoch,
+        roster.length,
+      );
+      if (fleetRefusal) {
+        socket.emit("room:error", { roomId, error: fleetRefusal });
         return;
       }
 

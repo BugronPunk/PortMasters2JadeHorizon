@@ -93,6 +93,7 @@ Seven systems shape the mode around that core:
 - **Jade Seals.** A harder ladder above each tier. Seal I is open from the start, completing a voyage at a seal opens the next, every lower seal stays in force, and each seal adds ten percent to the Renown the voyage pays.
 - **The Almanac.** An account wide book of every curio, boon, module, port, Tiding, and origin met and used, plus the last fifty voyages. Renown opens its pages.
 - **The Daily Voyage.** One seeded attempt a day, the same for every captain: solo, no seal, resumable, and never restartable. Its board ranks the captains you have sailed with by legs cleared, then Reputation, then Gold.
+- **Fleet Voyage.** A cooperative way to sail a Horizon Voyage: two to four captains share a Treasury, one Assessment, the Red Sails and a set of Fleet Talents, and win or lose together. It is off unless the server sets `FLEET_ENABLED`. To sail one, chart a Horizon harbor with Shared Sea Chart on, then the host presses Charter as a Fleet in the Fleet dock beside the captain strip before starting.
 
 ### Harbor systems
 

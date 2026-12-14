@@ -18,16 +18,25 @@ import type { RescuePolicy } from "./tiers";
 export type FleetLocale = "en" | "zh";
 
 export const FLEET_UI = {
-  charterTitle: { en: "Sail as a Fleet", zh: "结伴出海" },
   charterPitch: {
-    en: "Two to four captains sail as one fleet: one shared Treasury, one Assessment for all, and no rival to beat. Each captain still runs their own ship.",
-    zh: "两到四位船长结成一支船队：共用一个金库，一起接受朝廷考核，不比输赢，同进同退。每位船长仍然经营自己的船。",
+    en: "Two to four captains share one Treasury and one Assessment, and win or lose together.",
+    zh: "两到四位船长共用一个金库，一起接受朝廷考核，同进同退。",
   },
   charterButton: { en: "Charter as a Fleet", zh: "组建船队" },
   setupFleet: { en: "Set up the Fleet", zh: "安排船队" },
   charterHostOnly: {
     en: "The host can charter this harbor as a fleet before the voyage begins.",
     zh: "开航之前，房主可以把本港组建成船队。",
+  },
+  // [FLEET 12] The dock's short notes; each keeps its full sentence above
+  // as a tooltip.
+  charterWaitShort: { en: "The host can charter", zh: "房主可组建船队" },
+  charterClosedShort: { en: "Needs the Shared Sea Chart", zh: "需要共享海图" },
+  captainRange: { en: "Two to four captains", zh: "需两到四位船长" },
+  dismiss: { en: "Dismiss", zh: "关闭" },
+  charterNeedsSharedChart: {
+    en: "This harbor has no Shared Sea Chart, so it cannot sail as a fleet. Chart a new one with it turned on.",
+    zh: "本港没有共享海图，不能组建船队。请新开一座港口，并打开共享海图。",
   },
   chartered: {
     en: "This harbor sails as a fleet.",
@@ -66,7 +75,6 @@ export const FLEET_UI = {
     en: "Each captain may claim one role before the voyage. Roles are unique, and a ship without one sails as an ordinary member.",
     zh: "开航之前，每位船长可以认领一项分工。分工不能重复，不认领的船就做普通的一员。",
   },
-  rolePick: { en: "Claim a role", zh: "认领分工" },
   noRole: { en: "No role", zh: "不担分工" },
   noRoleNote: {
     en: "This ship sails without a role this voyage.",
@@ -74,7 +82,6 @@ export const FLEET_UI = {
   },
   release: { en: "Release", zh: "让出" },
   claim: { en: "Claim", zh: "认领" },
-  fleetOrder: FLEET_TERMS.fleetOrder,
   orderNow: { en: "Give the order", zh: "发出号令" },
   orderUsed: { en: "Order given this leg", zh: "本航段号令已发" },
   orderOnChart: {
@@ -112,11 +119,9 @@ export const FLEET_UI = {
     en: "A Warship's escort covers your port.",
     zh: "战船的护航覆盖了你的港口。",
   },
-  redSailsNoRaids: { en: "No raids this round", zh: "本回合没有袭扰" },
   // [FLEET 08] Grand Commissions and Fleet Honor.
   commissions: FLEET_TERMS.commissions,
   honor: FLEET_TERMS.honor,
-  commissionOpen: { en: "Open commissions", zh: "进行中的订单" },
   commissionNoOpen: {
     en: "No commission is open this leg.",
     zh: "本航段没有进行中的订单。",
@@ -164,10 +169,6 @@ export const FLEET_UI = {
   },
   // [FLEET 10] Fleet Tidings and the Imperial Audience.
   tidings: FLEET_TERMS.tidings,
-  tidingOpen: {
-    en: "The fleet votes on how to answer while on the Sea Chart of this leg's opening round.",
-    zh: "本航段第一回合的海图上，全队投票决定如何应对。",
-  },
   tidingNoTiding: {
     en: "No tiding has reached the fleet on these waters.",
     zh: "这些海域没有船队见闻。",
@@ -195,9 +196,6 @@ export const FLEET_UI = {
   tidingSuccess: { en: "The gamble paid off.", zh: "这一把赌赢了。" },
   tidingFailure: { en: "The gamble did not pay off.", zh: "这一把没能如愿。" },
   tidingChance: { en: "Chance", zh: "概率" },
-  tidingTreasury: { en: "Treasury", zh: "金库" },
-  tidingHonor: { en: "Honor", zh: "荣誉" },
-  tidingRedSails: { en: "Red Sails", zh: "赤帆" },
   audience: FLEET_TERMS.audience,
   audienceIntro: {
     en: "On the final leg the Emperor asks for a Tribute, a Levy and a Feat, and all three must be met.",
@@ -421,7 +419,7 @@ export function captainCountText(count: number, locale: FleetLocale): string {
 }
 
 // [FLEET 05] Where this captain sails this round, in plain words: one line
-// for the Fleet bar. The port and the fleetmates' names are the game's own.
+// for the Fleet dialog. The port and the fleetmates' names are the game's own.
 export function formationText(
   view: FormationView,
   nameOf: (userId: string) => string,
@@ -498,8 +496,8 @@ const REFUSALS: Record<string, Bilingual> = {
     zh: "每日航程不能组建船队。",
   },
   no_shared_chart: {
-    en: "A Fleet Voyage sails on the Shared Sea Chart. Create the harbor with Shared Sea Chart turned on.",
-    zh: "船队要在共享海图上航行：建港时请打开共享海图。",
+    en: "A Fleet Voyage sails on the Shared Sea Chart. Chart the harbor with Shared Sea Chart turned on.",
+    zh: "船队要在共享海图上航行：开设港口时请打开共享海图。",
   },
   unknown_room: {
     en: "This harbor could not be found.",

@@ -1,17 +1,26 @@
 "use client";
 
 // =====================================================================
-// [FLEET 03] Fleet Voyage on screen (docs/FLEET_PLAN.md, wave 03): the
-// charter card before the voyage, then the Fleet bar during it, with its
-// details dialog (briefing, captains, Fleet log) and the Fleet guide.
+// [FLEET 03] Fleet Voyage on screen (docs/FLEET_PLAN.md, wave 03): one
+// dock beside the Fleet Ticker that charters the fleet before the voyage
+// and carries its headline numbers during it, with its details dialog
+// (status, briefing, captains, Fleet log) and the Fleet guide.
 //
-// GameRoom renders this once. It renders nothing unless Fleet is switched on
-// (FLEET_ENABLED) and the harbor is a shared Horizon harbor, so every other
-// harbor, and every harbor when the switch is off, looks exactly as before.
+// GameRoom renders this once, in the Fleet Ticker's row. It renders nothing
+// unless Fleet is switched on (FLEET_ENABLED) and the harbor is a shared
+// Horizon harbor, so every other harbor, and every harbor when the switch
+// is off, looks exactly as before.
 // =====================================================================
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Socket } from "socket.io-client";
 import { BookOpen } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -92,6 +101,8 @@ import {
   fleetTributeDue,
   formationText,
   formationView,
+  FLEET_FORMATIONS,
+  type FleetFormationId,
   nextTalentFor,
   pardonsLeft,
   captainCountText,
@@ -128,8 +139,18 @@ type Props = {
   myUserId: string;
 };
 
-const CARD =
-  "pm-glass rounded-xl border border-teal-500/25 px-3 py-2.5 text-[12px]";
+// [FLEET 12] The Fleet dock: one row beside the Fleet Ticker, at the
+// ticker's own height and on its own paper, so it reads as part of that
+// line rather than a panel pushed into the play area.
+const DOCK =
+  "pm-paper flex h-11 min-w-0 max-w-full shrink-0 items-center gap-2 rounded-2xl px-2.5 text-[11px] [@media(max-height:520px)]:h-9";
+
+// The icon each Formation wears in the dock, matching its line in the log.
+const FORMATION_ICONS: Record<FleetFormationId, string> = {
+  rendezvous: "🤝",
+  together: "⛵",
+  spread: "🧭",
+};
 
 // [FLEET 11] Every choice the Ensign picker offers, none through VIII.
 const ENSIGN_LEVELS = Array.from({ length: MAX_FLEET_ENSIGN + 1 }, (_, i) => i);
@@ -376,6 +397,18 @@ export function FleetLayer({
     if (coverPort !== null) reportEscort(game.currentRound, coverPort);
   }, [coverPort, game.currentRound, reportEscort]);
 
+  // [FLEET 12] The dock is one row with no room for a message under it, so
+  // a refusal from the server that arrives while no Fleet dialog is open is
+  // shown the way the rest of the harbor reports one, as a toast, and then
+  // cleared. An open dialog shows it inline instead.
+  const anyDialogOpen = detailsOpen || setupOpen || guideOpen;
+  const { error: fleetError, clearError } = fleet;
+  useEffect(() => {
+    if (!fleetError || anyDialogOpen) return;
+    toast.error(fleetRefusalText(fleetError, locale));
+    clearError();
+  }, [fleetError, anyDialogOpen, locale, clearError]);
+
   if (!eligible || !fleet.enabled) return null;
 
   const tx = (entry: Bilingual) => fleetText(entry, locale);
@@ -385,12 +418,13 @@ export function FleetLayer({
       {fleetRefusalText(errorCode, locale)}
     </p>
   ) : null;
-  const countWarning =
-    memberCount < FLEET_MIN_CAPTAINS || memberCount > FLEET_MAX_CAPTAINS ? (
-      <p className="text-amber-700 dark:text-amber-300">
-        {captainCountText(memberCount, locale)}
-      </p>
-    ) : null;
+  const countOff =
+    memberCount < FLEET_MIN_CAPTAINS || memberCount > FLEET_MAX_CAPTAINS;
+  const countWarning = countOff ? (
+    <p className="text-amber-700 dark:text-amber-300">
+      {captainCountText(memberCount, locale)}
+    </p>
+  ) : null;
 
   const guide = (
     <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
@@ -411,40 +445,90 @@ export function FleetLayer({
     </Dialog>
   );
 
-  const header = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5 text-[13px] font-semibold">
-        ⚓ {tx(FLEET_MODE_NAME)}
-      </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 rounded-lg text-[12px]"
-        onClick={() => setGuideOpen(true)}
-      >
-        <BookOpen className="h-3.5 w-3.5" /> {tx(FLEET_UI.guide)}
-      </Button>
-    </div>
+  // [FLEET 12] The pieces every state of the dock shares: its name, a short
+  // note that keeps its full sentence as a tooltip, the captain count when
+  // it is out of range, and the guide behind an icon.
+  const dockName = (
+    <span className="shrink-0 font-semibold whitespace-nowrap">
+      ⚓ {tx(FLEET_MODE_NAME)}
+    </span>
+  );
+  const dockNote = (short: Bilingual, full: Bilingual = short) => (
+    <span title={tx(full)} className="min-w-0 truncate text-muted-foreground">
+      {tx(short)}
+    </span>
+  );
+  const countChip = countOff ? (
+    <span
+      title={captainCountText(memberCount, locale)}
+      className="shrink-0 rounded-full border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-amber-700 dark:text-amber-300"
+    >
+      ⚠ {tx(FLEET_UI.captainRange)}
+    </span>
+  ) : null;
+  const guideButton = (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-7 shrink-0 rounded-lg"
+      aria-label={tx(FLEET_UI.guide)}
+      title={tx(FLEET_UI.guide)}
+      onClick={() => setGuideOpen(true)}
+    >
+      <BookOpen className="h-3.5 w-3.5" />
+    </Button>
   );
 
   // Before the voyage: the host may charter; once chartered, every captain
   // sees that the harbor sails as a fleet.
   if (!started) {
     if (!fleet.chartered) {
-      if (!isHost) return null;
+      // [FLEET 12] Only a harbor made with the Shared Sea Chart can sail as a
+      // fleet, and the setting cannot change once the harbor exists. Its host
+      // is told why, rather than offered a charter the server would refuse;
+      // the other captains chose nothing, so they see nothing.
+      if (!room.sharedChart) {
+        if (!isHost) return null;
+        return (
+          <div className={DOCK} data-fleet="charter-closed">
+            {dockName}
+            {dockNote(
+              FLEET_UI.charterClosedShort,
+              FLEET_UI.charterNeedsSharedChart,
+            )}
+            {guideButton}
+            {guide}
+          </div>
+        );
+      }
+      // [FLEET 12] Every other captain learns that the host can charter, so
+      // the mode is not invisible to all but one seat.
+      if (!isHost) {
+        return (
+          <div className={DOCK} data-fleet="charter-wait">
+            {dockName}
+            {dockNote(FLEET_UI.charterWaitShort, FLEET_UI.charterHostOnly)}
+            {guideButton}
+            {guide}
+          </div>
+        );
+      }
       return (
-        <div className={`${CARD} space-y-2`} data-fleet="charter">
-          {header}
-          <p className="text-muted-foreground">{tx(FLEET_UI.charterPitch)}</p>
-          {countWarning}
+        <div className={DOCK} data-fleet="charter">
+          {dockName}
+          <span className="hidden min-w-0 xl:contents">
+            {dockNote(FLEET_UI.charterPitch)}
+          </span>
+          {countChip}
           <Button
             size="sm"
-            className="pm-grad-emerald rounded-xl text-white"
+            title={tx(FLEET_UI.charterPitch)}
+            className="pm-grad-emerald h-7 shrink-0 rounded-lg px-2.5 text-[11px] text-white"
             onClick={fleet.charter}
           >
             {tx(FLEET_UI.charterButton)}
           </Button>
-          {errorLine}
+          {guideButton}
           {guide}
         </div>
       );
@@ -574,42 +658,31 @@ export function FleetLayer({
       </Dialog>
     );
     return (
-      <div
-        className={`${CARD} flex flex-wrap items-center gap-x-3 gap-y-1.5`}
-        data-fleet="chartered"
-      >
-        <span className="font-semibold">⚓ {tx(FLEET_MODE_NAME)}</span>
-        <span className="text-muted-foreground">{tx(FLEET_UI.chartered)}</span>
-        <span data-fleet-ensign={fleet.ensign}>
+      <div className={DOCK} data-fleet="chartered">
+        <span title={tx(FLEET_UI.chartered)} className="contents">
+          {dockName}
+        </span>
+        <span
+          data-fleet-ensign={fleet.ensign}
+          className="min-w-0 truncate whitespace-nowrap"
+        >
           🚩 {ensignLabel(fleet.ensign, locale)}
         </span>
-        <span className="text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap text-muted-foreground">
           {tx(FLEET_UI.roles)}
           {fleetColon(locale)}
           {rolesTaken}/{FLEET_ROLE_IDS.length}
         </span>
-        <div className="ml-auto flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-8 rounded-lg"
-            onClick={() => setSetupOpen(true)}
-          >
-            {tx(FLEET_UI.setupFleet)}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 rounded-lg text-[12px]"
-            onClick={() => setGuideOpen(true)}
-          >
-            <BookOpen className="h-3.5 w-3.5" /> {tx(FLEET_UI.guide)}
-          </Button>
-        </div>
-        {countWarning && <div className="basis-full">{countWarning}</div>}
-        {!setupOpen && errorLine && (
-          <div className="basis-full">{errorLine}</div>
-        )}
+        {countChip}
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-7 shrink-0 rounded-lg px-2.5 text-[11px]"
+          onClick={() => setSetupOpen(true)}
+        >
+          {tx(FLEET_UI.setupFleet)}
+        </Button>
+        {guideButton}
         {setup}
         {guide}
       </div>
@@ -620,10 +693,10 @@ export function FleetLayer({
   const state = fleet.state;
   if (!state) {
     return (
-      <div className={`${CARD} space-y-1.5`} data-fleet="forming">
-        {header}
-        <p className="text-muted-foreground">{tx(FLEET_UI.waitingToStart)}</p>
-        {errorLine}
+      <div className={DOCK} data-fleet="forming">
+        {dockName}
+        {dockNote(FLEET_UI.waitingToStart)}
+        {guideButton}
         {guide}
       </div>
     );
@@ -639,7 +712,7 @@ export function FleetLayer({
   };
 
   // [FLEET 05] The settled Formation for this round, and the fleetmates'
-  // names it speaks of, for the line under the bar.
+  // names it speaks of.
   const view =
     state.formation && state.formation.round === game.currentRound
       ? formationView(
@@ -650,117 +723,54 @@ export function FleetLayer({
       : null;
   const nameOf = (userId: string) =>
     state.captains.find((c) => c.userId === userId)?.name ?? userId;
+  const due = fleet.due ?? fleetTributeDue(state);
+  const left = pardonsLeft(state);
+  const laidUpNote =
+    me?.status === "laid_up"
+      ? laidUpNoticeText(
+          isFinalLeg(state) ? null : state.leg + 1,
+          LAID_UP_RETURN_GOLD,
+          locale,
+        )
+      : null;
 
-  return (
-    <div
-      className={`${CARD} [@media(max-height:520px)]:py-1.5`}
-      data-fleet="bar"
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 [@media(max-height:520px)]:gap-x-2 [@media(max-height:520px)]:gap-y-1">
-        <span className="font-semibold">⚓ {tx(FLEET_MODE_NAME)}</span>
-        {state.outcome !== null && (
-          <span
-            data-fleet-ended={state.outcome}
-            className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
-          >
-            🏁 {tx(FLEET_ENDINGS[state.outcome])}
-          </span>
-        )}
-        {me?.role && (
-          <span
-            data-fleet-role={me.role}
-            className="rounded-full border border-teal-500/30 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-          >
-            {tx(FLEET_ROLES[me.role])}
-          </span>
-        )}
-        <span data-fleet-treasury={state.treasury}>
-          {tx(FLEET_UI.treasury)}
-          {fleetColon(locale)}
+  // [FLEET 12] Everything the dock has no room for sits at the top of the
+  // Fleet dialog: every readout, this round's Formation in full, a laid up
+  // notice, the Treasury deposit, and any refusal, for every captain whether
+  // or not they hold a role.
+  const status = (
+    <section data-fleet-status>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="text-muted-foreground">{tx(FLEET_UI.treasury)}</dt>
+        <dd>
           <strong>{state.treasury}</strong> {tx(FLEET_UI.gold)}
-        </span>
+        </dd>
         {state.outcome === null && (
-          <span data-fleet-due={fleet.due ?? fleetTributeDue(state)}>
-            {tx(FLEET_UI.tributeDue)}
-            {fleetColon(locale)}
-            <strong>{fleet.due ?? fleetTributeDue(state)}</strong>{" "}
-            {tx(FLEET_UI.gold)}
-          </span>
+          <>
+            <dt className="text-muted-foreground">{tx(FLEET_UI.tributeDue)}</dt>
+            <dd>
+              <strong>{due}</strong> {tx(FLEET_UI.gold)}
+            </dd>
+          </>
         )}
-        {/* On a phone in landscape (height 520 or less) these three
-            readouts step aside so the bar stays one row and the phase
-            below it keeps its room; every one of them is still in the
-            Fleet dialog. */}
-        <span className="[@media(max-height:520px)]:hidden">
-          {tx(FLEET_UI.pardonsLeft)}
-          {fleetColon(locale)}
+        <dt className="text-muted-foreground">{tx(FLEET_UI.pardonsLeft)}</dt>
+        <dd>
           <strong>
-            {(() => {
-              const left = pardonsLeft(state);
-              return left === "unlimited" ? tx(FLEET_UI.unlimited) : left;
-            })()}
+            {left === "unlimited" ? tx(FLEET_UI.unlimited) : left}
           </strong>
-        </span>
-        <span
-          data-fleet-red-sails={state.redSails}
-          className="[@media(max-height:520px)]:hidden"
-        >
-          {tx(FLEET_UI.redSails)}
-          {fleetColon(locale)}
+        </dd>
+        <dt className="text-muted-foreground">{tx(FLEET_UI.redSails)}</dt>
+        <dd>
           <strong>{state.redSails}</strong> ·{" "}
           {tx(redSailsStage(state.redSails, ensignStageShift(state.ensign)))}
-        </span>
-        <span
-          data-fleet-honor={state.honor}
-          className="[@media(max-height:520px)]:hidden"
-        >
-          {tx(FLEET_UI.honor)}
-          {fleetColon(locale)}
+        </dd>
+        <dt className="text-muted-foreground">{tx(FLEET_UI.honor)}</dt>
+        <dd>
           <strong>{state.honor}</strong>
-        </span>
-        <div className="ml-auto flex items-center gap-1.5">
-          {state.outcome === null && (
-            <>
-              <Input
-                aria-label={tx(FLEET_UI.deposit)}
-                inputMode="numeric"
-                value={amount}
-                placeholder={tx(FLEET_UI.gold)}
-                onChange={(e) => {
-                  setAmount(e.target.value.replace(/[^0-9]/g, ""));
-                  setLocalError(null);
-                  fleet.clearError();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") submit();
-                }}
-                className="h-8 w-20 text-[12px]"
-              />
-              <Button
-                size="sm"
-                className="h-8 rounded-lg"
-                disabled={!amount}
-                onClick={submit}
-              >
-                {tx(FLEET_UI.deposit)}
-              </Button>
-            </>
-          )}
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-8 rounded-lg"
-            onClick={() => setDetailsOpen(true)}
-          >
-            {tx(FLEET_UI.openFleet)}
-          </Button>
-        </div>
-      </div>
+        </dd>
+      </dl>
       {view && (
-        <p
-          data-fleet-formation={view.kind}
-          className="mt-1.5 text-[12px] text-muted-foreground"
-        >
+        <p className="mt-1.5 text-[12px]">
           {formationText(view, nameOf, locale)}
         </p>
       )}
@@ -772,24 +782,156 @@ export function FleetLayer({
           {tx(FLEET_UI.voyageEnded)}
         </p>
       )}
-      {me?.status === "laid_up" && (
+      {laidUpNote && (
         <p
           role="status"
-          data-fleet-laid-up
           className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-amber-800 dark:text-amber-200"
         >
-          ⚓{" "}
-          {laidUpNoticeText(
-            isFinalLeg(state) ? null : state.leg + 1,
-            LAID_UP_RETURN_GOLD,
-            locale,
-          )}
+          ⚓ {laidUpNote}
         </p>
       )}
-      {errorLine}
+      {state.outcome === null && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <Input
+            aria-label={tx(FLEET_UI.deposit)}
+            inputMode="numeric"
+            value={amount}
+            placeholder={tx(FLEET_UI.gold)}
+            onChange={(e) => {
+              setAmount(e.target.value.replace(/[^0-9]/g, ""));
+              setLocalError(null);
+              fleet.clearError();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submit();
+            }}
+            className="h-8 w-24 text-[12px]"
+          />
+          <Button
+            size="sm"
+            className="h-8 rounded-lg"
+            disabled={!amount}
+            onClick={submit}
+          >
+            {tx(FLEET_UI.deposit)}
+          </Button>
+        </div>
+      )}
+      {errorCode && (
+        <p
+          role="alert"
+          className="mt-1.5 flex items-start justify-between gap-2 text-red-700 dark:text-red-300"
+        >
+          <span>{fleetRefusalText(errorCode, locale)}</span>
+          <button
+            type="button"
+            aria-label={tx(FLEET_UI.dismiss)}
+            className="shrink-0 px-1 text-muted-foreground"
+            onClick={() => {
+              setLocalError(null);
+              fleet.clearError();
+            }}
+          >
+            ×
+          </button>
+        </p>
+      )}
+    </section>
+  );
+
+  // [FLEET 12] One row in the Fleet Ticker's line: the two numbers a captain
+  // checks every round, whatever needs their attention, and the Fleet button.
+  // A chip opens the dialog, where its full sentence waits.
+  const openDetails = () => setDetailsOpen(true);
+  const chip =
+    "shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap";
+  return (
+    <div className={DOCK} data-fleet="bar">
+      <span className="shrink-0 font-semibold whitespace-nowrap">
+        ⚓<span className="hidden xl:inline"> {tx(FLEET_MODE_NAME)}</span>
+      </span>
+      {me?.role && (
+        <span
+          data-fleet-role={me.role}
+          className={`${chip} hidden border-teal-500/30 font-normal text-muted-foreground lg:inline`}
+        >
+          {tx(FLEET_ROLES[me.role])}
+        </span>
+      )}
+      <span
+        data-fleet-treasury={state.treasury}
+        title={tx(FLEET_UI.treasury)}
+        className="shrink-0 whitespace-nowrap"
+      >
+        🏦
+        <span className="hidden lg:inline">
+          {" "}
+          {tx(FLEET_UI.treasury)}
+          {fleetColon(locale)}
+        </span>{" "}
+        <strong>{state.treasury}</strong>
+      </span>
+      {state.outcome === null ? (
+        <span
+          data-fleet-due={due}
+          title={tx(FLEET_UI.tributeDue)}
+          className="shrink-0 whitespace-nowrap"
+        >
+          ⚖️
+          <span className="hidden lg:inline">
+            {" "}
+            {tx(FLEET_UI.tributeDue)}
+            {fleetColon(locale)}
+          </span>{" "}
+          <strong>{due}</strong>
+        </span>
+      ) : (
+        <button
+          type="button"
+          data-fleet-ended={state.outcome}
+          onClick={openDetails}
+          className={`${chip} border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300`}
+        >
+          🏁 {tx(FLEET_ENDINGS[state.outcome])}
+        </button>
+      )}
+      {view && (
+        <button
+          type="button"
+          data-fleet-formation={view.kind}
+          title={formationText(view, nameOf, locale)}
+          onClick={openDetails}
+          className={`${chip} min-w-0 truncate border-teal-500/30 bg-teal-500/[0.06] text-teal-800 dark:text-teal-200`}
+        >
+          {FORMATION_ICONS[view.kind]} {tx(FLEET_FORMATIONS[view.kind])}
+        </button>
+      )}
+      {laidUpNote && (
+        <button
+          type="button"
+          data-fleet-laid-up
+          title={laidUpNote}
+          onClick={openDetails}
+          className={`${chip} border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200`}
+        >
+          ⚓ {tx(FLEET_UI.laidUp)}
+        </button>
+      )}
+      <Button
+        size="sm"
+        variant="secondary"
+        className="ml-auto h-7 shrink-0 rounded-lg px-2.5 text-[11px]"
+        onClick={openDetails}
+      >
+        {tx(FLEET_UI.openFleet)}
+      </Button>
       <FleetDetails
         open={detailsOpen}
-        onOpenChange={setDetailsOpen}
+        onOpenChange={(open) => {
+          setDetailsOpen(open);
+          if (!open) setLocalError(null);
+        }}
+        status={status}
         state={state}
         feed={fleet.feed}
         locale={locale}
@@ -804,11 +946,6 @@ export function FleetLayer({
         onVoteTiding={fleet.voteTiding}
         onVolunteerTiding={fleet.volunteerTiding}
         onDeliverLevy={fleet.deliverLevy}
-        error={errorCode}
-        onClearError={() => {
-          setLocalError(null);
-          fleet.clearError();
-        }}
         onGuide={() => setGuideOpen(true)}
       />
       {guide}
@@ -833,8 +970,7 @@ function FleetDetails({
   onVoteTiding,
   onVolunteerTiding,
   onDeliverLevy,
-  error,
-  onClearError,
+  status,
   onGuide,
 }: {
   open: boolean;
@@ -853,8 +989,7 @@ function FleetDetails({
   onVoteTiding: (option: FleetTidingOptionId) => void;
   onVolunteerTiding: () => void;
   onDeliverLevy: (item: string, units: number) => void;
-  error: string | null;
-  onClearError: () => void;
+  status: ReactNode;
   onGuide: () => void;
 }) {
   const tx = (entry: Bilingual) => fleetText(entry, locale);
@@ -1033,6 +1168,7 @@ function FleetDetails({
           <DialogDescription>{tierName}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 text-[13px]">
+          {status}
           <section>
             <h3 className="mb-1 font-semibold">{tx(FLEET_UI.briefing)}</h3>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -1166,22 +1302,6 @@ function FleetDetails({
                     </span>
                   )}
                 </div>
-                {error && (
-                  <p
-                    role="alert"
-                    className="flex items-start justify-between gap-2 text-red-700 dark:text-red-300"
-                  >
-                    <span>{fleetRefusalText(error, locale)}</span>
-                    <button
-                      type="button"
-                      aria-label="dismiss"
-                      className="shrink-0 px-1 text-muted-foreground"
-                      onClick={onClearError}
-                    >
-                      ×
-                    </button>
-                  </p>
-                )}
               </div>
             ) : (
               <p className="text-[12px] text-muted-foreground">

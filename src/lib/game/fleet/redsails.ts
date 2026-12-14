@@ -52,7 +52,7 @@ export function redSailsStageId(level: number, shift = 0): RedSailsStageId {
   return "quiet";
 }
 
-// The table row for a level, for the Fleet bar and dialog.
+// The table row for a level, for the Fleet dialog.
 export function redSailsStage(level: number, shift = 0) {
   const l = level + Math.max(0, shift);
   return (

@@ -290,6 +290,10 @@ const RULES: Rule[] = [
     zh: (m) => `起航至少需要 ${m[1]} 位船长。`,
   },
   {
+    re: /^A fleet can hold at most four captains\. The extra captains must leave the harbor before the fleet sets sail\.$/,
+    zh: () => "船队最多只能有四位船长：多出的船长须先离开本港，船队才能起航。",
+  },
+  {
     re: /^A Daily Voyage is one attempt\. It can be resumed, but not restarted\.$/,
     zh: () => "每日航程只有一次机会，可以继续，不能重来。",
   },

@@ -847,6 +847,7 @@ export function Lobby({
                     {daily.canStart ? (
                       <Button
                         size="sm"
+                        variant="amber"
                         onClick={startDaily}
                         disabled={dailyBusy}
                         className="h-7 rounded-lg px-2.5 text-[11px]"
@@ -865,6 +866,7 @@ export function Lobby({
                     ) : daily.canResume ? (
                       <Button
                         size="sm"
+                        variant="amber"
                         onClick={resumeDaily}
                         disabled={dailyBusy}
                         className="h-7 rounded-lg px-2.5 text-[11px]"
@@ -924,9 +926,9 @@ export function Lobby({
                   public harbor list, never replacing it. */}
               <div
                 data-quick-start={quickStart}
-                className="relative z-10 mb-2 flex min-w-0 shrink-0 flex-wrap items-center gap-2 rounded-xl border border-primary/15 bg-primary/[0.045] px-2.5 py-2"
+                className="relative z-10 mb-2 flex min-w-0 shrink-0 flex-wrap items-center gap-2 rounded-xl border border-tide/20 bg-tide/[0.05] px-2.5 py-2"
               >
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-tide/10 text-tide">
                   <Compass className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1 basis-[10rem]">
@@ -954,6 +956,7 @@ export function Lobby({
                 ) : (
                   <Button
                     size="sm"
+                    variant="tide"
                     onClick={() => void startQuickStart()}
                     disabled={quickStart === "busy" || joining !== null}
                     className="h-7 shrink-0 rounded-lg px-2.5 text-[11px]"

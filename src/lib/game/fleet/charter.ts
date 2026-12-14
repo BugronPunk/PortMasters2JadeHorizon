@@ -5,6 +5,7 @@
 // module for the same reason convoy.ts was split out of realtime.ts: so the
 // rules can be unit tested without a live server or database.
 // =====================================================================
+import { FLEET_MAX_CAPTAINS } from "./tiers";
 
 // Fleet is off unless FLEET_ENABLED is "1" or "true". Off, the server never
 // registers a Fleet event, so it behaves exactly as it did before Fleet.
@@ -48,6 +49,22 @@ export function charterRefusal(
   if (room.hostId !== userId) return "not_host";
   if (room.started) return "already_started";
   return fleetRoomRefusal(room);
+}
+
+// [FLEET 12] Harbors have no seat limit of their own, but a fleet holds at
+// most four captains. A chartered harbor with more must not set sail: its
+// fleet could never form, and the voyage would quietly run as a plain
+// Horizon one. Too few is already refused for every shared harbor.
+export const FLEET_TOO_MANY_TO_SAIL =
+  "A fleet can hold at most four captains. The extra captains must leave the harbor before the fleet sets sail.";
+
+export function chartedStartRefusal(
+  chartered: boolean,
+  captains: number,
+): string | null {
+  return chartered && captains > FLEET_MAX_CAPTAINS
+    ? FLEET_TOO_MANY_TO_SAIL
+    : null;
 }
 
 // The purse saved on the server for a captain, read from their stored save,

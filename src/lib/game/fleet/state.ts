@@ -115,7 +115,7 @@ export type FleetState = {
   // a verdict can still apply the same one when they catch up.
   settled: FleetAdvance[];
   // [FLEET 05] The latest round's Formation, so a captain who missed the
-  // advance out of the Sea Chart can still set it, and the Fleet bar can
+  // advance out of the Sea Chart can still set it, and the Fleet dock can
   // show who sails with whom. Null until the fleet first sets sail.
   formation: FleetFormation | null;
   // [FLEET 06] Every Fleet Order given so far, in order. Each captain sees
