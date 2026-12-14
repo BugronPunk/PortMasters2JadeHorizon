@@ -14,7 +14,7 @@
 // structure (how many cards, how likely a raid) stays consistent room wide.
 //
 // The "fair_winds" tier is calibrated to the game exactly as it played before
-// difficulty existed: 8 rounds, a flat 0.2 raid chance, a 0.1 escort fee, 6
+// difficulty existed: 8 rounds, flat 0.2 raid odds, a 0.1 escort fee, 6
 // cards on each board, no mandates and no corrupt brokers. Those numbers used
 // to be flat constants in ./constants; moving them here changed nothing for
 // the existing mode, and it is what lets the two richer tiers vary them.
@@ -61,7 +61,7 @@ export interface DifficultyConfig {
   // banner, the new goods, and the busier harbor are all the same event.
   cardsPerTier: readonly number[];
 
-  // Raid probability. One entry is a flat toll all voyage; two entries step up
+  // Raid odds. One entry is a flat toll all voyage; two entries step up
   // at the midpoint (round > floor(rounds / 2)). Severity itself is unchanged:
   // a raid still takes every coin, faithful to the Parallel Release identity,
   // so difficulty escalates the chance rather than the loss fraction.
@@ -70,7 +70,7 @@ export interface DifficultyConfig {
   // to risking the raid roll.
   escortCostRate: number;
 
-  // On a corrupt broker, this much is added to the round's raid chance, once,
+  // On a corrupt broker, this much is added to the round's raid odds, once,
   // when the broker leaks the captain's position. Only ever applied on a tier
   // with brokerCorruption true. Delivered intel stays true and guaranteed.
   brokerCorruption: boolean;
@@ -473,7 +473,7 @@ export function charterOpensOn(voyage: unknown, roundNo: number): boolean {
   return Object.values(scheduleOf(voyage).tierUnlock).includes(roundNo);
 }
 
-// Raid probability for this round: the flat toll, or the second half tier once
+// Raid odds for this round: the flat toll, or the second half tier once
 // the voyage passes its midpoint. Same midpoint rule the original used for its
 // pirate loss curve (floor(maxRounds / 2)).
 export function pirateChanceFor(

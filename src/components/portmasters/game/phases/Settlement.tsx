@@ -6,7 +6,7 @@ import { QuantityInput } from "@/components/ui/quantityInput";
 import { WORKER_TYPES, edictById } from "@/lib/game/constants";
 import { useLocale, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, uiString } from "@/lib/i18n/strings";
 import { roundsFor } from "@/lib/game/difficulty";
 import {
   arrearsDue,
@@ -115,7 +115,7 @@ function PirateAttack({
         >
           <ShieldCheck className="h-5 w-5 mr-2" />{" "}
           {canEscort
-            ? `${uiString("hire_escort", locale)} (${escortCost} ${uiString("gold", locale)})`
+            ? `${uiString("hire_escort", locale)}${bracketed(`${escortCost} ${uiString("gold", locale)}`, locale)}`
             : uiString("escorts_forbidden", locale)}
         </Button>
         <Button
@@ -131,7 +131,7 @@ function PirateAttack({
       <p className="text-[11px] text-muted-foreground mt-3">
         {canEscort
           ? locale === "zh"
-            ? `护航费按当前金币(${game.money})的比例计算，金币越少费用越低。`
+            ? `护航费按当前金币（${game.money}）的比例计算，金币越少费用越低。`
             : `Escort cost scales with your current Gold (${game.money}), so it's cheapest exactly when you have the least to lose.`
           : uiString("admiralty_forbids", locale)}
       </p>

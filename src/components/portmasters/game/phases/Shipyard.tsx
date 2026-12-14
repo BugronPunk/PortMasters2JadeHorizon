@@ -18,7 +18,7 @@ import {
 import type { GameContext, GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { joinPoolLines, modulePoolLines } from "@/lib/i18n/draftPoolText";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
@@ -55,13 +55,16 @@ export function Shipyard({
       </div>
       <div className="rounded-xl border-2 border-teal-500/20 bg-teal-500/[0.04] p-5 my-4">
         <div className="text-base font-bold text-teal-700 dark:text-teal-300">
-          🚢 {uiString("ship_level", locale)}: {game.shipLevel} | ⚓{" "}
-          {locale === "zh" ? "运费减免" : "Discount"}: {game.shipLevel * 5}{" "}
-          {uiString("gold", locale)}
+          🚢 {uiString("ship_level", locale)}
+          {colon(locale)}
+          {game.shipLevel} | ⚓ {locale === "zh" ? "运费减免" : "Discount"}
+          {colon(locale)}
+          {game.shipLevel * 5} {uiString("gold", locale)}
         </div>
         <div className="text-sm text-teal-600 dark:text-teal-400 mt-1.5">
-          🔌 {uiString("module_slots", locale)}: {game.equippedModules.length} /{" "}
-          {game.shipLevel}
+          🔌 {uiString("module_slots", locale)}
+          {colon(locale)}
+          {game.equippedModules.length} / {game.shipLevel}
         </div>
         {activeChartTrait(game) === "shipyard" && (
           <div className="text-sm text-teal-600 dark:text-teal-400 mt-1.5">
@@ -126,11 +129,16 @@ export function Shipyard({
               disabled={!affordable}
               onClick={() => act((g, l) => upgradeShip(g, l))}
             >
-              ⚓ {uiString("upgrade_ship", locale)} (
-              {locale === "zh" ? "等级" : "Lvl"} {game.shipLevel + 1}),{" "}
+              ⚓ {uiString("upgrade_ship", locale)}
+              {bracketed(
+                `${locale === "zh" ? "等级" : "Lvl"} ${game.shipLevel + 1}`,
+                locale,
+              )}
+              {locale === "zh" ? "，" : ", "}
               {uiString("upgrade_cost", locale)} {upgCost}{" "}
               {uiString("gold", locale)} | +1{" "}
-              {locale === "zh" ? "槽位" : "Slot"}, +5{" "}
+              {locale === "zh" ? "槽位" : "Slot"}
+              {locale === "zh" ? "，" : ", "}+5{" "}
               {locale === "zh" ? "减免" : "Discount"}
             </Button>
           )}

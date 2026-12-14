@@ -1016,7 +1016,7 @@ const RULES: Rule[] = [
     zh: (m) => `🗣️ 牙行密语：『${tr(m[1])}传来消息：${tr(m[2])}需求正旺！』`,
   },
   {
-    re: /^🕵️ That broker was corrupt\. The word is good, but your position leaked: raid risk is up (\d+) points this round\.$/,
+    re: /^🕵️ That broker was corrupt\. The word is good, but your position leaked: raid (?:risk is|odds are) up (\d+) points this round\.$/,
     zh: (m) =>
       `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合袭扰概率高出 ${m[1]} 个百分点。`,
   },

@@ -196,7 +196,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   assessment_line1: {
     en: "Due on the last round of each leg, after wages and maintenance",
-    zh: "每段航段末回合结算后考核",
+    zh: "每个航段末回合结算后考核",
   },
   assessment_line2: {
     en: "Tribute, Levy, or Feat. Clear the final one for +25 Reputation",
@@ -448,4 +448,15 @@ const S: Record<string, Record<Locale, string>> = {
 
 export function uiString(key: string, locale: Locale): string {
   return S[key]?.[locale] ?? S[key]?.en ?? key;
+}
+
+// Punctuation that differs by language. Chinese takes full width marks with
+// no space around them, so a label built as `${label}: ${value}` or
+// `${label} (${detail})` would leave half width marks in Chinese mode.
+export function colon(locale: Locale): string {
+  return locale === "zh" ? "：" : ": ";
+}
+
+export function bracketed(text: string | number, locale: Locale): string {
+  return locale === "zh" ? `（${text}）` : ` (${text})`;
 }

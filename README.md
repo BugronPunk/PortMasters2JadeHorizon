@@ -62,7 +62,7 @@ Both drafts can only deal what the voyage has opened. A classic voyage opens its
 
 The host picks a tier when creating the harbor. It sets the length of the voyage, how much of the content opens up, and how hard the sea pushes back.
 
-| Tier              | Rounds | Charters (classic) | Pirate odds       | Renown | The pitch                                                                                                                         |
+| Tier              | Rounds | Charters (classic) | Raid odds         | Renown | The pitch                                                                                                                         |
 | ----------------- | ------ | ------------------ | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | 🌤️ Fair Winds     | 8      | none               | 20%               | 1.0x   | Eight rounds on the founding trade. Room to learn the rhythm before the money runs tight.                                         |
 | 🌊 Open Waters    | 12     | rounds 4 and 8     | 22% rising to 30% | 1.25x  | The charter opens twice and the market swells from six cards to ten, with pirates that bite past the midpoint.                    |
@@ -245,25 +245,25 @@ npm test
 
 That runs all seventeen suites in sequence. Each also runs on its own, as `npm run <suite>`:
 
-| Suite                      | What it covers                                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `test:unit`                | The pure game rules                                                                                                          |
-| `test:session`             | The game session reducer behind autosave and the ledger                                                                      |
-| `test:persistence`         | Loading a saved voyage back, including saves written by older versions                                                       |
-| `test:barter`              | Posting, accepting and cancelling offers                                                                                     |
-| `test:workers`             | Firing artisans and paying wages                                                                                             |
-| `test:drafting`            | Boon and module drafting                                                                                                     |
-| `test:effects`             | Every boon and every ship module, audited against the live data rather than a hand copied assumption of what they do         |
-| `test:horizon`             | Seeded Assessments, every Jade Curio, every Edict, and the outcome and crown rules                                           |
-| `test:integration`         | A full classic voyage, end to end                                                                                            |
-| `test:horizon-integration` | A solo Horizon Voyage, scripted and bot played, end to end                                                                   |
-| `test:harbor`              | Harbor Pulse, Word on the Docks, Tidewatch Alerts                                                                            |
-| `test:convoy`              | Convoy venture math and its exploit guards                                                                                   |
-| `test:backing`             | Backing resolution, escrow and payout                                                                                        |
-| `test:admin`               | The moderation permission matrix, selection eligibility, ban reasons, the admin key throttle, and the roster file checks     |
-| `test:fleet`               | Fleet Voyage rules: tiers, Treasury, Tribute, Pardons, Rescue, Roles, Orders, Talents, Tidings, Ensigns, names and isolation |
-| `test:manifest`            | Quick Start eligibility, Partial Sight bands, House Rally, Ages of the Ledger, and Captain's Rival records                   |
-| `test:isolation`           | A generated sweep of Classic and Horizon voyages staying deterministic, honest and free of Fleet hooks                       |
+| Suite                      | What it covers                                                                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `test:unit`                | The pure game rules                                                                                                                    |
+| `test:session`             | The game session reducer behind autosave and the ledger                                                                                |
+| `test:persistence`         | Loading a saved voyage back, including saves written by older versions                                                                 |
+| `test:barter`              | Posting, accepting and cancelling offers                                                                                               |
+| `test:workers`             | Firing artisans and paying wages                                                                                                       |
+| `test:drafting`            | Boon and module drafting                                                                                                               |
+| `test:effects`             | Every boon and every ship module, audited against the live data rather than a hand copied assumption of what they do                   |
+| `test:horizon`             | Seeded Assessments, every Jade Curio, every Edict, and the outcome and crown rules                                                     |
+| `test:integration`         | A full classic voyage, end to end                                                                                                      |
+| `test:horizon-integration` | A solo Horizon Voyage, scripted and bot played, end to end                                                                             |
+| `test:harbor`              | Harbor Pulse, Word on the Docks, Tidewatch Alerts                                                                                      |
+| `test:convoy`              | Convoy venture math and its exploit guards                                                                                             |
+| `test:backing`             | Backing resolution, escrow and payout                                                                                                  |
+| `test:admin`               | The moderation permission matrix, selection eligibility, ban reasons, the admin key throttle, and the roster file checks               |
+| `test:fleet`               | Fleet Voyage rules: tiers, Treasury, Tribute, Pardons, Rescue, Roles, Orders, Talents, Tidings, Ensigns, names and isolation           |
+| `test:manifest`            | Quick Start eligibility, Partial Sight bands, House Rally, Ages of the Ledger, and Captain's Rival records                             |
+| `test:isolation`           | A generated sweep of Classic and Horizon voyages staying deterministic, honest, free of Fleet hooks, with every ledger line in Chinese |
 
 They are plain `tsx` scripts sharing a small harness, with no test runner, no database and no live server. The engine under test imports neither Prisma nor React, which is exactly why the Gold math for convoy and backing was pulled out of the socket closures in `src/server/realtime.ts` and into their own modules: a regression there now shows up in a fast deterministic test instead of only in a live room.
 

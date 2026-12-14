@@ -15,7 +15,7 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
 import { useLocale, localeName } from "@/lib/i18n";
 import { materialDetailsZh } from "@/lib/i18n/pricingText";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { Anchor } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
@@ -185,7 +185,9 @@ export function Purchase({
                       </span>
                     )}
                     <span className="ml-auto whitespace-nowrap text-muted-foreground">
-                      {uiString("per_unit", locale)}: {r.price}💰
+                      {uiString("per_unit", locale)}
+                      {colon(locale)}
+                      {r.price}💰
                     </span>
                   </div>
                 ))}
@@ -226,7 +228,7 @@ export function Purchase({
                 >
                   {purchased
                     ? `✅ ${uiString("already_purchased", locale)}`
-                    : `🛒 ${uiString("buy", locale)} (${finalCost}💰)`}
+                    : `🛒 ${uiString("buy", locale)}${bracketed(`${finalCost}💰`, locale)}`}
                 </Button>
               </div>
             </div>

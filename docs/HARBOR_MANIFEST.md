@@ -155,7 +155,7 @@ New mechanism. Effort: moderate, needs a balance session. **Superseded** by Capt
 
 **The situation today.** There is no identity a captain picks and carries that has nothing to do with their own personal score. Every account level system this project has is a single achievement axis.
 
-**What we add.** At any point before a voyage, a captain pledges to one of three Trading Houses, each carrying one small, distinct passive perk, one house hires its first artisan free every voyage, one banks extra cargo capacity, one trades a little more pirate risk for cheaper wages, plus its own separate House Standing counter that has nothing to do with Renown.
+**What we add.** At any point before a voyage, a captain pledges to one of three Trading Houses, each carrying one small, distinct passive perk, one house hires its first artisan free every voyage, one banks extra cargo capacity, one trades slightly higher raid odds for cheaper wages, plus its own separate House Standing counter that has nothing to do with Renown.
 
 **Why this fits.** This is the one idea on this list that does not answer anything in the sibling codebase, because that codebase has no faction concept at all to react to. It instead extends an instinct this project has already proven works on its own, Renown, into a second, parallel track built for identity rather than achievement.
 

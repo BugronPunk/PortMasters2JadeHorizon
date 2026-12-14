@@ -39,7 +39,7 @@ import { activeChartTrait } from "./horizon";
 export const FORMATION_RAID_CUT = 0.1;
 export const FORMATION_RAID_FLOOR = 0.05;
 
-// This round's true raid chance, every modifier included. The Settlement
+// This round's true raid odds, every modifier included. The Settlement
 // screen quotes this same figure, so the odds a captain reads are the odds
 // they are rolled against; it used to work the number out on its own and
 // leave out the Deep Sea Escort Pact and the Persian Dome Compass.
@@ -49,7 +49,7 @@ export function raidChance(state: GameState): number {
   // [FLEET 09] Seamanship IV drives the first raid of each leg off.
   if (!fleetRaidsAllowed(state) || fleetEscortCoversPort(state)) return 0;
   if (fleetRaidWard(state)) return 0;
-  // [DIFFICULTY] Raid chance comes from the room's tier, stepping up past the
+  // [DIFFICULTY] Raid odds come from the room's tier, stepping up past the
   // midpoint on the harder tiers (see pirateChanceFor). A raid still takes
   // every coin, so severity is unchanged; only the odds move.
   const base = pirateChanceFor(

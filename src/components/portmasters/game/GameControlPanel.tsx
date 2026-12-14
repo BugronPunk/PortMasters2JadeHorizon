@@ -14,7 +14,7 @@ import {
   Cloud,
 } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, uiString } from "@/lib/i18n/strings";
 
 export function GameControlPanel({
   game,
@@ -65,9 +65,7 @@ export function GameControlPanel({
       startText = zh ? "⏳ 等待房主…" : "⏳ Waiting for host…";
       startDisabled = true;
     } else if (!game.solo && requiredCount < 2) {
-      startText = zh
-        ? `至少需要2位船长 (${requiredCount}/2)`
-        : `Need 2 captains (${requiredCount}/2)`;
+      startText = `${t("need_captains")}${bracketed(`${requiredCount}/2`, locale)}`;
       startDisabled = true;
     } else {
       startText = t("start_voyage");

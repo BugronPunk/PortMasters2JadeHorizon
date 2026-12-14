@@ -524,7 +524,7 @@ export const TRADE_LINES: TradeLine[] = [
     name: "Southern Seas",
     nameZh: "南洋",
     icon: "🧭",
-    light: "Pirate raid risk is 10% lower.",
+    light: "Raid odds are 10% lower.",
     lightZh: "海盗袭扰概率降低10%。",
     capstone: "Foreign Balm and Pearl String orders pay 15% more.",
     capstoneZh: "蕃香脂与珠链订单报酬提高15%。",
@@ -592,7 +592,7 @@ export const ORIGINS: Origin[] = [
     loadout: "The standard start",
     loadoutZh: "标准起始",
     rule: "The first boon reroll each leg is free, unless a Jade Seal sets a price.",
-    ruleZh: "每段航段第一次重选福缘免费，除非玉印另有定价。",
+    ruleZh: "每个航段第一次重选福缘免费，除非玉印另有定价。",
     unlockLevel: 1,
   },
   {
@@ -624,7 +624,7 @@ export const ORIGINS: Origin[] = [
     icon: "🏴‍☠️",
     loadout: "Ship level 1 with Smuggler's Hold installed",
     loadoutZh: "船只1级且装有走私暗舱",
-    rule: "Raid chance is 5 points higher before reductions, and rumors cost 1 Gold.",
+    rule: "Raid odds are 5 points higher before reductions, and rumors cost 1 Gold.",
     ruleZh: "海盗袭扰概率在各项减免之前高出5个百分点，密语只要1金币。",
     unlockLevel: 4,
   },
@@ -817,7 +817,7 @@ export const BOONS_TIER2: Boon[] = [
     name: "Deep Sea Escort Pact",
     nameZh: "远洋护航",
     icon: "🛡️",
-    desc: "Escort cost halved; pirate risk halved this round.",
+    desc: "Escort cost and raid odds are both halved this round.",
     descZh: "本回合护航费用减半，海盗袭扰概率减半。",
     line: "southern_seas",
     modifiers: { escort_discount: 0.5, pirate_risk_discount: 0.5 },
@@ -972,7 +972,7 @@ export const MODULES_TIER2: Module[] = [
     name: "Persian Dome Compass",
     nameZh: "穹顶星盘",
     icon: "🧿",
-    desc: "Pirate raid risk reduced by 30%.",
+    desc: "Raid odds are 30% lower.",
     descZh: "海盗袭扰概率降低30%。",
     line: "southern_seas",
   },
@@ -2117,7 +2117,7 @@ ${horizon ? horizonCharterCopy(cfg) : charterCopy(cfg)}
 • Phase 1: Click "Broker's Whisper" to open the window
 • Spend 5 Gold to buy a "rumor" about Phase 2 demand
 • Revealed intel guarantees matching orders will appear
-• A rumor is always true and always delivered, on every tier${cfg.brokerCorruption ? `\n• Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid risk rises, and the log tells you when` : ""}
+• A rumor is always true and always delivered, on every tier${cfg.brokerCorruption ? `\n• Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid odds rise, and the log tells you when` : ""}
 ${
   solo
     ? ""

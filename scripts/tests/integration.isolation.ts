@@ -54,6 +54,7 @@ import {
   type GameContext,
   type GameState,
 } from "../../src/lib/game/types";
+import { translateLogEntry } from "../../src/lib/game/logText";
 
 const MAX_STEPS = 500;
 const TIERS = Object.keys(DIFFICULTIES) as Difficulty[];
@@ -218,6 +219,7 @@ type Voyage = {
   fleetHooks: string[];
   illegal: string[];
   badLogs: string[];
+  zhLeaks: string[];
   classicLeaks: string[];
   horizonMissing: string[];
 };
@@ -381,6 +383,20 @@ function play(spec: Spec): Voyage {
       !line.trim() ||
       /undefined|NaN|\[object Object\]/.test(line),
   );
+  // [BILINGUAL] The ledger is written in English and translated line by line
+  // for a Chinese reader; a line the translator does not know falls back to
+  // English. Every tier, origin and seal writes its own lines, so the sweep
+  // is the widest net for one that shipped without its Chinese. Roman
+  // numerals (seal and Ensign levels) are not English words.
+  const zhLeaks = [
+    ...new Set(
+      logs
+        .flatMap((entry) => entry.split("\n"))
+        .filter((line) => line.trim())
+        .map((line) => translateLogEntry(line, "zh"))
+        .filter((zh) => /[A-Za-z]{3,}/.test(zh.replace(/\b[IVX]+\b/g, ""))),
+    ),
+  ];
   const hash = createHash("sha256")
     .update(logs.join("\n"))
     .update("\n#\n")
@@ -401,6 +417,7 @@ function play(spec: Spec): Voyage {
     fleetHooks: [...hooks],
     illegal: [...illegal],
     badLogs,
+    zhLeaks,
     classicLeaks: [...classicLeaks],
     horizonMissing: [...horizonMissing],
   };
@@ -433,6 +450,15 @@ test("the sweep is generated from every tier, origin and seal", () => {
       SPECS.some((s) => s.mode === "horizon" && s.seal === seal.level),
       `expected a Horizon voyage under seal ${seal.level}`,
     );
+});
+
+test("every ledger line in the sweep reads fully in Chinese", () => {
+  const leaks = [...new Set(results.flatMap((r) => r.zhLeaks))];
+  assertEqual(
+    leaks.length,
+    0,
+    `lines left in English: ${JSON.stringify(leaks.slice(0, 8), null, 1)}`,
+  );
 });
 
 test("every voyage in the sweep reaches an honest ending", () => {

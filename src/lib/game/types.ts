@@ -153,7 +153,7 @@ export const CHART_TRAIT_INFO: Record<
   pirate_waters: {
     name: "Pirate Waters",
     icon: "🏴‍☠️",
-    desc: "Raid chance is 10 points higher before reductions, and orders pay 20% more.",
+    desc: "Raid odds are 10 points higher before reductions, and orders pay 20% more.",
     nameZh: "海盗水域",
     descZh: "各项减免之前，海盗袭扰概率高出十个百分点；订单报酬多两成。",
   },
@@ -587,7 +587,7 @@ export type GameState = {
   escortHired: boolean;
   // Set when a corrupt broker leaked this captain's position (Monsoon only,
   // see purchaseIntel). The rumor itself is always delivered and always true;
-  // the leak only raises this round's raid chance, once, and is announced in
+  // the leak only raises this round's raid odds, once, and is announced in
   // the log rather than hidden. Reset every round in startBoonDrafting.
   brokerTippedPirates: boolean;
   // Loans currently owed to other captains (debts) and by other captains

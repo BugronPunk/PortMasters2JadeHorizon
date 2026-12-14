@@ -15,7 +15,7 @@ import {
   currentAgeId,
 } from "@/lib/game/ages";
 import { useLocale, localeName } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { entityNameZh } from "@/lib/i18n/pricingText";
 import {
   callBrokersFavor,
@@ -353,8 +353,9 @@ export function Orders({
                       />
                     }
                   >
-                    ⚓ {uiString("freight", locale)}: {transport}{" "}
-                    {uiString("gold", locale)}
+                    ⚓ {uiString("freight", locale)}
+                    {colon(locale)}
+                    {transport} {uiString("gold", locale)}
                   </Term>
                 </div>
                 <div
@@ -365,10 +366,12 @@ export function Orders({
                       : "text-rose-600 dark:text-rose-400",
                   )}
                 >
-                  💰 {uiString("reward", locale)}: {o.reward}{" "}
-                  {uiString("gold", locale)} 📊{" "}
-                  {locale === "zh" ? "净收" : "Net"}: {netProfit}{" "}
-                  {uiString("gold", locale)}
+                  💰 {uiString("reward", locale)}
+                  {colon(locale)}
+                  {o.reward} {uiString("gold", locale)} 📊{" "}
+                  {locale === "zh" ? "净收" : "Net"}
+                  {colon(locale)}
+                  {netProfit} {uiString("gold", locale)}
                 </div>
                 {quote.bonuses.length > 0 && (
                   <div className="text-[10px] text-emerald-700 dark:text-emerald-300 pm-wrap">
@@ -430,7 +433,7 @@ export function Orders({
                 >
                   {completed
                     ? `✅ ${locale === "zh" ? "已完成" : "Completed"}`
-                    : `🤝 ${uiString("deliver", locale)} (${locale === "zh" ? "净收" : "Net"} ${netProfit}💰)`}
+                    : `🤝 ${uiString("deliver", locale)}${bracketed(`${locale === "zh" ? "净收" : "Net"} ${netProfit}💰`, locale)}`}
                 </Button>
               </div>
             </div>

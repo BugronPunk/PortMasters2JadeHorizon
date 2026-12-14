@@ -11,7 +11,7 @@ import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import type { VoyageCompleteEvent } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { colon, uiString } from "@/lib/i18n/strings";
 import { Avatar, MeritIcon } from "../../shared";
 import { CaptainLegacyCard } from "../../CaptainLegacyCard";
 import { SealTooltipContent } from "../../SealPicker";
@@ -61,14 +61,20 @@ export function Endgame({
       </div>
       <div className="text-xl font-bold text-teal-700 dark:text-teal-300 my-3 flex items-center justify-center gap-2">
         <Trophy className="h-5 w-5" />
-        {uiString("final_reputation", locale)}: {game.score}
+        {uiString("final_reputation", locale)}
+        {colon(locale)}
+        {game.score}
       </div>
       <div className="text-lg text-emerald-600 dark:text-emerald-400 my-2 flex items-center justify-center gap-2">
         <Coins className="h-5 w-5" />
-        {uiString("final_gold", locale)}: {game.money}
+        {uiString("final_gold", locale)}
+        {colon(locale)}
+        {game.money}
       </div>
       <div className="text-lg text-amber-600 dark:text-amber-400 my-4">
-        📈 {uiString("rating", locale)}: {rating}
+        📈 {uiString("rating", locale)}
+        {colon(locale)}
+        {rating}
       </div>
       {game.mode === "horizon" && game.seal > 0 && (
         <Tooltip>

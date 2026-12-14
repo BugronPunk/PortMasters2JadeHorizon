@@ -465,7 +465,7 @@ function revealBrokerRumor(state: GameState, logs: string[]): boolean {
   // [DIFFICULTY] Corrupt broker (Monsoon only). The rumor above is always
   // delivered and always true, on every tier: the intel guarantee is never
   // touched. What a corrupt broker does instead is also sell word of this
-  // hold to the pirates, raising the round's raid chance once. Announced
+  // hold to the pirates, raising the round's raid odds once. Announced
   // plainly here rather than hidden, so the captain can price the risk.
   const cfg = difficultyConfig(state.difficulty);
   if (
@@ -475,7 +475,7 @@ function revealBrokerRumor(state: GameState, logs: string[]): boolean {
   ) {
     state.brokerTippedPirates = true;
     logs.push(
-      `🕵️ That broker was corrupt. The word is good, but your position leaked: raid risk is up ${Math.round(cfg.brokerCorruptionRisk * 100)} points this round.`,
+      `🕵️ That broker was corrupt. The word is good, but your position leaked: raid odds are up ${Math.round(cfg.brokerCorruptionRisk * 100)} points this round.`,
     );
   }
   return true;
