@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { BookOpen, Crown, Trophy, Ship, Star } from "lucide-react";
+import { BookOpen, Crown, Trophy, Ship, Star, Swords } from "lucide-react";
 import {
   highestSealFor,
   renownProgress,
@@ -22,6 +22,7 @@ import { MeritIcon } from "./shared";
 import { cn } from "@/lib/utils";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
+import type { RivalStanding } from "@/lib/game/rivalry";
 
 // Shown both in the Lobby (a captain's standing account of who they are
 // across every voyage they've ever sailed) and on the Endgame screen
@@ -32,6 +33,7 @@ export function CaptainLegacyCard({
   className,
   compact,
   onOpenAlmanac,
+  rival,
 }: {
   legacy: CaptainLegacySummary;
   className?: string;
@@ -39,6 +41,9 @@ export function CaptainLegacyCard({
   // [HORIZON 09] Shown where the card opens from the Lobby; the Endgame
   // screen's compact copy leaves it out.
   onOpenAlmanac?: () => void;
+  // [MANIFEST 11: Captain's Rival] The viewer's head to head record with
+  // this captain, only supplied while both are seated in the same harbor.
+  rival?: RivalStanding | null;
 }) {
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
@@ -121,6 +126,23 @@ export function CaptainLegacyCard({
             ? `🔒 牙行恩惠在名望 ${BROKERS_FAVOR_UNLOCK_LEVEL} 级解锁（还差 ${favorLevelsToGo} 级）`
             : `🔒 Broker's Favor unlocks at Renown ${BROKERS_FAVOR_UNLOCK_LEVEL}, ${renownTitleForLevel(BROKERS_FAVOR_UNLOCK_LEVEL)} (${favorLevelsToGo} level${favorLevelsToGo === 1 ? "" : "s"} to go)`}
       </div>
+      {rival && rival.meetings > 0 && (
+        <div
+          data-rival-line
+          className="mb-2.5 flex items-start gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/[0.05] px-2.5 py-1.5 text-[10.5px] leading-snug text-rose-800 dark:text-rose-300 pm-wrap"
+        >
+          <Swords className="mt-0.5 h-3 w-3 shrink-0" />
+          <span>
+            <strong className="font-semibold">
+              {locale === "zh" ? "船长宿敌" : "Captain's Rival"}
+            </strong>
+            {" · "}
+            {locale === "zh"
+              ? `同航 ${rival.meetings} 次：你领先 ${rival.myWins} 次，对方领先 ${rival.theirWins} 次${rival.ties > 0 ? `，平分 ${rival.ties} 次` : ""}。`
+              : `${rival.meetings} voyage${rival.meetings === 1 ? "" : "s"} sailed together: you led ${rival.myWins}, they led ${rival.theirWins}${rival.ties > 0 ? `, tied ${rival.ties}` : ""}.`}
+          </span>
+        </div>
+      )}
       <div className="mb-2.5 flex flex-wrap gap-1.5">
         {MERITS.map((m) => {
           const earned = legacy.meritIds.includes(m.id);

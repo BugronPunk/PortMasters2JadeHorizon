@@ -550,7 +550,7 @@ function SettlementBills({
         members={members}
         idleLabel={
           canAfford
-            ? `💸 ${locale === "zh" ? "结算费用" : "Settle Bills"}: ${totalDue} ${uiString("gold", locale)}`
+            ? `💸 ${locale === "zh" ? "结算费用：" : "Settle Bills: "}${totalDue} ${uiString("gold", locale)}`
             : `⚠️ ${locale === "zh" ? "强制支付" : "Force Pay"} (${game.money}/${totalDue} ${uiString("gold", locale)})`
         }
         idleClassName="pm-grad-amber text-white h-12 px-8"

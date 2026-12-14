@@ -67,7 +67,7 @@ import {
   type TidingEffect,
   type VoyageChart,
 } from "../types";
-import { hasCurio } from "./core";
+import { fleetClosedPort, fleetSpreadWide, hasCurio } from "./core";
 
 // First numbers, tuned in the Horizon Plan's balance pass.
 export const UNDER_WATCH_SCALE = 1.25;
@@ -484,16 +484,34 @@ export function chartOptions(state: GameState): ChartPort[] {
   if (!chart) return [];
   const offset = state.currentRound - chart.rounds[0];
   if (offset < 0 || offset >= chart.columns.length) return [];
+  // [FLEET 07] A Blockade closes one port for the round. Every other card is
+  // still offered; if the Blockade somehow leaves none, the whole column
+  // stays on offer so a captain is never stranded on the chart.
+  const open = (cards: ChartPort[]): ChartPort[] => {
+    const closed = fleetClosedPort(state);
+    if (!closed) return cards;
+    const left = cards.filter((c) => c.port !== closed);
+    return left.length ? left : cards;
+  };
   const column = chart.columns[offset];
-  if (offset === 0) return column;
+  if (offset === 0) return open(column);
   const prev = state.route.find(
     (r) => r.round === state.currentRound - 1,
   )?.port;
-  if (!prev) return column;
+  if (!prev) return open(column);
   const prevCard = chart.columns[offset - 1]?.find((c) => c.port === prev);
-  if (!prevCard || prevCard.leads.length === 0) return column;
+  if (!prevCard || prevCard.leads.length === 0) return open(column);
   const allowed = column.filter((c) => prevCard.leads.includes(c.port));
-  return allowed.length ? allowed : column;
+  if (!allowed.length) return open(column);
+  // [FLEET 05] A fleet that stood at three or more ports last round sees one
+  // extra card: the first in the column its last port does not lead to,
+  // placed last so the default course stays the first card. Never outside a
+  // Fleet Voyage (see fleetSpreadWide).
+  if (fleetSpreadWide(state)) {
+    const extra = column.find((c) => !allowed.includes(c));
+    if (extra) return open([...allowed, extra]);
+  }
+  return open(allowed);
 }
 
 // The remaining columns of the current leg, as a preview of the choices to

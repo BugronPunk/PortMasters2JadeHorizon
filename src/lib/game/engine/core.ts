@@ -10,7 +10,14 @@
 // =====================================================================
 import { BOONS, CURIOS, type EdictId, type TradeLineId } from "../constants";
 import { createRng, type Rng } from "../rng";
-import type { GameState } from "../types";
+import type {
+  FleetRedSailsHook,
+  FleetRoleHook,
+  FleetTalentHook,
+  FleetTidingsHook,
+  FormationHook,
+  GameState,
+} from "../types";
 
 // [HORIZON 09, 10] A deterministic draw for a system that has no GameContext
 // in hand. The seed is the captain's own base, the voyage epoch, and the
@@ -22,6 +29,144 @@ export function streamRng(state: GameState, stream: string): Rng {
   return createRng(
     `${state.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:${stream}`,
   );
+}
+
+// [FLEET 05] The Formation hook's readers. Only a Fleet Voyage sets
+// state.formation (see FormationHook in ../types); everywhere else both
+// return the lone ship answer, so their callers behave exactly as before.
+//
+// The ships sharing this captain's port this round, when there are two or
+// more: they draw one raid roll between them, at lower odds, and each has
+// one fewer cargo lot.
+export function sailingTogether(state: GameState): FormationHook | null {
+  const f = state.formation;
+  if (!f || f.epoch !== state.voyageEpoch || f.round !== state.currentRound)
+    return null;
+  return f.ships >= 2 ? f : null;
+}
+
+// Whether the fleet stood at three or more ports last round, which shows one
+// extra card on this round's chart.
+export function fleetSpreadWide(state: GameState): boolean {
+  const f = state.formation;
+  return (
+    !!f &&
+    f.wide &&
+    f.epoch === state.voyageEpoch &&
+    f.round === state.currentRound - 1
+  );
+}
+
+// [FLEET 06] The Fleet Role hook's readers. Only a Fleet Voyage sets
+// state.fleetRole (see FleetRoleHook in ../types); everywhere else they return
+// the same answers a captain with no role gets, so their callers behave
+// exactly as before.
+export function fleetRoleHook(state: GameState): FleetRoleHook | null {
+  const h = state.fleetRole;
+  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
+    return null;
+  return h;
+}
+
+// Extra cargo lots at this round's market: the Merchantman's own lot, an
+// Open the Market order, and the Commerce I Talent [FLEET 09].
+export function fleetExtraCargoLots(state: GameState): number {
+  const role = fleetRoleHook(state);
+  const talent = fleetTalentHook(state);
+  return (
+    (role ? Math.max(0, Math.floor(role.extraCargoLots)) : 0) +
+    (talent ? Math.max(0, Math.floor(talent.extraCargoLots)) : 0)
+  );
+}
+
+// Whether this round's boon reroll is free, from a Signal Flags order.
+export function fleetFreeBoonReroll(state: GameState): boolean {
+  return fleetRoleHook(state)?.freeReroll === true;
+}
+
+// The escort cost multiplier from the Warship's role.
+export function fleetEscortScale(state: GameState): number {
+  return fleetRoleHook(state)?.escortScale ?? 1;
+}
+
+// [FLEET 07] The Red Sails hook's readers. Only a Fleet Voyage sets
+// state.redSails (see FleetRedSailsHook in ../types); everywhere else they
+// keep the answers the engine gave before the Red Sails existed.
+export function fleetRedSailsHook(state: GameState): FleetRedSailsHook | null {
+  const h = state.redSails;
+  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
+    return null;
+  return h;
+}
+
+// Whether pirates may roll against this ship this round. True outside a
+// Fleet Voyage, and while the Red Sails stand at Sails Sighted or higher.
+export function fleetRaidsAllowed(state: GameState): boolean {
+  return fleetRedSailsHook(state)?.raids !== false;
+}
+
+// The port a Blockade has closed this round, if any. Null outside a Fleet
+// Voyage and on every round no Blockade is in force.
+export function fleetClosedPort(state: GameState): string | null {
+  return fleetRedSailsHook(state)?.closedPort ?? null;
+}
+
+// Whether a Warship's hired escort covers this captain's port this round.
+export function fleetEscortCoversPort(state: GameState): boolean {
+  return fleetRedSailsHook(state)?.escortCover === true;
+}
+
+// [FLEET 09] The Fleet Talents hook's readers. Only a Fleet Voyage sets
+// state.fleetTalents (see FleetTalentHook in ../types); everywhere else they
+// return the answers the engine gave before the Talents existed.
+export function fleetTalentHook(state: GameState): FleetTalentHook | null {
+  const h = state.fleetTalents;
+  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
+    return null;
+  return h;
+}
+
+// VAT as a multiplier of the usual charge, 1 outside a Fleet Voyage.
+export function fleetVatScale(state: GameState): number {
+  return fleetTalentHook(state)?.vatScale ?? 1;
+}
+
+// A convoy's raid odds cut per extra ship from Seamanship II, or null to
+// keep the usual cut.
+export function fleetFormationCut(state: GameState): number | null {
+  const cut = fleetTalentHook(state)?.formationCut ?? 0;
+  return cut > 0 ? cut : null;
+}
+
+// The freight floor from Seamanship III, or 0 outside a Fleet Voyage.
+export function fleetFreightFloor(state: GameState): number {
+  return fleetTalentHook(state)?.freightFloor ?? 0;
+}
+
+// Whether Seamanship IV drives this round's raid off.
+export function fleetRaidWard(state: GameState): boolean {
+  return fleetTalentHook(state)?.raidWard === true;
+}
+
+// Edict price effects as a multiplier, 1 outside a Fleet Voyage.
+export function fleetEdictScale(state: GameState): number {
+  return fleetTalentHook(state)?.edictScale ?? 1;
+}
+
+// [FLEET 10] The Fleet Tidings hook's reader. Only a Fleet Voyage sets
+// state.fleetTidings, and only on the captain its tiding named as the
+// volunteer; everywhere else this is false and Port Purchase opens as usual.
+export function fleetTidingsHook(state: GameState): FleetTidingsHook | null {
+  const h = state.fleetTidings;
+  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
+    return null;
+  return h;
+}
+
+// Whether this ship sits out this round's Port Purchase for the fleet's
+// tiding. False outside a Fleet Voyage.
+export function fleetSkipPurchase(state: GameState): boolean {
+  return fleetTidingsHook(state)?.skipPurchase === true;
 }
 
 export function hasModule(state: GameState, id: string): boolean {

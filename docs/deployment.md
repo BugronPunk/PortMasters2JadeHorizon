@@ -39,6 +39,10 @@ Railway’s filesystem is cleared on every deploy, so the SQLite file must live 
 2. Set `DATABASE_URL=file:/data/prod.db` on the service.
 3. Deploy. `npm run start` runs `prisma migrate deploy` before starting the server (see `package.json`), so the tables are created automatically the first time the app boots against that volume, no manual step required.
 
+### Switching Fleet Voyage on
+
+Fleet Voyage ships with the same deployment. Its `FleetVoyage` table arrives through the migrations, so there is no manual schema step. The mode stays hidden until the service has `FLEET_ENABLED=1` (or `true`). Add that variable beside `DATABASE_URL` and redeploy; with it unset, the flag endpoint, the realtime handlers and every Fleet screen stay inert, and every harbor behaves exactly as before. See [FLEET_PLAN.md](FLEET_PLAN.md) for the mode and its checks.
+
 ### Opening the Harbor Office
 
 The admin console at `/admin` stays closed until the service has an `ADMIN_KEY` variable. Set it on the Railway service alongside `DATABASE_URL`, using something long and random, then sign in to the deployed game with the account that should run the harbor, open `/admin`, and present the key. That account becomes the one admin, permanently, and can appoint moderators from there. Choose the account with care: the seat is claimed exactly once, and after that the key opens nothing for anyone, the admin included. The key is never written to the database. Before the seat is claimed, rotating it is just changing the variable and redeploying; after the claim it is no longer checked at all, so a rotation only matters once the seat has been released by hand. If the admin account is ever lost, the seat is released only by hand, by clearing that account's `role` column in the database, after which the key works exactly once more.

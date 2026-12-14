@@ -656,12 +656,14 @@ export function originById(id: OriginId): Origin {
   return ORIGINS.find((o) => o.id === id)!;
 }
 
+export function isOriginId(value: unknown): value is OriginId {
+  return ORIGINS.some((o) => o.id === value);
+}
+
 // Anything unknown, missing, or written by a save that predates origins reads
 // as the Free Trader, the one origin that changes nothing about the start.
 export function normalizeOrigin(value: unknown): OriginId {
-  return ORIGINS.some((o) => o.id === value)
-    ? (value as OriginId)
-    : "free_trader";
+  return isOriginId(value) ? value : "free_trader";
 }
 
 export function originUnlocked(id: OriginId, renownLevel: number): boolean {
@@ -1223,7 +1225,7 @@ export const EDICTS: Edict[] = [
     nameZh: "粮道巡检",
     icon: "🌾",
     desc: "Two fewer cargo lots at the port market this round.",
-    descZh: "本回合港口市场减少两个货位。",
+    descZh: "本回合港口市场少两批货物。",
   },
   {
     id: "admiralty_envoy",
@@ -1702,7 +1704,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
   <li>🏯 <strong>Guild Hall</strong>: artisans hired there arrive already skilled.</li>
   <li>🧾 <strong>Customs House</strong>: rumors are free, and income tax is five points higher at settlement.</li>
   <li>🏴‍☠️ <strong>Pirate Waters</strong>: orders pay twenty percent more, and the pirate raid roll is ten points higher before other raid reductions.</li>
-  <li>⛩️ <strong>Temple</strong>: pay to lift one Burden, or buy one Jade Curio from a choice of two. Both prices rise each leg.</li>
+  <li>⛩️ <strong>Temple</strong>: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both. Both prices rise each leg.</li>
 </ul>
 <p style="font-size:13px;color:#333">The waters ahead line under the cards previews the coming rounds, so a trait worth a detour is worth planning for now.</p>`,
           },
@@ -1954,8 +1956,8 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船只模块抽取提供四个选项。</li>
   <li>🏯 <strong>会馆</strong>：在此雇得的匠人一到手便是熟练匠。</li>
   <li>🧾 <strong>税关</strong>：密语免费，但结算时所得税高出五个百分点。</li>
-  <li>🏴‍☠️ <strong>海盗水域</strong>：订单报酬多两成，海盗来袭的概率在各项减免之前高出十个百分点。</li>
-  <li>⛩️ <strong>庙宇</strong>：花些钱卸下一重负担，或从两件玉制珍玩中挑选一件买下。两样价格都随航段递增。</li>
+  <li>🏴‍☠️ <strong>海盗水域</strong>：订单报酬多两成，海盗袭扰概率在各项减免之前高出十个百分点。</li>
+  <li>⛩️ <strong>庙宇</strong>：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。两样价格都随航段递增。</li>
 </ul>
 <p style="font-size:13px;color:#333">卡片下方的「前方水域」会预告接下来的回合，值得绕道的特质，值得现在就纳入盘算。</p>`,
           },
@@ -1967,7 +1969,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li><strong>征课</strong>：作为交易板上的订单交付货物。它在考核使所在、本航段最后停靠的港口等候，所需货物每次航程各不相同。清掉那笔订单，便是清掉了征课。</li>
   <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或在支付本回合工钱和维护费后手中仍持有一定数额的金币。</li>
 </ul>
-<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单报酬下降，或整整一回合没有福缘。</p>
+<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、市场少两批货物、禁止护航、丝绸订单报酬下降，或整整一回合没有福缘。</p>
 <p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
@@ -1991,7 +1993,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
 <p>「船只」页会列出每条商路及其件数。点亮的加成会落在界面所报的同一套价格、工钱与报酬上，卡片与账单永远对得上。</p>`,
           },
           {
-            title: "📜 海上见闻",
+            title: "📜 见闻",
             content: `<p>有些海图卡片带着一则<strong>见闻</strong>：一段在你停靠之处等候的小故事。落笔之前卡片便有标记，选定停靠港之后，故事方才展开。</p>
 <p>每则见闻都给出一次真正的选择，每个答案都以平实的语言列明得失。若某个答案不止一种结局，其概率措辞与实际掷骰同出一源，所以「多半」是真的过了半，「难得」是真的渺茫。</p>
 <ul style="padding-left:18px;line-height:2.1;font-size:14px">
@@ -2198,7 +2200,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Guild Hall: artisans hired while this is your port of call arrive skilled
 • Customs House: Broker rumors are free, and income tax is five points higher
 • Pirate Waters: orders pay twenty percent more, and the raid roll is ten points higher before other raid reductions
-• Temple: pay to lift one Burden, or buy one Jade Curio from a choice of two, at prices that rise each leg
+• Temple: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both, at prices that rise each leg
 
 ⚖️ Imperial Assessments:
 • Each leg ends with one, checked after wages and maintenance in Phase 3
@@ -2341,7 +2343,7 @@ ${horizon ? horizonCharterCopyZh(cfg) : charterCopyZh(cfg)}
 • 第一阶段：点击「牙行密语」打开窗口
 • 花费 5 金币，买一则关于第二阶段需求的「密语」
 • 已探明的内情将确保对应的订单出现
-• 密语永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的密语，但方位会泄露，本回合的遇袭风险随之升高，事发时日志会有明言" : ""}
+• 密语永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的密语，但方位会泄露，本回合的袭扰概率随之升高，事发时日志会有明言" : ""}
 ${
   solo
     ? ""
@@ -2373,7 +2375,7 @@ ${
 🏴‍☠️ 海盗与护航：
 • 第三阶段、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
 • 花去现有金币的 ${escortPct(cfg)} 雇一支护航，便可确保平安通过
-• 这一选择必须在该回合的海盗掷骰之前做出
+• 这一选择必须在该回合的袭扰判定之前做出
 ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔报酬固定的大订单\n• 旨意订单是唯一免征增值税的订单\n• 港内每位船长分到同一份旨意，因此这是一场竞逐\n` : ""}${
     solo
       ? ""
@@ -2423,15 +2425,15 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 船坞：船只升级费用便宜四分之一，船只模块抽取提供四个选项
 • 会馆：以此为停靠港时雇得的匠人，一到手便是熟练匠
 • 税关：牙行密语免费，所得税高出五个百分点
-• 海盗水域：订单报酬多两成，海盗掷骰在各项减免之前高出十个百分点
-• 庙宇：花些钱卸下一重负担，或从两件玉制珍玩中挑一件买下，价格随航段递增
+• 海盗水域：订单报酬多两成，海盗袭扰概率在各项减免之前高出十个百分点
+• 庙宇：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办，价格随航段递增
 
 ⚖️ 朝廷考核：
 • 每个航段收尾一场，在第三阶段的工钱与维护之后核对
 • 贡金：缴纳一定数额的金币
 • 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；清掉那笔订单，便清掉了征课
 • 功业：本回合内完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币
-• 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、货位减少两格、禁止护航、丝绸订单报酬缩水，或整整一回合没有福缘
+• 每场考核都带来一道贯穿全回合的敕令：运费翻倍、增值税翻倍、市场少两批货物、禁止护航、丝绸订单报酬缩水，或整整一回合没有福缘
 • ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}
 • 状态面板与结算界面所示的要求与敕令，都已把朝廷监视与皇命恩诏计入其中
 

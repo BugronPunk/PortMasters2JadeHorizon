@@ -118,10 +118,15 @@ export async function run(baseUrl: string): Promise<void> {
       await session.page
         .getByText("The Almanac", { exact: true })
         .waitFor({ timeout: 10_000 });
+      // The dialog shell appears before the fetched book arrives, so wait
+      // for the header count itself instead of reading the page the moment
+      // the title is on screen. The count shares one line with the Renown
+      // figure, hence the substring match rather than an exact one.
+      const countLine = `2 of ${ALMANAC_ENTRIES.length} pages seen · 1 used`;
+      await session.page.getByText(countLine).waitFor({ timeout: 10_000 });
       const body = await session.page.textContent("body");
       assert(
-        !!body &&
-          body.includes(`2 of ${ALMANAC_ENTRIES.length} pages seen · 1 used`),
+        !!body && body.includes(countLine),
         "expected the header to count the stored discoveries",
       );
       const openCard = session.page.locator(

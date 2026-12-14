@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import type { VoyageCompleteEvent } from "@/lib/realtime";
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
+import type { RivalStanding } from "@/lib/game/rivalry";
 import { discoveriesFromGameState } from "@/lib/game/almanac";
 import {
   APP_NAME,
@@ -58,6 +59,9 @@ import {
 } from "./game/GameModals";
 import { MembersPanel } from "./MembersPanel";
 import { FleetTicker } from "./FleetTicker";
+import { HouseRallyBanner } from "./HouseRallyBanner";
+import { AgeBanner } from "./AgeBanner";
+import { currentAgeId } from "@/lib/game/ages";
 import { ChatPanel } from "./ChatPanel";
 import { Avatar, HarborCrest, MeritIcon, OnlineDot, Pill } from "./shared";
 import { NotificationCenter } from "./NotificationCenter";
@@ -84,6 +88,7 @@ import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { LocaleToggle } from "./LocaleToggle";
+import { FleetLayer } from "./fleet/FleetLayer";
 import {
   acceptBarterOffer,
   applyTidewatchSurge,
@@ -224,6 +229,7 @@ export function GameRoom({
   );
   const onBarterFulfilled = useCallback(
     (offer: BarterOffer, accepterId: string) => {
+      const age = currentAgeId();
       if (accepterId === me.id) {
         act((g, l) =>
           acceptBarterOffer(
@@ -233,11 +239,12 @@ export function GameRoom({
             offer.offerItem,
             offer.offerAmount,
             l,
+            age,
           ),
         );
       } else if (offer.fromUserId === me.id) {
         act((g, l) =>
-          settleBarterTrade(g, offer.requestItem, offer.requestAmount, l),
+          settleBarterTrade(g, offer.requestItem, offer.requestAmount, l, age),
         );
       }
     },
@@ -333,12 +340,14 @@ export function GameRoom({
   // or fully) or never needed at all. Mirrors onAidRepaid above.
   const onBackingResolved = useCallback(
     (resolved: BackingResolved) => {
+      const age = currentAgeId();
       act((g, l) =>
         receiveBackingOutcome(
           g,
           resolved.refundAmount,
           resolved.calledAmount,
           l,
+          age,
         ),
       );
     },
@@ -966,6 +975,12 @@ export function GameRoom({
   const [otherLegacy, setOtherLegacy] = useState<
     Record<string, CaptainLegacySummary>
   >({});
+  // [MANIFEST 11: Captain's Rival] Fetched only when a captain opens another
+  // member's card while both are seated in this harbor, and only rendered
+  // when the pair has finished at least one voyage together.
+  const [otherRival, setOtherRival] = useState<
+    Record<string, RivalStanding | null>
+  >({});
   const handleSelectPlayer = useCallback(
     (userId: string) => {
       setSelectedPlayerId(userId);
@@ -976,8 +991,16 @@ export function GameRoom({
           setOtherLegacy((prev) => ({ ...prev, [userId]: legacy })),
         )
         .catch(() => {});
+      if (userId !== me.id) {
+        api
+          .getRival(room.id, userId)
+          .then(({ rival }) =>
+            setOtherRival((prev) => ({ ...prev, [userId]: rival })),
+          )
+          .catch(() => {});
+      }
     },
-    [playerDetail],
+    [playerDetail, room.id, me.id],
   );
 
   function copyCode() {
@@ -1127,6 +1150,20 @@ export function GameRoom({
             sight while the Voyage tab is open. It always renders, even for a
             lone captain, so a second arrival never shoves the entire
             workspace downward. */}
+        <div className="flex shrink-0 flex-wrap items-stretch gap-1.5">
+          {state.loaded &&
+            state.game.mode === "horizon" &&
+            !state.game.solo && (
+              <HouseRallyBanner
+                className="min-w-0 flex-1 basis-[22rem]"
+                memberIds={members.map((m) => m.id)}
+                myUserId={me.id}
+                myOrigin={state.game.origin ?? null}
+                statuses={roster.statuses}
+              />
+            )}
+          <AgeBanner className="min-w-0 flex-1 basis-[22rem]" />
+        </div>
         <FleetTicker
           socket={socket}
           roomId={room.id}
@@ -1195,6 +1232,18 @@ export function GameRoom({
                 />
               </div>
               <div className="shrink-0 space-y-2">
+                {/* [FLEET 03] Renders nothing unless Fleet is switched on and
+                    this is a shared Horizon harbor. */}
+                <FleetLayer
+                  socket={socket}
+                  room={room}
+                  isHost={isHost}
+                  memberCount={members.length}
+                  game={state.game}
+                  act={act}
+                  locale={locale}
+                  myUserId={me.id}
+                />
                 <GameControlPanel
                   game={state.game}
                   saving={state.saving}
@@ -1430,6 +1479,7 @@ export function GameRoom({
             : false
         }
         legacy={selectedPlayerId ? otherLegacy[selectedPlayerId] : undefined}
+        rival={selectedPlayerId ? otherRival[selectedPlayerId] : undefined}
       />
 
       {/* Floating help when bankrupt / endgame */}

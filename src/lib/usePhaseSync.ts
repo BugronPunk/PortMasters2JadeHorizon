@@ -16,6 +16,11 @@ import {
 } from "@/lib/game/difficulty";
 import { api } from "@/lib/api";
 import { checkpointRank } from "@/lib/game/checkpoint";
+import {
+  rememberFleetAdvance,
+  withFleetAdvance,
+  type FleetAdvanceFields,
+} from "@/lib/game/fleet";
 
 export type ReadyState = {
   round: number;
@@ -142,9 +147,19 @@ export function usePhaseSync(
         pendingFn.current = null;
         setWaiting(false);
         const pulse = String(g.phase) === "5" ? data.harborPulse : undefined;
+        // [FLEET 04, 05] What the fleet decided for the advance this captain
+        // missed (a Settlement verdict, or the round's Formation), from the
+        // fleet state.
+        const run = withFleetAdvance(
+          fn,
+          roomId,
+          String(g.phase),
+          g.currentRound,
+          myUserId,
+        );
         act((state, logs) => {
           if (pulse) applyHarborPulse(state, pulse);
-          fn(state, logs);
+          run(state, logs);
         });
         return;
       }
@@ -192,20 +207,27 @@ export function usePhaseSync(
         });
       }
     };
-    const onAdvance = (data: {
-      roomId: string;
-      round: number;
-      phase: string;
-      // [MANIFEST 01: The Harbor Pulse] Only ever present when phase is "5",
-      // meaning every captain just readied up out of boon drafting and is
-      // about to run startPhase1 for this round. Computed server side from
-      // last round's room wide purchase tally (see maybeAdvance in
-      // src/server/realtime.ts) and delivered on this same broadcast so it
-      // lands before genResourceCard runs, never as a separate race prone
-      // round trip.
-      harborPulse?: Record<string, number>;
-    }) => {
+    const onAdvance = (
+      data: {
+        roomId: string;
+        round: number;
+        phase: string;
+        // [MANIFEST 01: The Harbor Pulse] Only ever present when phase is "5",
+        // meaning every captain just readied up out of boon drafting and is
+        // about to run startPhase1 for this round. Computed server side from
+        // last round's room wide purchase tally (see maybeAdvance in
+        // src/server/realtime.ts) and delivered on this same broadcast so it
+        // lands before genResourceCard runs, never as a separate race prone
+        // round trip.
+        harborPulse?: Record<string, number>;
+        // [FLEET 04, 05] Only in a fleet: the round's Formation on the
+        // advance out of the Sea Chart, and the Settlement verdict on the
+        // advance out of Settlement (see fleetAdvance in
+        // src/server/realtime/fleet.ts). Absent in every other harbor.
+      } & FleetAdvanceFields,
+    ) => {
       if (data.roomId !== roomId) return;
+      rememberFleetAdvance(roomId, data);
       const g = gameRef.current;
       const advanceRank = checkpointRank(data.round, data.phase);
       const clientRank = checkpointRank(g.currentRound, String(g.phase));
@@ -232,9 +254,17 @@ export function usePhaseSync(
       pendingFn.current = null;
       setWaiting(false);
       if (fn) {
+        // [FLEET 04, 05] What the fleet decided for this advance, if anything.
+        const run = withFleetAdvance(
+          fn,
+          roomId,
+          String(g.phase),
+          g.currentRound,
+          myUserId,
+        );
         act((state, logs) => {
           if (data.harborPulse) applyHarborPulse(state, data.harborPulse);
-          fn(state, logs);
+          run(state, logs);
         });
       }
     };

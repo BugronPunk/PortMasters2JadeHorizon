@@ -10,6 +10,10 @@ import {
   PRODUCTS,
   RESOURCES,
 } from "@/lib/game/constants";
+import {
+  AGE_BROKER_COMMISSION_MULTIPLIER,
+  currentAgeId,
+} from "@/lib/game/ages";
 import { useLocale, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { entityNameZh } from "@/lib/i18n/pricingText";
@@ -49,6 +53,10 @@ export function Orders({
 }) {
   const resolveColor = itemColorResolver(colorFor);
   const { locale } = useLocale();
+  const age = currentAgeId();
+  const brokerDiscountPct = Math.round(
+    (1 - AGE_BROKER_COMMISSION_MULTIPLIER) * 100,
+  );
   const [favorOpen, setFavorOpen] = useState(false);
   const [favorItem, setFavorItem] = useState<string | null>(null);
   const [favorQty, setFavorQty] = useState(1);
@@ -216,6 +224,16 @@ export function Orders({
               </div>
             </div>
           )}
+          {age === "broker" && (
+            <div
+              data-age-broker-hint
+              className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+            >
+              {locale === "zh"
+                ? `📜 牙行时代：牙行恩惠的抽成减少 ${brokerDiscountPct}%。`
+                : `📜 Age of the Broker: the Broker's Favor commission is ${brokerDiscountPct}% lighter.`}
+            </div>
+          )}
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -226,7 +244,7 @@ export function Orders({
           const completed = game.completedOrders.includes(o.id);
           // The engine's own quote, the exact numbers completeOrder settles
           // with, so freight and net include every boon and module in play.
-          const quote = quoteOrder(game, o);
+          const quote = quoteOrder(game, o, age);
           const transport = quote.freight;
           const netProfit = quote.net;
           const totalVat = quote.vat;
@@ -408,7 +426,7 @@ export function Orders({
                   )}
                   variant={canComplete && !completed ? "default" : "secondary"}
                   disabled={!canComplete || completed}
-                  onClick={() => act((g, l) => completeOrder(g, o.id, l))}
+                  onClick={() => act((g, l) => completeOrder(g, o.id, l, age))}
                 >
                   {completed
                     ? `✅ ${locale === "zh" ? "已完成" : "Completed"}`

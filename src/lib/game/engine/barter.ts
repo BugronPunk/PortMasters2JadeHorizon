@@ -15,8 +15,32 @@
 // Covered by scripts/tests/unit.barter.ts, including the conservation
 // invariant across both sides of a completed trade.
 // =====================================================================
+import {
+  AGE_TRADER_MAX_TRADES,
+  AGE_TRADER_REPUTATION_PER_TRADE,
+  clampAgeTraderTrades,
+  type AgeId,
+} from "../ages";
 import type { GameState } from "../types";
 import { addOwnedAmount, getOwnedAmount } from "./core";
+
+// [MANIFEST 10: Ages of the Ledger] Both sides of a completed trade earn
+// the Age of the Trader's small Reputation sweetener, capped per voyage so
+// two captains cannot trade one Hemp back and forth indefinitely.
+function grantAgeTraderBonus(
+  state: GameState,
+  logs: string[],
+  age: AgeId | null,
+) {
+  if (age !== "trader") return;
+  const used = clampAgeTraderTrades(state.ageTraderTrades);
+  if (used >= AGE_TRADER_MAX_TRADES) return;
+  state.ageTraderTrades = used + 1;
+  state.score += AGE_TRADER_REPUTATION_PER_TRADE;
+  logs.push(
+    `📜 Age of the Trader: +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation for a completed barter trade.`,
+  );
+}
 
 // Posting an offer escrows the offered amount immediately (deducted on the
 // spot, the same way buying a card spends gold right away), so a captain
@@ -79,6 +103,7 @@ export function acceptBarterOffer(
   offerItem: string,
   offerAmount: number,
   logs: string[],
+  age: AgeId | null = null,
 ): boolean {
   const owned = getOwnedAmount(state, requestItem);
   if (requestAmount > owned) {
@@ -92,6 +117,7 @@ export function acceptBarterOffer(
   logs.push(
     `🤝 Traded ${requestAmount} ${requestItem} for ${offerAmount} ${offerItem}`,
   );
+  grantAgeTraderBonus(state, logs, age);
   return true;
 }
 
@@ -103,11 +129,13 @@ export function settleBarterTrade(
   requestItem: string,
   requestAmount: number,
   logs: string[],
+  age: AgeId | null = null,
 ) {
   addOwnedAmount(state, requestItem, requestAmount);
   logs.push(
     `🤝 Barter offer accepted, received ${requestAmount} ${requestItem}`,
   );
+  grantAgeTraderBonus(state, logs, age);
 }
 
 export function completeBarterPhase(

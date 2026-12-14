@@ -195,7 +195,7 @@ export function GameStatusPanel({
                 <div className="opacity-85">{tn(cfg, "tagline", locale)}</div>
                 <div className="text-[11px] opacity-75">
                   {locale === "zh"
-                    ? `${cfg.rounds} 回合 · 基础海盗概率 ${raidLate !== undefined && raidLate !== raidStart ? `${pct(raidStart)} 至 ${pct(raidLate)}` : pct(raidStart)}`
+                    ? `${cfg.rounds} 回合 · 基础袭扰概率 ${raidLate !== undefined && raidLate !== raidStart ? `${pct(raidStart)} 至 ${pct(raidLate)}` : pct(raidStart)}`
                     : `${cfg.rounds} rounds · Base raid odds ${raidLate !== undefined && raidLate !== raidStart ? `${pct(raidStart)} to ${pct(raidLate)}` : pct(raidStart)}`}
                 </div>
               </div>

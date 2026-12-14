@@ -9,6 +9,11 @@
 // because lending and backing share one per voyage Reputation ceiling.
 // =====================================================================
 import { BACKING_REPUTATION_PER_GOLD } from "../constants";
+import {
+  ageLenderRenownBonusFor,
+  clampAgeLenderRenown,
+  type AgeId,
+} from "../ages";
 import type { GameState } from "../types";
 import { grantHelperReputation } from "./aid";
 
@@ -45,6 +50,7 @@ export function receiveBackingOutcome(
   refundAmount: number,
   calledAmount: number,
   logs: string[],
+  age: AgeId | null = null,
 ) {
   if (refundAmount > 0) state.money += refundAmount;
   if (calledAmount <= 0) {
@@ -66,6 +72,18 @@ export function receiveBackingOutcome(
     logs.push(
       `🛡️ Your backing fully covered a captain's shortfall: all ${calledAmount} Gold pledged was spent helping the lender.`,
     );
+  }
+  // [MANIFEST 10: Ages of the Ledger] A backing that returned untouched
+  // earns direct Renown on top, banked on the save for the conclusion.
+  if (age === "lender") {
+    const already = clampAgeLenderRenown(state.ageLenderRenown);
+    const bonus = ageLenderRenownBonusFor(refundAmount, calledAmount, already);
+    if (bonus > 0) {
+      state.ageLenderRenown = already + bonus;
+      logs.push(
+        `📜 Age of the Lender: +${bonus} bonus Renown for backing a loan that paid off.`,
+      );
+    }
   }
 }
 

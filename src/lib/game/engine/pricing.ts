@@ -21,8 +21,17 @@ import {
   WAGES,
   workerType,
 } from "../constants";
+import { brokersFavorCommissionForAge, type AgeId } from "../ages";
 import type { GameState, ResourceCard } from "../types";
-import { activeEdict, hasCurio, hasModule, lineLit } from "./core";
+import {
+  activeEdict,
+  fleetEdictScale,
+  fleetFreightFloor,
+  fleetVatScale,
+  hasCurio,
+  hasModule,
+  lineLit,
+} from "./core";
 import { activeChartTrait } from "./horizon";
 
 export type PriceStep = { label: string; delta: number };
@@ -60,10 +69,13 @@ export function carriesSilk(resources: readonly { type: string }[]): boolean {
 }
 
 // The floor every freight discount stops at: 5 Gold, or 3 with the Tide Table
-// curio aboard [HORIZON 04]. Both calcTransportCost and its explain mirror
-// read it from here, so the two floors can never drift apart.
+// curio aboard [HORIZON 04], and 3 with the Seamanship III Talent [FLEET 09].
+// Both calcTransportCost and its explain mirror read it from here, so the two
+// floors can never drift apart.
 export function minFreight(state: GameState): number {
-  return hasCurio(state, "tide_table") ? 3 : 5;
+  const base = hasCurio(state, "tide_table") ? 3 : 5;
+  const talent = fleetFreightFloor(state);
+  return talent > 0 ? Math.min(base, talent) : base;
 }
 
 export function calcTransportCost(
@@ -100,7 +112,11 @@ export function explainTransportCost(
     // out, the breakdown quoted 2 or 4 Gold under a charge of 5.
     steps.push({
       label:
-        floor === 5 ? "Minimum freight" : "Minimum freight (Tide Table curio)",
+        floor === 5
+          ? "Minimum freight"
+          : hasCurio(state, "tide_table")
+            ? "Minimum freight (Tide Table curio)"
+            : "Minimum freight (Ride the Wind talent)",
       delta: floor - cost,
     });
     cost = floor;
@@ -160,11 +176,18 @@ export function explainTransportCost(
     cost = 0;
   }
   if (activeEdict(state) === "salt_commissioner" && cost > 0) {
+    // [FLEET 09] Friends Everywhere halves an edict's price effect, so the
+    // Salt Commissioner's doubling becomes a rise of half.
+    const scale = fleetEdictScale(state);
+    const next = Math.floor(cost * (1 + scale));
     steps.push({
-      label: "The Salt Commissioner's edict (freight doubled)",
-      delta: cost,
+      label:
+        scale < 1
+          ? "The Salt Commissioner's edict (halved by Friends Everywhere)"
+          : "The Salt Commissioner's edict (freight doubled)",
+      delta: next - cost,
     });
-    cost *= 2;
+    cost = next;
   }
   return { base, steps, final: Math.max(0, cost) };
 }
@@ -228,12 +251,25 @@ export function explainVAT(
     steps.push({ label: "Ledger line capstone (halved)", delta: next - vat });
     vat = next;
   }
+  // [FLEET 09] The Commerce III Talent halves what is left, after every
+  // other discount, the same place the Ledger line halves.
+  const talentScale = fleetVatScale(state);
+  if (talentScale < 1 && vat > 0) {
+    const next = Math.floor(vat * talentScale);
+    steps.push({ label: "Half the Duty talent (halved)", delta: next - vat });
+    vat = next;
+  }
   if (activeEdict(state) === "customs_censor" && vat > 0) {
+    const scale = fleetEdictScale(state);
+    const next = Math.floor(vat * (1 + scale));
     steps.push({
-      label: "The Customs Censor's edict (VAT doubled)",
-      delta: vat,
+      label:
+        scale < 1
+          ? "The Customs Censor's edict (halved by Friends Everywhere)"
+          : "The Customs Censor's edict (VAT doubled)",
+      delta: next - vat,
     });
-    vat *= 2;
+    vat = next;
   }
   return { base: sellingPrice, steps, final: vat };
 }
@@ -553,9 +589,15 @@ export function maintenanceDue(state: GameState): number {
 // it. That gives callBrokersFavor a hard ceiling on what a single favor can
 // pay out regardless of how large a quantity a captain asks for, instead of
 // needing to cap the quantity itself.
-export function brokersFavorCommission(reward: number): number {
+export function brokersFavorCommission(
+  reward: number,
+  age: AgeId | null = null,
+): number {
   const net =
     BROKERS_FAVOR_PAYOUT_CAP *
     (1 - Math.exp(-reward / BROKERS_FAVOR_PAYOUT_CAP));
-  return Math.max(0, reward - Math.floor(net));
+  return brokersFavorCommissionForAge(
+    Math.max(0, reward - Math.floor(net)),
+    age,
+  );
 }

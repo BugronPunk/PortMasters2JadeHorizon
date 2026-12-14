@@ -39,8 +39,16 @@ import {
 import { sealOrderPenalty } from "../seals";
 import { unlockedPorts } from "../pools";
 import { createRng, type Rng } from "../rng";
+import type { AgeId } from "../ages";
 import type { GameContext, GameState, OrderCard } from "../types";
-import { activeEdict, hasCurio, hasModule, lineLit, streamRng } from "./core";
+import {
+  activeEdict,
+  fleetEdictScale,
+  hasCurio,
+  hasModule,
+  lineLit,
+  streamRng,
+} from "./core";
 import { activeChartTrait, levyOrderFor } from "./horizon";
 import {
   dealPorts,
@@ -87,7 +95,11 @@ export type OrderQuote = {
   net: number;
 };
 
-export function quoteOrder(state: GameState, order: OrderCard): OrderQuote {
+export function quoteOrder(
+  state: GameState,
+  order: OrderCard,
+  age: AgeId | null = null,
+): OrderQuote {
   const hasSilk = carriesSilk(order.resources);
   let freight = calcTransportCost(state, order.totalItems, hasSilk);
   const freightBreakdown = explainTransportCost(
@@ -220,12 +232,17 @@ export function quoteOrder(state: GameState, order: OrderCard): OrderQuote {
   // [HORIZON 03] The Silk Censor's edict takes a fifth off Silk goods,
   // recorded as a bonus with a negative amount so the trade board lists it
   // beside the others and the payout already includes it.
+  // [FLEET 09] Friends Everywhere halves it to a tenth.
   if (hasSilk && activeEdict(state) === "silk_censor") {
-    const amount = -Math.floor(reward * 0.2);
+    const scale = fleetEdictScale(state);
+    const amount = -Math.floor(reward * 0.2 * scale);
     bonuses.push({
       name: "The Silk Censor's edict",
       amount,
-      log: "👘 The Silk Censor's edict: this order pays 20% less.",
+      log:
+        scale < 1
+          ? "👘 The Silk Censor's edict: this order pays 10% less, halved by Friends Everywhere."
+          : "👘 The Silk Censor's edict: this order pays 20% less.",
     });
     reward += amount;
   }
@@ -245,7 +262,7 @@ export function quoteOrder(state: GameState, order: OrderCard): OrderQuote {
   // reward (see brokersFavorCommission), so the captain's own money,
   // revenue, and score all reflect the amount net of the commission.
   const commission = order.isBrokerFavor
-    ? brokersFavorCommission(order.reward)
+    ? brokersFavorCommission(order.reward, age)
     : 0;
   reward -= commission;
   return {
@@ -264,6 +281,7 @@ export function completeOrder(
   state: GameState,
   orderId: number,
   logs: string[],
+  age: AgeId | null = null,
 ) {
   const order = state.customerCards.find((o) => o.id === orderId);
   if (!order) return;
@@ -274,7 +292,7 @@ export function completeOrder(
       return;
     }
   }
-  const quote = quoteOrder(state, order);
+  const quote = quoteOrder(state, order, age);
   for (const r of order.resources) state.inventory[r.type] -= r.required!;
   if (order.isProductOrder) {
     state.vatPaid += quote.vat;
@@ -320,6 +338,9 @@ export function completeOrder(
         ? Math.round((quote.commission / order.reward) * 100)
         : 0;
     logs.push(`🤝 Broker's Commission (${pct}%): ${quote.commission} Gold`);
+    if (age === "broker") {
+      logs.push("📜 Age of the Broker: the Broker's cut is 25% lighter.");
+    }
   }
   const reward = quote.payout;
   state.money += reward;

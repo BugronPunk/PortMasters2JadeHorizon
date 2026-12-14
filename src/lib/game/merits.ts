@@ -35,7 +35,16 @@ export type MeritId =
   | "century_club"
   | "open_water_captain"
   | "storm_sovereign"
-  | "eye_of_the_storm";
+  | "eye_of_the_storm"
+  // [FLEET 11] Merits won in a Fleet Voyage. They are evaluated by the
+  // Fleet's own rules at the voyage's conclusion and ride in the same
+  // CaptainMerit table as the rest, so the trophy case shows them without
+  // a second list.
+  | "one_boat"
+  | "pillar_of_the_coffers"
+  | "four_seas_trader"
+  | "red_sails_struck"
+  | "lifeline";
 
 // No icon field here on purpose: this file stays framework agnostic (see
 // the header), so the lucide-react icon for each id lives client side
@@ -118,6 +127,43 @@ export const MERITS: MeritDef[] = [
     desc: `Finish a ${monsoon.name} voyage with ${EYE_OF_THE_STORM_REPUTATION}+ Reputation.`,
     nameZh: "风眼",
     descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程。`,
+  },
+  // [FLEET 11] The Fleet's five merits. Their names match FLEET_MERITS in
+  // src/lib/game/fleet/names.ts; the Fleet rules decide who earns them.
+  {
+    id: "one_boat",
+    name: "One Boat",
+    desc: "Win a Fleet Triumph.",
+    nameZh: "同舟共济",
+    descZh: "赢得一次同舟凯旋。",
+  },
+  {
+    id: "pillar_of_the_coffers",
+    name: "Pillar of the Coffers",
+    desc: "Deposit the most Gold into the Fleet Treasury in one voyage.",
+    nameZh: "慷慨解囊",
+    descZh: "在一趟航程中向船队金库存入最多的金币。",
+  },
+  {
+    id: "four_seas_trader",
+    name: "Four Seas Trader",
+    desc: "Deliver the most goods to Grand Commissions in one voyage.",
+    nameZh: "四海通商",
+    descZh: "在一趟航程中向大宗订单交付最多的货物。",
+  },
+  {
+    id: "red_sails_struck",
+    name: "Red Sails Struck",
+    desc: "Drive off the Lord of the Red Sails with a Warship.",
+    nameZh: "击退赤帆",
+    descZh: "用护航战船击退赤帆首领。",
+  },
+  {
+    id: "lifeline",
+    name: "Lifeline",
+    desc: "Have your deposits help pay a fleetmate's Rescue.",
+    nameZh: "雪中送炭",
+    descZh: "用你存入金库的金币帮船友渡过一次救援。",
   },
 ];
 

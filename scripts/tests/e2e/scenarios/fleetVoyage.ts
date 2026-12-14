@@ -1,0 +1,226 @@
+// =====================================================================
+// Fleet Voyage, end to end. Two real browser sessions in one shared
+// Horizon harbor charter a fleet, set an Ensign, start the voyage and see
+// the Fleet bar and its log. The mode only exists behind FLEET_ENABLED,
+// so a second, switched off instance checks that an ordinary shared
+// harbor never shows a Fleet screen.
+// The two halves run against different instances because Next's dev
+// server allows only one per working directory; index.ts stops the first
+// before starting the second. The pure suites cover the rules
+// (scripts/tests/unit.fleet.ts); what only a live server can prove is the
+// wiring: flag, charter, broadcast, and the stored log surviving a reload.
+// =====================================================================
+import { suite, test, assert, assertEqual } from "../harness";
+import { TestClient, uniqueUsername } from "../api";
+import { openAuthedPage } from "../browser";
+
+export async function runOff(fleetOffUrl: string): Promise<void> {
+  suite("E2E: with Fleet switched off, a shared Harbor shows no Fleet screen");
+
+  const host = new TestClient(fleetOffUrl);
+  await host.register(
+    uniqueUsername("fleetOff"),
+    "testpass123",
+    "Harbor Captain",
+  );
+  await host.createRoom({
+    name: "Fleet Off Harbor",
+    difficulty: "fair_winds",
+    mode: "horizon",
+    sharedChart: true,
+  });
+
+  const { context, page } = await openAuthedPage(fleetOffUrl, host);
+  try {
+    await test("the flag is off and no charter is offered", async () => {
+      const flag = await host.get<{ enabled?: unknown }>("/api/fleet");
+      assert(
+        flag.enabled === false,
+        "expected /api/fleet to report Fleet switched off on this instance",
+      );
+      // Wait for the harbor itself to render (its header names the room)
+      // before asserting that nothing Fleet related appeared. A shared
+      // harbor with one captain has no armed Start button, so the room name
+      // is the stable landmark here.
+      await page
+        .getByText("Fleet Off Harbor", { exact: true })
+        .first()
+        .waitFor({ state: "visible", timeout: 10_000 });
+      // The one off flag check runs after mount; give its reply time to
+      // land before declaring that no Fleet screen appeared.
+      await page.waitForTimeout(1200);
+      assert(
+        (await page.locator('[data-fleet="charter"]').count()) === 0,
+        "expected no charter card when Fleet is switched off",
+      );
+      assert(
+        (await page
+          .getByRole("button", { name: "Charter as a Fleet" })
+          .count()) === 0,
+        "expected no Charter as a Fleet button when Fleet is switched off",
+      );
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+export async function runOn(fleetOnUrl: string): Promise<void> {
+  suite("E2E: Fleet Voyage charters, sails and keeps its log");
+
+  const host = new TestClient(fleetOnUrl);
+  await host.register(uniqueUsername("fleetA"), "testpass123", "Fleet Admiral");
+  const { room } = await host.createRoom({
+    name: "Fleet Harbor",
+    difficulty: "fair_winds",
+    mode: "horizon",
+    // A fleet needs one Sea Chart for the whole harbor, so Rendezvous can
+    // name the assessor's port to every captain.
+    sharedChart: true,
+  });
+
+  const guest = new TestClient(fleetOnUrl);
+  await guest.register(uniqueUsername("fleetB"), "testpass123", "Fleet Mate");
+  await guest.joinRoomByCode(room.code);
+
+  // The guest's tab opens first, so its Fleet subscription is certainly
+  // listening by the time the host's charter card is on screen.
+  const { context: ctxB, page: pageB } = await openAuthedPage(
+    fleetOnUrl,
+    guest,
+  );
+  const { context: ctxA, page: pageA } = await openAuthedPage(fleetOnUrl, host);
+  try {
+    await test("Fleet is on, and only the host is offered the charter", async () => {
+      const flag = await host.get<{ enabled?: unknown }>("/api/fleet");
+      assert(
+        flag.enabled === true,
+        "expected /api/fleet to report Fleet switched on for this instance",
+      );
+      await pageA
+        .locator('[data-fleet="charter"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      assert(
+        (await pageB.locator('[data-fleet="charter"]').count()) === 0,
+        "expected the guest not to see the host's charter card",
+      );
+    });
+
+    await test("chartering opens the roster, and the host's Ensign reaches every captain", async () => {
+      await pageA.getByRole("button", { name: "Charter as a Fleet" }).click();
+      await pageA
+        .locator('[data-fleet="chartered"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      // The guest is not the host, but the chartered state and the roster
+      // broadcast reach every captain in the harbor.
+      await pageB
+        .locator('[data-fleet="chartered"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+
+      // A host who has won no Fleet Triumph has only Ensign I open, so the
+      // one above it is still locked. The pickers sit in the setup dialog,
+      // keeping the card before the voyage a single summary row.
+      await pageA.getByRole("button", { name: /Set up the Fleet/i }).click();
+      const setup = pageA.getByRole("dialog");
+      await setup.waitFor({ state: "visible", timeout: 5000 });
+      assert(
+        await setup.locator('[data-fleet-ensign-pick="2"]').isDisabled(),
+        "expected Ensign II to be locked for a host with no Fleet Triumph yet",
+      );
+      await setup.locator('[data-fleet-ensign-pick="1"]').click();
+      await pageA
+        .locator('[data-fleet-ensign="1"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await pageB
+        .locator('[data-fleet-ensign="1"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      assertEqual(
+        await setup
+          .locator('[data-fleet-ensign-pick="1"]')
+          .getAttribute("aria-pressed"),
+        "true",
+        "expected the chosen Ensign to read as pressed",
+      );
+      await pageA.keyboard.press("Escape");
+      await setup.waitFor({ state: "hidden", timeout: 5000 });
+    });
+
+    await test("starting the voyage shows the Fleet bar and the briefing to every captain", async () => {
+      await pageA
+        .getByRole("button", { name: /Start the Voyage/i })
+        .first()
+        .click();
+      await pageA
+        .getByText("🧭 The Sea Chart", { exact: true })
+        .waitFor({ timeout: 10_000 });
+      await pageB
+        .getByText("🧭 The Sea Chart", { exact: true })
+        .waitFor({ timeout: 10_000 });
+
+      await pageA
+        .locator('[data-fleet="bar"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await pageB
+        .locator('[data-fleet="bar"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+
+      await pageA.getByRole("button", { name: "Fleet", exact: true }).click();
+      const dialog = pageA.getByRole("dialog");
+      await dialog.waitFor({ state: "visible", timeout: 5000 });
+      await dialog
+        .locator('[data-fleet-ensign-state="1"]')
+        .waitFor({ state: "visible", timeout: 5000 });
+      await dialog
+        .getByText(/The fleet sails under the Rising Gale Ensign/)
+        .waitFor({ timeout: 5000 });
+      await pageA.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden", timeout: 5000 });
+    });
+
+    await test("the Fleet bar fits a phone in landscape, an iPad and a laptop", async () => {
+      const viewports = [
+        { name: "phone landscape", width: 844, height: 390 },
+        { name: "iPad landscape", width: 1024, height: 768 },
+        { name: "laptop", width: 1280, height: 800 },
+      ];
+      for (const vp of viewports) {
+        await pageA.setViewportSize({ width: vp.width, height: vp.height });
+        await pageA.waitForTimeout(250);
+        const overflow = await pageA.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        assert(
+          overflow <= 1,
+          `expected no sideways scrolling on ${vp.name}, but the page overflows by ${overflow}px`,
+        );
+        const box = await pageA.locator('[data-fleet="bar"]').boundingBox();
+        assert(
+          !!box &&
+            box.x >= -1 &&
+            box.x + box.width <= vp.width + 1 &&
+            box.y >= -1 &&
+            box.y + box.height <= vp.height + 1,
+          `expected the Fleet bar to fit inside a ${vp.width}x${vp.height} ${vp.name}`,
+        );
+      }
+    });
+
+    await test("the Fleet log is read back from the stored fleet state after a reload", async () => {
+      await pageB.reload({ waitUntil: "networkidle" });
+      await pageB
+        .getByText("🧭 The Sea Chart", { exact: true })
+        .waitFor({ timeout: 10_000 });
+      await pageB
+        .locator('[data-fleet="bar"]')
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await pageB.getByRole("button", { name: "Fleet", exact: true }).click();
+      const dialog = pageB.getByRole("dialog");
+      await dialog
+        .getByText(/The fleet sails under the Rising Gale Ensign/)
+        .waitFor({ timeout: 5000 });
+    });
+  } finally {
+    await ctxA.close();
+    await ctxB.close();
+  }
+}

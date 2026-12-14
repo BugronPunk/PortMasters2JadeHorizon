@@ -64,6 +64,10 @@ model User {
   merits       CaptainMerit[]
   voyages      VoyageRecord[]
   dailyResults DailyResult[]
+  // [MANIFEST 11: Captain's Rival] Rows for unordered captain pairs, split
+  // by the two relation names so one model can point at two users.
+  rivalsAsA    CaptainRival[] @relation("CaptainRivalA")
+  rivalsAsB    CaptainRival[] @relation("CaptainRivalB")
 }
 
 model Session {
@@ -167,6 +171,9 @@ model Room {
   gameStates     GameState[]
   convoyVentures ConvoyVenture[]
   loans          Loan[]
+  // [FLEET 02] Prisma's other side of FleetVoyage.room. Not a column: the
+  // Room table itself is unchanged.
+  fleetVoyages   FleetVoyage[]
 
   @@index([hostId])
 }
@@ -329,6 +336,28 @@ model VoyageRecord {
   @@index([dayKey])
 }
 
+// [MANIFEST 11: Captain's Rival] One row per unordered pair of captains who
+// have finished a voyage together. userAId is always the lexicographically
+// smaller id, so a pair has exactly one row. Written at the voyage
+// conclusion checkpoint for honest pairs only; read through the room scoped
+// head to head endpoint while both captains are seated in the same harbor.
+model CaptainRival {
+  id        String   @id @default(cuid())
+  userAId   String
+  userBId   String
+  meetings  Int      @default(0)
+  aWins     Int      @default(0)
+  bWins     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userA User @relation("CaptainRivalA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User @relation("CaptainRivalB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+}
+
 // [HORIZON 10] One captain's one attempt at a given Daily Voyage. The unique
 // userId + dayKey pair is what enforces one attempt a day: the room creation
 // route inserts this row before the room exists, and a second attempt is
@@ -475,4 +504,21 @@ model Loan {
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@index([roomId, voyageEpoch])
+}
+
+// [FLEET 02] Fleet Voyage (docs/FLEET_PLAN.md): one row per harbor chartered
+// as a fleet, per voyage. state holds the fleet's shared state as JSON from
+// the moment the voyage starts; until then the row only marks the charter.
+// A new table, read by nothing in Classic or Horizon.
+model FleetVoyage {
+  id          String   @id @default(cuid())
+  roomId      String
+  voyageEpoch Int
+  state       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, voyageEpoch])
 }

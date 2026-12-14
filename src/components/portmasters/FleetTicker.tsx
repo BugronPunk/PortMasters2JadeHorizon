@@ -55,7 +55,7 @@ export function FleetTicker({
   return (
     <div className="pm-paper flex h-11 shrink-0 items-center overflow-hidden rounded-2xl px-2.5 [@media(max-height:520px)]:h-9">
       <span className="mr-2 hidden shrink-0 text-[9px] font-bold tracking-[0.14em] text-muted-foreground/70 uppercase sm:inline">
-        {locale === "zh" ? "舰队" : "Fleet"}
+        {locale === "zh" ? "船队" : "Fleet"}
       </span>
       <div className="pm-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden py-1">
         {sorted.map((m) => {

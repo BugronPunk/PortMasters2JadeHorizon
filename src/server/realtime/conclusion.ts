@@ -15,6 +15,14 @@ import {
   roundsFor,
 } from "../../lib/game/difficulty";
 import { checkSave, describeFindings } from "../../lib/game/integrity";
+// [FLEET 11] A chartered fleet's voyage carries an Ensign and its own
+// merits. The row only exists when the harbor sailed as a fleet.
+import {
+  FLEET_TRIUMPH_REPUTATION,
+  ensignRenownMultiplier,
+  fleetMeritsFor,
+  normalizeFleetState,
+} from "../../lib/game/fleet";
 import {
   levelForRenownXP,
   parseStatsByDifficulty,
@@ -23,6 +31,12 @@ import {
 } from "../../lib/game/legacy";
 import { meritById, qualifyingMerits } from "../../lib/game/merits";
 import { normalizeSeal, sealRenownMultiplier } from "../../lib/game/seals";
+import {
+  houseRallyBonusMultiplier,
+  houseRallyFor,
+} from "../../lib/game/houseRally";
+import { clampAgeLenderRenown } from "../../lib/game/ages";
+import { rivalMeetingsFor } from "../../lib/game/rivalry";
 import { roomMemberIds } from "../../lib/rooms";
 import type { VoyageOutcome } from "../../lib/game/types";
 import type { PublicUser } from "../../lib/publicUser";
@@ -45,6 +59,9 @@ type SnapshotData = {
   maxRounds: number;
   legsCleared: number;
   origin: string | null;
+  // [MANIFEST 10: Ages of the Ledger] Bonus Renown banked from Age of the
+  // Lender backings during the voyage, clamped to its own cap.
+  ageLenderRenown: number;
   route: string;
   build: string;
 };
@@ -83,6 +100,7 @@ function buildVoyageSnapshot(
     maxRounds,
     legsCleared: assessments.filter((a) => a?.result === "passed").length,
     origin: typeof game?.origin === "string" ? game.origin : roomOrigin,
+    ageLenderRenown: clampAgeLenderRenown(game?.ageLenderRenown),
     route: JSON.stringify(route),
     build: JSON.stringify({
       modules: equipped
@@ -191,6 +209,28 @@ export async function maybeConcludeVoyage(
     renownMultiplierFor(roomDifficulty) *
     (roomMode === "horizon" ? sealRenownMultiplier(roomSeal) : 1);
 
+  // [FLEET 11] The fleet's own row, if this harbor sailed as one: the
+  // Ensign its captains set, and its outcome for the merits and the
+  // triumph bonus. A malformed row reads as no fleet and never blocks the
+  // conclusion.
+  const fleetRow =
+    roomMode === "horizon"
+      ? await db.fleetVoyage.findUnique({
+          where: {
+            roomId_voyageEpoch: { roomId, voyageEpoch: room.voyageEpoch },
+          },
+          select: { state: true },
+        })
+      : null;
+  let fleetState: ReturnType<typeof normalizeFleetState> = null;
+  if (fleetRow?.state) {
+    try {
+      fleetState = normalizeFleetState(JSON.parse(fleetRow.state));
+    } catch {
+      fleetState = null;
+    }
+  }
+
   await resolveExpiredVentures(shared, roomId, room.voyageEpoch, 0, true);
   await sweepDisconnectedLoans(shared, roomId, room.voyageEpoch);
 
@@ -207,21 +247,67 @@ export async function maybeConcludeVoyage(
   });
   const finalStateByUser = new Map(finalStates.map((s) => [s.userId, s.data]));
 
+  const snapshots = new Map<string, SnapshotData>();
+  for (const f of finished) {
+    snapshots.set(
+      f.userId,
+      buildVoyageSnapshot(
+        finalStateByUser.get(f.userId),
+        roomDifficulty,
+        room.origin ?? null,
+      ),
+    );
+  }
+  // [MANIFEST 09: House Rally] Once, from the final saved origins of every
+  // captain seated in a multiplayer Horizon harbor. A solo or Classic
+  // voyage never rallies.
+  const houseRally =
+    roomMode === "horizon" && !soloVoyage
+      ? houseRallyFor(
+          finished.map((f) => snapshots.get(f.userId)?.origin ?? null),
+        )
+      : null;
+  const houseRallyOrigin = houseRally?.origin ?? null;
+
   const winnerId = crownWinner(finished, { solo: soloVoyage, isForged });
   const standings: VoyageStanding[] = [];
 
   for (const f of finished) {
     const forged = isForged(f.userId);
+    const snap = snapshots.get(f.userId)!;
+    // [FLEET 11] A captain in a chartered fleet earns Renown at the
+    // Ensign's rate, and a Fleet Triumph adds its Reputation before the
+    // multipliers.
+    const inFleet =
+      fleetState !== null &&
+      fleetState.captains.some((c) => c.userId === f.userId);
+    const fleetEnsign = inFleet ? (fleetState?.ensign ?? 0) : 0;
+    const fleetTriumph = inFleet && fleetState?.outcome === "triumph";
+    // [MANIFEST 09: House Rally] Captains in the shared origin majority
+    // multiply their Renown alongside the difficulty, seal, and fleet
+    // multipliers.
+    const rallyMultiplier = houseRallyBonusMultiplier(
+      snap.origin,
+      houseRallyOrigin,
+    );
+    // [MANIFEST 10: Ages of the Ledger] Age of the Lender's bonus is direct
+    // Renown banked during the voyage, added flat after the multipliers.
+    const ageRenownBonus = forged
+      ? 0
+      : clampAgeLenderRenown(snap.ageLenderRenown);
     const xpGained = forged
       ? 0
-      : Math.round(Math.max(0, f.reputation) * renownMultiplier);
+      : Math.round(
+          Math.max(
+            0,
+            f.reputation + (fleetTriumph ? FLEET_TRIUMPH_REPUTATION : 0),
+          ) *
+            renownMultiplier *
+            ensignRenownMultiplier(fleetEnsign) *
+            rallyMultiplier,
+        ) + ageRenownBonus;
     const crowned = f.userId === winnerId;
     const bankrupt = !countsAsSolvent(f.outcome);
-    const snap = buildVoyageSnapshot(
-      finalStateByUser.get(f.userId),
-      roomDifficulty,
-      room.origin ?? null,
-    );
 
     const record = await db.$transaction(async (tx) => {
       const prior = await tx.captainLegacy.findUnique({
@@ -252,7 +338,12 @@ export async function maybeConcludeVoyage(
             reputation: f.reputation,
             mode: roomMode,
             seal: roomSeal,
-            completed: f.outcome === "completed",
+            // A fleet wins or loses as one, so a Fleet Triumph counts as a
+            // completed voyage for the Ensign ladder even for a captain
+            // whose own ship ended the voyage laid up.
+            completed: f.outcome === "completed" || fleetTriumph,
+            fleetEnsign,
+            fleetTriumph,
           });
 
       await tx.captainLegacy.upsert({
@@ -344,9 +435,15 @@ export async function maybeConcludeVoyage(
         difficulty: roomDifficulty,
         bankrupt,
       });
+      // [FLEET 11] The fleet's own merits are read from its state, and
+      // join the voyage's merits before anything is written.
+      const fleetMerits =
+        forged || !fleetState ? [] : fleetMeritsFor(fleetState, f.userId);
       const newMerits = forged
         ? []
-        : qualifying.filter((id) => !existingMeritIds.has(id));
+        : Array.from(new Set([...qualifying, ...fleetMerits])).filter(
+            (id) => !existingMeritIds.has(id),
+          );
       for (const meritId of newMerits) {
         await tx.captainMerit.upsert({
           where: { userId_meritId: { userId: f.userId, meritId } },
@@ -369,6 +466,8 @@ export async function maybeConcludeVoyage(
       renownLevel: record.newLevel,
       renownTitle: renownTitleForLevel(record.newLevel),
       xpGained,
+      houseRally: !forged && rallyMultiplier > 1,
+      ageRenownBonus: ageRenownBonus > 0 ? ageRenownBonus : undefined,
       leveledUp: record.leveledUp,
       brokersFavorUnlocked: record.brokersFavorUnlocked,
       newMerits: record.newMerits,
@@ -387,6 +486,46 @@ export async function maybeConcludeVoyage(
         content: `${f.user.displayName} earned the Captain's Merit: ${merit.name}!`,
       });
     }
+  }
+
+  // [MANIFEST 11: Captain's Rival] Record the head to head for every pair
+  // of honest captains who finished this voyage together. Forged finishers
+  // are left out entirely so a doctored save never writes a permanent
+  // record against another captain, and a failure here never blocks the
+  // rest of the conclusion.
+  try {
+    const meetings = rivalMeetingsFor(
+      finished.map((f) => ({
+        userId: f.userId,
+        reputation: f.reputation,
+        forged: isForged(f.userId),
+      })),
+    );
+    if (meetings.length > 0) {
+      await db.$transaction(async (tx) => {
+        for (const m of meetings) {
+          await tx.captainRival.upsert({
+            where: {
+              userAId_userBId: { userAId: m.userAId, userBId: m.userBId },
+            },
+            create: {
+              userAId: m.userAId,
+              userBId: m.userBId,
+              meetings: 1,
+              aWins: m.aWins,
+              bWins: m.bWins,
+            },
+            update: {
+              meetings: { increment: 1 },
+              ...(m.aWins > 0 ? { aWins: { increment: m.aWins } } : {}),
+              ...(m.bWins > 0 ? { bWins: { increment: m.bWins } } : {}),
+            },
+          });
+        }
+      });
+    }
+  } catch (err) {
+    console.warn(`[rival] failed to record meetings for room=${roomId}`, err);
   }
 
   // Persist concluded phase so a server restart cannot award a second round of

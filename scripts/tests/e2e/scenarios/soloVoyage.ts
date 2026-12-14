@@ -68,7 +68,7 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("🧭 The Sea Chart", { exact: true })
         .waitFor({ timeout: 30_000 });
       await page
-        .getByText("Solo Horizon", { exact: true })
+        .getByText("Solo Voyage", { exact: true })
         .waitFor({ timeout: 5_000 });
       assertEqual(
         await page.getByRole("button", { name: /Start the Voyage/i }).count(),

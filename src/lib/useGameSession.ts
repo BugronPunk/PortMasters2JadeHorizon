@@ -20,6 +20,7 @@ import {
   type GameState,
 } from "@/lib/game/types";
 import { normalizeSeal } from "@/lib/game/seals";
+import { clampAgeLenderRenown, clampAgeTraderTrades } from "@/lib/game/ages";
 import { renownStartingGoldBonus } from "@/lib/game/legacy";
 import { normalizeOrigin, type OriginId } from "@/lib/game/constants";
 import {
@@ -152,6 +153,10 @@ function statusOf(roomId: string, game: GameState) {
     // run from a bankruptcy, a default, or an impounded ship. Without this a
     // captain who defaulted on a loan would still be crowned Sea Master.
     outcome: game.outcome,
+    // [MANIFEST 09: House Rally] The saved origin, so captains in the
+    // same harbor can see a shared origin majority while they sail. An
+    // unknown value stays invalid rather than becoming the Free Trader.
+    origin: game.mode === "horizon" ? (game.origin ?? null) : null,
   };
 }
 
@@ -329,6 +334,11 @@ export function useGameSession(
           // score is not merely wrong, it reads as impossible to the Ledger
           // Integrity Pass and would cost an innocent captain their Renown.
           game.helperReputationEarned = game.helperReputationEarned ?? 0;
+          // [MANIFEST 10: Ages of the Ledger] Saves from before Ages have
+          // neither tally; clamp both so a damaged or forged value cannot
+          // exceed the per voyage caps.
+          game.ageLenderRenown = clampAgeLenderRenown(game.ageLenderRenown);
+          game.ageTraderTrades = clampAgeTraderTrades(game.ageTraderTrades);
           // Old saves predate per voyage seeding; default their epoch to 0.
           // Their already generated cards restore from the blob untouched, so
           // only a future round would reseed, which is fine.
@@ -429,6 +439,7 @@ export function useGameSession(
     state.game.shipLevel,
     state.game.gameOver,
     state.game.outcome,
+    state.game.origin,
   ]);
 
   // Autosave to the server (flushed immediately when a voyage ends so the

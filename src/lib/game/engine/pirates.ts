@@ -14,16 +14,41 @@ import {
   horizonLegFor,
   pirateChanceFor,
 } from "../difficulty";
+import { createRng } from "../rng";
 import { sealDoubleFinalRaid, sealRaidBonus } from "../seals";
 import type { GameState } from "../types";
-import { activeEdict, hasCurio, hasModule, lineLit, streamRng } from "./core";
+import {
+  activeEdict,
+  fleetEscortCoversPort,
+  fleetEscortScale,
+  fleetFormationCut,
+  fleetRaidWard,
+  fleetRaidsAllowed,
+  hasCurio,
+  hasModule,
+  lineLit,
+  sailingTogether,
+  streamRng,
+} from "./core";
 import { activeChartTrait } from "./horizon";
+
+// [FLEET 05] Ships sailing together in a Fleet Voyage: the raid odds fall 10
+// points for each other ship at the port, never below 5%, and odds already
+// below 5% are left alone. Only reached through sailingTogether, which is
+// null outside a Fleet Voyage.
+export const FORMATION_RAID_CUT = 0.1;
+export const FORMATION_RAID_FLOOR = 0.05;
 
 // This round's true raid chance, every modifier included. The Settlement
 // screen quotes this same figure, so the odds a captain reads are the odds
 // they are rolled against; it used to work the number out on its own and
 // leave out the Deep Sea Escort Pact and the Persian Dome Compass.
 export function raidChance(state: GameState): number {
+  // [FLEET 07] Quiet Seas keep the pirates in port, and a Warship's escort
+  // covers every ship at its port: either way this round's odds are none.
+  // [FLEET 09] Seamanship IV drives the first raid of each leg off.
+  if (!fleetRaidsAllowed(state) || fleetEscortCoversPort(state)) return 0;
+  if (fleetRaidWard(state)) return 0;
   // [DIFFICULTY] Raid chance comes from the room's tier, stepping up past the
   // midpoint on the harder tiers (see pirateChanceFor). A raid still takes
   // every coin, so severity is unchanged; only the odds move.
@@ -54,6 +79,16 @@ export function raidChance(state: GameState): number {
   // [HORIZON 05] The Southern Seas line trims a tenth off what is left, the
   // same multiplicative shape as the boon and module discounts above.
   if (lineLit(state, "southern_seas", 2)) chance *= 0.9;
+  // [FLEET 05] Last, so the cut is in points of the odds the captain would
+  // otherwise face, the way the Formation table states it. [FLEET 09]
+  // Seamanship II deepens the cut to 15 points per extra ship.
+  const together = sailingTogether(state);
+  const cut = fleetFormationCut(state) ?? FORMATION_RAID_CUT;
+  if (together && chance > FORMATION_RAID_FLOOR)
+    chance = Math.max(
+      FORMATION_RAID_FLOOR,
+      chance - cut * (together.ships - 1),
+    );
   return chance;
 }
 
@@ -65,6 +100,8 @@ export function escortCost(state: GameState): number {
     escortRate *= 1 - state.modifierFlags.escort_discount;
   // [HORIZON 04] Monsoon Pennant: escorts cost half.
   if (hasCurio(state, "monsoon_pennant")) escortRate *= 0.5;
+  // [FLEET 06] The Warship's escorts cost half, on top of everything else.
+  escortRate *= fleetEscortScale(state);
   // A purse pushed into debt by a fine or a tax bill must never turn the
   // escort fee negative, which would pay the captain to hire one.
   return Math.max(0, Math.floor(state.money * escortRate));
@@ -88,7 +125,12 @@ export function resolvePirateAttack(state: GameState, logs: string[]) {
   const chance = raidChance(state);
   // [HORIZON 10] The roll is seeded per round, so a reload cannot reroll a
   // result the captain already saw.
-  const rng = streamRng(state, "raid");
+  // [FLEET 05] Ships sailing together share one roll: every ship at the port
+  // draws the same number, each against its own odds.
+  const together = sailingTogether(state);
+  const rng = together
+    ? createRng(`${together.raidSeed}:raid`)
+    : streamRng(state, "raid");
   const finalLeg =
     state.assessments.some((a) => a.final && a.round === state.currentRound) ||
     state.currentRound >= state.maxRounds ||
@@ -102,7 +144,10 @@ export function resolvePirateAttack(state: GameState, logs: string[]) {
   // final Assessment check above still covers a hand built save whose last
   // demand sits on an earlier round.
   if (!struck && sealDoubleFinalRaid(state.seal) && finalLeg) {
-    if (streamRng(state, "raid2")() < chance) {
+    const second = together
+      ? createRng(`${together.raidSeed}:raid2`)
+      : streamRng(state, "raid2");
+    if (second() < chance) {
       struck = true;
       logs.push(
         "🏴‍☠️ A second sail appeared in the final leg, and this one found you.",

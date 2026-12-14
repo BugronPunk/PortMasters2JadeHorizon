@@ -12,6 +12,11 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { Handshake, X } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import type { BarterOffer } from "@/lib/useBarter";
+import {
+  AGE_TRADER_MAX_TRADES,
+  AGE_TRADER_REPUTATION_PER_TRADE,
+  currentAgeId,
+} from "@/lib/game/ages";
 import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
@@ -36,6 +41,7 @@ export function BarterPhase({
   colorFor?: (item: string) => string | undefined;
 }) {
   const { locale } = useLocale();
+  const age = currentAgeId();
   const resolveColor = itemColorResolver(colorFor);
   const unlockedItems = [
     "Gold",
@@ -102,6 +108,16 @@ export function BarterPhase({
           </>
         )}
       </p>
+      {age === "trader" && (
+        <div
+          data-age-trader-hint
+          className="-mt-2 mb-4 rounded-lg border border-teal-600/20 bg-teal-500/[0.05] px-3 py-1.5 text-[11.5px] text-teal-800 dark:text-teal-300"
+        >
+          {locale === "zh"
+            ? `📜 交易时代：每完成一笔易物交易，双方各得 ${AGE_TRADER_REPUTATION_PER_TRADE} 声望，每段航程至多 ${AGE_TRADER_MAX_TRADES} 次。`
+            : `📜 Age of the Trader: each completed barter trade grants both captains +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation, up to ${AGE_TRADER_MAX_TRADES} a voyage.`}
+        </div>
+      )}
 
       <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
         <h3 className="text-center font-semibold mb-3 text-sm">

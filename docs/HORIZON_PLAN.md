@@ -140,14 +140,14 @@ Wave Two. Effort: substantial.
 - Order boards are unchanged: buyers still come from every open port.
 - Each port may carry one trait, rolled when that leg's chart is rolled. Most ports carry none.
 
-| Trait         | Effect for the round spent at that port                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| Market Day    | Two extra cargo lots                                                                                     |
-| Shipyard      | Ship upgrades cost 25% less, and the module draft offers four choices                                    |
-| Guild Hall    | Artisans hired here arrive skilled                                                                       |
-| Customs House | Rumors are free, and income tax is 5 points higher                                                       |
-| Pirate Waters | Raid chance 10 points higher, and orders pay 20% more                                                    |
-| Temple        | Pay to shed one Burden (06), or buy a Jade Curio from a choice of two (04), at prices that rise each leg |
+| Trait         | Effect for the round spent at that port                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Market Day    | Two extra cargo lots                                                                                              |
+| Shipyard      | Ship upgrades cost 25% less, and the module draft offers four choices                                             |
+| Guild Hall    | Artisans hired here arrive skilled                                                                                |
+| Customs House | Rumors are free, and income tax is 5 points higher                                                                |
+| Pirate Waters | Raid chance 10 points higher, and orders pay 20% more                                                             |
+| Temple        | Pay to shed one Burden (06), buy a Jade Curio from a choice of two (04), or do both, at prices that rise each leg |
 
 - In a Horizon room each captain charts their own course, since every market is already per captain.
 
@@ -180,14 +180,14 @@ Wave One. Effort: moderate.
   - **Feat:** a deed within the round, such as completing three orders, or holding a stated sum of Gold once that round's wages and maintenance are paid, which is checked before the Shipyard.
 - Every Assessment brings one **edict** for its round, rolled per voyage:
 
-| Edict                 | Effect on the Assessment round          |
-| --------------------- | --------------------------------------- |
-| The Salt Commissioner | Freight doubles                         |
-| The Customs Censor    | VAT doubles                             |
-| The Grain Inspector   | Two fewer cargo lots                    |
-| The Admiralty Envoy   | No escort can be hired                  |
-| The Silk Censor       | Orders carrying Silk goods pay 20% less |
-| The Ministry of Rites | No boon this round                      |
+| Edict                 | Effect on the Assessment round                                       |
+| --------------------- | -------------------------------------------------------------------- |
+| The Salt Commissioner | Freight doubles                                                      |
+| The Customs Censor    | VAT doubles                                                          |
+| The Grain Inspector   | Two fewer cargo lots                                                 |
+| The Admiralty Envoy   | No escort can be hired                                               |
+| The Silk Censor       | Orders carrying Silk, Cotton Clothes, Brocade or Sachet pay 20% less |
+| The Ministry of Rites | No boon this round                                                   |
 
 - Tribute numbers in Gold, tuned in the Wave One balance pass:
 

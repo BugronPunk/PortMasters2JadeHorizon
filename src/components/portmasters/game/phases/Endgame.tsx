@@ -182,6 +182,25 @@ export function Endgame({
                   {locale === "zh"
                     ? `+${mine.xpGained} 名望经验`
                     : `+${mine.xpGained} Renown XP`}
+                  {mine.houseRally && (
+                    <span
+                      data-house-rally-bonus
+                      className="ml-1.5 rounded-md border border-amber-600/25 bg-amber-500/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
+                    >
+                      {locale === "zh" ? "同源之盟 +10%" : "House Rally +10%"}
+                    </span>
+                  )}
+                  {mine.ageRenownBonus !== undefined &&
+                    mine.ageRenownBonus > 0 && (
+                      <span
+                        data-age-renown-bonus
+                        className="ml-1.5 rounded-md border border-teal-600/25 bg-teal-500/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:text-teal-300"
+                      >
+                        {locale === "zh"
+                          ? `借贷时代 +${mine.ageRenownBonus}`
+                          : `Age of the Lender +${mine.ageRenownBonus}`}
+                      </span>
+                    )}
                   {mine.leveledUp
                     ? locale === "zh"
                       ? " · 名望提升！"

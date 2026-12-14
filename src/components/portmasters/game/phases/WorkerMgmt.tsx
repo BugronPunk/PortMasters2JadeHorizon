@@ -65,10 +65,11 @@ function WorkerList({
           className="flex items-center justify-between bg-background/70 rounded-md px-3 py-1.5 my-1 text-xs border border-black/5 dark:border-white/10"
         >
           <span>
-            {name} {i + 1}:{" "}
+            {name} {i + 1}
+            {locale === "zh" ? "：" : ": "}
             {w.task
               ? locale === "zh"
-                ? `生产中: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (熟练)" : ""}`
+                ? `生产中：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? "（熟练）" : ""}`
                 : `Working on: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (Skilled)" : ""}`
               : locale === "zh"
                 ? `空闲${w.isSkilled ? " ⭐ 熟练" : ""}`

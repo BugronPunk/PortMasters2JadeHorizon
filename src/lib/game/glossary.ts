@@ -143,7 +143,7 @@ export const GLOSSARY: Record<string, string> = {
   "Pirate Waters":
     "A port trait: orders pay twenty percent more this round, but the pirate raid roll is ten points higher before other raid reductions at settlement.",
   Temple:
-    "A port trait: pay to lift one Burden, or buy one Jade Curio from a choice of two. Both prices climb with each leg.",
+    "A port trait: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both. Both prices climb with each leg.",
 
   // [HORIZON 08, 09, 10] The Wave Three terms.
   Renown:

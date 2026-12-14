@@ -159,6 +159,11 @@ const RULES: Rule[] = [
     re: /^This voyage has already set sail\. Ask the host to open a new room\.$/,
     zh: () => "这段航程已经起航。请让房主另开一座港口。",
   },
+  { re: /^roomId is required$/, zh: () => "缺少港口编号。" },
+  {
+    re: /^Both captains must be in the same harbor$/,
+    zh: () => "两位船长必须在同一座港口。",
+  },
   {
     re: /^That is a solo voyage\. Its captain sails alone, so it takes no crew\.$/,
     zh: () => "那是一段独自航行，船长独来独往，不带船员。",
@@ -482,6 +487,7 @@ const RULES: Rule[] = [
     zh: (m) => `每日航程 ${m[1]}`,
   },
   { re: /^Daily Voyage$/, zh: () => "每日航程" },
+  { re: /^Quick Start Harbor$/, zh: () => "快速港湾" },
 ];
 
 export function localizeServerText(text: string, locale: Locale): string {

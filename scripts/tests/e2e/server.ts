@@ -19,6 +19,16 @@ export type TestServer = {
 
 export const E2E_ADMIN_KEY = "e2e harbor master key";
 
+export type TestServerOptions = {
+  // Whether Fleet Voyage is switched on for this instance. Always set
+  // explicitly (never inherited) so a developer's own .env cannot change
+  // which build the scenarios run against.
+  fleet?: boolean;
+  // Defaults to E2E_PORT or 2299, so a second instance can be brought up
+  // alongside the first.
+  port?: number;
+};
+
 function waitForServer(url: string, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   return new Promise((resolve, reject) => {
@@ -42,8 +52,10 @@ function waitForServer(url: string, timeoutMs: number): Promise<void> {
   });
 }
 
-export async function startTestServer(): Promise<TestServer> {
-  const port = Number(process.env.E2E_PORT) || 2299;
+export async function startTestServer(
+  options: TestServerOptions = {},
+): Promise<TestServer> {
+  const port = options.port ?? (Number(process.env.E2E_PORT) || 2299);
   const dbPath = join(
     ROOT,
     "prisma",
@@ -95,6 +107,9 @@ export async function startTestServer(): Promise<TestServer> {
       // Opens the admin console for the scenario that exercises it. Only
       // this isolated instance ever sees the value.
       ADMIN_KEY: E2E_ADMIN_KEY,
+      // Explicit either way, so the Fleet scenarios decide the switch
+      // rather than whatever a local .env happens to hold.
+      FLEET_ENABLED: options.fleet ? "1" : "0",
     },
     stdio: "pipe",
   });

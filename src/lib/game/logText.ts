@@ -135,6 +135,10 @@ add(
   "👘 丝绸御史的敕令：这笔订单少付两成。",
 );
 add(
+  "👘 The Silk Censor's edict: this order pays 10% less, halved by Friends Everywhere.",
+  "👘 丝绸御史的敕令：这笔订单少付一成，左右逢源减半。",
+);
+add(
   "🌫️ Ill Repute: this order pays 5% less.",
   "🌫️ 名声不佳：这笔订单少付 5%。",
 );
@@ -324,6 +328,10 @@ const RULES: Rule[] = [
       `🛡️ 你的担保补足了全部亏空：押下的 ${m[1]} 金币都用来帮助放贷人了。`,
   },
   {
+    re: /^📜 Age of the Lender: \+(\d+) bonus Renown for backing a loan that paid off\.$/,
+    zh: (m) => `📜 借贷时代：担保的借款平安还清，额外名望 +${m[1]}。`,
+  },
+  {
     re: /^🛡️ (.+) covered (\d+) Gold of (.+)'s shortfall as a backer\.$/,
     zh: (m) => `🛡️ 担保人 ${m[1]} 为 ${m[3]} 补上了 ${m[2]} 金币的亏空。`,
   },
@@ -359,6 +367,14 @@ const RULES: Rule[] = [
   {
     re: /^🤝 Barter offer accepted, received (\d+) (.+)$/,
     zh: (m) => `🤝 易物报价已被接受，收到 ${m[1]} ${tr(m[2])}`,
+  },
+  {
+    re: /^📜 Age of the Trader: \+(\d+) Reputation for a completed barter trade\.$/,
+    zh: (m) => `📜 交易时代：完成一笔易物交易，声望 +${m[1]}。`,
+  },
+  {
+    re: /^📜 Age of the Broker: the Broker's cut is 25% lighter\.$/,
+    zh: () => "📜 牙行时代：牙行抽成减少 25%。",
   },
   {
     re: /^✅ Barter ended, unmatched offers returned$/,
@@ -443,6 +459,10 @@ const RULES: Rule[] = [
   {
     re: /^🔄 Swapped Boon Choices free, the Free Trader's first this leg$/,
     zh: () => "🔄 福缘选项已免费更换，这是自由商人本航段的第一次",
+  },
+  {
+    re: /^🔄 Swapped Boon Choices free, the Flagship's Signal Flags$/,
+    zh: () => "🔄 福缘选项已免费更换（旗舰的旗语传令）",
   },
   {
     re: /^🔄 Swapped Boon Choices for (\d+) Gold$/,
@@ -898,6 +918,10 @@ const RULES: Rule[] = [
     zh: () => "🌾 粮道巡检的敕令：本回合市场少两批货物。",
   },
   {
+    re: /^🌾 The Grain Inspector's edict: one fewer cargo lot, halved by Friends Everywhere\.$/,
+    zh: () => "🌾 粮道巡检的敕令：本回合市场少一批货物，左右逢源减半。",
+  },
+  {
     re: /^🎪 Market Day at (.+): two extra cargo lots crowd the quay\.$/,
     zh: (m) => `🎪 ${tr(m[1])}的集市日：码头多挤进两批货物。`,
   },
@@ -906,6 +930,10 @@ const RULES: Rule[] = [
     zh: (m) => `⚓ 集市设在你的停靠港 ${tr(m[1])}。`,
   },
   { re: /^⏭️ Port Purchase skipped$/, zh: () => "⏭️ 已跳过港口采购" },
+  {
+    re: /^⏭️ Port Purchase skipped: this ship volunteered for the fleet's tiding$/,
+    zh: () => "⏭️ 已跳过港口采购：本船自愿响应船队见闻",
+  },
   {
     re: /^✅ Port Purchase ended, bought (\d+) batch(?:es)?$/,
     zh: (m) => `✅ 港口采购结束，共购入 ${m[1]} 批`,
@@ -931,6 +959,10 @@ const RULES: Rule[] = [
   {
     re: /^🚨 AUDIT! Tax Evasion Ledger triggered\. Lost 20 Gold!$/,
     zh: () => "🚨 查账！避税账本被识破，损失 20 金币！",
+  },
+  {
+    re: /^👑 The Lord of the Red Sails takes (\d+) Gold from your hold\.$/,
+    zh: (m) => `👑 赤帆首领从你的货舱夺走 ${m[1]} 金币。`,
   },
   {
     re: /^🤝 Broker's Commission \((\d+)%\): (\d+) Gold$/,
@@ -986,7 +1018,7 @@ const RULES: Rule[] = [
   {
     re: /^🕵️ That broker was corrupt\. The word is good, but your position leaked: raid risk is up (\d+) points this round\.$/,
     zh: (m) =>
-      `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合海盗风险高出 ${m[1]} 个百分点。`,
+      `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合袭扰概率高出 ${m[1]} 个百分点。`,
   },
   {
     re: /^🔮 The Broker has no more whispers\.\.\.$/,

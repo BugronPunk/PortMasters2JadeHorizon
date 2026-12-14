@@ -42,7 +42,12 @@ import { sealBoonRerollCost } from "../seals";
 import { unlockedBoons, unlockedModules } from "../pools";
 import { weightedPick } from "../rng";
 import type { GameContext, GameState } from "../types";
-import { activeEdict, lineCounts, streamRng } from "./core";
+import {
+  activeEdict,
+  fleetFreeBoonReroll,
+  lineCounts,
+  streamRng,
+} from "./core";
 import { activeChartTrait } from "./horizon";
 import { startPhase1 } from "./market";
 
@@ -258,6 +263,9 @@ export function skipBoon(state: GameState, ctx: GameContext, logs: string[]) {
 // The leg is stored rather than a boolean so the free reroll returns with
 // the next leg without any reset hook to remember.
 export function boonRerollCost(state: GameState): number {
+  // [FLEET 06] Signal Flags: this round's reroll costs nothing. It is read
+  // before a seal's price, because the order's own promise is free.
+  if (fleetFreeBoonReroll(state)) return 0;
   // [HORIZON 08] A Costly Whim sets the price to 20 Gold. It applies to every
   // reroll, including the Free Trader's first of a leg, because a seal is
   // meant to be felt on every reroll of a sealed voyage (the origin's own rule
@@ -283,13 +291,18 @@ export function swapBoonChoices(state: GameState, logs: string[]) {
     logs.push("❌ You've already swapped your boon choices this round");
     return;
   }
-  const cost = boonRerollCost(state);
+  // [FLEET 06] A free reroll from Signal Flags does not spend the Free
+  // Trader's own free reroll for the leg.
+  const fleetFree = fleetFreeBoonReroll(state);
+  const cost = fleetFree ? 0 : boonRerollCost(state);
   if (state.money < cost) {
     logs.push(`❌ Need ${cost} Gold to swap boon choices`);
     return;
   }
   state.money -= cost;
-  if (cost === 0) {
+  if (fleetFree) {
+    logs.push("🔄 Swapped Boon Choices free, the Flagship's Signal Flags");
+  } else if (cost === 0) {
     state.originRerollLeg = horizonLegFor(state.difficulty, state.currentRound);
     logs.push("🔄 Swapped Boon Choices free, the Free Trader's first this leg");
   } else {

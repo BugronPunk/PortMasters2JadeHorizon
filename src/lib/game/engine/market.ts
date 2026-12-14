@@ -41,7 +41,15 @@ import {
 import { createRng, pick, randInt, type Rng } from "../rng";
 import type { GameContext, GameState, OrderCard, ResourceCard } from "../types";
 import { computeHarborPulse } from "../harborPulse";
-import { activeEdict, addOwnedAmount, streamRng } from "./core";
+import {
+  activeEdict,
+  addOwnedAmount,
+  fleetEdictScale,
+  fleetExtraCargoLots,
+  fleetSkipPurchase,
+  sailingTogether,
+  streamRng,
+} from "./core";
 import { activeChartTrait, MARKET_DAY_EXTRA_LOTS } from "./horizon";
 import { getCardFinalCost } from "./pricing";
 
@@ -457,10 +465,16 @@ export function startPhase1(
   // [HORIZON 03] The Grain Inspector's edict holds back two lots, never the
   // last one. Fewer draws from the same seeded stream, so the lots that do
   // appear are the ones that would have led the board anyway.
+  // [FLEET 09] Friends Everywhere halves that: one lot fewer instead of two.
   const inspected = activeEdict(state) === "grain_inspector";
+  const inspectedLots = inspected
+    ? Math.max(1, Math.round(2 * fleetEdictScale(state)))
+    : 0;
   if (inspected)
     logs.push(
-      "🌾 The Grain Inspector's edict: two fewer cargo lots at market this round.",
+      inspectedLots === 2
+        ? "🌾 The Grain Inspector's edict: two fewer cargo lots at market this round."
+        : "🌾 The Grain Inspector's edict: one fewer cargo lot, halved by Friends Everywhere.",
     );
   // [HORIZON 02] Market Day adds two lots at the port that carries it.
   const chartTrait = activeChartTrait(state);
@@ -469,13 +483,29 @@ export function startPhase1(
     logs.push(
       `🎪 Market Day at ${state.portOfCall}: two extra cargo lots crowd the quay.`,
     );
-  const purchaseCount = Math.max(
-    1,
-    tierPurchaseCount +
-      (state.tidewatchSurge ? 1 : 0) -
-      (inspected ? 2 : 0) +
-      (marketDay ? MARKET_DAY_EXTRA_LOTS : 0),
-  );
+  // [FLEET 05] Ships sailing together in a Fleet Voyage share the quay: one
+  // fewer lot each, drawn the same way as the Grain Inspector's, so the lots
+  // left are the ones that would have led the board. Null outside a fleet.
+  const together = sailingTogether(state);
+  // [FLEET 06] The Merchantman's own lot and an Open the Market order add to
+  // the quay, drawn from the same stream after the usual lots so the rest of
+  // the board is unchanged. Zero outside a Fleet Voyage.
+  const roleLots = fleetExtraCargoLots(state);
+  // [FLEET 10] A captain the fleet's tiding named as its volunteer sits out
+  // the quay this round: no lots are dealt at all. Null outside a Fleet
+  // Voyage and on every other round, so the usual board is untouched.
+  const skipPurchase = fleetSkipPurchase(state);
+  const purchaseCount = skipPurchase
+    ? 0
+    : Math.max(
+        1,
+        tierPurchaseCount +
+          (state.tidewatchSurge ? 1 : 0) -
+          inspectedLots +
+          (marketDay ? MARKET_DAY_EXTRA_LOTS : 0) -
+          (together ? 1 : 0) +
+          roleLots,
+      );
   // [HORIZON 02] The port of call sets the market: every card is held there.
   const portOfCall = state.mode === "horizon" ? state.portOfCall : null;
   if (portOfCall)
@@ -500,7 +530,12 @@ export function startPhase1(
 }
 
 export function completePhase1(state: GameState, logs: string[]) {
-  if (state.purchaseCount === 0) logs.push("⏭️ Port Purchase skipped");
+  if (state.purchaseCount === 0)
+    logs.push(
+      fleetSkipPurchase(state)
+        ? "⏭️ Port Purchase skipped: this ship volunteered for the fleet's tiding"
+        : "⏭️ Port Purchase skipped",
+    );
   else
     logs.push(
       `✅ Port Purchase ended, bought ${state.purchaseCount} batch${state.purchaseCount === 1 ? "" : "es"}`,

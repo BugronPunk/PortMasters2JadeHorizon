@@ -233,7 +233,9 @@ function goBankrupt(state: GameState, logs: string[]) {
 // (which know "endgame" and "bankruptcy") need nothing new to recognise it.
 // Loans are settled exactly as they would be at the end of the final round,
 // since the lender is owed the same either way.
-function impound(state: GameState, logs: string[]) {
+// [FLEET 04] Exported, unchanged, so a fleet that fails its shared Assessment
+// impounds each captain's ship through this same ending.
+export function impound(state: GameState, logs: string[]) {
   logs.push("⛓️ The assessor impounds your ship. The voyage ends here.");
   settleOutstandingDebts(state, logs);
   state.gameOver = true;
