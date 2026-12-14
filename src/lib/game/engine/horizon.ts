@@ -263,7 +263,7 @@ const CHART_TIER_PORTS: readonly (readonly string[])[] = [
 
 // The ports a leg's chart can use: every port the voyage has opened by that
 // leg. The first leg sails the home coast; the second adds Fuzhou and Goryeo
-// and the third Srivijaya and Dashi, matching the content tier each leg
+// and the third Srivijaya, Dashi and Calicut, matching the content tier each leg
 // opens, so the horizon widens instead of moving. A leg past the authored
 // tiers keeps every port.
 export function chartPortsForLeg(leg: number): readonly string[] {
@@ -576,7 +576,7 @@ export function choosePortOfCall(
   state.route = state.route.filter((r) => r.round !== state.currentRound);
   state.route.push({ round: state.currentRound, port });
   state.templeCurioChoices = [];
-  logs.push(`⚓ Port of call set: ${port}.`);
+  logs.push(`⚓ Port of Call set: ${port}.`);
   const trait = activeChartTrait(state);
   if (trait) {
     const info = CHART_TRAIT_INFO[trait];
@@ -1000,6 +1000,15 @@ export function demandScale(state: GameState): number {
 // The status panel, the Levy on the trade board and the check itself all
 // read this one function, so the figure a captain plans for is the figure
 // they are held to.
+// Rounds a scaled Gold figure up to whole Gold. The modifiers are multiplied as
+// floats, so a product that is exactly a whole number can come out a hair
+// above it (5 * 1.2000000000000002 is 6.000000000000001), and a bare ceil
+// would then charge one Gold too many. Nine decimals is far finer than any
+// real figure, so this only ever clears that float noise.
+function ceilGold(value: number): number {
+  return Math.ceil(Number(value.toFixed(9)));
+}
+
 export function scaledDemand(
   state: GameState,
   a: Assessment,
@@ -1007,7 +1016,7 @@ export function scaledDemand(
   const k = demandScale(state);
   const d = a.demand;
   if (Math.abs(k - 1) < 1e-9) return d;
-  if (d.kind === "tribute") return { ...d, gold: Math.ceil(d.gold * k) };
+  if (d.kind === "tribute") return { ...d, gold: ceilGold(d.gold * k) };
   if (d.kind === "levy")
     return {
       ...d,
@@ -1018,7 +1027,7 @@ export function scaledDemand(
     };
   if (d.feat === "orders")
     return { ...d, count: Math.max(1, Math.round(d.count * k)) };
-  return { ...d, gold: Math.ceil(d.gold * k) };
+  return { ...d, gold: ceilGold(d.gold * k) };
 }
 
 // One plain line for a demand, used in the log and on screen.

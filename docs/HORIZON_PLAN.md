@@ -45,7 +45,7 @@ A Horizon Voyage maps the shape of a roguelike onto the trading game that alread
 | Meta progression    | The Almanac (09)                                    |
 | A daily seed        | Daily Voyage (10)                                   |
 
-The horizon widens as the voyage goes on. The first leg works the home coast (Quanzhou, Guangzhou, Ningbo, Yangzhou and Hangzhou), the second reaches Fuzhou and Goryeo, and the third reaches Srivijaya and Dashi. Those are the port tiers the charter schedule already opens in that order (`PORTS_TIER0` to `PORTS_TIER2` in `src/lib/game/constants.ts`), so the progression needs no new content.
+The horizon widens as the voyage goes on. The first leg works the home coast (Quanzhou, Guangzhou, Ningbo, Yangzhou, Hangzhou, Xiamen and Wenzhou), the second reaches Fuzhou and Goryeo, and the third reaches Srivijaya, Dashi and Calicut. Those are the port tiers the charter schedule already opens in that order (`PORTS_TIER0` to `PORTS_TIER2` in `src/lib/game/constants.ts`), so the progression needs no new mechanics.
 
 ## Ground rules
 
@@ -61,11 +61,11 @@ The horizon widens as the voyage goes on. The first leg works the home coast (Qu
 
 ### Legs
 
-| Tier           | Rounds | Legs    | Assessments on rounds | The horizon                                                      |
-| -------------- | ------ | ------- | --------------------- | ---------------------------------------------------------------- |
-| Fair Winds     | 8      | 4, 4    | 4, 8                  | Leg two reaches Fuzhou and Goryeo                                |
-| Open Waters    | 12     | 4, 4, 4 | 4, 8, 12              | Leg two reaches Fuzhou and Goryeo, leg three Srivijaya and Dashi |
-| Monsoon Season | 16     | 6, 6, 4 | 6, 12, 16             | As on Open Waters                                                |
+| Tier           | Rounds | Legs    | Assessments on rounds | The horizon                                                               |
+| -------------- | ------ | ------- | --------------------- | ------------------------------------------------------------------------- |
+| Fair Winds     | 8      | 4, 4    | 4, 8                  | Leg two reaches Fuzhou and Goryeo                                         |
+| Open Waters    | 12     | 4, 4, 4 | 4, 8, 12              | Leg two reaches Fuzhou and Goryeo, leg three Srivijaya, Dashi and Calicut |
+| Monsoon Season | 16     | 6, 6, 4 | 6, 12, 16             | As on Open Waters                                                         |
 
 The Assessment rounds are the rounds on which Open Waters and Monsoon Season already schedule the Emperor's commissions (`mandates` in `src/lib/game/difficulty.ts`). The leg table lives in a new `HORIZON_LEGS` record beside `DIFFICULTIES`. In a Horizon Voyage it decides which tier is open, in place of the classic charter schedule: each new tier opens on the first round of its leg, and the market widens then, just as it does when a charter opens. Rounds, starting Gold, maintenance and raid odds still come from the tier.
 
@@ -133,7 +133,7 @@ Wave Two. Effort: substantial.
 **Rules.**
 
 - Each leg's chart is rolled when the leg begins, on the `chart` stream: one column of two or three ports per round, each port leading to one or two ports in the next column, and the leg's last column holding the Assessment port alone.
-- A leg charts every port the voyage has opened, so the horizon widens rather than moves: the home coast in the first leg, with Fuzhou and Goryeo joining in the second and Srivijaya and Dashi in the third. The ports a leg opens weigh double, and its first column always shows at least one of them.
+- A leg charts every port the voyage has opened, so the horizon widens rather than moves: the home coast in the first leg, with Fuzhou and Goryeo joining in the second and Srivijaya, Dashi and Calicut in the third. The ports a leg opens weigh double, and its first column always shows at least one of them.
 - A port is not offered two rounds running unless the pool is too thin to deal two ports without a repeat, and the round before the Assessment never offers the assessor's port. The assessor's port is drawn on its own stream of the chart seed, so a shared chart puts every captain's assessor in the same place.
 - A round with a single card says the course is set rather than asking for a choice, and if a captain sails without choosing on a round that had several cards, the log says the first card was taken by default.
 - The port of call sets the market. Resource cards are bought at that port, so its own goods carry the home port price, and the draw leans toward them (first number: the port's goods weigh double). Other goods and finished products still appear, so no port is a dead end.

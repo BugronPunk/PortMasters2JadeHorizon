@@ -119,7 +119,9 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Lock In Boon/i })
         .first()
         .click();
-      await page.getByText("Port Purchase").waitFor({ timeout: 10_000 });
+      await page
+        .getByText("Port Purchase", { exact: true })
+        .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(1000);
       assertEqual(
         await page.getByText("🧭 Boon Locked In", { exact: true }).count(),
@@ -173,7 +175,7 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("👥 Artisan Management", { exact: true })
         .waitFor({ timeout: 10_000 });
       assertEqual(
-        await page.getByText("Captain's Exchange").count(),
+        await page.getByText("Barter", { exact: true }).count(),
         0,
         "expected barter to be skipped on a solo voyage",
       );
@@ -183,7 +185,9 @@ export async function run(baseUrl: string): Promise<void> {
       await page
         .getByRole("button", { name: /Complete Management, Set Sail/i })
         .click();
-      await page.getByText("Trade Transaction").waitFor({ timeout: 10_000 });
+      await page
+        .getByText("Trade Transaction", { exact: true })
+        .waitFor({ timeout: 10_000 });
       await page
         .getByRole("button", { name: /Complete Trades, Continue/i })
         .click();
@@ -193,7 +197,7 @@ export async function run(baseUrl: string): Promise<void> {
       await page.getByText("Bills Due This Round").waitFor({ timeout: 10_000 });
       await page.getByRole("button", { name: /Settle Bills/ }).click();
       await page
-        .getByText("🚢 Shipyard & Module Rigging")
+        .getByText("🚢 Shipyard", { exact: true })
         .waitFor({ timeout: 10_000 });
       await page.getByRole("button", { name: /Continue Voyage/i }).click();
       // [HORIZON 02] Round two opens on the Sea Chart. Pick a port, sail,

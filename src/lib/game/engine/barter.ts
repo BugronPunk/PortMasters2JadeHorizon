@@ -1,5 +1,5 @@
 // =====================================================================
-// Bartering: swapping goods and Gold directly with another captain,
+// Barter: swapping goods and Gold directly with another captain,
 // outside the market entirely.
 //
 // The escrow on post design is the important part. Posting an offer takes
@@ -118,8 +118,8 @@ export function completeBarterPhase(
   for (const r of refunds) refundBarterOffer(state, r.item, r.amount, logs);
   logs.push(
     refunds.length
-      ? "✅ Bartering ended, unmatched offers returned"
-      : "⏭️ Bartering ended",
+      ? "✅ Barter ended, unmatched offers returned"
+      : "⏭️ Barter ended",
   );
   state.phase = "worker_mgmt";
 }

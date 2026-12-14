@@ -36,13 +36,13 @@ export const GLOSSARY: Record<string, string> = {
   Silk: "A pricier raw material. Goes into Cotton Clothes, Brocade, and Sachets, plus Foreign Balm and Pearl String once the final tier of goods opens. Most of the high value recipes need it.",
   Tea: "A raw material used only in Sachets, alongside Silk.",
   "Porcelain Clay":
-    "A mid priced raw material found at Quanzhou and Fuzhou once the first new tier of goods opens. Potters fire 3 Porcelain Clay into Celadon Ware.",
+    "A mid priced raw material found at Quanzhou, Fuzhou, and Wenzhou once the first new tier of goods opens. Potters fire 3 Porcelain Clay into Celadon Ware.",
   "Copper Ore":
     "A mid priced raw material found at Guangzhou and Goryeo once the first new tier of goods opens. Coppersmiths cast 3 Copper Ore into a Bronze Mirror.",
   Spices:
-    "A rare southern raw material from Srivijaya and Dashi once the final tier of goods opens. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.",
+    "A rare southern raw material from Srivijaya, Dashi, and Calicut once the final tier of goods opens. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.",
   Pearls:
-    "The costliest raw material, traded at Guangzhou and Srivijaya once the final tier of goods opens. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.",
+    "The costliest raw material, traded at Guangzhou, Srivijaya, and Calicut once the final tier of goods opens. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.",
 
   // Finished goods
   "Linen Clothes":

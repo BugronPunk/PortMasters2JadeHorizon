@@ -104,10 +104,10 @@ function translate(label: string): string | null {
     const name = BOON_NAMES.get(m[1]);
     if (name) return `${name}（每份麻布减免${m[2]}金币）`;
   }
-  m = label.match(/^(.+) on Silk goods$/);
+  m = label.match(/^(.+) on Silk, Cotton Clothes, Brocade and Sachet$/);
   if (m) {
     const name = BOON_NAMES.get(m[1]);
-    if (name) return `${name}（丝绸货物）`;
+    if (name) return `${name}（丝绸类货物）`;
   }
   m = label.match(/^Ship Level (\d+) discount$/);
   if (m) return `船只${m[1]}级折扣`;

@@ -97,6 +97,7 @@ export {
   applyHarborPulse,
   applyTidewatchSurge,
   completePhase1,
+  portCheapens,
   purchaseCard,
   startPhase1,
   tallyPurchasesByResource,
@@ -115,7 +116,7 @@ export {
   startPhase2,
 } from "./engine/orders";
 
-// ========== Bartering ==========
+// ========== Barter ==========
 export {
   acceptBarterOffer,
   completeBarterPhase,

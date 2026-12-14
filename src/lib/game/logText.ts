@@ -131,8 +131,8 @@ for (const story of TIDINGS) {
 // The order bonus lines, pushed onto the ledger from the trade quote.
 add("👘 Silk Monopoly: +20% Reward!", "👘 丝路垄断：报酬 +20%！");
 add(
-  "👘 The Silk Censor's edict: this Silk order pays 20% less.",
-  "👘 丝绸御史的敕令：这笔丝绸订单少付两成。",
+  "👘 The Silk Censor's edict: this order pays 20% less.",
+  "👘 丝绸御史的敕令：这笔订单少付两成。",
 );
 add(
   "🌫️ Ill Repute: this order pays 5% less.",
@@ -361,10 +361,10 @@ const RULES: Rule[] = [
     zh: (m) => `🤝 易物报价已被接受，收到 ${m[1]} ${tr(m[2])}`,
   },
   {
-    re: /^✅ Bartering ended, unmatched offers returned$/,
+    re: /^✅ Barter ended, unmatched offers returned$/,
     zh: () => "✅ 易物已结束，无人接手的报价原样退回",
   },
-  { re: /^⏭️ Bartering ended$/, zh: () => "⏭️ 易物已结束" },
+  { re: /^⏭️ Barter ended$/, zh: () => "⏭️ 易物已结束" },
 
   // ===== Boons, module drafts and the yard =====
   {
@@ -502,7 +502,7 @@ const RULES: Rule[] = [
     zh: () => "⛩️ 庙祝在你面前摆出两件玉制珍玩，价钱随航段递增。",
   },
   {
-    re: /^⚓ Port of call set: (.+)\.$/,
+    re: /^⚓ Port of Call set: (.+)\.$/,
     zh: (m) => `⚓ 停靠港已定：${tr(m[1])}。`,
   },
   {
@@ -700,11 +700,15 @@ const RULES: Rule[] = [
     re: /^🪲 The Jade Cicada sings: your creditors take what you hold, and the voyage sails on with 0 Gold\.$/,
     zh: () => "🪲 翠玉金蝉轻鸣：债主取走你手中的一切，航程以 0 金币继续。",
   },
+  {
+    re: /^🪲 The Jade Cicada's creditors waive this round's ship maintenance as well\.$/,
+    zh: () => "🪲 翠玉金蝉的债主也免去了本回合的船只维护费。",
+  },
 
   // ===== Round settlement and the phases around it =====
   {
-    re: /^📊=== Round (\d+) Settlement ===$/,
-    zh: (m) => `📊=== 第 ${m[1]} 回合结算 ===`,
+    re: /^📊=== Round (\d+) Summary ===$/,
+    zh: (m) => `📊=== 第 ${m[1]} 回合小结 ===`,
   },
   {
     re: /^💰 Revenue this round: (\d+) Gold$/,
@@ -762,10 +766,10 @@ const RULES: Rule[] = [
     re: /^🔄=== Preparing for Round (\d+) ===$/,
     zh: (m) => `🔄=== 准备第 ${m[1]} 回合 ===`,
   },
-  { re: /^⏭️ Trading skipped$/, zh: () => "⏭️ 已跳过交易" },
+  { re: /^⏭️ Trade Transaction skipped$/, zh: () => "⏭️ 已跳过交易阶段" },
   {
-    re: /^✅ Trading ended, completed (\d+) trades?$/,
-    zh: (m) => `✅ 交易结束，共完成 ${m[1]} 笔`,
+    re: /^✅ Trade Transaction ended, completed (\d+) trades?$/,
+    zh: (m) => `✅ 交易阶段结束，共完成 ${m[1]} 笔`,
   },
   {
     re: /^👥=== Processing Artisan Production ===$/,
@@ -776,8 +780,8 @@ const RULES: Rule[] = [
     zh: () => "💰=== 支付匠人工钱 ===",
   },
   {
-    re: /^🔧=== Round (\d+) · Phase 3: Ship Maintenance ===$/,
-    zh: (m) => `🔧=== 第 ${m[1]} 回合 · 第三阶段：船只维护 ===`,
+    re: /^🔧=== Round (\d+) · Phase 3: Settlement ===$/,
+    zh: (m) => `🔧=== 第 ${m[1]} 回合 · 第三阶段：结算 ===`,
   },
   {
     re: /^⛓️ The assessor impounds your ship\. The voyage ends here\.$/,
@@ -901,10 +905,10 @@ const RULES: Rule[] = [
     re: /^⚓ The market is held at (.+), your port of call\.$/,
     zh: (m) => `⚓ 集市设在你的停靠港 ${tr(m[1])}。`,
   },
-  { re: /^⏭️ Purchasing skipped$/, zh: () => "⏭️ 已跳过采购" },
+  { re: /^⏭️ Port Purchase skipped$/, zh: () => "⏭️ 已跳过港口采购" },
   {
-    re: /^✅ Purchasing ended, bought (\d+) batch(?:es)?$/,
-    zh: (m) => `✅ 采购结束，共购入 ${m[1]} 批`,
+    re: /^✅ Port Purchase ended, bought (\d+) batch(?:es)?$/,
+    zh: (m) => `✅ 港口采购结束，共购入 ${m[1]} 批`,
   },
 
   // ===== Trade orders and the Broker =====

@@ -148,20 +148,21 @@ export const STARTING_STOCK: Record<string, number> = {
   Tea: 3,
 };
 
-// Anything a captain can put up for barter: Gold plus every raw material
-// and finished good. Kept separate from RESOURCES/PRODUCTS (rather than
-// folding Gold into one of those) so the existing buying/inventory
-// listings that iterate those two arrays don't suddenly pick up Gold.
-export const BARTER_ITEMS = ["Gold", ...RESOURCES, ...PRODUCTS] as const;
 export const PORTS_TIER0 = [
   "Quanzhou Port",
   "Guangzhou Port",
   "Ningbo Port",
   "Yangzhou Port",
   "Hangzhou Port",
+  "Xiamen Port",
+  "Wenzhou Port",
 ] as const;
 export const PORTS_TIER1 = ["Fuzhou Port", "Goryeo Port"] as const;
-export const PORTS_TIER2 = ["Srivijaya Port", "Dashi Port"] as const;
+export const PORTS_TIER2 = [
+  "Srivijaya Port",
+  "Dashi Port",
+  "Calicut Port",
+] as const;
 
 // [BILINGUAL] Lookup maps for item and port display names. Used by
 // localeName() so components can resolve a name without touching the
@@ -195,6 +196,9 @@ export const PORT_NAMES_ZH: Record<string, string> = {
   "Goryeo Port": "高丽港",
   "Srivijaya Port": "三佛齐港",
   "Dashi Port": "大食港",
+  "Xiamen Port": "厦门港",
+  "Wenzhou Port": "温州港",
+  "Calicut Port": "古里港",
 };
 
 export const RECIPES: Record<
@@ -239,20 +243,32 @@ export const COMMODITIES: Record<
   string,
   { ports: string[]; basePrice: [number, number] }
 > = {
-  Hemp: { ports: ["Quanzhou Port", "Ningbo Port"], basePrice: [3, 6] },
-  Silk: { ports: ["Hangzhou Port", "Yangzhou Port"], basePrice: [6, 10] },
-  Tea: { ports: ["Guangzhou Port", "Quanzhou Port"], basePrice: [10, 14] },
+  Hemp: {
+    ports: ["Quanzhou Port", "Ningbo Port", "Xiamen Port"],
+    basePrice: [3, 6],
+  },
+  Silk: {
+    ports: ["Hangzhou Port", "Yangzhou Port", "Xiamen Port"],
+    basePrice: [6, 10],
+  },
+  Tea: {
+    ports: ["Guangzhou Port", "Quanzhou Port", "Wenzhou Port"],
+    basePrice: [10, 14],
+  },
   "Porcelain Clay": {
-    ports: ["Quanzhou Port", "Fuzhou Port"],
+    ports: ["Quanzhou Port", "Fuzhou Port", "Wenzhou Port"],
     basePrice: [8, 12],
   },
   "Copper Ore": {
     ports: ["Guangzhou Port", "Goryeo Port"],
     basePrice: [10, 15],
   },
-  Spices: { ports: ["Srivijaya Port", "Dashi Port"], basePrice: [14, 20] },
+  Spices: {
+    ports: ["Srivijaya Port", "Dashi Port", "Calicut Port"],
+    basePrice: [14, 20],
+  },
   Pearls: {
-    ports: ["Guangzhou Port", "Srivijaya Port"],
+    ports: ["Guangzhou Port", "Srivijaya Port", "Calicut Port"],
     basePrice: [16, 24],
   },
 };
@@ -680,9 +696,9 @@ export const BOONS_TIER0: Boon[] = [
     name: "Favorable Tides",
     nameZh: "顺风顺水",
     icon: "🌊",
-    desc: "Freight is 4 Gold cheaper on every order this round, never below 5 Gold (3 with the Tide Table), before module discounts.",
+    desc: "Freight is 4 Gold cheaper on each order this round, never below the freight minimum (5 Gold, or 3 with the Tide Table), before module discounts. An order already at the minimum pays the same.",
     descZh:
-      "本回合所有订单运费减4金币，不低于5金币（持有潮汐宝图则不低于3金币），船只模块折扣另算。",
+      "本回合每笔订单运费减4金币，不低于运费下限（5金币；持有潮汐宝图则为3金币），船只模块折扣另算。已在下限的订单运费不变。",
     line: "freight",
     modifiers: { transport_flat_discount: 4 },
   },
@@ -1111,8 +1127,8 @@ export const CURIOS: Curio[] = [
     name: "Foreman's Whistle",
     nameZh: "工头银哨",
     icon: "📯",
-    desc: "Artisans become skilled after their first finished item instead of their second.",
-    descZh: "匠人做完第一件即升熟练，无需第二件。",
+    desc: "Artisans become skilled after their first item instead of their second.",
+    descZh: "匠人产出第一件即升熟练，无需第二件。",
     line: "crew",
     tier: 0,
   },
@@ -1141,8 +1157,9 @@ export const CURIOS: Curio[] = [
     name: "Jade Cicada",
     nameZh: "翠玉金蝉",
     icon: "🪲",
-    desc: "The first time you would go bankrupt, you survive with 0 Gold instead. Once.",
-    descZh: "第一次即将破产时以0金币存活，仅限一次。",
+    desc: "The first time a bill would bankrupt you, your creditors take what you hold, the rest of that round's bills are waived, and you sail on with 0 Gold. Once.",
+    descZh:
+      "第一次账单会使你破产时，债主取走你手中的全部金币，本回合其余账单一并免除，你以0金币继续航行。仅一次。",
     line: null,
     tier: 0,
   },
@@ -1585,7 +1602,7 @@ ${horizon ? "<p>On a round that closes a leg, the <strong>Imperial Assessment</s
 <p style="font-size:12px;color:#666;margin:4px 0 0"><kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">Ctrl+N</kbd> moves you between phases without clicking.</p>`,
     },
     {
-      title: "🏪 Phase 1: Buying",
+      title: "🏪 Phase 1: Port Purchase",
       content: `<p>The port market has Hemp, Silk, and Tea at prices that shift every round. Buy now${solo ? "" : ", barter if you need to"}, then sell in Phase 2. That is the core loop.</p>
 ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs go by. The full guide lists exactly what arrives and on which round.</p>" : ""}
 <p>One thing worth knowing about: the <strong>Broker</strong>. Pay a small fee for a demand rumor and a specific trade order is <em>guaranteed</em> to appear when Phase 2 opens. Useful when you have stocked a particular good and want to make sure a buyer shows up.</p>
@@ -1597,7 +1614,7 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
       ? []
       : [
           {
-            title: "🤝 Bartering",
+            title: "🤝 Barter",
             content: `<p>Right after buying, there's a short window where captains can trade directly with each other instead of through the market. Post an offer, like Hemp you don't need for Silk you do, and any other captain in the harbor can take it with one click.</p>
 <p>It is the easiest way to recover from a bad draw. All Tea and no Silk, with a Sachet order already on the board? Someone else in the harbor has probably drawn the opposite problem.</p>
 <div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
@@ -1607,7 +1624,7 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
           },
         ]),
     {
-      title: "📋 Phase 2: Filling orders",
+      title: "📋 Phase 2: Trade Transaction",
       content: `<p>Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the shipping fee. Your take is whatever is left after fees and tax.</p>
 <p>You can fill as many orders as your cargo allows in a single phase.</p>
 <div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
@@ -1716,6 +1733,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">If this round closes a leg, th
   <li>The boon you draft counts for its round only.</li>
   <li>Two pieces of a line light its first bonus; a third lights its capstone, unless an origin lowers them.</li>
   <li>Horizon drafts lean toward lines you are one piece short of.</li>
+  <li>Percentage bonuses, discounts, and cuts from every source stack one after another, each taking its share of the total so far. A 20% gain followed by a 20% cut leaves 4% less, not an even price.</li>
 </ul>
 <p>The Ship tab lists every line and its piece count. A lit bonus is applied to the same prices, wages, and payouts the screens quote, so the card and the charge always agree.</p>`,
           },
@@ -1837,7 +1855,7 @@ ${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在�
 <p style="font-size:12px;color:#666;margin:4px 0 0"><kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">Ctrl+N</kbd> 可不点鼠标切换阶段。</p>`,
     },
     {
-      title: "🏪 第一阶段：采购",
+      title: "🏪 第一阶段：港口采购",
       content: `<p>港口市场有麻布、丝绸、茶叶，价格每回合浮动。此时买入${solo ? "" : "，需要的话再去易物"}，第二阶段卖出。这便是核心循环。</p>
 ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、港口与匠人。完整指南会逐一列出它们到来时的回合。</p>" : ""}
 <p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求密语，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
@@ -1849,7 +1867,7 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
       ? []
       : [
           {
-            title: "🤝 以物易物",
+            title: "🤝 易物",
             content: `<p>采购刚结束，会有一小段窗口，船长们可以直接互通有无，不必绕道市场。挂出一笔报价，比如用你多余的麻，换你缺的丝，港内任何一位船长都能一键接下。</p>
 <p>抽运不佳时，这是最省力的回旋。一船茶，偏偏缺丝，而香囊的订单已经挂上订单板？港里多半有人正为相反的麻烦发愁。</p>
 <div style="background:#FFF8DC;border:1px solid #FFA000;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
@@ -1859,7 +1877,7 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
           },
         ]),
     {
-      title: "📋 第二阶段：交付订单",
+      title: "📋 第二阶段：交易阶段",
       content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、报酬与运费，扣去费用与税之后剩下的，才归你所有。</p>
 <p>一个阶段之内，只要货舱承受得起，你想交多少笔订单都可以。</p>
 <div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
@@ -1968,6 +1986,7 @@ ${horizon ? `<p style="font-size:13px;color:#333">若本回合为航段收尾，
   <li>每回合抽取的福缘，只计当回合。</li>
   <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
   <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
+  <li>百分比加成、折扣与削减，无论来自何处，都依次叠加，每次按当时的总额计算。先得20%再减20%，结果少4%，而非持平。</li>
 </ul>
 <p>「船只」页会列出每条商路及其件数。点亮的加成会落在界面所报的同一套价格、工钱与报酬上，卡片与账单永远对得上。</p>`,
           },
@@ -2101,7 +2120,7 @@ ${
   solo
     ? ""
     : `
-🤝 Bartering:
+🤝 Barter:
 • Right after Phase 1, before Phase 2 opens: trade directly with the other captains in your harbor
 • Post what you have and what you want for it; anyone can accept it with one click
 • An offer can't be an item for itself, and both amounts must be whole numbers of at least 1
@@ -2201,6 +2220,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Two pieces light the line's first bonus, and a third lights its capstone, unless an origin lowers them
 • The Ship tab lists every line, its piece count, and the bonus each lit threshold is applying
 • Horizon boon and module drafts lean toward lines you are one piece short of
+• Percentage bonuses, discounts, and cuts from every source stack one after another, each taking its share of the total so far: a 20% gain then a 20% cut leaves 4% less, not an even price
 
 👁️ Burdens:
 • ${watch?.desc ?? ""}
@@ -2225,7 +2245,7 @@ Captain's Legacy:
 🌊 Round Phases:
 ${horizon ? "0. Sea Chart: choose this round's port of call; its trait applies all round, and any Tiding is answered before Set Sail\n" : ""}Boon Draft: choose this round's boon
 1. Port Purchase: buy resources at ports (plus Broker rumors)
-${solo ? "" : "   ↳ Bartering window opens right after, before Artisan Management\n"}Artisan Management: hire artisans and assign craft work (completes next round)
+${solo ? "" : "   ↳ Barter window opens right after, before Artisan Management\n"}Artisan Management: hire artisans and assign craft work (completes next round)
 2. Trade Transaction: complete orders
 3. Settlement: pirates may strike first, then wages and maintenance come due${solo ? "" : " (ask for a loan if you're short)"}${horizon ? "\n   ↳ On the last round of a leg, the Imperial Assessment is checked right after" : ""}
 4. Shipyard: upgrade your ship and rig modules
@@ -2280,6 +2300,7 @@ ${
 • ${legs.impoundOnFail ? "考核失败会扣押你的船只，航程就此终结" : "除最后一个航段外，考核失败只会让你处于朝廷监视之下，不会终结航程；最后一个航段失败仍会完成航程，只是得不到皇帝的嘉奖"}
 • 在较早的考核中过关，可从三件玉制珍玩中择一，玉印 VII 及以上只有两件可选；最后一次过关则以声望嘉奖相赠
 • 福缘与船只模块分属七条商路，十六件珍玩中也有十四件如此；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
+• 百分比加成、折扣与削减，无论来自何处，都依次叠加，每次按当时的总额计算：先得20%再减20%，结果少4%，而非持平
 • 玉印高悬于水域之上：每枚玉印叠加所有更低的玉印，并让名望所得增加一成；在同一档完成航程，便开启下一枚玉印
 • 名望在此不带来启航资金：它开启航海宝鉴的书页与更多船长出身
 • 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程
@@ -2325,7 +2346,7 @@ ${
   solo
     ? ""
     : `
-🤝 以物易物：
+🤝 易物：
 • 第一阶段刚结束、第二阶段尚未开启：与港内其他船长直接交易
 • 挂出你有的与你想要的，任何人都能一键接下
 • 报价不能拿同一种物品换它自己，两边数量都必须是至少一件的整数
@@ -2534,7 +2555,7 @@ ${
 ${
   solo
     ? ""
-    : `🔄 Bartering Strategy:
+    : `🔄 Barter Strategy:
 1. Trade away surplus raw materials for the one you're actually short on
 2. A modest Gold offer can secure a needed item faster than waiting on next round's market
 3. Cancel an offer that's sitting unclaimed if you'd rather keep the material yourself

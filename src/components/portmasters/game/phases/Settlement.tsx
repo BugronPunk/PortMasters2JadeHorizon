@@ -197,7 +197,7 @@ function SettlementBills({
   return (
     <div className="max-w-2xl mx-auto">
       <div className="text-2xl font-bold text-center mb-4">
-        🔧 {locale === "zh" ? "第3阶段：回合结算" : "Phase 3: Round Settlement"}
+        🔧 {uiString("phase_settlement", locale)}
       </div>
 
       {game.pirateAttackResolved && (

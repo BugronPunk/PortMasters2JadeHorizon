@@ -53,7 +53,8 @@ import {
   equipModule,
   isGuaranteedOrder,
 } from "../../src/lib/game/engine";
-import { MODULES } from "../../src/lib/game/constants";
+import { COMMODITIES, MODULES } from "../../src/lib/game/constants";
+import { startPhase1 } from "../../src/lib/game/engine/market";
 import {
   createInitialGameState,
   type GameContext,
@@ -665,6 +666,67 @@ test("with Ocean Interpreter, a free rumor still arrives when the second paid on
     "both delivered rumors claim a card",
   );
   assertEqual(new Set(ids).size, 2, "the free rumor claims a different card");
+});
+
+suite("port boards deal each open port once before any repeats");
+
+test("purchase and trade boards show min(cards, open ports) distinct ports, and each port prices its goods a Gold off or on", () => {
+  for (const difficulty of ["fair_winds", "open_waters", "monsoon"] as const) {
+    for (const mode of ["classic", "horizon"] as const) {
+      for (let round = 1; round <= 16; round++) {
+        const s = createInitialGameState(0, 1, 0, difficulty, {
+          mode,
+          solo: true,
+        });
+        s.currentRound = round;
+        // Merchants Converge adds an order, so the deal covers one more card.
+        s.modifierFlags.extra_order = 1;
+        if (mode === "horizon") s.portOfCall = unlockedPorts(s, round)[0];
+        const seed: GameContext = {
+          seedBase: `boards:${difficulty}:${mode}:${round}`,
+        };
+        const logs: string[] = [];
+        startPhase1(s, seed, logs);
+        startPhase2(s, seed, logs);
+        const where = `${difficulty} ${mode} r${round}`;
+        const names = unlockedPorts(s, round).length;
+
+        // A Horizon purchase board is held at one port by design, so only
+        // classic purchase boards are dealt.
+        if (mode === "classic") {
+          const ports = s.resourceCards.map((c) => c.port);
+          assertEqual(
+            new Set(ports).size,
+            Math.min(ports.length, names),
+            `${where}: purchase names`,
+          );
+        }
+        // Imperial mandates and levies name their own port, so they are left out.
+        const trade = s.customerCards
+          .filter((c) => !c.isMandate && !c.isLevy)
+          .map((c) => c.demandPort);
+        assertEqual(
+          new Set(trade).size,
+          Math.min(trade.length, names),
+          `${where}: trade names`,
+        );
+
+        for (const card of s.resourceCards) {
+          if (card.isProductCard) continue;
+          for (const r of card.resources) {
+            assert(r.price !== undefined, `${where}: ${r.type} has no price`);
+            const { basePrice, ports } = COMMODITIES[r.type];
+            const shift = ports.includes(card.port) ? -1 : 1;
+            assert(
+              r.price >= basePrice[0] + shift &&
+                r.price <= basePrice[1] + shift,
+              `${where}: ${r.type} at ${card.port} costs ${r.price}`,
+            );
+          }
+        }
+      }
+    }
+  }
 });
 
 const ok = summary();

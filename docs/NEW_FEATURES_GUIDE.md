@@ -41,7 +41,7 @@ You will need two captains (call them Captain A and Captain B) in the same harbo
 
 1. Start a voyage with both captains in the harbor.
 2. On Round 1's Port Purchase phase, have Captain A buy every Silk card available on the board, as many as they can afford, and skip every Hemp and Tea card entirely. At the same time, have Captain B buy every Hemp and every Tea card available, and skip every Silk card entirely.
-3. Finish Round 1 normally: complete the Bartering window (skip it if you like), go through Trade Transaction, Settlement, and Shipyard as usual, then let the voyage move into Round 2.
+3. Finish Round 1 normally: complete the Barter window (skip it if you like), go through Trade Transaction, Settlement, and Shipyard as usual, then let the voyage move into Round 2.
 4. When Round 2's Port Purchase phase opens, look closely at the Silk prices on the board compared to what you remember seeing in Round 1. They should read a little higher than a typical Round 1 Silk price. Compare that against Hemp and Tea, which should read a little lower than what you saw in Round 1.
 5. The shift is subtle by design (up to about a twelve percent lean, not a doubling or halving of price), so do not expect it to jump out at you on a single card. The most reliable way to actually notice it is to look at several Silk cards across the round and compare the general price level, not just one card in isolation.
 
@@ -285,7 +285,7 @@ In the game harbor's header, next to the notification bell, is a small palette i
 
 ### What you will actually see on screen
 
-- Every place a good's name is shown in color, your cargo hold, the Port Purchase board, Bartering, Artisan Management, Trade Transaction, and any captain's detail popup, switches to the new palette the instant you click the toggle, with no page reload.
+- Every place a good's name is shown in color, your cargo hold, the Port Purchase board, Barter, Artisan Management, Trade Transaction, and any captain's detail popup, switches to the new palette the instant you click the toggle, with no page reload.
 - Your choice is remembered on your own device: it stays on the next time you open the game, and it applies in every harbor you join, not just the one you were in when you turned it on.
 - Nobody else in the harbor sees any difference on their own screen when you toggle yours; it is entirely personal to your own client.
 
@@ -296,7 +296,7 @@ A single captain can fully confirm this alone; no second player is required.
 1. Open your cargo hold (your own status panel's Cargo tab) and note the colors shown for Silk and Tea specifically, the pair this feature exists to fix.
 2. Click the palette icon in the header. Confirm the icon itself changes appearance to show the colorblind safe palette is now active.
 3. Look at Silk and Tea again in the same place. Confirm both colors changed, and confirm the two are now clearly different from each other, not just subtly shifted.
-4. Check a few other places the same goods are shown in color, the Port Purchase board and a Bartering offer are good spots, and confirm the new palette is applied consistently everywhere, not just in the one place you first checked.
+4. Check a few other places the same goods are shown in color, the Port Purchase board and a Barter offer are good spots, and confirm the new palette is applied consistently everywhere, not just in the one place you first checked.
 5. Click the palette icon again to switch back. Confirm every place you checked returns to the original colors.
 6. Reload the page (or leave the harbor and come back) with the colorblind safe palette left on. Confirm it is still on after reloading, since the choice is meant to persist.
 
@@ -335,7 +335,7 @@ You will need at least two captains in the harbor to see it compare anyone; with
 
 ## Also new: Direct Barter Offers
 
-This one is not part of the numbered eighteen, it is a small addition to the Bartering system the game already had. It is worth knowing about anyway, since it fixes a real, easy to run into problem: the original Bartering board is open to the whole harbor, so if you and a friend agree in chat to make a specific trade, there was nothing stopping a third captain from seeing that same offer on the board and accepting it themselves, a moment before your friend got to it.
+This one is not part of the numbered eighteen, it is a small addition to the Barter system the game already had. It is worth knowing about anyway, since it fixes a real, easy to run into problem: the original Barter board is open to the whole harbor, so if you and a friend agree in chat to make a specific trade, there was nothing stopping a third captain from seeing that same offer on the board and accepting it themselves, a moment before your friend got to it.
 
 ### What it actually does, in plain words
 
@@ -343,7 +343,7 @@ When you post a barter offer, you can now choose who it is for. Leave it as "Any
 
 ### Where to find it and how to use it
 
-It lives right in the existing "Post an Offer" panel during the Bartering window, underneath the usual item and amount fields. A new "With" dropdown defaults to "Anyone in the harbor"; change it to a specific captain's name before posting to make that offer theirs alone.
+It lives right in the existing "Post an Offer" panel during the Barter window, underneath the usual item and amount fields. A new "With" dropdown defaults to "Anyone in the harbor"; change it to a specific captain's name before posting to make that offer theirs alone.
 
 ### What you will actually see on screen
 
@@ -453,7 +453,7 @@ Every round opens on the Sea Chart. The leg is laid out as columns, one per roun
 
 Some chart cards carry a Tiding marker. Choosing that port opens a short story with one real choice. Each answer lists its stakes in plain words, and where an answer can go more than one way, an odds word taken from the actual weights the roll uses: likely, possibly, or rarely. An outcome can pay Gold or cargo, cost you either, hire a skilled artisan, grant a Jade Curio, lay a Burden, or lift one. Set Sail stays closed until the Tiding is answered, and the resolved card stays on the chart for the rest of the round. A reload shows the same result rather than rolling again.
 
-Trade Lines are the build layer underneath everything else on a Horizon Voyage. Every boon and ship module belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, and Ledger. So do fourteen of the sixteen Jade Curios; the Jade Cicada and the Imperial Writ belong to none. Two pieces of the same line light its first bonus. A third piece lights the capstone on top, though an origin may lower those numbers. Equipped modules and held curios count for the whole voyage. The boon you drafted this round counts too, but only until the round ends. A spent curio still counts, since the line remembers what you sailed with. Each draft leans toward a line you are one piece short of lighting, so a build can be steered rather than waited for. Classic voyages ignore all of this: no badge counts, and no bonus applies.
+Trade Lines are the build layer underneath everything else on a Horizon Voyage. Every boon and ship module belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, and Ledger. So do fourteen of the sixteen Jade Curios; the Jade Cicada and the Imperial Writ belong to none. Two pieces of the same line light its first bonus. A third piece lights the capstone on top, though an origin may lower those numbers. Equipped modules and held curios count for the whole voyage. The boon you drafted this round counts too, but only until the round ends. A spent curio still counts, since the line remembers what you sailed with. Each draft leans toward a line you are one piece short of lighting, so a build can be steered rather than waited for. Percentage effects from any source stack one after another, each taking its share of the running total, so a 20% gain followed by a 20% cut leaves 4% less. Classic voyages ignore all of this: no badge counts, and no bonus applies.
 
 Each line has its own pair of rewards. Loom makes Hemp and Silk cost 1 Gold less per unit, then pays 15% more on Brocade and Sachet orders. Kiln does the same for Porcelain Clay and Copper Ore, then Celadon Ware and Bronze Mirror. Freight takes 2 Gold off every order's shipping, never below its minimum and before module discounts, then caps any order's shipping at 10 Gold before any Edict changes it. Broker makes rumors cost 2 Gold less, then pays 15% more on orders backed by a revealed tip. Southern Seas lowers pirate raid risk by 10%, then pays 15% more on Foreign Balm and Pearl String orders. Crew cuts wages by 10%, then gives every working artisan one extra item. Ledger lowers income tax by 2 points, then halves VAT.
 

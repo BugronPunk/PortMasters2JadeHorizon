@@ -22,6 +22,7 @@ const S: Record<string, Record<Locale, string>> = {
   phase_worker: { en: "Artisan Management", zh: "匠人管理" },
   phase_trade: { en: "Trade Transaction", zh: "交易阶段" },
   phase_shipyard: { en: "Shipyard", zh: "船坞" },
+  phase_settlement: { en: "Phase 3: Settlement", zh: "第三阶段：结算" },
 
   // ----- Common UI -----
   ready: { en: "Ready", zh: "准备就绪" },
@@ -131,7 +132,7 @@ const S: Record<string, Record<Locale, string>> = {
   new_captain_tip: { en: "New Captain Tip", zh: "新手提示" },
   starting_resources: { en: "Starting Resources", zh: "初始资源" },
   production_delay: { en: "Production Delay", zh: "生产延迟" },
-  round_end_costs: { en: "Round End Costs", zh: "回合结算费用" },
+  round_end_costs: { en: "Settlement Costs", zh: "结算费用" },
   taxes_explained: { en: "Taxes Explained", zh: "税制说明" },
   pirates_info: { en: "Pirates", zh: "海盗" },
   assessments_info: { en: "Imperial Assessments", zh: "朝廷考核" },
@@ -153,7 +154,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   production_delay_line1: {
     en: "Assign task now → item arrives at Phase 3",
-    zh: "现在分配任务 → 第3阶段产出",
+    zh: "现在分配任务 → 第三阶段产出",
   },
   production_delay_line2: {
     en: "Artisans don't produce instantly!",
@@ -161,7 +162,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   wages_at_phase3: {
     en: "Wages settled at Phase 3, not on hire",
-    zh: "工钱在第3阶段结算，不是雇佣时",
+    zh: "工钱在第三阶段结算，不是雇佣时",
   },
   vat_explained: {
     en: "VAT: 5% of finished good profit margin",
@@ -229,15 +230,15 @@ const S: Record<string, Record<Locale, string>> = {
   },
 
   // ----- Boon draft -----
-  pick_boon: { en: "Pick a Boon", zh: "选择福缘" },
+  pick_boon: { en: "Boon Draft", zh: "福缘抽取" },
 
   // ----- Shipyard -----
   upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
-  draft_module: { en: "Draft Module", zh: "抽取船只模块" },
+  draft_module: { en: "Module Draft", zh: "船只模块抽取" },
   upgrade_cost: { en: "Upgrade Cost", zh: "升级费用" },
 
   // ----- Barter -----
-  captains_exchange: { en: "Captain's Exchange", zh: "船长易物" },
+  captains_exchange: { en: "Barter", zh: "易物" },
   offer: { en: "Offer", zh: "我出" },
   request: { en: "Request", zh: "我要" },
   post_offer: { en: "Post Offer", zh: "发布报价" },
@@ -278,6 +279,8 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Waiting for captains before setting sail.",
     zh: "等待各位船长选定后再行起锚。",
   },
+  port_of_call: { en: "Port of Call", zh: "停靠港" },
+  cheaper_here: { en: "Cheaper here", zh: "此港更便宜" },
 
   // ----- Bankruptcy -----
   bankrupt_body_solo: {

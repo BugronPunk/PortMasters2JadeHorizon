@@ -325,7 +325,7 @@ export function BarterPhase({
         phaseSync={phaseSync}
         members={members}
         idleLabel={
-          locale === "zh" ? "✅ 易物结束，继续" : "✅ Done Bartering, Continue"
+          locale === "zh" ? "✅ 易物结束，继续" : "✅ Finish Barter, Continue"
         }
         onConfirm={() =>
           phaseSync.markReady((g, l) =>

@@ -46,15 +46,15 @@ Every round runs the same seven steps, and every captain in the harbor moves thr
 
 | Step                       | What happens                                                                                                            |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Boon draft                 | Draw from a pool of boons that bend the rules for the coming round; the screen names the exact pool and every condition |
-| Phase 1: Purchase          | Buy raw materials from the port market                                                                                  |
+| Boon Draft                 | Draw from a pool of boons that bend the rules for the coming round; the screen names the exact pool and every condition |
+| Phase 1: Port Purchase     | Buy raw materials from the port market                                                                                  |
 | Barter                     | Trade goods and Gold directly with the other captains                                                                   |
-| Artisan management         | Hire artisans and assign what each of them crafts                                                                       |
+| Artisan Management         | Hire artisans and assign what each of them crafts                                                                       |
 | Phase 2: Trade Transaction | Fill trade orders for Gold and Reputation                                                                               |
 | Phase 3: Settlement        | Production lands, wages and maintenance come due, pirates may find you                                                  |
 | Phase 4: Shipyard          | Upgrade the ship, draft and rig modules; the screen names the exact pool and every lock                                 |
 
-A solo voyage has no second captain to barter with, so it skips the Barter step and moves straight from Phase 1 to artisan management, and it advances without a ready gate. A Horizon Voyage opens the round one step earlier, on the Sea Chart, where the port of call is chosen before the boon draft; a Tiding on that card is answered before the helm is free.
+A solo voyage has no second captain to barter with, so it skips the Barter step and moves straight from Phase 1 to Artisan Management, and it advances without a ready gate. A Horizon Voyage opens the round one step earlier, on the Sea Chart, where the port of call is chosen before the boon draft; a Tiding on that card is answered before the helm is free.
 
 Both drafts can only deal what the voyage has opened. A classic voyage opens its later content tiers by round, and Fair Winds never opens one at all; a Horizon Voyage opens one with each leg, and Renown also fences some modules off until its pages open. Installed modules never return to a draft. A boon swap costs 10 Gold, free for the Free Trader's first swap each leg and 20 Gold under Jade Seal IV, and deals boons you were not just shown; a module swap is free and deals unseen modules first, keeping an old option only when the unseen pool runs out. The draft screens state the exact pool, every lock, and when the rest arrives, and the rules guide explains the same in both languages.
 
@@ -87,7 +87,7 @@ A solo voyage is always a Horizon Voyage. It is private, never listed, and takes
 Seven systems shape the mode around that core:
 
 - **The Sea Chart.** Every Horizon round opens on a chart that lays the leg out in columns. Pick a port of call, and its market and any trait apply for the round. Each leg adds new ports to those already open, and a port is not offered two rounds running, unless too few ports are open for the leg to avoid a repeat. Traits include Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters, and Temple, and each card names the goods its market leans toward and previews the ports it leads to next round.
-- **Trade Lines.** Every boon and ship module belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. So do fourteen of the sixteen Jade Curios; the Jade Cicada and the Imperial Writ belong to none. Two pieces light a line's first bonus and a third lights its capstone, unless an origin says otherwise, and Horizon drafts lean toward lines that are one piece short.
+- **Trade Lines.** Every boon and ship module belongs to one of seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. So do fourteen of the sixteen Jade Curios; the Jade Cicada and the Imperial Writ belong to none. Two pieces light a line's first bonus and a third lights its capstone, unless an origin says otherwise, and Horizon drafts lean toward lines that are one piece short. Percentage bonuses and cuts from any source stack one after another, each taking its share of the running total.
 - **Tidings.** Some chart cards hold a short story with one real choice. Each answer states its stakes, the outcome is rolled once, and a reload shows the same result rather than rolling again.
 - **Captain Origins.** Each captain begins with an origin: a starting loadout plus one rule that holds for the whole voyage. Some origins unlock as Renown grows.
 - **Jade Seals.** A harder ladder above each tier. Seal I is open from the start, completing a voyage at a seal opens the next, every lower seal stays in force, and each seal adds ten percent to the Renown the voyage pays.

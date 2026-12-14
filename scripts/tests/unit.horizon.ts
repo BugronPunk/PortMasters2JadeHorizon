@@ -438,6 +438,35 @@ test("Under Watch raises the demand, the Imperial Writ lowers it, and together t
   );
 });
 
+test("a demand whose scale is exactly whole Gold asks that Gold, not one more", () => {
+  // Imperial Clerk (x0.85) with the Imperial Writ (x0.8): 75 * 0.68 = 51 exactly.
+  const clerk = horizonState("fair_winds", 4, false);
+  clerk.origin = "imperial_clerk";
+  clerk.curios = ["imperial_writ"];
+  assertEqual(
+    (
+      scaledDemand(clerk, assessment(4, { kind: "tribute", gold: 75 })) as {
+        gold: number;
+      }
+    ).gold,
+    51,
+    "the Clerk and the Writ stack to 68%",
+  );
+  // Under Watch (x1.25), Owed a Favor (x1.2) and the Writ (x0.8): 5 * 1.2 = 6 exactly.
+  const burdened = horizonState("fair_winds", 4, false);
+  burdened.burdens = ["under_watch", "owed_favor"];
+  burdened.curios = ["imperial_writ"];
+  assertEqual(
+    (
+      scaledDemand(burdened, assessment(4, { kind: "tribute", gold: 5 })) as {
+        gold: number;
+      }
+    ).gold,
+    6,
+    "two burdens and the Writ stack to 120%",
+  );
+});
+
 test("a Tribute passes only when the whole sum is on hand, and is deducted when paid", () => {
   const s = horizonState("fair_winds", 4, false);
   s.phase = 3;
@@ -1160,6 +1189,14 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
         line.includes("Cannot continue sailing"),
     ),
     "no bankruptcy announced when the Curio saves the settlement",
+  );
+  assert(
+    logs.some((line) => line.includes("waive this round's ship maintenance")),
+    "the waived maintenance is named in the log",
+  );
+  assert(
+    !logs.some((line) => line.includes("No Gold left to pay")),
+    "no maintenance line claims an empty purse after the rescue",
   );
 });
 
@@ -3016,7 +3053,7 @@ test("a solo guide leaves out every harbor only system", () => {
   assert(!solo.includes("Convoy Ventures"), "no Convoy Ventures on solo");
   assert(!solo.includes("Financial Aid"), "no aid on solo");
   assert(!solo.includes("Backing"), "no backing on solo");
-  assert(!solo.includes("Bartering"), "no bartering on solo");
+  assert(!solo.includes("Barter"), "no bartering on solo");
   assert(solo.includes("Imperial Assessments"), "Assessments still explained");
   assert(solo.includes("Jade Curios"), "curios still explained");
   // Fair Winds has two legs, so its second leg opens tier 1 on round 5 even
@@ -3031,7 +3068,7 @@ test("a shared Horizon room still documents the harbor systems", () => {
   assert(shared.includes("Convoy Ventures"), "Convoy Ventures stay");
   assert(shared.includes("Financial Aid"), "aid stays");
   assert(shared.includes("Backing"), "backing stays");
-  assert(shared.includes("Bartering"), "bartering stays");
+  assert(shared.includes("Barter"), "bartering stays");
 });
 
 // =====================================================================

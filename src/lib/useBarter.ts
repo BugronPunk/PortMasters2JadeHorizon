@@ -9,7 +9,7 @@ export type { BarterOffer } from "./realtimeTypes";
 export type BarterRefund = { item: string; amount: number };
 
 /**
- * The Bartering phase's shared open offer board: a thin relay around the
+ * The Barter phase's shared open offer board: a thin relay around the
  * barter:* socket events (see src/server/realtime.ts), kept separate from
  * GameState the same way usePlayerDetail is, since an open offer is real
  * room wide state no single client's deterministic engine can compute on
@@ -149,7 +149,7 @@ export function useBarter(
     [socket, roomId],
   );
 
-  // Called once, by the Bartering phase's "Done" button, the instant it's
+  // Called once, by the Barter phase's "Done" button, the instant it's
   // ready to move on. Reads myOpenRef live rather than a value captured at
   // click time, since markReady's transition doesn't actually run until
   // every other captain has also readied up, by then, more of my offers

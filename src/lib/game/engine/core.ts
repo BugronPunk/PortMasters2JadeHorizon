@@ -120,9 +120,9 @@ export function activeEdict(state: GameState): EdictId | null {
   return a?.edict ?? null;
 }
 
-// "Gold" is folded in as just another tradeable item type for bartering
-// (see BARTER_ITEMS in ../constants), so anything that reads or writes an
-// amount by item name goes through these two rather than reaching into
+// "Gold" is folded in as just another tradeable item type for bartering, so
+// anything that reads or writes an amount by item name goes through these two
+// rather than reaching into
 // state.money / state.inventory directly.
 export function getOwnedAmount(state: GameState, item: string): number {
   return item === "Gold" ? state.money : state.inventory[item] || 0;
