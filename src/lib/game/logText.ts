@@ -700,6 +700,10 @@ const RULES: Rule[] = [
     re: /^🪲 The Jade Cicada sings: your creditors take what you hold, and the voyage sails on with 0 Gold\.$/,
     zh: () => "🪲 翠玉金蝉轻鸣：债主取走你手中的一切，航程以 0 金币继续。",
   },
+  {
+    re: /^🪲 The Jade Cicada's creditors waive this round's ship maintenance as well\.$/,
+    zh: () => "🪲 翠玉金蝉的债主也免去了本回合的船只维护费。",
+  },
 
   // ===== Round settlement and the phases around it =====
   {

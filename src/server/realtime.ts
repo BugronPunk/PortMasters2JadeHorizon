@@ -1161,7 +1161,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
         }
         targetUserId = payload.targetUserId;
         targetName = targetMember.user.displayName;
-        // Abort if the poster left or the room moved off Bartering mid await.
+        // Abort if the poster left or the room moved off Barter mid await.
         if (s.roomId !== roomId) return;
         const cpAfter = roomCheckpoints.get(roomId)?.phase;
         if (cpBefore === "barter" && cpAfter && cpAfter !== "barter") return;

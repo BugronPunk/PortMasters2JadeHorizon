@@ -116,7 +116,7 @@ export {
   startPhase2,
 } from "./engine/orders";
 
-// ========== Bartering ==========
+// ========== Barter ==========
 export {
   acceptBarterOffer,
   completeBarterPhase,

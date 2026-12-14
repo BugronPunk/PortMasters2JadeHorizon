@@ -438,6 +438,35 @@ test("Under Watch raises the demand, the Imperial Writ lowers it, and together t
   );
 });
 
+test("a demand whose scale is exactly whole Gold asks that Gold, not one more", () => {
+  // Imperial Clerk (x0.85) with the Imperial Writ (x0.8): 75 * 0.68 = 51 exactly.
+  const clerk = horizonState("fair_winds", 4, false);
+  clerk.origin = "imperial_clerk";
+  clerk.curios = ["imperial_writ"];
+  assertEqual(
+    (
+      scaledDemand(clerk, assessment(4, { kind: "tribute", gold: 75 })) as {
+        gold: number;
+      }
+    ).gold,
+    51,
+    "the Clerk and the Writ stack to 68%",
+  );
+  // Under Watch (x1.25), Owed a Favor (x1.2) and the Writ (x0.8): 5 * 1.2 = 6 exactly.
+  const burdened = horizonState("fair_winds", 4, false);
+  burdened.burdens = ["under_watch", "owed_favor"];
+  burdened.curios = ["imperial_writ"];
+  assertEqual(
+    (
+      scaledDemand(burdened, assessment(4, { kind: "tribute", gold: 5 })) as {
+        gold: number;
+      }
+    ).gold,
+    6,
+    "two burdens and the Writ stack to 120%",
+  );
+});
+
 test("a Tribute passes only when the whole sum is on hand, and is deducted when paid", () => {
   const s = horizonState("fair_winds", 4, false);
   s.phase = 3;
@@ -1160,6 +1189,14 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
         line.includes("Cannot continue sailing"),
     ),
     "no bankruptcy announced when the Curio saves the settlement",
+  );
+  assert(
+    logs.some((line) => line.includes("waive this round's ship maintenance")),
+    "the waived maintenance is named in the log",
+  );
+  assert(
+    !logs.some((line) => line.includes("No Gold left to pay")),
+    "no maintenance line claims an empty purse after the rescue",
   );
 });
 

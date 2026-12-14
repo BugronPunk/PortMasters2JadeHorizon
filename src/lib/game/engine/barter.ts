@@ -1,5 +1,5 @@
 // =====================================================================
-// Bartering: swapping goods and Gold directly with another captain,
+// Barter: swapping goods and Gold directly with another captain,
 // outside the market entirely.
 //
 // The escrow on post design is the important part. Posting an offer takes

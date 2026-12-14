@@ -93,7 +93,7 @@ export function grantLoan(
 
 // Voluntary, captain initiated repayment. The caller (GameRoom.tsx) reads
 // the debt's amount and lender from state.debts before calling this, the
-// same already known values pattern the Bartering panel uses for posting
+// same already known values pattern the Barter panel uses for posting
 // an offer, so it can relay the matching aid:repay itself right after.
 export function repayLoan(state: GameState, debtId: string, logs: string[]) {
   const debt = state.debts.find((d) => d.id === debtId);

@@ -182,9 +182,19 @@ export function finishSettlement(state: GameState, logs: string[]) {
     saved = true;
   }
   logs.push(`\n🔧=== Round ${state.currentRound} · Phase 3: Settlement ===`);
-  const maintResult = payMaintenance(state, logs, false);
-  if (maintResult === "bankruptcy" && !saved) {
-    if (!spendJadeCicada(state, "maintenance", logs)) {
+  if (saved) {
+    // The Cicada's creditors have already taken everything, so the round's
+    // maintenance is waived with the rest of the bills. Named in the log
+    // rather than left to a "no Gold left" line.
+    logs.push(
+      "🪲 The Jade Cicada's creditors waive this round's ship maintenance as well.",
+    );
+  } else {
+    const maintResult = payMaintenance(state, logs, false);
+    if (
+      maintResult === "bankruptcy" &&
+      !spendJadeCicada(state, "maintenance", logs)
+    ) {
       logs.push("⚠️ Funds depleted! Cannot continue sailing...");
       return goBankrupt(state, logs);
     }
@@ -424,7 +434,7 @@ export function nextPhase(state: GameState, ctx: GameContext, logs: string[]) {
   // No refunds here: this generic fallback is only reached via the
   // control bar "Next Phase" button / Ctrl+N, which a captain who has
   // actually posted a barter offer wouldn't use without first visiting the
-  // Bartering phase panel itself (whose own "Done Bartering" button passes
+  // Barter phase panel itself (whose own "Finish Barter" button passes
   // the real refund list, see GamePhasePanel.tsx).
   else if (state.phase === "barter") completeBarterPhase(state, [], logs);
   else if (state.phase === "worker_mgmt") startPhase2(state, ctx, logs);

@@ -1000,6 +1000,15 @@ export function demandScale(state: GameState): number {
 // The status panel, the Levy on the trade board and the check itself all
 // read this one function, so the figure a captain plans for is the figure
 // they are held to.
+// Rounds a scaled Gold figure up to whole Gold. The modifiers are multiplied as
+// floats, so a product that is exactly a whole number can come out a hair
+// above it (5 * 1.2000000000000002 is 6.000000000000001), and a bare ceil
+// would then charge one Gold too many. Nine decimals is far finer than any
+// real figure, so this only ever clears that float noise.
+function ceilGold(value: number): number {
+  return Math.ceil(Number(value.toFixed(9)));
+}
+
 export function scaledDemand(
   state: GameState,
   a: Assessment,
@@ -1007,7 +1016,7 @@ export function scaledDemand(
   const k = demandScale(state);
   const d = a.demand;
   if (Math.abs(k - 1) < 1e-9) return d;
-  if (d.kind === "tribute") return { ...d, gold: Math.ceil(d.gold * k) };
+  if (d.kind === "tribute") return { ...d, gold: ceilGold(d.gold * k) };
   if (d.kind === "levy")
     return {
       ...d,
@@ -1018,7 +1027,7 @@ export function scaledDemand(
     };
   if (d.feat === "orders")
     return { ...d, count: Math.max(1, Math.round(d.count * k)) };
-  return { ...d, gold: Math.ceil(d.gold * k) };
+  return { ...d, gold: ceilGold(d.gold * k) };
 }
 
 // One plain line for a demand, used in the log and on screen.
