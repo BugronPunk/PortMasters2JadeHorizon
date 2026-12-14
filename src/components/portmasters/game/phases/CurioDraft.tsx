@@ -95,8 +95,8 @@ export function CurioDraft({
             ? "🏺 香客之玉"
             : "🏺 The Pilgrim's Jade"
           : locale === "zh"
-            ? "🏺 玉制珍玩抽选"
-            : "🏺 Jade Curios"}
+            ? "🏺 珍玩抽选"
+            : "🏺 Curio Draft"}
       </div>
       <p className="text-sm text-muted-foreground mb-4">
         {pilgrim

@@ -225,7 +225,7 @@ export function quoteOrder(state: GameState, order: OrderCard): OrderQuote {
     bonuses.push({
       name: "The Silk Censor's edict",
       amount,
-      log: "👘 The Silk Censor's edict: this Silk order pays 20% less.",
+      log: "👘 The Silk Censor's edict: this order pays 20% less.",
     });
     reward += amount;
   }

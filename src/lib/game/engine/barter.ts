@@ -118,8 +118,8 @@ export function completeBarterPhase(
   for (const r of refunds) refundBarterOffer(state, r.item, r.amount, logs);
   logs.push(
     refunds.length
-      ? "✅ Bartering ended, unmatched offers returned"
-      : "⏭️ Bartering ended",
+      ? "✅ Barter ended, unmatched offers returned"
+      : "⏭️ Barter ended",
   );
   state.phase = "worker_mgmt";
 }

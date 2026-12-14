@@ -3016,7 +3016,7 @@ test("a solo guide leaves out every harbor only system", () => {
   assert(!solo.includes("Convoy Ventures"), "no Convoy Ventures on solo");
   assert(!solo.includes("Financial Aid"), "no aid on solo");
   assert(!solo.includes("Backing"), "no backing on solo");
-  assert(!solo.includes("Bartering"), "no bartering on solo");
+  assert(!solo.includes("Barter"), "no bartering on solo");
   assert(solo.includes("Imperial Assessments"), "Assessments still explained");
   assert(solo.includes("Jade Curios"), "curios still explained");
   // Fair Winds has two legs, so its second leg opens tier 1 on round 5 even
@@ -3031,7 +3031,7 @@ test("a shared Horizon room still documents the harbor systems", () => {
   assert(shared.includes("Convoy Ventures"), "Convoy Ventures stay");
   assert(shared.includes("Financial Aid"), "aid stays");
   assert(shared.includes("Backing"), "backing stays");
-  assert(shared.includes("Bartering"), "bartering stays");
+  assert(shared.includes("Barter"), "bartering stays");
 });
 
 // =====================================================================

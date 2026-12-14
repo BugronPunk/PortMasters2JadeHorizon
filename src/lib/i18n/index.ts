@@ -100,14 +100,13 @@ export function useLocale() {
 // Pick the right field from a game item that carries both name/nameZh,
 // desc/descZh, etc. Falls back to the English field when Chinese is
 // missing, so partially translated data never shows undefined.
-export function tn(item: any, field: string, locale: Locale): string {
+export function tn(item: object, field: string, locale: Locale): string {
+  const record = item as Record<string, unknown>;
   if (locale === "zh") {
-    const zhKey = `${field}Zh`;
-    if (zhKey in item && typeof item[zhKey] === "string" && item[zhKey]) {
-      return item[zhKey] as string;
-    }
+    const zh = record[`${field}Zh`];
+    if (typeof zh === "string" && zh) return zh;
   }
-  return (item[field] as string) ?? "";
+  return (record[field] as string) ?? "";
 }
 
 // Look up a localized name from a Record<string, string> map. If the

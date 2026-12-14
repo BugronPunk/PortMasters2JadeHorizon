@@ -148,11 +148,6 @@ export const STARTING_STOCK: Record<string, number> = {
   Tea: 3,
 };
 
-// Anything a captain can put up for barter: Gold plus every raw material
-// and finished good. Kept separate from RESOURCES/PRODUCTS (rather than
-// folding Gold into one of those) so the existing buying/inventory
-// listings that iterate those two arrays don't suddenly pick up Gold.
-export const BARTER_ITEMS = ["Gold", ...RESOURCES, ...PRODUCTS] as const;
 export const PORTS_TIER0 = [
   "Quanzhou Port",
   "Guangzhou Port",
@@ -1606,7 +1601,7 @@ ${horizon ? "<p>On a round that closes a leg, the <strong>Imperial Assessment</s
 <p style="font-size:12px;color:#666;margin:4px 0 0"><kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">Ctrl+N</kbd> moves you between phases without clicking.</p>`,
     },
     {
-      title: "🏪 Phase 1: Buying",
+      title: "🏪 Phase 1: Port Purchase",
       content: `<p>The port market has Hemp, Silk, and Tea at prices that shift every round. Buy now${solo ? "" : ", barter if you need to"}, then sell in Phase 2. That is the core loop.</p>
 ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs go by. The full guide lists exactly what arrives and on which round.</p>" : ""}
 <p>One thing worth knowing about: the <strong>Broker</strong>. Pay a small fee for a demand rumor and a specific trade order is <em>guaranteed</em> to appear when Phase 2 opens. Useful when you have stocked a particular good and want to make sure a buyer shows up.</p>
@@ -1628,7 +1623,7 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
           },
         ]),
     {
-      title: "📋 Phase 2: Filling orders",
+      title: "📋 Phase 2: Trade Transaction",
       content: `<p>Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the shipping fee. Your take is whatever is left after fees and tax.</p>
 <p>You can fill as many orders as your cargo allows in a single phase.</p>
 <div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">
@@ -1858,7 +1853,7 @@ ${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在�
 <p style="font-size:12px;color:#666;margin:4px 0 0"><kbd style="background:#eee;border:1px solid #ccc;padding:1px 6px;border-radius:3px">Ctrl+N</kbd> 可不点鼠标切换阶段。</p>`,
     },
     {
-      title: "🏪 第一阶段：采购",
+      title: "🏪 第一阶段：港口采购",
       content: `<p>港口市场有麻布、丝绸、茶叶，价格每回合浮动。此时买入${solo ? "" : "，需要的话再去易物"}，第二阶段卖出。这便是核心循环。</p>
 ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、港口与匠人。完整指南会逐一列出它们到来时的回合。</p>" : ""}
 <p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求密语，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
@@ -1880,7 +1875,7 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
           },
         ]),
     {
-      title: "📋 第二阶段：交付订单",
+      title: "📋 第二阶段：交易阶段",
       content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、报酬与运费，扣去费用与税之后剩下的，才归你所有。</p>
 <p>一个阶段之内，只要货舱承受得起，你想交多少笔订单都可以。</p>
 <div style="background:#E3F2FD;border:1px solid #2196F3;border-radius:6px;padding:9px;font-size:13px;margin-top:10px;line-height:1.5">

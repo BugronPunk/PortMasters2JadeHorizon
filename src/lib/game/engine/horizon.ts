@@ -576,7 +576,7 @@ export function choosePortOfCall(
   state.route = state.route.filter((r) => r.round !== state.currentRound);
   state.route.push({ round: state.currentRound, port });
   state.templeCurioChoices = [];
-  logs.push(`⚓ Port of call set: ${port}.`);
+  logs.push(`⚓ Port of Call set: ${port}.`);
   const trait = activeChartTrait(state);
   if (trait) {
     const info = CHART_TRAIT_INFO[trait];

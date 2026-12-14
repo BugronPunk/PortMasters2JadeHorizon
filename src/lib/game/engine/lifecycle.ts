@@ -51,7 +51,12 @@ import { completePhase1, startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
 import { applyOrigin } from "./origins";
 import { resolvePirateAttack } from "./pirates";
-import { calcIncomeTax, lacquerLedgerWaives } from "./pricing";
+import {
+  calcIncomeTax,
+  incomeTaxModuleFactor,
+  incomeTaxRate,
+  lacquerLedgerWaives,
+} from "./pricing";
 import { payMaintenance, payWages, processProduction } from "./workers";
 
 // [HORIZON 02] ctx is optional on the two settlement entry points so the
@@ -59,7 +64,7 @@ import { payMaintenance, payWages, processProduction } from "./workers";
 // existing test call site to grow an argument. Without it the chart falls
 // back to its own fixed seed, which is still deterministic.
 function endRound(state: GameState, logs: string[], ctx?: GameContext) {
-  logs.push(`\n📊=== Round ${state.currentRound} Settlement ===`);
+  logs.push(`\n📊=== Round ${state.currentRound} Summary ===`);
   logs.push(`💰 Revenue this round: ${state.roundRevenue} Gold`);
   // roundCosts is already the round's whole bill: every purchase, every
   // order's freight, and the wages and maintenance paid in Phase 3 each add
@@ -89,11 +94,13 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
   if (tax > 0) {
     state.money -= tax;
     state.incomeTaxPaid += tax;
-    // Report the rate the purse actually paid, not the nominal rate: the
-    // Smuggler's Hold and Tax Evasion modules multiply the charge after
-    // incomeTaxRate has had its say, so the nominal figure could claim 10%
-    // while 12% (or 5%) was taken.
-    const rate = preTax > 0 ? Math.round((tax / preTax) * 100) : 0;
+    // The rate charged: the nominal rate with the module scales applied, so a
+    // captain reads the percentage that was taken, e.g. 12% under Smuggler's
+    // Hold. Flooring the tax to whole Gold can move tax / preTax off this
+    // figure, so the log reads the rate itself rather than dividing.
+    const rate = Math.round(
+      incomeTaxRate(state) * incomeTaxModuleFactor(state) * 100,
+    );
     logs.push(`🏛️ Income Tax Paid (${rate}%): ${tax} Gold`);
   } else if (preTax > 0 && lacquerLedgerWaives(state))
     logs.push(
@@ -136,10 +143,10 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
 }
 
 export function completePhase2(state: GameState, logs: string[]) {
-  if (state.orderCount === 0) logs.push("⏭️ Trading skipped");
+  if (state.orderCount === 0) logs.push("⏭️ Trade Transaction skipped");
   else
     logs.push(
-      `✅ Trading ended, completed ${state.orderCount} trade${state.orderCount === 1 ? "" : "s"}`,
+      `✅ Trade Transaction ended, completed ${state.orderCount} trade${state.orderCount === 1 ? "" : "s"}`,
     );
   startPhase3(state, logs);
 }
@@ -174,9 +181,7 @@ export function finishSettlement(state: GameState, logs: string[]) {
     }
     saved = true;
   }
-  logs.push(
-    `\n🔧=== Round ${state.currentRound} · Phase 3: Ship Maintenance ===`,
-  );
+  logs.push(`\n🔧=== Round ${state.currentRound} · Phase 3: Settlement ===`);
   const maintResult = payMaintenance(state, logs, false);
   if (maintResult === "bankruptcy" && !saved) {
     if (!spendJadeCicada(state, "maintenance", logs)) {
@@ -495,27 +500,27 @@ export function phaseLabel(state: {
     case 0:
       return "In Harbor";
     case "chart":
-      return `R${state.currentRound} · Charting`;
+      return `R${state.currentRound} · Sea Chart`;
     case 5:
-      return "Drafting Boon";
+      return "Boon Draft";
     case 1:
-      return `R${state.currentRound} · Buying`;
+      return `R${state.currentRound} · Port Purchase`;
     case "barter":
-      return `R${state.currentRound} · Bartering`;
+      return `R${state.currentRound} · Barter`;
     case "worker_mgmt":
-      return `R${state.currentRound} · Crew`;
+      return `R${state.currentRound} · Artisan Management`;
     case 2:
-      return `R${state.currentRound} · Trading`;
+      return `R${state.currentRound} · Trade Transaction`;
     case 3:
-      return `R${state.currentRound} · Settling`;
+      return `R${state.currentRound} · Settlement`;
     case 4:
       return `R${state.currentRound} · Shipyard`;
     case "module_draft":
-      return "Drafting Module";
+      return "Module Draft";
     case "module_swap":
-      return "Swapping Module";
+      return "Module Swap";
     case "curio_draft":
-      return "Choosing a Curio";
+      return "Curio Draft";
     case "bankruptcy":
       return "Bankrupt";
     case "endgame":
@@ -536,27 +541,27 @@ function phaseLabelZh(state: {
     case 0:
       return "停泊港内";
     case "chart":
-      return `第${state.currentRound}回合 · 绘图`;
+      return `第${state.currentRound}回合 · 海图`;
     case 5:
-      return "抽选福缘";
+      return "福缘抽取";
     case 1:
-      return `第${state.currentRound}回合 · 采购`;
+      return `第${state.currentRound}回合 · 港口采购`;
     case "barter":
-      return `第${state.currentRound}回合 · 以物易物`;
+      return `第${state.currentRound}回合 · 易物`;
     case "worker_mgmt":
-      return `第${state.currentRound}回合 · 匠人`;
+      return `第${state.currentRound}回合 · 匠人管理`;
     case 2:
-      return `第${state.currentRound}回合 · 交易`;
+      return `第${state.currentRound}回合 · 交易阶段`;
     case 3:
       return `第${state.currentRound}回合 · 结算`;
     case 4:
       return `第${state.currentRound}回合 · 船坞`;
     case "module_draft":
-      return "抽选船只模块";
+      return "船只模块抽取";
     case "module_swap":
-      return "更换船只模块";
+      return "船只模块更换";
     case "curio_draft":
-      return "挑选珍玩";
+      return "珍玩抽选";
     case "bankruptcy":
       return "破产";
     case "endgame":

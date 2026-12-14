@@ -41,7 +41,7 @@ You will need two captains (call them Captain A and Captain B) in the same harbo
 
 1. Start a voyage with both captains in the harbor.
 2. On Round 1's Port Purchase phase, have Captain A buy every Silk card available on the board, as many as they can afford, and skip every Hemp and Tea card entirely. At the same time, have Captain B buy every Hemp and every Tea card available, and skip every Silk card entirely.
-3. Finish Round 1 normally: complete the Bartering window (skip it if you like), go through Trade Transaction, Settlement, and Shipyard as usual, then let the voyage move into Round 2.
+3. Finish Round 1 normally: complete the Barter window (skip it if you like), go through Trade Transaction, Settlement, and Shipyard as usual, then let the voyage move into Round 2.
 4. When Round 2's Port Purchase phase opens, look closely at the Silk prices on the board compared to what you remember seeing in Round 1. They should read a little higher than a typical Round 1 Silk price. Compare that against Hemp and Tea, which should read a little lower than what you saw in Round 1.
 5. The shift is subtle by design (up to about a twelve percent lean, not a doubling or halving of price), so do not expect it to jump out at you on a single card. The most reliable way to actually notice it is to look at several Silk cards across the round and compare the general price level, not just one card in isolation.
 
@@ -285,7 +285,7 @@ In the game harbor's header, next to the notification bell, is a small palette i
 
 ### What you will actually see on screen
 
-- Every place a good's name is shown in color, your cargo hold, the Port Purchase board, Bartering, Artisan Management, Trade Transaction, and any captain's detail popup, switches to the new palette the instant you click the toggle, with no page reload.
+- Every place a good's name is shown in color, your cargo hold, the Port Purchase board, Barter, Artisan Management, Trade Transaction, and any captain's detail popup, switches to the new palette the instant you click the toggle, with no page reload.
 - Your choice is remembered on your own device: it stays on the next time you open the game, and it applies in every harbor you join, not just the one you were in when you turned it on.
 - Nobody else in the harbor sees any difference on their own screen when you toggle yours; it is entirely personal to your own client.
 

@@ -500,10 +500,10 @@ export function startPhase1(
 }
 
 export function completePhase1(state: GameState, logs: string[]) {
-  if (state.purchaseCount === 0) logs.push("⏭️ Purchasing skipped");
+  if (state.purchaseCount === 0) logs.push("⏭️ Port Purchase skipped");
   else
     logs.push(
-      `✅ Purchasing ended, bought ${state.purchaseCount} batch${state.purchaseCount === 1 ? "" : "es"}`,
+      `✅ Port Purchase ended, bought ${state.purchaseCount} batch${state.purchaseCount === 1 ? "" : "es"}`,
     );
   // [HORIZON 01 / MANIFEST 01] A solo room files no ready votes, so the
   // server's maybeAdvance never runs for it and can never hand back the

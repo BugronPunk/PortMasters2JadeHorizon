@@ -55,13 +55,13 @@ export async function run(baseUrl: string): Promise<void> {
   const { context: ctxA, page: pageA } = await openAuthedPage(baseUrl, alice);
   const { context: ctxB, page: pageB } = await openAuthedPage(baseUrl, bob);
   try {
-    await test("both captains land on the Captain's Exchange", async () => {
+    await test("both captains land on the Barter screen", async () => {
       await pageA
-        .getByText("Captain's Exchange")
+        .getByText("Barter", { exact: true })
         .first()
         .waitFor({ timeout: 8000 });
       await pageB
-        .getByText("Captain's Exchange")
+        .getByText("Barter", { exact: true })
         .first()
         .waitFor({ timeout: 8000 });
     });

@@ -122,7 +122,7 @@ export function explainTransportCost(
       Math.floor(cost * state.modifierFlags.transport_silk_discount),
     );
     steps.push({
-      label: `${boonNameForModifierKey("transport_silk_discount")} on Silk goods`,
+      label: `${boonNameForModifierKey("transport_silk_discount")} on Silk, Cotton Clothes, Brocade and Sachet`,
       delta: next - cost,
     });
     cost = next;
@@ -238,10 +238,23 @@ export function explainVAT(
   return { base: sellingPrice, steps, final: vat };
 }
 
-// [HORIZON 02] The income tax rate in force right now. calcIncomeTax charges
-// it and the round's closing log prints it, so the percentage a captain reads
-// is the percentage they paid. The Customs House trait adds 5 points for its
-// round.
+// The Smuggler's Hold module raises the income tax charge by a fifth, and the
+// Tax Evasion Ledger halves it. Both scale the charge after the rate is set.
+const SMUGGLERS_HOLD_TAX_SCALE = 1.2;
+const TAX_EVASION_TAX_SCALE = 0.5;
+
+// The product of the module scales on the income tax charge.
+export function incomeTaxModuleFactor(state: GameState): number {
+  let factor = 1;
+  if (hasModule(state, "smugglers_hold")) factor *= SMUGGLERS_HOLD_TAX_SCALE;
+  if (hasModule(state, "tax_evasion")) factor *= TAX_EVASION_TAX_SCALE;
+  return factor;
+}
+
+// [HORIZON 02] The nominal income tax rate, before the module scales. The
+// Customs House trait adds 5 points for its round. calcIncomeTax charges this
+// rate scaled by incomeTaxModuleFactor, and the round's closing log prints the
+// same scaled rate.
 export function incomeTaxRate(state: GameState): number {
   let rate = state.modifierFlags.income_tax_override || 0.1;
   if (activeChartTrait(state) === "customs_house") rate += 0.05;
@@ -258,8 +271,10 @@ export function calcIncomeTax(state: GameState, preTax: number): number {
   if (lacquerLedgerWaives(state)) return 0;
   const rate = incomeTaxRate(state);
   let tax = Math.floor(preTax * rate);
-  if (hasModule(state, "smugglers_hold")) tax = Math.floor(tax * 1.2);
-  if (hasModule(state, "tax_evasion")) tax = Math.floor(tax * 0.5);
+  if (hasModule(state, "smugglers_hold"))
+    tax = Math.floor(tax * SMUGGLERS_HOLD_TAX_SCALE);
+  if (hasModule(state, "tax_evasion"))
+    tax = Math.floor(tax * TAX_EVASION_TAX_SCALE);
   return tax;
 }
 
