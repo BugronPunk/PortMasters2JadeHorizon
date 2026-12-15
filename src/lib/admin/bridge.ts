@@ -15,7 +15,7 @@
 
 import type { LeaveRoomResult } from "../rooms";
 
-export type RealtimeModeration = {
+type RealtimeModeration = {
   // Drops every socket the captain holds, clears their seat in any room
   // they were in, and tells that room why. `notice` is the system line
   // the room sees; the captain themselves gets it as the auth:revoked

@@ -1,9 +1,10 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
-import { ICONS, ITEM_NAMES_ZH } from "@/lib/game/constants";
+import { ICONS, ITEM_NAMES_ZH, countedGood } from "@/lib/game/constants";
 import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
@@ -33,7 +34,7 @@ export function BarterPhase({
   colorFor,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   barter: Barter;
   myUserId: string;
   phaseSync: PhaseSync;
@@ -229,7 +230,7 @@ export function BarterPhase({
           <p className="text-center text-[11px] text-rose-600 dark:text-rose-400 mt-2">
             {locale === "zh"
               ? `你只有 ${owned} 件${localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
-              : `You only have ${owned} ${offerItem}.`}
+              : `You only have ${owned} ${countedGood(offerItem, owned)}.`}
           </p>
         )}
       </div>
@@ -283,7 +284,9 @@ export function BarterPhase({
                       <ItemIcon item={o.offerItem} className="h-3.5 w-3.5" />{" "}
                       {o.offerAmount}{" "}
                       <Term term={o.offerItem}>
-                        {localeName(o.offerItem, ITEM_NAMES_ZH, locale)}
+                        {locale === "zh"
+                          ? localeName(o.offerItem, ITEM_NAMES_ZH, locale)
+                          : countedGood(o.offerItem, o.offerAmount)}
                       </Term>
                     </span>
                     <span className="text-muted-foreground">
@@ -293,7 +296,9 @@ export function BarterPhase({
                       <ItemIcon item={o.requestItem} className="h-3.5 w-3.5" />{" "}
                       {o.requestAmount}{" "}
                       <Term term={o.requestItem}>
-                        {localeName(o.requestItem, ITEM_NAMES_ZH, locale)}
+                        {locale === "zh"
+                          ? localeName(o.requestItem, ITEM_NAMES_ZH, locale)
+                          : countedGood(o.requestItem, o.requestAmount)}
                       </Term>
                     </span>
                     {isDirect && (

@@ -11,6 +11,7 @@
 //
 // Run with: npx tsx scripts/tests/unit.horizon.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
   test,
@@ -19,6 +20,7 @@ import {
   assertEqual,
   assertArrayEqual,
   summary,
+  english,
 } from "./harness";
 import {
   BOONS,
@@ -29,6 +31,7 @@ import {
   COMMODITIES,
   RECIPES,
   ORIGINS,
+  countedGood,
   PORTS_TIER0,
   PORTS_TIER1,
   TRADE_LINES,
@@ -108,6 +111,7 @@ import {
   TIDINGS,
   tidingById,
   tidingsFor,
+  tidingChoiceCost,
 } from "../../src/lib/game/tidings";
 import {
   activeChartTrait,
@@ -124,6 +128,7 @@ import {
   assessorPortForLeg,
   portGoods,
   chartPreview,
+  canPay,
   chooseCurio,
   choosePortOfCall,
   courseLockedThisRound,
@@ -194,7 +199,9 @@ import {
   tidingDoneThisRound,
   UNDER_WATCH_SCALE,
   upgradeShip,
+  settleOutstandingDebts,
 } from "../../src/lib/game/engine";
+import { translateLogEntry } from "../../src/lib/game/logText";
 import { rollAssessmentSchedule } from "../../src/lib/game/engine/horizon";
 import {
   countsAsSolvent,
@@ -288,7 +295,7 @@ suite("voyage rolls are seeded and idempotent");
 test("the same seed and epoch roll the same Assessments and curio deck", () => {
   const a = horizonState("open_waters", 1, false);
   const b = horizonState("open_waters", 1, false);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   rollHorizonVoyage(a, ctx);
   rollHorizonVoyage(b, ctx);
   assertEqual(
@@ -500,11 +507,13 @@ test("a lapsed Tribute on Fair Winds is carried to the next Assessment", () => {
     assessment(4, { kind: "tribute", gold: 45 }),
     assessment(8, { kind: "tribute", gold: 120 }, { leg: 2, final: true }),
   ];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(s, logs);
   assertEqual(s.tributeArrears, 45, "the unpaid Tribute is owed");
   assert(
-    logs.includes("⚖️ The unpaid 45 Gold is carried to your next Assessment."),
+    english(logs).includes(
+      "⚖️ The unpaid 45 Gold is carried to your next Assessment.",
+    ),
     "the log says the sum is carried",
   );
 });
@@ -586,7 +595,7 @@ test("a Levy delivered while arrears go unpaid still fails", () => {
     s.money = money;
     s.phase = 3;
     s.fixedCost = 0;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     finishSettlement(s, logs);
     return { s, logs };
   };
@@ -597,7 +606,7 @@ test("a Levy delivered while arrears go unpaid still fails", () => {
     "delivery alone is not enough",
   );
   assert(
-    short.logs.includes(
+    english(short.logs).includes(
       "⚖️ You still owe 45 Gold from an unpaid Tribute and hold only 44.",
     ),
     "the log says the arrears were the problem",
@@ -882,7 +891,7 @@ test("passing an Assessment on an earlier leg offers three curios, and choosing 
   s.fixedCost = 0;
   s.assessments = [assessment(4, { kind: "tribute", gold: 10 })];
   const deckBefore = s.curioDeck.length;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(s, logs);
   assertEqual(String(s.phase), "curio_draft", "offer screen");
   assertEqual(s.curioChoices.length, 3, "three offered");
@@ -903,7 +912,7 @@ test("a stale or repeated curio choice changes nothing", () => {
   rollHorizonVoyage(s, ctx);
   s.phase = "curio_draft";
   s.curioChoices = ["tide_table", "jade_cicada", "lacquer_ledger"];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   chooseCurio(s, "tide_table", logs);
   assertEqual(String(s.phase), "4", "first choice accepted");
   const moneyPhase = s.phase;
@@ -1177,13 +1186,13 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
     producedCount: 0,
     isSkilled: false,
   });
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(s, logs);
   assertEqual(s.gameOver, false, "voyage survives");
   assertEqual(s.phase, 4, "moves on");
   assert(s.curiosSpent.includes("jade_cicada"), "curio spent");
   assert(
-    !logs.some(
+    !english(logs).some(
       (line) =>
         line.includes("Reputation collapsed") ||
         line.includes("Cannot continue sailing"),
@@ -1191,11 +1200,13 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
     "no bankruptcy announced when the Curio saves the settlement",
   );
   assert(
-    logs.some((line) => line.includes("waive this round's ship maintenance")),
+    english(logs).some((line) =>
+      line.includes("waive this round's ship maintenance"),
+    ),
     "the waived maintenance is named in the log",
   );
   assert(
-    !logs.some((line) => line.includes("No Gold left to pay")),
+    !english(logs).some((line) => line.includes("No Gold left to pay")),
     "no maintenance line claims an empty purse after the rescue",
   );
 });
@@ -2221,6 +2232,34 @@ test("a Tiding is answered once, locks the port, and holds Set Sail until then",
   assertEqual(s.phase, 5, "Set Sail opens the Boon draft once answered");
 });
 
+// A raid can empty the purse and the round's income tax then push it below
+// zero. A free answer must still be taken, or the voyage could never leave
+// the chart: Set Sail waits on the story.
+test("a captain in debt still takes a Tiding's free answer and sets sail", () => {
+  const s = forcedTiding("shipwrecked_weaver", "monsoon");
+  s.money = -4;
+  const story = pendingTiding(s)!;
+  const free = story.choices.find((c) => tidingChoiceCost(c) === 0)!;
+  const priced = story.choices.find((c) => tidingChoiceCost(c) > 0)!;
+  assert(
+    !resolveTiding(s, ctx, priced.id, []),
+    "a priced answer is still refused",
+  );
+  assert(resolveTiding(s, ctx, free.id, []), "the free answer resolves");
+  setSail(s, []);
+  assertEqual(s.phase, 5, "and the voyage sails on");
+});
+
+test("a price of nothing is covered by any purse, even one in debt", () => {
+  const s = chartedOn("fair_winds");
+  s.money = -4;
+  assert(canPay(s, 0), "a free choice is never refused");
+  assert(!canPay(s, 1), "a priced one still is");
+  s.money = 10;
+  assert(canPay(s, 10), "a purse covers its own size");
+  assert(!canPay(s, 11), "and nothing above it");
+});
+
 test("a reload keeps the resolved story and drops a damaged record", () => {
   const s = forcedTiding("censor_offer", "fair_winds");
   const story = pendingTiding(s)!;
@@ -2418,13 +2457,13 @@ function lineCard(
 function settled(
   s: GameState,
   o: OrderCard,
-): { delta: number; quote: ReturnType<typeof quoteOrder>; logs: string[] } {
+): { delta: number; quote: ReturnType<typeof quoteOrder>; logs: LogLine[] } {
   s.customerCards = [o];
   s.orderCount = 0;
   s.completedOrders = [];
   const before = s.money;
   const quote = quoteOrder(s, o);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   completeOrder(s, o.id, logs);
   return { delta: s.money - before, quote, logs };
 }
@@ -3198,7 +3237,7 @@ test("each origin applies its loadout once, as the voyage sets sail", () => {
 
 test("a locked origin falls back to the Free Trader rather than paying out", () => {
   const s = originState("shipwrights_daughter", 1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const funds = s.money;
   applyOrigin(s, logs);
   assertEqual(s.origin, "free_trader", "the locked origin is replaced");
@@ -3206,7 +3245,7 @@ test("a locked origin falls back to the Free Trader rather than paying out", () 
   assertEqual(s.money, funds, "its Gold cost is never charged");
   assertEqual(s.shipLevel, 0, "and its ship never arrives");
   assert(
-    logs.some((l) => l.includes("Free Trader")),
+    english(logs).some((l) => l.includes("Free Trader")),
     "the ledger explains the fallback",
   );
 });
@@ -3400,12 +3439,12 @@ test("the Pilgrim opens on two curios, reads exact odds, and sheds Burdens free"
   choosePortOfCall(temple, port, []);
   assertEqual(templeShedCost(temple), 0, "the temple rite is free");
   const funds = temple.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   shedBurdenAtTemple(temple, "under_watch", logs);
   assertEqual(temple.burdens.length, 0, "the Burden is lifted");
   assertEqual(temple.money, funds, "with no Gold paid");
   assert(
-    logs.some((l) => l.includes("Pilgrim")),
+    english(logs).some((l) => l.includes("Pilgrim")),
     "the ledger names the Pilgrim's grace",
   );
 });
@@ -3738,9 +3777,10 @@ test("Twice Woken only rerolls in the final leg", () => {
     s.seedBase = `double-raid:${seed}`;
     s.seal = 8;
     s.money = 100;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(s, logs);
-    if (logs.some((l) => l.includes("second sail"))) secondHitSeed = seed;
+    if (english(logs).some((l) => l.includes("second sail")))
+      secondHitSeed = seed;
   }
   assert(secondHitSeed >= 0, "the final leg found a second sail");
 
@@ -3748,11 +3788,11 @@ test("Twice Woken only rerolls in the final leg", () => {
   sealed.seedBase = `double-raid:${secondHitSeed}`;
   sealed.seal = 8;
   sealed.money = 100;
-  const sealedLogs: string[] = [];
+  const sealedLogs: LogLine[] = [];
   resolvePirateAttack(sealed, sealedLogs);
   assertEqual(sealed.money, 0, "the second sail takes the hold");
   assert(
-    sealedLogs.some((l) => l.includes("second sail")),
+    english(sealedLogs).some((l) => l.includes("second sail")),
     "the ledger names the second sail",
   );
 
@@ -3760,11 +3800,11 @@ test("Twice Woken only rerolls in the final leg", () => {
   seventh.seedBase = `double-raid:${secondHitSeed}`;
   seventh.seal = 7;
   seventh.money = 100;
-  const seventhLogs: string[] = [];
+  const seventhLogs: LogLine[] = [];
   resolvePirateAttack(seventh, seventhLogs);
   assertEqual(seventh.money, 100, "Seal VII has no second roll");
   assert(
-    !seventhLogs.some((l) => l.includes("second sail")),
+    !english(seventhLogs).some((l) => l.includes("second sail")),
     "and no second sail is written",
   );
 
@@ -3774,9 +3814,10 @@ test("Twice Woken only rerolls in the final leg", () => {
     early.seedBase = `double-raid-early:${seed}`;
     early.seal = 8;
     early.money = 100;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(early, logs);
-    if (logs.some((l) => l.includes("second sail"))) nonFinalSecond = true;
+    if (english(logs).some((l) => l.includes("second sail")))
+      nonFinalSecond = true;
   }
   assert(!nonFinalSecond, "no second sail outside the final leg");
 
@@ -3786,9 +3827,10 @@ test("Twice Woken only rerolls in the final leg", () => {
     mid.seedBase = `double-raid-mid:${seed}`;
     mid.seal = 8;
     mid.money = 100;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(mid, logs);
-    if (logs.some((l) => l.includes("second sail"))) midFinalLegSecond = true;
+    if (english(logs).some((l) => l.includes("second sail")))
+      midFinalLegSecond = true;
   }
   assert(midFinalLegSecond, "the whole final leg opens the second roll");
 
@@ -3801,9 +3843,9 @@ test("Twice Woken only rerolls in the final leg", () => {
     s.assessments = [
       assessment(3, { kind: "tribute", gold: 0 }, { final: true }),
     ];
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(s, logs);
-    if (logs.some((l) => l.includes("second sail"))) {
+    if (english(logs).some((l) => l.includes("second sail"))) {
       finalAssessmentSecond = true;
     }
   }
@@ -4445,6 +4487,74 @@ test("a Daily Voyage keeps its day and grants its origin", () => {
     dailyKey: voyage.dayKey,
   });
   assertEqual(classic.dailyKey, null, "a classic voyage carries no day");
+});
+
+// =====================================================================
+// A purse in debt, and counts
+// =====================================================================
+suite("a purse in debt, and counts");
+
+test("a raid on a purse in debt takes nothing and keeps the debt", () => {
+  // Open Waters odds are below one, so try rounds until a raid lands.
+  let struck = false;
+  for (let round = 1; round <= 12 && !struck; round++) {
+    const s = horizonState("open_waters", round);
+    s.money = -30;
+    const logs: LogLine[] = [];
+    resolvePirateAttack(s, logs);
+    assertEqual(s.money, -30, "the debt is neither paid nor forgiven");
+    struck = english(logs).some((l) => l.includes("Lost all 0 Gold"));
+  }
+  assert(struck, "at least one raid landed and took nothing");
+});
+
+test("a loan settled from a purse in debt pays zero, never a negative", () => {
+  const s = horizonState("fair_winds", 8, false);
+  s.money = -25;
+  s.debts = [
+    { id: "L1", counterpartyId: "u", counterpartyName: "Ann", amount: 40 },
+  ];
+  settleOutstandingDebts(s, []);
+  assertEqual(s.money, -25, "the purse does not move");
+  assert(s.defaultedDebt, "the voyage is marked defaulted");
+  assertEqual(
+    s._pendingDebtSettlements?.[0].amount,
+    0,
+    "the server is sent a repayment it will accept, closing the loan",
+  );
+});
+
+test("ledger lines that print a debt still read in Chinese", () => {
+  for (const line of [
+    "💰 Current Funds: -64 Gold",
+    "💰 Final Funds: -22 Gold",
+    "⚠️ Insufficient funds! Needed: 98 Gold, Have: -50 Gold",
+    "❌ Can't pay 1 Gold, only have -2",
+  ]) {
+    const zh = translateLogEntry(line, "zh");
+    assert(!/[A-Za-z]{2,}/.test(zh), `left in English: ${zh}`);
+  }
+});
+
+test("paying the reaver needs the whole price", () => {
+  const s = forcedTiding("reaver_offer", "open_waters");
+  const pay = pendingTiding(s)!.choices.find((c) => c.id === "pay")!;
+  assertEqual(tidingChoiceCost(pay), 20, "the card asks for 20 Gold");
+  s.money = 19;
+  assert(!resolveTiding(s, ctx, "pay", []), "a short purse cannot pay");
+  assert(resolveTiding(s, ctx, "refuse", []), "refusing is always open");
+});
+
+test("goods that are counted read as one or many, in both tongues", () => {
+  assertEqual(countedGood("Sachet", 1), "Sachet", "one");
+  assertEqual(countedGood("Sachet", 2), "Sachets", "many");
+  assertEqual(countedGood("Pearls", 1), "Pearl", "one of a plural name");
+  assertEqual(countedGood("Silk", 2), "Silk", "a mass noun never changes");
+  assertEqual(
+    translateLogEntry("🤝 Traded 1 Pearl for 2 Bronze Mirrors", "zh"),
+    "🤝 已用 1 珍珠 换得 2 紫铜镜",
+    "the counted forms translate whole",
+  );
 });
 
 // =====================================================================

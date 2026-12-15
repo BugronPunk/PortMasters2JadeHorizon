@@ -295,11 +295,11 @@ const RULES: Rule[] = [
   },
   {
     re: /^A Daily Voyage is one attempt\. It can be resumed, but not restarted\.$/,
-    zh: () => "每日航程只有一次机会，可以继续，不能重来。",
+    zh: () => "每日航程只有一次机会，可以继续，不能重新开始。",
   },
   {
     re: /^Only the host can restart the voyage\.$/,
-    zh: () => "只有房主可以重启航程。",
+    zh: () => "只有房主可以重新开始航程。",
   },
   { re: /^Missing session$/, zh: () => "会话缺失。" },
   {

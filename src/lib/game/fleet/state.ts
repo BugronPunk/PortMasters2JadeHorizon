@@ -79,7 +79,7 @@ import {
   fleetTier,
 } from "./tiers";
 
-export type FleetCaptain = {
+type FleetCaptain = {
   userId: string;
   name: string;
   status: "sailing" | "laid_up";
@@ -185,12 +185,12 @@ export function rememberFleetEvents(
 }
 
 // [FLEET 07] One hunt: the leg and round it was called in, and by whom.
-export type FleetHunt = { leg: number; round: number; userId: string };
+type FleetHunt = { leg: number; round: number; userId: string };
 
 // [FLEET 07] A Warship's escort cover for one round and one port.
-export type FleetCover = { round: number; userId: string; port: string };
+type FleetCover = { round: number; userId: string; port: string };
 
-export type FleetRefusal =
+type FleetRefusal =
   | "too_few_captains"
   | "too_many_captains"
   | "duplicate_captain"
@@ -230,7 +230,7 @@ export const FLEET_HONOR_PER_ASSESSMENT = 2;
 // voyage's Renown. Read by the conclusion, not by the fleet's own rules.
 export const FLEET_TRIUMPH_REPUTATION = 25;
 
-export type FleetResult<T> =
+type FleetResult<T> =
   { ok: true; value: T } | { ok: false; reason: FleetRefusal };
 
 const ok = <T>(value: T): FleetResult<T> => ({ ok: true, value });
@@ -242,7 +242,7 @@ const refuse = <T>(reason: FleetRefusal): FleetResult<T> => ({
 // [FLEET 06] The roles the harbor claimed before the voyage, if any. Only
 // roles the roster knows, and never the same role twice; a claim from a
 // captain who is no longer in the harbor simply drops.
-export function fleetRolesFor(
+function fleetRolesFor(
   captains: readonly { userId: string }[],
   roles: FleetRoleMap | undefined,
 ): FleetRoleMap {

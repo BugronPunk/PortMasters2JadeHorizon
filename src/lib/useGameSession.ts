@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import {
   useCallback,
   useEffect,
@@ -39,7 +40,7 @@ const LEDGER_LINE_CAP = 500;
 // mounting a component or a browser. See scripts/tests/unit.session.ts.
 export type SessionState = {
   game: GameState;
-  logs: string[];
+  logs: LogLine[];
   // The lines a single APPLY just added, before the LEDGER_LINE_CAP trim
   // (below) drops entries off the front. GameRoom's toast effect used to
   // infer "what's new" by diffing state.logs.length against a remembered
@@ -48,15 +49,15 @@ export type SessionState = {
   // again, so the diff read as "nothing new" for every action from then on,
   // even though each one was still landing in the ledger. Handing the
   // actual new lines out of the reducer sidesteps length entirely.
-  newLines: string[];
+  newLines: LogLine[];
   loaded: boolean;
   saving: boolean;
   lastSavedAt: number | null;
 };
 
-export type Action =
-  | { type: "INIT"; game: GameState; logs: string[] }
-  | { type: "APPLY"; fn: (g: GameState, logs: string[]) => void }
+type Action =
+  | { type: "INIT"; game: GameState; logs: LogLine[] }
+  | { type: "APPLY"; fn: (g: GameState, logs: LogLine[]) => void }
   | {
       type: "START_FRESH";
       checkpoint?: { round: number; phase: string } | null;
@@ -110,7 +111,7 @@ export function reducer(state: SessionState, action: Action): SessionState {
           dailyKey: action.dailyKey,
         },
       );
-      const logs: string[] = [];
+      const logs: LogLine[] = [];
       showWelcome(g, logs);
       // A genuinely new captain (no save of their own yet) joins wherever
       // the room's checkpoint already is, instead of always at round 1.
@@ -507,7 +508,7 @@ export function useGameSession(
   }, [roomId]);
 
   const act = useCallback(
-    (fn: (g: GameState, logs: string[]) => void) =>
+    (fn: (g: GameState, logs: LogLine[]) => void) =>
       dispatch({ type: "APPLY", fn }),
     [],
   );

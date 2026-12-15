@@ -7,6 +7,7 @@
 // transition it runs with withFleetAdvance, which returns the transition
 // itself in every harbor that is not a fleet.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import type { GameState } from "../types";
 import { withFleetVerdict, type FleetAdvance } from "./assessment";
 import {
@@ -40,12 +41,12 @@ export function rememberFleetAdvance(
 // The transition that leaves `phase` on `round`, with what the fleet decided
 // for that moment applied around it.
 export function withFleetAdvance(
-  transition: (state: GameState, logs: string[]) => void,
+  transition: (state: GameState, logs: LogLine[]) => void,
   roomId: string,
   phase: string,
   round: number,
   userId: string,
-): (state: GameState, logs: string[]) => void {
+): (state: GameState, logs: LogLine[]) => void {
   if (phase === "3")
     return withFleetVerdict(transition, fleetVerdictFor(roomId, round), userId);
   if (phase === "chart")

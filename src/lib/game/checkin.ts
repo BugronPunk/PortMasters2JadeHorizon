@@ -89,7 +89,7 @@ export function checkInStatus(
 // it granted, and the state to persist. Returns null when the claim is a
 // does nothing because today's date was already claimed, so the caller can report
 // "already claimed" without a second guard of its own.
-export type CheckInResult = { day: number; xp: number; next: CheckInState };
+type CheckInResult = { day: number; xp: number; next: CheckInState };
 
 export function applyCheckIn(
   state: CheckInState,

@@ -1,9 +1,11 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
+  canPay,
   chartOptions,
   chartPreview,
   choosePortOfCall,
@@ -54,7 +56,10 @@ function renderPortList(ports: string[], sep: string, locale: "en" | "zh") {
   return ports.map((port, idx) => (
     <span key={port}>
       {idx > 0 && sep}
-      <Term term={port}>{localeName(port, PORT_NAMES_ZH, locale)}</Term>
+      {/* A Chinese port name never splits across two lines. */}
+      <span className="break-keep">
+        <Term term={port}>{localeName(port, PORT_NAMES_ZH, locale)}</Term>
+      </span>
     </span>
   ));
 }
@@ -74,7 +79,7 @@ export function SeaChart({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
@@ -270,7 +275,7 @@ export function SeaChart({
                   </div>
                   <Button
                     className={cn(
-                      "rounded-xl w-full",
+                      "rounded-xl w-full h-auto min-h-10 px-1 py-1.5 whitespace-normal break-keep",
                       isSelected
                         ? "pm-grad-emerald text-white"
                         : "pm-grad-gold text-amber-950 font-semibold",
@@ -338,7 +343,7 @@ export function SeaChart({
               )}
               <div className="space-y-2">
                 {story.choices.map((c) => {
-                  const affordable = tidingChoiceCost(c) <= game.money;
+                  const affordable = canPay(game, tidingChoiceCost(c));
                   return (
                     <button
                       key={c.id}
@@ -467,7 +472,7 @@ function TempleShop({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   const curios = game.templeCurioChoices
@@ -508,7 +513,7 @@ function TempleShop({
                   size="sm"
                   variant="secondary"
                   className="rounded-lg"
-                  disabled={game.money < curioCost}
+                  disabled={!canPay(game, curioCost)}
                   onClick={() => act((g, l) => takeTempleCurio(g, c.id, l))}
                 >
                   {locale === "zh"
@@ -545,7 +550,7 @@ function TempleShop({
                   size="sm"
                   variant="secondary"
                   className="rounded-lg"
-                  disabled={game.money < shedCost}
+                  disabled={!canPay(game, shedCost)}
                   onClick={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
                 >
                   {shedCost === 0

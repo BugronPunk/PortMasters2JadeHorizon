@@ -13,6 +13,7 @@
 // material double deducted or under deducted) by reading the state back
 // from the server after the autosave debounce settles.
 // =====================================================================
+import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";
@@ -25,7 +26,7 @@ import { hireWorker } from "../../../../src/lib/game/engine";
 const STARTING_HEMP = 100;
 
 function buildThreeIdleWeavers(): GameState {
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const g = createInitialGameState();
   g.phase = "worker_mgmt";
   g.money = 5000;

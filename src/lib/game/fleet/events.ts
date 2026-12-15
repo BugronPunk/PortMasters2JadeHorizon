@@ -159,7 +159,7 @@ export type FleetEvent =
 // Every kind the fleet's rules can return, for reading a stored log back
 // defensively. The union above is the authority; this list only has to name
 // each member once, and `satisfies` keeps every entry a real kind.
-const FLEET_EVENT_KINDS = [
+export const FLEET_EVENT_KINDS = [
   "deposit",
   "tribute_paid",
   "pardon_used",
@@ -394,7 +394,7 @@ export function fleetEventText(
       if (event.cause === "tiding")
         return zh
           ? `📣 船队见闻带来转机，赤帆降 ${event.amount} 级，现为 ${event.level} 级。`
-          : `📣 A tiding turns the fleet's luck: the Red Sails fall ${event.amount}, now at level ${event.level}.`;
+          : `📣 A Tiding turns the fleet's luck: the Red Sails fall ${event.amount}, now at level ${event.level}.`;
       if (event.cause === "hunt")
         return zh
           ? `⚔️ 护航战船出海猎杀，赤帆降 ${event.amount} 级，现为 ${event.level} 级。`

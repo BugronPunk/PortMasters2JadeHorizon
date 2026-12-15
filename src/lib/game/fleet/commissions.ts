@@ -15,7 +15,7 @@
 // takes the goods from its own save, the same shape as a Treasury deposit.
 // =====================================================================
 import { COMMODITIES, PRODUCT_PRICES } from "../constants";
-import { createRng, type Rng } from "../rng";
+import { createRng, shuffle, type Rng } from "../rng";
 import type { FleetEvent } from "./events";
 import {
   FLEET_TALENT_COMMISSION_SCALE,
@@ -26,7 +26,7 @@ import { fleetTier } from "./tiers";
 
 // The three goods lines a commission can draw on. They open with the legs:
 // the Loom with leg 1, the Kiln with leg 2, the Southern Seas with leg 3.
-export type CommissionLineId = "loom" | "kiln" | "southern_seas";
+type CommissionLineId = "loom" | "kiln" | "southern_seas";
 
 export const COMMISSION_LINES: readonly CommissionLineId[] = [
   "loom",
@@ -50,7 +50,7 @@ export const COMMISSION_LINE_GOODS: Record<
   southern_seas: ["Spices", "Pearls", "Foreign Balm", "Pearl String"],
 };
 
-// Three units for every captain in the fleet, and about a third more than
+// Three units for every captain in the fleet, and about 30% more than
 // the goods' base value on completion. The Merchantman's always on effect
 // adds a tenth to that reward.
 export const COMMISSION_UNITS_PER_CAPTAIN = 3;
@@ -58,7 +58,7 @@ export const COMMISSION_REWARD_SCALE = 1.3;
 export const COMMISSION_MERCHANT_BONUS = 0.1;
 export const COMMISSION_HONOR = 1;
 
-export type FleetCommissionItem = {
+type FleetCommissionItem = {
   item: string;
   line: CommissionLineId;
   units: number;
@@ -76,7 +76,7 @@ export type FleetCommission = {
   expired: boolean;
 };
 
-export function isCommissionLine(raw: unknown): raw is CommissionLineId {
+function isCommissionLine(raw: unknown): raw is CommissionLineId {
   return (
     typeof raw === "string" &&
     (COMMISSION_LINES as readonly string[]).includes(raw)
@@ -102,15 +102,6 @@ export function commissionBasePrice(item: string): number {
   return 0;
 }
 
-function shuffled<T>(items: readonly T[], rng: Rng): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
 // The commissions for one leg, drawn from the same room seed every captain
 // shares. One or two per leg, by tier. A commission names two or three
 // distinct goods from the lines the leg has opened, splitting three units
@@ -132,7 +123,7 @@ export function makeFleetCommissions(
   const out: FleetCommission[] = [];
   for (let i = 0; i < count; i += 1) {
     const wanted = Math.min(pool.length, rng() < 0.5 ? 2 : 3);
-    const goods = shuffled(pool, rng).slice(0, wanted);
+    const goods = shuffle(rng, pool).slice(0, wanted);
     const base = Math.floor(total / goods.length);
     const rest = total % goods.length;
     out.push({
@@ -250,7 +241,7 @@ export type CommissionDelivery = {
 };
 
 // Every refusal a delivery can meet, all of them Fleet refusal codes too.
-export type CommissionRefusal =
+type CommissionRefusal =
   | "voyage_over"
   | "unknown_captain"
   | "captain_laid_up"

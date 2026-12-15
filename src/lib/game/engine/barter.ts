@@ -15,6 +15,7 @@
 // Covered by scripts/tests/unit.barter.ts, including the conservation
 // invariant across both sides of a completed trade.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   AGE_TRADER_MAX_TRADES,
   AGE_TRADER_REPUTATION_PER_TRADE,
@@ -29,7 +30,7 @@ import { addOwnedAmount, getOwnedAmount } from "./core";
 // two captains cannot trade one Hemp back and forth indefinitely.
 function grantAgeTraderBonus(
   state: GameState,
-  logs: string[],
+  logs: LogLine[],
   age: AgeId | null,
 ) {
   if (age !== "trader") return;
@@ -37,9 +38,10 @@ function grantAgeTraderBonus(
   if (used >= AGE_TRADER_MAX_TRADES) return;
   state.ageTraderTrades = used + 1;
   state.score += AGE_TRADER_REPUTATION_PER_TRADE;
-  logs.push(
-    `📜 Age of the Trader: +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation for a completed barter trade.`,
-  );
+  logs.push({
+    key: "barter.ageTrader",
+    params: { reputation: AGE_TRADER_REPUTATION_PER_TRADE },
+  });
 }
 
 // Posting an offer escrows the offered amount immediately (deducted on the
@@ -53,10 +55,10 @@ export function postBarterOffer(
   offerAmount: number,
   requestItem: string,
   requestAmount: number,
-  logs: string[],
+  logs: LogLine[],
 ): boolean {
   if (offerItem === requestItem) {
-    logs.push("❌ Can't barter an item for itself");
+    logs.push({ key: "barter.sameItem" });
     return false;
   }
   if (
@@ -65,18 +67,27 @@ export function postBarterOffer(
     offerAmount < 1 ||
     requestAmount < 1
   ) {
-    logs.push("❌ Barter amounts must be whole numbers of at least 1");
+    logs.push({ key: "barter.wholeNumbers" });
     return false;
   }
   const owned = getOwnedAmount(state, offerItem);
   if (offerAmount > owned) {
-    logs.push(`❌ Can't offer ${offerAmount} ${offerItem}, only have ${owned}`);
+    logs.push({
+      key: "barter.cantOffer",
+      params: { n: offerAmount, good: offerItem, have: owned },
+    });
     return false;
   }
   addOwnedAmount(state, offerItem, -offerAmount);
-  logs.push(
-    `🤝 Posted a barter offer: ${offerAmount} ${offerItem} for ${requestAmount} ${requestItem}`,
-  );
+  logs.push({
+    key: "barter.posted",
+    params: {
+      n: offerAmount,
+      good: offerItem,
+      forN: requestAmount,
+      forGood: requestItem,
+    },
+  });
   return true;
 }
 
@@ -86,10 +97,13 @@ export function refundBarterOffer(
   state: GameState,
   offerItem: string,
   offerAmount: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   addOwnedAmount(state, offerItem, offerAmount);
-  logs.push(`↩️ Barter offer withdrawn, ${offerAmount} ${offerItem} returned`);
+  logs.push({
+    key: "barter.withdrawn",
+    params: { n: offerAmount, good: offerItem },
+  });
 }
 
 // The accepting side of a completed trade: pay the requested item, then
@@ -102,21 +116,28 @@ export function acceptBarterOffer(
   requestAmount: number,
   offerItem: string,
   offerAmount: number,
-  logs: string[],
+  logs: LogLine[],
   age: AgeId | null = null,
 ): boolean {
   const owned = getOwnedAmount(state, requestItem);
   if (requestAmount > owned) {
-    logs.push(
-      `❌ Can't pay ${requestAmount} ${requestItem}, only have ${owned}`,
-    );
+    logs.push({
+      key: "barter.cantPay",
+      params: { n: requestAmount, good: requestItem, have: owned },
+    });
     return false;
   }
   addOwnedAmount(state, requestItem, -requestAmount);
   addOwnedAmount(state, offerItem, offerAmount);
-  logs.push(
-    `🤝 Traded ${requestAmount} ${requestItem} for ${offerAmount} ${offerItem}`,
-  );
+  logs.push({
+    key: "barter.traded",
+    params: {
+      n: requestAmount,
+      good: requestItem,
+      forN: offerAmount,
+      forGood: offerItem,
+    },
+  });
   grantAgeTraderBonus(state, logs, age);
   return true;
 }
@@ -128,26 +149,23 @@ export function settleBarterTrade(
   state: GameState,
   requestItem: string,
   requestAmount: number,
-  logs: string[],
+  logs: LogLine[],
   age: AgeId | null = null,
 ) {
   addOwnedAmount(state, requestItem, requestAmount);
-  logs.push(
-    `🤝 Barter offer accepted, received ${requestAmount} ${requestItem}`,
-  );
+  logs.push({
+    key: "barter.accepted",
+    params: { n: requestAmount, good: requestItem },
+  });
   grantAgeTraderBonus(state, logs, age);
 }
 
 export function completeBarterPhase(
   state: GameState,
   refunds: { item: string; amount: number }[],
-  logs: string[],
+  logs: LogLine[],
 ) {
   for (const r of refunds) refundBarterOffer(state, r.item, r.amount, logs);
-  logs.push(
-    refunds.length
-      ? "✅ Barter ended, unmatched offers returned"
-      : "⏭️ Barter ended",
-  );
+  logs.push({ key: refunds.length ? "barter.endedUnmatched" : "barter.ended" });
   state.phase = "worker_mgmt";
 }

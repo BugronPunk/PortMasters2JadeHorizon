@@ -34,7 +34,7 @@ export function levelForRenownXP(xp: number): number {
   return level;
 }
 
-export type RenownProgress = {
+type RenownProgress = {
   level: number;
   xpIntoLevel: number;
   xpForNextLevel: number;
@@ -47,7 +47,7 @@ export function renownProgress(xp: number): RenownProgress {
   return { level, xpIntoLevel: xp - floor, xpForNextLevel: ceiling - floor };
 }
 
-export type RenownTitle = { minLevel: number; title: string; titleZh: string };
+type RenownTitle = { minLevel: number; title: string; titleZh: string };
 
 export const RENOWN_TITLES: RenownTitle[] = [
   { minLevel: 1, title: "Deckhand", titleZh: "见习水手" },
@@ -103,7 +103,7 @@ export function renownStartingGoldBonus(level: number): number {
 // against each other in one list. Keyed by plain string rather than the
 // Difficulty union so this module stays free of any difficulty import and
 // tolerates a tier that no longer exists in the config.
-export type DifficultyStats = {
+type DifficultyStats = {
   crowns: number;
   bestScore: number;
   // [HORIZON 08] The highest Jade Seal this captain has completed on this

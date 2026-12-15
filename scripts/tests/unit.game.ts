@@ -5,6 +5,7 @@
 // for that); every assertion targets one function in isolation.
 // Run with: npx tsx scripts/tests/unit.game.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
   test,
@@ -13,6 +14,7 @@ import {
   assertClose,
   assertArrayEqual,
   summary,
+  english,
 } from "./harness";
 import {
   DIFFICULTIES,
@@ -1021,16 +1023,16 @@ test("applyHarborPulse replaces state.harborPulse wholesale, not a merge", () =>
 
 test("applyTidewatchSurge: flips the flag once and logs exactly once", () => {
   const s = freshState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   applyTidewatchSurge(s, logs);
   assertEqual(s.tidewatchSurge, true, "flag set");
   assertEqual(logs.length, 1, "exactly one log line");
-  assert(logs[0].includes("Tidewatch"), "log names the system");
+  assert(english(logs)[0].includes("Tidewatch"), "log names the system");
 });
 
 test("applyTidewatchSurge: idempotent once already flipped, never a repeat announcement", () => {
   const s = freshState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   applyTidewatchSurge(s, logs);
   applyTidewatchSurge(s, logs);
   applyTidewatchSurge(s, logs);
@@ -1043,11 +1045,14 @@ test("applyTidewatchSurge: idempotent once already flipped, never a repeat annou
 test("claimWordOnTheDocksReward: pays the reward exactly once per call and logs it", () => {
   const s = freshState();
   const before = s.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   claimWordOnTheDocksReward(s, logs);
   assertEqual(s.money, before + WORD_ON_THE_DOCKS_REWARD, "reward credited");
   assertEqual(logs.length, 1, "exactly one log line");
-  assert(logs[0].includes("Word on the Docks"), "log names the system");
+  assert(
+    english(logs)[0].includes("Word on the Docks"),
+    "log names the system",
+  );
 });
 
 // ========== Word on the Docks: completeOrder's one shot claim signal ==========
@@ -1130,7 +1135,7 @@ function stateWithLoanGiven(): GameState {
 test("receiveRepayment credits Gold and removes the closed loan (the ordinary, unredirected path)", () => {
   const s = stateWithLoanGiven();
   const before = s.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveRepayment(s, "debt1", 40, "Captain Borrower", logs);
   assertEqual(s.money, before + 40, "Gold credited to the original lender");
   assertEqual(s.loansGiven.length, 0, "closed loan removed from loansGiven");
@@ -1140,7 +1145,7 @@ test("receiveRepayment credits Gold and removes the closed loan (the ordinary, u
 test("clearRedirectedLoan removes the loan without touching Gold, since the redirect target was credited instead", () => {
   const s = stateWithLoanGiven();
   const before = s.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   clearRedirectedLoan(s, "debt1", "Captain Ally", logs);
   assertEqual(
     s.money,
@@ -1153,7 +1158,10 @@ test("clearRedirectedLoan removes the loan without touching Gold, since the redi
     "the redirected loan still gets removed, so it never sits stale forever",
   );
   assertEqual(logs.length, 1, "one log line naming who it was paid out to");
-  assert(logs[0].includes("Captain Ally"), "log names the redirect target");
+  assert(
+    english(logs)[0].includes("Captain Ally"),
+    "log names the redirect target",
+  );
 });
 
 test("clearRedirectedLoan only removes the matching debt, leaving any other outstanding loan untouched", () => {

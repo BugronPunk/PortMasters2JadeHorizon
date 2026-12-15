@@ -60,7 +60,7 @@ const FLEET_RULES: Record<Difficulty, FleetRules> = {
   },
 };
 
-export type FleetTier = FleetRules & {
+type FleetTier = FleetRules & {
   difficulty: Difficulty;
   legs: readonly number[];
   startingGold: number;

@@ -26,7 +26,7 @@ import {
 } from "./text";
 import { FLEET_TIDINGS, type FleetTidingId } from "./tidings";
 
-export type FleetAlmanacGroupId =
+type FleetAlmanacGroupId =
   "roles" | "talents" | "tidings" | "ensigns" | "merits";
 
 export type FleetAlmanacPage = {

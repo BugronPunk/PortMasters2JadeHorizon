@@ -233,7 +233,7 @@ export function isKnownAlmanacKey(key: unknown): key is string {
 }
 
 // ========== Stored progress ==========
-export type AlmanacState = { seen: string[]; used: string[] };
+type AlmanacState = { seen: string[]; used: string[] };
 
 const asKeyList = (value: unknown): string[] =>
   Array.isArray(value)
@@ -333,7 +333,7 @@ export function discoveriesFromGameState(state: GameState): {
 }
 
 // ========== Reading the book ==========
-export type AlmanacProgress = {
+type AlmanacProgress = {
   seen: Set<string>;
   used: Set<string>;
 };

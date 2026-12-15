@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
@@ -33,7 +34,7 @@ export function NotificationToast({
 }: {
   icon: string;
   title: string;
-  lines: string[];
+  lines: LogLine[];
   kind?: NotificationKind;
   onActivate?: () => void;
   toastId: string | number;

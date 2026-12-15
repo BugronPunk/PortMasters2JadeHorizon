@@ -12,12 +12,14 @@
 // Horizon harbor, so every other harbor, and every harbor when the switch
 // is off, looks exactly as before.
 // =====================================================================
+import type { LogLine } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Socket } from "socket.io-client";
 import { BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ManualDialog } from "../ManualDialog";
 import {
   Dialog,
   DialogContent,
@@ -90,7 +92,7 @@ type Props = {
   isHost: boolean;
   memberCount: number;
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   locale: FleetLocale;
   myUserId: string;
 };
@@ -375,23 +377,25 @@ export function FleetLayer({
     </p>
   ) : null;
 
+  // [FLEET 12] The same book as the Navigation Guide, one page per rule,
+  // rather than every rule stacked in one tall column.
   const guide = (
-    <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>⚓ {tx(FLEET_UI.guide)}</DialogTitle>
-          <DialogDescription>{tx(FLEET_MODE_NAME)}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3 text-[13px] leading-relaxed">
-          {FLEET_GUIDE.map((section) => (
-            <section key={section.title.en}>
-              <h3 className="mb-0.5 font-semibold">{tx(section.title)}</h3>
-              <p className="text-muted-foreground">{tx(section.body)}</p>
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <ManualDialog
+      open={guideOpen}
+      onOpenChange={setGuideOpen}
+      icon={<span aria-hidden>⚓</span>}
+      title={tx(FLEET_UI.guide)}
+      lead={tx(FLEET_MODE_NAME)}
+      pages={FLEET_GUIDE.map((section, i) => ({
+        id: `${i}`,
+        title: tx(section.title),
+        body: (
+          <div className="pm-manual-prose">
+            <p>{tx(section.body)}</p>
+          </div>
+        ),
+      }))}
+    />
   );
 
   // [FLEET 12] The pieces every state of the dock shares: its name, a short
@@ -567,7 +571,7 @@ export function FleetLayer({
                             : "border-border/60"
                         }`}
                       >
-                        <span className="block text-[12px] font-semibold">
+                        <span className="block text-[12px] font-semibold break-keep">
                           {locked ? "🔒 " : ""}
                           {ensignLabel(level, locale)}
                         </span>

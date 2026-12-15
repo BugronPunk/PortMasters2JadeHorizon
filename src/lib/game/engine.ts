@@ -64,6 +64,7 @@
 // before the split and stays private to it now.
 export {
   activeEdict,
+  canPay,
   getOwnedAmount,
   hasCurio,
   hasModule,

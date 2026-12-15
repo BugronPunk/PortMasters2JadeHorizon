@@ -22,7 +22,7 @@ import {
   CONVOY_VENTURE_PAYOUT_MULTIPLIER,
 } from "./constants";
 
-export type VentureContribution = { name: string; amount: number };
+type VentureContribution = { name: string; amount: number };
 export type VentureContributions = Record<string, VentureContribution>;
 export type VentureOutcome = "filled" | "failed" | "destroyed";
 export type VentureSettlement = {

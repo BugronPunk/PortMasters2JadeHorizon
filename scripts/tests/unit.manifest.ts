@@ -8,7 +8,8 @@
 //
 // Run with: npx tsx scripts/tests/unit.manifest.ts
 // =====================================================================
-import { suite, test, assert, assertEqual, summary } from "./harness";
+import type { LogLine } from "../../src/lib/game/logEntry";
+import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {
   isQuickStartRoomEligible,
   pickQuickStartRoom,
@@ -383,7 +384,7 @@ suite("ages of the ledger :: the three tool emphases");
 
 test("Age of the Lender banks bonus Renown only when a backing returns untouched", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveBackingOutcome(g, 100, 0, logs, "lender");
   assertEqual(
     g.ageLenderRenown,
@@ -391,7 +392,7 @@ test("Age of the Lender banks bonus Renown only when a backing returns untouched
     "expected one Renown per ten Gold of an uncalled pledge",
   );
   assert(
-    logs.some((l) => l.startsWith("📜 Age of the Lender: +10")),
+    english(logs).some((l) => l.startsWith("📜 Age of the Lender: +10")),
     "expected the Age of the Lender log line",
   );
   receiveBackingOutcome(g, 100, 0, logs, "lender");
@@ -400,11 +401,13 @@ test("Age of the Lender banks bonus Renown only when a backing returns untouched
     AGE_LENDER_RENOWN_CAP,
     "expected the voyage cap to hold across multiple backings",
   );
-  const capped = logs.filter((l) => l.includes("Age of the Lender")).length;
+  const capped = english(logs).filter((l) =>
+    l.includes("Age of the Lender"),
+  ).length;
   assertEqual(capped, 2, "expected no log line once the cap is reached");
   receiveBackingOutcome(g, 100, 0, logs, "lender");
   assertEqual(
-    logs.filter((l) => l.includes("Age of the Lender")).length,
+    english(logs).filter((l) => l.includes("Age of the Lender")).length,
     2,
     "expected further backings at the cap to stay quiet",
   );
@@ -449,7 +452,7 @@ test("Age of the Trader grants both sides one Reputation per trade, capped at fi
   const g = createInitialGameState();
   g.phase = "barter";
   const before = g.score;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   for (let i = 0; i < AGE_TRADER_MAX_TRADES + 1; i++) {
     assert(
       acceptBarterOffer(g, "Hemp", 1, "Silk", 1, logs, "trader"),
@@ -467,7 +470,7 @@ test("Age of the Trader grants both sides one Reputation per trade, capped at fi
     "expected the trade counter to stop at its cap",
   );
   assertEqual(
-    logs.filter((l) => l.startsWith("📜 Age of the Trader")).length,
+    english(logs).filter((l) => l.startsWith("📜 Age of the Trader")).length,
     AGE_TRADER_MAX_TRADES,
     "expected one bonus log line per counted trade",
   );
@@ -532,11 +535,11 @@ test("Age of the Broker lightens the Broker's Favor commission by a quarter", ()
     base,
     "expected the quote without an age to stay unchanged",
   );
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   completeOrder(a, 0, logs, "broker");
   completeOrder(b, 0, logs);
   assert(
-    logs.some((l) =>
+    english(logs).some((l) =>
       l.includes("Age of the Broker: the Broker's cut is 25% lighter."),
     ),
     "expected the completion log to mention the lighter cut",

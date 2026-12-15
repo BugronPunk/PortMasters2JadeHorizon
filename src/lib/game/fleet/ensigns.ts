@@ -56,14 +56,14 @@ export const FLEET_ENSIGN_RULES: Record<number, Bilingual> = {
 };
 
 // The numbers the rules are built on, in one place.
-export const FLEET_ENSIGN_STARTING_GOLD = 20;
-export const FLEET_ENSIGN_DEMAND_SCALE = 1.15;
-export const FLEET_ENSIGN_FAIR_WINDS_PARDONS = 2;
-export const FLEET_ENSIGN_RESCUE_SCALE = 1.2;
-export const FLEET_ENSIGN_START_RED_SAILS = 2;
-export const FLEET_ENSIGN_WRATH_CAP = 10;
-export const FLEET_ENSIGN_LORD_STRIKES = 2;
-export const FLEET_ENSIGN_RENOWN_STEP = 0.1;
+const FLEET_ENSIGN_STARTING_GOLD = 20;
+const FLEET_ENSIGN_DEMAND_SCALE = 1.15;
+const FLEET_ENSIGN_FAIR_WINDS_PARDONS = 2;
+const FLEET_ENSIGN_RESCUE_SCALE = 1.2;
+const FLEET_ENSIGN_START_RED_SAILS = 2;
+const FLEET_ENSIGN_WRATH_CAP = 10;
+const FLEET_ENSIGN_LORD_STRIKES = 2;
+const FLEET_ENSIGN_RENOWN_STEP = 0.1;
 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 
@@ -172,7 +172,7 @@ export function fleetEnsignsUnlockedFor(
 // less Gold. Every other rule lives in the fleet's shared state, so this is
 // the only reader the client needs. It is applied once per voyage epoch,
 // which the epoch on the hook guards.
-export type FleetEnsignEffects = { startPenalty: number };
+type FleetEnsignEffects = { startPenalty: number };
 
 export function fleetEnsignEffects(
   state: { captains: readonly { userId: string }[]; ensign: number },

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useState } from "react";
 import {
   BOONS,
@@ -85,7 +86,7 @@ export function GameStatusPanel({
   colorFor,
 }: {
   game: GameState;
-  logs: string[];
+  logs: LogLine[];
   onRepayLoan?: (debtId: string) => void;
   // [MANIFEST 04: Convoy Ventures] Optional so any other caller of this
   // panel (there is currently only one, GameRoom.tsx) keeps compiling

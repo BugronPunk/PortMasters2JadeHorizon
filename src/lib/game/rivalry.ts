@@ -16,17 +16,17 @@ export type RivalStanding = {
   ties: number;
 };
 
-export type RivalPair = {
+type RivalPair = {
   userAId: string;
   userBId: string;
 };
 
-export type RivalMeeting = RivalPair & {
+type RivalMeeting = RivalPair & {
   aWins: number;
   bWins: number;
 };
 
-export type RivalFinisher = {
+type RivalFinisher = {
   userId: string;
   reputation: number;
   // [MANIFEST 13: Ledger Integrity Pass] A forged finisher is excluded
@@ -35,7 +35,7 @@ export type RivalFinisher = {
   forged?: boolean;
 };
 
-export type RivalRow = RivalPair & {
+type RivalRow = RivalPair & {
   meetings: number;
   aWins: number;
   bWins: number;

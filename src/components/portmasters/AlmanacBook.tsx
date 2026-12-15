@@ -448,7 +448,9 @@ export function AlmanacBook({
                   {zh ? "航程" : "Voyages"}
                 </TabsTrigger>
               </TabsList>
-              <div className="max-h-[46vh] overflow-y-auto pr-1">
+              {/* A fixed height, not a cap: a short tab (Origins, Voyages)
+                  would otherwise shrink the book and move it on screen. */}
+              <div className="h-[46vh] overflow-y-auto pr-1">
                 {ALMANAC_TYPE_ORDER.map((type) => (
                   <TabsContent key={type} value={type} className="mt-2">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

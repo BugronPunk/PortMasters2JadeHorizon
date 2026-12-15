@@ -76,7 +76,7 @@ export function TradeLineBadge({
               >
                 {zh
                   ? `${thresholds.first} 件：`
-                  : `${thresholds.first} pieces: `}
+                  : `${thresholds.first} ${thresholds.first === 1 ? "piece" : "pieces"}: `}
                 {tn(info, "light", locale)}
               </div>
               <div

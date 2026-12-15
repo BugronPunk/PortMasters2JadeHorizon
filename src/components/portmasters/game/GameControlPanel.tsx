@@ -127,7 +127,7 @@ export function GameControlPanel({
 
       <div className="flex items-center gap-2">
         <span
-          className="hidden items-center gap-1.5 px-2 text-[11px] text-muted-foreground md:inline-flex"
+          className="hidden items-center gap-1.5 px-2 text-[11px] break-keep text-muted-foreground md:inline-flex"
           aria-live="polite"
           title={
             lastSavedAt
@@ -171,7 +171,7 @@ export function GameControlPanel({
           title={
             !canRestart
               ? zh
-                ? "每日航程只有一次机会，不可重来"
+                ? "每日航程只有一次机会，不能重新开始"
                 : "A Daily Voyage is one attempt and cannot be restarted"
               : isHost
                 ? zh

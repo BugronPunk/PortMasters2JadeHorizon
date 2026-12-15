@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { chooseCurio, startCharting } from "@/lib/game/engine";
@@ -24,7 +25,7 @@ export function CurioDraft({
   ctx,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   ctx: GameContext;
 }) {
   const { locale } = useLocale();

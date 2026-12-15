@@ -21,7 +21,7 @@ export type Age = {
   summaryZh: string;
 };
 
-export const AGES: readonly Age[] = [
+const AGES: readonly Age[] = [
   {
     id: "lender",
     name: "Age of the Lender",
@@ -50,22 +50,22 @@ export const AGES: readonly Age[] = [
   },
 ];
 
-export const AGE_ORDER: readonly AgeId[] = ["lender", "trader", "broker"];
+const AGE_ORDER: readonly AgeId[] = ["lender", "trader", "broker"];
 
 // Two week cadence, anchored at a fixed UTC instant so every client and
 // the server agree without storing the schedule anywhere.
 export const AGE_DURATION_DAYS = 14;
-export const AGE_DURATION_MS = AGE_DURATION_DAYS * 24 * 60 * 60 * 1000;
-export const AGE_EPOCH_MS = Date.UTC(2026, 0, 5);
+const AGE_DURATION_MS = AGE_DURATION_DAYS * 24 * 60 * 60 * 1000;
+const AGE_EPOCH_MS = Date.UTC(2026, 0, 5);
 
-export type AgeCycle = {
+type AgeCycle = {
   age: Age;
   index: number;
   startsAt: Date;
   endsAt: Date;
 };
 
-export function ageById(id: AgeId): Age {
+function ageById(id: AgeId): Age {
   return AGES.find((a) => a.id === id) ?? AGES[0];
 }
 
@@ -88,7 +88,7 @@ export function ageCycleForDate(date: number | Date): AgeCycle {
   };
 }
 
-export function ageForDate(date: number | Date): Age {
+function ageForDate(date: number | Date): Age {
   return ageCycleForDate(date).age;
 }
 
@@ -100,7 +100,7 @@ export function currentAgeCycle(now: number | Date = new Date()): AgeCycle {
   return ageCycleForDate(now);
 }
 
-export function currentAge(now: number | Date = new Date()): Age {
+function currentAge(now: number | Date = new Date()): Age {
   return currentAgeCycle(now).age;
 }
 
@@ -122,7 +122,7 @@ export function ageDaysRemaining(
 // ----- Age of the Lender -----
 // One extra Renown per ten Gold of a pledge that came back untouched, at
 // least one, capped per voyage so two captains cannot farm each other.
-export const AGE_LENDER_GOLD_PER_RENOWN = 10;
+const AGE_LENDER_GOLD_PER_RENOWN = 10;
 export const AGE_LENDER_RENOWN_CAP = 15;
 
 export function clampAgeLenderRenown(value: unknown): number {

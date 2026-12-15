@@ -15,8 +15,8 @@
 // pinned by a test in scripts/tests/unit.workers.ts so it cannot change
 // silently, but it is a balance question rather than a bug to fix here.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
-  ICONS,
   RECIPES,
   WAGES,
   WORKER_TYPES,
@@ -24,7 +24,7 @@ import {
   type WorkerTypeId,
 } from "../constants";
 import type { GameState } from "../types";
-import { hasCurio, hasModule, lineLit } from "./core";
+import { canPay, hasCurio, hasModule, lineLit } from "./core";
 import { activeChartTrait } from "./horizon";
 import { getHireCost, maintenanceDue } from "./pricing";
 
@@ -50,10 +50,10 @@ function hireSkillSource(
   return null;
 }
 
-export function hireWorker(state: GameState, type: string, logs: string[]) {
+export function hireWorker(state: GameState, type: string, logs: LogLine[]) {
   const wage = getHireCost(state, type);
-  if (state.money < wage) {
-    logs.push("❌ Insufficient funds to hire artisans!");
+  if (!canPay(state, wage)) {
+    logs.push({ key: "workers.cantHire" });
     return;
   }
   const list = state.workers[type as WorkerTypeId];
@@ -65,43 +65,42 @@ export function hireWorker(state: GameState, type: string, logs: string[]) {
     producedCount: 0,
     isSkilled: skill !== null,
   });
-  logs.push(
-    `${def.icon} Hired a ${def.label}! Wage: ${wage} Gold / Round (paid at round end)`,
-  );
+  logs.push({ key: "workers.hired", params: { worker: def.id, wage } });
   if (skill === "curio")
-    logs.push(`⭐ Your curio's craft shows: the ${def.label} arrives skilled.`);
+    logs.push({ key: "workers.skilledByCurio", params: { worker: def.id } });
   if (skill === "guild_hall")
-    logs.push(
-      `⭐ The Guild Hall's masters show their craft: the ${def.label} arrives skilled.`,
-    );
+    logs.push({ key: "workers.skilledByGuild", params: { worker: def.id } });
 }
 
 export function fireWorker(
   state: GameState,
   type: string,
   idx: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   const list = state.workers[type as WorkerTypeId];
   if (!list) return;
   const wage = WAGES[type];
-  const label = workerType(type)?.label ?? type;
   if (idx < 0 || idx >= list.length) return;
   if (state.money < wage) {
-    logs.push(`❌ Insufficient funds for ${label}'s severance: ${wage} Gold`);
+    logs.push({
+      key: "workers.cantSever",
+      params: { worker: type, gold: wage },
+    });
     return;
   }
   state.money -= wage;
   const worker = list.splice(idx, 1)[0];
-  logs.push(`💔 Dismissed a ${label}. Severance: ${wage} Gold`);
-  if (worker.task) logs.push(`  This artisan was making: ${worker.task}`);
+  logs.push({ key: "workers.dismissed", params: { worker: type, gold: wage } });
+  if (worker.task)
+    logs.push({ key: "workers.wasMaking", params: { good: worker.task } });
 }
 
 export function assignTask(
   state: GameState,
   type: string,
   task: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   const list = state.workers[type as WorkerTypeId];
   if (!list) return;
@@ -120,29 +119,35 @@ export function assignTask(
         // that failed to start. The check right above already knows exactly
         // which material and by how much; throwing that away here left the
         // player to go compare the recipe against their inventory by hand.
-        const short = Object.entries(recipe.materials)
-          .map(([m, a]) => {
-            const have = state.inventory[m] || 0;
-            return `${ICONS[m]}${m} ${have}/${a}${have < a ? " ⚠️" : ""}`;
-          })
-          .join(" + ");
-        logs.push(`❌ Material shortage to produce ${task}! (Have: ${short})`);
+        const short = Object.entries(recipe.materials).map(([m, a]) => ({
+          type: m,
+          have: state.inventory[m] || 0,
+          need: a,
+        }));
+        logs.push({
+          key: "workers.shortage",
+          params: { good: task, materials: short },
+        });
         return;
       }
       for (const [m, a] of Object.entries(recipe.materials))
         state.inventory[m] -= a;
       worker.task = task;
-      const matTxt = Object.entries(recipe.materials)
-        .map(([m, a]) => `${ICONS[m]}${m}×${a}`)
-        .join(" + ");
-      logs.push(`📋 Assigned: Produce ${ICONS[task]}${task} (Req: ${matTxt})`);
+      const used = Object.entries(recipe.materials).map(([m, a]) => ({
+        type: m,
+        n: a,
+      }));
+      logs.push({
+        key: "workers.assigned",
+        params: { good: task, materials: used },
+      });
       return;
     }
   }
-  logs.push("❌ All artisans are already assigned tasks!");
+  logs.push({ key: "workers.allBusy" });
 }
 
-export function processProduction(state: GameState, logs: string[]) {
+export function processProduction(state: GameState, logs: LogLine[]) {
   const bonus = state.modifierFlags.worker_bonus_production || 0;
   // [HORIZON 04] The Foreman's Whistle promotes after the first item.
   const promoteAt = hasCurio(state, "foremans_whistle") ? 1 : 2;
@@ -150,9 +155,9 @@ export function processProduction(state: GameState, logs: string[]) {
   // can only ever have hired an unlocked one, and an empty list costs nothing.
   const allLists = WORKER_TYPES.map((w) => ({
     list: state.workers[w.id] ?? [],
-    name: w.label,
+    id: w.id,
   }));
-  for (const { list, name } of allLists) {
+  for (const { list, id } of allLists) {
     for (const w of list) {
       if (w.task) {
         let base = w.isSkilled ? 2 : 1;
@@ -167,17 +172,29 @@ export function processProduction(state: GameState, logs: string[]) {
         // Artisan's Workshop module, or both, so it is labeled by amount
         // rather than credited to a boon that may not be in play.
         if (amt > base)
-          logs.push(
-            `✅ ${w.isSkilled ? "Skilled " : ""}${name} finished ${amt}× ${ICONS[w.task]}${w.task}! (+${amt - base} bonus)`,
-          );
+          logs.push({
+            key: "workers.finishedBonus",
+            params: {
+              worker: id,
+              skilled: w.isSkilled,
+              good: w.task,
+              n: amt,
+              bonus: amt - base,
+            },
+          });
         else if (w.isSkilled)
-          logs.push(
-            `✅ Skilled ${name} finished 2× ${ICONS[w.task]}${w.task}!`,
-          );
-        else logs.push(`✅ ${name} finished ${ICONS[w.task]}${w.task}!`);
+          logs.push({
+            key: "workers.finishedSkilled",
+            params: { worker: id, good: w.task },
+          });
+        else
+          logs.push({
+            key: "workers.finished",
+            params: { worker: id, good: w.task },
+          });
         if (w.producedCount >= promoteAt && !w.isSkilled) {
           w.isSkilled = true;
-          logs.push(`⭐ ${name} Promotion! Can now produce 2 items per round!`);
+          logs.push({ key: "workers.promoted", params: { worker: id } });
         }
         w.task = null;
       }
@@ -185,20 +202,19 @@ export function processProduction(state: GameState, logs: string[]) {
   }
 }
 
-// `announce` lets the settlement caller hold back the bankruptcy line until
+// Neither bill writes the bankruptcy line: the settlement caller does, once
 // it knows the Jade Cicada is not about to rescue the captain.
 export function payWages(
   state: GameState,
-  logs: string[],
-  announce = true,
+  logs: LogLine[],
 ): true | "bankruptcy" {
   // One pass over the roster rather than a hardcoded line per artisan type, so
   // a charter that brings new artisans is paid for without touching this.
   const bills = WORKER_TYPES.map((w) => {
     const count = (state.workers[w.id] ?? []).length;
     return {
+      id: w.id,
       count,
-      noun: count === 1 ? w.label : w.plural,
       due: count * getHireCost(state, w.id),
     };
   }).filter((b) => b.due > 0);
@@ -209,29 +225,31 @@ export function payWages(
     state.workerWages += total;
     state.roundCosts += total;
     for (const b of bills) {
-      logs.push(`💰 Paid wages for ${b.count} ${b.noun}: ${b.due} Gold`);
+      logs.push({
+        key: "workers.paid",
+        params: { worker: b.id, count: b.count, gold: b.due },
+      });
     }
     return true;
   }
-  logs.push(
-    `⚠️ Insufficient funds! Needed: ${total} Gold, Have: ${state.money} Gold`,
-  );
-  logs.push("💥 Could not pay wages, artisans strike...");
-  if (announce) logs.push("💥 Reputation collapsed, forced bankruptcy!");
+  logs.push({
+    key: "workers.cantPay",
+    params: { need: total, have: state.money },
+  });
+  logs.push({ key: "workers.strike" });
   return "bankruptcy";
 }
 
 export function payMaintenance(
   state: GameState,
-  logs: string[],
-  announce = true,
+  logs: LogLine[],
 ): true | "bankruptcy" {
   const cost = maintenanceDue(state);
   if (state.money >= cost) {
     state.money -= cost;
     state.maintenanceCosts += cost;
     state.roundCosts += cost;
-    logs.push(`💸 Paid Ship Maintenance Fee: ${cost} Gold`);
+    logs.push({ key: "maintenance.paid", params: { gold: cost } });
     return true;
   }
   if (state.money > 0) {
@@ -239,14 +257,12 @@ export function payMaintenance(
     state.money = 0;
     state.maintenanceCosts += paid;
     state.roundCosts += paid;
-    logs.push(`⚠️ Forced payment of ${paid} Gold (Needed ${cost} Gold)`);
-    if (announce) logs.push("⚠️ Funds depleted! Cannot continue sailing...");
+    logs.push({ key: "maintenance.forced", params: { paid, needed: cost } });
     return "bankruptcy";
   }
   // An empty purse, most often because a raid took every coin this round,
   // has nothing to pay with. Say so, rather than ending the voyage under a
   // maintenance header with no line beneath it.
-  logs.push(`⚠️ No Gold left to pay the Ship Maintenance Fee of ${cost} Gold`);
-  if (announce) logs.push("⚠️ Funds depleted! Cannot continue sailing...");
+  logs.push({ key: "maintenance.emptyPurse", params: { gold: cost } });
   return "bankruptcy";
 }

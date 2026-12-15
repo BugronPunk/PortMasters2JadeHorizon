@@ -6,6 +6,7 @@
 // or a developer needs to notice.
 // =====================================================================
 
+import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { createRng } from "../../src/lib/game/rng";
 
 type Result = { name: string; error?: string };
@@ -26,6 +27,11 @@ export function test(name: string, fn: () => void) {
   } catch (e) {
     results.push({ name: label, error: (e as Error).message });
   }
+}
+
+// The English of every ledger line, for tests that look for words in it.
+export function english(logs: LogLine[]): string[] {
+  return logs.map((line) => renderLog(line, "en"));
 }
 
 export function assert(cond: boolean, msg: string): asserts cond {

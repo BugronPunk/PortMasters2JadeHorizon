@@ -13,7 +13,7 @@ export function fleetFlagOn(value: string | undefined): boolean {
   return value === "1" || value === "true";
 }
 
-export type FleetRoom = {
+type FleetRoom = {
   hostId: string;
   started: boolean;
   mode: string;
@@ -28,7 +28,7 @@ export type FleetRoom = {
 // also use the shared Sea Chart, because Formation's Rendezvous has to put
 // every ship at the assessor's port on a leg's last round, and the assessor's
 // port is only the same for everyone on a shared chart.
-export type FleetRoomRefusal =
+type FleetRoomRefusal =
   "not_horizon" | "solo_voyage" | "daily_voyage" | "no_shared_chart";
 
 export function fleetRoomRefusal(room: FleetRoom): FleetRoomRefusal | null {
@@ -39,7 +39,7 @@ export function fleetRoomRefusal(room: FleetRoom): FleetRoomRefusal | null {
   return null;
 }
 
-export type CharterRefusal = FleetRoomRefusal | "not_host" | "already_started";
+type CharterRefusal = FleetRoomRefusal | "not_host" | "already_started";
 
 // Only the host charters, and only before the voyage starts.
 export function charterRefusal(

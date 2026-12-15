@@ -208,7 +208,7 @@ Tailwind v4 is configured entirely in CSS. The theme lives in the `@theme` block
 | `prisma.config.ts`                       | Where the Prisma CLI reads its connection string. Prisma 7 moved this out of the schema file.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `generated/prisma`                       | Generated client output. Gitignored, rebuilt by `prisma generate`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `scripts/tests`                          | The test suite, plain `tsx` scripts with no runner, plus the Playwright scenarios under `e2e/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `docs/`                                  | The Harbor Manifest (the design source for all eighteen harbor systems), the Horizon Plan (the approved roadmap for the roguelike Horizon Voyage, all ten features built), the Fleet Plan (the cooperative Fleet Voyage design and as built reference), the feature guide (every harbor and Horizon system in plain language, with steps to confirm each one works), the deployment guide, the difficulty tier design record, and the standalone single player build.                                                                                                                                                                                           |
+| `docs/`                                  | The Harbor Manifest (the design source for all eighteen harbor systems), the Horizon Plan (the approved roadmap for the roguelike Horizon Voyage, all ten features built), the Fleet Plan (the cooperative Fleet Voyage design and as built reference), the feature guide (every harbor and Horizon system in plain language, with steps to confirm each one works), the Ledger Plan (reworking how ledger lines are translated), the deployment guide, the difficulty tier design record, and the standalone single player build.                                                                                                                              |
 
 ## Development
 
@@ -229,7 +229,7 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 | `npm run typecheck`   | `tsc --noEmit`. The compiler alone, with no lint or tests.                                                                                                    |
 | `npm run check`       | Lint, the whole test suite, and the type check, in sequence.                                                                                                  |
 | `npm run verify`      | `check` followed by a production build.                                                                                                                       |
-| `npm test`            | The whole suite, seventeen files in sequence.                                                                                                                 |
+| `npm test`            | The whole suite, nineteen files in sequence.                                                                                                                  |
 | `npm run test:e2e`    | The Playwright scenarios against an isolated instance of the app. Slower, and not part of `npm test`.                                                         |
 | `npm run db:push`     | Syncs the schema straight to the database without recording a migration. Fastest way to a working local database.                                             |
 | `npm run db:migrate`  | `prisma migrate dev`. The right tool once you have actually changed `schema.prisma` and want the change recorded. Prompts for a name.                         |
@@ -243,7 +243,7 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 npm test
 ```
 
-That runs all seventeen suites in sequence. Each also runs on its own, as `npm run <suite>`:
+That runs all nineteen suites in sequence. Each also runs on its own, as `npm run <suite>`:
 
 | Suite                      | What it covers                                                                                                                         |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -264,6 +264,8 @@ That runs all seventeen suites in sequence. Each also runs on its own, as `npm r
 | `test:fleet`               | Fleet Voyage rules: tiers, Treasury, Tribute, Pardons, Rescue, Roles, Orders, Talents, Tidings, Ensigns, names and isolation           |
 | `test:manifest`            | Quick Start eligibility, Partial Sight bands, House Rally, Ages of the Ledger, and Captain's Rival records                             |
 | `test:isolation`           | A generated sweep of Classic and Horizon voyages staying deterministic, honest, free of Fleet hooks, with every ledger line in Chinese |
+| `test:ledger`              | Thousands of erratic voyages: every ledger line reads in Chinese, with no missing values or wrong plurals                              |
+| `test:soak`                | Seeded random play across Classic, Horizon and Fleet: every rule holds, every line reads in both languages, trades conserve Gold       |
 
 They are plain `tsx` scripts sharing a small harness, with no test runner, no database and no live server. The engine under test imports neither Prisma nor React, which is exactly why the Gold math for convoy and backing was pulled out of the socket closures in `src/server/realtime.ts` and into their own modules: a regression there now shows up in a fast deterministic test instead of only in a live room.
 

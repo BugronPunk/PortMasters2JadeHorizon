@@ -29,7 +29,7 @@ function dayHash(dayKey: string, salt: string): number {
   return h >>> 0;
 }
 
-export type DailyVoyage = {
+type DailyVoyage = {
   dayKey: string;
   difficulty: Difficulty;
   origin: OriginId;
@@ -96,7 +96,7 @@ export function dailyDateLabel(
 // Ranked by legs cleared, then Reputation, then Gold, exactly as the plan
 // states. The captain id is the final tie break so two equal runs always
 // print in the same order, which keeps the board stable between reads.
-export type DailyRankFields = {
+type DailyRankFields = {
   legsCleared: number;
   reputation: number;
   gold: number;
@@ -120,7 +120,7 @@ export function rankDailyResults<T extends DailyRankFields>(rows: T[]): T[] {
 // Reads the progress a save carries, for the live board while a daily is
 // still under way. The payload is a client written JSON blob, so every field
 // is treated as untrusted and a malformed one reads as zero.
-export type DailyProgress = {
+type DailyProgress = {
   legsCleared: number;
   reputation: number;
   gold: number;

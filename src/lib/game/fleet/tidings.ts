@@ -44,7 +44,7 @@ export type FleetTidingEffect = {
   redSails?: number;
 };
 
-export type FleetTidingOption = {
+type FleetTidingOption = {
   name: Bilingual;
   help: Bilingual;
   // The good outcome, certain unless odds are given.
@@ -56,7 +56,7 @@ export type FleetTidingOption = {
   volunteer?: boolean;
 };
 
-export type FleetTidingDef = {
+type FleetTidingDef = {
   name: Bilingual;
   story: Bilingual;
   options: Record<FleetTidingOptionId, FleetTidingOption>;
@@ -245,7 +245,7 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
   },
 };
 
-export function isFleetTidingId(raw: unknown): raw is FleetTidingId {
+function isFleetTidingId(raw: unknown): raw is FleetTidingId {
   return (
     typeof raw === "string" &&
     (FLEET_TIDING_IDS as readonly string[]).includes(raw)
@@ -332,7 +332,7 @@ type TidingRefusal =
   | "no_volunteer"
   | "volunteer_taken";
 
-export type FleetTidingResult<T> =
+type FleetTidingResult<T> =
   { ok: true; value: T } | { ok: false; reason: TidingRefusal };
 
 // One captain's answer. The server checks the room is on the Sea Chart of
@@ -429,7 +429,7 @@ export function tidingWinner(
   return tied[0];
 }
 
-export type FleetTidingOutcome = {
+type FleetTidingOutcome = {
   option: FleetTidingOption;
   effect: FleetTidingEffect;
   // null for a certain answer, otherwise whether the gamble paid.

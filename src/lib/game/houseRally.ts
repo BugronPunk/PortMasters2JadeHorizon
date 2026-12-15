@@ -16,7 +16,7 @@ import { isOriginId, type OriginId } from "./constants";
 export const HOUSE_RALLY_RENOWN_MULTIPLIER = 1.1;
 export const HOUSE_RALLY_BONUS_PERCENT = 10;
 
-export type HouseRallyResult = {
+type HouseRallyResult = {
   origin: OriginId;
   supporters: number;
   total: number;

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { Button } from "@/components/ui/button";
 import { ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
@@ -91,7 +92,7 @@ export function Welcome({
   onShowTutorial,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   isHost: boolean;

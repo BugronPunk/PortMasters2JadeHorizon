@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import type { GameContext, GameState } from "@/lib/game/types";
@@ -62,7 +63,7 @@ export function usePhaseSync(
   roomId: string,
   socket: Socket | null,
   game: GameState,
-  act: (fn: (g: GameState, logs: string[]) => void) => void,
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void,
   authed: boolean,
   myUserId: string,
   // [HORIZON 01] beginVoyage needs the captain's deterministic seed to roll
@@ -75,7 +76,7 @@ export function usePhaseSync(
   const [waiting, setWaiting] = useState(false);
   const [ready, setReady] = useState<ReadyState | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
-  const pendingFn = useRef<((g: GameState, logs: string[]) => void) | null>(
+  const pendingFn = useRef<((g: GameState, logs: LogLine[]) => void) | null>(
     null,
   );
   // [HORIZON 01] Guards the voyage opening against running twice for the same
@@ -364,7 +365,7 @@ export function usePhaseSync(
   }, [socket, authed, roomId]);
 
   const markReady = useCallback(
-    (fn: (g: GameState, logs: string[]) => void) => {
+    (fn: (g: GameState, logs: LogLine[]) => void) => {
       // A solo captain is the whole room, so there is nobody to vote with and
       // nothing to wait for: run the transition now. The server's ready
       // protocol is already skipped for solo rooms; this is the client half

@@ -51,7 +51,7 @@ export type RoomDetail = RoomSummary & { isMember: boolean };
 
 // [MANIFEST 17: Quick Start Match] The status returned by the quick start
 // queue endpoints. "waiting" while queued, "matched" with the harbor to enter.
-export type QuickStartStatus =
+type QuickStartStatus =
   | { status: "idle" }
   | { status: "waiting" }
   | { status: "matched"; room: RoomSummary };
@@ -99,7 +99,7 @@ export type AlmanacResponse = {
 
 // [HORIZON 10] Today's Daily Voyage, this captain's one attempt, and the
 // board among captains they have sailed with.
-export type DailyAssessmentPreview = {
+type DailyAssessmentPreview = {
   round: number;
   leg: number;
   demand: unknown;
@@ -172,7 +172,7 @@ export type ChatMessage = {
 // An API failure carries both tongues. The message field is localized once,
 // for a toast that fires and fades, but a form that stays on screen when the
 // locale changes redraws the same error through apiErrorText instead.
-export type ApiError = Error & { en: string; zh: string };
+type ApiError = Error & { en: string; zh: string };
 
 function apiError(en: string, zh: string): ApiError {
   return Object.assign(new Error(currentLocale() === "zh" ? zh : en), {

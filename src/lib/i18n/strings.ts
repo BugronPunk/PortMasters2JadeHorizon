@@ -39,6 +39,8 @@ const S: Record<string, Record<Locale, string>> = {
   chat: { en: "Chat", zh: "聊天" },
   new_player_tutorial: { en: "New Player Tutorial", zh: "新手教程" },
   continue: { en: "Continue", zh: "继续" },
+  next_page: { en: "Next", zh: "下一页" },
+  manual_contents: { en: "Contents", zh: "目录" },
   you: { en: "You", zh: "你" },
 
   // ----- Game terms -----

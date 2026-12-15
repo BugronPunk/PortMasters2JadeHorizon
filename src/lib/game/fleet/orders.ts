@@ -8,7 +8,7 @@
 // Nothing here changes the engine's rules outside a Fleet Voyage: without
 // the hook every reader sees a captain with no role.
 //
-// Sound the Shoals is the one order whose effect is a one-time change to the
+// Sound the Shoals is the one order whose effect is a one time change to the
 // save, so the hook keeps the keys of the orders already applied and a
 // reload can never reroll the same chart card twice.
 // =====================================================================
@@ -111,7 +111,7 @@ export function fleetRoleNeeded(
 }
 
 // Writes the round's effects onto the save, rerolling one chart card the
-// first time Sound the Shoals reaches a Scout. One-time keys are kept across
+// first time Sound the Shoals reaches a Scout. One time keys are kept across
 // rounds so nothing is ever applied twice.
 export function applyFleetRoleEffects(
   state: GameState,
@@ -150,7 +150,7 @@ export function applyFleetRoleEffects(
 // standing on. The previous column's leads are moved to the new port so the
 // chart stays connected. The card's own leads are kept: they describe where
 // the stop can sail next, not which port it is.
-export function rerollFleetChartCard(state: GameState): boolean {
+function rerollFleetChartCard(state: GameState): boolean {
   const chart = state.chart;
   if (!chart) return false;
   const offset = state.currentRound - chart.rounds[0];

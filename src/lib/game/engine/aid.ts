@@ -13,6 +13,7 @@
 // ceiling: two separate ceilings would just move the exploit from
 // whichever is capped to whichever is not. ./backingState imports it.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import { AID_REPUTATION_PER_GOLD, helperReputationCapFor } from "../constants";
 import type { GameState } from "../types";
 
@@ -20,7 +21,7 @@ import type { GameState } from "../types";
 export function receiveLoan(
   state: GameState,
   loan: { id: string; fromUserId: string; fromName: string; amount: number },
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.money += loan.amount;
   state.debts.push({
@@ -29,9 +30,10 @@ export function receiveLoan(
     counterpartyName: loan.fromName,
     amount: loan.amount,
   });
-  logs.push(
-    `🆘 ${loan.fromName} lent you ${loan.amount} Gold. Repay it before the voyage ends, or it's deducted automatically.`,
-  );
+  logs.push({
+    key: "aid.lentToYou",
+    params: { name: loan.fromName, gold: loan.amount },
+  });
 }
 
 // Reputation earned by helping another captain, whether by lending (see
@@ -44,15 +46,13 @@ export function receiveLoan(
 export function grantHelperReputation(
   state: GameState,
   rawGain: number,
-  logs: string[],
+  logs: LogLine[],
 ): number {
   const cap = helperReputationCapFor(state.difficulty);
   const headroom = Math.max(0, cap - state.helperReputationEarned);
   const granted = Math.min(Math.max(1, rawGain), headroom);
   if (granted <= 0) {
-    logs.push(
-      `🤝 No Reputation this time: you have already earned this voyage's full ${cap} for helping other captains.`,
-    );
+    logs.push({ key: "aid.reputationCapped", params: { cap } });
     return 0;
   }
   state.score += granted;
@@ -68,7 +68,7 @@ export function grantLoan(
     borrowerName: string;
     amount: number;
   },
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.money -= loan.amount;
   state.loansGiven.push({
@@ -83,11 +83,19 @@ export function grantLoan(
     logs,
   );
   if (repGain > 0) {
-    logs.push(
-      `🤝 Lent ${loan.borrowerName} ${loan.amount} Gold. Reputation +${repGain} for helping a fellow captain.`,
-    );
+    logs.push({
+      key: "aid.lentForReputation",
+      params: {
+        name: loan.borrowerName,
+        gold: loan.amount,
+        reputation: repGain,
+      },
+    });
   } else {
-    logs.push(`🤝 Lent ${loan.borrowerName} ${loan.amount} Gold.`);
+    logs.push({
+      key: "aid.lent",
+      params: { name: loan.borrowerName, gold: loan.amount },
+    });
   }
 }
 
@@ -95,18 +103,26 @@ export function grantLoan(
 // the debt's amount and lender from state.debts before calling this, the
 // same already known values pattern the Barter panel uses for posting
 // an offer, so it can relay the matching aid:repay itself right after.
-export function repayLoan(state: GameState, debtId: string, logs: string[]) {
+export function repayLoan(state: GameState, debtId: string, logs: LogLine[]) {
   const debt = state.debts.find((d) => d.id === debtId);
   if (!debt) return;
   if (state.money < debt.amount) {
-    logs.push(
-      `❌ Need ${debt.amount} Gold to repay ${debt.counterpartyName}, have ${state.money}`,
-    );
+    logs.push({
+      key: "aid.cantRepay",
+      params: {
+        need: debt.amount,
+        name: debt.counterpartyName,
+        have: state.money,
+      },
+    });
     return;
   }
   state.money -= debt.amount;
   state.debts = state.debts.filter((d) => d.id !== debtId);
-  logs.push(`💰 Repaid ${debt.counterpartyName}: ${debt.amount} Gold`);
+  logs.push({
+    key: "aid.repaid",
+    params: { name: debt.counterpartyName, gold: debt.amount },
+  });
 }
 
 // The lender's side of either a voluntary repayment or a forced one (see
@@ -116,11 +132,14 @@ export function receiveRepayment(
   debtId: string,
   amount: number,
   fromName: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.loansGiven = state.loansGiven.filter((l) => l.id !== debtId);
   state.money += amount;
-  logs.push(`💰 ${fromName} repaid you ${amount} Gold`);
+  logs.push({
+    key: "aid.repaidToYou",
+    params: { name: fromName, gold: amount },
+  });
 }
 
 // [MANIFEST 07: Bequest Routing] Called only on the original lender's own
@@ -134,10 +153,10 @@ export function clearRedirectedLoan(
   state: GameState,
   debtId: string,
   redirectedToName: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.loansGiven = state.loansGiven.filter((l) => l.id !== debtId);
-  logs.push(`🤝 Your bequest was paid out to ${redirectedToName}`);
+  logs.push({ key: "aid.bequest", params: { name: redirectedToName } });
 }
 
 // Called once, at the true end of the final round (see endRound in ./lifecycle), never
@@ -146,9 +165,9 @@ export function clearRedirectedLoan(
 // amount owed is what flags defaultedDebt for the endgame screen, rather
 // than bankrupting mid voyage, since by this point the voyage is ending
 // for everyone regardless.
-export function settleOutstandingDebts(state: GameState, logs: string[]) {
+export function settleOutstandingDebts(state: GameState, logs: LogLine[]) {
   if (!state.debts.length) return;
-  logs.push("\n📋=== Settling Outstanding Loans ===");
+  logs.push({ key: "aid.settling" });
   const settlements: {
     lenderId: string;
     lenderName: string;
@@ -156,7 +175,9 @@ export function settleOutstandingDebts(state: GameState, logs: string[]) {
     debtId: string;
   }[] = [];
   for (const debt of state.debts) {
-    const paid = Math.min(state.money, debt.amount);
+    // Never below zero: a purse in debt pays nothing, and the server refuses
+    // a negative repayment, which would leave the loan open.
+    const paid = Math.max(0, Math.min(state.money, debt.amount));
     state.money -= paid;
     // Reported even when paid is 0. This record is not only "credit the
     // lender", it is also the one signal that closes the debt on the server's
@@ -173,13 +194,15 @@ export function settleOutstandingDebts(state: GameState, logs: string[]) {
     });
     if (paid < debt.amount) {
       state.defaultedDebt = true;
-      logs.push(
-        `⚠️ Could not fully repay ${debt.counterpartyName}: paid ${paid} of ${debt.amount} Gold owed`,
-      );
+      logs.push({
+        key: "aid.shortfall",
+        params: { name: debt.counterpartyName, paid, owed: debt.amount },
+      });
     } else {
-      logs.push(
-        `💰 Settled outstanding loan to ${debt.counterpartyName}: ${paid} Gold`,
-      );
+      logs.push({
+        key: "aid.settled",
+        params: { name: debt.counterpartyName, gold: paid },
+      });
     }
   }
   state.debts = [];

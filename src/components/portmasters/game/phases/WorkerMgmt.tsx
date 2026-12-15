@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { Button } from "@/components/ui/button";
 import { ICONS, ITEM_NAMES_ZH, RECIPES, WAGES } from "@/lib/game/constants";
 import {
@@ -45,7 +46,7 @@ function WorkerList({
   list: Worker[];
   name: string;
   tasks: string[];
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   if (!list.length) return null;
@@ -129,7 +130,7 @@ export function WorkerMgmt({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the

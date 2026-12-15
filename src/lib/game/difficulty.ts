@@ -210,7 +210,7 @@ export function normalizeVoyageMode(value: unknown): VoyageMode {
 // lands in the early squeeze, when that captain has just paid for a crew and
 // typically holds 40 to 100 Gold, so it is set to be payable by a captain who
 // plans for it. Later legs follow the economy as it snowballs.
-export interface HorizonLegs {
+interface HorizonLegs {
   // Rounds in each leg, in order. They always sum to the tier's own rounds.
   legs: readonly number[];
   // Extra cards on both boards for each tier a leg opens, index 0 being the
@@ -326,7 +326,7 @@ export function finalTierFor(voyage: unknown): number {
 // Imperial mandate templates, ordered small to large, indexed by the mandates
 // schedule above and dealt by startPhase2 in ./engine/orders. Kept here so the
 // whole tier definition lives in one file.
-export interface MandateTemplate {
+interface MandateTemplate {
   size: "small" | "medium" | "large";
   port: string;
   resources: { type: string; required: number }[];

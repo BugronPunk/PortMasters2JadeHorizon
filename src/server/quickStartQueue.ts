@@ -29,7 +29,7 @@ import {
   type QuickStartRoomCandidate,
 } from "../lib/game/quickStart";
 
-export type QuickStartResult =
+type QuickStartResult =
   | { status: "idle" }
   | { status: "waiting" }
   | { status: "matched"; room: ReturnType<typeof roomSummary> };

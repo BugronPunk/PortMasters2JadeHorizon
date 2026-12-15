@@ -145,7 +145,8 @@ export function describeTidingChoice(
 }
 
 // What a priced choice asks for: the most Gold any of its outcomes charges,
-// counted only when an outcome pays something back besides Gold. A gamble,
+// counted when an outcome pays something back besides Gold, or when the choice
+// is marked priced because what it buys is not an effect. A gamble,
 // with a cost on one branch and a reward on another, is not priced and can
 // still be taken short; the engine's clamp covers that case. A priced choice
 // must be covered in full, so a captain never buys a curio or a cargo for
@@ -157,7 +158,9 @@ export function tidingChoiceCost(choice: TidingChoice): number {
       0,
     );
   const costs = choice.outcomes.map(costOf);
-  const priced = choice.outcomes.some((o, i) => costs[i] > 0 && paysBack(o));
+  const priced =
+    choice.priced === true ||
+    choice.outcomes.some((o, i) => costs[i] > 0 && paysBack(o));
   return priced ? Math.max(0, ...costs) : 0;
 }
 
@@ -594,14 +597,18 @@ export const TIDINGS: Tiding[] = [
     2,
     1,
     "A reaver captain pulls alongside and offers protection through these waters, at a price.",
-    choice(
-      "pay",
-      "Pay the reaver",
-      out(100, "The reaver takes your Gold and leaves you be.", {
-        kind: "gold",
-        amount: -20,
-      }),
-    ),
+    {
+      ...choice(
+        "pay",
+        "Pay the reaver",
+        out(100, "The reaver takes your Gold and leaves you be.", {
+          kind: "gold",
+          amount: -20,
+        }),
+      ),
+      // Paying is what keeps Ill Repute off, so an empty purse cannot pay.
+      priced: true,
+    },
     choice(
       "refuse",
       "Refuse",

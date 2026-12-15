@@ -16,9 +16,9 @@
 // generators. They were file private before the split purely because
 // everything lived in one file.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   COMMODITIES,
-  ICONS,
   PORTS_TIER0,
   PORTS_TIER1,
   PORTS_TIER2,
@@ -38,12 +38,13 @@ import {
   unlockedResourceDraw,
   unlockedResources,
 } from "../pools";
-import { createRng, pick, randInt, type Rng } from "../rng";
+import { createRng, pick, randInt, shuffle, type Rng } from "../rng";
 import type { GameContext, GameState, OrderCard, ResourceCard } from "../types";
 import { computeHarborPulse } from "../harborPulse";
 import {
   activeEdict,
   addOwnedAmount,
+  canPay,
   fleetEdictScale,
   fleetExtraCargoLots,
   fleetSkipPurchase,
@@ -62,7 +63,7 @@ import { getCardFinalCost } from "./pricing";
 // unlocked by now (see ./pools). Passed in rather than read from module scope
 // so these generators stay pure functions of (rng, pools) and a captain's
 // seeded draw depends only on the seed and the charter, never on mutable state.
-export type MarketPools = {
+type MarketPools = {
   resources: string[];
   products: string[];
   ports: string[];
@@ -92,14 +93,7 @@ export function dealPorts(
   count: number,
 ): string[] {
   const dealt: string[] = [];
-  while (dealt.length < count) {
-    const deck = [...ports];
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = randInt(rng, 0, i);
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    dealt.push(...deck);
-  }
+  while (dealt.length < count) dealt.push(...shuffle(rng, ports));
   return dealt.slice(0, count);
 }
 
@@ -334,23 +328,26 @@ export function applyHarborPulse(
 // mid voyage, and a fresh voyage already resets it through
 // createInitialGameState. Logged once here, at the moment it happens,
 // rather than every round afterward in startPhase1.
-export function applyTidewatchSurge(state: GameState, logs: string[]) {
+export function applyTidewatchSurge(state: GameState, logs: LogLine[]) {
   if (state.tidewatchSurge) return;
   state.tidewatchSurge = true;
-  logs.push(
-    `🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins the Port Purchase board, every round, for the rest of this voyage.`,
-  );
+  logs.push({ key: "market.tidewatch" });
 }
 
-export function purchaseCard(state: GameState, cardId: number, logs: string[]) {
+export function purchaseCard(
+  state: GameState,
+  cardId: number,
+  logs: LogLine[],
+) {
   const card = state.resourceCards.find((c) => c.id === cardId);
   if (!card) return;
   if (state.purchasedCards.includes(card.id)) return;
   const cost = getCardFinalCost(state, card);
-  if (state.money < cost) {
-    logs.push(
-      `❌ Insufficient funds! Need ${cost} Gold, Have ${state.money} Gold`,
-    );
+  if (!canPay(state, cost)) {
+    logs.push({
+      key: "market.cantAfford",
+      params: { need: cost, have: state.money },
+    });
     return;
   }
   state.money -= cost;
@@ -367,31 +364,43 @@ export function purchaseCard(state: GameState, cardId: number, logs: string[]) {
   state.purchaseCount++;
   if (card.isProductCard) {
     const r = card.resources[0];
-    logs.push(
-      `🛒 Bought Product at ${card.port}: ${ICONS[r.type]}${r.type}×${r.quantity} (@${r.price} Gold/item, Mat Cost ${r.materialCost} Gold), Total ${cost} Gold`,
-    );
-    logs.push("   💡 Tip: VAT applies when selling finished products");
+    logs.push({
+      key: "market.boughtProduct",
+      params: {
+        port: card.port,
+        good: r.type,
+        n: r.quantity!,
+        price: r.price!,
+        materials: r.materialCost!,
+        total: cost,
+      },
+    });
+    logs.push({ key: "market.vatTip" });
   } else {
-    const txt = card.resources
-      .map(
-        (r) => `${ICONS[r.type]}${r.type}×${r.quantity}(${r.price} Gold/item)`,
-      )
-      .join(" + ");
-    logs.push(`🛒 Bought at ${card.port}: ${txt}, Total ${cost} Gold`);
+    const lots = card.resources.map((r) => ({
+      type: r.type,
+      n: r.quantity!,
+      price: r.price!,
+    }));
+    logs.push({
+      key: "market.bought",
+      params: { port: card.port, lots, total: cost },
+    });
     // Worded for any source: a module (Smuggler's Hold, Kiln Cellar, Foreign
     // Quarter Pass) cuts the price just as often as a boon does.
     if (cost < card.totalCost)
-      logs.push(`   ✨ Discount applied! Saved ${card.totalCost - cost} Gold`);
+      logs.push({
+        key: "market.saved",
+        params: { gold: card.totalCost - cost },
+      });
   }
-  logs.push(
-    `📊 Purchased ${state.purchaseCount} cargo batch${state.purchaseCount === 1 ? "" : "es"}`,
-  );
+  logs.push({ key: "market.batches", params: { n: state.purchaseCount } });
 }
 
 export function startPhase1(
   state: GameState,
   ctx: GameContext,
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.phase = 1;
   state.purchaseCount = 0;
@@ -424,12 +433,10 @@ export function startPhase1(
     const openPorts = unlockedPorts(state, state.currentRound);
     const port = openPorts[Math.floor(farsightRng() * openPorts.length)];
     state.revealedIntel.push({ item, port });
-    logs.push(
-      `🔮 Farsight: 'Word from ${port}: High demand for ${item}!' (free)`,
-    );
+    logs.push({ key: "market.farsight", params: { port, good: item } });
   }
-  logs.push(`\n⚓=== Round ${state.currentRound} · Phase 1: Port Purchase ===`);
-  logs.push(`💰 Current Funds: ${state.money} Gold`);
+  logs.push({ key: "market.header", params: { round: state.currentRound } });
+  logs.push({ key: "market.funds", params: { gold: state.money } });
   // [ONLINE] Deterministic port market per captain, voyage and round.
   const marketRng = createRng(
     `${ctx.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:market`,
@@ -448,13 +455,16 @@ export function startPhase1(
       // [HORIZON 01] On a Horizon Voyage the new tier arrives with a new leg.
       const tier = unlockedTierFor(state, state.currentRound);
       const ports = [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2][tier] ?? [];
-      logs.push(
-        `🧭 Leg ${horizonLegFor(state.difficulty, state.currentRound)} begins and the horizon widens: ${ports.join(" and ")} open to trade, with ${tierPurchaseCount} cargo lots and as many buyers from this round on.`,
-      );
+      logs.push({
+        key: "market.horizonWidens",
+        params: {
+          leg: horizonLegFor(state.difficulty, state.currentRound),
+          ports: [...ports],
+          lots: tierPurchaseCount,
+        },
+      });
     } else {
-      logs.push(
-        `🗺️ The Silk Road Charter opens! The harbor grows busier: ${tierPurchaseCount} cargo lots and as many buyers from this round on.`,
-      );
+      logs.push({ key: "market.charter", params: { lots: tierPurchaseCount } });
     }
   }
   // [MANIFEST 03: Tidewatch Alerts] Purely additive on top of whatever the
@@ -471,18 +481,14 @@ export function startPhase1(
     ? Math.max(1, Math.round(2 * fleetEdictScale(state)))
     : 0;
   if (inspected)
-    logs.push(
-      inspectedLots === 2
-        ? "🌾 The Grain Inspector's edict: two fewer cargo lots at market this round."
-        : "🌾 The Grain Inspector's edict: one fewer cargo lot, halved by Friends Everywhere.",
-    );
+    logs.push({
+      key: inspectedLots === 2 ? "market.inspectorTwo" : "market.inspectorOne",
+    });
   // [HORIZON 02] Market Day adds two lots at the port that carries it.
   const chartTrait = activeChartTrait(state);
   const marketDay = chartTrait === "market_day";
   if (marketDay)
-    logs.push(
-      `🎪 Market Day at ${state.portOfCall}: two extra cargo lots crowd the quay.`,
-    );
+    logs.push({ key: "market.marketDay", params: { port: state.portOfCall! } });
   // [FLEET 05] Ships sailing together in a Fleet Voyage share the quay: one
   // fewer lot each, drawn the same way as the Grain Inspector's, so the lots
   // left are the ones that would have led the board. Null outside a fleet.
@@ -509,7 +515,7 @@ export function startPhase1(
   // [HORIZON 02] The port of call sets the market: every card is held there.
   const portOfCall = state.mode === "horizon" ? state.portOfCall : null;
   if (portOfCall)
-    logs.push(`⚓ The market is held at ${portOfCall}, your port of call.`);
+    logs.push({ key: "market.heldAt", params: { port: portOfCall } });
   // With no port of call, the board's ports are dealt up front, so each card
   // names a port the board has not yet shown until every open port has come round.
   const boardPorts = portOfCall
@@ -529,17 +535,14 @@ export function startPhase1(
   }
 }
 
-export function completePhase1(state: GameState, logs: string[]) {
+export function completePhase1(state: GameState, logs: LogLine[]) {
   if (state.purchaseCount === 0)
-    logs.push(
-      fleetSkipPurchase(state)
-        ? "⏭️ Port Purchase skipped: this ship volunteered for the fleet's tiding"
-        : "⏭️ Port Purchase skipped",
-    );
-  else
-    logs.push(
-      `✅ Port Purchase ended, bought ${state.purchaseCount} batch${state.purchaseCount === 1 ? "" : "es"}`,
-    );
+    logs.push({
+      key: fleetSkipPurchase(state)
+        ? "market.skippedForFleet"
+        : "market.skipped",
+    });
+  else logs.push({ key: "market.ended", params: { n: state.purchaseCount } });
   // [HORIZON 01 / MANIFEST 01] A solo room files no ready votes, so the
   // server's maybeAdvance never runs for it and can never hand back the
   // Harbor Pulse it builds at the top of a multiplayer round. The pulse is

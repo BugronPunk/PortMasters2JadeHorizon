@@ -188,7 +188,7 @@ export type VoyageChart = {
 };
 
 // One port actually sailed, kept for the Almanac's route page.
-export type RouteStep = {
+type RouteStep = {
   round: number;
   port: string;
 };
@@ -227,7 +227,7 @@ export type FleetRoleHook = {
   freeReroll: boolean;
   // What an escort costs this captain, as a multiplier of the usual rate.
   escortScale: number;
-  // One-time order effects already applied to this save, by key, so a
+  // One time order effects already applied to this save, by key, so a
   // reload cannot apply the same order twice.
   appliedOrders: string[];
 };
@@ -292,7 +292,7 @@ export type FleetTidingsHook = {
 // voyage: the starting Gold its rule takes. The epoch guards against a
 // second deduction after a restart, and its absence reads as no Ensign,
 // which is what every Classic and Horizon save carries.
-export type FleetEnsignHook = {
+type FleetEnsignHook = {
   epoch: number;
   startPenalty: number;
 };
@@ -334,6 +334,9 @@ export type TidingChoice = {
   // [BILINGUAL] The same label in Chinese.
   labelZh?: string;
   outcomes: TidingOutcome[];
+  // A payment that buys something its effects do not show, such as safety,
+  // so it must be covered in full like any other priced choice.
+  priced?: boolean;
 };
 
 export type Tiding = {
@@ -352,7 +355,7 @@ export type Tiding = {
 
 // One resolved story. The outcome index plus the choice id is enough to
 // recover the exact line, and it is what keeps a reload from rerolling.
-export type TidingRecord = {
+type TidingRecord = {
   round: number;
   port: string;
   tiding: string;
@@ -372,7 +375,7 @@ const ALL_PORTS: readonly string[] = [
   ...PORTS_TIER2,
 ];
 
-export type ResourceRef = {
+type ResourceRef = {
   type: string;
   required?: number;
   quantity?: number;

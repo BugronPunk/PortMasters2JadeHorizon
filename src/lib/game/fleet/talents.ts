@@ -53,7 +53,7 @@ export const FLEET_TALENT_BRANCH_IDS: readonly FleetTalentBranchId[] = [
 export const FLEET_TALENT_COSTS = [1, 2, 3, 4] as const;
 export const FLEET_TALENT_MAX_LEVEL = FLEET_TALENT_COSTS.length;
 
-// What the server-side Talents change. The engine-side ones live in the
+// What the server side Talents change. The engine side ones live in the
 // hook below.
 export const FLEET_TALENT_COMMISSION_SCALE = 0.15;
 export const FLEET_TALENT_TREASURY_SHARE = 0.1;
@@ -152,7 +152,7 @@ export function talentPurchasable(
   return nextTalentFor(talents, talentBranch(id)) === id;
 }
 
-export type TalentRefusal =
+type TalentRefusal =
   "unknown_talent" | "talent_owned" | "talent_locked" | "not_enough_honor";
 
 // Buys one Talent with Fleet Honor. Only the Council calls this, after the

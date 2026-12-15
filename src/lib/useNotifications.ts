@@ -1,12 +1,13 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type NotificationItem = {
   id: string;
   icon: string;
   title: string;
-  lines: string[];
+  lines: LogLine[];
   // A ledger notification's lines are engine text and need translating;
   // a chat notification's lines are a captain's own words and must not be.
   kind?: "ledger" | "chat";

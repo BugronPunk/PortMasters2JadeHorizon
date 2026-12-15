@@ -36,7 +36,7 @@ export function countsAsSolvent(outcome: VoyageOutcome): boolean {
   return outcome === "completed";
 }
 
-export type Finisher = {
+type Finisher = {
   userId: string;
   reputation: number;
   outcome: VoyageOutcome;

@@ -8,6 +8,7 @@
 // written, so Fleet adds nothing to the log translator Classic and Horizon
 // rely on; the deposit appears in the Fleet log instead.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import { WORKER_TYPES } from "../constants";
 import { hasCurio } from "../engine/core";
 import { getHireCost, maintenanceDue } from "../engine/pricing";
@@ -83,7 +84,7 @@ export function applyFleetRejoin(
   round: number,
   gold: number,
   settled: readonly FleetAdvance[],
-  logs: string[] = [],
+  logs: LogLine[] = [],
 ): void {
   const downRound = state.currentRound;
   state.gameOver = false;
@@ -102,7 +103,7 @@ export function applyFleetRejoin(
   if (!latest || latest.round < downRound) return;
   if (hasCurio(state, "imperial_writ")) {
     state.curiosSpent.push("imperial_writ");
-    logs.push("📜 The Imperial Writ is spent.");
+    logs.push({ key: "writ.spent" });
   }
   state.burdens = state.burdens.filter(
     (b) => b !== "under_watch" && b !== "owed_favor",

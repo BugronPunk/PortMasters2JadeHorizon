@@ -14,7 +14,7 @@
 // delivery against the captain's stored hold and the delivering client then
 // takes the goods from its own save, the same shape as a commission.
 // =====================================================================
-import { createRng, type Rng } from "../rng";
+import { createRng, shuffle, type Rng } from "../rng";
 import { COMMISSION_LINE_GOODS, commissionLinesForLeg } from "./commissions";
 import type { FleetEvent } from "./events";
 import type { FleetState } from "./state";
@@ -26,7 +26,7 @@ export const AUDIENCE_LEVY_PER_CAPTAIN = 1;
 // Gold the Treasury must still hold after the Tribute is paid.
 export const AUDIENCE_FEAT_PER_CAPTAIN = 20;
 
-export type FleetAudienceItem = { item: string; units: number };
+type FleetAudienceItem = { item: string; units: number };
 
 export type FleetAudience = {
   leg: number;
@@ -38,15 +38,6 @@ export type FleetAudience = {
   // null until the final Assessment is settled, then true or false.
   passed: boolean | null;
 };
-
-function shuffled<T>(items: readonly T[], rng: Rng): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 function isAudienceLeg(difficulty: unknown, leg: number): boolean {
   const tier = fleetTier(difficulty);
@@ -68,7 +59,7 @@ export function makeFleetAudience(
   const pool = commissionLinesForLeg(leg).flatMap((line) =>
     COMMISSION_LINE_GOODS[line].map((item) => item),
   );
-  const goods = shuffled(pool, rng).slice(
+  const goods = shuffle(rng, pool).slice(
     0,
     Math.min(AUDIENCE_LEVY_GOODS, pool.length),
   );
@@ -141,14 +132,14 @@ export function audienceLevyDone(audience: FleetAudience): boolean {
 }
 
 // Whether the Treasury holds the Feat after the Tribute has been paid.
-export function audienceFeatMet(
+function audienceFeatMet(
   state: Pick<FleetState, "treasury" | "audience">,
 ): boolean {
   if (!state.audience) return false;
   return state.treasury >= state.audience.feat;
 }
 
-export type LevyRefusal =
+type LevyRefusal =
   | "voyage_over"
   | "unknown_captain"
   | "captain_laid_up"
@@ -157,7 +148,7 @@ export type LevyRefusal =
   | "invalid_amount"
   | "not_enough_goods";
 
-export type LevyResult =
+type LevyResult =
   | { ok: true; value: { events: FleetEvent[]; complete: boolean } }
   | { ok: false; reason: LevyRefusal };
 

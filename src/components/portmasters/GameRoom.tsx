@@ -1,5 +1,6 @@
 "use client";
 
+import { renderLog } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { Socket } from "socket.io-client";
@@ -14,8 +15,6 @@ import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import { discoveriesFromGameState } from "@/lib/game/almanac";
 import {
-  APP_NAME,
-  APP_NAME_ZH,
   BROKERS_FAVOR_UNLOCK_LEVEL,
   guideText,
   tipsText,
@@ -699,7 +698,8 @@ export function GameRoom({
       inventory: state.game.inventory,
       workers: state.game.workers,
       equippedModules: state.game.equippedModules,
-      logs: state.logs.slice(-30),
+      logs: state.logs.slice(-30).map((line) => renderLog(line, "en")),
+      entries: state.logs.slice(-30),
     }),
     [state.game, state.logs],
   );
@@ -767,10 +767,13 @@ export function GameRoom({
   // Show an event notification bubble for each batch of new ledger entries.
   useEffect(() => {
     if (!state.loaded) return;
+    // Blank lines and round headings are left out, judged on the English.
     const lines = state.newLines
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0)
-      .filter((l) => !/^=+$/.test(l) && !/===\s.*===$/.test(l));
+      .map((l) => (typeof l === "string" ? l.trim() : l))
+      .filter((l) => {
+        const text = renderLog(l, "en").trim();
+        return text && !/^=+$/.test(text) && !/===\s.*===$/.test(text);
+      });
     if (lines.length === 0) return;
     notifications.push({
       icon: "📜",
@@ -885,7 +888,7 @@ export function GameRoom({
     if (!isHost) {
       toast.error(
         locale === "zh"
-          ? "只有房主可以重启航程"
+          ? "只有房主可以重新开始航程"
           : "Only the host can restart the voyage",
       );
       return;
@@ -901,7 +904,7 @@ export function GameRoom({
         {
           description:
             locale === "zh"
-              ? "可从港口大厅继续，但无法重启。新的航程会在世界标准时间零点到来。"
+              ? "可从港口大厅继续，但无法重新开始。新的航程会在世界标准时间零点到来。"
               : "It can be resumed from the Lobby, but not restarted. A new voyage comes at the next UTC day.",
         },
       );
@@ -1048,7 +1051,7 @@ export function GameRoom({
   }
 
   return (
-    <div className="pm-canvas flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden">
+    <div className="pm-canvas pm-game flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden">
       {/* Top bar */}
       <header className="relative z-30 shrink-0 px-2.5 pt-2.5 sm:px-5 lg:static [@media(max-height:520px)]:pt-1.5">
         <div className="pm-paper mx-auto flex min-h-[58px] w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-2xl px-3 py-2 sm:px-4 [@media(max-height:520px)]:min-h-[46px] [@media(max-height:520px)]:py-1">
@@ -1199,9 +1202,9 @@ export function GameRoom({
             roster listeners are never torn down by a tab switch. */}
         <Tabs
           defaultValue="voyage"
-          className="pm-fit flex min-h-0 flex-1 flex-col gap-2.5 lg:grid lg:grid-cols-[clamp(232px,21vw,292px)_minmax(0,1fr)_clamp(272px,24vw,348px)] lg:grid-rows-[minmax(206px,34%)_minmax(0,1fr)] lg:gap-3 lg:overflow-hidden [@media(max-height:520px)]:gap-1.5"
+          className="pm-fit pm-game-tabs flex min-h-0 flex-1 flex-col gap-2.5 lg:grid lg:grid-cols-[clamp(232px,21vw,292px)_minmax(0,1fr)_clamp(272px,24vw,348px)] lg:grid-rows-[minmax(206px,34%)_minmax(0,1fr)] lg:gap-3 lg:overflow-hidden [@media(max-height:520px)]:gap-1.5"
         >
-          <TabsList className="grid h-10 w-full shrink-0 grid-cols-4 lg:hidden [@media(max-height:520px)]:h-8">
+          <TabsList className="pm-game-tabbar grid h-10 w-full shrink-0 grid-cols-4 lg:hidden [@media(max-height:520px)]:h-8">
             <TabsTrigger value="voyage" className="px-1 text-[11px]">
               <Compass className="h-3.5 w-3.5" />{" "}
               {locale === "zh" ? "航程" : "Voyage"}
@@ -1226,10 +1229,10 @@ export function GameRoom({
           <TabsContent
             value="voyage"
             forceMount
-            className="flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block! lg:h-full"
+            className="pm-game-voyage flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block! lg:h-full"
           >
             <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-2.5">
-              <div className="min-h-0 flex-1">
+              <div className="pm-game-stage min-h-0 flex-1">
                 <GamePhasePanel
                   game={state.game}
                   ctx={ctx}
@@ -1249,7 +1252,7 @@ export function GameRoom({
                   colorFor={colorFor}
                 />
               </div>
-              <div className="shrink-0 space-y-2">
+              <div className="pm-game-controls shrink-0 space-y-2">
                 <GameControlPanel
                   game={state.game}
                   saving={state.saving}
@@ -1286,7 +1289,7 @@ export function GameRoom({
                       <kbd className="rounded bg-foreground/[0.06] px-1.5 py-0.5">
                         Ctrl+R
                       </kbd>{" "}
-                      {locale === "zh" ? "重启" : "Restart"}
+                      {locale === "zh" ? "重新开始" : "Restart"}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1">
@@ -1308,7 +1311,7 @@ export function GameRoom({
           <TabsContent
             value="ship"
             forceMount
-            className="flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block! lg:h-full"
+            className="pm-game-side flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block! lg:h-full"
           >
             <div className="pm-paper h-full min-w-0 overflow-hidden rounded-2xl p-2.5">
               <GameStatusPanel
@@ -1328,7 +1331,7 @@ export function GameRoom({
           <TabsContent
             value="crew"
             forceMount
-            className="flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-3 lg:row-start-1 lg:block! lg:h-full"
+            className="pm-game-side flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-3 lg:row-start-1 lg:block! lg:h-full"
           >
             <div className="h-full min-h-0">
               <MembersPanel
@@ -1346,7 +1349,7 @@ export function GameRoom({
           <TabsContent
             value="chat"
             forceMount
-            className="flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-3 lg:row-start-2 lg:block! lg:h-full"
+            className="pm-game-side flex min-h-0 min-w-0 flex-1 flex-col data-[state=inactive]:hidden lg:col-start-3 lg:row-start-2 lg:block! lg:h-full"
           >
             <div className="pm-paper flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
               <Tabs
@@ -1405,11 +1408,6 @@ export function GameRoom({
         open={guideOpen}
         onOpenChange={setGuideOpen}
         title={locale === "zh" ? "航海指南" : "Navigation Guide"}
-        description={
-          locale === "zh"
-            ? `${APP_NAME_ZH} 的规则与快捷键`
-            : `${APP_NAME} rules and shortcuts`
-        }
         icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}
         text={guideText(
           state.game.difficulty,
@@ -1422,9 +1420,6 @@ export function GameRoom({
         open={tipsOpen}
         onOpenChange={setTipsOpen}
         title={locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
-        description={
-          locale === "zh" ? "免于破产的要诀" : "Bankruptcy avoidance strategies"
-        }
         icon={
           <Lightbulb className="h-5 w-5 text-amber-600 dark:text-amber-400" />
         }
@@ -1495,7 +1490,7 @@ export function GameRoom({
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           onClick={() => setTipsOpen(true)}
-          className="fixed bottom-5 right-5 pm-grad-amber text-white rounded-full h-12 w-12 flex items-center justify-center shadow-lg z-40"
+          className="fixed bottom-24 right-5 pm-grad-amber text-white rounded-full h-12 w-12 flex items-center justify-center shadow-lg z-40"
           title={locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
         >
           <LifeBuoy className="h-5 w-5" />

@@ -23,6 +23,7 @@ import { run as adminConsole } from "./scenarios/adminConsole";
 import { run as almanac } from "./scenarios/almanac";
 import { run as jadeSeals } from "./scenarios/jadeSeals";
 import { run as dailyVoyage } from "./scenarios/dailyVoyage";
+import { run as manuals } from "./scenarios/manuals";
 import { runOff as fleetOff, runOn as fleetOn } from "./scenarios/fleetVoyage";
 
 async function main() {
@@ -49,10 +50,11 @@ async function main() {
     await almanac(server.baseUrl);
     await jadeSeals(server.baseUrl);
     await dailyVoyage(server.baseUrl);
+    await manuals(server.baseUrl);
     await fleetOff(server.baseUrl);
 
     // Next allows only one dev server per working directory, so the first
-    // instance is fully stopped before the Fleet-enabled one starts.
+    // instance is fully stopped before the Fleet enabled one starts.
     await server.stop();
     server = null;
     console.log("Starting a second instance with Fleet Voyage switched on...");

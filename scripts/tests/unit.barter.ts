@@ -18,6 +18,7 @@
 //
 // Run with: npx tsx scripts/tests/unit.barter.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   createInitialGameState,
@@ -44,7 +45,7 @@ suite("postBarterOffer :: the four constraints");
 
 test("refuses to barter an item for itself, and changes nothing", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = g.inventory.Hemp;
   const ok = postBarterOffer(g, "Hemp", 2, "Hemp", 3, logs);
   assertEqual(ok, false, "an item for itself offer must be rejected");
@@ -57,7 +58,7 @@ test("refuses to barter an item for itself, and changes nothing", () => {
 
 test("refuses fractional amounts on either side", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   assertEqual(
     postBarterOffer(g, "Hemp", 1.5, "Silk", 1, logs),
     false,
@@ -73,7 +74,7 @@ test("refuses fractional amounts on either side", () => {
 
 test("refuses zero and negative amounts, so an offer can never mint goods", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   assertEqual(
     postBarterOffer(g, "Hemp", 0, "Silk", 1, logs),
     false,
@@ -100,7 +101,7 @@ test("refuses zero and negative amounts, so an offer can never mint goods", () =
 
 test("refuses to offer more than the captain actually holds", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const ok = postBarterOffer(g, "Hemp", 9, "Silk", 1, logs);
   assertEqual(ok, false, "offering 9 Hemp while holding 8 must be rejected");
   assertEqual(g.inventory.Hemp, 8, "a rejected offer must not escrow anything");
@@ -110,7 +111,7 @@ suite("postBarterOffer :: escrow");
 
 test("a successful offer escrows the offered goods immediately", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const ok = postBarterOffer(g, "Hemp", 3, "Silk", 1, logs);
   assertEqual(ok, true, "a valid offer should be accepted");
   assertEqual(
@@ -125,7 +126,7 @@ test("escrow blocks double spending the same goods across two offers", () => {
   // time. Without it a captain could post all 8 Hemp twice and have both
   // offers accepted.
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   assertEqual(
     postBarterOffer(g, "Hemp", 8, "Silk", 1, logs),
     true,
@@ -141,7 +142,7 @@ test("escrow blocks double spending the same goods across two offers", () => {
 
 test("Gold is barterable and escrows out of the purse, not the hold", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const ok = postBarterOffer(g, "Gold", 40, "Silk", 2, logs);
   assertEqual(ok, true, "Gold should be a valid offer item");
   assertEqual(g.money, 60, "offered Gold should leave the purse immediately");
@@ -154,7 +155,7 @@ test("Gold is barterable and escrows out of the purse, not the hold", () => {
 
 test("a captain cannot offer more Gold than they hold", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   assertEqual(
     postBarterOffer(g, "Gold", 101, "Silk", 1, logs),
     false,
@@ -167,7 +168,7 @@ suite("refundBarterOffer");
 
 test("a refund returns exactly what was escrowed, leaving the hold whole", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   postBarterOffer(g, "Hemp", 3, "Silk", 1, logs);
   refundBarterOffer(g, "Hemp", 3, logs);
   assertEqual(
@@ -179,7 +180,7 @@ test("a refund returns exactly what was escrowed, leaving the hold whole", () =>
 
 test("a Gold refund returns to the purse", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   postBarterOffer(g, "Gold", 25, "Tea", 1, logs);
   refundBarterOffer(g, "Gold", 25, logs);
   assertEqual(g.money, 100, "post then refund should restore the full purse");
@@ -189,7 +190,7 @@ suite("acceptBarterOffer");
 
 test("refuses when the accepting captain cannot pay the requested item", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const ok = acceptBarterOffer(g, "Tea", 4, "Hemp", 2, logs);
   assertEqual(ok, false, "paying 4 Tea while holding 3 must be rejected");
   assertEqual(g.inventory.Tea, 3, "a rejected accept must not spend anything");
@@ -202,7 +203,7 @@ test("refuses when the accepting captain cannot pay the requested item", () => {
 
 test("a successful accept pays the request and receives the offer", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const ok = acceptBarterOffer(g, "Tea", 2, "Hemp", 5, logs);
   assertEqual(ok, true, "a payable accept should succeed");
   assertEqual(g.inventory.Tea, 1, "the requested item should be paid out");
@@ -211,7 +212,7 @@ test("a successful accept pays the request and receives the offer", () => {
 
 test("accepting an offer paid in Gold moves the purse and the hold together", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const ok = acceptBarterOffer(g, "Gold", 30, "Silk", 4, logs);
   assertEqual(ok, true, "paying in Gold should succeed when affordable");
   assertEqual(g.money, 70, "the Gold price should leave the purse");
@@ -222,7 +223,7 @@ suite("settleBarterTrade");
 
 test("the poster receives the requested item, having already paid at post time", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   postBarterOffer(g, "Hemp", 4, "Silk", 2, logs);
   assertEqual(g.inventory.Hemp, 4, "setup: the offer escrowed 4 Hemp");
   settleBarterTrade(g, "Silk", 2, logs);
@@ -242,7 +243,7 @@ suite("a completed trade conserves goods across both captains");
 test("no goods are created or destroyed by a full two sided trade", () => {
   const alice = captain();
   const bob = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
 
   const hempBefore = alice.inventory.Hemp + bob.inventory.Hemp;
   const silkBefore = alice.inventory.Silk + bob.inventory.Silk;
@@ -276,7 +277,7 @@ test("no goods are created or destroyed by a full two sided trade", () => {
 test("Gold is conserved the same way when it is the traded item", () => {
   const alice = captain();
   const bob = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
 
   const goldBefore = alice.money + bob.money;
   const teaBefore = alice.inventory.Tea + bob.inventory.Tea;
@@ -307,7 +308,7 @@ test("Gold is conserved the same way when it is the traded item", () => {
 
 test("an offer that expires unaccepted is refunded, leaving both captains whole", () => {
   const alice = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const hempBefore = alice.inventory.Hemp;
 
   postBarterOffer(alice, "Hemp", 6, "Silk", 3, logs);
@@ -325,7 +326,7 @@ suite("completeBarterPhase");
 
 test("refunds every unmatched offer, not just the first", () => {
   const g = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   postBarterOffer(g, "Hemp", 3, "Silk", 1, logs);
   postBarterOffer(g, "Tea", 2, "Silk", 1, logs);
   assertEqual(g.inventory.Hemp, 5, "setup: Hemp escrowed");
@@ -345,7 +346,7 @@ test("refunds every unmatched offer, not just the first", () => {
 
 test("advances to worker management whether or not anything was refunded", () => {
   const withRefunds = captain();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   postBarterOffer(withRefunds, "Hemp", 1, "Silk", 1, logs);
   completeBarterPhase(withRefunds, [{ item: "Hemp", amount: 1 }], logs);
   assertEqual(

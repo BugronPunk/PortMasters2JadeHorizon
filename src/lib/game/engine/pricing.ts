@@ -34,7 +34,7 @@ import {
 } from "./core";
 import { activeChartTrait } from "./horizon";
 
-export type PriceStep = { label: string; delta: number };
+type PriceStep = { label: string; delta: number };
 export type PriceBreakdown = {
   base: number;
   steps: PriceStep[];
@@ -116,7 +116,7 @@ export function explainTransportCost(
           ? "Minimum freight"
           : hasCurio(state, "tide_table")
             ? "Minimum freight (Tide Table curio)"
-            : "Minimum freight (Ride the Wind talent)",
+            : "Minimum freight (Ride the Wind Talent)",
       delta: floor - cost,
     });
     cost = floor;
@@ -256,7 +256,7 @@ export function explainVAT(
   const talentScale = fleetVatScale(state);
   if (talentScale < 1 && vat > 0) {
     const next = Math.floor(vat * talentScale);
-    steps.push({ label: "Half the Duty talent (halved)", delta: next - vat });
+    steps.push({ label: "Half the Duty Talent (halved)", delta: next - vat });
     vat = next;
   }
   if (activeEdict(state) === "customs_censor" && vat > 0) {

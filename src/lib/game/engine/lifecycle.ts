@@ -14,8 +14,8 @@
 // someone joining a room mid voyage land where everyone else already is
 // rather than back at round 1.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
-  APP_NAME,
   MERCHANT_RATINGS,
   type MerchantRating,
   type OriginId,
@@ -38,7 +38,6 @@ import {
   choosePortOfCall,
   currentAssessment,
   dealCurioOffer,
-  describeDemand,
   impoundsOnFail,
   pendingTiding,
   rollHorizonVoyage,
@@ -63,9 +62,9 @@ import { payMaintenance, payWages, processProduction } from "./workers";
 // chart's seed stream can be reached from the UI without forcing every
 // existing test call site to grow an argument. Without it the chart falls
 // back to its own fixed seed, which is still deterministic.
-function endRound(state: GameState, logs: string[], ctx?: GameContext) {
-  logs.push(`\n📊=== Round ${state.currentRound} Summary ===`);
-  logs.push(`💰 Revenue this round: ${state.roundRevenue} Gold`);
+function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
+  logs.push({ key: "round.header", params: { round: state.currentRound } });
+  logs.push({ key: "round.revenue", params: { gold: state.roundRevenue } });
   // roundCosts is already the round's whole bill: every purchase, every
   // order's freight, and the wages and maintenance paid in Phase 3 each add
   // to it as they happen. The original build added wages and maintenance on
@@ -79,17 +78,20 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
     state.workerWages -
     state.maintenanceCosts -
     state.otherCosts;
-  logs.push(`💸 Total Cost this round: ${totalCost} Gold`);
-  logs.push(`   🔧 Maintenance: ${state.maintenanceCosts} Gold`);
-  logs.push(`   📦 Materials: ${state.materialCosts} Gold`);
-  logs.push(`   ⚓ Freight: ${freight} Gold`);
+  logs.push({ key: "round.totalCost", params: { gold: totalCost } });
+  logs.push({
+    key: "round.maintenance",
+    params: { gold: state.maintenanceCosts },
+  });
+  logs.push({ key: "round.materials", params: { gold: state.materialCosts } });
+  logs.push({ key: "round.freight", params: { gold: freight } });
   // Only shown when a Tiding loss or a temple purchase landed this round, so
   // the familiar four line ledger is unchanged for every other captain.
   if (state.otherCosts > 0)
-    logs.push(`   🧾 Other Costs: ${state.otherCosts} Gold`);
-  logs.push(`   👥 Wages: ${state.workerWages} Gold`);
+    logs.push({ key: "round.otherCosts", params: { gold: state.otherCosts } });
+  logs.push({ key: "round.wages", params: { gold: state.workerWages } });
   const preTax = state.roundRevenue - totalCost;
-  logs.push(`📈 Pre tax Profit: ${preTax} Gold`);
+  logs.push({ key: "round.preTaxProfit", params: { gold: preTax } });
   const tax = calcIncomeTax(state, preTax);
   if (tax > 0) {
     state.money -= tax;
@@ -101,16 +103,14 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
     const rate = Math.round(
       incomeTaxRate(state) * incomeTaxModuleFactor(state) * 100,
     );
-    logs.push(`🏛️ Income Tax Paid (${rate}%): ${tax} Gold`);
+    logs.push({ key: "tax.income", params: { percent: rate, gold: tax } });
   } else if (preTax > 0 && lacquerLedgerWaives(state))
-    logs.push(
-      "📒 Lacquer Ledger: three or more orders this round, so no income tax is due",
-    );
-  else logs.push("🏛️ No profit, no income tax due");
+    logs.push({ key: "tax.lacquer" });
+  else logs.push({ key: "tax.noProfit" });
   // vatPaid runs for the whole voyage (the endgame adds it to the total
   // taxes paid), so it is labeled as the running total it is.
   if (state.vatPaid > 0)
-    logs.push(`🧾 VAT paid so far this voyage: ${state.vatPaid} Gold`);
+    logs.push({ key: "tax.vatSoFar", params: { gold: state.vatPaid } });
 
   state.modifierFlags = {};
   state.activeBoonId = null;
@@ -128,7 +128,7 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
     endGame(state, logs);
     return;
   }
-  logs.push(`\n🔄=== Preparing for Round ${state.currentRound} ===`);
+  logs.push({ key: "round.preparing", params: { round: state.currentRound } });
   state.phase = 0;
   state.purchaseCount = 0;
   state.orderCount = 0;
@@ -142,18 +142,15 @@ function endRound(state: GameState, logs: string[], ctx?: GameContext) {
   else startBoonDrafting(state, logs);
 }
 
-export function completePhase2(state: GameState, logs: string[]) {
-  if (state.orderCount === 0) logs.push("⏭️ Trade Transaction skipped");
-  else
-    logs.push(
-      `✅ Trade Transaction ended, completed ${state.orderCount} trade${state.orderCount === 1 ? "" : "s"}`,
-    );
+export function completePhase2(state: GameState, logs: LogLine[]) {
+  if (state.orderCount === 0) logs.push({ key: "trade.skipped" });
+  else logs.push({ key: "trade.ended", params: { n: state.orderCount } });
   startPhase3(state, logs);
 }
 
-function startPhase3(state: GameState, logs: string[]) {
+function startPhase3(state: GameState, logs: LogLine[]) {
   state.phase = 3;
-  logs.push("\n👥=== Processing Artisan Production ===");
+  logs.push({ key: "crew.production" });
   processProduction(state, logs);
 }
 
@@ -170,32 +167,33 @@ function startPhase3(state: GameState, logs: string[]) {
 // leg, the Imperial Assessment is settled: a failure that impounds ends the
 // voyage here, and a pass before the final leg offers a choice of curios
 // before the Shipyard.
-export function finishSettlement(state: GameState, logs: string[]) {
-  logs.push("\n💰=== Paying Artisan Wages ===");
+export function finishSettlement(state: GameState, logs: LogLine[]) {
+  logs.push({ key: "crew.wagesHeader" });
   let saved = false;
-  const wageResult = payWages(state, logs, false);
+  const wageResult = payWages(state, logs);
   if (wageResult === "bankruptcy") {
     if (!spendJadeCicada(state, "wages", logs)) {
-      logs.push("💥 Reputation collapsed, forced bankruptcy!");
+      logs.push({ key: "bankrupt.reputation" });
       return goBankrupt(state, logs);
     }
     saved = true;
   }
-  logs.push(`\n🔧=== Round ${state.currentRound} · Phase 3: Settlement ===`);
+  logs.push({
+    key: "settlement.header",
+    params: { round: state.currentRound },
+  });
   if (saved) {
     // The Cicada's creditors have already taken everything, so the round's
     // maintenance is waived with the rest of the bills. Named in the log
     // rather than left to a "no Gold left" line.
-    logs.push(
-      "🪲 The Jade Cicada's creditors waive this round's ship maintenance as well.",
-    );
+    logs.push({ key: "settlement.maintenanceWaived" });
   } else {
-    const maintResult = payMaintenance(state, logs, false);
+    const maintResult = payMaintenance(state, logs);
     if (
       maintResult === "bankruptcy" &&
       !spendJadeCicada(state, "maintenance", logs)
     ) {
-      logs.push("⚠️ Funds depleted! Cannot continue sailing...");
+      logs.push({ key: "bankrupt.funds" });
       return goBankrupt(state, logs);
     }
   }
@@ -220,7 +218,7 @@ export function finishSettlement(state: GameState, logs: string[]) {
 // does, so outstanding loans are settled here too. Without this call the
 // server never hears the loan close: the lender is never credited what the
 // purse could cover, and a Backer's pledge is neither returned nor called.
-function goBankrupt(state: GameState, logs: string[]) {
+function goBankrupt(state: GameState, logs: LogLine[]) {
   settleOutstandingDebts(state, logs);
   state.gameOver = true;
   state.phase = "bankruptcy";
@@ -235,17 +233,17 @@ function goBankrupt(state: GameState, logs: string[]) {
 // since the lender is owed the same either way.
 // [FLEET 04] Exported, unchanged, so a fleet that fails its shared Assessment
 // impounds each captain's ship through this same ending.
-export function impound(state: GameState, logs: string[]) {
-  logs.push("⛓️ The assessor impounds your ship. The voyage ends here.");
+export function impound(state: GameState, logs: LogLine[]) {
+  logs.push({ key: "end.impounded" });
   settleOutstandingDebts(state, logs);
   state.gameOver = true;
   state.phase = "endgame";
   state.outcome = "impounded";
-  logs.push("\n" + "=".repeat(50));
-  logs.push(`🎮 ${APP_NAME} · Voyage Impounded`);
-  logs.push(`💰 Final Funds: ${state.money} Gold`);
-  logs.push(`🏆 Final Reputation: ${state.score}`);
-  logs.push("=".repeat(50));
+  logs.push({ key: "divider.spaced" });
+  logs.push({ key: "end.impoundedTitle" });
+  logs.push({ key: "end.funds", params: { gold: state.money } });
+  logs.push({ key: "end.reputation", params: { reputation: state.score } });
+  logs.push({ key: "divider" });
 }
 
 // [HORIZON 04] Keeps the chosen curio and moves on to the Shipyard. A choice
@@ -254,7 +252,7 @@ export function impound(state: GameState, logs: string[]) {
 export function chooseCurio(
   state: GameState,
   id: string,
-  logs: string[],
+  logs: LogLine[],
   ctx?: GameContext,
 ) {
   if (!takeCurio(state, id, logs)) return;
@@ -266,19 +264,17 @@ export function chooseCurio(
   startPhase4(state, logs);
 }
 
-function startPhase4(state: GameState, logs: string[]) {
+function startPhase4(state: GameState, logs: LogLine[]) {
   state.phase = 4;
-  logs.push(
-    `\n🚢=== Round ${state.currentRound} · Phase 4: Shipyard & Modules ===`,
-  );
+  logs.push({ key: "shipyard.header", params: { round: state.currentRound } });
 }
 
 export function skipUpgrade(
   state: GameState,
-  logs: string[],
+  logs: LogLine[],
   ctx?: GameContext,
 ) {
-  logs.push("⏭️ Skipped Shipyard Actions");
+  logs.push({ key: "shipyard.skipped" });
   endRound(state, logs, ctx);
 }
 
@@ -296,31 +292,34 @@ export function merchantRatingForScore(score: number): MerchantRating {
   );
 }
 
-function endGame(state: GameState, logs: string[]) {
+function endGame(state: GameState, logs: LogLine[]) {
   state.gameOver = true;
   state.phase = "endgame";
   // [HORIZON 03] The ending the server crowns and grants merits from. A
   // default reaches this screen too, which is why it needs saying.
   state.outcome = state.defaultedDebt ? "defaulted" : "completed";
-  logs.push("\n" + "=".repeat(50));
-  logs.push(`🎮 ${APP_NAME} · Game Over!`);
-  logs.push(`💰 Final Funds: ${state.money} Gold`);
-  logs.push(`🏆 Final Reputation: ${state.score}`);
-  logs.push(`🧾 Total Taxes Paid: ${state.vatPaid + state.incomeTaxPaid} Gold`);
-  let rating: string;
-  if (state.defaultedDebt) {
-    rating = "💥 Defaulted on a Loan";
-  } else {
-    const r = merchantRatingForScore(state.score);
-    rating = `${r.icon} ${r.label}`;
-  }
-  logs.push(`📈 Rating: ${rating}`);
-  logs.push("=".repeat(50));
+  logs.push({ key: "divider.spaced" });
+  logs.push({ key: "end.title" });
+  logs.push({ key: "end.funds", params: { gold: state.money } });
+  logs.push({ key: "end.reputation", params: { reputation: state.score } });
+  logs.push({
+    key: "end.taxes",
+    params: { gold: state.vatPaid + state.incomeTaxPaid },
+  });
+  logs.push(
+    state.defaultedDebt
+      ? { key: "end.defaulted" }
+      : {
+          key: "end.rating",
+          params: { rating: merchantRatingForScore(state.score).label },
+        },
+  );
+  logs.push({ key: "divider" });
 }
 
 export function restartGame(
   state: GameState,
-  logs: string[],
+  logs: LogLine[],
   startingGoldBonus: number = 0,
   renownLevel: number = 1,
   voyageEpoch: number = 0,
@@ -370,7 +369,7 @@ export function restartGame(
 export function beginVoyage(
   state: GameState,
   ctx: GameContext,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (state.mode === "horizon") {
     rollHorizonVoyage(state, ctx);
@@ -378,11 +377,12 @@ export function beginVoyage(
     // the first chart is drawn, so its starting goods and Gold are already
     // aboard when the first port is picked.
     applyOrigin(state, logs);
-    logs.push("\n⚖️=== The Emperor's Assessments ===");
+    logs.push({ key: "assessments.title" });
     for (const a of state.assessments) {
-      logs.push(
-        `• Round ${a.round}${a.final ? " (final)" : ""}: ${describeDemand(a.demand)}`,
-      );
+      logs.push({
+        key: "assessments.line",
+        params: { round: a.round, final: a.final, demand: a.demand },
+      });
     }
     // [HORIZON 07] The Pilgrim opens on a two curio choice instead of the
     // chart; choosing one sails on into the chart below.
@@ -394,13 +394,13 @@ export function beginVoyage(
   startBoonDrafting(state, logs);
 }
 
-export function showWelcome(state: GameState, logs: string[]) {
+export function showWelcome(state: GameState, logs: LogLine[]) {
   state.phase = 0;
-  logs.push("=".repeat(50));
-  logs.push(`⚓ Welcome to ${APP_NAME}!`);
-  logs.push("🚢 Sail across ports, build your business empire!");
-  logs.push("👥 Hire artisans to craft valuable goods for higher profits!");
-  logs.push("=".repeat(50));
+  logs.push({ key: "divider" });
+  logs.push({ key: "welcome.title" });
+  logs.push({ key: "welcome.sail" });
+  logs.push({ key: "welcome.hire" });
+  logs.push({ key: "divider" });
 }
 
 // [HORIZON 02] Leaves the chart for the Boon draft. The Sea Chart's Set
@@ -410,7 +410,7 @@ export function showWelcome(state: GameState, logs: string[]) {
 // [HORIZON 06] A stop's Tiding is answered before the ship sails: a pending
 // story holds the helm, because its card is the one thing on this screen a
 // captain must read before the round begins.
-export function setSail(state: GameState, logs: string[]) {
+export function setSail(state: GameState, logs: LogLine[]) {
   if (state.phase !== "chart") return;
   if (!state.portOfCall) {
     const options = chartOptions(state);
@@ -418,16 +418,14 @@ export function setSail(state: GameState, logs: string[]) {
     // With a real choice on the table, say the course was taken by default
     // rather than letting the first card look like the captain's own pick.
     if (first && options.length > 1)
-      logs.push(
-        `⚓ No port was chosen, so the ship sails for ${first.port}, the first on the chart.`,
-      );
+      logs.push({ key: "chart.noPortChosen", params: { port: first.port } });
     if (first) choosePortOfCall(state, first.port, logs);
   }
   if (!state.portOfCall || pendingTiding(state)) return;
   startBoonDrafting(state, logs);
 }
 
-export function nextPhase(state: GameState, ctx: GameContext, logs: string[]) {
+export function nextPhase(state: GameState, ctx: GameContext, logs: LogLine[]) {
   if (state.phase === "chart") {
     // [HORIZON 02] Sails as if Set Sail were pressed with the first card
     // selected, rather than letting the generic Next button stall the room.
@@ -459,7 +457,7 @@ export function snapToCheckpoint(
   ctx: GameContext,
   round: number,
   phaseStr: string,
-  logs: string[],
+  logs: LogLine[],
 ): void {
   state.currentRound = round;
   // [HORIZON 03] A captain landing mid voyage still needs the Assessments

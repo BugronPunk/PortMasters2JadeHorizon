@@ -92,7 +92,7 @@ export function fleetEscortScale(state: GameState): number {
 // [FLEET 07] The Red Sails hook's readers. Only a Fleet Voyage sets
 // state.redSails (see FleetRedSailsHook in ../types); everywhere else they
 // keep the answers the engine gave before the Red Sails existed.
-export function fleetRedSailsHook(state: GameState): FleetRedSailsHook | null {
+function fleetRedSailsHook(state: GameState): FleetRedSailsHook | null {
   const h = state.redSails;
   if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
     return null;
@@ -167,6 +167,14 @@ export function fleetTidingsHook(state: GameState): FleetTidingsHook | null {
 // tiding. False outside a Fleet Voyage.
 export function fleetSkipPurchase(state: GameState): boolean {
   return fleetTidingsHook(state)?.skipPurchase === true;
+}
+
+// Whether the purse covers a price. A price of nothing is always covered,
+// even by a purse an income tax bill has pushed below zero, so a free choice
+// (a Tiding's free answer, the Pilgrim's rite, a free reroll) is never
+// refused for want of Gold.
+export function canPay(state: GameState, cost: number): boolean {
+  return cost <= 0 || state.money >= cost;
 }
 
 export function hasModule(state: GameState, id: string): boolean {

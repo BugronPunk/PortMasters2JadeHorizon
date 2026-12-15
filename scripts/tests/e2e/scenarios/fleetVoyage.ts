@@ -13,6 +13,7 @@
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";
+import { framesAcrossPages } from "./manuals";
 
 export async function runOff(fleetOffUrl: string): Promise<void> {
   suite("E2E: with Fleet switched off, a shared Harbor shows no Fleet screen");
@@ -223,6 +224,36 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
           `expected the Fleet dock to sit above the play area on ${vp.name}`,
         );
       }
+    });
+
+    await test("the Fleet briefing and guide use the width instead of one tall column", async () => {
+      await pageA.setViewportSize({ width: 1280, height: 800 });
+      await pageA.waitForTimeout(200);
+      await pageA.getByRole("button", { name: "Fleet", exact: true }).click();
+      const briefing = pageA.getByRole("dialog", { name: /Fleet Voyage/ });
+      await briefing.waitFor({ state: "visible", timeout: 5000 });
+      const briefingBox = await briefing.boundingBox();
+      assert(
+        !!briefingBox && briefingBox.width > 700,
+        "expected the Fleet briefing in two columns on a laptop",
+      );
+
+      // The guide opens over the briefing, from its own button.
+      await briefing.getByRole("button", { name: "How a fleet sails" }).click();
+      const guide = pageA.getByRole("dialog", { name: "How a fleet sails" });
+      await guide.waitFor({ state: "visible", timeout: 5000 });
+      const guideBox = await guide.boundingBox();
+      assert(
+        !!guideBox && guideBox.width > guideBox.height,
+        "expected the Fleet guide wider than it is tall",
+      );
+      const { pages, frames } = await framesAcrossPages(pageA);
+      assertEqual(pages, 12, "expected a page per Fleet rule");
+      assertEqual(frames, 1, "expected one frame across the Fleet guide");
+      await pageA.keyboard.press("Escape");
+      await guide.waitFor({ state: "hidden", timeout: 5000 });
+      await pageA.keyboard.press("Escape");
+      await briefing.waitFor({ state: "hidden", timeout: 5000 });
     });
 
     await test("the Fleet log is read back from the stored fleet state after a reload", async () => {

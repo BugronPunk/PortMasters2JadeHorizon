@@ -7,9 +7,10 @@
 //
 // Run with: npx tsx scripts/tests/unit.fleet.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { suite, test, assert, assertClose, summary } from "./harness";
+import { suite, test, assert, assertClose, summary, english } from "./harness";
 import {
   BOONS,
   BURDENS,
@@ -177,7 +178,6 @@ import {
   normalizeFleetCommission,
   savedItemCount,
   startFleetCommissions,
-  type FleetCommission,
   FLEET_TALENT_BRANCH_IDS,
   FLEET_TALENT_COSTS,
   FLEET_TALENT_COMMISSION_SCALE,
@@ -214,7 +214,6 @@ import {
   talentPurchasable,
   voteForTalent,
   type FleetTalentEffects,
-  type FleetTalentId,
   FLEET_TIDING_IDS,
   FLEET_TIDINGS,
   applyFleetTidingEffects,
@@ -232,7 +231,6 @@ import {
   voteForTiding,
   volunteerForTiding,
   type FleetTiding,
-  type FleetTidingEffects,
   AUDIENCE_FEAT_PER_CAPTAIN,
   AUDIENCE_LEVY_GOODS,
   AUDIENCE_LEVY_PER_CAPTAIN,
@@ -1022,7 +1020,7 @@ test("a passed verdict settles the captain's own Assessment and offers a curio, 
   const a = atSettlement(s, 1, 20);
   s.curios = ["imperial_writ"];
   s.burdens = ["owed_favor"];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   settleWith(verdict(s, 1, "passed"))(s, logs);
   assertSame(
     [s.gameOver, a.result, String(s.phase)],
@@ -1030,7 +1028,7 @@ test("a passed verdict settles the captain's own Assessment and offers a curio, 
     "passed and offered a curio, though their own purse could not cover a share",
   );
   assert(
-    !logs.some((l) => l.includes("Phase 4: Shipyard")),
+    !english(logs).some((l) => l.includes("Phase 4: Shipyard")),
     "the Shipyard waits for the curio choice, as in Horizon",
   );
   assert(
@@ -1044,15 +1042,19 @@ test("a pardon leaves Under Watch, a final failure impounds, and a final pass is
   const p = captainSave("R4", "a");
   alignFleetAssessments(p, "R4");
   const pa = atSettlement(p, 1, 200);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   settleWith(verdict(p, 1, "pardoned"))(p, logs);
   assertSame(
     [pa.result, String(p.phase), p.burdens.includes("under_watch")],
     ["failed", "4", true],
     "pardoned: on to the Shipyard Under Watch",
   );
-  const watch = logs.findIndex((l) => l.includes("You sail on Under Watch"));
-  const header = logs.findIndex((l) => l.includes("Phase 4: Shipyard"));
+  const watch = english(logs).findIndex((l) =>
+    l.includes("You sail on Under Watch"),
+  );
+  const header = english(logs).findIndex((l) =>
+    l.includes("Phase 4: Shipyard"),
+  );
   assert(watch >= 0 && header > watch, "the ledger reads in Horizon's order");
 
   const f = captainSave("R4", "b");
@@ -1071,10 +1073,11 @@ test("a pardon leaves Under Watch, a final failure impounds, and a final pass is
   const c = captainSave("R4", "d", "fair_winds");
   alignFleetAssessments(c, "R4");
   atSettlement(c, 2, 200);
-  const done: string[] = [];
+  const done: LogLine[] = [];
   settleWith(verdict(c, 2, "failed", "completed"))(c, done);
   assert(
-    done.some((l) => l.includes("voyage still completes")) && !c.gameOver,
+    english(done).some((l) => l.includes("voyage still completes")) &&
+      !c.gameOver,
     "Fair Winds completes without commendation",
   );
 });
@@ -1652,7 +1655,7 @@ test("a missed Formation is applied when the fleet state arrives, and no Formati
   s.phase = "chart";
   assertSame(fleetFormationMissing(s, f, "a"), false, "still on the Sea Chart");
   s.phase = 5;
-  const transition = (g: GameState, logs: string[]) => {
+  const transition = (g: GameState, logs: LogLine[]) => {
     g.money += 5;
     logs.push("sailed");
   };
@@ -1661,7 +1664,7 @@ test("a missed Formation is applied when the fleet state arrives, and no Formati
     "no Formation, the transition itself",
   );
   const before = s.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   withFleetFormation(transition, f, "a")(s, logs);
   assertSame(s.money, before + 5, "the transition still runs");
   assertSame(logs, ["sailed"], "and keeps its log");
@@ -2469,7 +2472,7 @@ test("Signal Flags frees the round's boon reroll without spending the Free Trade
   assertSame(boonRerollCost(save), 0, "Signal Flags makes it free");
   const gold = save.money;
   const spent = save.originRerollLeg;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   swapBoonChoices(save, logs);
   assertSame(save.money, gold, "nothing leaves the purse");
   assertSame(
@@ -2479,7 +2482,7 @@ test("Signal Flags frees the round's boon reroll without spending the Free Trade
   );
   assertSame(save.boonSwapUsed, true, "the swap is used");
   assert(
-    logs.some((line) => line.includes("Signal Flags")),
+    english(logs).some((line) => line.includes("Signal Flags")),
     "the log credits the Flagship's order",
   );
 });
@@ -4116,7 +4119,7 @@ test("the engine reads the Talents in VAT, freight, convoys and edicts", () => {
   assertSame(calcTransportCost(save, 1), 3, "one lot pays 3");
   assertSame(
     explainTransportCost(save, 1).steps.at(-1)?.label,
-    "Minimum freight (Ride the Wind talent)",
+    "Minimum freight (Ride the Wind Talent)",
     "and says which Talent did it",
   );
   save.curios = ["tide_table"];
@@ -4756,10 +4759,12 @@ test("the volunteer's skipped Port Purchase reaches one save through the hook", 
   applyFleetTidingEffects(market, { round: 1, skipPurchase: true });
   startPhase1(market, { seedBase: market.seedBase }, []);
   assertSame(market.resourceCards.length, 0, "the volunteer sits out the quay");
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   completePhase1(market, logs);
   assert(
-    logs.some((line) => line.includes("volunteered for the fleet's tiding")),
+    english(logs).some((line) =>
+      line.includes("volunteered for the fleet's Tiding"),
+    ),
     "and the log says why",
   );
   const plain = captainSave("FX", "c1");

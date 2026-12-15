@@ -35,7 +35,7 @@ function fetchFleetEnabled(): Promise<boolean> {
 
 const FEED_LIMIT = 50;
 
-export type FleetView = {
+type FleetView = {
   enabled: boolean;
   chartered: boolean;
   state: FleetState | null;

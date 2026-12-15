@@ -19,7 +19,7 @@ export type Checkpoint = {
   advancing: boolean;
 };
 
-export type PendingDelivery = {
+type PendingDelivery = {
   roomId: string;
   event: string;
   payload: unknown;

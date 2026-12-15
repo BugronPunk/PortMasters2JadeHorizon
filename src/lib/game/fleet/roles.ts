@@ -10,7 +10,7 @@
 //
 // The roster is stored in the same FleetVoyage.state column the voyage's
 // fleet state uses later, as a version 0 envelope. normalizeFleetState only
-// accepts version 1, so pre-start claims can never be mistaken for a fleet
+// accepts version 1, so before start claims can never be mistaken for a fleet
 // that has already sailed.
 // =====================================================================
 import { normalizeFleetEnsign } from "./ensigns";
@@ -74,7 +74,7 @@ export const FLEET_BROADSIDE_CUT = 4;
 export const FLEET_QUARTERMASTER_INTEREST_SHARE = 0.1;
 
 // The role a captain holds in a fleet, by user id. Only roles that exist, and
-// never the same role twice: a damaged or hand-written map cannot put two
+// never the same role twice: a damaged or written by hand map cannot put two
 // Flagships in one fleet.
 export type FleetRoleMap = Record<string, FleetRoleId>;
 

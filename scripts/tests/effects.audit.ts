@@ -17,6 +17,7 @@
 //
 // Run with: npx tsx scripts/tests/effects.audit.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
   test,
@@ -26,6 +27,7 @@ import {
   seedBaseForRoll,
   seedBaseWhere,
   summary,
+  english,
 } from "./harness";
 import {
   BOONS,
@@ -487,14 +489,14 @@ test("ledger counts use the singular after one order", () => {
       isProductOrder: false,
     }),
   ];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   completeOrder(s, 0, logs);
   assert(
-    logs.includes("📊 Completed 1 transaction"),
+    english(logs).includes("📊 Completed 1 transaction"),
     "one completed order reads singular",
   );
   assert(
-    !logs.some((line) => line.includes("1 transactions")),
+    !english(logs).some((line) => line.includes("1 transactions")),
     "no one transactions line",
   );
 });
@@ -526,12 +528,12 @@ test("farsight: reveals one Broker's rumor for free at the start of Phase 1", ()
   const s = freshState("open_waters", 4); // tier1 unlocked, farsight is in the pool from here on
   applyBoon(s, boon("farsight"), []);
   const before = s.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   startPhase1(s, ctx, logs);
   assertEqual(s.revealedIntel.length, 1, "one rumor revealed by Farsight");
   assertEqual(s.money, before, "no Gold spent: the rumor is free");
   assert(
-    logs.some((l) => l.includes("Farsight")),
+    english(logs).some((l) => l.includes("Farsight")),
     "log announces the free rumor",
   );
 });
@@ -831,12 +833,12 @@ test("merchants_converge: one extra trade order appears on the board", () => {
   // mandate order on top and throw off the plain "+1" count below.
   const s = freshState("open_waters", 9);
   applyBoon(s, boon("merchants_converge"), []);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   startPhase2(s, ctx, logs);
   // marketCountsFor(open_waters, round 9).order === 10 (see difficulty.ts)
   assertEqual(s.customerCards.length, 11, "base 10 + 1 extra order = 11");
   assert(
-    logs.some((l) => l.includes("Merchants Converge")),
+    english(logs).some((l) => l.includes("Merchants Converge")),
     "log announces the extra order",
   );
 });
@@ -1186,16 +1188,22 @@ test("the round end income tax counts each cost once", () => {
   s.materialCosts = 60;
   s.workerWages = 24;
   s.maintenanceCosts = 15;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   skipUpgrade(s, logs);
   assertEqual(s.incomeTaxPaid, 15, "10% of 300 minus 150");
   assertEqual(s.money, 985, "only the tax left the purse");
   assert(
-    logs.includes("💸 Total Cost this round: 150 Gold"),
+    english(logs).includes("💸 Total Cost this round: 150 Gold"),
     "total cost reported once",
   );
-  assert(logs.includes("   📦 Materials: 60 Gold"), "materials reported");
-  assert(logs.includes("   ⚓ Freight: 51 Gold"), "freight is the remainder");
+  assert(
+    english(logs).includes("   📦 Materials: 60 Gold"),
+    "materials reported",
+  );
+  assert(
+    english(logs).includes("   ⚓ Freight: 51 Gold"),
+    "freight is the remainder",
+  );
 });
 
 test("the round end ledger keeps non freight setbacks out of Freight", () => {
@@ -1211,14 +1219,14 @@ test("the round end ledger keeps non freight setbacks out of Freight", () => {
   s.workerWages = 24;
   s.maintenanceCosts = 15;
   s.otherCosts = 20;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   skipUpgrade(s, logs);
   assert(
-    logs.includes("   ⚓ Freight: 31 Gold"),
+    english(logs).includes("   ⚓ Freight: 31 Gold"),
     "freight is what remains after other costs are named",
   );
   assert(
-    logs.includes("   🧾 Other Costs: 20 Gold"),
+    english(logs).includes("   🧾 Other Costs: 20 Gold"),
     "the non freight setbacks get their own line",
   );
   assertEqual(
@@ -1239,10 +1247,10 @@ test("the income tax line reports the rate actually charged", () => {
   s.money = 1000;
   s.roundRevenue = 300;
   s.roundCosts = 150;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   skipUpgrade(s, logs);
   assert(
-    logs.includes("🏛️ Income Tax Paid (12%): 18 Gold"),
+    english(logs).includes("🏛️ Income Tax Paid (12%): 18 Gold"),
     "the log shows the effective 12% rate, not the nominal 10%",
   );
 });

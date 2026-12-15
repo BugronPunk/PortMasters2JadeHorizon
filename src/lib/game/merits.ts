@@ -49,7 +49,7 @@ export type MeritId =
 // No icon field here on purpose: this file stays framework agnostic (see
 // the header), so the lucide-react icon for each id lives client side
 // instead, in the MeritIcon component in src/components/portmasters/shared.tsx.
-export type MeritDef = {
+type MeritDef = {
   id: MeritId;
   name: string;
   desc: string;
@@ -125,7 +125,7 @@ export const MERITS: MeritDef[] = [
     id: "eye_of_the_storm",
     name: "Eye of the Storm",
     desc: `Finish a ${monsoon.name} voyage with ${EYE_OF_THE_STORM_REPUTATION}+ Reputation.`,
-    nameZh: "风眼",
+    nameZh: "风暴之眼",
     descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程。`,
   },
   // [FLEET 11] The Fleet's five merits. Their names match FLEET_MERITS in
@@ -177,7 +177,7 @@ export function meritById(id: string): MeritDef | undefined {
 // src/server/realtime/conclusion.ts for where each field comes from). All the
 // "new" fields already include this voyage's own contribution, since the
 // caller has usually just computed them anyway for Renown.
-export type MeritEvalInput = {
+type MeritEvalInput = {
   newVoyagesCompleted: number;
   crowned: boolean;
   priorSeaMasterCrowns: number;

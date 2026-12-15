@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
@@ -41,7 +42,7 @@ function PirateAttack({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   // Both figures come from the engine functions the roll and the escort
   // themselves use, so the tier, a corrupt broker's leak, the Deep Sea Escort
@@ -570,7 +571,7 @@ export function Settlement({
   members,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   aid: Aid;
   backing: Backing;
   myUserId: string;

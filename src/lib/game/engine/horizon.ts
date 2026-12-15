@@ -15,6 +15,7 @@
 // the functions that price what they touch (pricing, orders, workers,
 // pirates, market), so each quote and its settlement stay one calculation.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   COMMODITIES,
   CURIOS,
@@ -27,6 +28,7 @@ import {
   PORTS_TIER2,
   RECIPES,
   burdenById,
+  countedGood,
   curioById,
   workerType,
   type EdictId,
@@ -45,7 +47,14 @@ import {
   type Difficulty,
 } from "../difficulty";
 import { unlockedProducts, unlockedResources } from "../pools";
-import { createRng, pick, randInt, weightedPick, type Rng } from "../rng";
+import {
+  createRng,
+  pick,
+  randInt,
+  shuffle,
+  weightedPick,
+  type Rng,
+} from "../rng";
 import { sealCurioOfferSize, sealDemandMultiplier } from "../seals";
 import {
   tidingById,
@@ -55,7 +64,6 @@ import {
 } from "../tidings";
 import {
   CHART_TRAITS,
-  CHART_TRAIT_INFO,
   type Assessment,
   type AssessmentDemand,
   type ChartPort,
@@ -67,7 +75,7 @@ import {
   type TidingEffect,
   type VoyageChart,
 } from "../types";
-import { fleetClosedPort, fleetSpreadWide, hasCurio } from "./core";
+import { canPay, fleetClosedPort, fleetSpreadWide, hasCurio } from "./core";
 
 // First numbers, tuned in the Horizon Plan's balance pass.
 export const UNDER_WATCH_SCALE = 1.25;
@@ -85,16 +93,6 @@ const DEMAND_WEIGHTS: Array<[AssessmentDemand["kind"], number]> = [
   ["levy", 3],
   ["feat", 3],
 ];
-
-// A seeded Fisher Yates shuffle, so the order depends only on the stream.
-function shuffle<T>(rng: Rng, items: readonly T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 // What a good stands for when a Levy swaps it for another: a finished good's
 // recipe value, or the middle of a raw good's base price.
@@ -565,14 +563,11 @@ export function templeCurioCost(state: GameState): number {
   return TEMPLE_CURIO_COST[Math.min(chartLeg(state), 3) - 1] ?? 0;
 }
 
-function openTempleOffer(state: GameState, logs: string[]) {
+function openTempleOffer(state: GameState, logs: LogLine[]) {
   state.templeCurioChoices = state.curioDeck
     .filter((id) => !state.curios.includes(id))
     .slice(0, 2);
-  if (state.templeCurioChoices.length)
-    logs.push(
-      "⛩️ The temple keeper sets two jade pieces before you, for a price that rises with each leg.",
-    );
+  if (state.templeCurioChoices.length) logs.push({ key: "temple.offer" });
 }
 
 // Sets the round's port of call. Clicking a different card before the room
@@ -581,7 +576,7 @@ function openTempleOffer(state: GameState, logs: string[]) {
 export function choosePortOfCall(
   state: GameState,
   port: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (state.mode !== "horizon" || state.phase !== "chart") return;
   if (!chartOptions(state).some((c) => c.port === port)) return;
@@ -594,11 +589,10 @@ export function choosePortOfCall(
   state.route = state.route.filter((r) => r.round !== state.currentRound);
   state.route.push({ round: state.currentRound, port });
   state.templeCurioChoices = [];
-  logs.push(`⚓ Port of Call set: ${port}.`);
+  logs.push({ key: "chart.portSet", params: { port } });
   const trait = activeChartTrait(state);
   if (trait) {
-    const info = CHART_TRAIT_INFO[trait];
-    logs.push(`${info.icon} ${info.name}: ${info.desc}`);
+    logs.push({ key: "chart.trait", params: { trait } });
   }
   if (trait === "temple") openTempleOffer(state, logs);
 }
@@ -648,7 +642,7 @@ function applyTidingEffects(
   state: GameState,
   effects: readonly TidingEffect[],
   rng: Rng,
-  logs: string[],
+  logs: LogLine[],
 ): { en: string; zh: string }[] {
   const parts: { en: string; zh: string }[] = [];
   const itemZh = (good: string) => ITEM_NAMES_ZH[good] ?? good;
@@ -660,10 +654,13 @@ function applyTidingEffects(
           en: `Gained ${effect.amount} Gold.`,
           zh: `获得 ${effect.amount} 金币。`,
         });
-        logs.push(`💰 Gained ${effect.amount} Gold.`);
+        logs.push({
+          key: "tiding.gainedGold",
+          params: { gold: effect.amount },
+        });
       } else {
         const due = Math.abs(effect.amount);
-        const paid = Math.min(state.money, due);
+        const paid = Math.max(0, Math.min(state.money, due));
         if (paid > 0) {
           state.money -= paid;
           state.roundCosts += paid;
@@ -677,7 +674,7 @@ function applyTidingEffects(
                 zh: `失去 ${paid} 金币，身上仅余这些。`,
               },
         );
-        logs.push(`💸 Lost ${paid} Gold.`);
+        logs.push({ key: "tiding.lostGold", params: { gold: paid } });
       }
       continue;
     }
@@ -692,8 +689,8 @@ function applyTidingEffects(
       );
       logs.push(
         delta >= 0
-          ? `⭐ Gained ${delta} Reputation.`
-          : `💔 Lost ${-delta} Reputation.`,
+          ? { key: "tiding.gainedReputation", params: { reputation: delta } }
+          : { key: "tiding.lostReputation", params: { reputation: -delta } },
       );
       continue;
     }
@@ -702,10 +699,10 @@ function applyTidingEffects(
       const qty = Math.max(0, Math.round(effect.qty));
       state.inventory[good] = (state.inventory[good] || 0) + qty;
       parts.push({
-        en: `Gained ${qty} ${good}.`,
+        en: `Gained ${qty} ${countedGood(good, qty)}.`,
         zh: `获得 ${qty} 件${itemZh(good)}。`,
       });
-      logs.push(`📦 Gained ${qty} ${ICONS[good] ?? ""}${good}.`);
+      logs.push({ key: "tiding.gainedGoods", params: { good, n: qty } });
       continue;
     }
     if (effect.kind === "lose_goods") {
@@ -726,12 +723,17 @@ function applyTidingEffects(
           zh: "舱中并无货物可失。",
         });
       } else {
-        const line = entries.map(([g, n]) => `${n} ${g}`).join(", ");
+        const line = entries
+          .map(([g, n]) => `${n} ${countedGood(g, n)}`)
+          .join(", ");
         const lineZh = entries
           .map(([g, n]) => `${itemZh(g)} ${n} 件`)
           .join("、");
         parts.push({ en: `Lost ${line}.`, zh: `失去 ${lineZh}。` });
-        logs.push(`📦 Lost cargo: ${line}.`);
+        logs.push({
+          key: "tiding.lostCargo",
+          params: { items: entries.map(([type, n]) => ({ type, n })) },
+        });
       }
       continue;
     }
@@ -751,9 +753,7 @@ function applyTidingEffects(
           zh: `负担「${nameZh}」落在你身上。`,
         });
         if (burden)
-          logs.push(
-            `${burden.icon} Burden taken: ${burden.name}. ${burden.desc}`,
-          );
+          logs.push({ key: "burden.taken", params: { burden: burden.id } });
       }
       continue;
     }
@@ -771,9 +771,7 @@ function applyTidingEffects(
           en: `The Burden ${burden?.name ?? lifted} is lifted.`,
           zh: `负担「${burden?.nameZh ?? burden?.name ?? lifted}」已卸下。`,
         });
-        logs.push(
-          `${burden?.icon ?? "🕊️"} The Burden ${burden?.name ?? lifted} is lifted.`,
-        );
+        logs.push({ key: "burden.lifted", params: { burden: lifted } });
       }
       continue;
     }
@@ -795,9 +793,7 @@ function applyTidingEffects(
           en: `A skilled ${def.label} joins your crew.`,
           zh: `一位熟练的${def.labelZh ?? def.label}加入了你的船队。`,
         });
-        logs.push(
-          `${def.icon} A skilled ${def.label} joins your crew. Wages are due at settlement.`,
-        );
+        logs.push({ key: "tiding.crewJoins", params: { worker: def.id } });
       }
       continue;
     }
@@ -821,9 +817,7 @@ function applyTidingEffects(
           en: `Won the Jade Curio ${curio.name}.`,
           zh: `赢得了玉制珍玩「${curio.nameZh ?? curio.name}」。`,
         });
-        logs.push(
-          `🏺 Jade Curio won: ${curio.icon} ${curio.name}. ${curio.desc}`,
-        );
+        logs.push({ key: "curio.won", params: { curio: curio.id } });
       }
     }
   }
@@ -837,7 +831,7 @@ export function resolveTiding(
   state: GameState,
   ctx: GameContext | undefined,
   choiceId: string,
-  logs: string[],
+  logs: LogLine[],
 ): boolean {
   const story = pendingTiding(state);
   if (!story || !state.portOfCall) return false;
@@ -845,8 +839,9 @@ export function resolveTiding(
   if (!chosen || chosen.outcomes.length === 0) return false;
   // A priced choice must be covered in full. The card disables a choice the
   // purse cannot pay, and the engine refuses it here as well, so a stale
-  // click can never buy a reward at a discount.
-  if (tidingChoiceCost(chosen) > state.money) return false;
+  // click can never buy a reward at a discount. A free answer is open to any
+  // purse, even one in debt, since Set Sail waits on the story.
+  if (!canPay(state, tidingChoiceCost(chosen))) return false;
   const rng = createRng(
     `${ctx?.seedBase ?? "chart"}:V${state.voyageEpoch}:tiding:R${state.currentRound}:${story.id}:${chosen.id}`,
   );
@@ -855,9 +850,12 @@ export function resolveTiding(
     chosen.outcomes.map((o, i) => [i, o.weight] as [number, number]),
   );
   const outcome = chosen.outcomes[idx];
-  logs.push(`\n📜=== Tiding · ${story.title} ===`);
-  logs.push(story.text);
-  logs.push(`📜 ${chosen.label}. ${outcome.text}`);
+  logs.push({ key: "tiding.header", params: { story: story.id } });
+  logs.push({ key: "tiding.story", params: { story: story.id } });
+  logs.push({
+    key: "tiding.result",
+    params: { pick: { story: story.id, choice: chosen.id, outcome: idx } },
+  });
   const parts = applyTidingEffects(state, outcome.effects, rng, logs);
   const outcomeZh =
     tidingOutcomeText(story.id, chosen.id, idx, "zh") ??
@@ -876,7 +874,7 @@ export function resolveTiding(
 }
 
 // Buys one of the Temple's two curios at the leg's price.
-export function takeTempleCurio(state: GameState, id: string, logs: string[]) {
+export function takeTempleCurio(state: GameState, id: string, logs: LogLine[]) {
   if (
     state.phase !== "chart" ||
     activeChartTrait(state) !== "temple" ||
@@ -886,10 +884,8 @@ export function takeTempleCurio(state: GameState, id: string, logs: string[]) {
   const curio = curioById(id);
   if (!curio || state.curios.includes(id)) return;
   const cost = templeCurioCost(state);
-  if (state.money < cost) {
-    logs.push(
-      `❌ Need ${cost} Gold for that curio, and you hold ${state.money}`,
-    );
+  if (!canPay(state, cost)) {
+    logs.push({ key: "curio.cantAfford", params: { cost, held: state.money } });
     return;
   }
   state.money -= cost;
@@ -899,24 +895,23 @@ export function takeTempleCurio(state: GameState, id: string, logs: string[]) {
   state.curioDeck = state.curioDeck.filter((x) => x !== id);
   state.templeCurioChoices = [];
   state.templeUsedRound = state.currentRound;
-  logs.push(
-    `⛩️ Bought ${curio.icon} ${curio.name} at the temple for ${cost} Gold. ${curio.desc}`,
-  );
+  logs.push({ key: "temple.bought", params: { curio: curio.id, cost } });
 }
 
 // Pays the Temple to shed one Burden.
 export function shedBurdenAtTemple(
   state: GameState,
   burdenId: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (state.phase !== "chart" || activeChartTrait(state) !== "temple") return;
   if (!state.burdens.includes(burdenId)) return;
   const cost = templeShedCost(state);
-  if (state.money < cost) {
-    logs.push(
-      `❌ Need ${cost} Gold for the temple rite, and you hold ${state.money}`,
-    );
+  if (!canPay(state, cost)) {
+    logs.push({
+      key: "temple.cantAffordRite",
+      params: { cost, held: state.money },
+    });
     return;
   }
   state.money -= cost;
@@ -924,11 +919,10 @@ export function shedBurdenAtTemple(
   state.otherCosts += cost;
   state.burdens = state.burdens.filter((b) => b !== burdenId);
   state.templeUsedRound = state.currentRound;
-  const burden = burdenById(burdenId);
   logs.push(
     cost === 0
-      ? `⛩️ The temple rite lifts ${burden?.name ?? burdenId}, freely, for the Pilgrim.`
-      : `⛩️ The temple rite lifts ${burden?.name ?? burdenId} for ${cost} Gold.`,
+      ? { key: "temple.freeRite", params: { burden: burdenId } }
+      : { key: "temple.rite", params: { burden: burdenId, cost } },
   );
 }
 
@@ -937,7 +931,7 @@ export function shedBurdenAtTemple(
 // reaches it through snapToCheckpoint.
 export function startCharting(
   state: GameState,
-  logs: string[],
+  logs: LogLine[],
   ctx?: GameContext,
 ) {
   if (state.mode !== "horizon") return;
@@ -947,29 +941,35 @@ export function startCharting(
   state.templeUsedRound = null;
   const chart = ensureChart(state, ctx);
   if (!chart) return;
-  logs.push(`\n🧭=== Round ${state.currentRound} · The Sea Chart ===`);
+  logs.push({ key: "chart.header", params: { round: state.currentRound } });
   if (chart.rounds[0] === state.currentRound) {
     const opened = chartNewPortsForLeg(chart.leg);
     // The first leg's waters are all new. A later leg keeps every port
     // already sailed and adds its own, so the log names only the additions.
     logs.push(
       chart.leg === 1 || opened.length === 0
-        ? `Leg ${chart.leg} begins. These waters: ${chartPortsForLeg(chart.leg).join(", ")}.`
-        : `Leg ${chart.leg} begins. New waters join the chart: ${opened.join(", ")}.`,
+        ? {
+            key: "chart.waters",
+            params: { leg: chart.leg, ports: [...chartPortsForLeg(chart.leg)] },
+          }
+        : {
+            key: "chart.newWaters",
+            params: { leg: chart.leg, ports: [...opened] },
+          },
     );
   }
   const options = chartOptions(state);
   if (options.length === 1) {
-    logs.push(`Your course is set for ${options[0].port}.`);
+    logs.push({ key: "chart.courseSet", params: { port: options[0].port } });
   } else if (options.length > 1) {
-    logs.push(
-      `Choose the port of call: ${options.map((c) => c.port).join(" or ")}.`,
-    );
+    logs.push({
+      key: "chart.choose",
+      params: { ports: options.map((c) => c.port) },
+    });
   }
   if (isAssessmentChartRound(state)) {
     const port = chart.columns[chart.columns.length - 1][0]?.port;
-    if (port)
-      logs.push(`⚖️ The Emperor's assessor waits at ${port} this round.`);
+    if (port) logs.push({ key: "chart.assessorWaits", params: { port } });
   }
 }
 
@@ -1145,17 +1145,15 @@ export function describeArrears(owed: number, locale: "en" | "zh" = "en") {
 // new demand, so paying on time is always cheaper than letting it lapse.
 export function settleAssessment(
   state: GameState,
-  logs: string[],
+  logs: LogLine[],
 ): AssessmentVerdict {
   const a = currentAssessment(state);
   if (!a || a.result) return "none";
   const d = scaledDemand(state, a);
   const owed = arrearsDue(state);
-  logs.push(`\n⚖️=== Imperial Assessment · Leg ${a.leg} ===`);
+  logs.push({ key: "assessment.header", params: { leg: a.leg } });
   if (owed > 0) {
-    logs.push(
-      `⚖️ The assessor also collects the ${owed} Gold left unpaid from an earlier Tribute.`,
-    );
+    logs.push({ key: "assessment.collectsArrears", params: { gold: owed } });
   }
   // Whether the purse covers the arrears on top of any Gold the demand
   // itself takes or wants to see.
@@ -1165,33 +1163,44 @@ export function settleAssessment(
     passed = covers(d.gold);
     logs.push(
       passed
-        ? `⚖️ Tribute paid: ${d.gold} Gold to the Emperor's assessor.`
+        ? { key: "assessment.tributePaid", params: { gold: d.gold } }
         : owed > 0
-          ? `⚖️ The assessor asks ${d.gold} Gold in tribute plus the ${owed} Gold you owe, and you hold ${state.money}.`
-          : `⚖️ The assessor asks ${d.gold} Gold in tribute, and you hold ${state.money}.`,
+          ? {
+              key: "assessment.tributeAndArrears",
+              params: { gold: d.gold, owed, held: state.money },
+            }
+          : {
+              key: "assessment.tributeShort",
+              params: { gold: d.gold, held: state.money },
+            },
     );
     if (passed) state.money -= d.gold;
   } else if (d.kind === "levy") {
     const delivered = state.customerCards.some(
       (o) => o.isLevy && state.completedOrders.includes(o.id),
     );
-    logs.push(
-      delivered
-        ? "⚖️ The Imperial Levy was delivered in full."
-        : "⚖️ The Imperial Levy was never delivered.",
-    );
+    logs.push({
+      key: delivered ? "assessment.levyDelivered" : "assessment.levyMissing",
+    });
     passed = delivered && covers(0);
   } else if (d.feat === "orders") {
-    logs.push(
-      `⚖️ The assessor counts ${state.orderCount} of the ${d.count} trade orders asked for.`,
-    );
+    logs.push({
+      key: "assessment.orderCount",
+      params: { done: state.orderCount, asked: d.count },
+    });
     passed = state.orderCount >= d.count && covers(0);
   } else {
     passed = covers(d.gold);
     logs.push(
       owed > 0
-        ? `⚖️ The assessor asks to see ${d.gold} Gold in your hold after the ${owed} Gold you owe, and you hold ${state.money}.`
-        : `⚖️ The assessor asks to see ${d.gold} Gold in your hold, and you hold ${state.money}.`,
+        ? {
+            key: "assessment.holdAfterArrears",
+            params: { gold: d.gold, owed, held: state.money },
+          }
+        : {
+            key: "assessment.hold",
+            params: { gold: d.gold, held: state.money },
+          },
     );
   }
   // A Levy or an orders Feat can be met while the arrears are not.
@@ -1201,13 +1210,14 @@ export function settleAssessment(
     !covers(0) &&
     (d.kind === "levy" || (d.kind === "feat" && d.feat === "orders"))
   ) {
-    logs.push(
-      `⚖️ You still owe ${owed} Gold from an unpaid Tribute and hold only ${state.money}.`,
-    );
+    logs.push({
+      key: "assessment.stillOwe",
+      params: { owed, held: state.money },
+    });
   }
   if (passed && owed > 0) {
     state.money -= owed;
-    logs.push(`⚖️ Arrears paid: ${owed} Gold.`);
+    logs.push({ key: "assessment.arrearsPaid", params: { gold: owed } });
   }
   a.result = passed ? "passed" : "failed";
   // Whatever happens below, what was owed has now been settled or is carried
@@ -1218,42 +1228,33 @@ export function settleAssessment(
   // ends.
   if (hasCurio(state, "imperial_writ")) {
     state.curiosSpent.push("imperial_writ");
-    logs.push("📜 The Imperial Writ is spent.");
+    logs.push({ key: "writ.spent" });
   }
   state.burdens = state.burdens.filter(
     (b) => b !== "under_watch" && b !== "owed_favor",
   );
 
   if (passed) {
-    logs.push(`✅ Assessment passed.`);
+    logs.push({ key: "assessment.passed" });
     if (a.final) {
       state.score += FINAL_ASSESSMENT_REPUTATION;
-      logs.push(
-        `🏆 The Emperor commends your voyage: +${FINAL_ASSESSMENT_REPUTATION} Reputation.`,
-      );
+      logs.push({ key: "assessment.commends" });
     }
     return "passed";
   }
-  logs.push("❌ Assessment failed.");
+  logs.push({ key: "assessment.failed" });
   if (!impoundsOnFail(state)) {
     if (a.final) {
-      logs.push(
-        "🌤️ On these waters the voyage still completes, without the Emperor's commendation.",
-      );
+      logs.push({ key: "assessment.completes" });
     } else {
       state.burdens.push("under_watch");
-      const burden = burdenById("under_watch");
-      logs.push(
-        `${burden?.icon ?? "👁️"} You sail on Under Watch: ${burden?.desc ?? ""}`,
-      );
+      logs.push({ key: "assessment.underWatch" });
       // An unpaid Tribute, and anything already owed, falls due at the next
       // Assessment. A failed Levy or Feat adds nothing of its own.
       const carried = owed + (d.kind === "tribute" ? d.gold : 0);
       if (carried > 0) {
         state.tributeArrears = carried;
-        logs.push(
-          `⚖️ The unpaid ${carried} Gold is carried to your next Assessment.`,
-        );
+        logs.push({ key: "assessment.carried", params: { gold: carried } });
       }
     }
   }
@@ -1264,7 +1265,7 @@ export function settleAssessment(
 // that are not already aboard, three or two under Seal VII. Those leave the
 // deck whichever is chosen, so an offer is never repeated. Returns false when
 // the deck has run dry, which the caller treats as no offer at all.
-export function dealCurioOffer(state: GameState, logs: string[]): boolean {
+export function dealCurioOffer(state: GameState, logs: LogLine[]): boolean {
   const offer: string[] = [];
   const rest: string[] = [];
   // [HORIZON 08] The Narrow Choice offers two instead of three.
@@ -1278,9 +1279,7 @@ export function dealCurioOffer(state: GameState, logs: string[]): boolean {
   if (offer.length === 0) return false;
   state.curioChoices = offer;
   state.phase = "curio_draft";
-  logs.push(
-    "🏺 The assessor offers a Jade Curio for a duty well done. Choose one to keep for the rest of the voyage.",
-  );
+  logs.push({ key: "assessment.curioOffer" });
   return true;
 }
 
@@ -1289,7 +1288,7 @@ export function dealCurioOffer(state: GameState, logs: string[]): boolean {
 export function takeCurio(
   state: GameState,
   id: string,
-  logs: string[],
+  logs: LogLine[],
 ): boolean {
   if (state.phase !== "curio_draft" || !state.curioChoices.includes(id))
     return false;
@@ -1297,7 +1296,7 @@ export function takeCurio(
   if (!curio || state.curios.includes(id)) return false;
   state.curios.push(id);
   state.curioChoices = [];
-  logs.push(`🏺 Jade Curio won: ${curio.icon} ${curio.name}. ${curio.desc}`);
+  logs.push({ key: "curio.won", params: { curio: curio.id } });
   return true;
 }
 
@@ -1309,7 +1308,7 @@ export function takeCurio(
 export function spendJadeCicada(
   state: GameState,
   bill: "wages" | "maintenance",
-  logs: string[],
+  logs: LogLine[],
 ): boolean {
   if (!hasCurio(state, "jade_cicada")) return false;
   state.curiosSpent.push("jade_cicada");
@@ -1318,8 +1317,6 @@ export function spendJadeCicada(
   if (bill === "wages") state.workerWages += taken;
   else state.maintenanceCosts += taken;
   state.money = 0;
-  logs.push(
-    "🪲 The Jade Cicada sings: your creditors take what you hold, and the voyage sails on with 0 Gold.",
-  );
+  logs.push({ key: "curio.cicada" });
   return true;
 }

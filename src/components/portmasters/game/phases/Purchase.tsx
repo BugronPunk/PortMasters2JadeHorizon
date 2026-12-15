@@ -1,8 +1,10 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { Button } from "@/components/ui/button";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import {
+  canPay,
   completePhase1,
   explainCardPrice,
   getCardFinalCost,
@@ -79,7 +81,7 @@ export function Purchase({
   colorFor,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   onShowRumors: () => void;
@@ -133,7 +135,7 @@ export function Purchase({
           const finalCost = getCardFinalCost(game, c);
           const breakdown = explainCardPrice(game, c);
           const purchased = game.purchasedCards.includes(c.id);
-          const canAfford = game.money >= finalCost && !purchased;
+          const canAfford = canPay(game, finalCost) && !purchased;
           return (
             <div
               key={c.id}

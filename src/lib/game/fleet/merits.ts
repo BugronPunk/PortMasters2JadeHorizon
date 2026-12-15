@@ -12,7 +12,7 @@
 // =====================================================================
 import type { FleetState } from "./state";
 
-export type FleetMeritId =
+type FleetMeritId =
   | "one_boat"
   | "pillar_of_the_coffers"
   | "four_seas_trader"

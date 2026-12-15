@@ -19,6 +19,7 @@
 // engine reads for the raid roll, the cargo lots and the chart. Escorts stay
 // each ship's own; a shared escort belongs to the Warship (FLEET 06).
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import { PORTS_TIER0, PORTS_TIER1, PORTS_TIER2 } from "../constants";
 import { horizonAssessmentRounds } from "../difficulty";
 import type { GameState } from "../types";
@@ -226,10 +227,10 @@ export function fleetFormationMissing(
 // Formation hook. With no Formation it returns the transition itself, so a
 // harbor that is not a fleet runs exactly what it always ran.
 export function withFleetFormation(
-  transition: (state: GameState, logs: string[]) => void,
+  transition: (state: GameState, logs: LogLine[]) => void,
   formation: FleetFormation | undefined,
   userId: string,
-): (state: GameState, logs: string[]) => void {
+): (state: GameState, logs: LogLine[]) => void {
   if (!formation) return transition;
   return (state, logs) => {
     transition(state, logs);

@@ -24,7 +24,8 @@
 //
 // Run with: npx tsx scripts/tests/unit.drafting.ts
 // =====================================================================
-import { suite, test, assert, assertEqual, summary } from "./harness";
+import type { LogLine } from "../../src/lib/game/logEntry";
+import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {
   createInitialGameState,
   type GameState,
@@ -51,7 +52,7 @@ const mod = (id: string) => MODULES_TIER0.find((m) => m.id === id)!;
 
 function drafting(): GameState {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   startBoonDrafting(g, logs);
   return g;
 }
@@ -60,7 +61,7 @@ suite("swapBoonChoices");
 
 test("a swap costs 10 Gold and hands back a fresh set of choices", () => {
   const g = drafting();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = g.money;
   assert(g.boonChoices.length > 0, "setup: drafting should have dealt boons");
   const firstBatch = g.boonChoices.map((b) => b.id);
@@ -77,7 +78,7 @@ test("a swap costs 10 Gold and hands back a fresh set of choices", () => {
 
 test("only one swap per round, and the second attempt costs nothing", () => {
   const g = drafting();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   swapBoonChoices(g, logs);
   const afterFirst = g.money;
 
@@ -91,7 +92,7 @@ test("only one swap per round, and the second attempt costs nothing", () => {
 
 test("a captain who cannot afford the fee keeps their Gold and their choices", () => {
   const g = drafting();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.money = 9;
   const choicesBefore = g.boonChoices.map((b) => b.id).join(",");
 
@@ -107,7 +108,7 @@ test("a captain who cannot afford the fee keeps their Gold and their choices", (
 
 test("the swap allowance resets when a new round's drafting begins", () => {
   const g = drafting();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   swapBoonChoices(g, logs);
   assert(g.boonSwapUsed, "setup: the swap should be spent");
 
@@ -122,7 +123,7 @@ suite("swapModuleChoices");
 
 test("rerolling the module pool is free, unlike the boon swap", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   startModuleDrafting(g);
   const before = g.money;
@@ -143,7 +144,7 @@ test("rerolling the module pool is free, unlike the boon swap", () => {
 
 test("refuses to reroll before any modules have been drafted", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g._draftChoices = undefined;
 
   swapModuleChoices(g, logs);
@@ -155,7 +156,7 @@ test("refuses to reroll before any modules have been drafted", () => {
 
 test("only one reroll per round", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   startModuleDrafting(g);
   swapModuleChoices(g, logs);
@@ -173,7 +174,7 @@ suite("handleModuleSelect :: a free slot installs immediately");
 
 test("picking with a slot free equips the module and closes the draft", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g._draftChoices = [mod("smugglers_hold"), mod("bulk_hauler")];
 
@@ -189,7 +190,7 @@ test("picking with a slot free equips the module and closes the draft", () => {
 
 test("a finalised pick leaves the pool, so it cannot be taken twice", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 2;
   g._draftChoices = [mod("smugglers_hold"), mod("bulk_hauler")];
 
@@ -206,7 +207,7 @@ test("a finalised pick leaves the pool, so it cannot be taken twice", () => {
 
 test("an index that is not in the pool is ignored rather than throwing", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g._draftChoices = [mod("smugglers_hold")];
 
@@ -217,7 +218,7 @@ test("an index that is not in the pool is ignored rather than throwing", () => {
 
 test("installing carries the module's own ship penalties with it", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g._draftChoices = [mod("bulk_hauler")];
 
@@ -233,7 +234,7 @@ suite("handleModuleSelect :: a full ship routes through module_swap");
 
 test("picking with every slot full defers to the swap screen", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g.equippedModules = [mod("tax_evasion")];
   g._draftChoices = [mod("smugglers_hold"), mod("bulk_hauler")];
@@ -258,7 +259,7 @@ test("picking with every slot full defers to the swap screen", () => {
 
 test("a pending pick stays in the pool so backing out loses nothing", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g.equippedModules = [mod("tax_evasion")];
   g._draftChoices = [mod("smugglers_hold"), mod("bulk_hauler")];
@@ -274,7 +275,7 @@ suite("finalizeModuleSwap");
 
 test("confirming a slot installs the pending module over the old one", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g.equippedModules = [mod("tax_evasion")];
   g._draftChoices = [mod("smugglers_hold")];
@@ -293,7 +294,7 @@ test("confirming a slot installs the pending module over the old one", () => {
 
 test("a confirmed swap finally removes the module from the pool", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g.equippedModules = [mod("tax_evasion")];
   g._draftChoices = [mod("smugglers_hold"), mod("bulk_hauler")];
@@ -312,7 +313,7 @@ test("a confirmed swap finally removes the module from the pool", () => {
 
 test("swapping out a module reverses the penalty it was carrying", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g._draftChoices = [mod("bulk_hauler")];
   handleModuleSelect(g, 0, logs);
@@ -330,7 +331,7 @@ test("swapping out a module reverses the penalty it was carrying", () => {
 
 test("finalising with no pending pick changes nothing", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 1;
   g.equippedModules = [mod("tax_evasion")];
   g._newModule = undefined;
@@ -348,7 +349,7 @@ suite("module draft: no duplicates, honest swaps on a thin pool");
 
 test("handleModuleSelect ignores a module the captain already has installed", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 2;
   // The captain already has smugglers_hold equipped.
   g.equippedModules = [mod("smugglers_hold")];
@@ -376,7 +377,7 @@ const horizonRenownOne = (): GameState =>
 
 test("a swap deals every new module before keeping any from the last batch", () => {
   const g = horizonRenownOne();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 2;
   startModuleDrafting(g);
   const first = (g._draftChoices ?? []).map((m) => m.id);
@@ -400,7 +401,7 @@ test("a swap deals every new module before keeping any from the last batch", () 
     "a swap that dealt something new spends the allowance",
   );
   assert(
-    logs.some(
+    english(logs).some(
       (l) =>
         l === "🔄 Swapped Module Choices: 2 new, 1 kept from the last batch",
     ),
@@ -410,7 +411,7 @@ test("a swap deals every new module before keeping any from the last batch", () 
 
 test("with nothing new to deal, the swap is refused and the allowance kept", () => {
   const g = horizonRenownOne();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 2;
   // Two installed leave exactly three draftable modules, all on the table.
   g.equippedModules = [mod("bulk_hauler"), mod("artisans_workshop")];
@@ -430,7 +431,7 @@ test("with nothing new to deal, the swap is refused and the allowance kept", () 
   );
   assert(!g.moduleSwapUsed, "a refused swap must not spend the allowance");
   assert(
-    logs.includes("❌ No other modules are available to swap in yet"),
+    english(logs).includes("❌ No other modules are available to swap in yet"),
     "the refusal must say why",
   );
   assert(
@@ -443,7 +444,7 @@ test("with nothing new to deal, the swap is refused and the allowance kept", () 
 
 test("a classic draft has enough modules that a swap is always entirely new", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.shipLevel = 2;
   startModuleDrafting(g);
   const first = (g._draftChoices ?? []).map((m) => m.id);
@@ -453,7 +454,7 @@ test("a classic draft has enough modules that a swap is always entirely new", ()
     "a classic swap must not repeat the batch it replaced",
   );
   assert(
-    logs.includes("🔄 Swapped Module Choices for a fresh batch"),
+    english(logs).includes("🔄 Swapped Module Choices for a fresh batch"),
     "an entirely new batch keeps the fresh batch message",
   );
 });

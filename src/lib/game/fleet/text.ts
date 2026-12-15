@@ -101,14 +101,14 @@ export const FLEET_UI = {
   redSailsStage: { en: "Stage", zh: "当前阶段" },
   redSailsHunt: { en: "Hunt", zh: "出海猎杀" },
   redSailsHuntNote: {
-    en: "The Warship may hunt once a round, lowering the Red Sails by 2.",
-    zh: "护航战船每回合可以出海猎杀一次，赤帆降低 2 级。",
+    en: "The Warship may hunt once a round, lowering the Red Sails by 2. The Treasury pays",
+    zh: "护航战船每回合可以出海猎杀一次，赤帆降低 2 级。金库支付",
   },
   redSailsHuntUsed: { en: "Hunted this round", zh: "本回合已猎杀" },
   redSailsBounty: { en: "Post a bounty", zh: "发出悬赏" },
   redSailsBountyNote: {
-    en: "Any captain may pay a bounty, lowering the Red Sails by 1.",
-    zh: "任何船长都可以出赏金，赤帆降低 1 级。",
+    en: "Any captain may post a bounty, lowering the Red Sails by 1. The Treasury pays",
+    zh: "任何船长都可以发出悬赏，赤帆降低 1 级。金库支付",
   },
   redSailsOnChart: {
     en: "Hunts and bounties are given on the Sea Chart.",
@@ -170,11 +170,11 @@ export const FLEET_UI = {
   // [FLEET 10] Fleet Tidings and the Imperial Audience.
   tidings: FLEET_TERMS.tidings,
   tidingNoTiding: {
-    en: "No tiding has reached the fleet on these waters.",
+    en: "No Tiding has reached the fleet on these waters.",
     zh: "这些海域没有船队见闻。",
   },
   tidingAnswered: {
-    en: "The fleet has answered this tiding.",
+    en: "The fleet has answered this Tiding.",
     zh: "船队已经回应了这则见闻。",
   },
   tidingVote: { en: "Vote", zh: "投票" },
@@ -593,15 +593,15 @@ const REFUSALS: Record<string, Bilingual> = {
   },
   // [FLEET 10] Fleet Tidings and the Imperial Audience.
   no_tiding: {
-    en: "No tiding is before the fleet this round.",
+    en: "No Tiding is before the fleet this round.",
     zh: "本回合船队面前没有见闻。",
   },
   tiding_closed: {
-    en: "The fleet has already answered this tiding.",
+    en: "The fleet has already answered this Tiding.",
     zh: "船队已经回应了这则见闻。",
   },
   unknown_tiding: {
-    en: "That is not an answer to this tiding.",
+    en: "That is not an answer to this Tiding.",
     zh: "这不是对这则见闻的回应。",
   },
   no_volunteer: {
@@ -668,8 +668,8 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "Formation", zh: "编队" },
     body: {
-      en: "Each round, as the fleet sets sail, the Formation is settled from the ports the captains chose. Ships at the same port sail together: they share one pirate roll at 10 points lower odds for each other ship at the port (never below 5%), one escort covers the whole convoy, and each has one fewer cargo lot at market. Ships at different ports spread out and keep their full markets, and when the fleet stands at three or more ports, every ship sees one more port on next round's chart. Every fleet sails on the Shared Sea Chart, so on a leg's last round the chart offers the assessor's port alone and the whole fleet meets there as one convoy.",
-      zh: "每回合启航时，船队根据各位船长选定的港口排好编队。停在同一港口的船结伴同行：共用一次海盗掷骰，每多一艘船，袭扰概率低十个百分点（最低百分之五），一份护航就能护住整队，每艘船的市场少一批货物。分散在不同港口的船分头出航，货源充足；船队分布在三个或更多港口时，每艘船下回合的海图多一个港口可选。船队都走共享海图，所以每个航段最后一回合，海图上只有考核港口，全队在那里会合。",
+      en: "Each round, as the fleet sets sail, the Formation is settled from the ports the captains chose. Ships at the same port sail together: they share one pirate roll at 10 points lower odds for each other ship at the port (never below 5%), a Warship's escort covers the whole convoy, and each has one fewer cargo lot at market. Ships at different ports spread out and keep their full markets, and when the fleet stands at three or more ports, every ship sees one more port on next round's chart. Every fleet sails on the Shared Sea Chart, so on a leg's last round the chart offers the assessor's port alone and the whole fleet meets there as one convoy.",
+      zh: "每回合启航时，船队根据各位船长选定的港口排好编队。停在同一港口的船结伴同行：共用一次海盗掷骰，每多一艘船，袭扰概率低十个百分点（最低百分之五），护航战船雇的护航能护住整队，每艘船的市场少一批货物。分散在不同港口的船分头出航，货源充足；船队分布在三个或更多港口时，每艘船下回合的海图多一个港口可选。船队都走共享海图，所以每个航段最后一回合，海图上只有考核港口，全队在那里会合。",
     },
   },
   {
@@ -682,15 +682,15 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "The Red Sails", zh: "赤帆" },
     body: {
-      en: "The Red Sails are the fleet's shared pirate threat. They rise by one each round, by one more when the fleet spreads across three or more ports, and by one for each ship standing at Pirate Waters, never above the tier's cap. Below Sails Sighted the pirates stay in port. From Sails Sighted they raid at the tier's odds, and convoys face lower odds. From Blockade one chart port closes each round, never the assessor's. At Lord of the Red Sails, the round's end brings the Lord himself: he takes half the richest purse unless a Warship shares that port, and a Warship's guard drives him off. The Red Sails fall by three at each leg's end, by two for a Warship's hunt (15 Gold from the Treasury, once a round), and by one for a bounty of 10 Gold per captain. A Broadside lowers them by four.",
-      zh: "赤帆是船队共同面对的海盗威胁。每回合升 1 级；船队分散在三个或更多港口时再升 1 级；每有一艘船停在海盗水域也升 1 级，但不会超过所在海域的上限。赤帆低于帆影出没时，海盗按兵不动。到了帆影出没，海盗按所在海域的概率袭扰，结伴同行概率更低。到了封锁港口，每回合有一处港口关闭，考核港口除外。到了赤帆首领，回合结束时首领会亲自现身：夺走最富船长一半的金币，除非有战船同港护航，战船的护航能把他击退。每个航段结束时赤帆降 3 级；战船出海猎杀降 2 级（金库付 15 金币，每回合一次）；每出一份悬赏降 1 级（每位船长 10 金币）；火炮齐发降 4 级。",
+      en: "The Red Sails are the fleet's shared pirate threat. They rise by one each round, by one more when the fleet spreads across three or more ports, and by one for each ship standing at Pirate Waters, never above the tier's cap. Below Sails Sighted the pirates stay in port. From Sails Sighted they raid at the tier's odds, and convoys face lower odds. From Blockade one chart port closes each round, never the assessor's. At Lord of the Red Sails, the round's end brings the Lord himself: he takes half the richest purse unless a Warship shares that port, and a Warship's guard drives him off. The Red Sails fall by three at each leg's end and when a Warship's guard drives the Lord off, by two for a Warship's hunt (15 Gold from the Treasury, once a round), and by one for a bounty the Treasury pays at 10 Gold per captain. A Broadside lowers them by four.",
+      zh: "赤帆是船队共同面对的海盗威胁。每回合升 1 级；船队分散在三个或更多港口时再升 1 级；每有一艘船停在海盗水域也升 1 级，但不会超过所在海域的上限。赤帆低于帆影出没时，海盗按兵不动。到了帆影出没，海盗按所在海域的概率袭扰，结伴同行概率更低。到了封锁港口，每回合有一处港口关闭，考核港口除外。到了赤帆首领，回合结束时首领会亲自现身：夺走最富船长一半的金币，除非有战船同港护航，战船的护航能把他击退。每个航段结束时、战船击退首领时，赤帆各降 3 级；战船出海猎杀降 2 级（金库付 15 金币，每回合一次）；每出一份悬赏降 1 级（金库按每位船长付 10 金币）；火炮齐发降 4 级。",
     },
   },
   {
     title: { en: "Grand Commissions", zh: "大宗订单" },
     body: {
-      en: "Each leg offers one or two Grand Commissions, asking three units per captain of goods from the trade lines the voyage has opened: the Loom from the first leg, the Kiln from the second, the Southern Seas from the third. Any captain may deliver part of a commission while the room is in the Trade Transaction. Completing one pays the Treasury about a third more than the goods' base value, and a tenth more while a Merchantman sails, and earns the fleet one Fleet Honor. A commission still open when the leg ends is closed, and every delivered unit is refunded at base price to the captain who delivered it, as far as the Treasury can pay.",
-      zh: "每个航段会有一到两份大宗订单，按每位船长三件货物，从航程已经开放的商路里挑选：第一航段有布行，第二航段添上窑厂，第三航段再添南海。任何船长都可以在交易阶段分批交付。交齐之后，船队金库按货物底价多出约三成付酬；贸易商船在航时再多一成，同时船队得到一点船队荣誉。航段结束时还没交齐的订单就此作罢，已经交付的货物按底价退钱给交货的船长，金库付得起多少就退多少。",
+      en: "Each leg offers one or two Grand Commissions, asking three units per captain of goods from the Trade Lines the voyage has opened: the Loom from the first leg, the Kiln from the second, the Southern Seas from the third. Any captain may deliver part of a commission while the room is in the Trade Transaction. Completing one pays the Treasury about 30% more than the goods' base value, and a tenth more while a Merchantman sails, and earns the fleet one Fleet Honor. A commission still open when the leg ends is closed, and every delivered unit is refunded at base price to the captain who delivered it, as far as the Treasury can pay.",
+      zh: "每个航段会有一到两份大宗订单，按每位船长三件货物，从航程已经开放的商路里挑选：第一航段有织造，第二航段添上窑火，第三航段再添南洋。任何船长都可以在交易阶段分批交付。交齐之后，船队金库按货物底价多出约三成付酬；贸易商船在航时再多一成，同时船队得到一点船队荣誉。航段结束时还没交齐的订单就此作罢，已经交付的货物按底价退钱给交货的船长，金库付得起多少就退多少。",
     },
   },
   {
@@ -706,7 +706,7 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
       zh: "船队见闻与进宫面圣",
     },
     body: {
-      en: "On Open Waters and Monsoon Season one tiding reaches the fleet each leg, drawn when the leg opens. The fleet votes on how to answer while the Sea Chart of the leg's opening round is open, and the majority decides as the fleet sets sail; the Flagship, or the host, breaks a tie. Some answers ask one ship to volunteer, sitting out that round's Port Purchase for a reward. On Monsoon Season the last leg ends not with the Tribute alone but with the Imperial Audience: the Emperor asks for the Tribute, a Levy of two goods from the trade lines the voyage has opened, one unit per captain of each, and a Feat that leaves 20 Gold per captain in the Treasury after the Tribute. Pass all three and the fleet earns its triumph; fail any one and it is impounded.",
+      en: "On Open Waters and Monsoon Season one Tiding reaches the fleet each leg, drawn when the leg opens. The fleet votes on how to answer while the Sea Chart of the leg's opening round is open, and the majority decides as the fleet sets sail; the Flagship, or the host, breaks a tie. Some answers ask one ship to volunteer, sitting out that round's Port Purchase for a reward. On Monsoon Season the last leg ends not with the Tribute alone but with the Imperial Audience: the Emperor asks for the Tribute, a Levy of two goods from the Trade Lines the voyage has opened, one unit per captain of each, and a Feat that leaves 20 Gold per captain in the Treasury after the Tribute. Pass all three and the fleet earns its triumph; fail any one and it is impounded.",
       zh: "碧波远航和惊涛骇浪的每个航段，都会有一则船队见闻，在航段开始时抽定。船队在第一回合的海图上投票决定如何应对，启航时由多数票定夺；票数相同时由领航旗舰，没有旗舰则由房主决定。有些选择需要一艘船自愿出力，这艘船本回合不进港进货，换来一份回报。惊涛骇浪的最后一个航段，除了贡金还要进宫面圣：皇上要船队交贡金、备征课、立功业。征课是从已开放的商路里挑两种货物，每种每位船长各一件；功业是缴完贡金之后，金库还要留下每位船长 20 金币。三样都做到，船队凯旋；缺一样，整支船队被扣押。",
     },
   },

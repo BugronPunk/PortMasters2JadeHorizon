@@ -19,9 +19,9 @@
 // The order generators come from ./market: Phase 1 and Phase 2 draw from
 // the same seeded deck, so there is exactly one implementation of them.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   BROKERS_FAVOR_UNLOCK_LEVEL,
-  ICONS,
   PRODUCTS,
   PRODUCTS_TIER1,
   PRODUCTS_TIER2,
@@ -43,6 +43,7 @@ import type { AgeId } from "../ages";
 import type { GameContext, GameState, OrderCard } from "../types";
 import {
   activeEdict,
+  canPay,
   fleetEdictScale,
   hasCurio,
   hasModule,
@@ -79,7 +80,7 @@ const LOOM_GOODS = new Set<string>(["Brocade", "Sachet"]);
 // out in the exact order completeOrder settles it. The Salvage Crane refund
 // and the Tax Evasion audit are left out because they are rolled at the
 // moment of sale and no quote can promise either.
-export type OrderQuote = {
+type OrderQuote = {
   // Freight after every discount, the Fleet of Treasures included.
   freight: number;
   freightBreakdown: PriceBreakdown;
@@ -87,7 +88,7 @@ export type OrderQuote = {
   fleetSaving: number;
   vat: number;
   // The percentage bonuses in the order they apply, each with what it added.
-  bonuses: { name: string; amount: number; log: string }[];
+  bonuses: { name: string; amount: number; log: LogLine }[];
   commission: number;
   // What the captain is paid once VAT, bonuses and commission are applied.
   payout: number;
@@ -138,7 +139,7 @@ export function quoteOrder(
     bonuses.push({
       name: "Silk Road Monopoly",
       amount: boosted - reward,
-      log: "👘 Silk Monopoly: +20% Reward!",
+      log: { key: "bonus.silkMonopoly" },
     });
     reward = boosted;
   }
@@ -151,7 +152,7 @@ export function quoteOrder(
   // Added as `reward + floor(reward * pct)` rather than `floor(reward * (1 +
   // pct))`: the latter loses a coin to floating point on common rates (100 *
   // 1.15 is 114.999... in binary), so a stated 15% quietly paid 14%.
-  const addBonus = (name: string, pct: number, log: string) => {
+  const addBonus = (name: string, pct: number, log: LogLine) => {
     const amount = Math.floor(reward * pct);
     bonuses.push({ name, amount, log });
     reward += amount;
@@ -160,74 +161,52 @@ export function quoteOrder(
     order.resources.some((r) => goods.has(r.type));
   if (has(KILN_AND_FORGE_GOODS) && state.modifierFlags.charter_order_bonus) {
     const pct = state.modifierFlags.charter_order_bonus;
-    addBonus(
-      "Kiln and Forge Guild",
-      pct,
-      `🏮 Kiln and Forge Guild: +${Math.round(pct * 100)}% Reward!`,
-    );
+    addBonus("Kiln and Forge Guild", pct, {
+      key: "bonus.kilnGuild",
+      params: { percent: Math.round(pct * 100) },
+    });
   }
   if (has(BUREAU_GOODS) && hasModule(state, "bureau_token")) {
-    addBonus(
-      "Maritime Bureau Token",
-      0.1,
-      "🎫 Maritime Bureau Token: +10% Reward!",
-    );
+    addBonus("Maritime Bureau Token", 0.1, { key: "bonus.bureauToken" });
   }
   if (has(EXOTIC_GOODS) && state.modifierFlags.exotic_order_bonus) {
     const pct = state.modifierFlags.exotic_order_bonus;
-    addBonus(
-      "Exotic Treasures",
-      pct,
-      `💎 Exotic Treasures: +${Math.round(pct * 100)}% Reward!`,
-    );
+    addBonus("Exotic Treasures", pct, {
+      key: "bonus.exotic",
+      params: { percent: Math.round(pct * 100) },
+    });
   }
   // [HORIZON 04] Curio payouts, the same shape as the charter lane buffs
   // above and applied after them. The Quanzhou Abacus reads orderCount, so it
   // quotes on every card until the round's first order is filled, which is
   // exactly when it would pay.
   if (has(KILN_AND_FORGE_GOODS) && hasCurio(state, "dragon_kiln_ember")) {
-    addBonus("Dragon Kiln Ember", 0.1, "🔥 Dragon Kiln Ember: +10% Reward!");
+    addBonus("Dragon Kiln Ember", 0.1, { key: "bonus.dragonKiln" });
   }
   if (has(EXOTIC_GOODS) && hasCurio(state, "spice_scale")) {
-    addBonus(
-      "Spice Merchant's Scale",
-      0.1,
-      "⚖️ Spice Merchant's Scale: +10% Reward!",
-    );
+    addBonus("Spice Merchant's Scale", 0.1, { key: "bonus.spiceScale" });
   }
   if (state.orderCount === 0 && hasCurio(state, "quanzhou_abacus")) {
-    addBonus(
-      "Quanzhou Abacus",
-      0.1,
-      "🧮 Quanzhou Abacus: +10% on the round's first order!",
-    );
+    addBonus("Quanzhou Abacus", 0.1, { key: "bonus.abacus" });
   }
   // [HORIZON 05] Trade Line capstones. Each pays on exactly the goods its line
   // names, the same shape as the charter buffs above and added before the
   // round's edicts and burdens so those still come last.
   if (has(LOOM_GOODS) && lineLit(state, "loom", 3)) {
-    addBonus("Loom line", 0.15, "🧵 Loom line: +15% Reward!");
+    addBonus("Loom line", 0.15, { key: "bonus.loomLine" });
   }
   if (has(KILN_AND_FORGE_GOODS) && lineLit(state, "kiln", 3)) {
-    addBonus("Kiln line", 0.15, "🏮 Kiln line: +15% Reward!");
+    addBonus("Kiln line", 0.15, { key: "bonus.kilnLine" });
   }
   if (has(EXOTIC_GOODS) && lineLit(state, "southern_seas", 3)) {
-    addBonus("Southern Seas line", 0.15, "🧭 Southern Seas line: +15% Reward!");
+    addBonus("Southern Seas line", 0.15, { key: "bonus.southernLine" });
   }
   if (lineLit(state, "broker", 3) && isGuaranteedOrder(state, order.id)) {
-    addBonus(
-      "Broker line",
-      0.15,
-      "🕵️ Broker line: this tipped order pays +15%!",
-    );
+    addBonus("Broker line", 0.15, { key: "bonus.brokerLine" });
   }
   // [HORIZON 02] Pirate Waters pays for the risk it adds at Settlement.
   if (activeChartTrait(state) === "pirate_waters") {
-    addBonus(
-      "Pirate Waters",
-      0.2,
-      "🏴‍☠️ Pirate Waters: +20% Reward! The crossing is watched.",
-    );
+    addBonus("Pirate Waters", 0.2, { key: "bonus.pirateWaters" });
   }
   // [HORIZON 03] The Silk Censor's edict takes a fifth off Silk goods,
   // recorded as a bonus with a negative amount so the trade board lists it
@@ -239,10 +218,7 @@ export function quoteOrder(
     bonuses.push({
       name: "The Silk Censor's edict",
       amount,
-      log:
-        scale < 1
-          ? "👘 The Silk Censor's edict: this order pays 10% less, halved by Friends Everywhere."
-          : "👘 The Silk Censor's edict: this order pays 20% less.",
+      log: { key: scale < 1 ? "bonus.silkCensorHalved" : "bonus.silkCensor" },
     });
     reward += amount;
   }
@@ -254,7 +230,7 @@ export function quoteOrder(
     bonuses.push({
       name: "Ill Repute",
       amount,
-      log: "🌫️ Ill Repute: this order pays 5% less.",
+      log: { key: "bonus.illRepute" },
     });
     reward += amount;
   }
@@ -280,7 +256,7 @@ export function quoteOrder(
 export function completeOrder(
   state: GameState,
   orderId: number,
-  logs: string[],
+  logs: LogLine[],
   age: AgeId | null = null,
 ) {
   const order = state.customerCards.find((o) => o.id === orderId);
@@ -288,7 +264,10 @@ export function completeOrder(
   if (state.completedOrders.includes(order.id)) return;
   for (const r of order.resources) {
     if ((state.inventory[r.type] || 0) < r.required!) {
-      logs.push(`❌ Inventory short! Need ${r.type}×${r.required}`);
+      logs.push({
+        key: "orders.short",
+        params: { good: r.type, n: r.required! },
+      });
       return;
     }
   }
@@ -296,12 +275,13 @@ export function completeOrder(
   for (const r of order.resources) state.inventory[r.type] -= r.required!;
   if (order.isProductOrder) {
     state.vatPaid += quote.vat;
-    logs.push(`🧾 Product Sales VAT: ${quote.vat} Gold`);
+    logs.push({ key: "orders.vat", params: { gold: quote.vat } });
   }
   if (quote.fleetSaving > 0)
-    logs.push(
-      `⛵ Fleet of Treasures: freight ${quote.fleetSaving} Gold cheaper`,
-    );
+    logs.push({
+      key: "orders.fleetFreight",
+      params: { gold: quote.fleetSaving },
+    });
   let transport = quote.freight;
   state.money -= transport;
   state.roundCosts += transport;
@@ -315,7 +295,7 @@ export function completeOrder(
     streamRng(state, `order:${order.id}:salvage`)() < 0.3
   ) {
     state.money += transport;
-    logs.push(`♻️ Salvage Crane: Refunded ${transport} Gold of freight!`);
+    logs.push({ key: "orders.salvage", params: { gold: transport } });
     transport = 0;
   }
   if (
@@ -323,7 +303,7 @@ export function completeOrder(
     streamRng(state, `order:${order.id}:audit`)() < 0.15
   ) {
     state.money -= 20;
-    logs.push("🚨 AUDIT! Tax Evasion Ledger triggered. Lost 20 Gold!");
+    logs.push({ key: "orders.audit" });
   }
   if (transport !== origTransport) {
     // Only the Salvage Crane above can move `transport`, and it has already
@@ -337,9 +317,12 @@ export function completeOrder(
       order.reward > 0
         ? Math.round((quote.commission / order.reward) * 100)
         : 0;
-    logs.push(`🤝 Broker's Commission (${pct}%): ${quote.commission} Gold`);
+    logs.push({
+      key: "orders.commission",
+      params: { percent: pct, gold: quote.commission },
+    });
     if (age === "broker") {
-      logs.push("📜 Age of the Broker: the Broker's cut is 25% lighter.");
+      logs.push({ key: "orders.ageBroker" });
     }
   }
   const reward = quote.payout;
@@ -349,16 +332,16 @@ export function completeOrder(
   state.completedOrders.push(order.id);
   state.orderCount++;
   state.totalOrdersCompleted++;
-  const txt = order.resources
-    .map((r) => `${ICONS[r.type]}${r.type}×${r.required}`)
-    .join(" + ");
-  logs.push(`📦 Completed Order at ${order.demandPort}: ${txt}`);
-  logs.push(
-    `   💰 Reward: ${reward} Gold · ⚓ Freight: ${transport} Gold = 📊 Net Profit: ${reward - transport} Gold`,
-  );
-  logs.push(
-    `📊 Completed ${state.orderCount} transaction${state.orderCount === 1 ? "" : "s"}`,
-  );
+  const txt = order.resources.map((r) => ({ type: r.type, n: r.required! }));
+  logs.push({
+    key: "orders.completed",
+    params: { port: order.demandPort, items: txt },
+  });
+  logs.push({
+    key: "orders.reward",
+    params: { reward, freight: transport, profit: reward - transport },
+  });
+  logs.push({ key: "orders.count", params: { n: state.orderCount } });
   // [MANIFEST 02: Word on the Docks] Fires exactly once per voyage, the
   // instant this captain's own running total crosses the threshold, whether
   // or not they actually turn out to be first in the room. The React layer
@@ -378,11 +361,15 @@ export function completeOrder(
 // GameRoom.tsx); every other client that also crossed the threshold just
 // never receives this call, so a losing claim costs nothing and needs no
 // rollback.
-export function claimWordOnTheDocksReward(state: GameState, logs: string[]) {
+export function claimWordOnTheDocksReward(state: GameState, logs: LogLine[]) {
   state.money += WORD_ON_THE_DOCKS_REWARD;
-  logs.push(
-    `📣 Word on the Docks: you were first to complete ${WORD_ON_THE_DOCKS_THRESHOLD} trade orders this voyage! +${WORD_ON_THE_DOCKS_REWARD} Gold`,
-  );
+  logs.push({
+    key: "docks.first",
+    params: {
+      orders: WORD_ON_THE_DOCKS_THRESHOLD,
+      gold: WORD_ON_THE_DOCKS_REWARD,
+    },
+  });
 }
 
 // Broker's Favor: the Renown gated, once per voyage skill (see the flag on
@@ -400,33 +387,34 @@ export function callBrokersFavor(
   state: GameState,
   item: string,
   quantity: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (state.phase !== 2) return;
   if (state.renownLevel < BROKERS_FAVOR_UNLOCK_LEVEL) {
-    logs.push(
-      `❌ Broker's Favor unlocks at Renown Level ${BROKERS_FAVOR_UNLOCK_LEVEL}`,
-    );
+    logs.push({
+      key: "broker.locked",
+      params: { level: BROKERS_FAVOR_UNLOCK_LEVEL },
+    });
     return;
   }
   if (state.brokersFavorUsed) {
-    logs.push("❌ You've already called in a Broker's Favor this voyage");
+    logs.push({ key: "broker.used" });
     return;
   }
   const isRaw = (RESOURCES as readonly string[]).includes(item);
   const isProduct = (PRODUCTS as readonly string[]).includes(item);
   if (!isRaw && !isProduct) {
-    logs.push(`❌ The Broker can't find a buyer for ${item}`);
+    logs.push({ key: "broker.noBuyer", params: { good: item } });
     return;
   }
   const held = state.inventory[item] || 0;
   if (held <= 0) {
-    logs.push(`❌ You have no ${item} in the hold for the Broker to sell`);
+    logs.push({ key: "broker.noStock", params: { good: item } });
     return;
   }
   const qty = Math.floor(quantity);
   if (!Number.isFinite(qty) || qty < 1 || qty > held) {
-    logs.push(`❌ Choose between 1 and ${held} ${item} for the Broker to sell`);
+    logs.push({ key: "broker.chooseAmount", params: { held, good: item } });
     return;
   }
   // [HORIZON 10] A dedicated stream, so the Favor reproduces and never
@@ -439,15 +427,14 @@ export function callBrokersFavor(
     state.customerCards.reduce((m, c) => Math.max(m, c.id), -1) + 1;
   state.customerCards.push({ id: nextId, ...order, isBrokerFavor: true });
   state.brokersFavorUsed = true;
-  const txt = order.resources
-    .map((r) => `${ICONS[r.type]}${r.type}×${r.required}`)
-    .join(" + ");
-  logs.push(
-    `🤝 Broker's Favor called in: a buyer at ${order.demandPort} now wants ${txt}. The bigger the ask, the bigger the Broker's cut.`,
-  );
+  const txt = order.resources.map((r) => ({ type: r.type, n: r.required! }));
+  logs.push({
+    key: "broker.favor",
+    params: { port: order.demandPort, items: txt },
+  });
 }
 
-function revealBrokerRumor(state: GameState, logs: string[]): boolean {
+function revealBrokerRumor(state: GameState, logs: LogLine[]): boolean {
   if (!state.phase2DemandTags.length) return false;
   // [HORIZON 10] One stream per rumor, keyed by how many are already known,
   // so a reload rebuilds the same whispers and a Daily Voyage deals the same
@@ -459,9 +446,7 @@ function revealBrokerRumor(state: GameState, logs: string[]): boolean {
   const openPorts = unlockedPorts(state, state.currentRound);
   const port = openPorts[Math.floor(rng() * openPorts.length)];
   state.revealedIntel.push({ item, port });
-  logs.push(
-    `🗣️ Broker's Whisper: 'Word from ${port}: High demand for ${item}!'`,
-  );
+  logs.push({ key: "broker.whisper", params: { port, good: item } });
   // [DIFFICULTY] Corrupt broker (Monsoon only). The rumor above is always
   // delivered and always true, on every tier: the intel guarantee is never
   // touched. What a corrupt broker does instead is also sell word of this
@@ -474,9 +459,10 @@ function revealBrokerRumor(state: GameState, logs: string[]): boolean {
     rng() < cfg.brokerCorruptionChance
   ) {
     state.brokerTippedPirates = true;
-    logs.push(
-      `🕵️ That broker was corrupt. The word is good, but your position leaked: raid odds are up ${Math.round(cfg.brokerCorruptionRisk * 100)} points this round.`,
-    );
+    logs.push({
+      key: "broker.corrupt",
+      params: { points: Math.round(cfg.brokerCorruptionRisk * 100) },
+    });
   }
   return true;
 }
@@ -523,14 +509,14 @@ function lanternRumorFree(state: GameState): boolean {
   return hasCurio(state, "celadon_lantern") && state.rumorsThisRound === 0;
 }
 
-export function purchaseIntel(state: GameState, logs: string[]) {
+export function purchaseIntel(state: GameState, logs: LogLine[]) {
   if (!state.phase2DemandTags.length) {
-    logs.push("🔮 The Broker has no more whispers...");
+    logs.push({ key: "broker.silent" });
     return;
   }
   const unit = rumorUnitCost(state);
-  if (state.money < unit && !lanternRumorFree(state)) {
-    logs.push(`❌ Need ${unit} Gold for a rumor`);
+  if (!canPay(state, unit) && !lanternRumorFree(state)) {
+    logs.push({ key: "broker.cantAffordFirst", params: { gold: unit } });
     return;
   }
   // The free rumor still arrives when only one paid rumor can be afforded.
@@ -538,19 +524,17 @@ export function purchaseIntel(state: GameState, logs: string[]) {
   // Network used to deduct twice after one check and could drive a
   // captain's money below zero.
   const { paid, free } = rumorQuote(state);
-  if (paid > 0 && unit === 0)
-    logs.push("🧾 The Customs House waves the Broker's fee.");
+  if (paid > 0 && unit === 0) logs.push({ key: "broker.feeWaived" });
   for (let i = 0; i < paid; i++) {
     const price = lanternRumorFree(state) ? 0 : unit;
-    if (state.money < price) {
-      logs.push(`❌ Need ${unit} Gold for another rumor`);
+    if (!canPay(state, price)) {
+      logs.push({ key: "broker.cantAffordAnother", params: { gold: unit } });
       break;
     }
     if (!revealBrokerRumor(state, logs)) break;
     state.money -= price;
     state.rumorsThisRound = (state.rumorsThisRound ?? 0) + 1;
-    if (price === 0 && unit > 0)
-      logs.push("🏮 Celadon Lantern: that rumor cost nothing.");
+    if (price === 0 && unit > 0) logs.push({ key: "broker.lantern" });
   }
   for (let i = 0; i < free; i++) revealBrokerRumor(state, logs);
 }
@@ -558,14 +542,12 @@ export function purchaseIntel(state: GameState, logs: string[]) {
 export function startPhase2(
   state: GameState,
   ctx: GameContext,
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.phase = 2;
   state.orderCount = 0;
   state.completedOrders = [];
-  logs.push(
-    `\n🤝=== Round ${state.currentRound} · Phase 2: Trade Transaction ===`,
-  );
+  logs.push({ key: "trade.header", params: { round: state.currentRound } });
   // [ONLINE] Deterministic trade orders per captain, voyage and round: the
   // seed carries the captain's own id, so each captain gets a board of their
   // own that rebuilds identically after a reload.
@@ -605,7 +587,7 @@ export function startPhase2(
       id: nextId,
       ...genMixedOrder(orderRng, orderPools, boardPorts[nextId]),
     });
-    logs.push("🛍️ Merchants Converge: One extra order appeared.");
+    logs.push({ key: "trade.converge" });
   }
   // Drawn from the same seeded stream after the rest of the board, so the
   // cards before it never shift.
@@ -616,7 +598,7 @@ export function startPhase2(
       id: nextId,
       ...genMixedOrder(orderRng, orderPools, boardPorts[nextId]),
     });
-    logs.push("🍵 Teahouse Token: one extra buyer joined your board.");
+    logs.push({ key: "trade.teahouse" });
   }
   // Broker's Whisper guarantee, applied after the seeded draw above and
   // entirely with this captain's own live randomness, so it never shifts
@@ -677,12 +659,14 @@ export function startPhase2(
       isProductOrder: false,
       isMandate: true,
     });
-    const need = mandate.resources
-      .map((r) => `${ICONS[r.type]}${r.type}×${r.required}`)
-      .join(" + ");
-    logs.push(
-      `📜 Imperial Mandate at ${mandate.port}: ${need} for ${mandate.reward} Gold. The Emperor's commission is exempt from VAT.`,
-    );
+    const need = mandate.resources.map((r) => ({
+      type: r.type,
+      n: r.required,
+    }));
+    logs.push({
+      key: "trade.mandate",
+      params: { port: mandate.port, items: need, reward: mandate.reward },
+    });
   }
   // [HORIZON 03] An Assessment's Levy waits at the head of the board, placed
   // after the intel loop for the same reason the mandate is. A Horizon Voyage
@@ -692,12 +676,11 @@ export function startPhase2(
     const nextId =
       state.customerCards.reduce((m, c) => Math.max(m, c.id), -1) + 1;
     state.customerCards.unshift({ id: nextId, ...levy });
-    const need = levy.resources
-      .map((r) => `${ICONS[r.type]}${r.type}×${r.required}`)
-      .join(" + ");
-    logs.push(
-      `⚖️ The Imperial Levy waits at ${levy.demandPort}: ${need}, paying ${levy.reward} Gold. Deliver it before settlement, or fail the Assessment.`,
-    );
+    const need = levy.resources.map((r) => ({ type: r.type, n: r.required! }));
+    logs.push({
+      key: "trade.levy",
+      params: { port: levy.demandPort, items: need, reward: levy.reward },
+    });
   }
 }
 

@@ -19,6 +19,7 @@
 //
 // Run with: npx tsx scripts/tests/integration.harbor.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import type { Difficulty } from "../../src/lib/game/difficulty";
 import { roundsFor, marketCountsFor } from "../../src/lib/game/difficulty";
@@ -287,7 +288,7 @@ function playSafeRound(
   state: GameState,
   ctxIn: GameContext,
 ): "ok" | "bankrupt" | "endgame" {
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const choice = state.boonChoices[0];
   if (!choice) return "bankrupt"; // defensive; never expected mid voyage
   selectBoon(state, ctxIn, choice.id, logs); // -> phase 1

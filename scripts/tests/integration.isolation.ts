@@ -12,8 +12,9 @@
 //
 // Run with: npx tsx scripts/tests/integration.isolation.ts
 // =====================================================================
+import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { createHash } from "node:crypto";
-import { suite, test, assert, assertEqual, summary } from "./harness";
+import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import { RECIPES, ORIGINS, type OriginId } from "../../src/lib/game/constants";
 import { DIFFICULTIES, type Difficulty } from "../../src/lib/game/difficulty";
 import { SEALS } from "../../src/lib/game/seals";
@@ -54,7 +55,6 @@ import {
   type GameContext,
   type GameState,
 } from "../../src/lib/game/types";
-import { translateLogEntry } from "../../src/lib/game/logText";
 
 const MAX_STEPS = 500;
 const TIERS = Object.keys(DIFFICULTIES) as Difficulty[];
@@ -231,7 +231,7 @@ function takeTurn(
   state: GameState,
   spec: Spec,
   ctx: GameContext,
-  logs: string[],
+  logs: LogLine[],
   step: number,
   reserve: number,
 ): boolean {
@@ -309,7 +309,7 @@ function play(spec: Spec): Voyage {
     seedBase: spec.seed,
   });
   const ctx: GameContext = { seedBase: spec.seed };
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const snaps: string[] = [];
   const hooks = new Set<string>();
   const illegal = new Set<string>();
@@ -377,11 +377,9 @@ function play(spec: Spec): Voyage {
     steps++;
   }
 
-  const badLogs = logs.filter(
-    (line) =>
-      typeof line !== "string" ||
-      !line.trim() ||
-      /undefined|NaN|\[object Object\]/.test(line),
+  const text = english(logs);
+  const badLogs = text.filter(
+    (line) => !line.trim() || /undefined|NaN|\[object Object\]/.test(line),
   );
   // [BILINGUAL] The ledger is written in English and translated line by line
   // for a Chinese reader; a line the translator does not know falls back to
@@ -391,14 +389,13 @@ function play(spec: Spec): Voyage {
   const zhLeaks = [
     ...new Set(
       logs
-        .flatMap((entry) => entry.split("\n"))
+        .flatMap((entry) => renderLog(entry, "zh").split("\n"))
         .filter((line) => line.trim())
-        .map((line) => translateLogEntry(line, "zh"))
         .filter((zh) => /[A-Za-z]{3,}/.test(zh.replace(/\b[IVX]+\b/g, ""))),
     ),
   ];
   const hash = createHash("sha256")
-    .update(logs.join("\n"))
+    .update(text.join("\n"))
     .update("\n#\n")
     .update(snaps.join("\n"))
     .digest("hex");

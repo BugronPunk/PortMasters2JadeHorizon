@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scrollArea";
 import { tutorialSteps } from "@/lib/game/constants";
 import type { Difficulty, VoyageMode } from "@/lib/game/difficulty";
@@ -20,7 +19,7 @@ import {
 } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import { phaseLabelFor, rumorQuote } from "@/lib/game/engine";
-import { translateLogEntry } from "@/lib/game/logText";
+import { renderShared } from "@/lib/game/logEntry";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import {
@@ -37,11 +36,11 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { Avatar, Pill, ItemIcon } from "../shared";
 import { Term } from "../Term";
 import { CaptainLegacyCard } from "../CaptainLegacyCard";
+import { ManualDialog, manualFromText, splitIcon } from "../ManualDialog";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import {
   Sparkles,
-  ChevronLeft,
-  ChevronRight,
+  BookOpen,
   Coins,
   Trophy,
   Ship,
@@ -53,50 +52,32 @@ import {
 } from "lucide-react";
 import type { NotificationItem } from "@/lib/useNotifications";
 
-// The Navigation Guide and the Trade Strategy Advice are the same modal
-// around different text: a title, an icon, and a block of tier aware copy
-// from src/lib/game/constants.ts. One component, two call sites.
+// The Navigation Guide and the Trade Strategy Advice are the same book
+// around different text: tier aware copy from src/lib/game/constants.ts,
+// one page per section. One component, two call sites.
 export function TextModal({
   open,
   onOpenChange,
   title,
-  description,
   icon,
   text,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
-  // Read by screen readers only; the visible content is the text itself.
-  description: string;
   icon: React.ReactNode;
   text: string;
 }) {
-  const { locale } = useLocale();
-  const footer = (
-    <div className="flex justify-end">
-      <Button variant="secondary" onClick={() => onOpenChange(false)}>
-        {uiString("close", locale)}
-      </Button>
-    </div>
-  );
+  const { lead, pages } = useMemo(() => manualFromText(text), [text]);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center justify-center gap-2 sm:justify-start">
-            {icon}
-            {title}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {description}
-          </DialogDescription>
-        </DialogHeader>
-        <pre className="whitespace-pre-wrap font-sans text-[12.5px] leading-relaxed bg-muted/40 rounded-lg p-3.5">
-          {text}
-        </pre>
-      </DialogContent>
-    </Dialog>
+    <ManualDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={icon}
+      title={title}
+      lead={lead}
+      pages={pages}
+    />
   );
 }
 
@@ -332,107 +313,50 @@ export function TutorialModal({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const [step, setStep] = useState(0);
-  const steps = useMemo(
-    () => tutorialSteps(difficulty, mode, solo, locale),
+  const pages = useMemo(
+    () =>
+      tutorialSteps(difficulty, mode, solo, locale).map((step, i) => {
+        const { icon, label } = splitIcon(step.title);
+        return {
+          id: `${i}`,
+          icon,
+          title: label,
+          body: (
+            <div
+              className="pm-manual-prose"
+              dangerouslySetInnerHTML={{ __html: step.content }}
+            />
+          ),
+        };
+      }),
     [difficulty, mode, solo, locale],
   );
-  const total = steps.length;
-  const s = steps[step];
-  const pct = Math.round(((step + 1) / total) * 100);
-  const isLast = step === total - 1;
-  // Only the area above the footer scrolls, so each page opens at its top
-  // rather than at the scroll position the previous page was left in.
-  const bodyRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (bodyRef.current?.parentElement) {
-      bodyRef.current.parentElement.scrollTop = 0;
-    }
-  }, [step]);
-
-  function close() {
-    setStep(0);
-    onOpenChange(false);
-  }
-
-  // Pinned under the text rather than placed inside it, so Back, the counter,
-  // Continue, and Skip stay in reach on a short landscape screen while the
-  // text above scrolls.
-  const footer = (
-    <>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <Button
-          variant="outline"
-          size="sm"
-          className="justify-self-start [@media(max-width:360px)]:px-2.5"
-          disabled={step === 0}
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" /> {uiString("back", locale)}
-        </Button>
-        <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
-          {zh ? `${step + 1} / ${total}` : `${step + 1} of ${total}`}
-        </span>
-        {isLast ? (
-          <Button
-            size="sm"
-            className="justify-self-end pm-grad-primary text-white [@media(max-width:360px)]:px-2.5"
-            onClick={close}
-          >
-            🚢 {zh ? "扬帆出海！" : "Set Sail!"}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            className="justify-self-end pm-grad-primary text-white [@media(max-width:360px)]:px-2.5"
-            onClick={() => setStep((s) => s + 1)}
-          >
-            {uiString("continue", locale)}{" "}
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
-      <div className="pm-manual-skip text-center mt-2">
-        <button
-          onClick={close}
-          className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2"
-        >
-          {zh ? "跳过教程" : "Skip tutorial"}
-        </button>
-      </div>
-    </>
-  );
-
   return (
-    <Dialog
+    <ManualDialog
       open={open}
-      onOpenChange={(v) => {
-        if (!v) setStep(0);
-        onOpenChange(v);
-      }}
-    >
-      <DialogContent
-        className="pm-manual-dialog pm-tutorial-dialog sm:max-w-none"
-        footer={footer}
-      >
-        <DialogHeader>
-          <DialogTitle className="text-base leading-tight pr-0 sm:pr-6">
-            {s.title}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {zh
-              ? `教程第 ${step + 1} 步，共 ${total} 步`
-              : `Tutorial step ${step + 1} of ${total}`}
-          </DialogDescription>
-        </DialogHeader>
-        <Progress value={pct} className="h-1.5" />
-        <div
-          ref={bodyRef}
-          className="text-[13.5px] leading-relaxed text-foreground/90 [&_p]:mb-2 [&_div]:mb-1"
-          dangerouslySetInnerHTML={{ __html: s.content }}
-        />
-      </DialogContent>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}
+      title={uiString("new_player_tutorial", locale)}
+      srDescription={
+        zh
+          ? `新手教程，共 ${pages.length} 页`
+          : `The new player tutorial, ${pages.length} pages`
+      }
+      pages={pages}
+      progress
+      nextLabel={uiString("continue", locale)}
+      finishLabel={<>🚢 {zh ? "扬帆出海！" : "Set Sail!"}</>}
+      footerNote={(close) => (
+        <div className="pm-manual-skip mt-1.5 text-center">
+          <button
+            onClick={close}
+            className="text-[11px] text-muted-foreground/70 underline underline-offset-2 hover:text-muted-foreground"
+          >
+            {zh ? "跳过教程" : "Skip tutorial"}
+          </button>
+        </div>
+      )}
+    />
   );
 }
 
@@ -827,7 +751,7 @@ export function PlayerDetailModal({
                                 key={i}
                                 className="whitespace-pre-wrap break-words"
                               >
-                                {translateLogEntry(l, locale)}
+                                {renderShared(l, detail.entries?.[i], locale)}
                               </div>
                             ))}
                           </div>

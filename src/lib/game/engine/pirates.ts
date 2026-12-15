@@ -7,6 +7,7 @@
 // round's waters, so hiring an escort after the roll is refused and rolling
 // again after an escort cannot happen.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   difficultyConfig,
   escortRateFor,
@@ -119,7 +120,7 @@ export function escortAvailable(state: GameState): boolean {
 // into needing a financial aid request. Personal luck, the same as the
 // Salvage Crane refund or the Tax Evasion audit elsewhere in the engine:
 // rolled client side, never a room wide checkpoint.
-export function resolvePirateAttack(state: GameState, logs: string[]) {
+export function resolvePirateAttack(state: GameState, logs: LogLine[]) {
   if (state.pirateAttackResolved) return;
   state.pirateAttackResolved = true;
   const chance = raidChance(state);
@@ -149,17 +150,16 @@ export function resolvePirateAttack(state: GameState, logs: string[]) {
       : streamRng(state, "raid2");
     if (second() < chance) {
       struck = true;
-      logs.push(
-        "🏴‍☠️ A second sail appeared in the final leg, and this one found you.",
-      );
+      logs.push({ key: "pirates.secondSail" });
     }
   }
   if (struck) {
-    const lost = state.money;
-    state.money = 0;
-    logs.push(`🏴‍☠️ Pirates raided your hold! Lost all ${lost} Gold.`);
+    // A purse already in debt has nothing to take, and the debt stays.
+    const lost = Math.max(0, state.money);
+    state.money -= lost;
+    logs.push({ key: "pirates.lostAll", params: { gold: lost } });
   } else {
-    logs.push("🌊 Clear seas. No pirates sighted this round.");
+    logs.push({ key: "pirates.clear" });
   }
 }
 
@@ -167,20 +167,18 @@ export function resolvePirateAttack(state: GameState, logs: string[]) {
 // instead of risking it. Only available before the attack resolves;
 // resolving it the other way (the function above) is what closes this
 // off for the round, same as resolving it here closes off that one.
-export function hireEscort(state: GameState, logs: string[]) {
+export function hireEscort(state: GameState, logs: LogLine[]) {
   if (state.pirateAttackResolved) {
-    logs.push("❌ Too late, this round's waters are already resolved");
+    logs.push({ key: "escort.tooLate" });
     return;
   }
   if (!escortAvailable(state)) {
-    logs.push("❌ The Admiralty Envoy has forbidden escorts this round");
+    logs.push({ key: "escort.forbidden" });
     return;
   }
   const cost = escortCost(state);
   state.money -= cost;
   state.escortHired = true;
   state.pirateAttackResolved = true;
-  logs.push(
-    `🛡️ Hired an escort for ${cost} Gold. Safe passage guaranteed this round.`,
-  );
+  logs.push({ key: "escort.hired", params: { gold: cost } });
 }

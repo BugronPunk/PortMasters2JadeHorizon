@@ -1955,8 +1955,11 @@ export function Lobby({
                   key={day}
                   className={cn(
                     "min-w-0 rounded-xl border px-1 py-2 text-center",
+                    // A claimed day is spent: it steps back to plain paper
+                    // with a gold tick, so today's tile is the one that
+                    // stands out.
                     claimed
-                      ? "border-primary/25 bg-primary/[0.07] opacity-75"
+                      ? "border-foreground/[0.06] bg-foreground/[0.035]"
                       : isCurrent
                         ? "border-amber-600/40 bg-amber-500/[0.12]"
                         : "border-foreground/[0.08] bg-card/45",
@@ -1965,14 +1968,26 @@ export function Lobby({
                   <div className="text-[10.5px] leading-tight text-muted-foreground">
                     {locale === "zh" ? `第${day}天` : `Day ${day}`}
                   </div>
-                  <div className="text-[13.5px] leading-tight font-bold">
+                  <div
+                    className={cn(
+                      "text-[13.5px] leading-tight font-bold",
+                      claimed && "text-muted-foreground",
+                    )}
+                  >
                     +{xp}
                   </div>
-                  <div className="text-[9.5px] leading-tight text-muted-foreground">
+                  <div
+                    className={cn(
+                      "text-[9.5px] leading-tight",
+                      claimed
+                        ? "font-semibold text-amber-700 dark:text-amber-300"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {claimed
                       ? locale === "zh"
-                        ? "已领"
-                        : "claimed"
+                        ? "✓ 已领"
+                        : "✓ claimed"
                       : locale === "zh"
                         ? "名望经验"
                         : "XP"}
@@ -1983,6 +1998,7 @@ export function Lobby({
           </div>
 
           <Button
+            variant="gold"
             className="h-auto min-h-11 w-full rounded-xl px-3 py-2 text-center whitespace-normal"
             disabled={!checkIn.canClaimToday || claiming}
             onClick={claimCheckIn}

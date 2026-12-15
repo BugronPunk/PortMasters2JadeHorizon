@@ -267,7 +267,7 @@ export function resolveRedSailsLord(
 
 // What one captain's save needs from the Red Sails for a round. Null when
 // the captain is not in the fleet.
-export type FleetRedSailsEffects = {
+type FleetRedSailsEffects = {
   round: number;
   raids: boolean;
   closedPort: string | null;

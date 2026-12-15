@@ -1,9 +1,11 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
+  canPay,
   finalizeModuleSwap,
   handleModuleSelect,
   moduleDraftPool,
@@ -35,7 +37,7 @@ export function Shipyard({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
@@ -44,7 +46,7 @@ export function Shipyard({
   // [HORIZON 02] The same helper upgradeShip charges through, so the
   // Shipyard trait's discount shows on the button and in the charge alike.
   const upgCost = canUpgrade ? shipUpgradePrice(game) : 0;
-  const affordable = game.money >= upgCost;
+  const affordable = canPay(game, upgCost);
   const canDraft = game.shipLevel > 0;
   const slotsFull =
     game.equippedModules.length >= game.shipLevel && game.shipLevel > 0;
@@ -123,7 +125,7 @@ export function Shipyard({
               size="lg"
               variant={affordable ? "default" : "secondary"}
               className={cn(
-                "rounded-xl",
+                "rounded-xl h-auto min-h-11 py-2 whitespace-normal",
                 affordable && "pm-grad-primary text-white",
               )}
               disabled={!affordable}
@@ -184,7 +186,7 @@ export function ModuleDraft({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   const picks = game._draftChoices ?? [];
@@ -321,7 +323,7 @@ export function ModuleSwap({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   const newMod = game._newModule;

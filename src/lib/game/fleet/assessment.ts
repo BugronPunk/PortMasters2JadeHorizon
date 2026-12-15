@@ -17,7 +17,7 @@
 // Only exported engine functions and existing ledger lines are used, so the
 // engine itself is unchanged.
 // =====================================================================
-import { burdenById } from "../constants";
+import type { LogLine } from "../logEntry";
 import { hasCurio } from "../engine/core";
 import {
   FINAL_ASSESSMENT_REPUTATION,
@@ -31,7 +31,7 @@ import type { GameState } from "../types";
 import type { FleetOutcome } from "./names";
 import { fleetTier } from "./tiers";
 
-export type FleetAssessmentResult = "passed" | "pardoned" | "failed";
+type FleetAssessmentResult = "passed" | "pardoned" | "failed";
 
 // The shared Assessment's result for a leg.
 export type FleetLegVerdict = {
@@ -70,7 +70,7 @@ export type FleetAdvance = {
 
 // The seed every captain in a fleet shares for the Assessment schedule: the
 // room's, never the captain's own.
-export function fleetScheduleSeed(roomId: string): string {
+function fleetScheduleSeed(roomId: string): string {
   return `${roomId}:fleet`;
 }
 
@@ -164,10 +164,10 @@ export function applyFleetVerdictBefore(
 // settled, driven by the fleet's verdict, in Horizon's own ledger order. A
 // captain whose own bills already ended their voyage this round is left as
 // they are.
-export function applyFleetVerdictAfter(
+function applyFleetVerdictAfter(
   state: GameState,
   verdict: FleetAdvance,
-  logs: string[],
+  logs: LogLine[],
 ): void {
   if (state.gameOver) return;
   // finishSettlement has already opened the Shipyard, which a Horizon
@@ -175,14 +175,16 @@ export function applyFleetVerdictAfter(
   // restored last, or left for the curio choice to write, as in Horizon.
   const last = logs[logs.length - 1];
   const shipyardHeader =
-    String(state.phase) === "4" && last?.includes("Phase 4: Shipyard")
+    String(state.phase) === "4" &&
+    typeof last === "object" &&
+    last.key === "shipyard.header"
       ? logs.pop()
       : undefined;
   // The Writ, Under Watch and Owed a Favor each last until this Assessment
   // ends, exactly as settleAssessment lifts them.
   if (hasCurio(state, "imperial_writ")) {
     state.curiosSpent.push("imperial_writ");
-    logs.push("📜 The Imperial Writ is spent.");
+    logs.push({ key: "writ.spent" });
   }
   state.burdens = state.burdens.filter(
     (b) => b !== "under_watch" && b !== "owed_favor",
@@ -193,19 +195,12 @@ export function applyFleetVerdictAfter(
   }
   if (verdict.outcome === "triumph") {
     state.score += FINAL_ASSESSMENT_REPUTATION;
-    logs.push(
-      `🏆 The Emperor commends your voyage: +${FINAL_ASSESSMENT_REPUTATION} Reputation.`,
-    );
+    logs.push({ key: "assessment.commends" });
   } else if (verdict.outcome === "completed") {
-    logs.push(
-      "🌤️ On these waters the voyage still completes, without the Emperor's commendation.",
-    );
+    logs.push({ key: "assessment.completes" });
   } else if (verdict.assessment?.result === "pardoned") {
     state.burdens.push("under_watch");
-    const burden = burdenById("under_watch");
-    logs.push(
-      `${burden?.icon ?? "👁️"} You sail on Under Watch: ${burden?.desc ?? ""}`,
-    );
+    logs.push({ key: "assessment.underWatch" });
   } else if (
     verdict.assessment?.result === "passed" &&
     !verdict.assessment.final &&
@@ -224,7 +219,7 @@ export function applyFleetTheft(
   state: GameState,
   verdict: FleetAdvance,
   userId: string,
-  logs?: string[],
+  logs?: LogLine[],
 ): void {
   // [FLEET 11] A verdict may carry several strikes, one per captain; a row
   // from before them carries the single theft.
@@ -239,9 +234,7 @@ export function applyFleetTheft(
   const amount = Math.min(state.money, Math.max(0, Math.floor(theft.amount)));
   if (amount <= 0) return;
   state.money -= amount;
-  logs?.push(
-    `👑 The Lord of the Red Sails takes ${amount} Gold from your hold.`,
-  );
+  logs?.push({ key: "fleet.theft", params: { gold: amount } });
 }
 
 // The one call usePhaseSync makes: wraps a pending phase transition with the
@@ -249,10 +242,10 @@ export function applyFleetTheft(
 // transition itself, so a harbor that is not a fleet runs exactly what it
 // always ran.
 export function withFleetVerdict(
-  transition: (state: GameState, logs: string[]) => void,
+  transition: (state: GameState, logs: LogLine[]) => void,
   verdict: FleetAdvance | undefined,
   userId: string,
-): (state: GameState, logs: string[]) => void {
+): (state: GameState, logs: LogLine[]) => void {
   if (!verdict) return transition;
   return (state, logs) => {
     const settled = applyFleetVerdictBefore(state, verdict, userId);

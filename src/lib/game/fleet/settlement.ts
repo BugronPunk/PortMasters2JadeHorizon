@@ -42,7 +42,7 @@ import {
 } from "./state";
 import { fleetTier } from "./tiers";
 
-export type FleetSettlement = { verdict: FleetAdvance; events: FleetEvent[] };
+type FleetSettlement = { verdict: FleetAdvance; events: FleetEvent[] };
 
 export function planFleetSettlement(
   state: FleetState,

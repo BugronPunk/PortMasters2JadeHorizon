@@ -6,12 +6,12 @@
 // index resolves to the matching Chinese line.
 // =====================================================================
 
-export type TidingZhChoice = {
+type TidingZhChoice = {
   label: string;
   outcomes: string[];
 };
 
-export type TidingZhStory = {
+type TidingZhStory = {
   title: string;
   text: string;
   choices: Record<string, TidingZhChoice>;
@@ -20,7 +20,7 @@ export type TidingZhStory = {
 export const TIDINGS_ZH: Record<string, TidingZhStory> = {
   // ===== Leg one: the home coast =====
   drifted_junk: {
-    title: "漂泊的帆船",
+    title: "漂流帆船",
     text: "一艘帆船随波漂流，船帆尽失，甲板上堆满上了蜡的货箱。你高声招呼，却无人应答。",
     choices: {
       board_her: {
@@ -37,7 +37,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   shipwrecked_weaver: {
-    title: "海难中的织女",
+    title: "落难织女",
     text: "一名女子抱着一截断桅，腰间的织梭还在。她恳求你捎她到下一个港口。",
     choices: {
       take_aboard: {
@@ -51,7 +51,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   censor_offer: {
-    title: "巡察使的提议",
+    title: "巡察之约",
     text: "一位朝廷巡察使乘一叶小舟而来，说愿意忘记书吏在你的货单上所见的一切。",
     choices: {
       accept: {
@@ -65,7 +65,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   grounded_rival: {
-    title: "搁浅的对手",
+    title: "对手搁浅",
     text: "一位同行船长的帆船陷在淤泥里，吃水线都没了。她的船员正忙着卸下能卸的货。",
     choices: {
       tow_her_off: {
@@ -74,12 +74,12 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
       strip_cargo: {
         label: "搬走她的货",
-        outcomes: ["她的船舱让你搬走两批货。此事必将传开。"],
+        outcomes: ["她的船舱让你搬走两批货物。此事必将传开。"],
       },
     },
   },
   fishers_chest: {
-    title: "渔夫的箱子",
+    title: "渔夫之箱",
     text: "一名渔夫从网里拖起一只箱子，锁上结满绿锈。他请你帮忙打开。",
     choices: {
       pry_open: {
@@ -110,7 +110,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   squall_line: {
-    title: "飑线",
+    title: "飑线横海",
     text: "一道墨黑的飑线横在你的航路上。下风处有一处小湾可以避风。",
     choices: {
       shelter: {
@@ -127,7 +127,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   temple_skiff: {
-    title: "庙宇的小舟",
+    title: "庙宇小舟",
     text: "一艘庙宇的小舟经过，铃声响着化缘。僧人们请你布施，多少不拘。",
     choices: {
       give_alms: {
@@ -157,7 +157,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   blind_potter: {
-    title: "盲眼的陶匠",
+    title: "盲眼陶匠",
     text: "一位老陶匠被窑烟熏瞎了眼，请你捎她去一个有儿子等候的港口。",
     choices: {
       take_aboard: {
@@ -171,7 +171,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   customs_launch: {
-    title: "税关的巡船",
+    title: "税关巡船",
     text: "一艘税关巡船横切过你的船头，船上的官员已经开始提笔。",
     choices: {
       submit: {
@@ -185,7 +185,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   reaver_offer: {
-    title: "海盗的提议",
+    title: "海盗开价",
     text: "一位海盗船长靠了上来，说愿意保你平安通过这片水域，只是要收一笔价钱。",
     choices: {
       pay: {
@@ -199,7 +199,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   drowned_scholar: {
-    title: "沉船上的书生",
+    title: "溺水书生",
     text: "一只书生的行囊漂在残骸的尾迹里，系带上透出一点玉色。",
     choices: {
       recover: {
@@ -213,7 +213,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   tea_wager: {
-    title: "茶楼的赌局",
+    title: "茶楼赌局",
     text: "茶楼的老板娘拿出一副骰子，邀你赌一局。",
     choices: {
       bet: {
@@ -227,7 +227,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   storm_courier: {
-    title: "风浪中的信使",
+    title: "风浪信使",
     text: "信使的小船在风浪里挣扎，船员正与一截缠死的缆绳较劲。",
     choices: {
       help: {
@@ -241,7 +241,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   old_friend: {
-    title: "故人",
+    title: "故人借钱",
     text: "一位曾与你同航的船长向你借钱。她的船身斑驳无漆，钱袋空空。",
     choices: {
       lend: {
@@ -257,7 +257,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
 
   // ===== Leg three: the far waters =====
   pearl_wreck: {
-    title: "采珠人的沉船",
+    title: "采珠沉船",
     text: "一艘采珠人的沉船在锚链上摆动，船舱半开，水面漾着玉色的光。",
     choices: {
       board: {
@@ -274,7 +274,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   spice_caravan: {
-    title: "香料的商队",
+    title: "香料商队",
     text: "一支香料商队的船请你护送他们穿过海盗水域。商队首领愿以一份货物相谢。",
     choices: {
       escort: {
@@ -288,7 +288,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   jade_broker: {
-    title: "玉商",
+    title: "玉商兜售",
     text: "一位牙商要卖一只封好的匣子：一件玉制珍玩，不露真容，四十金币。",
     choices: {
       buy: {
@@ -302,7 +302,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   straits_censor: {
-    title: "海峡上的巡察使",
+    title: "海峡巡察",
     text: "一位高品巡察使提出，可以为你打点海峡的关防。",
     choices: {
       accept: {
@@ -316,7 +316,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   dying_captain: {
-    title: "垂危的船长",
+    title: "垂危船长",
     text: "一位遇难的船长被压在横木之下，把她的货单塞进你手里。",
     choices: {
       honor_it: {
@@ -330,7 +330,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   the_leak: {
-    title: "漏水",
+    title: "船底漏水",
     text: "一场风暴在水线下撕开一道缝，抽水机渐渐不济。",
     choices: {
       jettison: {
@@ -358,7 +358,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
   rival_challenge: {
-    title: "对手的挑战",
+    title: "对手叫阵",
     text: "一位同行船长向你叫阵，要一直赛到下一个浮标，赌注不小。",
     choices: {
       race: {

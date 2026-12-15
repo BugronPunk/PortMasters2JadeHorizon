@@ -2,7 +2,7 @@
 // [MANIFEST 06: Partial Sight] The client side banding rule for another
 // captain's cargo while their voyage is still underway.
 //
-// A co-member of the same harbor ("trusted partner" in the same sense
+// A fellow member of the same harbor ("trusted partner" in the same sense
 // Backing uses: any captain sharing the room) gets a rough, rounded read
 // of another captain's hold. Nothing here touches the server: the banding
 // is a pure function applied on the viewing client's own side to the
@@ -11,7 +11,7 @@
 // endgame screen, where the popup doubles as a spectator window.
 // =====================================================================
 
-export type CargoBand = {
+type CargoBand = {
   min: number;
   max: number | null;
   label: string;
@@ -44,9 +44,9 @@ export function cargoBandLabel(count: number): string {
   return cargoBand(count).label;
 }
 
-export type CaptureSight = "none" | "partial" | "exact";
+type CaptureSight = "none" | "partial" | "exact";
 
-export type CaptureSightInput = {
+type CaptureSightInput = {
   isSelf: boolean;
   sameRoom: boolean;
   phase: string | number | null | undefined;

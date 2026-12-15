@@ -9,6 +9,7 @@
 // state, loads it in a real browser, then reloads the tab outright and
 // checks the same round/funds come back instead of a fresh voyage.
 // =====================================================================
+import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";
@@ -21,7 +22,7 @@ import { hireWorker } from "../../../../src/lib/game/engine";
 const DISTINCTIVE_GOLD = 73311;
 
 function buildMidVoyageState(): GameState {
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const g = createInitialGameState(0, 1, 0, "open_waters");
   g.currentRound = 6;
   g.phase = "worker_mgmt";

@@ -17,7 +17,7 @@ import { publicUser, type PublicUser } from "./publicUser";
 // never to other captains.
 export type AuthUser = PublicUser & { role: Role };
 
-export function authUser(user: PublicUser & { role: string }): AuthUser {
+function authUser(user: PublicUser & { role: string }): AuthUser {
   return { ...publicUser(user), role: normalizeRole(user.role) };
 }
 
@@ -80,7 +80,7 @@ export function authSessionResponse(
   return res;
 }
 
-export function sessionCookie(token: string, maxAgeSec: number) {
+function sessionCookie(token: string, maxAgeSec: number) {
   // Secure only in production: the local server runs on plain HTTP, where a
   // Secure cookie would never be stored and sign in would silently fail.
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";

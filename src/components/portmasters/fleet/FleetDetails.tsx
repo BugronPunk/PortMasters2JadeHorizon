@@ -292,12 +292,15 @@ export function FleetDetails({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      {/* [FLEET 12] From 768px up the briefing flows into two balanced
+          columns, in the same order, rather than one 32rem column several
+          screens tall. No section is split between the columns. */}
+      <DialogContent className="max-w-lg md:w-[calc(100%-2rem)] md:max-w-4xl">
         <DialogHeader>
           <DialogTitle>⚓ {tx(FLEET_MODE_NAME)}</DialogTitle>
           <DialogDescription>{tierName}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 text-[13px]">
+        <div className="text-[13px] md:columns-2 md:gap-6 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0">
           {status}
           <section>
             <h3 className="mb-1 font-semibold">{tx(FLEET_UI.briefing)}</h3>

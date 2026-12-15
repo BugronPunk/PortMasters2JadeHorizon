@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useLayoutEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { GameContext, GameState } from "@/lib/game/types";
@@ -32,7 +33,7 @@ import { Endgame } from "./phases/Endgame";
 type Props = {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   members: PublicUser[];
   myUserId: string;
   isHost: boolean;
@@ -75,8 +76,20 @@ export function GamePhasePanel({
   // A new phase always opens at its masthead, never halfway down the
   // previous screen's scroll position. No state is set here, so this stays
   // clear of react-hooks/set-state-in-effect.
+  const shownPhase = useRef(phaseKey);
   useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const panel = scrollRef.current;
+    if (!panel) return;
+    panel.scrollTop = 0;
+    // On a phone in landscape the page scrolls rather than this panel, so
+    // bring the new masthead into view there.
+    if (
+      shownPhase.current !== phaseKey &&
+      getComputedStyle(panel).overflowY === "visible"
+    ) {
+      panel.scrollIntoView({ block: "start" });
+    }
+    shownPhase.current = phaseKey;
   }, [phaseKey]);
 
   return (

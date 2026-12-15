@@ -308,6 +308,7 @@ Wave Two. Effort: moderate, mostly writing.
 - About twenty four at launch, grouped by leg so that later Tidings carry larger stakes, and drawn only from Tidings whose goods are open.
 - Outcomes roll on the `tiding` stream, so a reload never rerolls one.
 - Odds are described in words (likely, possibly, rarely), never hidden. The Pilgrim origin (07) shows exact numbers.
+- Every Tiding has at least one free answer. A priced answer needs that much Gold in hand; a free one is open to any purse, even one an income tax bill has pushed below zero, since Set Sail waits on the answer.
 - Some choices grant power with a **Burden** attached: a lasting drawback, listed beside the curios, until it is shed at a Temple port or by a later Tiding.
 - A first sample:
   - **A drifting junk with sealed crates.** Board her: likely 3 of Hemp, Silk, or Tea, possibly a trap that costs 15 Gold. Or sail past.
