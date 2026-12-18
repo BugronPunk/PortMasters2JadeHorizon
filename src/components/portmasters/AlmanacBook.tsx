@@ -24,6 +24,13 @@ import {
   PORT_NAMES_ZH,
 } from "@/lib/game/constants";
 import { TIDINGS, tidingText, tidingTitle } from "@/lib/game/tidings";
+// [FLEET 11] The Fleet pages are a reference the book shows while Fleet is
+// switched on; they never enter the discovery counts beside them.
+import {
+  FLEET_ALMANAC_GROUPS,
+  FLEET_ALMANAC_PAGES,
+  type FleetAlmanacPage,
+} from "@/lib/game/fleet/almanac";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "@/lib/game/difficulty";
 import { sealByLevel, sealName } from "@/lib/game/seals";
 import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
@@ -185,6 +192,38 @@ function EntryCard({
   );
 }
 
+// [FLEET 11] One Fleet reference page. Every page is open, so there is no
+// lock and no badge: the card is the rule itself.
+function FleetPageCard({
+  page,
+  locale,
+}: {
+  page: FleetAlmanacPage;
+  locale: Locale;
+}) {
+  const zh = locale === "zh";
+  return (
+    <div
+      data-fleet-almanac-key={page.key}
+      className="rounded-xl border border-foreground/[0.08] bg-card/55 p-2.5"
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-teal-600/20 bg-teal-500/[0.08] text-[14px]">
+          {page.icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="min-w-0 text-[12px] font-semibold pm-wrap">
+            {zh ? page.name.zh : page.name.en}
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
+            {zh ? page.summary.zh : page.summary.en}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function VoyageCard({
   voyage,
   locale,
@@ -312,6 +351,23 @@ export function AlmanacBook({
   const zh = locale === "zh";
   const [book, setBook] = useState<AlmanacResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // [FLEET 11] The Fleet tab appears only while the server has Fleet on,
+  // so an ordinary book looks exactly as it did before.
+  const [fleetEnabled, setFleetEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    fetch("/api/fleet", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { enabled: false }))
+      .then((body: { enabled?: unknown }) => {
+        if (alive) setFleetEnabled(body.enabled === true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -383,11 +439,18 @@ export function AlmanacBook({
                     {(zh ? ALMANAC_TYPE_LABEL_ZH : ALMANAC_TYPE_LABEL)[type]}
                   </TabsTrigger>
                 ))}
+                {fleetEnabled && (
+                  <TabsTrigger value="fleet" className="text-[11px]">
+                    {zh ? "同舟航程" : "Fleet Voyage"}
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="voyages" className="text-[11px]">
                   {zh ? "航程" : "Voyages"}
                 </TabsTrigger>
               </TabsList>
-              <div className="max-h-[46vh] overflow-y-auto pr-1">
+              {/* A fixed height, not a cap: a short tab (Origins, Voyages)
+                  would otherwise shrink the book and move it on screen. */}
+              <div className="h-[46vh] overflow-y-auto pr-1">
                 {ALMANAC_TYPE_ORDER.map((type) => (
                   <TabsContent key={type} value={type} className="mt-2">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -404,6 +467,30 @@ export function AlmanacBook({
                     </div>
                   </TabsContent>
                 ))}
+                {fleetEnabled && (
+                  <TabsContent value="fleet" className="mt-2">
+                    <div className="space-y-3">
+                      {FLEET_ALMANAC_GROUPS.map((group) => (
+                        <section key={group.id}>
+                          <div className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                            {zh ? group.name.zh : group.name.en}
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {FLEET_ALMANAC_PAGES.filter(
+                              (page) => page.group === group.id,
+                            ).map((page) => (
+                              <FleetPageCard
+                                key={page.key}
+                                page={page}
+                                locale={locale}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  </TabsContent>
+                )}
                 <TabsContent value="voyages" className="mt-2">
                   {book.voyages.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-foreground/15 p-4 text-center text-[12px] text-muted-foreground">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
+import type { LogLine } from "@/lib/game/logEntry";
 import type { GameState } from "@/lib/game/types";
 import type { Module } from "@/lib/game/constants";
 
@@ -18,7 +19,10 @@ export type PlayerDetailData = {
   inventory: GameState["inventory"];
   workers: GameState["workers"];
   equippedModules: Module[];
+  // The ledger tail as English sentences, which every build reads.
   logs: string[];
+  // The same lines as recorded. A build from before them sends none.
+  entries?: LogLine[];
 };
 
 /**

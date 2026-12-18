@@ -17,6 +17,7 @@
 //
 // Run with: npx tsx scripts/tests/integration.horizon.ts
 // =====================================================================
+import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
   test,
@@ -91,7 +92,7 @@ function pinClearSeas(state: GameState): void {
   );
 }
 
-function openRound(state: GameState, logs: string[]): void {
+function openRound(state: GameState, logs: LogLine[]): void {
   // [HORIZON 02] Every round opens on the Sea Chart. This scripted captain
   // takes the first port offered and sails; the chart's own coverage lives
   // in unit.horizon, this walk only needs the phase to reach the boon draft.
@@ -125,7 +126,7 @@ function openRound(state: GameState, logs: string[]): void {
 // using the scaled figure the assessor will actually read. Keeps a working
 // cushion aboard so the scripted captain, who never trades, can afford the
 // next leg's maintenance whether or not this round asks for anything.
-function settleOnTheNose(state: GameState, logs: string[]): void {
+function settleOnTheNose(state: GameState, logs: LogLine[]): void {
   const cushion = state.fixedCost + 30;
   state.money = Math.max(state.money, cushion);
   const a = currentAssessment(state);
@@ -158,7 +159,7 @@ type ScriptedRun = {
 function runScriptedVoyage(): ScriptedRun {
   const state = soloHorizon();
   pinClearSeas(state);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   beginVoyage(state, ctx, logs);
 
   const run: ScriptedRun = {
@@ -275,14 +276,14 @@ test("the voyage completed with the final commendation and all eight rounds play
 type BotRun = {
   state: GameState;
   // Every ledger line the voyage wrote, for the bilingual check below.
-  logs: string[];
+  logs: LogLine[];
   rounds: number;
   curioDrafts: number;
   sawMandate: boolean;
   stalled: boolean;
 };
 
-function botRound(state: GameState, run: BotRun, logs: string[]): boolean {
+function botRound(state: GameState, run: BotRun, logs: LogLine[]): boolean {
   openRound(state, logs);
   const reserve = state.fixedCost + 40;
   for (const card of state.resourceCards) {
@@ -332,7 +333,7 @@ function runBotVoyage(): BotRun {
     mode: "horizon",
     solo: true,
   });
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   pinClearSeas(state);
   beginVoyage(state, ctx, logs);
 
@@ -389,9 +390,8 @@ test("the ending flags agree with each other", () => {
 // that shipped without its Chinese.
 test("every ledger line the voyage wrote reads fully in Chinese", () => {
   const leaks = bot.logs
-    .flatMap((entry) => entry.split("\n"))
+    .flatMap((entry) => renderLog(entry, "zh").split("\n"))
     .filter((line) => line.trim())
-    .map((line) => translateLogEntry(line, "zh"))
     .filter((zh) => /[A-Za-z]{3,}/.test(zh.replace(/\b[IVX]+\b/g, "")));
   assert(bot.logs.length > 50, "the voyage wrote a full ledger");
   assertEqual(
@@ -487,7 +487,7 @@ test("a lit Loom line discounts the real charge, and a saved voyage keeps its pi
   const quote = explainCardPrice(s, card);
   const hempBefore = s.inventory["Hemp"] ?? 0;
   const silkBefore = s.inventory["Silk"] ?? 0;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   purchaseCard(s, card.id, logs);
   assertEqual(s.money, 1000 - quote.final, "the charge is the quote");
   assertEqual(s.inventory["Hemp"], hempBefore + 2, "the Hemp arrived");

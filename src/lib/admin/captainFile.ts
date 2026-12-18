@@ -127,7 +127,7 @@ export type ImportProblem = {
   otherRow?: number;
 };
 
-export type CaptainFileCheck =
+type CaptainFileCheck =
   | { ok: true; captains: CaptainRecord[] }
   | { ok: false; problems: ImportProblem[]; problemCount: number };
 
@@ -315,7 +315,7 @@ export function describeProblem(
     case "renown_level":
       return `${who}: the Renown level must be a whole number from 1 to ${RENOWN_LEVEL_MAX}.`;
     case "duplicate":
-      return `${who} repeats the captain name of captain ${otherRow}.`;
+      return `${who} repeats the captain name of Captain ${otherRow}.`;
   }
 }
 
@@ -331,7 +331,7 @@ export type ExistingCaptain = {
   renownXP: number;
 };
 
-export type CaptainUpdate = {
+type CaptainUpdate = {
   id: string;
   record: CaptainRecord;
   before: { displayName: string; renownLevel: number };
@@ -339,7 +339,7 @@ export type CaptainUpdate = {
   renownXP: number;
 };
 
-export type ImportPlan = {
+type ImportPlan = {
   create: CaptainRecord[];
   update: CaptainUpdate[];
   unchanged: CaptainRecord[];
@@ -406,7 +406,7 @@ export function planCaptainImport(
 
 // ========== What the console is told ==========
 
-export type CaptainSummary = {
+type CaptainSummary = {
   username: string;
   displayName: string;
   renownLevel: number;

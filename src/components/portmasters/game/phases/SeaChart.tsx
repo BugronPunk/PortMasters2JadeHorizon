@@ -1,9 +1,11 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
+  canPay,
   chartOptions,
   chartPreview,
   choosePortOfCall,
@@ -17,6 +19,7 @@ import {
   takeTempleCurio,
   templeCurioCost,
   templeShedCost,
+  tidingDraws,
 } from "@/lib/game/engine";
 import {
   burdenById,
@@ -54,7 +57,10 @@ function renderPortList(ports: string[], sep: string, locale: "en" | "zh") {
   return ports.map((port, idx) => (
     <span key={port}>
       {idx > 0 && sep}
-      <Term term={port}>{localeName(port, PORT_NAMES_ZH, locale)}</Term>
+      {/* A Chinese port name never splits across two lines. */}
+      <span className="break-keep">
+        <Term term={port}>{localeName(port, PORT_NAMES_ZH, locale)}</Term>
+      </span>
     </span>
   ));
 }
@@ -74,7 +80,7 @@ export function SeaChart({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
@@ -88,6 +94,11 @@ export function SeaChart({
   // [HORIZON 06] The stop's story. Pending means the card is still open;
   // resolved means this round has its record and the course is locked.
   const story = pendingTiding(game);
+  // [HORIZON 07] The Pilgrim reads every share exactly, including the draws
+  // inside an outcome, which depend on this captain's hold, Burdens and
+  // curios.
+  const pilgrimOdds = game.origin === "pilgrim";
+  const draws = pilgrimOdds ? tidingDraws(game) : undefined;
   const storyRecord = game.tidingHistory.find(
     (r) => r.round === game.currentRound,
   );
@@ -270,7 +281,7 @@ export function SeaChart({
                   </div>
                   <Button
                     className={cn(
-                      "rounded-xl w-full",
+                      "rounded-xl w-full h-auto min-h-10 px-1 py-1.5 whitespace-normal break-keep",
                       isSelected
                         ? "pm-grad-emerald text-white"
                         : "pm-grad-gold text-amber-950 font-semibold",
@@ -329,7 +340,7 @@ export function SeaChart({
               <p className="text-xs text-muted-foreground leading-relaxed mb-3">
                 {tidingText(story, locale)}
               </p>
-              {game.origin === "pilgrim" && (
+              {pilgrimOdds && (
                 <p className="text-[11px] text-teal-700 dark:text-teal-300 mb-2">
                   {locale === "zh"
                     ? "🏺 朝圣者的目光能读出确切的概率。"
@@ -338,7 +349,7 @@ export function SeaChart({
               )}
               <div className="space-y-2">
                 {story.choices.map((c) => {
-                  const affordable = tidingChoiceCost(c) <= game.money;
+                  const affordable = canPay(game, tidingChoiceCost(c));
                   return (
                     <button
                       key={c.id}
@@ -358,11 +369,7 @@ export function SeaChart({
                         {tidingChoiceLabel(story, c, locale)}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {describeTidingChoice(
-                          c,
-                          game.origin === "pilgrim",
-                          locale,
-                        )}
+                        {describeTidingChoice(c, pilgrimOdds, locale, draws)}
                       </div>
                       {!affordable && (
                         <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
@@ -467,7 +474,7 @@ function TempleShop({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   const curios = game.templeCurioChoices
@@ -508,7 +515,7 @@ function TempleShop({
                   size="sm"
                   variant="secondary"
                   className="rounded-lg"
-                  disabled={game.money < curioCost}
+                  disabled={!canPay(game, curioCost)}
                   onClick={() => act((g, l) => takeTempleCurio(g, c.id, l))}
                 >
                   {locale === "zh"
@@ -545,7 +552,7 @@ function TempleShop({
                   size="sm"
                   variant="secondary"
                   className="rounded-lg"
-                  disabled={game.money < shedCost}
+                  disabled={!canPay(game, shedCost)}
                   onClick={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
                 >
                   {shedCost === 0

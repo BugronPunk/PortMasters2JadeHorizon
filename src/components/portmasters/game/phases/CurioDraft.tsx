@@ -1,8 +1,9 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { chooseCurio, startCharting } from "@/lib/game/engine";
+import { chooseCurio, finishOriginDraft } from "@/lib/game/engine";
 import { curioById, type Curio } from "@/lib/game/constants";
 import type { GameContext, GameState } from "@/lib/game/types";
 import { useLocale, tn } from "@/lib/i18n";
@@ -24,7 +25,7 @@ export function CurioDraft({
   ctx,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   ctx: GameContext;
 }) {
   const { locale } = useLocale();
@@ -66,12 +67,8 @@ export function CurioDraft({
           className="pm-grad-emerald text-white rounded-xl"
           onClick={() =>
             act((g, l) => {
-              if (g.originCurioDraft) {
-                g.originCurioDraft = false;
-                startCharting(g, l, ctx);
-              } else {
-                g.phase = 4;
-              }
+              if (g.originCurioDraft) finishOriginDraft(g, l, ctx);
+              else g.phase = 4;
             })
           }
         >

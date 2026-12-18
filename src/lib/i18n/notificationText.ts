@@ -1,9 +1,9 @@
 // [BILINGUAL] Notification text at render time. Ledger notifications carry
-// engine lines, which are written once in English and translated when the
-// bubble or the history draws them. Chat notifications carry a captain's
-// own words and are never translated, only the title's suffix is.
+// engine lines, which are worded in the reader's language when the bubble
+// or the history draws them. Chat notifications carry a captain's own words
+// and are never translated, only the title's suffix is.
 import type { Locale } from "./index";
-import { translateLogEntry } from "@/lib/game/logText";
+import { renderLog, type LogLine } from "@/lib/game/logEntry";
 
 export type NotificationKind = "ledger" | "chat";
 
@@ -16,10 +16,11 @@ export function notificationTitle(title: string, locale: Locale): string {
 }
 
 export function notificationLine(
-  line: string,
+  line: LogLine,
   locale: Locale,
   kind: NotificationKind | undefined,
 ): string {
-  if (locale !== "zh" || kind !== "ledger") return line;
-  return translateLogEntry(line, locale);
+  // A chat line is a captain's own words, always a plain string.
+  if (kind !== "ledger") return line as string;
+  return renderLog(line, locale).trim();
 }

@@ -4,6 +4,7 @@
 // caps, deadline windows, payout rates) is pure and already lives in
 // ../convoy.ts; this file is only the part that moves money.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import type { GameState } from "../types";
 
 // [MANIFEST 04: Convoy Ventures] Escrows a contribution immediately, the
@@ -16,17 +17,18 @@ import type { GameState } from "../types";
 export function contributeToVenture(
   state: GameState,
   amount: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (amount <= 0) return;
   if (state.money < amount) {
-    logs.push(
-      `❌ Need ${amount} Gold to back that Convoy Venture, have ${state.money}`,
-    );
+    logs.push({
+      key: "convoy.needGold",
+      params: { need: amount, have: state.money },
+    });
     return;
   }
   state.money -= amount;
-  logs.push(`⚓ Backed a Convoy Venture with ${amount} Gold`);
+  logs.push({ key: "convoy.backed", params: { gold: amount } });
 }
 
 // [MANIFEST 04: Convoy Ventures] The payout side, for any of three outcomes.
@@ -44,15 +46,17 @@ export function contributeToVenture(
 export function receiveVentureSettlement(
   state: GameState,
   amount: number,
-  logs: string[],
+  logs: LogLine[],
   outcome: "filled" | "failed" | "destroyed",
 ) {
   state.money += amount;
-  logs.push(
-    outcome === "filled"
-      ? `⚓ Convoy Venture filled! Your share: ${amount} Gold`
-      : outcome === "failed"
-        ? `⚓ Convoy Venture missed its deadline. Partial refund: ${amount} Gold`
-        : `⚓ Convoy Venture cancelled: another venture in the harbor already claimed this voyage's one chance. Full refund: ${amount} Gold`,
-  );
+  logs.push({
+    key:
+      outcome === "filled"
+        ? "convoy.filled"
+        : outcome === "failed"
+          ? "convoy.failed"
+          : "convoy.destroyed",
+    params: { gold: amount },
+  });
 }

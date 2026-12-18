@@ -39,6 +39,8 @@ const S: Record<string, Record<Locale, string>> = {
   chat: { en: "Chat", zh: "聊天" },
   new_player_tutorial: { en: "New Player Tutorial", zh: "新手教程" },
   continue: { en: "Continue", zh: "继续" },
+  next_page: { en: "Next", zh: "下一页" },
+  manual_contents: { en: "Contents", zh: "目录" },
   you: { en: "You", zh: "你" },
 
   // ----- Game terms -----
@@ -90,6 +92,20 @@ const S: Record<string, Record<Locale, string>> = {
   no_captains_about: { en: "No captains about", zh: "目前没有船长在线" },
   connecting_harbor: { en: "Connecting to the harbor", zh: "正在连接港口" },
   enter_harbor: { en: "Enter this harbor", zh: "进入此港" },
+  quick_start: { en: "Quick Start Match", zh: "快速匹配" },
+  quick_start_hint: {
+    en: "Seat yourself in the next open public harbor with room, or pair with another waiting captain.",
+    zh: "为你安排下一座有空位的开放港口，或与另一位等待的船长同船启航。",
+  },
+  quick_start_waiting: {
+    en: "Searching for an open harbor or another waiting captain…",
+    zh: "正在寻找有空位的开放港口，或等待另一位船长…",
+  },
+  quick_start_failed: {
+    en: "Could not start Quick Start Match",
+    zh: "无法开始快速匹配",
+  },
+  ages_of_ledger: { en: "Ages of the Ledger", zh: "账簿时代" },
   already_sailed: {
     en: "This voyage has already set sail",
     zh: "此航程已经启航",
@@ -182,7 +198,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   assessment_line1: {
     en: "Due on the last round of each leg, after wages and maintenance",
-    zh: "每段航段末回合结算后考核",
+    zh: "每个航段末回合结算后考核",
   },
   assessment_line2: {
     en: "Tribute, Levy, or Feat. Clear the final one for +25 Reputation",
@@ -417,7 +433,7 @@ const S: Record<string, Record<Locale, string>> = {
   emperor_mandate: { en: "Emperor's Mandate", zh: "朝廷旨意" },
 
   // ----- GameRoom header -----
-  solo_horizon: { en: "Solo Horizon", zh: "独航远洋" },
+  solo_horizon: { en: "Solo Voyage", zh: "独自航程" },
   horizon_voyage: { en: "Horizon Voyage", zh: "远洋航程" },
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
@@ -434,4 +450,15 @@ const S: Record<string, Record<Locale, string>> = {
 
 export function uiString(key: string, locale: Locale): string {
   return S[key]?.[locale] ?? S[key]?.en ?? key;
+}
+
+// Punctuation that differs by language. Chinese takes full width marks with
+// no space around them, so a label built as `${label}: ${value}` or
+// `${label} (${detail})` would leave half width marks in Chinese mode.
+export function colon(locale: Locale): string {
+  return locale === "zh" ? "：" : ": ";
+}
+
+export function bracketed(text: string | number, locale: Locale): string {
+  return locale === "zh" ? `（${text}）` : ` (${text})`;
 }

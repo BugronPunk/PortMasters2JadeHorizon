@@ -68,7 +68,7 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("🧭 The Sea Chart", { exact: true })
         .waitFor({ timeout: 30_000 });
       await page
-        .getByText("Solo Horizon", { exact: true })
+        .getByText("Solo Voyage", { exact: true })
         .waitFor({ timeout: 5_000 });
       assertEqual(
         await page.getByRole("button", { name: /Start the Voyage/i }).count(),
@@ -254,6 +254,24 @@ export async function run(baseUrl: string): Promise<void> {
       assert(
         !!body && body.includes("2/8"),
         "expected the voyage to resume at round two after the tab closed",
+      );
+    });
+
+    await test("on a phone in landscape the page scrolls, so the phase is never squeezed", async () => {
+      await session.page.setViewportSize({ width: 750, height: 342 });
+      // Every bar above the play area used to leave it under 100px of a
+      // 342px screen. It now takes its full height and the page scrolls.
+      const phone = await session.page.evaluate(() => {
+        const page = document.querySelector(".pm-game")!;
+        const stage = document.querySelector(".pm-game-stage")!;
+        return {
+          stage: stage.getBoundingClientRect().height,
+          scrolls: page.scrollHeight > page.clientHeight,
+        };
+      });
+      assert(
+        phone.scrolls && phone.stage >= 342,
+        `expected a full height phase on a scrolling page, got ${JSON.stringify(phone)}`,
       );
     });
   } finally {

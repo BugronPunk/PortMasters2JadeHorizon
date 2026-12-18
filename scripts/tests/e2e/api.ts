@@ -27,6 +27,10 @@ export type RoomSummary = {
   seal: number;
   sharedChart: boolean;
   dailyKey: string | null;
+  createdAt: string;
+  host: PublicUser;
+  memberCount: number;
+  members: Array<PublicUser & { joinedAt: string }>;
 };
 
 export class TestClient {

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { Button } from "@/components/ui/button";
 import { ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
@@ -10,7 +11,7 @@ import { Ship, BookOpen } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { Avatar } from "../../shared";
 import { OriginPicker } from "../../OriginPicker";
 import type { PhaseSync } from "./PhaseShared";
@@ -91,7 +92,7 @@ export function Welcome({
   onShowTutorial,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   isHost: boolean;
@@ -169,7 +170,7 @@ export function Welcome({
               <Ship className="h-5 w-5 mr-2" />
               {canStart
                 ? uiString("start_voyage", locale)
-                : `${uiString("need_captains", locale)} (${harborIds.length}/2)`}
+                : `${uiString("need_captains", locale)}${bracketed(`${harborIds.length}/2`, locale)}`}
             </Button>
             {phaseSync.startError && (
               <p className="text-xs text-rose-600 dark:text-rose-400">
@@ -179,7 +180,8 @@ export function Welcome({
           </>
         ) : (
           <div className="text-sm text-muted-foreground">
-            ⏳ {uiString("waiting_for_host", locale)} ({harborIds.length})
+            ⏳ {uiString("waiting_for_host", locale)}
+            {bracketed(harborIds.length, locale)}
           </div>
         )}
         <Button variant="ghost" className="rounded-xl" onClick={onShowTutorial}>
@@ -225,7 +227,7 @@ export function Welcome({
           tone="sea"
           title={`💸 ${uiString("round_end_costs", locale)}`}
           rows={[
-            `🔧 ${uiString("maintenance", locale)}: ${game.fixedCost} ${uiString("gold", locale)}`,
+            `🔧 ${uiString("maintenance", locale)}${colon(locale)}${game.fixedCost} ${uiString("gold", locale)}`,
             `👥 ${uiString("wages_at_phase3", locale)}`,
           ]}
         />
@@ -260,13 +262,19 @@ export function Welcome({
       </div>
       <div className="max-w-2xl mx-auto mt-3 space-y-2">
         <div className="rounded-lg bg-teal-500/[0.06] border border-teal-500/15 px-3.5 py-2.5 text-xs">
-          <strong>🔄 {uiString("phases_per_round", locale)}:</strong>{" "}
+          <strong>
+            🔄 {uiString("phases_per_round", locale)}
+            {colon(locale)}
+          </strong>
           {locale === "zh"
             ? `🌿 福缘抽取 → 1️⃣ 港口采购${game.solo ? "" : "（+ 🤝 易物）"} → 👥 匠人管理 → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
             : `🌿 Boon Draft → 1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 👥 Artisan Management → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
         </div>
         <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3.5 py-2.5 text-xs">
-          <strong>💡 {uiString("new_captain_tip", locale)}:</strong>{" "}
+          <strong>
+            💡 {uiString("new_captain_tip", locale)}
+            {colon(locale)}
+          </strong>
           {uiString("new_captain_tip_body", locale)}
         </div>
       </div>

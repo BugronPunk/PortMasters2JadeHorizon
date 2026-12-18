@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { Button } from "@/components/ui/button";
 import { ICONS, ITEM_NAMES_ZH, RECIPES, WAGES } from "@/lib/game/constants";
 import {
@@ -45,7 +46,7 @@ function WorkerList({
   list: Worker[];
   name: string;
   tasks: string[];
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   if (!list.length) return null;
@@ -65,10 +66,11 @@ function WorkerList({
           className="flex items-center justify-between bg-background/70 rounded-md px-3 py-1.5 my-1 text-xs border border-black/5 dark:border-white/10"
         >
           <span>
-            {name} {i + 1}:{" "}
+            {name} {i + 1}
+            {locale === "zh" ? "：" : ": "}
             {w.task
               ? locale === "zh"
-                ? `生产中: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (熟练)" : ""}`
+                ? `生产中：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? "（熟练）" : ""}`
                 : `Working on: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (Skilled)" : ""}`
               : locale === "zh"
                 ? `空闲${w.isSkilled ? " ⭐ 熟练" : ""}`
@@ -108,7 +110,7 @@ function WorkerList({
               onClick={() => act((g, l) => assignTask(g, type, t, l))}
             >
               {locale === "zh"
-                ? `制作 ${localeName(t, ITEM_NAMES_ZH, locale)} (需 ${mats})`
+                ? `制作${localeName(t, ITEM_NAMES_ZH, locale)}（需 ${mats}）`
                 : `Make ${localeName(t, ITEM_NAMES_ZH, locale)} (Need ${mats})`}
             </Button>
           );
@@ -128,7 +130,7 @@ export function WorkerMgmt({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
@@ -180,6 +182,9 @@ export function WorkerMgmt({
             ? "生产周期：各阶段流程"
             : "Production Cycle: What Happens When"}
         </strong>
+        {/* Now and Phase 2 used to be two jades two degrees apart. Phase 2
+            sails in sea blue instead, on the same ramp as the jade beside
+            it, so the first two steps read as two. */}
         <div className="grid grid-cols-4 gap-1.5 mt-2 text-center">
           <div className="pm-grad-emerald text-white rounded-md py-1.5">
             <div>📋 {locale === "zh" ? "当前" : "Now"}</div>
@@ -189,7 +194,7 @@ export function WorkerMgmt({
               {locale === "zh" ? "消耗材料" : "consume materials"}
             </div>
           </div>
-          <div className="pm-grad-primary text-white rounded-md py-1.5">
+          <div className="pm-grad-tide text-white rounded-md py-1.5">
             <div>🤝 {locale === "zh" ? "第二阶段" : "Phase 2"}</div>
             <div className="text-[9px] opacity-90">
               {uiString("phase_trade", locale)}
@@ -232,7 +237,8 @@ export function WorkerMgmt({
         <div className="grid grid-cols-2 gap-4">
           <div>
             <strong className="text-xs text-teal-700 dark:text-teal-300">
-              {uiString("raw_materials", locale)}:
+              {uiString("raw_materials", locale)}
+              {locale === "zh" ? "：" : ":"}
             </strong>
             {unlockedResources(game, game.currentRound).map((r) => (
               <div key={r} className="flex items-center text-[11px] py-0.5">
@@ -248,7 +254,8 @@ export function WorkerMgmt({
           </div>
           <div>
             <strong className="text-xs text-teal-700 dark:text-teal-300">
-              {uiString("finished_goods", locale)}:
+              {uiString("finished_goods", locale)}
+              {locale === "zh" ? "：" : ":"}
             </strong>
             {openProducts.map((r) => (
               <div key={r} className="flex items-center text-[11px] py-0.5">
@@ -313,7 +320,7 @@ export function WorkerMgmt({
               <strong className="pm-artisan-ink">
                 {r.icon} <Term term={r.label}>{tn(r, "label", locale)}</Term>
               </strong>
-              :{" "}
+              {locale === "zh" ? "：" : ": "}
               {r.tasks
                 .map((t) => {
                   const mats = Object.entries(RECIPES[t]?.materials ?? {})
@@ -322,10 +329,13 @@ export function WorkerMgmt({
                         `${a} ${localeName(m, ITEM_NAMES_ZH, locale)}`,
                     )
                     .join("+");
-                  return `${localeName(t, ITEM_NAMES_ZH, locale)}(${mats})`;
+                  const name = localeName(t, ITEM_NAMES_ZH, locale);
+                  return locale === "zh"
+                    ? `${name}（${mats}）`
+                    : `${name}(${mats})`;
                 })
                 .join(locale === "zh" ? " 或 " : " or ")}
-              ,{" "}
+              {locale === "zh" ? "，" : ", "}
               <span className="text-orange-600 dark:text-orange-400">
                 {r.cost} {locale === "zh" ? "金币/回合" : "Gold/round"}
               </span>
@@ -349,8 +359,12 @@ export function WorkerMgmt({
               )}
               onClick={() => act((g, l) => hireWorker(g, r.id, l))}
             >
-              {r.icon} {uiString("hire", locale)} {tn(r, "label", locale)} (
-              {r.cost}💰/{uiString("round", locale)})
+              {r.icon} {uiString("hire", locale)}
+              {locale === "zh" ? "" : " "}
+              {tn(r, "label", locale)}
+              {locale === "zh"
+                ? `（${r.cost}💰/${uiString("round", locale)}）`
+                : ` (${r.cost}💰/${uiString("round", locale)})`}
             </Button>
           ))}
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
@@ -10,8 +11,12 @@ import {
   PRODUCTS,
   RESOURCES,
 } from "@/lib/game/constants";
+import {
+  AGE_BROKER_COMMISSION_MULTIPLIER,
+  currentAgeId,
+} from "@/lib/game/ages";
 import { useLocale, localeName } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { entityNameZh } from "@/lib/i18n/pricingText";
 import {
   callBrokersFavor,
@@ -40,7 +45,7 @@ export function Orders({
   colorFor,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
@@ -49,6 +54,10 @@ export function Orders({
 }) {
   const resolveColor = itemColorResolver(colorFor);
   const { locale } = useLocale();
+  const age = currentAgeId();
+  const brokerDiscountPct = Math.round(
+    (1 - AGE_BROKER_COMMISSION_MULTIPLIER) * 100,
+  );
   const [favorOpen, setFavorOpen] = useState(false);
   const [favorItem, setFavorItem] = useState<string | null>(null);
   const [favorQty, setFavorQty] = useState(1);
@@ -216,6 +225,16 @@ export function Orders({
               </div>
             </div>
           )}
+          {age === "broker" && (
+            <div
+              data-age-broker-hint
+              className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+            >
+              {locale === "zh"
+                ? `📜 牙行时代：牙行恩惠的抽成减少 ${brokerDiscountPct}%。`
+                : `📜 Age of the Broker: the Broker's Favor commission is ${brokerDiscountPct}% lighter.`}
+            </div>
+          )}
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -226,7 +245,7 @@ export function Orders({
           const completed = game.completedOrders.includes(o.id);
           // The engine's own quote, the exact numbers completeOrder settles
           // with, so freight and net include every boon and module in play.
-          const quote = quoteOrder(game, o);
+          const quote = quoteOrder(game, o, age);
           const transport = quote.freight;
           const netProfit = quote.net;
           const totalVat = quote.vat;
@@ -335,8 +354,9 @@ export function Orders({
                       />
                     }
                   >
-                    ⚓ {uiString("freight", locale)}: {transport}{" "}
-                    {uiString("gold", locale)}
+                    ⚓ {uiString("freight", locale)}
+                    {colon(locale)}
+                    {transport} {uiString("gold", locale)}
                   </Term>
                 </div>
                 <div
@@ -347,10 +367,12 @@ export function Orders({
                       : "text-rose-600 dark:text-rose-400",
                   )}
                 >
-                  💰 {uiString("reward", locale)}: {o.reward}{" "}
-                  {uiString("gold", locale)} 📊{" "}
-                  {locale === "zh" ? "净收" : "Net"}: {netProfit}{" "}
-                  {uiString("gold", locale)}
+                  💰 {uiString("reward", locale)}
+                  {colon(locale)}
+                  {o.reward} {uiString("gold", locale)} 📊{" "}
+                  {locale === "zh" ? "净收" : "Net"}
+                  {colon(locale)}
+                  {netProfit} {uiString("gold", locale)}
                 </div>
                 {quote.bonuses.length > 0 && (
                   <div className="text-[10px] text-emerald-700 dark:text-emerald-300 pm-wrap">
@@ -408,11 +430,11 @@ export function Orders({
                   )}
                   variant={canComplete && !completed ? "default" : "secondary"}
                   disabled={!canComplete || completed}
-                  onClick={() => act((g, l) => completeOrder(g, o.id, l))}
+                  onClick={() => act((g, l) => completeOrder(g, o.id, l, age))}
                 >
                   {completed
                     ? `✅ ${locale === "zh" ? "已完成" : "Completed"}`
-                    : `🤝 ${uiString("deliver", locale)} (${locale === "zh" ? "净收" : "Net"} ${netProfit}💰)`}
+                    : `🤝 ${uiString("deliver", locale)}${bracketed(`${locale === "zh" ? "净收" : "Net"} ${netProfit}💰`, locale)}`}
                 </Button>
               </div>
             </div>

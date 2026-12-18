@@ -3,7 +3,7 @@
 import type { GameState } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { colon, uiString } from "@/lib/i18n/strings";
 import type { Backing } from "./PhaseShared";
 
 // [MANIFEST 07: Bequest Routing] Extends the already shipped Silent
@@ -46,7 +46,8 @@ export function Bankruptcy({
           </b>
         </div>
         <div className="text-muted-foreground">
-          💰 {uiString("final_gold", locale)}:
+          💰 {uiString("final_gold", locale)}
+          {colon(locale)}
         </div>
         <div>
           <b>
@@ -54,13 +55,15 @@ export function Bankruptcy({
           </b>
         </div>
         <div className="text-muted-foreground">
-          🏆 {uiString("final_reputation", locale)}:
+          🏆 {uiString("final_reputation", locale)}
+          {colon(locale)}
         </div>
         <div>
           <b>{game.score}</b>
         </div>
         <div className="text-muted-foreground">
-          🚢 {uiString("ship_level", locale)}:
+          🚢 {uiString("ship_level", locale)}
+          {colon(locale)}
         </div>
         <div>
           <b>{game.shipLevel}</b>

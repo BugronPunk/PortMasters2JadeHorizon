@@ -1,9 +1,11 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
+  canPay,
   finalizeModuleSwap,
   handleModuleSelect,
   moduleDraftPool,
@@ -18,7 +20,7 @@ import {
 import type { GameContext, GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { joinPoolLines, modulePoolLines } from "@/lib/i18n/draftPoolText";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
@@ -35,7 +37,7 @@ export function Shipyard({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
@@ -44,7 +46,7 @@ export function Shipyard({
   // [HORIZON 02] The same helper upgradeShip charges through, so the
   // Shipyard trait's discount shows on the button and in the charge alike.
   const upgCost = canUpgrade ? shipUpgradePrice(game) : 0;
-  const affordable = game.money >= upgCost;
+  const affordable = canPay(game, upgCost);
   const canDraft = game.shipLevel > 0;
   const slotsFull =
     game.equippedModules.length >= game.shipLevel && game.shipLevel > 0;
@@ -55,13 +57,16 @@ export function Shipyard({
       </div>
       <div className="rounded-xl border-2 border-teal-500/20 bg-teal-500/[0.04] p-5 my-4">
         <div className="text-base font-bold text-teal-700 dark:text-teal-300">
-          🚢 {uiString("ship_level", locale)}: {game.shipLevel} | ⚓{" "}
-          {locale === "zh" ? "运费减免" : "Discount"}: {game.shipLevel * 5}{" "}
-          {uiString("gold", locale)}
+          🚢 {uiString("ship_level", locale)}
+          {colon(locale)}
+          {game.shipLevel} | ⚓ {locale === "zh" ? "运费减免" : "Discount"}
+          {colon(locale)}
+          {game.shipLevel * 5} {uiString("gold", locale)}
         </div>
         <div className="text-sm text-teal-600 dark:text-teal-400 mt-1.5">
-          🔌 {uiString("module_slots", locale)}: {game.equippedModules.length} /{" "}
-          {game.shipLevel}
+          🔌 {uiString("module_slots", locale)}
+          {colon(locale)}
+          {game.equippedModules.length} / {game.shipLevel}
         </div>
         {activeChartTrait(game) === "shipyard" && (
           <div className="text-sm text-teal-600 dark:text-teal-400 mt-1.5">
@@ -120,17 +125,22 @@ export function Shipyard({
               size="lg"
               variant={affordable ? "default" : "secondary"}
               className={cn(
-                "rounded-xl",
+                "rounded-xl h-auto min-h-11 py-2 whitespace-normal",
                 affordable && "pm-grad-primary text-white",
               )}
               disabled={!affordable}
               onClick={() => act((g, l) => upgradeShip(g, l))}
             >
-              ⚓ {uiString("upgrade_ship", locale)} (
-              {locale === "zh" ? "等级" : "Lvl"} {game.shipLevel + 1}),{" "}
+              ⚓ {uiString("upgrade_ship", locale)}
+              {bracketed(
+                `${locale === "zh" ? "等级" : "Lvl"} ${game.shipLevel + 1}`,
+                locale,
+              )}
+              {locale === "zh" ? "，" : ", "}
               {uiString("upgrade_cost", locale)} {upgCost}{" "}
               {uiString("gold", locale)} | +1{" "}
-              {locale === "zh" ? "槽位" : "Slot"}, +5{" "}
+              {locale === "zh" ? "槽位" : "Slot"}
+              {locale === "zh" ? "，" : ", "}+5{" "}
               {locale === "zh" ? "减免" : "Discount"}
             </Button>
           )}
@@ -176,7 +186,7 @@ export function ModuleDraft({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   const picks = game._draftChoices ?? [];
@@ -313,7 +323,7 @@ export function ModuleSwap({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   const { locale } = useLocale();
   const newMod = game._newModule;

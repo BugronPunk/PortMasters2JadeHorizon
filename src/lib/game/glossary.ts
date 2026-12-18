@@ -68,7 +68,7 @@ export const GLOSSARY: Record<string, string> = {
   "Master Weaver":
     "Makes Linen Clothes, Cotton Clothes, or Brocade. Pricier than a Weaver, and the only one who can make Brocade.",
   "Sachet Maker":
-    "Makes Sachets. The most expensive artisan to hire before any new tier of goods opens, and Sachets pay the best of those early goods.",
+    "Makes Sachets. Carries the highest wage of any artisan before a new tier of goods opens, and Sachets pay the best of those early goods.",
   Coppersmith:
     "Casts Copper Ore into Bronze Mirrors once the first new tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
   Potter:
@@ -143,7 +143,7 @@ export const GLOSSARY: Record<string, string> = {
   "Pirate Waters":
     "A port trait: orders pay twenty percent more this round, but the pirate raid roll is ten points higher before other raid reductions at settlement.",
   Temple:
-    "A port trait: pay to lift one Burden, or buy one Jade Curio from a choice of two. Both prices climb with each leg.",
+    "A port trait: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both. Both prices climb with each leg.",
 
   // [HORIZON 08, 09, 10] The Wave Three terms.
   Renown:
@@ -202,7 +202,7 @@ for (const [tier, ports] of [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2].entries()) {
         ? `${goods.slice(0, -1).join(", ")}, and ${goods[goods.length - 1]}`
         : goods.join(" and ");
     GLOSSARY[port] = goods.length
-      ? `${PORT_TIER_DESCS[tier]}. Known for ${list}, which trade 1 Gold under base price here.`
+      ? `${PORT_TIER_DESCS[tier]}. Known for ${list}, which ${goods.length > 1 ? "trade" : "trades"} 1 Gold under base price here.`
       : `${PORT_TIER_DESCS[tier]}.`;
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import type { GameContext, GameState } from "@/lib/game/types";
@@ -16,6 +17,11 @@ import {
 } from "@/lib/game/difficulty";
 import { api } from "@/lib/api";
 import { checkpointRank } from "@/lib/game/checkpoint";
+import {
+  rememberFleetAdvance,
+  withFleetAdvance,
+  type FleetAdvanceFields,
+} from "@/lib/game/fleet";
 
 export type ReadyState = {
   round: number;
@@ -57,7 +63,7 @@ export function usePhaseSync(
   roomId: string,
   socket: Socket | null,
   game: GameState,
-  act: (fn: (g: GameState, logs: string[]) => void) => void,
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void,
   authed: boolean,
   myUserId: string,
   // [HORIZON 01] beginVoyage needs the captain's deterministic seed to roll
@@ -70,7 +76,7 @@ export function usePhaseSync(
   const [waiting, setWaiting] = useState(false);
   const [ready, setReady] = useState<ReadyState | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
-  const pendingFn = useRef<((g: GameState, logs: string[]) => void) | null>(
+  const pendingFn = useRef<((g: GameState, logs: LogLine[]) => void) | null>(
     null,
   );
   // [HORIZON 01] Guards the voyage opening against running twice for the same
@@ -142,9 +148,19 @@ export function usePhaseSync(
         pendingFn.current = null;
         setWaiting(false);
         const pulse = String(g.phase) === "5" ? data.harborPulse : undefined;
+        // [FLEET 04, 05] What the fleet decided for the advance this captain
+        // missed (a Settlement verdict, or the round's Formation), from the
+        // fleet state.
+        const run = withFleetAdvance(
+          fn,
+          roomId,
+          String(g.phase),
+          g.currentRound,
+          myUserId,
+        );
         act((state, logs) => {
           if (pulse) applyHarborPulse(state, pulse);
-          fn(state, logs);
+          run(state, logs);
         });
         return;
       }
@@ -192,20 +208,27 @@ export function usePhaseSync(
         });
       }
     };
-    const onAdvance = (data: {
-      roomId: string;
-      round: number;
-      phase: string;
-      // [MANIFEST 01: The Harbor Pulse] Only ever present when phase is "5",
-      // meaning every captain just readied up out of boon drafting and is
-      // about to run startPhase1 for this round. Computed server side from
-      // last round's room wide purchase tally (see maybeAdvance in
-      // src/server/realtime.ts) and delivered on this same broadcast so it
-      // lands before genResourceCard runs, never as a separate race prone
-      // round trip.
-      harborPulse?: Record<string, number>;
-    }) => {
+    const onAdvance = (
+      data: {
+        roomId: string;
+        round: number;
+        phase: string;
+        // [MANIFEST 01: The Harbor Pulse] Only ever present when phase is "5",
+        // meaning every captain just readied up out of boon drafting and is
+        // about to run startPhase1 for this round. Computed server side from
+        // last round's room wide purchase tally (see maybeAdvance in
+        // src/server/realtime.ts) and delivered on this same broadcast so it
+        // lands before genResourceCard runs, never as a separate race prone
+        // round trip.
+        harborPulse?: Record<string, number>;
+        // [FLEET 04, 05] Only in a fleet: the round's Formation on the
+        // advance out of the Sea Chart, and the Settlement verdict on the
+        // advance out of Settlement (see fleetAdvance in
+        // src/server/realtime/fleet.ts). Absent in every other harbor.
+      } & FleetAdvanceFields,
+    ) => {
       if (data.roomId !== roomId) return;
+      rememberFleetAdvance(roomId, data);
       const g = gameRef.current;
       const advanceRank = checkpointRank(data.round, data.phase);
       const clientRank = checkpointRank(g.currentRound, String(g.phase));
@@ -232,9 +255,17 @@ export function usePhaseSync(
       pendingFn.current = null;
       setWaiting(false);
       if (fn) {
+        // [FLEET 04, 05] What the fleet decided for this advance, if anything.
+        const run = withFleetAdvance(
+          fn,
+          roomId,
+          String(g.phase),
+          g.currentRound,
+          myUserId,
+        );
         act((state, logs) => {
           if (data.harborPulse) applyHarborPulse(state, data.harborPulse);
-          fn(state, logs);
+          run(state, logs);
         });
       }
     };
@@ -334,7 +365,7 @@ export function usePhaseSync(
   }, [socket, authed, roomId]);
 
   const markReady = useCallback(
-    (fn: (g: GameState, logs: string[]) => void) => {
+    (fn: (g: GameState, logs: LogLine[]) => void) => {
       // A solo captain is the whole room, so there is nobody to vote with and
       // nothing to wait for: run the transition now. The server's ready
       // protocol is already skipped for solo rooms; this is the client half

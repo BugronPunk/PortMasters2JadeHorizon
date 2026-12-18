@@ -14,6 +14,7 @@
 //
 // Run with: npx tsx scripts/tests/integration.backing.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import { computeBackingResolution } from "../../src/lib/game/backing";
 import {
@@ -83,7 +84,7 @@ suite("Backing: the engine functions apply Gold exactly as resolved");
 test("pledgeBacking escrows the exact amount, and refuses a pledge the captain can't afford", () => {
   const state = createInitialGameState(0, 1, 0, "fair_winds");
   const startingGold = state.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   pledgeBacking(state, 30, logs);
   assertEqual(
     state.money,
@@ -104,7 +105,7 @@ test("receiveBackingOutcome refunds in full and grants a Reputation bonus only w
   const state = createInitialGameState(0, 1, 0, "fair_winds");
   const before = state.money;
   const beforeScore = state.score;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveBackingOutcome(state, 40, 0, logs);
   assertEqual(state.money, before + 40, "the full pledge is credited back");
   assert(
@@ -122,7 +123,7 @@ test("receiveBackingOutcome credits only the refund, and grants no Reputation, w
   const state = createInitialGameState(0, 1, 0, "fair_winds");
   const before = state.money;
   const beforeScore = state.score;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveBackingOutcome(state, 10, 30, logs);
   assertEqual(
     state.money,
@@ -139,7 +140,7 @@ test("receiveBackingOutcome credits only the refund, and grants no Reputation, w
 test("receiveBackedCoverage credits the lender exactly the amount the backer covered", () => {
   const state = createInitialGameState(0, 1, 0, "fair_winds");
   const before = state.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveBackedCoverage(state, 25, "Backer B", "Borrower C", logs);
   assertEqual(
     state.money,
@@ -176,7 +177,7 @@ function debtState(money: number, owed: number) {
 
 test("a borrower holding no Gold at all still reports the debt as settled", () => {
   const state = debtState(0, 60);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   settleOutstandingDebts(state, logs);
   const pending = state._pendingDebtSettlements ?? [];
   assertEqual(pending.length, 1, "the closure is reported despite paying 0");
@@ -242,7 +243,7 @@ test("a mid voyage bankruptcy still reports the loan closure", () => {
       amount: 60,
     },
   ];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(state, logs);
   assertEqual(state.phase, "bankruptcy", "unpayable wages end the voyage");
   assert(state.gameOver, "the state is terminal");
@@ -411,7 +412,7 @@ suite("Loans: a borrower repaying voluntarily, before the forced settlement");
 
 function borrowerOwing(amount: number) {
   const state = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveLoan(
     state,
     { id: "loan-1", fromUserId: "lender-1", fromName: "Lender", amount },
@@ -429,7 +430,7 @@ test("receiving a loan credits the Gold and records the debt", () => {
 
 test("repaying clears the debt and takes exactly what was owed", () => {
   const state = borrowerOwing(60);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   repayLoan(state, "loan-1", logs);
   assertEqual(state.money, 100, "the borrowed Gold should go back out again");
   assertEqual(state.debts.length, 0, "and the debt should be cleared");
@@ -437,7 +438,7 @@ test("repaying clears the debt and takes exactly what was owed", () => {
 
 test("a borrower who cannot cover the debt keeps both the Gold and the debt", () => {
   const state = borrowerOwing(60);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   state.money = 59;
 
   repayLoan(state, "loan-1", logs);
@@ -451,7 +452,7 @@ test("a borrower who cannot cover the debt keeps both the Gold and the debt", ()
 
 test("repaying an unknown debt id does nothing at all", () => {
   const state = borrowerOwing(60);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = state.money;
 
   repayLoan(state, "no-such-loan", logs);
@@ -461,7 +462,7 @@ test("repaying an unknown debt id does nothing at all", () => {
 
 test("repaying one debt leaves any others outstanding", () => {
   const state = borrowerOwing(60);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   receiveLoan(
     state,
     { id: "loan-2", fromUserId: "lender-2", fromName: "Other", amount: 25 },

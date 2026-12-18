@@ -18,7 +18,8 @@
 //
 // Run with: npx tsx scripts/tests/unit.workers.ts
 // =====================================================================
-import { suite, test, assert, assertEqual, summary } from "./harness";
+import type { LogLine } from "../../src/lib/game/logEntry";
+import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {
   createInitialGameState,
   type GameState,
@@ -27,6 +28,7 @@ import {
   fireWorker,
   payWages,
   payMaintenance,
+  finishSettlement,
   maintenanceDue,
   hireWorker,
   getHireCost,
@@ -35,7 +37,7 @@ import { WAGES, MODULES_TIER0 } from "../../src/lib/game/constants";
 
 function crewed(count: number, type = "weaver"): GameState {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.money = 1000;
   for (let i = 0; i < count; i++) hireWorker(g, type, logs);
   return g;
@@ -45,7 +47,7 @@ suite("fireWorker");
 
 test("dismissing a worker charges severance and shrinks the roster", () => {
   const g = crewed(2);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = g.money;
   fireWorker(g, "weaver", 0, logs);
   assertEqual(g.workers.weaver.length, 1, "the roster should lose one weaver");
@@ -58,7 +60,7 @@ test("dismissing a worker charges severance and shrinks the roster", () => {
 
 test("an out of range index is ignored, charging nothing", () => {
   const g = crewed(1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = g.money;
   fireWorker(g, "weaver", 5, logs);
   fireWorker(g, "weaver", -1, logs);
@@ -68,7 +70,7 @@ test("an out of range index is ignored, charging nothing", () => {
 
 test("an unknown artisan type is ignored rather than throwing", () => {
   const g = crewed(1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = g.money;
   fireWorker(g, "not_a_real_artisan", 0, logs);
   assertEqual(g.money, before, "an unknown type must cost nothing");
@@ -77,7 +79,7 @@ test("an unknown artisan type is ignored rather than throwing", () => {
 
 test("a captain who cannot afford severance keeps the worker", () => {
   const g = crewed(1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.money = WAGES.weaver - 1;
   fireWorker(g, "weaver", 0, logs);
   assertEqual(
@@ -90,7 +92,7 @@ test("a captain who cannot afford severance keeps the worker", () => {
 
 test("dismissing the right index removes that worker, not simply the last one", () => {
   const g = crewed(3);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   // Tag each worker so the removal is identifiable.
   g.workers.weaver[0].task = "first";
   g.workers.weaver[1].task = "second";
@@ -112,7 +114,7 @@ test("severance today is priced from the raw wage table, not getHireCost", () =>
   // getHireCost, fireWorker does not. Pinned so a refactor cannot quietly
   // change which one severance uses.
   const g = crewed(1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const workshop = MODULES_TIER0.find((m) => m.id === "artisans_workshop")!;
   g.equippedModules.push(workshop);
 
@@ -135,7 +137,7 @@ suite("payWages");
 
 test("an empty roster is free and never reports bankruptcy", () => {
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const before = g.money;
   assertEqual(payWages(g, logs), true, "no artisans means nothing to pay");
   assertEqual(g.money, before, "and no Gold should move");
@@ -143,7 +145,7 @@ test("an empty roster is free and never reports bankruptcy", () => {
 
 test("wages are billed per artisan and recorded in the round's cost ledger", () => {
   const g = crewed(3);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const rate = getHireCost(g, "weaver");
   const before = g.money;
 
@@ -163,10 +165,10 @@ test("wages are billed per artisan and recorded in the round's cost ledger", () 
 
 test("one artisan is billed in the singular", () => {
   const g = crewed(1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   payWages(g, logs);
   assert(
-    logs.includes(
+    english(logs).includes(
       `💰 Paid wages for 1 Weaver: ${getHireCost(g, "weaver")} Gold`,
     ),
     "a lone weaver must not be logged as Weavers",
@@ -175,7 +177,7 @@ test("one artisan is billed in the singular", () => {
 
 test("a mixed roster bills every artisan type, not just the first", () => {
   const g = crewed(2, "weaver");
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   hireWorker(g, "master", logs);
   logs.length = 0;
 
@@ -191,7 +193,7 @@ test("a mixed roster bills every artisan type, not just the first", () => {
 
 test("a payroll the captain cannot cover reports bankruptcy and takes nothing", () => {
   const g = crewed(2);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const due = getHireCost(g, "weaver") * 2;
   g.money = due - 1;
 
@@ -214,7 +216,7 @@ test("a payroll the captain cannot cover reports bankruptcy and takes nothing", 
 
 test("exactly enough Gold pays in full rather than tipping into bankruptcy", () => {
   const g = crewed(2);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const due = getHireCost(g, "weaver") * 2;
   g.money = due;
 
@@ -227,7 +229,7 @@ suite("payMaintenance");
 test("an empty purse still says why the voyage ends", () => {
   // The usual way to arrive here is a raid that took every coin this round.
   const g = createInitialGameState();
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   g.money = 0;
   const due = maintenanceDue(g);
 
@@ -237,14 +239,19 @@ test("an empty purse still says why the voyage ends", () => {
     "nothing to pay with is bankruptcy",
   );
   assert(
-    logs.includes(
+    english(logs).includes(
       `⚠️ No Gold left to pay the Ship Maintenance Fee of ${due} Gold`,
     ),
     "the log must name the fee that could not be paid",
   );
+
+  const settled = createInitialGameState();
+  settled.money = 0;
+  const ledger: LogLine[] = [];
+  finishSettlement(settled, ledger);
   assert(
-    logs.includes("⚠️ Funds depleted! Cannot continue sailing..."),
-    "and close with the same line a forced payment uses",
+    english(ledger).includes("⚠️ Funds depleted! Cannot continue sailing..."),
+    "the settlement then closes the voyage with its reason",
   );
 });
 

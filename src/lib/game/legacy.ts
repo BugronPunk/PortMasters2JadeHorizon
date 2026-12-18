@@ -34,7 +34,7 @@ export function levelForRenownXP(xp: number): number {
   return level;
 }
 
-export type RenownProgress = {
+type RenownProgress = {
   level: number;
   xpIntoLevel: number;
   xpForNextLevel: number;
@@ -47,7 +47,7 @@ export function renownProgress(xp: number): RenownProgress {
   return { level, xpIntoLevel: xp - floor, xpForNextLevel: ceiling - floor };
 }
 
-export type RenownTitle = { minLevel: number; title: string; titleZh: string };
+type RenownTitle = { minLevel: number; title: string; titleZh: string };
 
 export const RENOWN_TITLES: RenownTitle[] = [
   { minLevel: 1, title: "Deckhand", titleZh: "见习水手" },
@@ -103,7 +103,7 @@ export function renownStartingGoldBonus(level: number): number {
 // against each other in one list. Keyed by plain string rather than the
 // Difficulty union so this module stays free of any difficulty import and
 // tolerates a tier that no longer exists in the config.
-export type DifficultyStats = {
+type DifficultyStats = {
   crowns: number;
   bestScore: number;
   // [HORIZON 08] The highest Jade Seal this captain has completed on this
@@ -111,6 +111,11 @@ export type DifficultyStats = {
   // a sealed run never rewrites the classic tier's crown tally. 0 means no
   // seal has been completed, which still leaves Seal I open.
   highestSeal: number;
+  // [FLEET 11] The highest Fleet Ensign this captain has won a Fleet Triumph
+  // under on this tier. Kept apart from highestSeal, so a fleet voyage never
+  // opens a Jade Seal and a sealed voyage never opens an Ensign. 0 leaves
+  // Ensign I open, exactly as no completed seal leaves Seal I open.
+  highestFleetEnsign: number;
 };
 export type StatsByDifficulty = Record<string, DifficultyStats>;
 
@@ -161,6 +166,7 @@ export function parseStatsByDifficulty(
         crowns?: unknown;
         bestScore?: unknown;
         highestSeal?: unknown;
+        highestFleetEnsign?: unknown;
       };
       out[key] = {
         crowns:
@@ -174,6 +180,14 @@ export function parseStatsByDifficulty(
         highestSeal:
           typeof v.highestSeal === "number" && Number.isFinite(v.highestSeal)
             ? Math.min(MAX_SEAL, normalizeSeal(v.highestSeal))
+            : 0,
+        // [FLEET 11] Eight Ensigns, the same cap as the seals. Read here as
+        // a plain number rather than through the Fleet module, so a classic
+        // legacy row never depends on Fleet content.
+        highestFleetEnsign:
+          typeof v.highestFleetEnsign === "number" &&
+          Number.isFinite(v.highestFleetEnsign)
+            ? Math.max(0, Math.min(8, Math.floor(v.highestFleetEnsign)))
             : 0,
       };
     }
@@ -197,12 +211,26 @@ export function recordVoyageInStats(
     mode?: string;
     seal?: number;
     completed?: boolean;
+    // [FLEET 11] The Fleet Ensign a fleet voyage sailed under, and whether
+    // the fleet won its triumph. Only a triumph advances the Ensign ladder,
+    // and only on a Horizon record. Existing callers omit both.
+    fleetEnsign?: number;
+    fleetTriumph?: boolean;
   },
 ): StatsByDifficulty {
   const key = statsKeyFor(difficulty, voyage.mode);
-  const prior = stats[key] ?? { crowns: 0, bestScore: 0, highestSeal: 0 };
+  const prior = stats[key] ?? {
+    crowns: 0,
+    bestScore: 0,
+    highestSeal: 0,
+    highestFleetEnsign: 0,
+  };
   const sealed =
     voyage.mode === "horizon" ? normalizeSeal(voyage.seal ?? 0) : 0;
+  const ensign =
+    voyage.mode === "horizon"
+      ? Math.max(0, Math.min(8, Math.floor(voyage.fleetEnsign ?? 0)))
+      : 0;
   return {
     ...stats,
     [key]: {
@@ -212,6 +240,10 @@ export function recordVoyageInStats(
         voyage.mode === "horizon" && voyage.completed
           ? Math.max(prior.highestSeal, sealed)
           : prior.highestSeal,
+      highestFleetEnsign:
+        voyage.mode === "horizon" && voyage.completed && voyage.fleetTriumph
+          ? Math.max(prior.highestFleetEnsign, ensign)
+          : prior.highestFleetEnsign,
     },
   };
 }

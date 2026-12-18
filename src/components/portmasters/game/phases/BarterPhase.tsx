@@ -1,9 +1,10 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
-import { ICONS, ITEM_NAMES_ZH } from "@/lib/game/constants";
+import { ICONS, ITEM_NAMES_ZH, countedGood } from "@/lib/game/constants";
 import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
@@ -12,6 +13,11 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { Handshake, X } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import type { BarterOffer } from "@/lib/useBarter";
+import {
+  AGE_TRADER_MAX_TRADES,
+  AGE_TRADER_REPUTATION_PER_TRADE,
+  currentAgeId,
+} from "@/lib/game/ages";
 import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
@@ -28,7 +34,7 @@ export function BarterPhase({
   colorFor,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   barter: Barter;
   myUserId: string;
   phaseSync: PhaseSync;
@@ -36,6 +42,7 @@ export function BarterPhase({
   colorFor?: (item: string) => string | undefined;
 }) {
   const { locale } = useLocale();
+  const age = currentAgeId();
   const resolveColor = itemColorResolver(colorFor);
   const unlockedItems = [
     "Gold",
@@ -102,6 +109,16 @@ export function BarterPhase({
           </>
         )}
       </p>
+      {age === "trader" && (
+        <div
+          data-age-trader-hint
+          className="-mt-2 mb-4 rounded-lg border border-teal-600/20 bg-teal-500/[0.05] px-3 py-1.5 text-[11.5px] text-teal-800 dark:text-teal-300"
+        >
+          {locale === "zh"
+            ? `📜 交易时代：每完成一笔易物交易，双方各得 ${AGE_TRADER_REPUTATION_PER_TRADE} 声望，每段航程至多 ${AGE_TRADER_MAX_TRADES} 次。`
+            : `📜 Age of the Trader: each completed barter trade grants both captains +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation, up to ${AGE_TRADER_MAX_TRADES} a voyage.`}
+        </div>
+      )}
 
       <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
         <h3 className="text-center font-semibold mb-3 text-sm">
@@ -213,7 +230,7 @@ export function BarterPhase({
           <p className="text-center text-[11px] text-rose-600 dark:text-rose-400 mt-2">
             {locale === "zh"
               ? `你只有 ${owned} 件${localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
-              : `You only have ${owned} ${offerItem}.`}
+              : `You only have ${owned} ${countedGood(offerItem, owned)}.`}
           </p>
         )}
       </div>
@@ -267,7 +284,9 @@ export function BarterPhase({
                       <ItemIcon item={o.offerItem} className="h-3.5 w-3.5" />{" "}
                       {o.offerAmount}{" "}
                       <Term term={o.offerItem}>
-                        {localeName(o.offerItem, ITEM_NAMES_ZH, locale)}
+                        {locale === "zh"
+                          ? localeName(o.offerItem, ITEM_NAMES_ZH, locale)
+                          : countedGood(o.offerItem, o.offerAmount)}
                       </Term>
                     </span>
                     <span className="text-muted-foreground">
@@ -277,7 +296,9 @@ export function BarterPhase({
                       <ItemIcon item={o.requestItem} className="h-3.5 w-3.5" />{" "}
                       {o.requestAmount}{" "}
                       <Term term={o.requestItem}>
-                        {localeName(o.requestItem, ITEM_NAMES_ZH, locale)}
+                        {locale === "zh"
+                          ? localeName(o.requestItem, ITEM_NAMES_ZH, locale)
+                          : countedGood(o.requestItem, o.requestAmount)}
                       </Term>
                     </span>
                     {isDirect && (

@@ -1,17 +1,17 @@
 // =====================================================================
-// [BILINGUAL] Display time translation for the captain's ledger.
+// [BILINGUAL] Translation of ledger lines that arrive as English sentences.
 //
-// The engine writes its log once, in English, and that same log travels
-// between clients (the near by log on a captain's detail card is another
-// captain's own ledger), so the language cannot be chosen when a line is
-// written. Instead every line is matched against the engine's stable log
-// formats here, at render time, and rebuilt in Chinese with its numbers
-// and names slotted back in. Game names come from the same content
-// tables the rest of the Chinese UI reads, so a boon, port or artisan is
-// always spelled the same way as on its own card.
+// The engine now records each line as a key and its values, worded by
+// logCatalog.ts, so this is only for builds from before that: another
+// captain still on one sends just the sentence, and it is matched against
+// the old log formats here and rebuilt in Chinese.
 //
-// English passes through untouched. A line this table has not met yet
-// falls back to its English text rather than disappearing.
+// The patterns describe what those builds wrote, so leave them as they are.
+// A new or reworded message needs nothing here: an older tab translates with
+// its own copy of this file. It all goes in stage 3 of docs/LEDGER_PLAN.md.
+//
+// English passes through untouched. A line this table has not met falls
+// back to its English text rather than disappearing.
 // =====================================================================
 import type { Locale } from "@/lib/i18n";
 import {
@@ -21,6 +21,7 @@ import {
   BURDENS,
   CURIOS,
   EDICTS,
+  COUNTED_GOODS,
   ITEM_NAMES_ZH,
   MERCHANT_RATINGS,
   MODULES,
@@ -45,7 +46,13 @@ function add(en: string | undefined, zh: string | undefined) {
   if (en && zh && !CONTENT_ZH.has(en)) CONTENT_ZH.set(en, zh);
 }
 
-for (const [en, zh] of Object.entries(ITEM_NAMES_ZH)) add(en, zh);
+// Every spelling a ledger line can carry for a good, the counted forms
+// included.
+const GOODS_ZH: Record<string, string> = { ...ITEM_NAMES_ZH };
+for (const [item, forms] of Object.entries(COUNTED_GOODS))
+  for (const form of forms) GOODS_ZH[form] = ITEM_NAMES_ZH[item];
+
+for (const [en, zh] of Object.entries(GOODS_ZH)) add(en, zh);
 for (const [en, zh] of Object.entries(PORT_NAMES_ZH)) add(en, zh);
 for (const w of WORKER_TYPES) {
   add(w.label, w.labelZh);
@@ -135,6 +142,10 @@ add(
   "👘 丝绸御史的敕令：这笔订单少付两成。",
 );
 add(
+  "👘 The Silk Censor's edict: this order pays 10% less, halved by Friends Everywhere.",
+  "👘 丝绸御史的敕令：这笔订单少付一成，左右逢源减半。",
+);
+add(
   "🌫️ Ill Repute: this order pays 5% less.",
   "🌫️ 名声不佳：这笔订单少付 5%。",
 );
@@ -164,9 +175,7 @@ function tr(text: string): string {
 }
 
 // ----- Name lists inside a log line -----
-const GOOD_NAMES = Object.keys(ITEM_NAMES_ZH).sort(
-  (a, b) => b.length - a.length,
-);
+const GOOD_NAMES = Object.keys(GOODS_ZH).sort((a, b) => b.length - a.length);
 const PORT_NAME_KEYS = Object.keys(PORT_NAMES_ZH).sort(
   (a, b) => b.length - a.length,
 );
@@ -189,7 +198,7 @@ function replaceNames(
 
 // A goods expression such as "3 Silk + 1 Tea" or "2 Linen Clothes×1".
 function goodsZh(text: string): string {
-  return replaceNames(text, GOOD_NAMES, ITEM_NAMES_ZH)
+  return replaceNames(text, GOOD_NAMES, GOODS_ZH)
     .replace(/ \+ /g, "、")
     .replace(/, /g, "、");
 }
@@ -269,7 +278,7 @@ const RULES: Rule[] = [
     zh: (m) => `🤝 借给 ${m[1]} ${m[2]} 金币。`,
   },
   {
-    re: /^❌ Need (\d+) Gold to repay (.+), have (\d+)$/,
+    re: /^❌ Need (\d+) Gold to repay (.+), have (-?\d+)$/,
     zh: (m) => `❌ 归还 ${m[2]} 需要 ${m[1]} 金币，你只有 ${m[3]}`,
   },
   {
@@ -297,7 +306,7 @@ const RULES: Rule[] = [
     zh: (m) => `💰 已结清对 ${m[1]} 的借款：${m[2]} 金币`,
   },
   {
-    re: /^❌ Need (\d+) Gold to back that loan, have (\d+)$/,
+    re: /^❌ Need (\d+) Gold to back that loan, have (-?\d+)$/,
     zh: (m) => `❌ 为这笔借款担保需要 ${m[1]} 金币，你只有 ${m[2]}`,
   },
   {
@@ -324,6 +333,10 @@ const RULES: Rule[] = [
       `🛡️ 你的担保补足了全部亏空：押下的 ${m[1]} 金币都用来帮助放贷人了。`,
   },
   {
+    re: /^📜 Age of the Lender: \+(\d+) bonus Renown for backing a loan that paid off\.$/,
+    zh: (m) => `📜 借贷时代：担保的借款平安还清，额外名望 +${m[1]}。`,
+  },
+  {
     re: /^🛡️ (.+) covered (\d+) Gold of (.+)'s shortfall as a backer\.$/,
     zh: (m) => `🛡️ 担保人 ${m[1]} 为 ${m[3]} 补上了 ${m[2]} 金币的亏空。`,
   },
@@ -336,7 +349,7 @@ const RULES: Rule[] = [
     zh: () => "❌ 易物数量必须是至少 1 的整数",
   },
   {
-    re: /^❌ Can't offer (\d+) (.+), only have (\d+)$/,
+    re: /^❌ Can't offer (\d+) (.+), only have (-?\d+)$/,
     zh: (m) => `❌ 你只有 ${m[3]}，无法挂出 ${m[1]} ${tr(m[2])}`,
   },
   {
@@ -349,7 +362,7 @@ const RULES: Rule[] = [
     zh: (m) => `↩️ 易物报价已撤回，${m[1]} ${tr(m[2])} 原样退回`,
   },
   {
-    re: /^❌ Can't pay (\d+) (.+), only have (\d+)$/,
+    re: /^❌ Can't pay (\d+) (.+), only have (-?\d+)$/,
     zh: (m) => `❌ 你只有 ${m[3]}，付不出 ${m[1]} ${tr(m[2])}`,
   },
   {
@@ -359,6 +372,14 @@ const RULES: Rule[] = [
   {
     re: /^🤝 Barter offer accepted, received (\d+) (.+)$/,
     zh: (m) => `🤝 易物报价已被接受，收到 ${m[1]} ${tr(m[2])}`,
+  },
+  {
+    re: /^📜 Age of the Trader: \+(\d+) Reputation for a completed barter trade\.$/,
+    zh: (m) => `📜 交易时代：完成一笔易物交易，声望 +${m[1]}。`,
+  },
+  {
+    re: /^📜 Age of the Broker: the Broker's cut is 25% lighter\.$/,
+    zh: () => "📜 牙行时代：牙行抽成减少 25%。",
   },
   {
     re: /^✅ Barter ended, unmatched offers returned$/,
@@ -445,6 +466,10 @@ const RULES: Rule[] = [
     zh: () => "🔄 福缘选项已免费更换，这是自由商人本航段的第一次",
   },
   {
+    re: /^🔄 Swapped Boon Choices free, the Flagship's Signal Flags$/,
+    zh: () => "🔄 福缘选项已免费更换（旗舰的旗语传令）",
+  },
+  {
     re: /^🔄 Swapped Boon Choices for (\d+) Gold$/,
     zh: (m) => `🔄 已花 ${m[1]} 金币更换福缘选项`,
   },
@@ -475,7 +500,7 @@ const RULES: Rule[] = [
 
   // ===== Convoy Ventures =====
   {
-    re: /^❌ Need (\d+) Gold to back that Convoy Venture, have (\d+)$/,
+    re: /^❌ Need (\d+) Gold to back that Convoy Venture, have (-?\d+)$/,
     zh: (m) => `❌ 资助这项同舟投资需要 ${m[1]} 金币，你只有 ${m[2]}`,
   },
   {
@@ -528,7 +553,7 @@ const RULES: Rule[] = [
       for (const good of GOOD_NAMES) {
         if (rest.endsWith(good)) {
           const icon = rest.slice(0, rest.length - good.length);
-          return `📦 获得 ${m[1]} ${icon}${ITEM_NAMES_ZH[good]}。`;
+          return `📦 获得 ${m[1]} ${icon}${GOODS_ZH[good]}。`;
         }
       }
       return null;
@@ -573,7 +598,7 @@ const RULES: Rule[] = [
     },
   },
   {
-    re: /^❌ Need (\d+) Gold for that curio, and you hold (\d+)$/,
+    re: /^❌ Need (\d+) Gold for that curio, and you hold (-?\d+)$/,
     zh: (m) => `❌ 买下这件珍玩需要 ${m[1]} 金币，你持有 ${m[2]}`,
   },
   {
@@ -581,7 +606,7 @@ const RULES: Rule[] = [
     zh: (m) => `⛩️ 在庙宇以 ${m[3]} 金币买下 ${m[1]} ${tr(m[2])}。${tr(m[4])}`,
   },
   {
-    re: /^❌ Need (\d+) Gold for the temple rite, and you hold (\d+)$/,
+    re: /^❌ Need (\d+) Gold for the temple rite, and you hold (-?\d+)$/,
     zh: (m) => `❌ 庙宇仪式需要 ${m[1]} 金币，你持有 ${m[2]}`,
   },
   {
@@ -792,7 +817,7 @@ const RULES: Rule[] = [
     zh: (m) => `🎮 ${appNameZh(m[1])} · 船只被扣押`,
   },
   {
-    re: /^💰 Final Funds: (\d+) Gold$/,
+    re: /^💰 Final Funds: (-?\d+) Gold$/,
     zh: (m) => `💰 最终资金：${m[1]} 金币`,
   },
   {
@@ -846,7 +871,7 @@ const RULES: Rule[] = [
       "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的每个回合，港口采购板都会多出一批货物。",
   },
   {
-    re: /^❌ Insufficient funds! Need (\d+) Gold, Have (\d+) Gold$/,
+    re: /^❌ Insufficient funds! Need (\d+) Gold, Have (-?\d+) Gold$/,
     zh: (m) => `❌ 资金不足！需要 ${m[1]} 金币，现有 ${m[2]} 金币`,
   },
   {
@@ -880,7 +905,7 @@ const RULES: Rule[] = [
     zh: (m) => `⚓=== 第 ${m[1]} 回合 · 第一阶段：港口采购 ===`,
   },
   {
-    re: /^💰 Current Funds: (\d+) Gold$/,
+    re: /^💰 Current Funds: (-?\d+) Gold$/,
     zh: (m) => `💰 当前资金：${m[1]} 金币`,
   },
   {
@@ -898,6 +923,10 @@ const RULES: Rule[] = [
     zh: () => "🌾 粮道巡检的敕令：本回合市场少两批货物。",
   },
   {
+    re: /^🌾 The Grain Inspector's edict: one fewer cargo lot, halved by Friends Everywhere\.$/,
+    zh: () => "🌾 粮道巡检的敕令：本回合市场少一批货物，左右逢源减半。",
+  },
+  {
     re: /^🎪 Market Day at (.+): two extra cargo lots crowd the quay\.$/,
     zh: (m) => `🎪 ${tr(m[1])}的集市日：码头多挤进两批货物。`,
   },
@@ -906,6 +935,10 @@ const RULES: Rule[] = [
     zh: (m) => `⚓ 集市设在你的停靠港 ${tr(m[1])}。`,
   },
   { re: /^⏭️ Port Purchase skipped$/, zh: () => "⏭️ 已跳过港口采购" },
+  {
+    re: /^⏭️ Port Purchase skipped: this ship volunteered for the fleet's tiding$/,
+    zh: () => "⏭️ 已跳过港口采购：本船自愿响应船队见闻",
+  },
   {
     re: /^✅ Port Purchase ended, bought (\d+) batch(?:es)?$/,
     zh: (m) => `✅ 港口采购结束，共购入 ${m[1]} 批`,
@@ -931,6 +964,10 @@ const RULES: Rule[] = [
   {
     re: /^🚨 AUDIT! Tax Evasion Ledger triggered\. Lost 20 Gold!$/,
     zh: () => "🚨 查账！避税账本被识破，损失 20 金币！",
+  },
+  {
+    re: /^👑 The Lord of the Red Sails takes (\d+) Gold from your hold\.$/,
+    zh: (m) => `👑 赤帆首领从你的货舱夺走 ${m[1]} 金币。`,
   },
   {
     re: /^🤝 Broker's Commission \((\d+)%\): (\d+) Gold$/,
@@ -984,9 +1021,9 @@ const RULES: Rule[] = [
     zh: (m) => `🗣️ 牙行密语：『${tr(m[1])}传来消息：${tr(m[2])}需求正旺！』`,
   },
   {
-    re: /^🕵️ That broker was corrupt\. The word is good, but your position leaked: raid risk is up (\d+) points this round\.$/,
+    re: /^🕵️ That broker was corrupt\. The word is good, but your position leaked: raid (?:risk is|odds are) up (\d+) points this round\.$/,
     zh: (m) =>
-      `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合海盗风险高出 ${m[1]} 个百分点。`,
+      `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合袭扰概率高出 ${m[1]} 个百分点。`,
   },
   {
     re: /^🔮 The Broker has no more whispers\.\.\.$/,
@@ -1156,7 +1193,7 @@ const RULES: Rule[] = [
     zh: (m) => `💰 已为 ${m[1]} 位${tr(m[2])}支付工钱：${m[3]} 金币`,
   },
   {
-    re: /^⚠️ Insufficient funds! Needed: (\d+) Gold, Have: (\d+) Gold$/,
+    re: /^⚠️ Insufficient funds! Needed: (\d+) Gold, Have: (-?\d+) Gold$/,
     zh: (m) => `⚠️ 资金不足！应付 ${m[1]} 金币，现有 ${m[2]} 金币`,
   },
   {

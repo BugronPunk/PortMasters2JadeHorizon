@@ -19,6 +19,7 @@
 // draftBoons weights the offer against the captain's own position, which
 // is why it reads inventory and roster before picking.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   BOONS,
   BOONS_TIER0,
@@ -42,7 +43,13 @@ import { sealBoonRerollCost } from "../seals";
 import { unlockedBoons, unlockedModules } from "../pools";
 import { weightedPick } from "../rng";
 import type { GameContext, GameState } from "../types";
-import { activeEdict, lineCounts, streamRng } from "./core";
+import {
+  activeEdict,
+  canPay,
+  fleetFreeBoonReroll,
+  lineCounts,
+  streamRng,
+} from "./core";
 import { activeChartTrait } from "./horizon";
 import { startPhase1 } from "./market";
 
@@ -144,12 +151,15 @@ function draftBoons(
   return picks;
 }
 
-export function applyBoon(state: GameState, boon: Boon, logs: string[]) {
+export function applyBoon(state: GameState, boon: Boon, logs: LogLine[]) {
   state.modifierFlags = boon.modifiers;
   state.activeBoonId = boon.id;
   if (boon.modifiers.instant_gold) {
     state.money += boon.modifiers.instant_gold;
-    logs.push(`💰 Boon applied: Gained ${boon.modifiers.instant_gold} Gold!`);
+    logs.push({
+      key: "boons.gold",
+      params: { gold: boon.modifiers.instant_gold },
+    });
   }
 }
 
@@ -167,27 +177,25 @@ export function shipUpgradePrice(state: GameState): number {
   return Math.round(base * factor);
 }
 
-export function upgradeShip(state: GameState, logs: string[]) {
+export function upgradeShip(state: GameState, logs: LogLine[]) {
   if (state.shipLevel >= 3) return;
   const cost = shipUpgradePrice(state);
-  if (state.money < cost) {
-    logs.push(`❌ Need ${cost} Gold to upgrade the ship`);
+  if (!canPay(state, cost)) {
+    logs.push({ key: "ship.cantUpgrade", params: { gold: cost } });
     return;
   }
   state.money -= cost;
   state.shipLevel++;
-  logs.push(
-    `🎉 Ship Upgraded to Level ${state.shipLevel}! +1 Module Slot, +5 Discount`,
-  );
+  logs.push({ key: "ship.upgraded", params: { level: state.shipLevel } });
   if (activeChartTrait(state) === "shipyard")
-    logs.push("🛠️ The Shipyard trait took 25% off the yard's price.");
+    logs.push({ key: "ship.yardTrait" });
 }
 
 export function equipModule(
   state: GameState,
   mod: Module,
   swapIdx: number | null,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (swapIdx !== null) {
     const old = state.equippedModules[swapIdx];
@@ -195,13 +203,13 @@ export function equipModule(
     if (old.id === "overdrive_engine") state.maintenancePenalty -= 10;
     if (old.id === "brokers_network") state.intelCost = 5;
     state.equippedModules[swapIdx] = mod;
-    logs.push(`🔄 Swapped ${old.name} for ${mod.name}!`);
+    logs.push({ key: "modules.swapped", params: { from: old.id, to: mod.id } });
   } else {
     if (state.equippedModules.length < state.shipLevel) {
       state.equippedModules.push(mod);
-      logs.push(`✅ Installed ${mod.name}!`);
+      logs.push({ key: "modules.installed", params: { module: mod.id } });
     } else {
-      logs.push("❌ No empty slots! Must swap.");
+      logs.push({ key: "modules.full" });
       return;
     }
   }
@@ -210,7 +218,7 @@ export function equipModule(
   if (mod.id === "brokers_network") state.intelCost = 2;
 }
 
-export function startBoonDrafting(state: GameState, logs: string[]) {
+export function startBoonDrafting(state: GameState, logs: LogLine[]) {
   state.phase = 5;
   state.boonSwapUsed = false;
   state.moduleSwapUsed = false;
@@ -226,22 +234,21 @@ export function startBoonDrafting(state: GameState, logs: string[]) {
   // rule is known before the first purchase it touches.
   const edict = edictById(activeEdict(state));
   if (edict) {
-    logs.push(`\n⚖️=== Assessment Round ${state.currentRound} ===`);
-    logs.push(`${edict.icon} ${edict.name}: ${edict.desc}`);
+    logs.push({
+      key: "boons.assessmentHeader",
+      params: { round: state.currentRound },
+    });
+    logs.push({ key: "boons.edict", params: { edict: edict.id } });
   }
-  logs.push("\n🧭=== The Navigator's Compass ===");
-  logs.push(
-    forbidden
-      ? "The Ministry of Rites forbids boons this round. Sail on without one."
-      : "Choose a Boon to bend the rules of the upcoming round...",
-  );
+  logs.push({ key: "boons.compass" });
+  logs.push({ key: forbidden ? "boons.forbiddenNotice" : "boons.choose" });
 }
 
 // [HORIZON 03] Leaves the boon draft with no boon, the only way out of it on
 // a Ministry of Rites round, when there is nothing to choose.
-export function skipBoon(state: GameState, ctx: GameContext, logs: string[]) {
+export function skipBoon(state: GameState, ctx: GameContext, logs: LogLine[]) {
   if (state.phase !== 5) return;
-  logs.push("🏯 No boon this round, by order of the Ministry of Rites.");
+  logs.push({ key: "boons.noneByOrder" });
   state.boonChoices = [];
   state.modifierFlags = {};
   state.activeBoonId = null;
@@ -258,6 +265,9 @@ export function skipBoon(state: GameState, ctx: GameContext, logs: string[]) {
 // The leg is stored rather than a boolean so the free reroll returns with
 // the next leg without any reset hook to remember.
 export function boonRerollCost(state: GameState): number {
+  // [FLEET 06] Signal Flags: this round's reroll costs nothing. It is read
+  // before a seal's price, because the order's own promise is free.
+  if (fleetFreeBoonReroll(state)) return 0;
   // [HORIZON 08] A Costly Whim sets the price to 20 Gold. It applies to every
   // reroll, including the Free Trader's first of a leg, because a seal is
   // meant to be felt on every reroll of a sealed voyage (the origin's own rule
@@ -274,26 +284,31 @@ export function boonRerollCost(state: GameState): number {
   return 10;
 }
 
-export function swapBoonChoices(state: GameState, logs: string[]) {
+export function swapBoonChoices(state: GameState, logs: LogLine[]) {
   if (activeEdict(state) === "ministry_of_rites") {
-    logs.push("❌ The Ministry of Rites forbids boons this round");
+    logs.push({ key: "boons.forbidden" });
     return;
   }
   if (state.boonSwapUsed) {
-    logs.push("❌ You've already swapped your boon choices this round");
+    logs.push({ key: "boons.alreadySwapped" });
     return;
   }
-  const cost = boonRerollCost(state);
-  if (state.money < cost) {
-    logs.push(`❌ Need ${cost} Gold to swap boon choices`);
+  // [FLEET 06] A free reroll from Signal Flags does not spend the Free
+  // Trader's own free reroll for the leg.
+  const fleetFree = fleetFreeBoonReroll(state);
+  const cost = fleetFree ? 0 : boonRerollCost(state);
+  if (!canPay(state, cost)) {
+    logs.push({ key: "boons.cantSwap", params: { gold: cost } });
     return;
   }
   state.money -= cost;
-  if (cost === 0) {
+  if (fleetFree) {
+    logs.push({ key: "boons.swappedBySignal" });
+  } else if (cost === 0) {
     state.originRerollLeg = horizonLegFor(state.difficulty, state.currentRound);
-    logs.push("🔄 Swapped Boon Choices free, the Free Trader's first this leg");
+    logs.push({ key: "boons.swappedByTrader" });
   } else {
-    logs.push(`🔄 Swapped Boon Choices for ${cost} Gold`);
+    logs.push({ key: "boons.swapped", params: { gold: cost } });
   }
   state.boonChoices = draftBoons(
     state,
@@ -307,7 +322,7 @@ export function selectBoon(
   state: GameState,
   ctx: GameContext,
   boonId: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   // Only an offered boon can be locked in, and only during the draft itself.
   // A stale or crafted request can neither grant an unchosen boon nor run the
@@ -316,7 +331,7 @@ export function selectBoon(
   if (!state.boonChoices.some((b) => b.id === boonId)) return;
   const boon = BOONS.find((b) => b.id === boonId);
   if (!boon) return;
-  logs.push(`🧭 Boon Locked In: ${boon.icon} ${boon.name}`);
+  logs.push({ key: "boons.locked", params: { boon: boon.id } });
   applyBoon(state, boon, logs);
   state.boonChoices = [];
   startPhase1(state, ctx, logs);
@@ -536,17 +551,17 @@ export function startModuleDrafting(state: GameState) {
 // When every module the captain could draft is already on the table, the
 // swap is refused and the allowance kept, and the log says how much of a
 // topped up batch is actually new.
-export function swapModuleChoices(state: GameState, logs: string[]) {
+export function swapModuleChoices(state: GameState, logs: LogLine[]) {
   if (state.moduleSwapUsed) {
-    logs.push("❌ You've already swapped your module choices this round");
+    logs.push({ key: "modules.alreadySwapped" });
     return;
   }
   if (!state._draftChoices?.length) {
-    logs.push("❌ Nothing to swap, draft your modules first");
+    logs.push({ key: "modules.nothingToSwap" });
     return;
   }
   if (moduleSwapFreshCount(state) === 0) {
-    logs.push("❌ No other modules are available to swap in yet");
+    logs.push({ key: "modules.noOthers" });
     return;
   }
   const previous = state._draftChoices.map((m) => m.id);
@@ -554,18 +569,22 @@ export function swapModuleChoices(state: GameState, logs: string[]) {
   state.moduleSwapUsed = true;
   const kept = state._draftChoices.filter((m) => previous.includes(m.id));
   if (kept.length === 0) {
-    logs.push("🔄 Swapped Module Choices for a fresh batch");
+    logs.push({ key: "modules.freshBatch" });
   } else {
-    logs.push(
-      `🔄 Swapped Module Choices: ${state._draftChoices.length - kept.length} new, ${kept.length} kept from the last batch`,
-    );
+    logs.push({
+      key: "modules.partBatch",
+      params: {
+        fresh: state._draftChoices.length - kept.length,
+        kept: kept.length,
+      },
+    });
   }
 }
 
 export function handleModuleSelect(
   state: GameState,
   idx: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   const mod = state._draftChoices?.[idx];
   if (!mod) return;
@@ -595,7 +614,7 @@ export function handleModuleSelect(
 export function finalizeModuleSwap(
   state: GameState,
   slotIdx: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   const mod = state._newModule;
   if (!mod) return;

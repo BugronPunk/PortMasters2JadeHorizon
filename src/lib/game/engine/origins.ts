@@ -14,6 +14,7 @@
 // numbers they touch means a rule can never be applied by one screen and
 // missed by the engine that charges for it.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import {
   MODULES,
   originById,
@@ -29,7 +30,7 @@ export const PILGRIM_CURIO_CHOICES = 2;
 // Deals the Pilgrim's opening offer from the voyage's own curio deck. Like
 // the Assessment offers, every curio in the offer leaves the deck whichever
 // is chosen, so the voyage never sees one twice.
-function dealPilgrimCurios(state: GameState, logs: string[]) {
+function dealPilgrimCurios(state: GameState, logs: LogLine[]) {
   const offer: string[] = [];
   const rest: string[] = [];
   for (const id of state.curioDeck) {
@@ -42,15 +43,13 @@ function dealPilgrimCurios(state: GameState, logs: string[]) {
   state.curioChoices = offer;
   state.originCurioDraft = true;
   state.phase = "curio_draft";
-  logs.push(
-    "🏺 The Pilgrim's road begins with jade: choose one of two curios to carry from the first day.",
-  );
+  logs.push({ key: "origin.pilgrimCurios" });
 }
 
 // Applies the chosen origin's loadout exactly once. beginVoyage calls this on
 // every Horizon Voyage; a classic voyage never reaches it, and every origin
 // rule below is also guarded on mode for the same reason.
-export function applyOrigin(state: GameState, logs: string[]): void {
+export function applyOrigin(state: GameState, logs: LogLine[]): void {
   if (state.mode !== "horizon" || state.originApplied) return;
   let id: OriginId = state.origin ?? "free_trader";
   // A save that names an origin the captain's Renown has not unlocked (a
@@ -60,15 +59,13 @@ export function applyOrigin(state: GameState, logs: string[]): void {
   // the origin, so every captain sails the voyage the card promised even if
   // their Renown has not opened that origin yet.
   if (!state.dailyKey && !originUnlocked(id, state.renownLevel)) {
-    logs.push(
-      "⚓ That origin is still locked. You sail as the Free Trader this voyage.",
-    );
+    logs.push({ key: "origin.locked" });
     id = "free_trader";
   }
   state.origin = id;
   state.originApplied = true;
   const origin = originById(id);
-  logs.push(`⚓ Captain Origin: ${origin.icon} ${origin.name}. ${origin.rule}`);
+  logs.push({ key: "origin.chosen", params: { origin: origin.id } });
 
   switch (id) {
     case "free_trader":
@@ -81,17 +78,13 @@ export function applyOrigin(state: GameState, logs: string[]): void {
         producedCount: 0,
         isSkilled: true,
       });
-      logs.push(
-        "🧵 A skilled Master Weaver joins, 6 Silk fill the hold, and 30 Gold is spent on your name.",
-      );
+      logs.push({ key: "origin.weaver" });
       break;
     }
     case "shipwrights_daughter": {
       state.money -= 25;
       state.shipLevel = 1;
-      logs.push(
-        "🛠️ The yard remembers its own: you start at ship level 1, 25 Gold lighter.",
-      );
+      logs.push({ key: "origin.yard" });
       break;
     }
     case "smuggler": {
@@ -104,11 +97,11 @@ export function applyOrigin(state: GameState, logs: string[]): void {
     }
     case "imperial_clerk":
       state.money -= 20;
-      logs.push("📜 A clerk's purse is a light purse: 20 Gold less to start.");
+      logs.push({ key: "origin.clerk" });
       break;
     case "pilgrim":
       state.money -= 30;
-      logs.push("🏺 30 Gold goes to the temple before the first tide.");
+      logs.push({ key: "origin.temple" });
       dealPilgrimCurios(state, logs);
       break;
   }

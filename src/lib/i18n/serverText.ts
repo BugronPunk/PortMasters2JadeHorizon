@@ -159,6 +159,11 @@ const RULES: Rule[] = [
     re: /^This voyage has already set sail\. Ask the host to open a new room\.$/,
     zh: () => "这段航程已经起航。请让房主另开一座港口。",
   },
+  { re: /^roomId is required$/, zh: () => "缺少港口编号。" },
+  {
+    re: /^Both captains must be in the same harbor$/,
+    zh: () => "两位船长必须在同一座港口。",
+  },
   {
     re: /^That is a solo voyage\. Its captain sails alone, so it takes no crew\.$/,
     zh: () => "那是一段独自航行，船长独来独往，不带船员。",
@@ -285,12 +290,16 @@ const RULES: Rule[] = [
     zh: (m) => `起航至少需要 ${m[1]} 位船长。`,
   },
   {
+    re: /^A fleet can hold at most four captains\. The extra captains must leave the harbor before the fleet sets sail\.$/,
+    zh: () => "船队最多只能有四位船长：多出的船长须先离开本港，船队才能起航。",
+  },
+  {
     re: /^A Daily Voyage is one attempt\. It can be resumed, but not restarted\.$/,
-    zh: () => "每日航程只有一次机会，可以继续，不能重来。",
+    zh: () => "每日航程只有一次机会，可以继续，不能重新开始。",
   },
   {
     re: /^Only the host can restart the voyage\.$/,
-    zh: () => "只有房主可以重启航程。",
+    zh: () => "只有房主可以重新开始航程。",
   },
   { re: /^Missing session$/, zh: () => "会话缺失。" },
   {
@@ -482,6 +491,7 @@ const RULES: Rule[] = [
     zh: (m) => `每日航程 ${m[1]}`,
   },
   { re: /^Daily Voyage$/, zh: () => "每日航程" },
+  { re: /^Quick Start Harbor$/, zh: () => "快速港湾" },
 ];
 
 export function localizeServerText(text: string, locale: Locale): string {

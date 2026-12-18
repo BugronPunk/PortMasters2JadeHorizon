@@ -54,3 +54,13 @@ export function weightedPick<T>(rng: Rng, items: Array<[T, number]>): T {
   }
   return items[0][0];
 }
+
+// A seeded Fisher Yates shuffle, so the order depends only on the stream.
+export function shuffle<T>(rng: Rng, items: readonly T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}

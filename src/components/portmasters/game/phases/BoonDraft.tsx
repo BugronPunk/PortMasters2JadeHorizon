@@ -1,9 +1,11 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
   boonDraftPool,
+  canPay,
   boonRerollCost,
   selectBoon,
   skipBoon,
@@ -29,7 +31,7 @@ export function BoonDraft({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
@@ -81,7 +83,7 @@ export function BoonDraft({
   // [HORIZON 07] The Free Trader's first reroll each leg costs nothing, so
   // the button's affordability and its price both read the engine's figure.
   const swapCost = boonRerollCost(game);
-  const canSwap = !game.boonSwapUsed && game.money >= swapCost;
+  const canSwap = !game.boonSwapUsed && canPay(game, swapCost);
   // [HORIZON 07, 08] A Classic voyage always charges 10 Gold. When a Horizon
   // price differs, say why: Seal IV sets every swap at its own price, and
   // the Free Trader's first swap each leg is free.
@@ -202,7 +204,7 @@ export function BoonDraft({
               {tn(b, "desc", locale)}
             </div>
             <Button
-              className="pm-grad-gold text-amber-950 font-semibold rounded-xl w-full"
+              className="pm-grad-gold text-amber-950 font-semibold rounded-xl w-full h-auto min-h-10 px-1 py-1.5 whitespace-normal break-keep"
               onClick={() =>
                 phaseSync.markReady((g, l) => selectBoon(g, ctx, b.id, l))
               }

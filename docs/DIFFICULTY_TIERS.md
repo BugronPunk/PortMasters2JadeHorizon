@@ -54,7 +54,7 @@ Easy never leaves tier 0. Standard opens tier 1 at round 4 and tier 2 at round 8
 
 **Risk severity.** Pirate raids take a fraction of a captain's Gold: 15 percent, 25 percent or 40 percent, flat on Easy, stepping up at the voyage midpoint on the other two.
 
-**Adversity.** Hard only: a corrupt broker can tip off pirates, adding to the raid probability on a 30 percent roll.
+**Adversity.** Hard only: a corrupt broker can tip off pirates, adding to the raid odds on a 30 percent roll.
 
 **Imperial pressure.** An Emperor's Mandate is a large scheduled order. Easy fires small ones early (rounds 3, 6, 8); Hard back loads the largest (rounds 6, 12, 16).
 
@@ -64,13 +64,13 @@ Distilled: Easy is short, narrow, gentle and legible, a teaching tier. Standard 
 
 ## 2. What this project had before tiers, and why a literal port was the wrong move
 
-Before this work the Parallel Release shipped one unnamed mode, and that mode was the original's Easy tier feature for feature: 8 rounds, Hemp, Silk and Tea, four products, five ports, three artisans, a flat 20 percent raid chance, and no unlocks, mandates or corrupt brokers. Two facts shaped the design.
+Before this work the Parallel Release shipped one unnamed mode, and that mode was the original's Easy tier feature for feature: 8 rounds, Hemp, Silk and Tea, four products, five ports, three artisans, flat raid odds of 20 percent, and no unlocks, mandates or corrupt brokers. Two facts shaped the design.
 
 First, the Parallel Release had authored only the tier 0 content. A literal reproduction of Standard and Hard meant writing a whole content library and put the carefully preserved economy at risk, so the proposal expressed breadth purely as card density. That is the one place the build went further than the plan: the tiered goods, ports, artisans, boons and modules were authored after all (see `src/lib/game/pools.ts` and the `*_TIER0/1/2` pool families in `src/lib/game/constants.ts`), so a charter now opens real content as well as a busier board.
 
 Second, the Parallel Release's real strengths are systems the original never had: a synchronized multiplayer harbor, persistent progression (Renown, crowns, merits, the daily check in), bartering and aid between captains. So the tiers were built to lean on those rather than on a content port: a harder voyage advances the permanent Captain's Legacy faster, unlocks its own merits, and pushes mandates that are sized to need bartering and aid to fill.
 
-The pirate model is the one deliberate departure from the original's essence. Here a raid takes every coin, which is already maximum severity, so the tiers escalate the raid chance and add the midpoint step rather than escalating a loss fraction. "Pirates take everything" stays intact; "risk bites harder past the midpoint" is reproduced on the chance axis instead.
+The pirate model is the one deliberate departure from the original's essence. Here a raid takes every coin, which is already maximum severity, so the tiers escalate the raid odds and add the midpoint step rather than escalating a loss fraction. "Pirates take everything" stays intact; "risk bites harder past the midpoint" is reproduced on the chance axis instead.
 
 ---
 
@@ -95,7 +95,7 @@ Every dial is a field of `DifficultyConfig` in `src/lib/game/difficulty.ts`, nev
 | Card counts across the voyage            | 6 all voyage | 6, then 8, then 10             | 6, then 8, then 11                                      |
 | `pirateChance` (first half / second)     | 0.20 flat    | 0.22 / 0.30                    | 0.28 / 0.38                                             |
 | `escortCostRate`                         | 0.10         | 0.12                           | 0.15                                                    |
-| Corrupt broker                           | off          | off                            | on: 0.30 chance per rumor, +0.08 raid risk once a round |
+| Corrupt broker                           | off          | off                            | on: 0.30 chance per rumor, +0.08 raid odds once a round |
 | `mandates` (round: template)             | none         | 4: small, 8: medium, 12: large | 6: medium, 12: large, 16: large                         |
 | `renownXpMultiplier`                     | 1.0          | 1.25                           | 1.6                                                     |
 | Difficulty merits                        | none         | Open Water Captain             | Storm Sovereign, Eye of the Storm                       |
@@ -110,7 +110,7 @@ Fair Winds is the game exactly as it played before tiers existed. Its values use
 | medium   | Yangzhou | Brocade x2, Sachet x1                    | 260    |
 | large    | Hangzhou | Cotton Clothes x2, Brocade x2, Sachet x2 | 420    |
 
-**The corrupt broker** keeps the broker's core promise on every tier: the rumor always comes through and is always true. What Monsoon adds is a 30 percent roll on each rumor purchase that leaks the captain's position, raising that round's raid chance by 0.08, set once per round rather than stacking, and announced plainly in the log rather than hidden. `purchaseIntel` in `src/lib/game/engine/orders.ts` rolls it and sets a transient `brokerTippedPirates` flag; `resolvePirateAttack` in `src/lib/game/engine/pirates.ts` reads it; the flag resets each round with the other per round flags in `startBoonDrafting`.
+**The corrupt broker** keeps the broker's core promise on every tier: the rumor always comes through and is always true. What Monsoon adds is a 30 percent roll on each rumor purchase that leaks the captain's position, raising that round's raid odds by 0.08, set once per round rather than stacking, and announced plainly in the log rather than hidden. `purchaseIntel` in `src/lib/game/engine/orders.ts` rolls it and sets a transient `brokerTippedPirates` flag; `resolvePirateAttack` in `src/lib/game/engine/pirates.ts` reads it; the flag resets each round with the other per round flags in `startBoonDrafting`.
 
 **The merits** live in `src/lib/game/merits.ts`: Open Water Captain for finishing an Open Waters voyage solvent, Storm Sovereign for a Sea Master crown on Monsoon, Eye of the Storm for finishing Monsoon with 200 or more Reputation. Merits carry no gameplay power, so this list can grow with zero economy risk.
 
@@ -147,7 +147,7 @@ The one invariant that cannot bend: every captain in a room resolves the same di
 2. Every load refreshes `state.difficulty` from the room, so a stale save cannot carry a wrong tier.
 3. A restart bumps `voyageEpoch` and wipes every saved `GameState`, so no captain can straddle two voyages.
 
-Determinism holds because everything the tier decides (card counts, raid chance, the mandate schedule, which content is open) is a pure function of the tier and the round, and both are identical across the room. The per captain seed varies only the draw, never the rules, so each captain keeps their own market while the room stays coherent.
+Determinism holds because everything the tier decides (card counts, raid odds, the mandate schedule, which content is open) is a pure function of the tier and the round, and both are identical across the room. The per captain seed varies only the draw, never the rules, so each captain keeps their own market while the room stays coherent.
 
 ---
 
@@ -164,7 +164,7 @@ Still open: the balance itself. Open Waters and Monsoon have been played but not
 ## 7. Decisions
 
 1. Round counts stay at the original 8, 12 and 16.
-2. Monsoon keeps the all or nothing pirate identity; difficulty escalates raid chance with a midpoint step, never the loss fraction.
+2. Monsoon keeps the all or nothing pirate identity; difficulty escalates the raid odds with a midpoint step, never the loss fraction.
 3. The tier is the host's alone, chosen once at creation.
 4. The Sea Master crown logic is unchanged, since the tier is room uniform and the crown is a within room award. Crowns and best score are also recorded per tier on the account, so a future leaderboard is three boards, one per tier, rather than one weighted list; cross tier prestige rides on the Renown multiplier and the difficulty merits.
 5. The minimum headcount stays at two for every tier, with a solo voyage needing only its captain. Mandate quantities are tuned to be meetable by a two captain harbor through barter and aid.

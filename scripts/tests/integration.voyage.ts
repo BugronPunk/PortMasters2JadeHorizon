@@ -11,6 +11,7 @@
 //
 // Run with: npx tsx scripts/tests/integration.voyage.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
   test,
@@ -19,6 +20,7 @@ import {
   seedBaseForRoll,
   seedBaseWhere,
   summary,
+  english,
 } from "./harness";
 import type { Difficulty } from "../../src/lib/game/difficulty";
 import {
@@ -65,7 +67,7 @@ const ctx: GameContext = { seedBase: "integration:room1:captain1" };
 
 type RoundRecord = {
   round: number;
-  logs: string[];
+  logs: LogLine[];
   charterOpened: boolean;
   drawSum: number;
   offeredUnknownResource: boolean;
@@ -100,12 +102,14 @@ function playRound(
   roundCtx: GameContext = ctx,
 ): "ok" | "bankrupt" | "endgame" {
   const round = state.currentRound;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const choice = state.boonChoices[0];
   assert(!!choice, `round ${round}: boon draft produced zero choices`);
   selectBoon(state, roundCtx, choice.id, logs); // -> phase 1, charter banner (if any) lands here
 
-  const charterOpened = logs.some((l) => l.includes("Silk Road Charter opens"));
+  const charterOpened = english(logs).some((l) =>
+    l.includes("Silk Road Charter opens"),
+  );
   const knownResources = new Set(unlockedResources(state.difficulty, round));
   const knownPorts = new Set(unlockedPorts(state.difficulty, round));
   let offeredUnknownResource = false;
@@ -441,7 +445,7 @@ suite("late joiner (snapToCheckpoint)");
 
 test("snapping to round 9 of an open_waters voyage yields tier2 content, not tier0", () => {
   const s = createInitialGameState(0, 1, 0, "open_waters");
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   snapToCheckpoint(s, ctx, 9, "1", logs);
   assertEqual(s.currentRound, 9, "lands on the requested round");
   assertEqual(s.phase, 1, "lands mid Phase 1, not back at the welcome screen");
@@ -476,7 +480,7 @@ test("restartGame resets state and stamps the new difficulty's rounds/gold", () 
     producedCount: 3,
     isSkilled: true,
   });
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   restartGame(s, logs, 0, 1, 1, "monsoon");
   assertEqual(s.difficulty, "monsoon", "difficulty switched");
   assertEqual(s.maxRounds, 16, "monsoon's round count");
@@ -685,7 +689,7 @@ test("purchase and trade boards show min(cards, open ports) distinct ports, and 
         const seed: GameContext = {
           seedBase: `boards:${difficulty}:${mode}:${round}`,
         };
-        const logs: string[] = [];
+        const logs: LogLine[] = [];
         startPhase1(s, seed, logs);
         startPhase2(s, seed, logs);
         const where = `${difficulty} ${mode} r${round}`;

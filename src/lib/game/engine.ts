@@ -64,6 +64,7 @@
 // before the split and stays private to it now.
 export {
   activeEdict,
+  canPay,
   getOwnedAmount,
   hasCurio,
   hasModule,
@@ -206,6 +207,7 @@ export {
   templeCurioCost,
   templeShedCost,
   tidingDoneThisRound,
+  tidingDraws,
 } from "./engine/horizon";
 
 // ========== Captain Origins ==========
@@ -239,6 +241,7 @@ export {
   beginVoyage,
   chooseCurio,
   completePhase2,
+  finishOriginDraft,
   finishSettlement,
   merchantRatingForScore,
   nextPhase,

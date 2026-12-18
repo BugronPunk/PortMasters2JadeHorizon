@@ -1,12 +1,13 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { QuantityInput } from "@/components/ui/quantityInput";
 import { WORKER_TYPES, edictById } from "@/lib/game/constants";
 import { useLocale, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, uiString } from "@/lib/i18n/strings";
 import { roundsFor } from "@/lib/game/difficulty";
 import {
   arrearsDue,
@@ -41,7 +42,7 @@ function PirateAttack({
   act,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
 }) {
   // Both figures come from the engine functions the roll and the escort
   // themselves use, so the tier, a corrupt broker's leak, the Deep Sea Escort
@@ -115,7 +116,7 @@ function PirateAttack({
         >
           <ShieldCheck className="h-5 w-5 mr-2" />{" "}
           {canEscort
-            ? `${uiString("hire_escort", locale)} (${escortCost} ${uiString("gold", locale)})`
+            ? `${uiString("hire_escort", locale)}${bracketed(`${escortCost} ${uiString("gold", locale)}`, locale)}`
             : uiString("escorts_forbidden", locale)}
         </Button>
         <Button
@@ -131,7 +132,7 @@ function PirateAttack({
       <p className="text-[11px] text-muted-foreground mt-3">
         {canEscort
           ? locale === "zh"
-            ? `护航费按当前金币(${game.money})的比例计算，金币越少费用越低。`
+            ? `护航费按当前金币（${game.money}）的比例计算，金币越少费用越低。`
             : `Escort cost scales with your current Gold (${game.money}), so it's cheapest exactly when you have the least to lose.`
           : uiString("admiralty_forbids", locale)}
       </p>
@@ -550,7 +551,7 @@ function SettlementBills({
         members={members}
         idleLabel={
           canAfford
-            ? `💸 ${locale === "zh" ? "结算费用" : "Settle Bills"}: ${totalDue} ${uiString("gold", locale)}`
+            ? `💸 ${locale === "zh" ? "结算费用：" : "Settle Bills: "}${totalDue} ${uiString("gold", locale)}`
             : `⚠️ ${locale === "zh" ? "强制支付" : "Force Pay"} (${game.money}/${totalDue} ${uiString("gold", locale)})`
         }
         idleClassName="pm-grad-amber text-white h-12 px-8"
@@ -570,7 +571,7 @@ export function Settlement({
   members,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   aid: Aid;
   backing: Backing;
   myUserId: string;

@@ -2,11 +2,16 @@
 
 import {
   Anchor,
+  Coins,
   Crown,
   Trophy,
   Gem,
+  HandCoins,
+  HeartHandshake,
   Shield,
   Medal,
+  Ship,
+  Swords,
   Waves,
   CloudLightning,
   Eye,
@@ -259,6 +264,12 @@ const MERIT_ICONS: Record<MeritId, LucideIcon> = {
   open_water_captain: Waves,
   storm_sovereign: CloudLightning,
   eye_of_the_storm: Eye,
+  // [FLEET 11] Fleet Voyage merits.
+  one_boat: Ship,
+  pillar_of_the_coffers: Coins,
+  four_seas_trader: HandCoins,
+  red_sails_struck: Swords,
+  lifeline: HeartHandshake,
 };
 
 export function MeritIcon({

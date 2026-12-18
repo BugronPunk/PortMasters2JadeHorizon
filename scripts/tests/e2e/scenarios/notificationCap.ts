@@ -12,6 +12,7 @@
 // entries via real button clicks in a real browser, then attempt an
 // action that should log a message, and confirm the toast still fires.
 // =====================================================================
+import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";
@@ -22,7 +23,7 @@ import {
 import { hireWorker } from "../../../../src/lib/game/engine";
 
 function buildShortageState(): GameState {
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const g = createInitialGameState();
   g.phase = "worker_mgmt";
   g.money = 50000; // covers 250+ severance cycles without going bankrupt

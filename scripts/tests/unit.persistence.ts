@@ -11,6 +11,7 @@
 // the notification toast bug this whole scenario suite exists because of.
 // Run with: npx tsx scripts/tests/unit.persistence.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   normalizeInventory,
@@ -166,7 +167,7 @@ test("_draftChoices from an abandoned voyage does not leak into the restarted on
     } as never,
   ];
 
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   restartGame(s, logs, 0, 1, 1, "monsoon");
   assertEqual(
     s._draftChoices,
@@ -190,7 +191,7 @@ test("_newModule from an abandoned voyage does not leak into the restarted one",
     icon: "?",
     tier: 0,
   } as never;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   restartGame(s, logs, 0, 1, 1, "fair_winds");
   assertEqual(s._newModule, undefined, "restartGame must clear _newModule");
 });
@@ -200,7 +201,7 @@ test("_pendingDebtSettlements from an abandoned voyage does not leak into the re
   s._pendingDebtSettlements = [
     { lenderId: "x", lenderName: "X", amount: 50, debtId: "d1" },
   ];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   restartGame(s, logs, 0, 1, 1, "fair_winds");
   assertEqual(
     s._pendingDebtSettlements,
@@ -212,7 +213,7 @@ test("_pendingDebtSettlements from an abandoned voyage does not leak into the re
 test("_pendingDocksClaim from an abandoned voyage does not leak into the restarted one", () => {
   const s = createInitialGameState(0, 1, 0, "fair_winds");
   s._pendingDocksClaim = { total: 999 };
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   restartGame(s, logs, 0, 1, 1, "fair_winds");
   assertEqual(
     s._pendingDocksClaim,

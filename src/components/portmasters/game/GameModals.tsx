@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scrollArea";
 import { tutorialSteps } from "@/lib/game/constants";
 import type { Difficulty, VoyageMode } from "@/lib/game/difficulty";
@@ -20,7 +19,7 @@ import {
 } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import { phaseLabelFor, rumorQuote } from "@/lib/game/engine";
-import { translateLogEntry } from "@/lib/game/logText";
+import { renderShared } from "@/lib/game/logEntry";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import {
@@ -29,6 +28,7 @@ import {
 } from "@/lib/i18n/notificationText";
 import { ITEM_NAMES_ZH, MODULES, PORT_NAMES_ZH } from "@/lib/game/constants";
 import type { PlayerDetailData } from "@/lib/usePlayerDetail";
+import { captureSightFor, cargoBandLabel } from "@/lib/game/partialSight";
 import type { PublicUser } from "@/lib/api";
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import { clockTime, cn } from "@/lib/utils";
@@ -36,10 +36,11 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { Avatar, Pill, ItemIcon } from "../shared";
 import { Term } from "../Term";
 import { CaptainLegacyCard } from "../CaptainLegacyCard";
+import { ManualDialog, manualFromText, splitIcon } from "../ManualDialog";
+import type { RivalStanding } from "@/lib/game/rivalry";
 import {
   Sparkles,
-  ChevronLeft,
-  ChevronRight,
+  BookOpen,
   Coins,
   Trophy,
   Ship,
@@ -51,50 +52,32 @@ import {
 } from "lucide-react";
 import type { NotificationItem } from "@/lib/useNotifications";
 
-// The Navigation Guide and the Trade Strategy Advice are the same modal
-// around different text: a title, an icon, and a block of tier aware copy
-// from src/lib/game/constants.ts. One component, two call sites.
+// The Navigation Guide and the Trade Strategy Advice are the same book
+// around different text: tier aware copy from src/lib/game/constants.ts,
+// one page per section. One component, two call sites.
 export function TextModal({
   open,
   onOpenChange,
   title,
-  description,
   icon,
   text,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
-  // Read by screen readers only; the visible content is the text itself.
-  description: string;
   icon: React.ReactNode;
   text: string;
 }) {
-  const { locale } = useLocale();
-  const footer = (
-    <div className="flex justify-end">
-      <Button variant="secondary" onClick={() => onOpenChange(false)}>
-        {uiString("close", locale)}
-      </Button>
-    </div>
-  );
+  const { lead, pages } = useMemo(() => manualFromText(text), [text]);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center justify-center gap-2 sm:justify-start">
-            {icon}
-            {title}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {description}
-          </DialogDescription>
-        </DialogHeader>
-        <pre className="whitespace-pre-wrap font-sans text-[12.5px] leading-relaxed bg-muted/40 rounded-lg p-3.5">
-          {text}
-        </pre>
-      </DialogContent>
-    </Dialog>
+    <ManualDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={icon}
+      title={title}
+      lead={lead}
+      pages={pages}
+    />
   );
 }
 
@@ -330,107 +313,50 @@ export function TutorialModal({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const [step, setStep] = useState(0);
-  const steps = useMemo(
-    () => tutorialSteps(difficulty, mode, solo, locale),
+  const pages = useMemo(
+    () =>
+      tutorialSteps(difficulty, mode, solo, locale).map((step, i) => {
+        const { icon, label } = splitIcon(step.title);
+        return {
+          id: `${i}`,
+          icon,
+          title: label,
+          body: (
+            <div
+              className="pm-manual-prose"
+              dangerouslySetInnerHTML={{ __html: step.content }}
+            />
+          ),
+        };
+      }),
     [difficulty, mode, solo, locale],
   );
-  const total = steps.length;
-  const s = steps[step];
-  const pct = Math.round(((step + 1) / total) * 100);
-  const isLast = step === total - 1;
-  // Only the area above the footer scrolls, so each page opens at its top
-  // rather than at the scroll position the previous page was left in.
-  const bodyRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (bodyRef.current?.parentElement) {
-      bodyRef.current.parentElement.scrollTop = 0;
-    }
-  }, [step]);
-
-  function close() {
-    setStep(0);
-    onOpenChange(false);
-  }
-
-  // Pinned under the text rather than placed inside it, so Back, the counter,
-  // Continue, and Skip stay in reach on a short landscape screen while the
-  // text above scrolls.
-  const footer = (
-    <>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <Button
-          variant="outline"
-          size="sm"
-          className="justify-self-start [@media(max-width:360px)]:px-2.5"
-          disabled={step === 0}
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" /> {uiString("back", locale)}
-        </Button>
-        <span className="justify-self-center whitespace-nowrap text-[11px] text-muted-foreground">
-          {zh ? `${step + 1} / ${total}` : `${step + 1} of ${total}`}
-        </span>
-        {isLast ? (
-          <Button
-            size="sm"
-            className="justify-self-end pm-grad-primary text-white [@media(max-width:360px)]:px-2.5"
-            onClick={close}
-          >
-            🚢 {zh ? "扬帆出海！" : "Set Sail!"}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            className="justify-self-end pm-grad-primary text-white [@media(max-width:360px)]:px-2.5"
-            onClick={() => setStep((s) => s + 1)}
-          >
-            {uiString("continue", locale)}{" "}
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
-      <div className="pm-manual-skip text-center mt-2">
-        <button
-          onClick={close}
-          className="text-[11px] text-muted-foreground/70 hover:text-muted-foreground underline underline-offset-2"
-        >
-          {zh ? "跳过教程" : "Skip tutorial"}
-        </button>
-      </div>
-    </>
-  );
-
   return (
-    <Dialog
+    <ManualDialog
       open={open}
-      onOpenChange={(v) => {
-        if (!v) setStep(0);
-        onOpenChange(v);
-      }}
-    >
-      <DialogContent
-        className="pm-manual-dialog pm-tutorial-dialog sm:max-w-none"
-        footer={footer}
-      >
-        <DialogHeader>
-          <DialogTitle className="text-base leading-tight pr-0 sm:pr-6">
-            {s.title}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {zh
-              ? `教程第 ${step + 1} 步，共 ${total} 步`
-              : `Tutorial step ${step + 1} of ${total}`}
-          </DialogDescription>
-        </DialogHeader>
-        <Progress value={pct} className="h-1.5" />
-        <div
-          ref={bodyRef}
-          className="text-[13.5px] leading-relaxed text-foreground/90 [&_p]:mb-2 [&_div]:mb-1"
-          dangerouslySetInnerHTML={{ __html: s.content }}
-        />
-      </DialogContent>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}
+      title={uiString("new_player_tutorial", locale)}
+      srDescription={
+        zh
+          ? `新手教程，共 ${pages.length} 页`
+          : `The new player tutorial, ${pages.length} pages`
+      }
+      pages={pages}
+      progress
+      nextLabel={uiString("continue", locale)}
+      finishLabel={<>🚢 {zh ? "扬帆出海！" : "Set Sail!"}</>}
+      footerNote={(close) => (
+        <div className="pm-manual-skip mt-1.5 text-center">
+          <button
+            onClick={close}
+            className="text-[11px] text-muted-foreground/70 underline underline-offset-2 hover:text-muted-foreground"
+          >
+            {zh ? "跳过教程" : "Skip tutorial"}
+          </button>
+        </div>
+      )}
+    />
   );
 }
 
@@ -470,12 +396,16 @@ function CargoColumn({
   inventory,
   colorFor,
   locale,
+  valueFor,
 }: {
   title: string;
   items: string[];
   inventory: Record<string, number>;
   colorFor: (item: string) => string | undefined;
   locale: "en" | "zh";
+  // [MANIFEST 06: Partial Sight] Renders each count as a banded label when
+  // showing another captain's hold during an ongoing voyage.
+  valueFor?: (count: number) => string;
 }) {
   return (
     <div>
@@ -488,7 +418,9 @@ function CargoColumn({
           <span className="flex-1" style={{ color: colorFor(item) }}>
             <Term term={item}>{localeName(item, ITEM_NAMES_ZH, locale)}</Term>
           </span>
-          <b style={{ color: colorFor(item) }}>{inventory[item] || 0}</b>
+          <b style={{ color: colorFor(item) }}>
+            {valueFor ? valueFor(inventory[item] || 0) : inventory[item] || 0}
+          </b>
         </div>
       ))}
     </div>
@@ -514,6 +446,7 @@ export function PlayerDetailModal({
   detail,
   loading,
   legacy,
+  rival,
   difficulty,
   mode,
   colorFor,
@@ -525,6 +458,9 @@ export function PlayerDetailModal({
   detail: PlayerDetailData | null | undefined;
   loading: boolean;
   legacy: CaptainLegacySummary | null | undefined;
+  // [MANIFEST 11: Captain's Rival] Viewer's head to head line with this
+  // captain, only present while both share this harbor.
+  rival?: RivalStanding | null;
   // The viewer's own tier and voyage mode. Both are room wide, so they
   // correctly describe any captain in the harbor without adding either to
   // the payload; [HORIZON 01] the mode is what opens a Horizon Voyage's
@@ -554,6 +490,17 @@ export function PlayerDetailModal({
         };
       })
     : [];
+
+  // [MANIFEST 06: Partial Sight] The request already only reaches a captain
+  // in the same room. While their voyage is ongoing another member sees
+  // banded cargo instead of exact counts, and the artisan, module and log
+  // detail stays private until the voyage ends or they go bankrupt.
+  const sight = captureSightFor({
+    isSelf: isMe,
+    sameRoom: true,
+    phase: detail?.phase,
+  });
+  const partial = sight === "partial";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -596,6 +543,11 @@ export function PlayerDetailModal({
                 </div>
               </div>
             </div>
+            {partial && (
+              <Pill tone="sea" className="shrink-0">
+                <Eye className="h-3 w-3" /> {zh ? "局部视野" : "Partial Sight"}
+              </Pill>
+            )}
             {detail?.phase === "bankruptcy" && (
               <Pill tone="rose" className="shrink-0">
                 {zh ? "💥 破产观战" : "💥 Bankrupt, spectating"}
@@ -655,7 +607,9 @@ export function PlayerDetailModal({
                 the live cargo/workers/log below, which relies on that
                 captain's own client relaying it back and can be
                 unavailable if they've stepped away. */}
-            {legacy && <CaptainLegacyCard legacy={legacy} compact />}
+            {legacy && (
+              <CaptainLegacyCard legacy={legacy} compact rival={rival} />
+            )}
 
             {/* Body: cargo and workers on the left, modules and the log
                 on the right, instead of four boxes stacked one under
@@ -663,9 +617,16 @@ export function PlayerDetailModal({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               <div className="space-y-3.5">
                 <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-3.5">
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    {zh ? "📦 货物" : "📦 Cargo"}
-                  </h4>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-muted-foreground">
+                      {zh ? "📦 货物" : "📦 Cargo"}
+                    </h4>
+                    {partial && (
+                      <span className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                        {zh ? "区间估算" : "Banded estimates"}
+                      </span>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-x-4">
                     <CargoColumn
                       title={zh ? "主材" : "Raw Materials"}
@@ -673,6 +634,11 @@ export function PlayerDetailModal({
                       inventory={detail.inventory}
                       colorFor={resolveColor}
                       locale={locale}
+                      valueFor={
+                        partial
+                          ? (count: number) => cargoBandLabel(count, locale)
+                          : undefined
+                      }
                     />
                     <CargoColumn
                       title={zh ? "成品" : "Finished Goods"}
@@ -680,102 +646,128 @@ export function PlayerDetailModal({
                       inventory={detail.inventory}
                       colorFor={resolveColor}
                       locale={locale}
+                      valueFor={
+                        partial
+                          ? (count: number) => cargoBandLabel(count, locale)
+                          : undefined
+                      }
                     />
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    {zh ? "👥 匠人" : "👥 Artisans"}
-                  </h4>
-                  {workerGroups.every((g) => g.list.length === 0) ? (
-                    <p className="text-xs text-muted-foreground">
-                      {zh ? "尚未雇佣匠人。" : "No artisans hired yet."}
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {workerGroups
-                        .filter((g) => g.list.length > 0)
-                        .map((g) => (
-                          <div key={g.name}>
-                            <div className="text-[11px] font-semibold mb-1">
-                              {g.icon} {g.name} ({g.list.length})
-                            </div>
-                            {g.list.map((w, i) => (
-                              <div
-                                key={i}
-                                className="text-[11px] text-muted-foreground"
-                              >
-                                {w.task
-                                  ? zh
-                                    ? `正在制作：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " ⭐" : ""}`
-                                    : `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
-                                  : zh
-                                    ? `空闲${w.isSkilled ? " ⭐" : ""}`
-                                    : `Idle${w.isSkilled ? " ⭐" : ""}`}
+                {!partial && (
+                  <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
+                    <h4 className="text-xs font-semibold text-muted-foreground mb-2">
+                      {zh ? "👥 匠人" : "👥 Artisans"}
+                    </h4>
+                    {workerGroups.every((g) => g.list.length === 0) ? (
+                      <p className="text-xs text-muted-foreground">
+                        {zh ? "尚未雇佣匠人。" : "No artisans hired yet."}
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {workerGroups
+                          .filter((g) => g.list.length > 0)
+                          .map((g) => (
+                            <div key={g.name}>
+                              <div className="text-[11px] font-semibold mb-1">
+                                {g.icon} {g.name} ({g.list.length})
                               </div>
-                            ))}
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </div>
+                              {g.list.map((w, i) => (
+                                <div
+                                  key={i}
+                                  className="text-[11px] text-muted-foreground"
+                                >
+                                  {w.task
+                                    ? zh
+                                      ? `正在制作：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " ⭐" : ""}`
+                                      : `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
+                                    : zh
+                                      ? `空闲${w.isSkilled ? " ⭐" : ""}`
+                                      : `Idle${w.isSkilled ? " ⭐" : ""}`}
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3.5">
-                <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                    {zh ? "🔧 已装配船只模块" : "🔧 Equipped Modules"}
-                  </h4>
-                  {detail.equippedModules.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      {zh ? "尚未装配船只模块。" : "No modules installed."}
+                {partial ? (
+                  <div
+                    data-partial-sight
+                    className="rounded-xl border border-teal-500/20 bg-teal-500/[0.05] p-3.5"
+                  >
+                    <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-300">
+                      <Eye className="h-3.5 w-3.5" />{" "}
+                      {zh ? "局部视野" : "Partial Sight"}
+                    </h4>
+                    <p className="text-[12px] leading-relaxed text-muted-foreground">
+                      {zh
+                        ? "这艘船的航程仍在继续，你只能看到货舱的大致区间，无法看到精确数量。匠人、船只模块与近况日志暂不公开；待对方航程结束或破产后可见全貌。"
+                        : "This voyage is still underway. You can see banded ranges for their cargo, never the exact counts. Artisans, equipped modules and the recent log stay private until their voyage ends or they go bankrupt."}
                     </p>
-                  ) : (
-                    <div className="space-y-1">
-                      {detail.equippedModules.map((m) => {
-                        const row = MODULES.find((x) => x.id === m.id);
-                        const name = row ? tn(row, "name", locale) : m.name;
-                        const desc = row ? tn(row, "desc", locale) : m.desc;
-                        return (
-                          <div key={m.id} className="text-[12px]">
-                            {m.icon}{" "}
-                            <strong>
-                              <Term term={m.name}>{name}</Term>
-                            </strong>
-                            {zh ? "：" : ": "}
-                            {desc}
-                          </div>
-                        );
-                      })}
+                  </div>
+                ) : (
+                  <>
+                    <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
+                      <h4 className="text-xs font-semibold text-muted-foreground mb-2">
+                        {zh ? "🔧 已装配船只模块" : "🔧 Equipped Modules"}
+                      </h4>
+                      {detail.equippedModules.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          {zh ? "尚未装配船只模块。" : "No modules installed."}
+                        </p>
+                      ) : (
+                        <div className="space-y-1">
+                          {detail.equippedModules.map((m) => {
+                            const row = MODULES.find((x) => x.id === m.id);
+                            const name = row ? tn(row, "name", locale) : m.name;
+                            const desc = row ? tn(row, "desc", locale) : m.desc;
+                            return (
+                              <div key={m.id} className="text-[12px]">
+                                {m.icon}{" "}
+                                <strong>
+                                  <Term term={m.name}>{name}</Term>
+                                </strong>
+                                {zh ? "：" : ": "}
+                                {desc}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
-                    <Eye className="h-3.5 w-3.5" />{" "}
-                    {zh ? "近况日志" : "Recent Log"}
-                  </h4>
-                  <ScrollArea className="h-40 pr-2">
-                    {detail.logs.length === 0 ? (
-                      <p className="text-xs text-muted-foreground/70 italic">
-                        {zh ? "尚无日志。" : "Nothing logged yet."}
-                      </p>
-                    ) : (
-                      <div className="space-y-0.5 font-mono text-[11px] leading-relaxed">
-                        {detail.logs.map((l, i) => (
-                          <div
-                            key={i}
-                            className="whitespace-pre-wrap break-words"
-                          >
-                            {translateLogEntry(l, locale)}
+                    <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
+                      <h4 className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
+                        <Eye className="h-3.5 w-3.5" />{" "}
+                        {zh ? "近况日志" : "Recent Log"}
+                      </h4>
+                      <ScrollArea className="h-40 pr-2">
+                        {detail.logs.length === 0 ? (
+                          <p className="text-xs text-muted-foreground/70 italic">
+                            {zh ? "尚无日志。" : "Nothing logged yet."}
+                          </p>
+                        ) : (
+                          <div className="space-y-0.5 font-mono text-[11px] leading-relaxed">
+                            {detail.logs.map((l, i) => (
+                              <div
+                                key={i}
+                                className="whitespace-pre-wrap break-words"
+                              >
+                                {renderShared(l, detail.entries?.[i], locale)}
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </ScrollArea>
-                </div>
+                        )}
+                      </ScrollArea>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

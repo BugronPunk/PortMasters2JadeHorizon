@@ -1,15 +1,15 @@
 "use client";
 
+import { renderLog, type LogLine } from "@/lib/game/logEntry";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
-import { translateLogEntry } from "@/lib/game/logText";
 
 export function GameLogPanel({
   logs,
   embedded,
 }: {
-  logs: string[];
+  logs: LogLine[];
   // Drops the glass card chrome when the ledger is rendered inside another
   // panel (the captain rail's Ledger tab), so it does not read as a card
   // nested in a card.
@@ -76,7 +76,7 @@ export function GameLogPanel({
               key={i}
               className="border-b border-black/[0.04] px-1 py-0.5 break-words whitespace-pre-wrap dark:border-white/[0.04]"
             >
-              {translateLogEntry(m, locale)}
+              {renderLog(m, locale)}
             </div>
           ))
         )}

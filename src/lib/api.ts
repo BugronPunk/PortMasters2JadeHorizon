@@ -2,6 +2,7 @@
 // PortMasters 2: Jade Horizon: REST API helpers (typed fetch wrappers)
 // =====================================================================
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
+import type { RivalStanding } from "@/lib/game/rivalry";
 import type { AlmanacEntry } from "@/lib/game/almanac";
 import type { CheckInStatus } from "@/lib/game/checkin";
 import type { Difficulty, VoyageMode } from "@/lib/game/difficulty";
@@ -48,6 +49,13 @@ export type RoomSummary = {
 
 export type RoomDetail = RoomSummary & { isMember: boolean };
 
+// [MANIFEST 17: Quick Start Match] The status returned by the quick start
+// queue endpoints. "waiting" while queued, "matched" with the harbor to enter.
+type QuickStartStatus =
+  | { status: "idle" }
+  | { status: "waiting" }
+  | { status: "matched"; room: RoomSummary };
+
 // [HORIZON 09] The Almanac's voyage page and its progress counts. The
 // catalogue shape itself comes from the shared almanac module, so the client
 // and the server can never disagree about an entry's name or unlock level.
@@ -91,7 +99,7 @@ export type AlmanacResponse = {
 
 // [HORIZON 10] Today's Daily Voyage, this captain's one attempt, and the
 // board among captains they have sailed with.
-export type DailyAssessmentPreview = {
+type DailyAssessmentPreview = {
   round: number;
   leg: number;
   demand: unknown;
@@ -164,7 +172,7 @@ export type ChatMessage = {
 // An API failure carries both tongues. The message field is localized once,
 // for a toast that fires and fades, but a form that stays on screen when the
 // locale changes redraws the same error through apiErrorText instead.
-export type ApiError = Error & { en: string; zh: string };
+type ApiError = Error & { en: string; zh: string };
 
 function apiError(en: string, zh: string): ApiError {
   return Object.assign(new Error(currentLocale() === "zh" ? zh : en), {
@@ -272,6 +280,11 @@ export const api = {
   joinRoomByCode: (code: string) =>
     post<{ room: RoomSummary }>("/api/rooms/join", { code }),
   leaveRoom: (id: string) => post<{ ok: true }>(`/api/rooms/${id}/leave`),
+  // [MANIFEST 17: Quick Start Match] Queue for an open public harbor.
+  quickStartJoin: () => post<QuickStartStatus>("/api/quickstart"),
+  quickStartStatus: () => jfetch<QuickStartStatus>("/api/quickstart"),
+  quickStartLeave: () =>
+    jfetch<{ ok: true }>("/api/quickstart", { method: "DELETE" }),
 
   // Game state
   getGameState: (roomId: string) =>
@@ -318,6 +331,12 @@ export const api = {
     post<{ legacies: Record<string, CaptainLegacySummary> }>(
       "/api/legacy/batch",
       { userIds },
+    ),
+  // [MANIFEST 11: Captain's Rival] Head to head line with another captain,
+  // only while both are seated in the same harbor.
+  getRival: (roomId: string, userId: string) =>
+    jfetch<{ rival: RivalStanding | null }>(
+      `/api/rivals/${encodeURIComponent(userId)}?roomId=${encodeURIComponent(roomId)}`,
     ),
 
   // [HORIZON 09] The Almanac: read the whole book, then post the

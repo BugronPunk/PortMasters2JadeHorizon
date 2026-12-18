@@ -6,7 +6,7 @@ import type { BarterOffer } from "./realtimeTypes";
 
 export type { BarterOffer } from "./realtimeTypes";
 
-export type BarterRefund = { item: string; amount: number };
+type BarterRefund = { item: string; amount: number };
 
 /**
  * The Barter phase's shared open offer board: a thin relay around the

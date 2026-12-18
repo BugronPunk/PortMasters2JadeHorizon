@@ -34,6 +34,7 @@ import { HarborBackdrop } from "./HarborBackdrop";
 import { ChatPanel } from "./ChatPanel";
 import { CaptainLegacyCard } from "./CaptainLegacyCard";
 import { AlmanacBook } from "./AlmanacBook";
+import { AgeBanner } from "./AgeBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -120,6 +121,11 @@ export function Lobby({
   const [mode, setMode] = useState<VoyageMode>("classic");
   const [joinCode, setJoinCode] = useState("");
   const [joining, setJoining] = useState<string | null>(null);
+  // [MANIFEST 17: Quick Start Match] Whether this captain is idle, waiting in
+  // the queue, or sending the join request.
+  const [quickStart, setQuickStart] = useState<"idle" | "waiting" | "busy">(
+    "idle",
+  );
   const [busy, setBusy] = useState(false);
 
   // Each window owns its own error line, so a failed join never reads like a
@@ -447,6 +453,87 @@ export function Lobby({
     }
   }
 
+  // [MANIFEST 17: Quick Start Match] Queue for the next open public harbor.
+  // A match comes back at once when an eligible harbor has room; otherwise
+  // the captain waits and the polling effect below checks back until paired
+  // or cancelled.
+  async function startQuickStart() {
+    if (quickStart !== "idle") return;
+    setQuickStart("busy");
+    try {
+      const res = await api.quickStartJoin();
+      if (res.status === "matched") {
+        setQuickStart("idle");
+        await enterRoom(res.room);
+      } else if (res.status === "waiting") {
+        setQuickStart("waiting");
+      } else {
+        setQuickStart("idle");
+      }
+    } catch (e) {
+      setQuickStart("idle");
+      toast.error(t("quick_start_failed"), {
+        description: apiErrorText(
+          e,
+          locale,
+          "The harbor master did not answer.",
+          "港务官没有回应。",
+        ),
+      });
+    }
+  }
+
+  function cancelQuickStart() {
+    // The cleanup below drops this captain from the queue when the status
+    // leaves "waiting", so cancelling only has to change the status.
+    setQuickStart("idle");
+  }
+
+  // Poll while waiting. A matched result enters the harbor through the same
+  // join by id route every other harbor entry uses.
+  useEffect(() => {
+    if (quickStart !== "waiting") return;
+    let alive = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const enterMatched = async (room: RoomSummary) => {
+      if (!alive) return;
+      alive = false;
+      if (timer) clearInterval(timer);
+      setQuickStart("idle");
+      await enterRoom(room);
+    };
+    const poll = async () => {
+      try {
+        const res = await api.quickStartStatus();
+        if (!alive) return;
+        if (res.status === "matched") {
+          await enterMatched(res.room);
+        } else if (res.status === "idle") {
+          alive = false;
+          if (timer) clearInterval(timer);
+          setQuickStart("idle");
+        }
+      } catch {
+        // A brief network error should not drop the queue spot; keep polling.
+      }
+    };
+    timer = setInterval(() => void poll(), 1500);
+    void poll();
+    return () => {
+      alive = false;
+      if (timer) clearInterval(timer);
+    };
+  }, [quickStart, locale, onEnterRoom]);
+
+  // Leaving the Lobby or cancelling drops this captain from the queue so a
+  // closed tab never holds a spot someone else could take.
+  useEffect(() => {
+    if (quickStart !== "waiting") return;
+    return () => {
+      void api.quickStartLeave().catch(() => {});
+    };
+  }, [quickStart]);
+
   // Picking a captain only switches the conversation; the effect below
   // fetches its history. Fetching here as well sent every request twice,
   // and this copy had no guard against a slow answer arriving after the
@@ -656,6 +743,8 @@ export function Lobby({
           </div>
         </div>
 
+        <AgeBanner />
+
         <Tabs
           defaultValue="harbors"
           className="pm-fit flex min-h-0 flex-1 flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:grid-rows-[minmax(180px,34%)_minmax(0,1fr)] lg:gap-3 lg:overflow-hidden"
@@ -758,6 +847,7 @@ export function Lobby({
                     {daily.canStart ? (
                       <Button
                         size="sm"
+                        variant="amber"
                         onClick={startDaily}
                         disabled={dailyBusy}
                         className="h-7 rounded-lg px-2.5 text-[11px]"
@@ -776,6 +866,7 @@ export function Lobby({
                     ) : daily.canResume ? (
                       <Button
                         size="sm"
+                        variant="amber"
                         onClick={resumeDaily}
                         disabled={dailyBusy}
                         className="h-7 rounded-lg px-2.5 text-[11px]"
@@ -830,6 +921,56 @@ export function Lobby({
               >
                 {locale === "zh" ? "潮上港口" : "Harbors on the tide"}
               </SectionLabel>
+
+              {/* [MANIFEST 17: Quick Start Match] An opt in queue beside the
+                  public harbor list, never replacing it. */}
+              <div
+                data-quick-start={quickStart}
+                className="relative z-10 mb-2 flex min-w-0 shrink-0 flex-wrap items-center gap-2 rounded-xl border border-tide/20 bg-tide/[0.05] px-2.5 py-2"
+              >
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-tide/10 text-tide">
+                  <Compass className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1 basis-[10rem]">
+                  <p className="text-[12px] leading-tight font-semibold">
+                    {t("quick_start")}
+                  </p>
+                  <p
+                    aria-live="polite"
+                    className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground pm-wrap"
+                  >
+                    {quickStart === "waiting"
+                      ? t("quick_start_waiting")
+                      : t("quick_start_hint")}
+                  </p>
+                </div>
+                {quickStart === "waiting" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => cancelQuickStart()}
+                    className="h-7 shrink-0 rounded-lg px-2.5 text-[11px]"
+                  >
+                    {t("cancel")}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="tide"
+                    onClick={() => void startQuickStart()}
+                    disabled={quickStart === "busy" || joining !== null}
+                    className="h-7 shrink-0 rounded-lg px-2.5 text-[11px]"
+                  >
+                    {quickStart === "busy" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <>
+                        <Users className="h-3 w-3" /> {t("quick_start")}
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
 
               <div
                 className={cn(
@@ -1814,8 +1955,11 @@ export function Lobby({
                   key={day}
                   className={cn(
                     "min-w-0 rounded-xl border px-1 py-2 text-center",
+                    // A claimed day is spent: it steps back to plain paper
+                    // with a gold tick, so today's tile is the one that
+                    // stands out.
                     claimed
-                      ? "border-primary/25 bg-primary/[0.07] opacity-75"
+                      ? "border-foreground/[0.06] bg-foreground/[0.035]"
                       : isCurrent
                         ? "border-amber-600/40 bg-amber-500/[0.12]"
                         : "border-foreground/[0.08] bg-card/45",
@@ -1824,14 +1968,26 @@ export function Lobby({
                   <div className="text-[10.5px] leading-tight text-muted-foreground">
                     {locale === "zh" ? `第${day}天` : `Day ${day}`}
                   </div>
-                  <div className="text-[13.5px] leading-tight font-bold">
+                  <div
+                    className={cn(
+                      "text-[13.5px] leading-tight font-bold",
+                      claimed && "text-muted-foreground",
+                    )}
+                  >
                     +{xp}
                   </div>
-                  <div className="text-[9.5px] leading-tight text-muted-foreground">
+                  <div
+                    className={cn(
+                      "text-[9.5px] leading-tight",
+                      claimed
+                        ? "font-semibold text-amber-700 dark:text-amber-300"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {claimed
                       ? locale === "zh"
-                        ? "已领"
-                        : "claimed"
+                        ? "✓ 已领"
+                        : "✓ claimed"
                       : locale === "zh"
                         ? "名望经验"
                         : "XP"}
@@ -1842,6 +1998,7 @@ export function Lobby({
           </div>
 
           <Button
+            variant="gold"
             className="h-auto min-h-11 w-full rounded-xl px-3 py-2 text-center whitespace-normal"
             disabled={!checkIn.canClaimToday || claiming}
             onClick={claimCheckIn}

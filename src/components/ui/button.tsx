@@ -11,6 +11,14 @@ const buttonVariants = cva(
       variant: {
         default:
           "pm-grad-primary text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.33_0.075_168/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.33_0.075_168/0.45)]",
+        // The default's ramp, shadow and hover in the game's amber, in sea
+        // blue and in gold, for a call to action that should read as its
+        // own while still belonging beside the jade one. Gold is the
+        // palette's color for reward.
+        amber:
+          "pm-grad-amber text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.4_0.1_50/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.4_0.1_50/0.45)]",
+        tide: "pm-grad-tide text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.32_0.065_232/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.32_0.065_232/0.45)]",
+        gold: "pm-grad-gold text-[oklch(0.25_0.05_72)] shadow-[0_3px_10px_-5px_oklch(0.5_0.09_75/0.45)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.5_0.09_75/0.48)]",
         destructive:
           "bg-destructive text-white shadow-[0_3px_10px_-5px_oklch(0.45_0.15_28/0.38)] hover:brightness-[1.035]",
         outline:

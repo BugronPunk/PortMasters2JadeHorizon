@@ -8,7 +8,13 @@
 // grantHelperReputation is imported from ./aid rather than duplicated,
 // because lending and backing share one per voyage Reputation ceiling.
 // =====================================================================
+import type { LogLine } from "../logEntry";
 import { BACKING_REPUTATION_PER_GOLD } from "../constants";
+import {
+  ageLenderRenownBonusFor,
+  clampAgeLenderRenown,
+  type AgeId,
+} from "../ages";
 import type { GameState } from "../types";
 import { grantHelperReputation } from "./aid";
 
@@ -22,15 +28,18 @@ import { grantHelperReputation } from "./aid";
 export function pledgeBacking(
   state: GameState,
   amount: number,
-  logs: string[],
+  logs: LogLine[],
 ) {
   if (amount <= 0) return;
   if (state.money < amount) {
-    logs.push(`❌ Need ${amount} Gold to back that loan, have ${state.money}`);
+    logs.push({
+      key: "backing.needGold",
+      params: { need: amount, have: state.money },
+    });
     return;
   }
   state.money -= amount;
-  logs.push(`🛡️ Pledged ${amount} Gold to back a fellow captain's loan`);
+  logs.push({ key: "backing.pledged", params: { gold: amount } });
 }
 
 // [MANIFEST 05: Backing] The backer's own side of however the loan they
@@ -44,7 +53,8 @@ export function receiveBackingOutcome(
   state: GameState,
   refundAmount: number,
   calledAmount: number,
-  logs: string[],
+  logs: LogLine[],
+  age: AgeId | null = null,
 ) {
   if (refundAmount > 0) state.money += refundAmount;
   if (calledAmount <= 0) {
@@ -55,17 +65,29 @@ export function receiveBackingOutcome(
     );
     logs.push(
       repGain > 0
-        ? `🛡️ Your backing was never called on. Pledge returned in full: ${refundAmount} Gold. Reputation +${repGain} for the risk paying off.`
-        : `🛡️ Your backing was never called on. Pledge returned in full: ${refundAmount} Gold.`,
+        ? {
+            key: "backing.returnedWithReputation",
+            params: { gold: refundAmount, reputation: repGain },
+          }
+        : { key: "backing.returned", params: { gold: refundAmount } },
     );
   } else if (refundAmount > 0) {
-    logs.push(
-      `🛡️ Your backing partially covered a captain's shortfall: ${calledAmount} Gold spent, ${refundAmount} Gold returned.`,
-    );
+    logs.push({
+      key: "backing.partial",
+      params: { spent: calledAmount, returned: refundAmount },
+    });
   } else {
-    logs.push(
-      `🛡️ Your backing fully covered a captain's shortfall: all ${calledAmount} Gold pledged was spent helping the lender.`,
-    );
+    logs.push({ key: "backing.full", params: { gold: calledAmount } });
+  }
+  // [MANIFEST 10: Ages of the Ledger] A backing that returned untouched
+  // earns direct Renown on top, banked on the save for the conclusion.
+  if (age === "lender") {
+    const already = clampAgeLenderRenown(state.ageLenderRenown);
+    const bonus = ageLenderRenownBonusFor(refundAmount, calledAmount, already);
+    if (bonus > 0) {
+      state.ageLenderRenown = already + bonus;
+      logs.push({ key: "backing.ageLender", params: { renown: bonus } });
+    }
   }
 }
 
@@ -80,10 +102,11 @@ export function receiveBackedCoverage(
   amount: number,
   backerName: string,
   borrowerName: string,
-  logs: string[],
+  logs: LogLine[],
 ) {
   state.money += amount;
-  logs.push(
-    `🛡️ ${backerName} covered ${amount} Gold of ${borrowerName}'s shortfall as a backer.`,
-  );
+  logs.push({
+    key: "backing.covered",
+    params: { backer: backerName, gold: amount, borrower: borrowerName },
+  });
 }

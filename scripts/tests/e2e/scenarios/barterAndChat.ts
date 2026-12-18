@@ -64,6 +64,18 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("Barter", { exact: true })
         .first()
         .waitFor({ timeout: 8000 });
+      // The Barter screen renders before the socket handshake finishes, so
+      // wait for the header's status to read Live on both pages; otherwise a
+      // click right after landing can post into a socket that is not up yet
+      // and the broadcast never arrives.
+      await pageA
+        .locator("header")
+        .getByText("Live", { exact: true })
+        .waitFor({ timeout: 8000 });
+      await pageB
+        .locator("header")
+        .getByText("Live", { exact: true })
+        .waitFor({ timeout: 8000 });
     });
 
     await test("an offer posted by one captain appears on the other's board", async () => {
@@ -155,7 +167,12 @@ export async function run(baseUrl: string): Promise<void> {
       await pageA.getByPlaceholder("Message the harbor…").fill(note);
       await pageA.getByPlaceholder("Message the harbor…").press("Enter");
 
-      await pageB.getByText(note).waitFor({ timeout: 8000 });
+      // Scoped to the chat log: the same words also ride the notification
+      // toast, and an unscoped text query matches both elements.
+      await pageB
+        .getByLabel("Harbor chat")
+        .getByText(note, { exact: true })
+        .waitFor({ timeout: 8000 });
     });
 
     await test("the sender sees their own message too", async () => {
@@ -163,7 +180,10 @@ export async function run(baseUrl: string): Promise<void> {
       await pageA.getByPlaceholder("Message the harbor…").fill(note);
       await pageA.getByPlaceholder("Message the harbor…").press("Enter");
 
-      await pageA.getByText(note).waitFor({ timeout: 8000 });
+      await pageA
+        .getByLabel("Harbor chat")
+        .getByText(note, { exact: true })
+        .waitFor({ timeout: 8000 });
     });
   } finally {
     await ctxA.close();

@@ -11,6 +11,7 @@
 //
 // Run with: npx tsx scripts/tests/unit.horizon.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
   test,
@@ -19,6 +20,7 @@ import {
   assertEqual,
   assertArrayEqual,
   summary,
+  english,
 } from "./harness";
 import {
   BOONS,
@@ -29,6 +31,7 @@ import {
   COMMODITIES,
   RECIPES,
   ORIGINS,
+  countedGood,
   PORTS_TIER0,
   PORTS_TIER1,
   TRADE_LINES,
@@ -108,6 +111,7 @@ import {
   TIDINGS,
   tidingById,
   tidingsFor,
+  tidingChoiceCost,
 } from "../../src/lib/game/tidings";
 import {
   activeChartTrait,
@@ -124,6 +128,7 @@ import {
   assessorPortForLeg,
   portGoods,
   chartPreview,
+  canPay,
   chooseCurio,
   choosePortOfCall,
   courseLockedThisRound,
@@ -178,6 +183,8 @@ import {
   setSail,
   settleAssessment,
   shedBurdenAtTemple,
+  showWelcome,
+  snapToCheckpoint,
   shipUpgradePrice,
   skipBoon,
   startBoonDrafting,
@@ -192,10 +199,16 @@ import {
   templeCurioCost,
   templeShedCost,
   tidingDoneThisRound,
+  tidingDraws,
   UNDER_WATCH_SCALE,
   upgradeShip,
+  settleOutstandingDebts,
 } from "../../src/lib/game/engine";
-import { rollAssessmentSchedule } from "../../src/lib/game/engine/horizon";
+import { translateLogEntry } from "../../src/lib/game/logText";
+import {
+  levyOrderFor,
+  rollAssessmentSchedule,
+} from "../../src/lib/game/engine/horizon";
 import {
   countsAsSolvent,
   crownWinner,
@@ -288,7 +301,7 @@ suite("voyage rolls are seeded and idempotent");
 test("the same seed and epoch roll the same Assessments and curio deck", () => {
   const a = horizonState("open_waters", 1, false);
   const b = horizonState("open_waters", 1, false);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   rollHorizonVoyage(a, ctx);
   rollHorizonVoyage(b, ctx);
   assertEqual(
@@ -500,11 +513,13 @@ test("a lapsed Tribute on Fair Winds is carried to the next Assessment", () => {
     assessment(4, { kind: "tribute", gold: 45 }),
     assessment(8, { kind: "tribute", gold: 120 }, { leg: 2, final: true }),
   ];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(s, logs);
   assertEqual(s.tributeArrears, 45, "the unpaid Tribute is owed");
   assert(
-    logs.includes("⚖️ The unpaid 45 Gold is carried to your next Assessment."),
+    english(logs).includes(
+      "⚖️ The unpaid 45 Gold is carried to your next Assessment.",
+    ),
     "the log says the sum is carried",
   );
 });
@@ -586,7 +601,7 @@ test("a Levy delivered while arrears go unpaid still fails", () => {
     s.money = money;
     s.phase = 3;
     s.fixedCost = 0;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     finishSettlement(s, logs);
     return { s, logs };
   };
@@ -597,7 +612,7 @@ test("a Levy delivered while arrears go unpaid still fails", () => {
     "delivery alone is not enough",
   );
   assert(
-    short.logs.includes(
+    english(short.logs).includes(
       "⚖️ You still owe 45 Gold from an unpaid Tribute and hold only 44.",
     ),
     "the log says the arrears were the problem",
@@ -882,7 +897,7 @@ test("passing an Assessment on an earlier leg offers three curios, and choosing 
   s.fixedCost = 0;
   s.assessments = [assessment(4, { kind: "tribute", gold: 10 })];
   const deckBefore = s.curioDeck.length;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(s, logs);
   assertEqual(String(s.phase), "curio_draft", "offer screen");
   assertEqual(s.curioChoices.length, 3, "three offered");
@@ -903,7 +918,7 @@ test("a stale or repeated curio choice changes nothing", () => {
   rollHorizonVoyage(s, ctx);
   s.phase = "curio_draft";
   s.curioChoices = ["tide_table", "jade_cicada", "lacquer_ledger"];
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   chooseCurio(s, "tide_table", logs);
   assertEqual(String(s.phase), "4", "first choice accepted");
   const moneyPhase = s.phase;
@@ -1177,13 +1192,13 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
     producedCount: 0,
     isSkilled: false,
   });
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   finishSettlement(s, logs);
   assertEqual(s.gameOver, false, "voyage survives");
   assertEqual(s.phase, 4, "moves on");
   assert(s.curiosSpent.includes("jade_cicada"), "curio spent");
   assert(
-    !logs.some(
+    !english(logs).some(
       (line) =>
         line.includes("Reputation collapsed") ||
         line.includes("Cannot continue sailing"),
@@ -1191,11 +1206,13 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
     "no bankruptcy announced when the Curio saves the settlement",
   );
   assert(
-    logs.some((line) => line.includes("waive this round's ship maintenance")),
+    english(logs).some((line) =>
+      line.includes("waive this round's ship maintenance"),
+    ),
     "the waived maintenance is named in the log",
   );
   assert(
-    !logs.some((line) => line.includes("No Gold left to pay")),
+    !english(logs).some((line) => line.includes("No Gold left to pay")),
     "no maintenance line claims an empty purse after the rescue",
   );
 });
@@ -2221,6 +2238,34 @@ test("a Tiding is answered once, locks the port, and holds Set Sail until then",
   assertEqual(s.phase, 5, "Set Sail opens the Boon draft once answered");
 });
 
+// A raid can empty the purse and the round's income tax then push it below
+// zero. A free answer must still be taken, or the voyage could never leave
+// the chart: Set Sail waits on the story.
+test("a captain in debt still takes a Tiding's free answer and sets sail", () => {
+  const s = forcedTiding("shipwrecked_weaver", "monsoon");
+  s.money = -4;
+  const story = pendingTiding(s)!;
+  const free = story.choices.find((c) => tidingChoiceCost(c) === 0)!;
+  const priced = story.choices.find((c) => tidingChoiceCost(c) > 0)!;
+  assert(
+    !resolveTiding(s, ctx, priced.id, []),
+    "a priced answer is still refused",
+  );
+  assert(resolveTiding(s, ctx, free.id, []), "the free answer resolves");
+  setSail(s, []);
+  assertEqual(s.phase, 5, "and the voyage sails on");
+});
+
+test("a price of nothing is covered by any purse, even one in debt", () => {
+  const s = chartedOn("fair_winds");
+  s.money = -4;
+  assert(canPay(s, 0), "a free choice is never refused");
+  assert(!canPay(s, 1), "a priced one still is");
+  s.money = 10;
+  assert(canPay(s, 10), "a purse covers its own size");
+  assert(!canPay(s, 11), "and nothing above it");
+});
+
 test("a reload keeps the resolved story and drops a damaged record", () => {
   const s = forcedTiding("censor_offer", "fair_winds");
   const story = pendingTiding(s)!;
@@ -2418,13 +2463,13 @@ function lineCard(
 function settled(
   s: GameState,
   o: OrderCard,
-): { delta: number; quote: ReturnType<typeof quoteOrder>; logs: string[] } {
+): { delta: number; quote: ReturnType<typeof quoteOrder>; logs: LogLine[] } {
   s.customerCards = [o];
   s.orderCount = 0;
   s.completedOrders = [];
   const before = s.money;
   const quote = quoteOrder(s, o);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   completeOrder(s, o.id, logs);
   return { delta: s.money - before, quote, logs };
 }
@@ -3198,7 +3243,7 @@ test("each origin applies its loadout once, as the voyage sets sail", () => {
 
 test("a locked origin falls back to the Free Trader rather than paying out", () => {
   const s = originState("shipwrights_daughter", 1);
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   const funds = s.money;
   applyOrigin(s, logs);
   assertEqual(s.origin, "free_trader", "the locked origin is replaced");
@@ -3206,7 +3251,7 @@ test("a locked origin falls back to the Free Trader rather than paying out", () 
   assertEqual(s.money, funds, "its Gold cost is never charged");
   assertEqual(s.shipLevel, 0, "and its ship never arrives");
   assert(
-    logs.some((l) => l.includes("Free Trader")),
+    english(logs).some((l) => l.includes("Free Trader")),
     "the ledger explains the fallback",
   );
 });
@@ -3400,13 +3445,441 @@ test("the Pilgrim opens on two curios, reads exact odds, and sheds Burdens free"
   choosePortOfCall(temple, port, []);
   assertEqual(templeShedCost(temple), 0, "the temple rite is free");
   const funds = temple.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   shedBurdenAtTemple(temple, "under_watch", logs);
   assertEqual(temple.burdens.length, 0, "the Burden is lifted");
   assertEqual(temple.money, funds, "with no Gold paid");
   assert(
-    logs.some((l) => l.includes("Pilgrim")),
+    english(logs).some((l) => l.includes("Pilgrim")),
     "the ledger names the Pilgrim's grace",
+  );
+});
+
+// The goods of a scaled Levy, in order, as "2+2+1".
+function levySplit(d: AssessmentDemand): string {
+  return d.kind === "levy" ? d.resources.map((r) => r.required).join("+") : "";
+}
+
+function templateLevy(leg: number): AssessmentDemand {
+  const t = MANDATE_TEMPLATES[leg - 1];
+  return {
+    kind: "levy",
+    port: t.port,
+    resources: t.resources.map((r) => ({ ...r })),
+    reward: 10,
+  };
+}
+
+function featCount(d: AssessmentDemand): number {
+  return d.kind === "feat" && d.feat === "orders" ? d.count : -1;
+}
+
+test("the Imperial Clerk's cut reaches every Levy and every Feat", () => {
+  const clerk = originState("imperial_clerk");
+  const levy = (leg: number) =>
+    levySplit(scaledDemand(clerk, assessment(4, templateLevy(leg))));
+  // 4+3 was the only Levy the old rounding ever cut; 2+1 and 2+2+2 were
+  // left exactly as they were.
+  assertEqual(levy(1), "3+3", "seven goods become six");
+  assertEqual(levy(2), "1+1", "three goods become two");
+  assertEqual(
+    levy(3),
+    "2+2+1",
+    "six goods become five, in the template's proportions",
+  );
+  for (const [count, want] of [
+    [3, 2],
+    [4, 3],
+    [5, 4],
+  ]) {
+    assertEqual(
+      featCount(
+        scaledDemand(
+          clerk,
+          assessment(4, { kind: "feat", feat: "orders", count }),
+        ),
+      ),
+      want,
+      `a Feat of ${count} orders asks ${want}`,
+    );
+  }
+  const hold = scaledDemand(
+    clerk,
+    assessment(4, { kind: "feat", feat: "hold_gold", gold: 150 }),
+  );
+  assertEqual(
+    hold.kind === "feat" && hold.feat === "hold_gold" ? hold.gold : -1,
+    128,
+    "a sum to hold is cut and rounded up to whole Gold",
+  );
+
+  // The Levy order on the trade board asks the cut figure too.
+  const board = originState("imperial_clerk");
+  board.currentRound = 4;
+  board.assessments = [assessment(4, templateLevy(3))];
+  const order = levyOrderFor(board);
+  assertEqual(order?.totalItems, 5, "the board's Levy asks five goods");
+});
+
+test("every Assessment modifier moves a Levy and a Feat by at least one", () => {
+  const modifiers: [string, (s: GameState) => void, number][] = [
+    ["the Imperial Clerk", (s) => (s.origin = "imperial_clerk"), -1],
+    ["the Imperial Writ", (s) => (s.curios = ["imperial_writ"]), -1],
+    ["Higher Tribute", (s) => (s.seal = 2), 1],
+    ["Owed a Favor", (s) => (s.burdens = ["owed_favor"]), 1],
+    ["Under Watch", (s) => (s.burdens = ["under_watch"]), 1],
+  ];
+  const total = (d: AssessmentDemand) =>
+    d.kind === "levy" ? d.resources.reduce((n, r) => n + r.required, 0) : -1;
+  for (const [name, apply, sign] of modifiers) {
+    const s = horizonState("open_waters", 4, false);
+    apply(s);
+    for (const leg of [1, 2, 3]) {
+      const base = templateLevy(leg);
+      const scaled = scaledDemand(s, assessment(4, base));
+      const moved = total(scaled) - total(base);
+      assert(
+        sign < 0 ? moved < 0 : moved > 0,
+        `${name} moves the leg ${leg} Levy (${levySplit(base)} to ${levySplit(scaled)})`,
+      );
+      assert(
+        scaled.kind === "levy" &&
+          scaled.resources.every((r) => r.required >= 1) &&
+          scaled.resources.map((r) => r.type).join() ===
+            (base.kind === "levy" ? base.resources : [])
+              .map((r) => r.type)
+              .join(),
+        `${name} keeps every good of the leg ${leg} Levy, at least one each`,
+      );
+    }
+    for (const count of [3, 4, 5]) {
+      const n = featCount(
+        scaledDemand(s, assessment(4, { kind: "feat", feat: "orders", count })),
+      );
+      assert(
+        sign < 0 ? n < count : n > count,
+        `${name} moves a Feat of ${count} orders (to ${n})`,
+      );
+    }
+  }
+  // Each figure is as close to the stated share as whole goods allow:
+  // 20% off seven goods is 5.6, so six; 25% on six goods is 7.5, so eight.
+  const writ = horizonState("open_waters", 4, false);
+  writ.curios = ["imperial_writ"];
+  assertEqual(
+    levySplit(scaledDemand(writ, assessment(4, templateLevy(1)))),
+    "3+3",
+    "the Writ asks six of seven goods",
+  );
+  const watched = horizonState("open_waters", 4, false);
+  watched.burdens = ["under_watch"];
+  assertEqual(
+    levySplit(scaledDemand(watched, assessment(4, templateLevy(3)))),
+    "3+3+2",
+    "Under Watch asks eight of six goods",
+  );
+});
+
+test("modifiers that nearly cancel out round where they land", () => {
+  // The Clerk under Higher Tribute: 0.85 x 1.15 is about 2% off, too little
+  // to take a whole good or order from a handful.
+  const s = originState("imperial_clerk");
+  s.seal = 2;
+  assertEqual(
+    levySplit(scaledDemand(s, assessment(4, templateLevy(3)))),
+    "2+2+2",
+    "the Levy stands",
+  );
+  assertEqual(
+    featCount(
+      scaledDemand(
+        s,
+        assessment(4, { kind: "feat", feat: "orders", count: 3 }),
+      ),
+    ),
+    3,
+    "the Feat stands",
+  );
+  const tribute = scaledDemand(
+    s,
+    assessment(4, { kind: "tribute", gold: 100 }),
+  );
+  assertEqual(
+    tribute.kind === "tribute" ? tribute.gold : -1,
+    98,
+    "while Gold still shows the small cut",
+  );
+  // Under Watch and the Writ cancel exactly, so the demand is the template.
+  const even = horizonState("open_waters", 4, false);
+  even.burdens = ["under_watch"];
+  even.curios = ["imperial_writ"];
+  const levy = templateLevy(2);
+  assertEqual(
+    scaledDemand(even, assessment(4, levy)),
+    levy,
+    "a scale of exactly one leaves the demand untouched",
+  );
+});
+
+test("the Pilgrim reads the odds of every draw inside a Tiding", () => {
+  const choice = (story: string, id: string) =>
+    tidingById(story)!.choices.find((c) => c.id === id)!;
+
+  // A haul from a pool names each good's even share.
+  const junk = choice("drifted_junk", "board_her");
+  assert(
+    describeTidingChoice(junk, true).includes(
+      "gain 3 of Hemp, Silk or Tea (33% each)",
+    ),
+    "the haul names each good's share",
+  );
+  assert(
+    describeTidingChoice(junk, true, "zh").includes(
+      "获得 3 件（麻布、丝绸、茶叶之一，各占33%）",
+    ),
+    "in Chinese too",
+  );
+  assert(
+    !describeTidingChoice(junk).includes("%"),
+    "everyone else still reads odds words",
+  );
+
+  // A loss names what it can take from this very hold.
+  const s = originState("pilgrim");
+  s.inventory = { ...s.inventory, Hemp: 0, Silk: 3, Tea: 1 };
+  const squall = choice("squall_line", "run_through");
+  const read = () => describeTidingChoice(squall, true, "en", tidingDraws(s));
+  assert(
+    read().includes(
+      "lose up to 2 pieces of Hemp, Silk or Tea from your hold, each drawn evenly from what is still aboard (now Silk or Tea, 50% each)",
+    ),
+    "the loss names the goods aboard and their shares",
+  );
+  assert(
+    describeTidingChoice(squall, true, "zh", tidingDraws(s)).includes(
+      "（当前丝绸、茶叶各占50%）",
+    ),
+    "in Chinese too",
+  );
+  s.inventory.Tea = 0;
+  assert(read().includes("(now only Silk)"), "one good aboard is named alone");
+  s.inventory.Silk = 0;
+  assert(read().includes("(none aboard now)"), "an empty hold says so");
+
+  // A won curio names how many it is drawn from, the engine's own pool.
+  const broker = choice("jade_broker", "buy");
+  const open = tidingDraws(s).curios;
+  assert(open > 1, "a fresh voyage has curios left to win");
+  assert(
+    describeTidingChoice(broker, true, "en", tidingDraws(s)).includes(
+      `a Jade Curio (one of ${open} left to win, ${Math.round(100 / open)}% each)`,
+    ),
+    "the curio names its pool and each piece's share",
+  );
+  s.curios = CURIOS.map((c) => c.id);
+  assertEqual(tidingDraws(s).curios, 0, "a full shelf leaves none to win");
+  assert(
+    describeTidingChoice(broker, true, "en", tidingDraws(s)).includes(
+      "a Jade Curio (none left to win)",
+    ),
+    "and the card says so",
+  );
+
+  // A rite names the Burden it lifts: the oldest, even one laid a moment
+  // earlier by the same outcome.
+  s.burdens = ["ill_repute", "under_watch"];
+  const give = choice("temple_procession", "give");
+  assert(
+    describeTidingChoice(give, true, "en", tidingDraws(s)).includes(
+      "lift one Burden you carry (your oldest, Ill Repute)",
+    ),
+    "the rite names the oldest Burden",
+  );
+  assert(
+    describeTidingChoice(give, true, "zh", tidingDraws(s)).includes(
+      "卸下一重负担（最早的「名声不佳」）",
+    ),
+    "in Chinese too",
+  );
+  s.burdens = [];
+  const laidThenLifted = {
+    id: "audit",
+    label: "Audit",
+    outcomes: [
+      {
+        weight: 1,
+        text: "Audit.",
+        effects: [
+          { kind: "burden" as const, burden: "owed_favor" },
+          { kind: "lift_one_burden" as const },
+        ],
+      },
+    ],
+  };
+  assert(
+    describeTidingChoice(laidThenLifted, true, "en", tidingDraws(s)).includes(
+      "(your oldest, Owed a Favor)",
+    ),
+    "a Burden laid by the same outcome is the one lifted",
+  );
+});
+
+test("every captain reads a loss of goods as the engine takes it", () => {
+  const loss = describeTidingEffect({
+    kind: "lose_goods",
+    pool: ["Hemp", "Silk", "Tea"],
+    qty: 2,
+  });
+  assertEqual(
+    loss,
+    "lose up to 2 pieces of Hemp, Silk or Tea from your hold, at random",
+    "a loss is up to its count, drawn at random, and can be a mix",
+  );
+  assertEqual(
+    describeTidingEffect(
+      { kind: "lose_goods", pool: ["Hemp", "Silk", "Tea"], qty: 2 },
+      "zh",
+    ),
+    "从舱中的麻布、丝绸、茶叶里随机失去至多 2 件",
+    "in Chinese too",
+  );
+  assertEqual(
+    describeTidingEffect({ kind: "goods", pool: ["Pearls"], qty: 4 }),
+    "gain 4 Pearls",
+    "a single good is named plainly",
+  );
+  assertEqual(
+    describeTidingEffect({ kind: "goods", pool: ["Silk"], qty: 1 }, "zh"),
+    "获得 1 件丝绸",
+    "without a one of for a single good",
+  );
+
+  // The mix the card promises is what the engine does.
+  const s = forcedTiding("squall_line", "fair_winds");
+  s.inventory = { ...s.inventory, Hemp: 0, Silk: 1, Tea: 1 };
+  const story = tidingById("squall_line")!;
+  const saved = story.choices;
+  try {
+    story.choices = [
+      {
+        id: "audit",
+        label: "Audit",
+        outcomes: [
+          {
+            weight: 1,
+            text: "Audit.",
+            effects: [
+              { kind: "lose_goods", pool: ["Hemp", "Silk", "Tea"], qty: 2 },
+            ],
+          },
+        ],
+      },
+    ];
+    assert(resolveTiding(s, ctx, "audit", []), "the loss resolves");
+  } finally {
+    story.choices = saved;
+  }
+  assertEqual(s.inventory.Silk, 0, "one Silk is taken");
+  assertEqual(s.inventory.Tea, 0, "and one Tea, a mix of two goods");
+});
+
+test("a Pilgrim who joins a voyage under way still makes the opening choice", () => {
+  const cases: [number, string, GameState["phase"]][] = [
+    [1, "chart", "chart"],
+    [2, "chart", "chart"],
+    [2, "5", 5],
+    [3, "2", 2],
+  ];
+  for (const [round, checkpoint, phase] of cases) {
+    const where = `round ${round}, phase ${checkpoint}`;
+    const s = originState("pilgrim", 8, "open_waters");
+    const funds = s.money;
+    showWelcome(s, []);
+    snapToCheckpoint(s, ctx, round, checkpoint, []);
+    assertEqual(s.money, funds - 30, `${where}: the origin's cost is paid`);
+    assertEqual(s.phase, "curio_draft", `${where}: the choice opens first`);
+    assertEqual(
+      s.curioChoices.length,
+      PILGRIM_CURIO_CHOICES,
+      `${where}: both pieces are laid out`,
+    );
+    assertEqual(
+      s.originDraftResume,
+      phase,
+      `${where}: the room's phase waits behind it`,
+    );
+    const orders = s.customerCards.length;
+    const pick = s.curioChoices[0];
+    chooseCurio(s, pick, [], ctx);
+    assertEqual(s.phase, phase, `${where}: the choice leads back to the room`);
+    assert(s.curios.includes(pick), `${where}: the chosen piece comes aboard`);
+    assertEqual(s.originCurioDraft, false, `${where}: the choice is over`);
+    assertEqual(s.originDraftResume, null, `${where}: nothing is left of it`);
+    assertEqual(
+      s.customerCards.length,
+      orders,
+      `${where}: the phase is not set up twice`,
+    );
+  }
+});
+
+test("an Assessment's curio choice always leads to the Shipyard", () => {
+  const s = originState("pilgrim", 8, "open_waters");
+  // What the old late join path left behind.
+  s.originApplied = true;
+  s.originCurioDraft = true;
+  s.originDraftResume = "chart";
+  s.currentRound = 4;
+  s.curioDeck = CURIOS.slice(0, 5).map((c) => c.id);
+  assert(dealCurioOffer(s, []), "the Assessment's tray is dealt");
+  assertEqual(s.originCurioDraft, false, "the tray is not the Pilgrim's");
+  assertEqual(s.originDraftResume, null, "and nothing points back");
+  chooseCurio(s, s.curioChoices[0], [], ctx);
+  assertEqual(s.phase, 4, "the choice leads to the Shipyard");
+  assertEqual(s.currentRound, 4, "within the same round");
+});
+
+test("a save that lost the Pilgrim's opening choice gets it back on load", () => {
+  const offered = [CURIOS[0].id, CURIOS[1].id];
+  const broken = originState("pilgrim", 8, "open_waters");
+  broken.originApplied = true;
+  broken.originCurioDraft = true;
+  broken.curioChoices = [...offered];
+  broken.phase = 2;
+  normalizeHorizonFields(broken, { mode: "horizon", solo: true });
+  assertEqual(
+    broken.phase as GameState["phase"],
+    "curio_draft",
+    "the choice is opened again",
+  );
+  assertEqual(broken.originDraftResume, 2, "and leads back to the trade phase");
+  chooseCurio(broken, offered[1], [], ctx);
+  assertEqual(broken.phase, 2, "the captain is back where they were");
+  assert(broken.curios.includes(offered[1]), "with the piece aboard");
+
+  const empty = originState("pilgrim", 8, "open_waters");
+  empty.originCurioDraft = true;
+  empty.curioChoices = [];
+  empty.phase = 2;
+  normalizeHorizonFields(empty, { mode: "horizon", solo: true });
+  assertEqual(empty.phase, 2, "with nothing to offer the phase stands");
+  assertEqual(empty.originCurioDraft, false, "and the stale flag is cleared");
+
+  const classic = createInitialGameState(0, 1, 0, "fair_winds");
+  (classic as unknown as Record<string, unknown>).originCurioDraft = true;
+  classic.curioChoices = [...offered];
+  classic.phase = 2;
+  normalizeHorizonFields(classic, { mode: "classic", solo: false });
+  assertEqual(classic.phase, 2, "a classic voyage is never moved");
+  assertEqual(classic.originCurioDraft, false, "and carries no origin state");
+
+  const odd = originState("pilgrim", 8, "open_waters");
+  (odd as unknown as Record<string, unknown>).originDraftResume = "endgame";
+  normalizeHorizonFields(odd, { mode: "horizon", solo: true });
+  assertEqual(
+    odd.originDraftResume,
+    null,
+    "an ended voyage is no place to return",
   );
 });
 
@@ -3738,9 +4211,10 @@ test("Twice Woken only rerolls in the final leg", () => {
     s.seedBase = `double-raid:${seed}`;
     s.seal = 8;
     s.money = 100;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(s, logs);
-    if (logs.some((l) => l.includes("second sail"))) secondHitSeed = seed;
+    if (english(logs).some((l) => l.includes("second sail")))
+      secondHitSeed = seed;
   }
   assert(secondHitSeed >= 0, "the final leg found a second sail");
 
@@ -3748,11 +4222,11 @@ test("Twice Woken only rerolls in the final leg", () => {
   sealed.seedBase = `double-raid:${secondHitSeed}`;
   sealed.seal = 8;
   sealed.money = 100;
-  const sealedLogs: string[] = [];
+  const sealedLogs: LogLine[] = [];
   resolvePirateAttack(sealed, sealedLogs);
   assertEqual(sealed.money, 0, "the second sail takes the hold");
   assert(
-    sealedLogs.some((l) => l.includes("second sail")),
+    english(sealedLogs).some((l) => l.includes("second sail")),
     "the ledger names the second sail",
   );
 
@@ -3760,11 +4234,11 @@ test("Twice Woken only rerolls in the final leg", () => {
   seventh.seedBase = `double-raid:${secondHitSeed}`;
   seventh.seal = 7;
   seventh.money = 100;
-  const seventhLogs: string[] = [];
+  const seventhLogs: LogLine[] = [];
   resolvePirateAttack(seventh, seventhLogs);
   assertEqual(seventh.money, 100, "Seal VII has no second roll");
   assert(
-    !seventhLogs.some((l) => l.includes("second sail")),
+    !english(seventhLogs).some((l) => l.includes("second sail")),
     "and no second sail is written",
   );
 
@@ -3774,9 +4248,10 @@ test("Twice Woken only rerolls in the final leg", () => {
     early.seedBase = `double-raid-early:${seed}`;
     early.seal = 8;
     early.money = 100;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(early, logs);
-    if (logs.some((l) => l.includes("second sail"))) nonFinalSecond = true;
+    if (english(logs).some((l) => l.includes("second sail")))
+      nonFinalSecond = true;
   }
   assert(!nonFinalSecond, "no second sail outside the final leg");
 
@@ -3786,9 +4261,10 @@ test("Twice Woken only rerolls in the final leg", () => {
     mid.seedBase = `double-raid-mid:${seed}`;
     mid.seal = 8;
     mid.money = 100;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(mid, logs);
-    if (logs.some((l) => l.includes("second sail"))) midFinalLegSecond = true;
+    if (english(logs).some((l) => l.includes("second sail")))
+      midFinalLegSecond = true;
   }
   assert(midFinalLegSecond, "the whole final leg opens the second roll");
 
@@ -3801,9 +4277,9 @@ test("Twice Woken only rerolls in the final leg", () => {
     s.assessments = [
       assessment(3, { kind: "tribute", gold: 0 }, { final: true }),
     ];
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     resolvePirateAttack(s, logs);
-    if (logs.some((l) => l.includes("second sail"))) {
+    if (english(logs).some((l) => l.includes("second sail"))) {
       finalAssessmentSecond = true;
     }
   }
@@ -4445,6 +4921,74 @@ test("a Daily Voyage keeps its day and grants its origin", () => {
     dailyKey: voyage.dayKey,
   });
   assertEqual(classic.dailyKey, null, "a classic voyage carries no day");
+});
+
+// =====================================================================
+// A purse in debt, and counts
+// =====================================================================
+suite("a purse in debt, and counts");
+
+test("a raid on a purse in debt takes nothing and keeps the debt", () => {
+  // Open Waters odds are below one, so try rounds until a raid lands.
+  let struck = false;
+  for (let round = 1; round <= 12 && !struck; round++) {
+    const s = horizonState("open_waters", round);
+    s.money = -30;
+    const logs: LogLine[] = [];
+    resolvePirateAttack(s, logs);
+    assertEqual(s.money, -30, "the debt is neither paid nor forgiven");
+    struck = english(logs).some((l) => l.includes("Lost all 0 Gold"));
+  }
+  assert(struck, "at least one raid landed and took nothing");
+});
+
+test("a loan settled from a purse in debt pays zero, never a negative", () => {
+  const s = horizonState("fair_winds", 8, false);
+  s.money = -25;
+  s.debts = [
+    { id: "L1", counterpartyId: "u", counterpartyName: "Ann", amount: 40 },
+  ];
+  settleOutstandingDebts(s, []);
+  assertEqual(s.money, -25, "the purse does not move");
+  assert(s.defaultedDebt, "the voyage is marked defaulted");
+  assertEqual(
+    s._pendingDebtSettlements?.[0].amount,
+    0,
+    "the server is sent a repayment it will accept, closing the loan",
+  );
+});
+
+test("ledger lines that print a debt still read in Chinese", () => {
+  for (const line of [
+    "💰 Current Funds: -64 Gold",
+    "💰 Final Funds: -22 Gold",
+    "⚠️ Insufficient funds! Needed: 98 Gold, Have: -50 Gold",
+    "❌ Can't pay 1 Gold, only have -2",
+  ]) {
+    const zh = translateLogEntry(line, "zh");
+    assert(!/[A-Za-z]{2,}/.test(zh), `left in English: ${zh}`);
+  }
+});
+
+test("paying the reaver needs the whole price", () => {
+  const s = forcedTiding("reaver_offer", "open_waters");
+  const pay = pendingTiding(s)!.choices.find((c) => c.id === "pay")!;
+  assertEqual(tidingChoiceCost(pay), 20, "the card asks for 20 Gold");
+  s.money = 19;
+  assert(!resolveTiding(s, ctx, "pay", []), "a short purse cannot pay");
+  assert(resolveTiding(s, ctx, "refuse", []), "refusing is always open");
+});
+
+test("goods that are counted read as one or many, in both tongues", () => {
+  assertEqual(countedGood("Sachet", 1), "Sachet", "one");
+  assertEqual(countedGood("Sachet", 2), "Sachets", "many");
+  assertEqual(countedGood("Pearls", 1), "Pearl", "one of a plural name");
+  assertEqual(countedGood("Silk", 2), "Silk", "a mass noun never changes");
+  assertEqual(
+    translateLogEntry("🤝 Traded 1 Pearl for 2 Bronze Mirrors", "zh"),
+    "🤝 已用 1 珍珠 换得 2 紫铜镜",
+    "the counted forms translate whole",
+  );
 });
 
 // =====================================================================

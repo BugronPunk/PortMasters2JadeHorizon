@@ -29,6 +29,7 @@ import {
   WORD_ON_THE_DOCKS_REWARD,
   WORD_ON_THE_DOCKS_THRESHOLD,
 } from "../lib/game/constants";
+import { asOriginId } from "../lib/game/houseRally";
 import { normalizeVoyageMode, roundsFor } from "../lib/game/difficulty";
 import { normalizeVoyageOutcome } from "../lib/game/types";
 import {
@@ -72,6 +73,12 @@ import {
   settleVenture,
 } from "./realtime/ventures";
 import { maybeConcludeVoyage } from "./realtime/conclusion";
+import {
+  fleetAdvance,
+  fleetDeparture,
+  fleetStartRefusal,
+  registerFleetHandlers,
+} from "./realtime/fleet";
 
 const DEPARTURE_GRACE_MS = 30_000;
 
@@ -408,11 +415,19 @@ export function attachRealtime(httpServer: HttpServer): Server {
         if (roomCheckpoints.get(roomId) !== cp) return;
         roomRoundPulses.set(roomId, { round: cp.round, pulse: harborPulse });
       }
+      // [FLEET 04, 05] What a fleet decided as the room leaves this phase:
+      // the shared Assessment settled on a leg's last round, or the round's
+      // Formation on the advance out of the Sea Chart, sent with this advance
+      // the way the Harbor Pulse is. Nothing, and no field, unless
+      // FLEET_ENABLED is set and the harbor sails as a fleet.
+      const fleet = await fleetAdvance(shared, roomId, cp.round, cp.phase);
+      if (fleet && roomCheckpoints.get(roomId) !== cp) return;
       io.to(`room:${roomId}`).emit("phase:advance", {
         roomId,
         round: cp.round,
         phase: cp.phase,
         ...(harborPulse ? { harborPulse } : {}),
+        ...(fleet ?? {}),
       });
     } catch (err) {
       cp.advancing = false;
@@ -462,6 +477,10 @@ export function attachRealtime(httpServer: HttpServer): Server {
     if (notice) {
       io.to(`room:${roomId}`).emit("room:system", { roomId, content: notice });
     }
+    // [FLEET 12] A captain who leaves a fleet voyage is laid up on
+    // autopilot, so the fleet keeps its size and its demand. Nothing happens
+    // in any other harbor or with Fleet switched off.
+    await fleetDeparture(shared, roomId, userId);
     await emitRoomMembers(roomId);
     const cp = await getCheckpoint(roomId);
     await broadcastReadyState(roomId, cp);
@@ -614,6 +633,10 @@ export function attachRealtime(httpServer: HttpServer): Server {
       });
     }
 
+    // [FLEET 02] Fleet Voyage's own events (src/server/realtime/fleet.ts).
+    // Registers nothing unless FLEET_ENABLED is set.
+    registerFleetHandlers(socket, shared, requireRoomSocket, getCheckpoint);
+
     safeOn<void>("auth", async () => {
       authInFlight = authenticate(socket);
       await authInFlight;
@@ -729,6 +752,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
       shipLevel?: number;
       gameOver?: boolean;
       outcome?: string | null;
+      origin?: string | null;
     }>("game:status", async (payload) => {
       const ctx = await requireRoomSocket(payload);
       if (!ctx) return;
@@ -746,6 +770,10 @@ export function attachRealtime(httpServer: HttpServer): Server {
         shipLevel: payload?.shipLevel ?? 0,
         gameOver: Boolean(payload?.gameOver),
         outcome: normalizeVoyageOutcome(payload?.outcome),
+        origin:
+          typeof payload?.origin === "string"
+            ? asOriginId(payload.origin)
+            : null,
         at: Date.now(),
       };
       rememberStatus(roomId, broadcast);
@@ -1724,6 +1752,17 @@ export function attachRealtime(httpServer: HttpServer): Server {
           roomId,
           error: "Need at least 2 captains in the harbor to set sail.",
         });
+        return;
+      }
+      // [FLEET 12] A chartered fleet holds at most four captains. Null while
+      // Fleet is off or the harbor is not chartered.
+      const fleetRefusal = await fleetStartRefusal(
+        roomId,
+        room.voyageEpoch,
+        roster.length,
+      );
+      if (fleetRefusal) {
+        socket.emit("room:error", { roomId, error: fleetRefusal });
         return;
       }
 

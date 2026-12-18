@@ -14,7 +14,7 @@ import {
 import type { ConvoyVentureSummary } from "../../lib/realtimeTypes";
 import type { RealtimeShared } from "./context";
 
-export function ventureSummary(v: {
+function ventureSummary(v: {
   id: string;
   posterId: string;
   posterName: string;

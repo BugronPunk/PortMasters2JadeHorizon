@@ -1,6 +1,6 @@
 # The Harbor Manifest: eighteen systems for PortMasters 2: Jade Horizon
 
-The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the eleven that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
+The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the sixteen that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
 
 The "situation today" paragraphs describe the codebase as it stood when each entry was written, not as it stands now, and are kept because they explain the reasoning. Where the shipped version diverged from the proposal, an "As built" note says so.
 
@@ -13,23 +13,23 @@ The "situation today" paragraphs describe the codebase as it stood when each ent
 | 03  | Tidewatch Alerts        | I. Market rhythm                      | moderate                                                | Shipped    |
 | 04  | Convoy Ventures         | II. The peer economy                  | substantial                                             | Shipped    |
 | 05  | Backing                 | II. The peer economy                  | moderate                                                | Shipped    |
-| 06  | Partial Sight           | II. The peer economy                  | moderate                                                | Not built  |
+| 06  | Partial Sight           | II. The peer economy                  | moderate                                                | Shipped    |
 | 07  | Bequest Routing         | II. The peer economy                  | light                                                   | Shipped    |
 | 08  | Trading Houses          | III. Identity and the long game       | moderate, needs a balance session                       | Superseded |
-| 09  | House Rally             | III. Identity and the long game       | light, once entry eight exists                          | Not built  |
-| 10  | Ages of the Ledger      | III. Identity and the long game       | moderate                                                | Not built  |
-| 11  | Captain's Rival         | III. Identity and the long game       | moderate                                                | Not built  |
+| 09  | House Rally             | III. Identity and the long game       | light                                                   | Shipped    |
+| 10  | Ages of the Ledger      | III. Identity and the long game       | moderate                                                | Shipped    |
+| 11  | Captain's Rival         | III. Identity and the long game       | moderate                                                | Shipped    |
 | 12  | Voyage Chronicle        | III. Identity and the long game       | light to moderate                                       | Closed     |
 | 13  | Ledger Integrity Pass   | IV. Trust and safety                  | moderate, do this before entries eight, ten, and eleven | Shipped    |
 | 14  | Harbor Watch            | IV. Trust and safety                  | light                                                   | Shipped    |
 | 15  | Bilingual Harbor        | V. Getting more captains to the table | substantial                                             | Shipped    |
 | 16  | Colorblind Safe Palette | V. Getting more captains to the table | light                                                   | Shipped    |
-| 17  | Quick Start Match       | V. Getting more captains to the table | moderate                                                | Not built  |
+| 17  | Quick Start Match       | V. Getting more captains to the table | moderate                                                | Shipped    |
 | 18  | Fleet Ticker            | VI. Reading the room                  | light                                                   | Shipped    |
 
 Entry 15, Bilingual Harbor, has **shipped**. Per player locale switching between English and Chinese covers every player facing string, game data item, and glossary entry.
 
-Entry 08, Trading Houses, is **superseded** by Captain Origins in [HORIZON_PLAN.md](HORIZON_PLAN.md), the approved plan for a roguelike Horizon Voyage, which does the same job one voyage at a time. That plan touches three more entries. Its Almanac keeps a record of every voyage, which is the job entry 12 proposed, and the Almanac has shipped, so entry 12 is **closed** rather than still pending. Its Solo Voyages answer the lone captain entry 17 was written for, and entry 09 loses the pledge it depended on; whether either is still wanted is an open question in that plan.
+Entry 08, Trading Houses, is **superseded** by Captain Origins in [HORIZON_PLAN.md](HORIZON_PLAN.md), the approved plan for a roguelike Horizon Voyage, which does the same job one voyage at a time. That plan touches three more entries. Its Almanac keeps a record of every voyage, which is the job entry 12 proposed, and the Almanac has shipped, so entry 12 is **closed** rather than still pending. Its Solo Voyages partly answer the lone captain entry 17 was written for, and entry 09 lost the pledge it originally depended on. Both have since shipped in their own form: Quick Start Match still exists as an opt in queue for open public harbors, and House Rally was rebuilt around Captain Origins instead of Trading Houses.
 
 ## I. Market rhythm
 
@@ -119,7 +119,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 _A trusted partner sees a blur, not a wall and not a full ledger._
 
-New mechanism. Effort: moderate.
+New mechanism. Effort: moderate. **Shipped.**
 
 **The situation today.** A captain's cargo hold is fully visible to themselves and completely invisible to everyone else, with one exception: any captain can already open another captain's detail popup for a live, exact view, but only once that other captain has gone bankrupt or reached the endgame screen. While a voyage is still in progress, there is no middle ground between total privacy and nothing at all.
 
@@ -128,6 +128,8 @@ New mechanism. Effort: moderate.
 **Why this fits.** Real trading depends on imperfect information, knowing roughly what someone is holding without knowing exactly, and neither this project nor the sibling codebase it gets compared against currently has any version of that during active play.
 
 **System notes.** A pure client side rounding function applied to inventory numbers the viewing client has no way to see today, gated behind the same trust threshold Backing establishes.
+
+**As built.** The banding lives in `src/lib/game/partialSight.ts` as `cargoBand` and `captureSightFor`. Cargo counts are shown in bands: 0, 1 to 2, 3 to 5, 6 to 9, 10 to 14, 15 to 24, 25 to 39, 40 to 59 and 60+. In Chinese the same bands read 1至2 and so on. Every positive band spans at least two counts, so a positive cargo figure is never narrowed to an exact number, and the top band is open ended. A viewer sees exact numbers for their own captain, or for any captain who is bankrupt or at the endgame screen; a fellow member of the same ongoing harbor sees Partial Sight; everyone else sees nothing. The trusted partner gate is therefore simply shared harbor membership, the same rule Backing uses after its own gate was dropped. While Partial Sight applies, the player detail popup shows banded cargo plus a short explanation, and hides the artisan list, equipped modules and recent log until the voyage ends. Nothing touches the server; the view is computed entirely on the viewing client from detail that already reaches it.
 
 ### 07. Bequest Routing
 
@@ -153,7 +155,7 @@ New mechanism. Effort: moderate, needs a balance session. **Superseded** by Capt
 
 **The situation today.** There is no identity a captain picks and carries that has nothing to do with their own personal score. Every account level system this project has is a single achievement axis.
 
-**What we add.** At any point before a voyage, a captain pledges to one of three Trading Houses, each carrying one small, distinct passive perk, one house hires its first artisan free every voyage, one banks extra cargo capacity, one trades a little more pirate risk for cheaper wages, plus its own separate House Standing counter that has nothing to do with Renown.
+**What we add.** At any point before a voyage, a captain pledges to one of three Trading Houses, each carrying one small, distinct passive perk, one house hires its first artisan free every voyage, one banks extra cargo capacity, one trades slightly higher raid odds for cheaper wages, plus its own separate House Standing counter that has nothing to do with Renown.
 
 **Why this fits.** This is the one idea on this list that does not answer anything in the sibling codebase, because that codebase has no faction concept at all to react to. It instead extends an instinct this project has already proven works on its own, Renown, into a second, parallel track built for identity rather than achievement.
 
@@ -163,9 +165,9 @@ New mechanism. Effort: moderate, needs a balance session. **Superseded** by Capt
 
 _A room where friends share a pledge notices it._
 
-New mechanism. Effort: light, once entry eight exists.
+New mechanism. Effort: light. **Shipped**, reworked around Captain Origins since Trading Houses was superseded.
 
-**The situation today.** Nothing yet, since this depends entirely on Trading Houses existing first.
+**The situation today, corrected.** By the time this entry was built, Trading Houses had been superseded by Captain Origins, which every Horizon Voyage captain picks before setting sail. The original proposal's House pledge no longer exists, so the rally was rebuilt around the origin each captain already carries into a voyage. The original situation note, that nothing existed yet because this depended on Trading Houses, no longer applies.
 
 **What we add.** When a majority of the captains in one room share the same House pledge, a small flavor banner appears at the top of the harbor for that voyage, and everyone in that majority earns a small bonus tick toward their House Standing at voyage end. Nothing about round count, market, or difficulty changes, only the standing gain.
 
@@ -173,11 +175,13 @@ New mechanism. Effort: light, once entry eight exists.
 
 **System notes.** A majority check run once when the host starts the voyage, alongside the difficulty read already happening at that moment in `src/server/realtime.ts`, and a bonus multiplier applied to the House Standing write that already happens at voyage conclusion.
 
+**As built.** The rules live in `src/lib/game/houseRally.ts`. A House Rally forms when a strict majority of captains seated in a live multiplayer Horizon harbor share one Captain Origin, with at least two captains required. Unknown or invalid origins are never treated as a default; they still count toward the total, so a majority always means more than half of every captain seated. Solo voyages and Classic voyages never rally. The bonus is 10 percent Renown at voyage conclusion, applied to the Renown XP of each captain whose final saved origin matches the rally origin; forged captains receive nothing from the rally. The harbor banner is live rather than shown only once at setup: each `game:status` broadcast now carries `origin`, and the banner recomputes as captains choose origins, with the local captain's own pick reflected immediately. A matching badge on the Endgame screen confirms the bonus was applied.
+
 ### 10. Ages of the Ledger
 
 _The three peer economy tools take turns in the spotlight._
 
-Reworked idea. Effort: moderate.
+Reworked idea. Effort: moderate. **Shipped.**
 
 **The situation today.** Lending, bartering, and Broker's Favor all reward a captain identically no matter when they use them. There is no sense that the harbor's own mood shifts over the weeks a returning captain keeps playing.
 
@@ -187,11 +191,13 @@ Reworked idea. Effort: moderate.
 
 **System notes.** The source page that first proposed this claimed it would need a new kind of background job this project's architecture does not have. That claim does not hold up under a direct read of the code: `server.ts` already runs one long lived Node process for as long as the app is up, the same process already handling every socket event, so a plain interval check comparing the current date against a stored age start date, run from inside that same process, is enough. No separate scheduler infrastructure needs to be introduced.
 
+**As built.** The schedule and effects live in `src/lib/game/ages.ts`. An Age lasts 14 days on a fixed UTC cadence anchored at 2026-01-05, cycling Lender, Trader, Broker. The current Age is a pure function of the UTC clock, so every client and the server agree without storing the schedule or running a background job at all. Each effect is opt in through an explicit optional age parameter on the engine function that applies it, so callers that omit the Age keep their exact old behavior. During the Age of the Lender, backing a loan that is repaid in full with no part of the pledge called pays bonus Renown equal to one per ten Gold of the refunded pledge, at least one, capped at 15 per voyage; the bonus is banked in saved game state and added flat at conclusion. During the Age of the Trader, each completed barter trade grants both captains 1 Reputation, up to 5 trades per voyage. During the Age of the Broker, the Broker's Favor commission is 25 percent lighter, rounded down. A slim banner in the Lobby and at the top of the harbor names the current Age, its effect and days remaining, and each affected screen shows a matching hint while its Age is active.
+
 ### 11. Captain's Rival
 
 _The friend you keep sailing against gets a scoreboard of their own._
 
-New mechanism. Effort: moderate.
+New mechanism. Effort: moderate. **Shipped.**
 
 **The situation today.** `CaptainLegacy` tracks a captain's own history in complete isolation from every other captain. There is no record anywhere of which specific captains have shared a room before, or who came out ahead when they did.
 
@@ -200,6 +206,8 @@ New mechanism. Effort: moderate.
 **Why this fits.** This game is built for small groups who already know each other and keep coming back, exactly as laid out in the audience section above. A running record of a specific rivalry between two specific people is worth more here than a global leaderboard would ever be, since the entire point of a global leaderboard, comparing yourself to strangers, is not how this game's own onboarding expects anyone to play it.
 
 **System notes.** One new small table keyed on an unordered pair of user ids, written at the same voyage conclusion checkpoint in `src/server/realtime/conclusion.ts` that already writes Renown, Merits, and `statsByDifficulty` for everyone finishing at once.
+
+**As built.** The pure rules live in `src/lib/game/rivalry.ts`, and the record lives in the `CaptainRival` table (migration `20261214120000_captain_rival`), keyed by a unique unordered pair of user ids stored in sorted order. At voyage conclusion, every pair of honest captains who finished together gets one meeting recorded; the higher final Reputation takes that meeting, and a tie increments the meeting count only, with ties derived on read. Forged finishers are excluded entirely so a doctored save cannot write a permanent result against an honest captain, and a failure writing rivalry records is caught and logged so it can never block the rest of conclusion. Reading is deliberately narrow: `GET /api/rivals/[userId]?roomId=...` requires the signed in captain and the subject to both be seated in the named harbor, refusing otherwise. The compact CaptainLegacy card inside the player detail popup shows the head to head line only when the two captains have at least one recorded meeting.
 
 ### 12. Voyage Chronicle
 
@@ -283,7 +291,7 @@ New mechanism. Effort: light. **Shipped.**
 
 _A solo captain gets dropped into an open harbor instead of having to go find one._
 
-New mechanism. Effort: moderate.
+New mechanism. Effort: moderate. **Shipped.**
 
 **The situation today.** This project's own README spells out, under its own list of common issues, that starting a voyage requires at least two members and that a solo room simply is not allowed to set sail, calling that intentional. What it does not solve is the moment right before that: a single captain with no friend's room code has to browse a list of public rooms and guess which one might actually have someone else about to join, with no way to signal that they are ready to play right now.
 
@@ -292,6 +300,8 @@ New mechanism. Effort: moderate.
 **Why this fits.** It does not change anything about how a room made through a shared code already works, host invites friends, waits for them, sets sail. It only lowers the very specific friction point this project's own documentation already flags, for the one kind of captain who shows up without a group already assembled.
 
 **System notes.** A thin queue held in memory the same way `startingRooms` and `restartingRooms` already guard against double firing in `src/server/realtime.ts`, matching two waiting captains together and routing both through the existing join flow already defined in `src/app/api/rooms/join/route.ts`.
+
+**As built.** The eligibility rules live in `src/lib/game/quickStart.ts` and the in memory queue in `src/server/quickStartQueue.ts`, serving `GET`, `POST` and `DELETE /api/quickstart`. An eligible harbor is public, not yet started, not solo and not a Daily Voyage, with at least one and fewer than four members. Rooms closest to full are preferred so seated captains sail sooner, and the oldest room breaks a tie. If no harbor has room, the longest waiting captain becomes host of a fresh public Classic Fair Winds harbor named Quick Start Harbor (localized in the server text table), and the newly queued captain joins it through the ordinary `joinRoom` flow; both then enter through the existing Lobby flow. A waiting captain who stops polling is dropped after 30 seconds without a poll, and a matched room is held for 120 seconds so a slow tab still sees it. The Lobby shows an opt in Quick Start Match card beside the public harbor list, with a Cancel button while searching. Nothing about shared code or existing harbor flows changes.
 
 ## VI. Reading the room
 
@@ -311,24 +321,18 @@ New interface. Effort: light. **Shipped**, with a correction below to what "the 
 
 ## Suggested order of work
 
-Three waves, each assuming the ones before it are done or far enough along to satisfy its dependencies. The original table predates entries 01 through 05 shipping, and Wave One below (Fleet Ticker, Colorblind Safe Palette, Harbor Watch, Bequest Routing) has since shipped in full too, so their rows are dropped here and the waves renumbered around what actually remains. Entry 08's row is gone too, now that it is superseded, and entry 12's row is gone now that the Almanac has closed it.
+Every entry is now resolved. Sixteen shipped: 01 through 07, 09, 10, 11, 13 through 18. Entry 08, Trading Houses, is superseded by Captain Origins, and entry 12, Voyage Chronicle, is closed because the Almanac already keeps the voyage record it proposed. The waves and dependency table that once sequenced the remaining work are therefore retired.
 
-| Wave                                        | Entry                  | Effort   | Depends on                                              |
-| ------------------------------------------- | ---------------------- | -------- | ------------------------------------------------------- |
-| One, moderate and mostly independent        | 17. Quick Start Match  | Moderate | Nothing new, needs an eligibility ruling                |
-| Two, needs a decision or a dependency first | 06. Partial Sight      | Moderate | Entry 05's trust threshold, plus a banding numbers pass |
-| Two, needs a decision or a dependency first | 09. House Rally        | Light    | Entry 08, now superseded; see the note above            |
-| Two, needs a decision or a dependency first | 10. Ages of the Ledger | Moderate | A decided rollover cadence, ideally 13 first            |
-| Two, needs a decision or a dependency first | 11. Captain's Rival    | Moderate | Ideally 13 first                                        |
+The Ledger Integrity Pass (entry 13) shipped before Ages of the Ledger and Captain's Rival, as its ordering note asked, so both account level systems already ignore forged captains. Partial Sight followed Backing's dropped trust gate, House Rally was rebuilt on Captain Origins after Trading Houses was superseded, Ages of the Ledger settled on a two week UTC cadence, and Quick Start Match resolved its eligibility rule in favor of any open public harbor below the four captain cap.
 
-## Open questions, still unanswered
+## Open questions, decisions made
 
-**How blurred is partial sight.** The banding needs a real numbers pass, chosen carefully, so it never quietly reveals an exact, decisive figure. Answer before entry 06 is built.
+**How blurred is partial sight.** Decided with nine cargo bands: 0, 1 to 2, 3 to 5, 6 to 9, 10 to 14, 15 to 24, 25 to 39, 40 to 59 and 60+. Every positive band spans at least two counts, the top band is open ended, and exact numbers remain visible only to the captain themselves or once a voyage is over or bankrupt.
 
-**House balance.** Entry 08 is the one idea here with no existing system inside the project to check its numbers against, since Renown's balance was tuned gradually over several releases. Worth its own session before 08, 09 or 10.
+**House balance.** Entry 08 was superseded by Captain Origins, so no Trading House balance session was needed. House Rally was reworked around origins: a strict majority sharing one origin in a live multiplayer Horizon harbor earns 10 percent Renown at voyage end.
 
-**Age cadence.** Does an Age in entry 10 last two weeks or four. That changes how the interval check is tuned, so decide before writing the check.
+**Age cadence.** An Age lasts 14 days on a fixed UTC anchor of 2026-01-05, cycling Lender, Trader and Broker. The current Age is a pure function of the clock, so no scheduler or stored schedule exists at all. Lender pays at most 15 bonus Renown per voyage, Trader allows at most 5 bonused trades per voyage, and Broker lightens Broker's Favor commission by 25 percent.
 
-**Quick Start Match eligibility.** Should a room already holding three or four members still receive a solo queued captain, or only a room sitting at exactly one. Decide the exact rule before entry 17.
+**Quick Start Match eligibility.** Any open public harbor with one to three seated captains is eligible, as long as it is not solo or a Daily Voyage; a room at four is full and cannot receive a queued captain. The fullest eligible harbor is preferred, with the oldest breaking ties.
 
-Two of the original six open questions are now closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, and Bilingual Harbor has shipped with per player locale switching.
+Two of the original six open questions had already been closed. The Convoy Venture that outlives its voyage is resolved as failed at conclusion, and Bilingual Harbor has shipped with per player locale switching. The four above are now decided as built, leaving none open.

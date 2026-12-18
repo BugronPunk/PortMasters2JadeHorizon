@@ -26,6 +26,7 @@
 //
 // Run with: npx tsx scripts/tests/integration.convoy.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   computeAcceptedContribution,
@@ -417,7 +418,7 @@ suite("Convoy Ventures: the engine functions apply Gold exactly as settled");
 test("contributeToVenture escrows the exact amount, and refuses a contribution the captain can't afford", () => {
   const state = createInitialGameState(0, 1, 0, "fair_winds");
   const startingGold = state.money;
-  const logs: string[] = [];
+  const logs: LogLine[] = [];
   contributeToVenture(state, 40, logs);
   assertEqual(
     state.money,
@@ -438,7 +439,7 @@ test("receiveVentureSettlement credits exactly the settled amount for each of th
   for (const outcome of ["filled", "failed", "destroyed"] as const) {
     const state = createInitialGameState(0, 1, 0, "fair_winds");
     const before = state.money;
-    const logs: string[] = [];
+    const logs: LogLine[] = [];
     receiveVentureSettlement(state, 77, logs, outcome);
     assertEqual(
       state.money,

@@ -42,7 +42,7 @@ export const SEALS: readonly Seal[] = [
   {
     level: 2,
     name: "Higher Tribute",
-    nameZh: "加重贡赋",
+    nameZh: "加重贡金",
     icon: "📜",
     rule: "Imperial demands rise by fifteen percent.",
     ruleZh: "朝廷考核要求提升15%。",

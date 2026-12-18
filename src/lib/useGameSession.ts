@@ -1,5 +1,6 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import {
   useCallback,
   useEffect,
@@ -20,6 +21,7 @@ import {
   type GameState,
 } from "@/lib/game/types";
 import { normalizeSeal } from "@/lib/game/seals";
+import { clampAgeLenderRenown, clampAgeTraderTrades } from "@/lib/game/ages";
 import { renownStartingGoldBonus } from "@/lib/game/legacy";
 import { normalizeOrigin, type OriginId } from "@/lib/game/constants";
 import {
@@ -38,7 +40,7 @@ const LEDGER_LINE_CAP = 500;
 // mounting a component or a browser. See scripts/tests/unit.session.ts.
 export type SessionState = {
   game: GameState;
-  logs: string[];
+  logs: LogLine[];
   // The lines a single APPLY just added, before the LEDGER_LINE_CAP trim
   // (below) drops entries off the front. GameRoom's toast effect used to
   // infer "what's new" by diffing state.logs.length against a remembered
@@ -47,15 +49,15 @@ export type SessionState = {
   // again, so the diff read as "nothing new" for every action from then on,
   // even though each one was still landing in the ledger. Handing the
   // actual new lines out of the reducer sidesteps length entirely.
-  newLines: string[];
+  newLines: LogLine[];
   loaded: boolean;
   saving: boolean;
   lastSavedAt: number | null;
 };
 
-export type Action =
-  | { type: "INIT"; game: GameState; logs: string[] }
-  | { type: "APPLY"; fn: (g: GameState, logs: string[]) => void }
+type Action =
+  | { type: "INIT"; game: GameState; logs: LogLine[] }
+  | { type: "APPLY"; fn: (g: GameState, logs: LogLine[]) => void }
   | {
       type: "START_FRESH";
       checkpoint?: { round: number; phase: string } | null;
@@ -109,7 +111,7 @@ export function reducer(state: SessionState, action: Action): SessionState {
           dailyKey: action.dailyKey,
         },
       );
-      const logs: string[] = [];
+      const logs: LogLine[] = [];
       showWelcome(g, logs);
       // A genuinely new captain (no save of their own yet) joins wherever
       // the room's checkpoint already is, instead of always at round 1.
@@ -152,6 +154,10 @@ function statusOf(roomId: string, game: GameState) {
     // run from a bankruptcy, a default, or an impounded ship. Without this a
     // captain who defaulted on a loan would still be crowned Sea Master.
     outcome: game.outcome,
+    // [MANIFEST 09: House Rally] The saved origin, so captains in the
+    // same harbor can see a shared origin majority while they sail. An
+    // unknown value stays invalid rather than becoming the Free Trader.
+    origin: game.mode === "horizon" ? (game.origin ?? null) : null,
   };
 }
 
@@ -329,6 +335,11 @@ export function useGameSession(
           // score is not merely wrong, it reads as impossible to the Ledger
           // Integrity Pass and would cost an innocent captain their Renown.
           game.helperReputationEarned = game.helperReputationEarned ?? 0;
+          // [MANIFEST 10: Ages of the Ledger] Saves from before Ages have
+          // neither tally; clamp both so a damaged or forged value cannot
+          // exceed the per voyage caps.
+          game.ageLenderRenown = clampAgeLenderRenown(game.ageLenderRenown);
+          game.ageTraderTrades = clampAgeTraderTrades(game.ageTraderTrades);
           // Old saves predate per voyage seeding; default their epoch to 0.
           // Their already generated cards restore from the blob untouched, so
           // only a future round would reseed, which is fine.
@@ -429,6 +440,7 @@ export function useGameSession(
     state.game.shipLevel,
     state.game.gameOver,
     state.game.outcome,
+    state.game.origin,
   ]);
 
   // Autosave to the server (flushed immediately when a voyage ends so the
@@ -496,7 +508,7 @@ export function useGameSession(
   }, [roomId]);
 
   const act = useCallback(
-    (fn: (g: GameState, logs: string[]) => void) =>
+    (fn: (g: GameState, logs: LogLine[]) => void) =>
       dispatch({ type: "APPLY", fn }),
     [],
   );

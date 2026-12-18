@@ -32,6 +32,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-tide: var(--tide);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --radius-sm: calc(var(--radius) - 6px);
@@ -73,6 +74,8 @@
   --jade-soft: oklch(0.82 0.045 166);
   --gold: oklch(0.76 0.11 80);
   --gold-soft: oklch(0.93 0.052 88);
+  /* Sea blue from the waterline of the canvas, for matchmaking. */
+  --tide: oklch(0.46 0.078 230);
   --vermilion: oklch(0.49 0.15 30);
   --ink: oklch(0.275 0.032 246);
   --ink-soft: oklch(0.46 0.032 238);
@@ -103,6 +106,7 @@
   --jade-soft: oklch(0.38 0.05 168);
   --gold: oklch(0.82 0.1 82);
   --gold-soft: oklch(0.35 0.055 80);
+  --tide: oklch(0.72 0.075 228);
   --vermilion: oklch(0.7 0.14 30);
   --ink: oklch(0.94 0.012 90);
   --ink-soft: oklch(0.76 0.022 228);
@@ -382,6 +386,17 @@
       135deg,
       oklch(0.47 0.1 304),
       oklch(0.405 0.09 298)
+    );
+  }
+  /* The jade primary's own ramp (lightness, chroma, sheen) turned to the
+     sea blue of the waterline, so a tide button stands beside a jade one
+     as a sibling rather than a stranger. */
+  .pm-grad-tide {
+    background-image: linear-gradient(
+      135deg,
+      oklch(0.5 0.084 224),
+      oklch(0.425 0.078 230) 56%,
+      oklch(0.375 0.07 236)
     );
   }
 
@@ -1418,54 +1433,327 @@
   min-width: 0;
   min-height: 0;
 }
+
+/* Phones in landscape are too short to hold the whole game screen at once:
+   the play area was squeezed to a sliver between the bars. There the page
+   scrolls instead, each phase takes the height it needs, and the tab bar and
+   command bar stay in reach. Larger screens keep the fixed frame. */
+@media (max-height: 520px) and (max-width: 1023px) {
+  .pm-game {
+    overflow-y: auto;
+  }
+  .pm-game > main,
+  .pm-game-tabs,
+  .pm-game-voyage,
+  .pm-game-voyage > section,
+  .pm-game-stage,
+  .pm-game-stage > div,
+  .pm-game-stage > div > div {
+    flex: none;
+    height: auto;
+    overflow: visible;
+  }
+  .pm-game-tabbar,
+  .pm-game-controls {
+    position: sticky;
+    z-index: 20;
+    /* Content scrolls underneath, so the bars need a solid backing. */
+    background: var(--background);
+    border-radius: 1rem;
+  }
+  .pm-game-tabbar {
+    top: 0;
+  }
+  .pm-game-controls {
+    bottom: 0;
+  }
+  .pm-game-stage > div > div {
+    scroll-margin-top: 2.5rem;
+  }
+  /* The other tabs keep scrolling inside themselves, a screen at a time. */
+  .pm-game-side {
+    flex: none;
+    height: calc(100dvh - 2.5rem);
+  }
+}
 .pm-dialog-shell {
   max-height: calc(100dvh - 1.5rem);
 }
 
-/* User manual dialogs (Tutorial, Navigation Guide, Trade Strategy Advice):
-   fluid frames that scale with the viewport, tuned per device class rather than a
-   single hardcoded box, so short pages avoid excess dead space while longer
-   Classic and Horizon pages expand cleanly up to a comfortable reading cap. */
+/* Manuals: the tutorial, the Navigation Guide, the Trade Strategy Advice and
+   the Fleet guide share one book (ManualDialog.tsx). The frame has a fixed
+   size for each screen class instead of following its page, so turning a
+   page never moves the header, the contents or the footer: only the page
+   scrolls. Phones keep the contents as a strip above the page; from 640px
+   up the contents sit in a column beside it, which also holds the page to
+   a comfortable reading width. */
 .pm-manual-dialog {
   width: calc(100dvw - 1.5rem);
-  max-width: 34rem;
-  min-height: min(22rem, 62dvh);
-  max-height: min(82dvh, calc(100dvh - 1.5rem));
+  height: min(38rem, calc(100dvh - 1.5rem));
+}
+.pm-manual-dialog > .pm-scroll {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: 0.85rem;
+  overflow: hidden;
+}
+.pm-manual-body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 0;
+}
+.pm-manual-rail {
+  display: flex;
+  gap: 0.2rem;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 0.25rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--secondary) 55%, transparent);
+}
+.pm-manual-tab {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: color-mix(in oklab, var(--foreground) 70%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 150ms,
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.pm-manual-tab:hover {
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  color: var(--foreground);
+}
+.pm-manual-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 35%, transparent);
+}
+.pm-manual-tab[aria-current] {
+  border-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 2px 7px -4px oklch(0.3 0.04 80 / 0.24);
+}
+.pm-manual-tab-icon {
+  width: 1.2rem;
+  flex-shrink: 0;
+  text-align: center;
+}
+.pm-manual-page {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.35rem;
+}
+.pm-manual-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
 }
 
-@media (min-width: 640px) and (max-width: 1023px) {
+/* One reading style for every manual page: the same size, leading and
+   spacing whether the page is tutorial markup or a rules section. */
+.pm-manual-prose {
+  color: color-mix(in oklab, var(--foreground) 90%, transparent);
+  font-size: 13.5px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+.pm-manual-prose > * + * {
+  margin-top: 0.6rem;
+}
+.pm-manual-prose > [data-mark] + [data-mark],
+.pm-manual-prose li + li {
+  margin-top: 0.3rem;
+}
+.pm-manual-prose strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.pm-manual-prose li,
+.pm-manual-prose [data-mark] {
+  position: relative;
+  padding-left: 1.15rem;
+}
+.pm-manual-prose li::before,
+.pm-manual-prose [data-mark]::before {
+  content: "•";
+  position: absolute;
+  left: 0.2rem;
+  color: var(--muted-foreground);
+}
+.pm-manual-prose [data-mark]::before {
+  content: attr(data-mark);
+}
+.pm-manual-prose [data-kind="step"] {
+  padding-left: 1.6rem;
+}
+.pm-manual-prose [data-kind="step"]::before {
+  left: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pm-manual-prose [data-kind="aside"] {
+  padding-left: 2.6rem;
+  color: var(--muted-foreground);
+}
+.pm-manual-prose [data-kind="aside"]::before {
+  left: 1.4rem;
+}
+.pm-manual-prose kbd {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 16%, transparent);
+  border-bottom-width: 2px;
+  border-radius: 0.35rem;
+  background: var(--card);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.pm-manual-closing {
+  padding-top: 0.4rem;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.pm-tut-fine {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+/* Tutorial callouts, tinted from the theme rather than fixed hex colors so
+   they sit in the same palette as the rest of the harbor. */
+.pm-tut-tip,
+.pm-tut-note,
+.pm-tut-alert,
+.pm-tut-finale {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid;
+  border-radius: 0.75rem;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pm-tut-tip {
+  border-color: color-mix(in oklab, var(--gold) 55%, transparent);
+  background: color-mix(in oklab, var(--gold) 14%, transparent);
+}
+.pm-tut-note {
+  border-color: color-mix(in oklab, var(--tide) 28%, transparent);
+  background: color-mix(in oklab, var(--tide) 8%, transparent);
+}
+.pm-tut-alert {
+  padding: 0.75rem;
+  border-color: color-mix(in oklab, var(--destructive) 38%, transparent);
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+  color: color-mix(in oklab, var(--destructive) 78%, var(--foreground));
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+.pm-tut-finale {
+  padding: 0.75rem;
+  border-color: color-mix(in oklab, var(--primary) 30%, transparent);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  font-size: 14px;
+  text-align: center;
+}
+.pm-tut-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.5rem;
+}
+.pm-tut-wide {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+.pm-tut-step {
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid color-mix(in oklab, var(--tone) 72%, transparent);
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--tone) 9%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pm-tut-step span {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.pm-tut-bill {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pm-tut-bill-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.pm-tut-step[data-tone="teal"] {
+  --tone: oklch(0.55 0.09 185);
+}
+.pm-tut-step[data-tone="violet"] {
+  --tone: oklch(0.55 0.14 305);
+}
+.pm-tut-step[data-tone="jade"] {
+  --tone: var(--primary);
+}
+.pm-tut-step[data-tone="amber"] {
+  --tone: oklch(0.7 0.14 65);
+}
+.pm-tut-step[data-tone="indigo"] {
+  --tone: oklch(0.5 0.12 275);
+}
+.pm-tut-step[data-tone="sky"] {
+  --tone: var(--tide);
+}
+.pm-tut-step[data-tone="gold"] {
+  --tone: var(--gold);
+}
+.pm-tut-step[data-tone="rose"] {
+  --tone: oklch(0.6 0.16 5);
+}
+
+@media (min-width: 640px) {
   .pm-manual-dialog {
-    width: clamp(32rem, 78dvw, 40rem);
-    max-width: calc(100dvw - 2rem);
-    min-height: clamp(22rem, 42dvh, 28rem);
-    max-height: min(74dvh, calc(100dvh - 2rem));
+    width: min(calc(100dvw - 2rem), 48rem);
+    height: min(38rem, calc(100dvh - 2rem));
   }
-  .pm-manual-dialog > .pm-scroll {
-    gap: 0.9rem;
-    padding: 1.25rem 1.4rem;
+  .pm-manual-body {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .pm-manual-rail {
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .pm-manual-tab {
+    align-items: flex-start;
+    white-space: normal;
   }
 }
-
 @media (min-width: 1024px) {
   .pm-manual-dialog {
-    width: clamp(34rem, 48dvw, 44rem);
-    max-width: calc(100dvw - 3rem);
-    min-height: clamp(23rem, 46dvh, 29rem);
-    max-height: min(78dvh, calc(100dvh - 3rem));
-  }
-  .pm-manual-dialog > .pm-scroll {
-    gap: 0.9rem;
-    padding: 1.35rem 1.5rem;
-  }
-}
-
-/* Laptop tutorial frame: a slightly narrower, taller card than the manual.
-   Mouse and trackpad laptops keep it; touch tablets stay on the manual
-   proportions, and the phone rules below are untouched. */
-@media (min-width: 1024px) and (min-aspect-ratio: 3/2) and (hover: hover) and (pointer: fine) {
-  .pm-tutorial-dialog {
-    width: clamp(32rem, 45dvw, 41rem);
-    min-height: clamp(24rem, 52dvh, 32rem);
+    height: min(38rem, calc(100dvh - 3rem));
   }
 }
 
@@ -1561,13 +1849,11 @@
   .pm-dialog-shell > div {
     padding: 1rem;
   }
-  /* Landscape phones trade height for width: widen the manual so text wraps
-     into fewer lines, and trim chrome padding so the reading area stays open. */
+  /* Short landscape screens trade the book's height for its width and trim
+     its padding, so the page keeps most of the frame. */
   .pm-manual-dialog {
-    width: min(calc(100dvw - 1.5rem), 46rem);
-    max-width: calc(100dvw - 1.5rem);
-    min-height: min(18rem, calc(100dvh - 1rem));
-    max-height: calc(100dvh - 0.75rem);
+    width: min(calc(100dvw - 1.5rem), 50rem);
+    height: calc(100dvh - 0.75rem);
   }
   .pm-manual-dialog > .pm-scroll {
     gap: 0.55rem;
@@ -1578,6 +1864,9 @@
   }
   .pm-manual-dialog .pm-manual-skip {
     margin-top: 0.25rem;
+  }
+  .pm-manual-heading {
+    margin-bottom: 0.45rem;
   }
 
   /* On a short landscape screen the creation dialogs keep their column
@@ -1625,24 +1914,13 @@
   }
 }
 
-/* Short landscape laptops keep the same tutorial card; touch-first short
-   screens fall through to the full bleed rules below. */
-@media (min-width: 1024px) and (max-height: 640px) and (orientation: landscape) and (min-aspect-ratio: 3/2) and (hover: hover) and (pointer: fine) {
-  .pm-tutorial-dialog {
-    width: min(calc(100dvw - 1.5rem), 40rem);
-    min-height: min(26rem, calc(100dvh - 1rem));
-  }
-}
-
 @media (max-height: 560px) and (orientation: landscape) {
   .pm-dialog-shell {
     max-height: calc(100dvh - 0.5rem);
   }
   .pm-manual-dialog {
-    width: min(calc(100dvw - 1rem), 48rem);
-    max-width: calc(100dvw - 1rem);
-    min-height: calc(100dvh - 0.75rem);
-    max-height: calc(100dvh - 0.5rem);
+    width: min(calc(100dvw - 1rem), 50rem);
+    height: calc(100dvh - 0.5rem);
   }
   .pm-manual-dialog > .pm-scroll {
     gap: 0.45rem;
@@ -1653,5 +1931,31 @@
   }
   .pm-manual-dialog .pm-manual-skip {
     margin-top: 0.15rem;
+  }
+  /* The title alone names the book here; its lead line gives its height
+     back to the page. */
+  .pm-manual-header [data-slot="dialog-description"] {
+    display: none;
+  }
+  .pm-manual-body {
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+  /* The contents sit beside the page here even under 640px wide, so they
+     read down as a list, as they do on wider screens, rather than as one
+     sideways strip squeezed into the narrow column. */
+  .pm-manual-rail {
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .pm-manual-tab {
+    align-items: flex-start;
+    white-space: normal;
+  }
+  .pm-manual-heading {
+    font-size: 1rem;
   }
 }

@@ -1,28 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { api, apiErrorText, type SelfUser } from "@/lib/api";
+import { api, type SelfUser } from "@/lib/api";
 import type { AdminPlayer, BulkOutcome } from "@/lib/admin/actions";
 import {
   BAN_REASON_MAX_LENGTH,
   bulkEligibility,
   type BulkAction,
 } from "@/lib/admin/rules";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
+import {
+  AdminDialogFooter,
+  AdminErrorNotice,
+  AdminReasonField,
+  AdminTypedConfirmField,
+  isAdminForbiddenError,
+} from "./AdminActionParts";
 
 type ActionCopy = {
   title: string;
@@ -179,20 +181,7 @@ export function BulkActionDialog({
       onDone();
     } catch (err) {
       setError(err);
-      const enMessage =
-        err &&
-        typeof err === "object" &&
-        "en" in err &&
-        typeof err.en === "string"
-          ? err.en
-          : err instanceof Error
-            ? err.message
-            : "";
-      if (
-        /only the admin|moderators and the admin|this door/i.test(enMessage)
-      ) {
-        onForbidden();
-      }
+      if (isAdminForbiddenError(err)) onForbidden();
     } finally {
       setBusy(false);
     }
@@ -246,34 +235,23 @@ export function BulkActionDialog({
         </div>
 
         {needsReason && (
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between">
-              <Label className="text-sm font-medium">
-                {zh ? "所有人共用的封禁理由" : "Reason for all of them"}
-              </Label>
-              <span className="text-[10px] text-muted-foreground">
-                {reason.length}/{BAN_REASON_MAX_LENGTH}
-              </span>
-            </div>
-            <Input
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={BAN_REASON_MAX_LENGTH}
-              placeholder={
-                zh
-                  ? "例如：在港口聊天中协同骚扰他人"
-                  : "e.g. Coordinated harassment in harbor chat"
-              }
-              autoFocus
-              onKeyDown={(e) => e.key === "Enter" && canConfirm && confirm()}
-            />
-          </div>
+          <AdminReasonField
+            label={zh ? "所有人共用的封禁理由" : "Reason for all of them"}
+            value={reason}
+            onChange={setReason}
+            placeholder={
+              zh
+                ? "例如：在港口聊天中协同骚扰他人"
+                : "e.g. Coordinated harassment in harbor chat"
+            }
+            onEnter={() => canConfirm && confirm()}
+          />
         )}
 
         {needsTypedCount && count > 0 && (
-          <div className="space-y-1.5">
-            <Label className="text-sm font-medium">
-              {zh ? (
+          <AdminTypedConfirmField
+            label={
+              zh ? (
                 <>
                   输入 <span className="font-mono">{count}</span>{" "}
                   以确认要处理的账号数量
@@ -283,41 +261,26 @@ export function BulkActionDialog({
                   Type <span className="font-mono">{count}</span> to confirm the
                   number of accounts
                 </>
-              )}
-            </Label>
-            <Input
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={String(count)}
-              autoComplete="off"
-              autoFocus
-              onKeyDown={(e) => e.key === "Enter" && canConfirm && confirm()}
-            />
-          </div>
+              )
+            }
+            value={typed}
+            onChange={setTyped}
+            placeholder={String(count)}
+            onEnter={() => canConfirm && confirm()}
+          />
         )}
 
-        {error != null && (
-          <div className="rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs px-3 py-2">
-            {apiErrorText(error, locale, "Something went wrong", "出了点问题")}
-          </div>
-        )}
+        <AdminErrorNotice error={error} locale={locale} />
 
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            {zh ? "取消" : "Cancel"}
-          </Button>
-          <Button
-            variant={copy.destructive ? "destructive" : "default"}
-            onClick={confirm}
-            disabled={!canConfirm}
-          >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              `${copy.confirm} ${count}`
-            )}
-          </Button>
-        </DialogFooter>
+        <AdminDialogFooter
+          busy={busy}
+          zh={zh}
+          destructive={copy.destructive}
+          confirmLabel={`${copy.confirm} ${count}`}
+          canConfirm={canConfirm}
+          onCancel={onClose}
+          onConfirm={confirm}
+        />
       </DialogContent>
     </Dialog>
   );

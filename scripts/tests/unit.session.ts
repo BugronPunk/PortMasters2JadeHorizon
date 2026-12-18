@@ -7,6 +7,7 @@
 // the reducer's own contract fast, without a server or a browser).
 // Run with: npx tsx scripts/tests/unit.session.ts
 // =====================================================================
+import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import { reducer, type SessionState } from "../../src/lib/useGameSession";
 import { createInitialGameState } from "../../src/lib/game/types";
@@ -16,7 +17,7 @@ import { createInitialGameState } from "../../src/lib/game/types";
 // exactly the kind of ordered sequence assertArrayEqual (which sorts
 // before comparing) shouldn't be trusted for either, so this is a plain
 // order sensitive equality check instead.
-function assertLinesEqual(actual: string[], expected: string[], msg: string) {
+function assertLinesEqual(actual: LogLine[], expected: string[], msg: string) {
   assert(
     JSON.stringify(actual) === JSON.stringify(expected),
     `${msg}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,

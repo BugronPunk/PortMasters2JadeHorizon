@@ -52,6 +52,27 @@ export type Phase =
   | "bankruptcy"
   | "endgame";
 
+// [HORIZON 07] The phases a captain can step aside from for the Pilgrim's
+// opening curio choice and come back to exactly as they were: every phase
+// of a round under way. Not the lobby, a curio choice itself, or a voyage
+// that is already over.
+const RESUMABLE_PHASES: readonly Phase[] = [
+  1,
+  2,
+  3,
+  4,
+  5,
+  "chart",
+  "barter",
+  "worker_mgmt",
+  "module_draft",
+  "module_swap",
+];
+
+export function isResumablePhase(value: unknown): value is Phase {
+  return (RESUMABLE_PHASES as readonly unknown[]).includes(value);
+}
+
 // [HORIZON 03] How a voyage ended, carried to the server on the game:status
 // heartbeat so the voyage conclusion crowns and grants merits from it rather
 // than guessing from the phase. Null while the voyage is still sailing.
@@ -153,16 +174,16 @@ export const CHART_TRAIT_INFO: Record<
   pirate_waters: {
     name: "Pirate Waters",
     icon: "🏴‍☠️",
-    desc: "Raid chance is 10 points higher before reductions, and orders pay 20% more.",
+    desc: "Raid odds are 10 points higher before reductions, and orders pay 20% more.",
     nameZh: "海盗水域",
-    descZh: "各项减免之前，海盗掷骰高出十个百分点；订单报酬多两成。",
+    descZh: "各项减免之前，海盗袭扰概率高出十个百分点；订单报酬多两成。",
   },
   temple: {
     name: "Temple",
     icon: "⛩️",
-    desc: "Pay to shed a Burden, or buy a Jade Curio from a choice of two.",
+    desc: "Pay to shed a Burden, buy a Jade Curio from a choice of two, or do both.",
     nameZh: "庙宇",
-    descZh: "花些钱卸下一重负担，或从两件玉制珍玩中选购一件。",
+    descZh: "花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。",
   },
 };
 
@@ -188,9 +209,113 @@ export type VoyageChart = {
 };
 
 // One port actually sailed, kept for the Almanac's route page.
-export type RouteStep = {
+type RouteStep = {
   round: number;
   port: string;
+};
+
+// [FLEET 05] The Formation hook (docs/FLEET_PLAN.md, section 6). Only a
+// Fleet Voyage sets it, once a round as the fleet sets sail; Classic and
+// Horizon never do, and every reader (sailingTogether and fleetSpreadWide in
+// ./engine/core) treats a missing hook as a lone ship, so nothing changes for
+// them. It carries the voyage epoch because a restart merges the fresh save
+// over the old one, which would otherwise leave an old voyage's hook behind.
+export type FormationHook = {
+  epoch: number;
+  round: number;
+  // Ships at this captain's port this round, this captain included.
+  ships: number;
+  // The seed every ship at that port shares for this round's raid roll.
+  raidSeed: string;
+  // Whether the fleet stood at three or more ports this round, which shows
+  // one extra card on next round's chart.
+  wide: boolean;
+};
+
+// [FLEET 06] The Fleet Role hook (docs/FLEET_PLAN.md, section 7). Only a
+// Fleet Voyage sets it, once a round from the fleet's roster and orders;
+// Classic and Horizon never do, and every reader treats a missing hook as no
+// role at all, so nothing changes for them. It holds the round's effects
+// rather than the role's name, so the engine never needs to know what a role
+// is called or which one the captain holds. It carries the voyage epoch for
+// the same reason as the Formation hook.
+export type FleetRoleHook = {
+  epoch: number;
+  round: number;
+  // Extra cargo lots at this round's market, on top of every other source.
+  extraCargoLots: number;
+  // Whether this round's boon reroll costs nothing (Signal Flags).
+  freeReroll: boolean;
+  // What an escort costs this captain, as a multiplier of the usual rate.
+  escortScale: number;
+  // One time order effects already applied to this save, by key, so a
+  // reload cannot apply the same order twice.
+  appliedOrders: string[];
+};
+
+// [FLEET 07] The Red Sails hook (docs/FLEET_PLAN.md, section 8). Only a Fleet
+// Voyage sets it, once a round from the shared level the server keeps. It
+// carries the round's consequences, not the level itself, so the engine only
+// asks whether raids happen, which port a Blockade closed and whether an
+// escort covers the port. Missing outside Fleet, where every reader keeps the
+// behaviour it had before the Red Sails existed.
+export type FleetRedSailsHook = {
+  epoch: number;
+  round: number;
+  // Whether the Red Sails are high enough for pirates to roll this round.
+  raids: boolean;
+  // The port a Blockade has closed for this round, if any.
+  closedPort: string | null;
+  // Whether a Warship's hired escort covers every ship at this captain's
+  // port this round.
+  escortCover: boolean;
+};
+
+// [FLEET 09] The Fleet Talents hook (docs/FLEET_PLAN.md, section 9). Only a
+// Fleet Voyage sets it, once a round from the Talents the fleet has bought;
+// Classic and Horizon never do, and every reader keeps the answer the engine
+// gave before the Talents existed. It carries the round's effects rather
+// than the Talents' names, so the engine never needs to know what a branch
+// is called. It carries the voyage epoch for the same reason as the hooks
+// above.
+export type FleetTalentHook = {
+  epoch: number;
+  round: number;
+  // Extra cargo lots at this round's market (Commerce I).
+  extraCargoLots: number;
+  // VAT as a multiplier of the usual charge (Commerce III).
+  vatScale: number;
+  // Points cut from a convoy's raid odds per extra ship, 0 for the usual
+  // cut (Seamanship II).
+  formationCut: number;
+  // The freight floor, or 0 for none (Seamanship III).
+  freightFloor: number;
+  // Whether this round's raid is driven off (Seamanship IV).
+  raidWard: boolean;
+  // Edict price effects as a multiplier (Diplomacy II).
+  edictScale: number;
+};
+
+// [FLEET 10] The Fleet Tidings hook (docs/FLEET_PLAN.md, section 10). Only a
+// Fleet Voyage sets it, and only on the captain the fleet's tiding named as
+// its volunteer. It carries the one consequence the engine needs, whether
+// this round's Port Purchase is skipped; missing everywhere else, where the
+// engine buys exactly as it always did. It carries the voyage epoch for the
+// same reason as the hooks above.
+export type FleetTidingsHook = {
+  epoch: number;
+  round: number;
+  skipPurchase: boolean;
+};
+
+// [FLEET 11] The Fleet Ensign hook (docs/FLEET_PLAN.md, section 11). Only a
+// Fleet Voyage under the Thin Purses Ensign sets it, and only once per
+// voyage: the starting Gold its rule takes. The epoch guards against a
+// second deduction after a restart, and its absence reads as no Ensign,
+// which is what every Classic and Horizon save carries.
+type FleetEnsignHook = {
+  epoch: number;
+  startPenalty: number;
 };
 
 // ========== [HORIZON 06] Tidings ==========
@@ -204,7 +329,8 @@ export type TidingEffect =
   | { kind: "reputation"; amount: number }
   // A haul of one good, drawn from the pool, for the quantity given.
   | { kind: "goods"; pool: readonly string[]; qty: number }
-  // The same, taken out of the hold, as much as is there.
+  // Up to this many pieces taken out of the hold, one at a time, each drawn
+  // evenly from the goods of the pool still aboard, so a loss can be a mix.
   | { kind: "lose_goods"; pool: readonly string[]; qty: number }
   | { kind: "burden"; burden: string }
   // Lifts one Burden, the first one carried, if any.
@@ -212,6 +338,16 @@ export type TidingEffect =
   | { kind: "skilled_worker"; worker: WorkerTypeId }
   // A Jade Curio not yet aboard, drawn from the voyage's own tier.
   | { kind: "curio" };
+
+// [HORIZON 07] What the draws inside an outcome would read at this moment,
+// for the Pilgrim's exact odds (see tidingDraws in ./engine/horizon): the
+// hold a loss is taken from, the Burdens carried oldest first, and how many
+// Jade Curios a won curio is drawn from.
+export type TidingDraws = {
+  held: Readonly<Record<string, number>>;
+  burdens: readonly string[];
+  curios: number;
+};
 
 export type TidingOutcome = {
   // Relative weight within the choice. The odds word shown to the captain is
@@ -230,6 +366,9 @@ export type TidingChoice = {
   // [BILINGUAL] The same label in Chinese.
   labelZh?: string;
   outcomes: TidingOutcome[];
+  // A payment that buys something its effects do not show, such as safety,
+  // so it must be covered in full like any other priced choice.
+  priced?: boolean;
 };
 
 export type Tiding = {
@@ -248,7 +387,7 @@ export type Tiding = {
 
 // One resolved story. The outcome index plus the choice id is enough to
 // recover the exact line, and it is what keeps a reload from rerolling.
-export type TidingRecord = {
+type TidingRecord = {
   round: number;
   port: string;
   tiding: string;
@@ -268,7 +407,7 @@ const ALL_PORTS: readonly string[] = [
   ...PORTS_TIER2,
 ];
 
-export type ResourceRef = {
+type ResourceRef = {
   type: string;
   required?: number;
   quantity?: number;
@@ -407,6 +546,13 @@ export type GameState = {
   // Reputation already earned this voyage from lending and backing, kept
   // so both can share one ceiling (see helperReputationCapFor).
   helperReputationEarned: number;
+  // [MANIFEST 10: Ages of the Ledger] Direct bonus Renown banked this
+  // voyage from successful Age of the Lender backings. Added once at
+  // voyage conclusion; zero on saves from before Ages.
+  ageLenderRenown: number;
+  // [MANIFEST 10: Ages of the Ledger] Completed barter trades that have
+  // already collected the Age of the Trader Reputation bonus this voyage.
+  ageTraderTrades: number;
   // [MANIFEST 02: Word on the Docks] Trade orders completed across the whole
   // voyage, never reset per round the way orderCount is, only by a fresh
   // voyage (createInitialGameState). completeOrder increments this alongside
@@ -476,7 +622,7 @@ export type GameState = {
   escortHired: boolean;
   // Set when a corrupt broker leaked this captain's position (Monsoon only,
   // see purchaseIntel). The rumor itself is always delivered and always true;
-  // the leak only raises this round's raid chance, once, and is announced in
+  // the leak only raises this round's raid odds, once, and is announced in
   // the log rather than hidden. Reset every round in startBoonDrafting.
   brokerTippedPirates: boolean;
   // Loans currently owed to other captains (debts) and by other captains
@@ -505,6 +651,10 @@ export type GameState = {
   // True while the Pilgrim's opening choice of two Jade Curios is on screen,
   // so choosing one opens the Sea Chart rather than the Shipyard.
   originCurioDraft: boolean;
+  // The phase a Pilgrim who joined the voyage late returns to once the
+  // opening choice is made, already set up for the room's checkpoint. Null
+  // when the choice opens the voyage, which leads to the first Sea Chart.
+  originDraftResume: Phase | null;
   // [HORIZON 03] How the voyage ended (see VoyageOutcome above), set at the
   // moment it ends and null until then.
   outcome: VoyageOutcome | null;
@@ -516,6 +666,26 @@ export type GameState = {
   portOfCall: string | null;
   // Every port actually sailed, in round order, for the Almanac.
   route: RouteStep[];
+  // [FLEET 05] Where this ship sails relative to its fleet this round. Absent
+  // from every save outside a Fleet Voyage (see FormationHook above).
+  formation?: FormationHook;
+  // [FLEET 06] This ship's role and this round's Fleet Orders, as effects.
+  // Absent from every save outside a Fleet Voyage (see FleetRoleHook above).
+  fleetRole?: FleetRoleHook;
+  // [FLEET 07] This round's Red Sails consequences. Absent from every save
+  // outside a Fleet Voyage (see FleetRedSailsHook above).
+  redSails?: FleetRedSailsHook;
+  // [FLEET 09] This round's Fleet Talents, as effects. Absent from every
+  // save outside a Fleet Voyage (see FleetTalentHook above).
+  fleetTalents?: FleetTalentHook;
+  // [FLEET 10] This round's Fleet Tiding, as its one effect on this ship.
+  // Absent from every save outside a Fleet Voyage, and from every captain
+  // the tiding did not name as its volunteer (see FleetTidingsHook above).
+  fleetTidings?: FleetTidingsHook;
+  // [FLEET 11] The starting Gold this voyage's Ensign took, once per voyage.
+  // Absent from every save outside a Fleet Voyage, and from every voyage
+  // under an Ensign that takes no starting Gold (see FleetEnsignHook above).
+  fleetEnsign?: FleetEnsignHook;
   // [HORIZON 02] The Temple's curio choice while the chart is open. Empty
   // everywhere else.
   templeCurioChoices: string[];
@@ -691,10 +861,32 @@ export function normalizeHorizonFields(
       ? raw.originRerollLeg
       : 0;
   game.originCurioDraft = Boolean(raw.originCurioDraft);
+  game.originDraftResume = isResumablePhase(raw.originDraftResume)
+    ? raw.originDraftResume
+    : null;
   game.outcome = normalizeVoyageOutcome(raw.outcome);
   game.curios = ids(raw.curios, CURIOS);
   game.curioDeck = ids(raw.curioDeck, CURIOS);
   game.curioChoices = ids(raw.curioChoices, CURIOS);
+  // [HORIZON 07] A Pilgrim who joined a voyage already under way used to
+  // have the opening choice dealt and then passed over: the Gold was paid,
+  // both pieces left the deck, and no curio came aboard. A save caught that
+  // way still holds the two pieces, so the choice is opened now and leads
+  // back to the phase the captain was on. Anything else left of it is
+  // cleared, so it can never turn a later choice toward the Sea Chart.
+  if (
+    game.mode === "horizon" &&
+    game.originCurioDraft &&
+    game.phase !== "curio_draft"
+  ) {
+    if (game.curioChoices.length > 0 && isResumablePhase(game.phase)) {
+      game.originDraftResume = game.phase;
+      game.phase = "curio_draft";
+    } else {
+      game.originCurioDraft = false;
+      game.originDraftResume = null;
+    }
+  }
   game.curiosSpent = ids(raw.curiosSpent, CURIOS);
   game.burdens = ids(raw.burdens, BURDENS);
   // A save from before arrears existed owes nothing.
@@ -867,6 +1059,7 @@ export function normalizeHorizonFields(
     game.originApplied = false;
     game.originRerollLeg = 0;
     game.originCurioDraft = false;
+    game.originDraftResume = null;
     game.assessments = [];
     game.curios = [];
     game.curioDeck = [];
@@ -958,6 +1151,7 @@ export function createInitialGameState(
     originApplied: false,
     originRerollLeg: 0,
     originCurioDraft: false,
+    originDraftResume: null,
     outcome: null,
     chart: null,
     portOfCall: null,
@@ -1004,6 +1198,8 @@ export function createInitialGameState(
     purchaseCount: 0,
     orderCount: 0,
     helperReputationEarned: 0,
+    ageLenderRenown: 0,
+    ageTraderTrades: 0,
     totalOrdersCompleted: 0,
     gameOver: false,
     modifierFlags: {},

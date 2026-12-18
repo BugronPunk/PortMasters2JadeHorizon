@@ -140,14 +140,14 @@ Wave Two. Effort: substantial.
 - Order boards are unchanged: buyers still come from every open port.
 - Each port may carry one trait, rolled when that leg's chart is rolled. Most ports carry none.
 
-| Trait         | Effect for the round spent at that port                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| Market Day    | Two extra cargo lots                                                                                     |
-| Shipyard      | Ship upgrades cost 25% less, and the module draft offers four choices                                    |
-| Guild Hall    | Artisans hired here arrive skilled                                                                       |
-| Customs House | Rumors are free, and income tax is 5 points higher                                                       |
-| Pirate Waters | Raid chance 10 points higher, and orders pay 20% more                                                    |
-| Temple        | Pay to shed one Burden (06), or buy a Jade Curio from a choice of two (04), at prices that rise each leg |
+| Trait         | Effect for the round spent at that port                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Market Day    | Two extra cargo lots                                                                                              |
+| Shipyard      | Ship upgrades cost 25% less, and the module draft offers four choices                                             |
+| Guild Hall    | Artisans hired here arrive skilled                                                                                |
+| Customs House | Rumors are free, and income tax is 5 points higher                                                                |
+| Pirate Waters | Raid odds 10 points higher, and orders pay 20% more                                                               |
+| Temple        | Pay to shed one Burden (06), buy a Jade Curio from a choice of two (04), or do both, at prices that rise each leg |
 
 - In a Horizon room each captain charts their own course, since every market is already per captain.
 
@@ -180,14 +180,14 @@ Wave One. Effort: moderate.
   - **Feat:** a deed within the round, such as completing three orders, or holding a stated sum of Gold once that round's wages and maintenance are paid, which is checked before the Shipyard.
 - Every Assessment brings one **edict** for its round, rolled per voyage:
 
-| Edict                 | Effect on the Assessment round          |
-| --------------------- | --------------------------------------- |
-| The Salt Commissioner | Freight doubles                         |
-| The Customs Censor    | VAT doubles                             |
-| The Grain Inspector   | Two fewer cargo lots                    |
-| The Admiralty Envoy   | No escort can be hired                  |
-| The Silk Censor       | Orders carrying Silk goods pay 20% less |
-| The Ministry of Rites | No boon this round                      |
+| Edict                 | Effect on the Assessment round                                       |
+| --------------------- | -------------------------------------------------------------------- |
+| The Salt Commissioner | Freight doubles                                                      |
+| The Customs Censor    | VAT doubles                                                          |
+| The Grain Inspector   | Two fewer cargo lots                                                 |
+| The Admiralty Envoy   | No escort can be hired                                               |
+| The Silk Censor       | Orders carrying Silk, Cotton Clothes, Brocade or Sachet pay 20% less |
+| The Ministry of Rites | No boon this round                                                   |
 
 - Tribute numbers in Gold, tuned in the Wave One balance pass:
 
@@ -200,6 +200,7 @@ Wave One. Effort: moderate.
 - The demand is checked after wages and maintenance, so a captain always knows what they have left to pay with.
 - Passing the final Assessment completes the voyage and pays a Reputation bonus (first number: 25) in place of a curio.
 - Failing on Open Waters or Monsoon Season impounds the ship and ends the voyage. Failing on Fair Winds puts the captain **Under Watch**, a Burden that raises the next Assessment's demand by 25%. A Tribute left unpaid there is not forgiven: it falls due in full at the next Assessment, on top of that demand, and that Assessment passes only if it is paid as well, so letting a Tribute lapse always costs more than paying it. Failing the final Assessment there still completes the voyage, without the bonus.
+- Every modifier to a demand (Under Watch, Owed a Favor, the Imperial Writ, the Imperial Clerk, Higher Tribute) multiplies the whole demand. Gold rounds up to whole Gold. A Levy or a Feat of orders is scaled as one total, rounded to the nearest whole, and moves by at least one good or order whenever the modifiers together move it by a tenth or more, so no modifier is lost to rounding. A Levy's total is shared among its goods in the template's proportions, at least one of each.
 
 **Built on.**
 
@@ -283,7 +284,7 @@ Wave Two. Effort: light to moderate. Built.
 | Kiln          | Porcelain Clay and Copper Ore cost 1 Gold less per unit                              | Celadon Ware and Bronze Mirror orders pay 15% more             |
 | Freight       | Freight is 2 Gold cheaper per order, never below the minimum before module discounts | No order's freight exceeds 10 Gold before any Edict changes it |
 | Broker        | Bought rumors cost 2 Gold less                                                       | Orders you were tipped off about pay 15% more                  |
-| Southern Seas | Raid risk reduced by 10%                                                             | Foreign Balm and Pearl String orders pay 15% more              |
+| Southern Seas | Raid odds 10% lower                                                                  | Foreign Balm and Pearl String orders pay 15% more              |
 | Crew          | Wages 10% lower                                                                      | Every working artisan makes one extra item each round          |
 | Ledger        | Income tax 2 points lower                                                            | VAT halved                                                     |
 
@@ -307,7 +308,8 @@ Wave Two. Effort: moderate, mostly writing.
 
 - About twenty four at launch, grouped by leg so that later Tidings carry larger stakes, and drawn only from Tidings whose goods are open.
 - Outcomes roll on the `tiding` stream, so a reload never rerolls one.
-- Odds are described in words (likely, possibly, rarely), never hidden. The Pilgrim origin (07) shows exact numbers.
+- Odds are described in words (likely, possibly, rarely), never hidden. The Pilgrim origin (07) shows exact numbers, including the draws inside an outcome: which good a haul lands on, which goods aboard a loss can take, how many curios a won one is drawn from, and which Burden a rite lifts.
+- Every Tiding has at least one free answer. A priced answer needs that much Gold in hand; a free one is open to any purse, even one an income tax bill has pushed below zero, since Set Sail waits on the answer.
 - Some choices grant power with a **Burden** attached: a lasting drawback, listed beside the curios, until it is shed at a Temple port or by a later Tiding.
 - A first sample:
   - **A drifting junk with sealed crates.** Board her: likely 3 of Hemp, Silk, or Tea, possibly a trap that costs 15 Gold. Or sail past.
@@ -336,15 +338,15 @@ Wave Two. Effort: moderate. Built.
 | The Free Trader           | The standard start                                     | The first boon reroll each leg is free, unless a Jade Seal sets a price                            | Open       |
 | The Silk Heiress          | A skilled Master Weaver and 6 extra Silk, 30 Gold less | Loom line bonuses need one fewer piece                                                             | Open       |
 | The Shipwright's Daughter | Ship level 1, 25 Gold less                             | Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer four choices | Renown 2   |
-| The Smuggler              | Ship level 1 with Smuggler's Hold installed            | Raid chance 5 points higher before reductions, and rumors cost 1 Gold                              | Renown 4   |
+| The Smuggler              | Ship level 1 with Smuggler's Hold installed            | Raid odds 5 points higher before reductions, and rumors cost 1 Gold                                | Renown 4   |
 | The Imperial Clerk        | 20 Gold less                                           | Assessments demand 15% less                                                                        | Renown 6   |
 | The Pilgrim               | A Jade Curio chosen from two, 30 Gold less             | Tidings show exact odds, and Temples shed Burdens for free                                         | Renown 8   |
 
 In a Horizon room each captain picks their own origin, and two captains may share one.
 
-**Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table in `src/lib/game/constants.ts` and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. `GameState` gains `origin`, and a classic voyage keeps it null.
+**Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table in `src/lib/game/constants.ts` and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. A Pilgrim who joins a voyage already under way gets the same choice first, and `originDraftResume` returns them to the room's phase, which was set up before the choice was laid out. `GameState` gains `origin`, and a classic voyage keeps it null.
 
-**Tests.** Each origin's loadout and rule. The origin survives a reload and a restart. A locked origin cannot be chosen. A classic voyage ignores every origin rule.
+**Tests.** Each origin's loadout and rule, including the Clerk's cut on every Levy and Feat and the Pilgrim's choice when joining late. The origin survives a reload and a restart. A locked origin cannot be chosen. A classic voyage ignores every origin rule.
 
 ### 08. Jade Seals
 
@@ -358,22 +360,22 @@ Wave Three. Effort: light to moderate. Built.
 
 **Rules.** Each seal adds its hardship to every seal below it. A first set:
 
-| Seal | Hardship                                                 |
-| ---- | -------------------------------------------------------- |
-| I    | Maintenance 3 Gold higher                                |
-| II   | Assessments demand 15% more                              |
-| III  | One fewer order card each round                          |
-| IV   | The boon reroll costs 20 Gold                            |
-| V    | Raid chance 5 points higher before other raid reductions |
-| VI   | Starting Gold 20 less                                    |
-| VII  | Curio offers show two choices instead of three           |
-| VIII | Pirates may strike twice in the final leg                |
+| Seal | Hardship                                               |
+| ---- | ------------------------------------------------------ |
+| I    | Maintenance 3 Gold higher                              |
+| II   | Assessments demand 15% more                            |
+| III  | One fewer order card each round                        |
+| IV   | The boon reroll costs 20 Gold                          |
+| V    | Raid odds 5 points higher before other raid reductions |
+| VI   | Starting Gold 20 less                                  |
+| VII  | Curio offers show two choices instead of three         |
+| VIII | Pirates may strike twice in the final leg              |
 
 Each seal also adds 10% to the tier's Renown multiplier.
 
 **Built on.** `DIFFICULTIES` in `src/lib/game/difficulty.ts` is already one data table with a Renown multiplier. A `SEALS` table, read through one getter per effect, hands every reader of the tier table the sealed numbers. `Room` gains `seal`. `statsByDifficulty` on `CaptainLegacy` already stores each tier's crowns and best score. It gains `highestSeal`, under separate Horizon keys so classic records never mix with Horizon ones.
 
-**As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid chance, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime/conclusion.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
+**As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid odds, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime/conclusion.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
 
 **Tests.** Each seal's effect, the stacking, the unlock ladder and the multiplier are pinned in `scripts/tests/unit.horizon.ts`. `scripts/tests/e2e/scenarios/jadeSeals.ts` proves the server's ladder, the classic zero, the solo chart rule, the shared chart, and the picker.
 

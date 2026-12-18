@@ -1,8 +1,10 @@
 "use client";
 
+import type { LogLine } from "@/lib/game/logEntry";
 import { Button } from "@/components/ui/button";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import {
+  canPay,
   completePhase1,
   explainCardPrice,
   getCardFinalCost,
@@ -15,7 +17,7 @@ import { itemColorResolver } from "@/lib/useColorPreference";
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
 import { useLocale, localeName } from "@/lib/i18n";
 import { materialDetailsZh } from "@/lib/i18n/pricingText";
-import { uiString } from "@/lib/i18n/strings";
+import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import { Anchor } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
@@ -79,7 +81,7 @@ export function Purchase({
   colorFor,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: string[]) => void) => void;
+  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
   phaseSync: PhaseSync;
   members: PublicUser[];
   onShowRumors: () => void;
@@ -133,7 +135,7 @@ export function Purchase({
           const finalCost = getCardFinalCost(game, c);
           const breakdown = explainCardPrice(game, c);
           const purchased = game.purchasedCards.includes(c.id);
-          const canAfford = game.money >= finalCost && !purchased;
+          const canAfford = canPay(game, finalCost) && !purchased;
           return (
             <div
               key={c.id}
@@ -185,7 +187,9 @@ export function Purchase({
                       </span>
                     )}
                     <span className="ml-auto whitespace-nowrap text-muted-foreground">
-                      {uiString("per_unit", locale)}: {r.price}💰
+                      {uiString("per_unit", locale)}
+                      {colon(locale)}
+                      {r.price}💰
                     </span>
                   </div>
                 ))}
@@ -226,7 +230,7 @@ export function Purchase({
                 >
                   {purchased
                     ? `✅ ${uiString("already_purchased", locale)}`
-                    : `🛒 ${uiString("buy", locale)} (${finalCost}💰)`}
+                    : `🛒 ${uiString("buy", locale)}${bracketed(`${finalCost}💰`, locale)}`}
                 </Button>
               </div>
             </div>
