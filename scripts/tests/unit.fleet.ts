@@ -5714,7 +5714,11 @@ test("the Fleet log is stored with the voyage, capped and read defensively", () 
     "the oldest five drop, the newest stay",
   );
   const read = normalizeFleetState(JSON.parse(JSON.stringify(s)));
-  assertSame(read?.log.length, FLEET_LOG_LIMIT, "the log round-trips");
+  assertSame(
+    read?.log.length,
+    FLEET_LOG_LIMIT,
+    "the log survives a save and load",
+  );
   const damaged = {
     ...JSON.parse(JSON.stringify(s)),
     log: [events[0], { kind: "not_a_fleet_event" }, null, "line"],

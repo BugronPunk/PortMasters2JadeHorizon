@@ -129,7 +129,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **System notes.** A pure client side rounding function applied to inventory numbers the viewing client has no way to see today, gated behind the same trust threshold Backing establishes.
 
-**As built.** The banding lives in `src/lib/game/partialSight.ts` as `cargoBand` and `captureSightFor`. Cargo counts are shown in bands: 0, 1-2, 3-5, 6-9, 10-14, 15-24, 25-39, 40-59 and 60+. Every positive band spans at least two counts, so a positive cargo figure is never narrowed to an exact number, and the top band is open ended. A viewer sees exact numbers for their own captain, or for any captain who is bankrupt or at the endgame screen; a fellow member of the same ongoing harbor sees Partial Sight; everyone else sees nothing. The trusted partner gate is therefore simply shared harbor membership, the same rule Backing uses after its own gate was dropped. While Partial Sight applies, the player detail popup shows banded cargo plus a short explanation, and hides the artisan list, equipped modules and recent log until the voyage ends. Nothing touches the server; the view is computed entirely on the viewing client from detail that already reaches it.
+**As built.** The banding lives in `src/lib/game/partialSight.ts` as `cargoBand` and `captureSightFor`. Cargo counts are shown in bands: 0, 1 to 2, 3 to 5, 6 to 9, 10 to 14, 15 to 24, 25 to 39, 40 to 59 and 60+. In Chinese the same bands read 1至2 and so on. Every positive band spans at least two counts, so a positive cargo figure is never narrowed to an exact number, and the top band is open ended. A viewer sees exact numbers for their own captain, or for any captain who is bankrupt or at the endgame screen; a fellow member of the same ongoing harbor sees Partial Sight; everyone else sees nothing. The trusted partner gate is therefore simply shared harbor membership, the same rule Backing uses after its own gate was dropped. While Partial Sight applies, the player detail popup shows banded cargo plus a short explanation, and hides the artisan list, equipped modules and recent log until the voyage ends. Nothing touches the server; the view is computed entirely on the viewing client from detail that already reaches it.
 
 ### 07. Bequest Routing
 
@@ -327,7 +327,7 @@ The Ledger Integrity Pass (entry 13) shipped before Ages of the Ledger and Capta
 
 ## Open questions, decisions made
 
-**How blurred is partial sight.** Decided with nine cargo bands: 0, 1-2, 3-5, 6-9, 10-14, 15-24, 25-39, 40-59 and 60+. Every positive band spans at least two counts, the top band is open ended, and exact numbers remain visible only to the captain themselves or once a voyage is over or bankrupt.
+**How blurred is partial sight.** Decided with nine cargo bands: 0, 1 to 2, 3 to 5, 6 to 9, 10 to 14, 15 to 24, 25 to 39, 40 to 59 and 60+. Every positive band spans at least two counts, the top band is open ended, and exact numbers remain visible only to the captain themselves or once a voyage is over or bankrupt.
 
 **House balance.** Entry 08 was superseded by Captain Origins, so no Trading House balance session was needed. House Rally was reworked around origins: a strict majority sharing one origin in a live multiplayer Horizon harbor earns 10 percent Renown at voyage end.
 

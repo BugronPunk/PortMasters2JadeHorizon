@@ -676,7 +676,7 @@ A single captain can confirm this alone. For the per captain claim, sit a second
 
 ### What it actually does, in plain words
 
-While a voyage is still underway, another captain in the same harbor can open your detail popup, but they can no longer read your exact cargo counts. Instead of exact numbers, each good is shown as a rounded band: 0, 1-2, 3-5, 6-9, 10-14, 15-24, 25-39, 40-59, or 60+. Every positive band spans at least two counts, so a positive cargo figure is never narrowed down to one exact number, and the top band is open ended. Zero still shows as 0.
+While a voyage is still underway, another captain in the same harbor can open your detail popup, but they can no longer read your exact cargo counts. Instead of exact numbers, each good is shown as a rounded band: 0, 1 to 2, 3 to 5, 6 to 9, 10 to 14, 15 to 24, 25 to 39, 40 to 59, or 60+ (in Chinese, 1至2 and so on). Every positive band spans at least two counts, so a positive cargo figure is never narrowed down to one exact number, and the top band is open ended. Zero still shows as 0.
 
 The same popup also hides your artisans, your equipped ship modules, and your recent log while the voyage is ongoing. It shows a short Partial Sight notice in their place. Once you go bankrupt or reach the endgame screen, the popup becomes an exact spectator view again, the same way it already worked for those two cases. Your own popup always shows your own exact numbers.
 
@@ -691,7 +691,7 @@ If you are viewing your own popup, or another captain who has gone bankrupt or r
 ### What you will actually see on screen
 
 - A Partial Sight pill beside the captain's name in the popup header, and a small "Banded estimates" label above the cargo list.
-- Each raw material and finished good shown as a range such as "3-5" rather than a single number, with the same color coding as normal.
+- Each raw material and finished good shown as a range such as "3 to 5" rather than a single number, with the same color coding as normal.
 - The artisan list, the equipped modules panel, and the recent log replaced by a teal Partial Sight notice explaining that those details stay private until the voyage ends or the captain goes bankrupt.
 - Gold, Reputation, and Ship Level still shown exactly at the top of the popup, since those headline numbers were never private.
 - The Captain's Legacy card in the popup still shown as normal, alongside the compact Captain's Rival line if the two of you have shared a finished voyage before.
@@ -702,7 +702,7 @@ If you are viewing your own popup, or another captain who has gone bankrupt or r
 You need at least two captains in the same harbor during an active voyage.
 
 1. Start a voyage with two or more captains and let it reach a playable phase. Have one captain click the other in the Harbor Roster. Confirm the popup shows the Partial Sight pill, "Banded estimates", and a range for each cargo good rather than an exact count.
-2. Look at a good that captain holds zero of, and another they hold a small positive amount of. Confirm zero reads "0" and the positive amount reads its band, such as "1-2" or "3-5".
+2. Look at a good that captain holds zero of, and another they hold a small positive amount of. Confirm zero reads "0" and the positive amount reads its band, such as "1 to 2" or "3 to 5".
 3. Confirm the artisan list, equipped modules, and recent log are not shown, replaced by the Partial Sight notice.
 4. Open your own popup from the same roster and confirm it still shows your own exact cargo, artisans, modules, and log with no Partial Sight pill.
 5. Have one captain go bankrupt or finish the voyage. Confirm the other captain's popup for them drops the Partial Sight pill and shows exact cargo and the full detail panels again.

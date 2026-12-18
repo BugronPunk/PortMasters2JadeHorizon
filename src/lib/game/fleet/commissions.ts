@@ -15,7 +15,7 @@
 // takes the goods from its own save, the same shape as a Treasury deposit.
 // =====================================================================
 import { COMMODITIES, PRODUCT_PRICES } from "../constants";
-import { createRng, shuffle, type Rng } from "../rng";
+import { createRng, shuffle } from "../rng";
 import type { FleetEvent } from "./events";
 import {
   FLEET_TALENT_COMMISSION_SCALE,

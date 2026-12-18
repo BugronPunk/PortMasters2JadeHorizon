@@ -14,7 +14,7 @@
 // delivery against the captain's stored hold and the delivering client then
 // takes the goods from its own save, the same shape as a commission.
 // =====================================================================
-import { createRng, shuffle, type Rng } from "../rng";
+import { createRng, shuffle } from "../rng";
 import { COMMISSION_LINE_GOODS, commissionLinesForLeg } from "./commissions";
 import type { FleetEvent } from "./events";
 import type { FleetState } from "./state";

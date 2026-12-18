@@ -164,6 +164,10 @@ test("every positive band spans at least two counts and covers zero upward", () 
       cargoBandLabel(band.min) === band.label,
       `expected ${band.min} to read ${band.label}`,
     );
+    assert(
+      cargoBandLabel(band.min, "zh") === band.labelZh,
+      `expected ${band.min} to read ${band.labelZh} in Chinese`,
+    );
     if (band.max !== null) {
       assert(
         cargoBandLabel(band.max) === band.label,
@@ -175,7 +179,12 @@ test("every positive band spans at least two counts and covers zero upward", () 
   assertEqual(cargoBandLabel(-5), "0", "expected negative to clamp to zero");
   assertEqual(cargoBandLabel(Number.NaN), "0", "expected NaN to clamp to zero");
   assertEqual(cargoBandLabel(999), "60+", "expected the open top band");
-  assertEqual(cargoBand(2.9).label, "1-2", "expected counts to floor");
+  assertEqual(cargoBand(2.9).label, "1 to 2", "expected counts to floor");
+  assertEqual(
+    cargoBandLabel(2.9, "zh"),
+    "1至2",
+    "expected the Chinese band to join with 至",
+  );
 });
 
 test("cargo banding never returns a single positive exact count", () => {
@@ -189,7 +198,7 @@ test("cargo banding never returns a single positive exact count", () => {
   }
 });
 
-test("partial sight is partial for co-members, exact for self and finished voyages", () => {
+test("partial sight is partial for other members, exact for self and finished voyages", () => {
   assertEqual(
     captureSightFor({ isSelf: true, sameRoom: true, phase: 1 }),
     "exact",
@@ -585,11 +594,11 @@ test("meetings are recorded for every honest pair, with ties counting only as me
     "expected one row per pair of three captains",
   );
   const ab = meetings.find((m) => m.userAId === "a" && m.userBId === "b");
-  assert(ab !== undefined, "expected the a-b pair");
-  assertEqual(ab?.aWins, 1, "expected a to win the a-b meeting");
-  assertEqual(ab?.bWins, 0, "expected b to lose the a-b meeting");
+  assert(ab !== undefined, "expected the a and b pair");
+  assertEqual(ab?.aWins, 1, "expected a to win the a and b meeting");
+  assertEqual(ab?.bWins, 0, "expected b to lose the a and b meeting");
   const bc = meetings.find((m) => m.userAId === "b" && m.userBId === "c");
-  assert(bc !== undefined, "expected the b-c pair");
+  assert(bc !== undefined, "expected the b and c pair");
   assertEqual(bc?.aWins, 0, "expected a tied meeting to award no win");
   assertEqual(bc?.bWins, 0, "expected a tied meeting to award no win");
   const ac = meetings.find((m) => m.userAId === "a" && m.userBId === "c");

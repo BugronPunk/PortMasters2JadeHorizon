@@ -634,7 +634,11 @@ export function PlayerDetailModal({
                       inventory={detail.inventory}
                       colorFor={resolveColor}
                       locale={locale}
-                      valueFor={partial ? cargoBandLabel : undefined}
+                      valueFor={
+                        partial
+                          ? (count: number) => cargoBandLabel(count, locale)
+                          : undefined
+                      }
                     />
                     <CargoColumn
                       title={zh ? "成品" : "Finished Goods"}
@@ -642,7 +646,11 @@ export function PlayerDetailModal({
                       inventory={detail.inventory}
                       colorFor={resolveColor}
                       locale={locale}
-                      valueFor={partial ? cargoBandLabel : undefined}
+                      valueFor={
+                        partial
+                          ? (count: number) => cargoBandLabel(count, locale)
+                          : undefined
+                      }
                     />
                   </div>
                 </div>
