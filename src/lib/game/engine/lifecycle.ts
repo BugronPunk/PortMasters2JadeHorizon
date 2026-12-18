@@ -27,6 +27,7 @@ import {
 } from "../difficulty";
 import {
   createInitialGameState,
+  isResumablePhase,
   type GameContext,
   type GameState,
 } from "../types";
@@ -257,11 +258,30 @@ export function chooseCurio(
 ) {
   if (!takeCurio(state, id, logs)) return;
   if (state.originCurioDraft) {
-    state.originCurioDraft = false;
-    startCharting(state, logs, ctx);
+    finishOriginDraft(state, logs, ctx);
     return;
   }
   startPhase4(state, logs);
+}
+
+// [HORIZON 07] Closes the Pilgrim's opening choice, whether a piece was
+// taken or the tray was empty. At the start of a voyage it opens the first
+// Sea Chart. A Pilgrim who joined a voyage already under way goes back to
+// the room's phase, which was set up before the choice was laid out.
+export function finishOriginDraft(
+  state: GameState,
+  logs: LogLine[],
+  ctx?: GameContext,
+) {
+  state.originCurioDraft = false;
+  state.curioChoices = [];
+  const resume = state.originDraftResume;
+  state.originDraftResume = null;
+  if (resume !== null) {
+    state.phase = resume;
+    return;
+  }
+  startCharting(state, logs, ctx);
 }
 
 function startPhase4(state: GameState, logs: LogLine[]) {
@@ -468,6 +488,23 @@ export function snapToCheckpoint(
   if (state.mode === "horizon" && !state.originApplied) {
     applyOrigin(state, logs);
   }
+  enterCheckpointPhase(state, ctx, phaseStr, logs);
+  // [HORIZON 07] The Pilgrim's opening choice was dealt by the origin above.
+  // The room's phase is set up first, then the choice is laid out in front
+  // of it, so the curio the captain paid for comes aboard and the choice
+  // leads back to where everyone else already is.
+  if (state.originCurioDraft && isResumablePhase(state.phase)) {
+    state.originDraftResume = state.phase;
+    state.phase = "curio_draft";
+  }
+}
+
+function enterCheckpointPhase(
+  state: GameState,
+  ctx: GameContext,
+  phaseStr: string,
+  logs: LogLine[],
+): void {
   switch (phaseStr) {
     case "chart":
       startCharting(state, logs, ctx);

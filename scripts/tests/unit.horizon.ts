@@ -183,6 +183,8 @@ import {
   setSail,
   settleAssessment,
   shedBurdenAtTemple,
+  showWelcome,
+  snapToCheckpoint,
   shipUpgradePrice,
   skipBoon,
   startBoonDrafting,
@@ -197,12 +199,16 @@ import {
   templeCurioCost,
   templeShedCost,
   tidingDoneThisRound,
+  tidingDraws,
   UNDER_WATCH_SCALE,
   upgradeShip,
   settleOutstandingDebts,
 } from "../../src/lib/game/engine";
 import { translateLogEntry } from "../../src/lib/game/logText";
-import { rollAssessmentSchedule } from "../../src/lib/game/engine/horizon";
+import {
+  levyOrderFor,
+  rollAssessmentSchedule,
+} from "../../src/lib/game/engine/horizon";
 import {
   countsAsSolvent,
   crownWinner,
@@ -3446,6 +3452,434 @@ test("the Pilgrim opens on two curios, reads exact odds, and sheds Burdens free"
   assert(
     english(logs).some((l) => l.includes("Pilgrim")),
     "the ledger names the Pilgrim's grace",
+  );
+});
+
+// The goods of a scaled Levy, in order, as "2+2+1".
+function levySplit(d: AssessmentDemand): string {
+  return d.kind === "levy" ? d.resources.map((r) => r.required).join("+") : "";
+}
+
+function templateLevy(leg: number): AssessmentDemand {
+  const t = MANDATE_TEMPLATES[leg - 1];
+  return {
+    kind: "levy",
+    port: t.port,
+    resources: t.resources.map((r) => ({ ...r })),
+    reward: 10,
+  };
+}
+
+function featCount(d: AssessmentDemand): number {
+  return d.kind === "feat" && d.feat === "orders" ? d.count : -1;
+}
+
+test("the Imperial Clerk's cut reaches every Levy and every Feat", () => {
+  const clerk = originState("imperial_clerk");
+  const levy = (leg: number) =>
+    levySplit(scaledDemand(clerk, assessment(4, templateLevy(leg))));
+  // 4+3 was the only Levy the old rounding ever cut; 2+1 and 2+2+2 were
+  // left exactly as they were.
+  assertEqual(levy(1), "3+3", "seven goods become six");
+  assertEqual(levy(2), "1+1", "three goods become two");
+  assertEqual(
+    levy(3),
+    "2+2+1",
+    "six goods become five, in the template's proportions",
+  );
+  for (const [count, want] of [
+    [3, 2],
+    [4, 3],
+    [5, 4],
+  ]) {
+    assertEqual(
+      featCount(
+        scaledDemand(
+          clerk,
+          assessment(4, { kind: "feat", feat: "orders", count }),
+        ),
+      ),
+      want,
+      `a Feat of ${count} orders asks ${want}`,
+    );
+  }
+  const hold = scaledDemand(
+    clerk,
+    assessment(4, { kind: "feat", feat: "hold_gold", gold: 150 }),
+  );
+  assertEqual(
+    hold.kind === "feat" && hold.feat === "hold_gold" ? hold.gold : -1,
+    128,
+    "a sum to hold is cut and rounded up to whole Gold",
+  );
+
+  // The Levy order on the trade board asks the cut figure too.
+  const board = originState("imperial_clerk");
+  board.currentRound = 4;
+  board.assessments = [assessment(4, templateLevy(3))];
+  const order = levyOrderFor(board);
+  assertEqual(order?.totalItems, 5, "the board's Levy asks five goods");
+});
+
+test("every Assessment modifier moves a Levy and a Feat by at least one", () => {
+  const modifiers: [string, (s: GameState) => void, number][] = [
+    ["the Imperial Clerk", (s) => (s.origin = "imperial_clerk"), -1],
+    ["the Imperial Writ", (s) => (s.curios = ["imperial_writ"]), -1],
+    ["Higher Tribute", (s) => (s.seal = 2), 1],
+    ["Owed a Favor", (s) => (s.burdens = ["owed_favor"]), 1],
+    ["Under Watch", (s) => (s.burdens = ["under_watch"]), 1],
+  ];
+  const total = (d: AssessmentDemand) =>
+    d.kind === "levy" ? d.resources.reduce((n, r) => n + r.required, 0) : -1;
+  for (const [name, apply, sign] of modifiers) {
+    const s = horizonState("open_waters", 4, false);
+    apply(s);
+    for (const leg of [1, 2, 3]) {
+      const base = templateLevy(leg);
+      const scaled = scaledDemand(s, assessment(4, base));
+      const moved = total(scaled) - total(base);
+      assert(
+        sign < 0 ? moved < 0 : moved > 0,
+        `${name} moves the leg ${leg} Levy (${levySplit(base)} to ${levySplit(scaled)})`,
+      );
+      assert(
+        scaled.kind === "levy" &&
+          scaled.resources.every((r) => r.required >= 1) &&
+          scaled.resources.map((r) => r.type).join() ===
+            (base.kind === "levy" ? base.resources : [])
+              .map((r) => r.type)
+              .join(),
+        `${name} keeps every good of the leg ${leg} Levy, at least one each`,
+      );
+    }
+    for (const count of [3, 4, 5]) {
+      const n = featCount(
+        scaledDemand(s, assessment(4, { kind: "feat", feat: "orders", count })),
+      );
+      assert(
+        sign < 0 ? n < count : n > count,
+        `${name} moves a Feat of ${count} orders (to ${n})`,
+      );
+    }
+  }
+  // Each figure is as close to the stated share as whole goods allow:
+  // 20% off seven goods is 5.6, so six; 25% on six goods is 7.5, so eight.
+  const writ = horizonState("open_waters", 4, false);
+  writ.curios = ["imperial_writ"];
+  assertEqual(
+    levySplit(scaledDemand(writ, assessment(4, templateLevy(1)))),
+    "3+3",
+    "the Writ asks six of seven goods",
+  );
+  const watched = horizonState("open_waters", 4, false);
+  watched.burdens = ["under_watch"];
+  assertEqual(
+    levySplit(scaledDemand(watched, assessment(4, templateLevy(3)))),
+    "3+3+2",
+    "Under Watch asks eight of six goods",
+  );
+});
+
+test("modifiers that nearly cancel out round where they land", () => {
+  // The Clerk under Higher Tribute: 0.85 x 1.15 is about 2% off, too little
+  // to take a whole good or order from a handful.
+  const s = originState("imperial_clerk");
+  s.seal = 2;
+  assertEqual(
+    levySplit(scaledDemand(s, assessment(4, templateLevy(3)))),
+    "2+2+2",
+    "the Levy stands",
+  );
+  assertEqual(
+    featCount(
+      scaledDemand(
+        s,
+        assessment(4, { kind: "feat", feat: "orders", count: 3 }),
+      ),
+    ),
+    3,
+    "the Feat stands",
+  );
+  const tribute = scaledDemand(
+    s,
+    assessment(4, { kind: "tribute", gold: 100 }),
+  );
+  assertEqual(
+    tribute.kind === "tribute" ? tribute.gold : -1,
+    98,
+    "while Gold still shows the small cut",
+  );
+  // Under Watch and the Writ cancel exactly, so the demand is the template.
+  const even = horizonState("open_waters", 4, false);
+  even.burdens = ["under_watch"];
+  even.curios = ["imperial_writ"];
+  const levy = templateLevy(2);
+  assertEqual(
+    scaledDemand(even, assessment(4, levy)),
+    levy,
+    "a scale of exactly one leaves the demand untouched",
+  );
+});
+
+test("the Pilgrim reads the odds of every draw inside a Tiding", () => {
+  const choice = (story: string, id: string) =>
+    tidingById(story)!.choices.find((c) => c.id === id)!;
+
+  // A haul from a pool names each good's even share.
+  const junk = choice("drifted_junk", "board_her");
+  assert(
+    describeTidingChoice(junk, true).includes(
+      "gain 3 of Hemp, Silk or Tea (33% each)",
+    ),
+    "the haul names each good's share",
+  );
+  assert(
+    describeTidingChoice(junk, true, "zh").includes(
+      "获得 3 件（麻布、丝绸、茶叶之一，各占33%）",
+    ),
+    "in Chinese too",
+  );
+  assert(
+    !describeTidingChoice(junk).includes("%"),
+    "everyone else still reads odds words",
+  );
+
+  // A loss names what it can take from this very hold.
+  const s = originState("pilgrim");
+  s.inventory = { ...s.inventory, Hemp: 0, Silk: 3, Tea: 1 };
+  const squall = choice("squall_line", "run_through");
+  const read = () => describeTidingChoice(squall, true, "en", tidingDraws(s));
+  assert(
+    read().includes(
+      "lose up to 2 pieces of Hemp, Silk or Tea from your hold, each drawn evenly from what is still aboard (now Silk or Tea, 50% each)",
+    ),
+    "the loss names the goods aboard and their shares",
+  );
+  assert(
+    describeTidingChoice(squall, true, "zh", tidingDraws(s)).includes(
+      "（当前丝绸、茶叶各占50%）",
+    ),
+    "in Chinese too",
+  );
+  s.inventory.Tea = 0;
+  assert(read().includes("(now only Silk)"), "one good aboard is named alone");
+  s.inventory.Silk = 0;
+  assert(read().includes("(none aboard now)"), "an empty hold says so");
+
+  // A won curio names how many it is drawn from, the engine's own pool.
+  const broker = choice("jade_broker", "buy");
+  const open = tidingDraws(s).curios;
+  assert(open > 1, "a fresh voyage has curios left to win");
+  assert(
+    describeTidingChoice(broker, true, "en", tidingDraws(s)).includes(
+      `a Jade Curio (one of ${open} left to win, ${Math.round(100 / open)}% each)`,
+    ),
+    "the curio names its pool and each piece's share",
+  );
+  s.curios = CURIOS.map((c) => c.id);
+  assertEqual(tidingDraws(s).curios, 0, "a full shelf leaves none to win");
+  assert(
+    describeTidingChoice(broker, true, "en", tidingDraws(s)).includes(
+      "a Jade Curio (none left to win)",
+    ),
+    "and the card says so",
+  );
+
+  // A rite names the Burden it lifts: the oldest, even one laid a moment
+  // earlier by the same outcome.
+  s.burdens = ["ill_repute", "under_watch"];
+  const give = choice("temple_procession", "give");
+  assert(
+    describeTidingChoice(give, true, "en", tidingDraws(s)).includes(
+      "lift one Burden you carry (your oldest, Ill Repute)",
+    ),
+    "the rite names the oldest Burden",
+  );
+  assert(
+    describeTidingChoice(give, true, "zh", tidingDraws(s)).includes(
+      "卸下一重负担（最早的「名声不佳」）",
+    ),
+    "in Chinese too",
+  );
+  s.burdens = [];
+  const laidThenLifted = {
+    id: "audit",
+    label: "Audit",
+    outcomes: [
+      {
+        weight: 1,
+        text: "Audit.",
+        effects: [
+          { kind: "burden" as const, burden: "owed_favor" },
+          { kind: "lift_one_burden" as const },
+        ],
+      },
+    ],
+  };
+  assert(
+    describeTidingChoice(laidThenLifted, true, "en", tidingDraws(s)).includes(
+      "(your oldest, Owed a Favor)",
+    ),
+    "a Burden laid by the same outcome is the one lifted",
+  );
+});
+
+test("every captain reads a loss of goods as the engine takes it", () => {
+  const loss = describeTidingEffect({
+    kind: "lose_goods",
+    pool: ["Hemp", "Silk", "Tea"],
+    qty: 2,
+  });
+  assertEqual(
+    loss,
+    "lose up to 2 pieces of Hemp, Silk or Tea from your hold, at random",
+    "a loss is up to its count, drawn at random, and can be a mix",
+  );
+  assertEqual(
+    describeTidingEffect(
+      { kind: "lose_goods", pool: ["Hemp", "Silk", "Tea"], qty: 2 },
+      "zh",
+    ),
+    "从舱中的麻布、丝绸、茶叶里随机失去至多 2 件",
+    "in Chinese too",
+  );
+  assertEqual(
+    describeTidingEffect({ kind: "goods", pool: ["Pearls"], qty: 4 }),
+    "gain 4 Pearls",
+    "a single good is named plainly",
+  );
+  assertEqual(
+    describeTidingEffect({ kind: "goods", pool: ["Silk"], qty: 1 }, "zh"),
+    "获得 1 件丝绸",
+    "without a one of for a single good",
+  );
+
+  // The mix the card promises is what the engine does.
+  const s = forcedTiding("squall_line", "fair_winds");
+  s.inventory = { ...s.inventory, Hemp: 0, Silk: 1, Tea: 1 };
+  const story = tidingById("squall_line")!;
+  const saved = story.choices;
+  try {
+    story.choices = [
+      {
+        id: "audit",
+        label: "Audit",
+        outcomes: [
+          {
+            weight: 1,
+            text: "Audit.",
+            effects: [
+              { kind: "lose_goods", pool: ["Hemp", "Silk", "Tea"], qty: 2 },
+            ],
+          },
+        ],
+      },
+    ];
+    assert(resolveTiding(s, ctx, "audit", []), "the loss resolves");
+  } finally {
+    story.choices = saved;
+  }
+  assertEqual(s.inventory.Silk, 0, "one Silk is taken");
+  assertEqual(s.inventory.Tea, 0, "and one Tea, a mix of two goods");
+});
+
+test("a Pilgrim who joins a voyage under way still makes the opening choice", () => {
+  const cases: [number, string, GameState["phase"]][] = [
+    [1, "chart", "chart"],
+    [2, "chart", "chart"],
+    [2, "5", 5],
+    [3, "2", 2],
+  ];
+  for (const [round, checkpoint, phase] of cases) {
+    const where = `round ${round}, phase ${checkpoint}`;
+    const s = originState("pilgrim", 8, "open_waters");
+    const funds = s.money;
+    showWelcome(s, []);
+    snapToCheckpoint(s, ctx, round, checkpoint, []);
+    assertEqual(s.money, funds - 30, `${where}: the origin's cost is paid`);
+    assertEqual(s.phase, "curio_draft", `${where}: the choice opens first`);
+    assertEqual(
+      s.curioChoices.length,
+      PILGRIM_CURIO_CHOICES,
+      `${where}: both pieces are laid out`,
+    );
+    assertEqual(
+      s.originDraftResume,
+      phase,
+      `${where}: the room's phase waits behind it`,
+    );
+    const orders = s.customerCards.length;
+    const pick = s.curioChoices[0];
+    chooseCurio(s, pick, [], ctx);
+    assertEqual(s.phase, phase, `${where}: the choice leads back to the room`);
+    assert(s.curios.includes(pick), `${where}: the chosen piece comes aboard`);
+    assertEqual(s.originCurioDraft, false, `${where}: the choice is over`);
+    assertEqual(s.originDraftResume, null, `${where}: nothing is left of it`);
+    assertEqual(
+      s.customerCards.length,
+      orders,
+      `${where}: the phase is not set up twice`,
+    );
+  }
+});
+
+test("an Assessment's curio choice always leads to the Shipyard", () => {
+  const s = originState("pilgrim", 8, "open_waters");
+  // What the old late join path left behind.
+  s.originApplied = true;
+  s.originCurioDraft = true;
+  s.originDraftResume = "chart";
+  s.currentRound = 4;
+  s.curioDeck = CURIOS.slice(0, 5).map((c) => c.id);
+  assert(dealCurioOffer(s, []), "the Assessment's tray is dealt");
+  assertEqual(s.originCurioDraft, false, "the tray is not the Pilgrim's");
+  assertEqual(s.originDraftResume, null, "and nothing points back");
+  chooseCurio(s, s.curioChoices[0], [], ctx);
+  assertEqual(s.phase, 4, "the choice leads to the Shipyard");
+  assertEqual(s.currentRound, 4, "within the same round");
+});
+
+test("a save that lost the Pilgrim's opening choice gets it back on load", () => {
+  const offered = [CURIOS[0].id, CURIOS[1].id];
+  const broken = originState("pilgrim", 8, "open_waters");
+  broken.originApplied = true;
+  broken.originCurioDraft = true;
+  broken.curioChoices = [...offered];
+  broken.phase = 2;
+  normalizeHorizonFields(broken, { mode: "horizon", solo: true });
+  assertEqual(
+    broken.phase as GameState["phase"],
+    "curio_draft",
+    "the choice is opened again",
+  );
+  assertEqual(broken.originDraftResume, 2, "and leads back to the trade phase");
+  chooseCurio(broken, offered[1], [], ctx);
+  assertEqual(broken.phase, 2, "the captain is back where they were");
+  assert(broken.curios.includes(offered[1]), "with the piece aboard");
+
+  const empty = originState("pilgrim", 8, "open_waters");
+  empty.originCurioDraft = true;
+  empty.curioChoices = [];
+  empty.phase = 2;
+  normalizeHorizonFields(empty, { mode: "horizon", solo: true });
+  assertEqual(empty.phase, 2, "with nothing to offer the phase stands");
+  assertEqual(empty.originCurioDraft, false, "and the stale flag is cleared");
+
+  const classic = createInitialGameState(0, 1, 0, "fair_winds");
+  (classic as unknown as Record<string, unknown>).originCurioDraft = true;
+  classic.curioChoices = [...offered];
+  classic.phase = 2;
+  normalizeHorizonFields(classic, { mode: "classic", solo: false });
+  assertEqual(classic.phase, 2, "a classic voyage is never moved");
+  assertEqual(classic.originCurioDraft, false, "and carries no origin state");
+
+  const odd = originState("pilgrim", 8, "open_waters");
+  (odd as unknown as Record<string, unknown>).originDraftResume = "endgame";
+  normalizeHorizonFields(odd, { mode: "horizon", solo: true });
+  assertEqual(
+    odd.originDraftResume,
+    null,
+    "an ended voyage is no place to return",
   );
 });
 

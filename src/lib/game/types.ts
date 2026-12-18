@@ -52,6 +52,27 @@ export type Phase =
   | "bankruptcy"
   | "endgame";
 
+// [HORIZON 07] The phases a captain can step aside from for the Pilgrim's
+// opening curio choice and come back to exactly as they were: every phase
+// of a round under way. Not the lobby, a curio choice itself, or a voyage
+// that is already over.
+const RESUMABLE_PHASES: readonly Phase[] = [
+  1,
+  2,
+  3,
+  4,
+  5,
+  "chart",
+  "barter",
+  "worker_mgmt",
+  "module_draft",
+  "module_swap",
+];
+
+export function isResumablePhase(value: unknown): value is Phase {
+  return (RESUMABLE_PHASES as readonly unknown[]).includes(value);
+}
+
 // [HORIZON 03] How a voyage ended, carried to the server on the game:status
 // heartbeat so the voyage conclusion crowns and grants merits from it rather
 // than guessing from the phase. Null while the voyage is still sailing.
@@ -308,7 +329,8 @@ export type TidingEffect =
   | { kind: "reputation"; amount: number }
   // A haul of one good, drawn from the pool, for the quantity given.
   | { kind: "goods"; pool: readonly string[]; qty: number }
-  // The same, taken out of the hold, as much as is there.
+  // Up to this many pieces taken out of the hold, one at a time, each drawn
+  // evenly from the goods of the pool still aboard, so a loss can be a mix.
   | { kind: "lose_goods"; pool: readonly string[]; qty: number }
   | { kind: "burden"; burden: string }
   // Lifts one Burden, the first one carried, if any.
@@ -316,6 +338,16 @@ export type TidingEffect =
   | { kind: "skilled_worker"; worker: WorkerTypeId }
   // A Jade Curio not yet aboard, drawn from the voyage's own tier.
   | { kind: "curio" };
+
+// [HORIZON 07] What the draws inside an outcome would read at this moment,
+// for the Pilgrim's exact odds (see tidingDraws in ./engine/horizon): the
+// hold a loss is taken from, the Burdens carried oldest first, and how many
+// Jade Curios a won curio is drawn from.
+export type TidingDraws = {
+  held: Readonly<Record<string, number>>;
+  burdens: readonly string[];
+  curios: number;
+};
 
 export type TidingOutcome = {
   // Relative weight within the choice. The odds word shown to the captain is
@@ -619,6 +651,10 @@ export type GameState = {
   // True while the Pilgrim's opening choice of two Jade Curios is on screen,
   // so choosing one opens the Sea Chart rather than the Shipyard.
   originCurioDraft: boolean;
+  // The phase a Pilgrim who joined the voyage late returns to once the
+  // opening choice is made, already set up for the room's checkpoint. Null
+  // when the choice opens the voyage, which leads to the first Sea Chart.
+  originDraftResume: Phase | null;
   // [HORIZON 03] How the voyage ended (see VoyageOutcome above), set at the
   // moment it ends and null until then.
   outcome: VoyageOutcome | null;
@@ -825,10 +861,32 @@ export function normalizeHorizonFields(
       ? raw.originRerollLeg
       : 0;
   game.originCurioDraft = Boolean(raw.originCurioDraft);
+  game.originDraftResume = isResumablePhase(raw.originDraftResume)
+    ? raw.originDraftResume
+    : null;
   game.outcome = normalizeVoyageOutcome(raw.outcome);
   game.curios = ids(raw.curios, CURIOS);
   game.curioDeck = ids(raw.curioDeck, CURIOS);
   game.curioChoices = ids(raw.curioChoices, CURIOS);
+  // [HORIZON 07] A Pilgrim who joined a voyage already under way used to
+  // have the opening choice dealt and then passed over: the Gold was paid,
+  // both pieces left the deck, and no curio came aboard. A save caught that
+  // way still holds the two pieces, so the choice is opened now and leads
+  // back to the phase the captain was on. Anything else left of it is
+  // cleared, so it can never turn a later choice toward the Sea Chart.
+  if (
+    game.mode === "horizon" &&
+    game.originCurioDraft &&
+    game.phase !== "curio_draft"
+  ) {
+    if (game.curioChoices.length > 0 && isResumablePhase(game.phase)) {
+      game.originDraftResume = game.phase;
+      game.phase = "curio_draft";
+    } else {
+      game.originCurioDraft = false;
+      game.originDraftResume = null;
+    }
+  }
   game.curiosSpent = ids(raw.curiosSpent, CURIOS);
   game.burdens = ids(raw.burdens, BURDENS);
   // A save from before arrears existed owes nothing.
@@ -1001,6 +1059,7 @@ export function normalizeHorizonFields(
     game.originApplied = false;
     game.originRerollLeg = 0;
     game.originCurioDraft = false;
+    game.originDraftResume = null;
     game.assessments = [];
     game.curios = [];
     game.curioDeck = [];
@@ -1092,6 +1151,7 @@ export function createInitialGameState(
     originApplied: false,
     originRerollLeg: 0,
     originCurioDraft: false,
+    originDraftResume: null,
     outcome: null,
     chart: null,
     portOfCall: null,

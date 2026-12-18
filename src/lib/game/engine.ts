@@ -207,6 +207,7 @@ export {
   templeCurioCost,
   templeShedCost,
   tidingDoneThisRound,
+  tidingDraws,
 } from "./engine/horizon";
 
 // ========== Captain Origins ==========
@@ -240,6 +241,7 @@ export {
   beginVoyage,
   chooseCurio,
   completePhase2,
+  finishOriginDraft,
   finishSettlement,
   merchantRatingForScore,
   nextPhase,

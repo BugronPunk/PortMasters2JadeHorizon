@@ -200,6 +200,7 @@ Wave One. Effort: moderate.
 - The demand is checked after wages and maintenance, so a captain always knows what they have left to pay with.
 - Passing the final Assessment completes the voyage and pays a Reputation bonus (first number: 25) in place of a curio.
 - Failing on Open Waters or Monsoon Season impounds the ship and ends the voyage. Failing on Fair Winds puts the captain **Under Watch**, a Burden that raises the next Assessment's demand by 25%. A Tribute left unpaid there is not forgiven: it falls due in full at the next Assessment, on top of that demand, and that Assessment passes only if it is paid as well, so letting a Tribute lapse always costs more than paying it. Failing the final Assessment there still completes the voyage, without the bonus.
+- Every modifier to a demand (Under Watch, Owed a Favor, the Imperial Writ, the Imperial Clerk, Higher Tribute) multiplies the whole demand. Gold rounds up to whole Gold. A Levy or a Feat of orders is scaled as one total, rounded to the nearest whole, and moves by at least one good or order whenever the modifiers together move it by a tenth or more, so no modifier is lost to rounding. A Levy's total is shared among its goods in the template's proportions, at least one of each.
 
 **Built on.**
 
@@ -307,7 +308,7 @@ Wave Two. Effort: moderate, mostly writing.
 
 - About twenty four at launch, grouped by leg so that later Tidings carry larger stakes, and drawn only from Tidings whose goods are open.
 - Outcomes roll on the `tiding` stream, so a reload never rerolls one.
-- Odds are described in words (likely, possibly, rarely), never hidden. The Pilgrim origin (07) shows exact numbers.
+- Odds are described in words (likely, possibly, rarely), never hidden. The Pilgrim origin (07) shows exact numbers, including the draws inside an outcome: which good a haul lands on, which goods aboard a loss can take, how many curios a won one is drawn from, and which Burden a rite lifts.
 - Every Tiding has at least one free answer. A priced answer needs that much Gold in hand; a free one is open to any purse, even one an income tax bill has pushed below zero, since Set Sail waits on the answer.
 - Some choices grant power with a **Burden** attached: a lasting drawback, listed beside the curios, until it is shed at a Temple port or by a later Tiding.
 - A first sample:
@@ -343,9 +344,9 @@ Wave Two. Effort: moderate. Built.
 
 In a Horizon room each captain picks their own origin, and two captains may share one.
 
-**Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table in `src/lib/game/constants.ts` and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. `GameState` gains `origin`, and a classic voyage keeps it null.
+**Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table in `src/lib/game/constants.ts` and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. A Pilgrim who joins a voyage already under way gets the same choice first, and `originDraftResume` returns them to the room's phase, which was set up before the choice was laid out. `GameState` gains `origin`, and a classic voyage keeps it null.
 
-**Tests.** Each origin's loadout and rule. The origin survives a reload and a restart. A locked origin cannot be chosen. A classic voyage ignores every origin rule.
+**Tests.** Each origin's loadout and rule, including the Clerk's cut on every Levy and Feat and the Pilgrim's choice when joining late. The origin survives a reload and a restart. A locked origin cannot be chosen. A classic voyage ignores every origin rule.
 
 ### 08. Jade Seals
 

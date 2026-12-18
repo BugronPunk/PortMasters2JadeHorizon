@@ -72,6 +72,7 @@ import {
   type GameState,
   type OrderCard,
   type Tiding,
+  type TidingDraws,
   type TidingEffect,
   type VoyageChart,
 } from "../types";
@@ -632,6 +633,30 @@ export function pendingTiding(state: GameState): Tiding | undefined {
   return card?.tiding ? tidingById(card.tiding) : undefined;
 }
 
+// The Jade Curios a Tiding's curio could be drawn from: any this voyage
+// could open and this captain's Renown has revealed, not yet held. Each is
+// equally likely.
+function tidingCurioPool(state: GameState) {
+  return CURIOS.filter(
+    (c) =>
+      c.tier <= finalTierFor(state) &&
+      curioUnlockLevel(c.id) <= state.renownLevel &&
+      !state.curios.includes(c.id),
+  );
+}
+
+// [HORIZON 07] What every draw inside a Tiding outcome would read right now,
+// so the Pilgrim's card can show the exact odds of those draws too: the
+// hold a lost good is taken from, the Burdens a rite lifts in order, and
+// how many curios a won one is drawn from.
+export function tidingDraws(state: GameState): TidingDraws {
+  return {
+    held: { ...state.inventory },
+    burdens: [...state.burdens],
+    curios: tidingCurioPool(state).length,
+  };
+}
+
 // Applies one outcome's effects in order and returns the plain lines the
 // resolved card shows, in both tongues. The same effect list the card
 // described, so what a captain read is what the hold, purse, crew and
@@ -798,12 +823,7 @@ function applyTidingEffects(
       continue;
     }
     if (effect.kind === "curio") {
-      const open = CURIOS.filter(
-        (c) =>
-          c.tier <= finalTierFor(state) &&
-          curioUnlockLevel(c.id) <= state.renownLevel &&
-          !state.curios.includes(c.id),
-      );
+      const open = tidingCurioPool(state);
       if (open.length === 0) {
         parts.push({
           en: "No jade piece remained to be won.",
@@ -1014,10 +1034,6 @@ export function demandScale(state: GameState): number {
   return scale;
 }
 
-// The demand as the assessor will actually check it, every adjustment in.
-// The status panel, the Levy on the trade board and the check itself all
-// read this one function, so the figure a captain plans for is the figure
-// they are held to.
 // Rounds a scaled Gold figure up to whole Gold. The modifiers are multiplied as
 // floats, so a product that is exactly a whole number can come out a hair
 // above it (5 * 1.2000000000000002 is 6.000000000000001), and a bare ceil
@@ -1027,6 +1043,59 @@ function ceilGold(value: number): number {
   return Math.ceil(Number(value.toFixed(9)));
 }
 
+// A demand counted in goods or orders is only a handful of units, and
+// rounding each figure on its own would swallow a modifier whole: 15% off a
+// Levy of 2 Brocade and 1 Sachet rounds straight back to 2 and 1. A counted
+// demand is therefore scaled as a whole and rounded to the
+// nearest unit, and when the modifiers together move it by at least this
+// share it always moves by at least one unit. Every single modifier is 15%
+// or more, so each one is always felt on its own; a mix that nearly cancels
+// out, such as the Clerk under Higher Tribute, rounds where it lands.
+const DEMAND_FELT_SHARE = 0.1;
+
+function scaledCount(count: number, k: number, least: number): number {
+  let target = Math.round(Number((count * k).toFixed(9)));
+  if (k <= 1 - DEMAND_FELT_SHARE) target = Math.min(target, count - 1);
+  else if (k >= 1 + DEMAND_FELT_SHARE) target = Math.max(target, count + 1);
+  return Math.max(least, target);
+}
+
+// Shares a Levy's scaled total among its goods in the template's own
+// proportions, as closely as whole goods allow, keeping at least one of
+// each. A spare unit goes to the good whose share was cut the most, and a
+// unit too many comes off the good whose share was cut the least; a tie
+// goes to the good listed first.
+function spreadLevy(
+  resources: readonly { type: string; required: number }[],
+  total: number,
+): { type: string; required: number }[] {
+  const base = resources.reduce((s, r) => s + r.required, 0);
+  const ideal = resources.map((r) => (r.required * total) / base);
+  const counts = ideal.map((x) => Math.max(1, Math.floor(x + 1e-9)));
+  const short = (i: number) => ideal[i] - counts[i];
+  let sum = counts.reduce((s, n) => s + n, 0);
+  while (sum < total) {
+    let at = 0;
+    for (let i = 1; i < counts.length; i++)
+      if (short(i) > short(at) + 1e-9) at = i;
+    counts[at] += 1;
+    sum += 1;
+  }
+  while (sum > total) {
+    let at = -1;
+    for (let i = 0; i < counts.length; i++)
+      if (counts[i] > 1 && (at < 0 || short(i) < short(at) - 1e-9)) at = i;
+    if (at < 0) break;
+    counts[at] -= 1;
+    sum -= 1;
+  }
+  return resources.map((r, i) => ({ ...r, required: counts[i] }));
+}
+
+// The demand as the assessor will actually check it, every adjustment in.
+// The status panel, the Levy on the trade board and the check itself all
+// read this one function, so the figure a captain plans for is the figure
+// they are held to.
 export function scaledDemand(
   state: GameState,
   a: Assessment,
@@ -1035,16 +1104,18 @@ export function scaledDemand(
   const d = a.demand;
   if (Math.abs(k - 1) < 1e-9) return d;
   if (d.kind === "tribute") return { ...d, gold: ceilGold(d.gold * k) };
-  if (d.kind === "levy")
+  if (d.kind === "levy") {
+    const total = d.resources.reduce((s, r) => s + r.required, 0);
+    if (!(total > 0)) return d;
     return {
       ...d,
-      resources: d.resources.map((r) => ({
-        ...r,
-        required: Math.max(1, Math.round(r.required * k)),
-      })),
+      resources: spreadLevy(
+        d.resources,
+        scaledCount(total, k, d.resources.length),
+      ),
     };
-  if (d.feat === "orders")
-    return { ...d, count: Math.max(1, Math.round(d.count * k)) };
+  }
+  if (d.feat === "orders") return { ...d, count: scaledCount(d.count, k, 1) };
   return { ...d, gold: ceilGold(d.gold * k) };
 }
 
@@ -1279,6 +1350,11 @@ export function dealCurioOffer(state: GameState, logs: LogLine[]): boolean {
   if (offer.length === 0) return false;
   state.curioChoices = offer;
   state.phase = "curio_draft";
+  // [HORIZON 07] An Assessment's tray always leads on to the Shipyard. The
+  // Pilgrim's opening choice is long over by now, so nothing left of it may
+  // turn this choice back toward the Sea Chart.
+  state.originCurioDraft = false;
+  state.originDraftResume = null;
   logs.push({ key: "assessment.curioOffer" });
   return true;
 }

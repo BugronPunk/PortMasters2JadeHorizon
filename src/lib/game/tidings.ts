@@ -14,12 +14,18 @@
 // is plain data with no engine imports, so both the engine and the screen
 // can read it without a cycle.
 // =====================================================================
-import { ITEM_NAMES_ZH, burdenById, workerType } from "./constants";
+import {
+  ITEM_NAMES_ZH,
+  burdenById,
+  countedGood,
+  workerType,
+} from "./constants";
 // [BILINGUAL] The Chinese story text, keyed by the same ids.
 import { TIDINGS_ZH } from "./tidings.zh";
 import type {
   Tiding,
   TidingChoice,
+  TidingDraws,
   TidingEffect,
   TidingOutcome,
 } from "./types";
@@ -55,13 +61,33 @@ export function oddsPhrase(
   return `${Math.round(share * 100)}%`;
 }
 
+// A pool of goods named the way a sentence names them: "Silk", "Silk or
+// Tea", "Hemp, Silk or Tea", and in Chinese joined by the enumeration comma.
+function goodsList(pool: readonly string[], zh: boolean): string {
+  const names = pool.map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? g) : g));
+  if (zh || names.length <= 2) return names.join(zh ? "、" : " or ");
+  return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
+// One even share among this many, as a whole percentage.
+function evenShare(count: number): string {
+  return `${Math.round(100 / count)}%`;
+}
+
 // One plain phrase per effect, built from the same data the engine applies,
 // so a card can never promise a stake the resolution does not pay.
+// [HORIZON 07] With exact set (the Pilgrim) the phrase also gives the odds of
+// any draw inside the effect: which good a haul lands on, which goods a loss
+// can take, which curio is won, and which Burden a rite lifts. The last
+// three depend on the captain's own state, read from draws when given.
 export function describeTidingEffect(
   effect: TidingEffect,
   locale: "en" | "zh" = "en",
+  exact = false,
+  draws?: TidingDraws,
 ): string {
   const zh = locale === "zh";
+  const nameZh = (good: string) => ITEM_NAMES_ZH[good] ?? good;
   switch (effect.kind) {
     case "gold":
       return zh
@@ -80,20 +106,58 @@ export function describeTidingEffect(
           ? `gain ${effect.amount} Reputation`
           : `lose ${Math.abs(effect.amount)} Reputation`;
     case "goods": {
-      const pool = effect.pool
-        .map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? g) : g))
-        .join(zh ? "、" : " or ");
-      return zh
-        ? `${effect.qty} 件（${pool}之一）`
-        : `${effect.qty} of ${pool}`;
+      const qty = effect.qty;
+      // One good to draw from is no draw at all.
+      if (effect.pool.length === 1) {
+        const good = effect.pool[0];
+        return zh
+          ? `获得 ${qty} 件${nameZh(good)}`
+          : `gain ${qty} ${countedGood(good, qty)}`;
+      }
+      const list = goodsList(effect.pool, zh);
+      const share = evenShare(effect.pool.length);
+      if (zh)
+        return exact
+          ? `获得 ${qty} 件（${list}之一，各占${share}）`
+          : `获得 ${qty} 件（${list}之一）`;
+      return exact
+        ? `gain ${qty} of ${list} (${share} each)`
+        : `gain ${qty} of ${list}`;
     }
     case "lose_goods": {
-      const pool = effect.pool
-        .map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? g) : g))
-        .join(zh ? "、" : " or ");
+      // The engine takes one piece at a time, each drawn evenly from the
+      // goods of the pool still aboard, so a loss can be a mix and is never
+      // more than the hold carries.
+      const qty = effect.qty;
+      const single = effect.pool.length === 1;
+      const list = goodsList(effect.pool, zh);
+      let phrase: string;
+      if (single)
+        phrase = zh
+          ? `失去至多 ${qty} 件${nameZh(effect.pool[0])}`
+          : `lose up to ${qty} ${countedGood(effect.pool[0], qty)}`;
+      else if (zh)
+        phrase = exact
+          ? `从舱中的${list}里失去至多 ${qty} 件，每件从尚在舱中的货物里平均抽取`
+          : `从舱中的${list}里随机失去至多 ${qty} 件`;
+      else
+        phrase = exact
+          ? `lose up to ${qty} ${qty === 1 ? "piece" : "pieces"} of ${list} from your hold, each drawn evenly from what is still aboard`
+          : `lose up to ${qty} ${qty === 1 ? "piece" : "pieces"} of ${list} from your hold, at random`;
+      if (!exact || !draws) return phrase;
+      const held = effect.pool.filter((g) => (draws.held[g] ?? 0) > 0);
+      if (held.length === 0)
+        return zh ? `${phrase}（当前舱中没有）` : `${phrase} (none aboard now)`;
+      if (single) return phrase;
+      if (held.length === 1)
+        return zh
+          ? `${phrase}（当前只有${nameZh(held[0])}）`
+          : `${phrase} (now only ${held[0]})`;
+      const heldList = goodsList(held, zh);
+      const share = evenShare(held.length);
       return zh
-        ? `失去 ${effect.qty} 件（${pool}之一）`
-        : `lose ${effect.qty} of ${pool}`;
+        ? `${phrase}（当前${heldList}各占${share}）`
+        : `${phrase} (now ${heldList}, ${share} each)`;
     }
     case "burden": {
       const burden = burdenById(effect.burden);
@@ -102,8 +166,20 @@ export function describeTidingEffect(
         : (burden?.name ?? effect.burden);
       return zh ? `落下负担「${name}」` : `take on the Burden ${name}`;
     }
-    case "lift_one_burden":
-      return zh ? "卸下一重负担" : "lift one Burden you carry";
+    case "lift_one_burden": {
+      const phrase = zh ? "卸下一重负担" : "lift one Burden you carry";
+      if (!exact || !draws) return phrase;
+      // Not a draw: the rite always lifts the Burden carried longest.
+      const oldest = draws.burdens[0];
+      if (!oldest)
+        return zh
+          ? `${phrase}（当前并无负担）`
+          : `${phrase} (you carry none now)`;
+      const burden = burdenById(oldest);
+      return zh
+        ? `${phrase}（最早的「${burden?.nameZh ?? burden?.name ?? oldest}」）`
+        : `${phrase} (your oldest, ${burden?.name ?? oldest})`;
+    }
     case "skilled_worker": {
       const worker = workerType(effect.worker);
       const name = zh
@@ -111,27 +187,59 @@ export function describeTidingEffect(
         : (worker?.label ?? effect.worker);
       return zh ? `一位熟练的${name}加入` : `a skilled ${name} joins`;
     }
-    case "curio":
-      return zh ? "一件玉制珍玩" : "a Jade Curio";
+    case "curio": {
+      const phrase = zh ? "一件玉制珍玩" : "a Jade Curio";
+      if (!exact || !draws) return phrase;
+      const open = draws.curios;
+      if (open === 0)
+        return zh ? `${phrase}（已无可得）` : `${phrase} (none left to win)`;
+      if (open === 1)
+        return zh
+          ? `${phrase}（仅剩一件可得）`
+          : `${phrase} (the only one left to win)`;
+      return zh
+        ? `${phrase}（尚有 ${open} 件可得，各占${evenShare(open)}）`
+        : `${phrase} (one of ${open} left to win, ${evenShare(open)} each)`;
+    }
   }
+}
+
+// What the draws read after one effect lands, so the next effect in the same
+// outcome is described as the engine will meet it: a Burden laid before a
+// rite is one the rite can lift, and a curio won leaves one fewer to win.
+function drawsAfter(draws: TidingDraws, effect: TidingEffect): TidingDraws {
+  if (effect.kind === "burden" && !draws.burdens.includes(effect.burden))
+    return { ...draws, burdens: [...draws.burdens, effect.burden] };
+  if (effect.kind === "lift_one_burden")
+    return { ...draws, burdens: draws.burdens.slice(1) };
+  if (effect.kind === "curio")
+    return { ...draws, curios: Math.max(0, draws.curios - 1) };
+  return draws;
 }
 
 // One line for a choice: every outcome it can produce, each with its odds
 // word, or a plain single line when the choice can only go one way. When
-// exact is set (the Pilgrim), the share is written as a percentage.
+// exact is set (the Pilgrim), the share is written as a percentage, and so
+// are the odds of every draw inside an outcome (see describeTidingEffect).
 export function describeTidingChoice(
   choice: TidingChoice,
   exact = false,
   locale: "en" | "zh" = "en",
+  draws?: TidingDraws,
 ): string {
   const zh = locale === "zh";
   const total = choice.outcomes.reduce((s, o) => s + o.weight, 0);
   return choice.outcomes
     .map((o) => {
+      let running = draws;
       const stakes =
         o.effects.length > 0
           ? o.effects
-              .map((e) => describeTidingEffect(e, locale))
+              .map((e) => {
+                const phrase = describeTidingEffect(e, locale, exact, running);
+                if (running) running = drawsAfter(running, e);
+                return phrase;
+              })
               .join(zh ? "，" : ", ")
           : zh
             ? "无变化"

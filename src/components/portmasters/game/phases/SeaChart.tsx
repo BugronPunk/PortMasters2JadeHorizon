@@ -19,6 +19,7 @@ import {
   takeTempleCurio,
   templeCurioCost,
   templeShedCost,
+  tidingDraws,
 } from "@/lib/game/engine";
 import {
   burdenById,
@@ -93,6 +94,11 @@ export function SeaChart({
   // [HORIZON 06] The stop's story. Pending means the card is still open;
   // resolved means this round has its record and the course is locked.
   const story = pendingTiding(game);
+  // [HORIZON 07] The Pilgrim reads every share exactly, including the draws
+  // inside an outcome, which depend on this captain's hold, Burdens and
+  // curios.
+  const pilgrimOdds = game.origin === "pilgrim";
+  const draws = pilgrimOdds ? tidingDraws(game) : undefined;
   const storyRecord = game.tidingHistory.find(
     (r) => r.round === game.currentRound,
   );
@@ -334,7 +340,7 @@ export function SeaChart({
               <p className="text-xs text-muted-foreground leading-relaxed mb-3">
                 {tidingText(story, locale)}
               </p>
-              {game.origin === "pilgrim" && (
+              {pilgrimOdds && (
                 <p className="text-[11px] text-teal-700 dark:text-teal-300 mb-2">
                   {locale === "zh"
                     ? "🏺 朝圣者的目光能读出确切的概率。"
@@ -363,11 +369,7 @@ export function SeaChart({
                         {tidingChoiceLabel(story, c, locale)}
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        {describeTidingChoice(
-                          c,
-                          game.origin === "pilgrim",
-                          locale,
-                        )}
+                        {describeTidingChoice(c, pilgrimOdds, locale, draws)}
                       </div>
                       {!affordable && (
                         <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
