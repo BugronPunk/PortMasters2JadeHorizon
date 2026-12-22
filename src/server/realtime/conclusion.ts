@@ -27,6 +27,7 @@ import {
   levelForRenownXP,
   parseStatsByDifficulty,
   recordVoyageInStats,
+  renownPayout,
   renownTitleForLevel,
 } from "../../lib/game/legacy";
 import { meritById, qualifyingMerits } from "../../lib/game/merits";
@@ -297,12 +298,9 @@ export async function maybeConcludeVoyage(
       : clampAgeLenderRenown(snap.ageLenderRenown);
     const xpGained = forged
       ? 0
-      : Math.round(
-          Math.max(
-            0,
-            f.reputation + (fleetTriumph ? FLEET_TRIUMPH_REPUTATION : 0),
-          ) *
-            renownMultiplier *
+      : renownPayout(
+          f.reputation + (fleetTriumph ? FLEET_TRIUMPH_REPUTATION : 0),
+          renownMultiplier *
             ensignRenownMultiplier(fleetEnsign) *
             rallyMultiplier,
         ) + ageRenownBonus;

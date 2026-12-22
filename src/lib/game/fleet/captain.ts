@@ -60,10 +60,12 @@ export function settlementBills(state: GameState): number {
 }
 
 // [FLEET 04b] How far the purse falls short of those bills; 0 when it covers
-// them. A captain's client reports this while in Settlement, and it is the
-// Gold a Rescue would pay.
+// them. A purse a fine or a tax bill left in debt falls short by the debt as
+// well, or the Rescue would be spent and the captain still go bankrupt. A
+// captain's client reports this while in Settlement, and it is the Gold a
+// Rescue would pay.
 export function settlementShortfall(state: GameState): number {
-  return Math.max(0, settlementBills(state) - Math.max(0, state.money));
+  return Math.max(0, settlementBills(state) - state.money);
 }
 
 // [FLEET 04b] Whether the captain's own Jade Cicada will see them through a

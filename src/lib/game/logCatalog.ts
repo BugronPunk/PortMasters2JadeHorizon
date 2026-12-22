@@ -1272,6 +1272,10 @@ export const LOG_CATALOG = {
     "📒 Lacquer Ledger: three or more orders this round, so no income tax is due",
     "📒 漆面账册：本回合完成三笔以上订单，无需缴纳所得税",
   ),
+  "tax.cicada": fixed(
+    "🪲 The Jade Cicada's creditors waive this round's income tax as well",
+    "🪲 翠玉金蝉的债主也免去了本回合的所得税",
+  ),
   "tax.noProfit": fixed(
     "🏛️ No profit, no income tax due",
     "🏛️ 没有利润，无需缴纳所得税",

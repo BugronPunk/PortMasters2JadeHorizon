@@ -9,8 +9,8 @@
 // captain whose own Jade Cicada will see them through is left to it. Each
 // claimed shortfall is the one their client reported this round, or failing
 // that the one their stored save shows, and is never more than the bills
-// their stored save shows, so a doctored client cannot draw more from the
-// Treasury than its own bills.
+// their stored save shows and any debt its purse is in, so a doctored client
+// cannot draw more from the Treasury than its own bills need.
 //
 // Then, on a leg's last round, the shared Assessment: the Fleet Tribute is
 // every captain's share (see fleetShare), paid from what the Treasury holds
@@ -99,7 +99,7 @@ export function planFleetSettlement(
       const claimed = reports.get(captain.userId) ?? settlementShortfall(save);
       shortfall = Math.min(
         Math.max(0, Math.floor(claimed)),
-        settlementBills(save),
+        settlementBills(save) + Math.max(0, -save.money),
       );
       // [FLEET 06] The wage credit already covers part of those bills.
       shortfall = Math.max(0, shortfall - (credits[captain.userId] ?? 0));
@@ -122,7 +122,25 @@ export function planFleetSettlement(
   // the Assessment, so the round he appears in is the round the fleet saw.
   let thefts: FleetAdvance["thefts"];
   if (!state.outcome) {
-    const lord = resolveRedSailsLord(state, round, saves);
+    // He takes half of what a captain ends the round with, so each purse is
+    // reckoned after its bills and after what the Treasury paid toward them.
+    // Half of the purse before its bills could be everything left after them.
+    const purses = new Map<string, number>();
+    for (const captain of state.captains) {
+      const save = saves.get(captain.userId);
+      if (!save) continue;
+      try {
+        const paid =
+          (rescues[captain.userId] ?? 0) + (credits[captain.userId] ?? 0);
+        purses.set(
+          captain.userId,
+          Math.max(0, save.money + paid - settlementBills(save)),
+        );
+      } catch {
+        // A save whose bills cannot be read keeps its saved purse.
+      }
+    }
+    const lord = resolveRedSailsLord(state, round, saves, purses);
     if (lord) {
       events.push(...lord.events);
       if (lord.thefts.length) thefts = lord.thefts;

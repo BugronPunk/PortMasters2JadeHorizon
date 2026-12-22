@@ -53,6 +53,7 @@ import { applyOrigin } from "./origins";
 import { resolvePirateAttack } from "./pirates";
 import {
   calcIncomeTax,
+  cicadaWaives,
   incomeTaxModuleFactor,
   incomeTaxRate,
   lacquerLedgerWaives,
@@ -107,6 +108,7 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
     logs.push({ key: "tax.income", params: { percent: rate, gold: tax } });
   } else if (preTax > 0 && lacquerLedgerWaives(state))
     logs.push({ key: "tax.lacquer" });
+  else if (preTax > 0 && cicadaWaives(state)) logs.push({ key: "tax.cicada" });
   else logs.push({ key: "tax.noProfit" });
   // vatPaid runs for the whole voyage (the endgame adds it to the total
   // taxes paid), so it is labeled as the running total it is.

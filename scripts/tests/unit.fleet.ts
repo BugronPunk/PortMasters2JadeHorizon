@@ -35,6 +35,7 @@ import {
   RENOWN_TITLES,
   parseStatsByDifficulty,
   recordVoyageInStats,
+  renownPayout,
 } from "../../src/lib/game/legacy";
 import { MERITS } from "../../src/lib/game/merits";
 import { localizeServerText } from "../../src/lib/i18n/serverText";
@@ -2955,11 +2956,11 @@ test("the Lord strikes in the fleet settlement, and the theft rides with the ver
   if (!plan) return;
   assertSame(
     plan.verdict.thefts,
-    [{ userId: "c1", amount: 50 }],
-    "half of the richer purse",
+    [{ userId: "c1", amount: 41 }],
+    "half of the 82 Gold the richer purse holds after 18 Gold of maintenance",
   );
   assert(
-    plan.events.some((e) => e.kind === "red_sails_lord" && e.amount === 50),
+    plan.events.some((e) => e.kind === "red_sails_lord" && e.amount === 41),
     "the log says so",
   );
   const save = captainSave("TH", "me");
@@ -2967,7 +2968,7 @@ test("the Lord strikes in the fleet settlement, and the theft rides with the ver
   applyFleetTheft(save, plan.verdict, "me");
   assertSame(save.money, 80, "another captain is untouched");
   applyFleetTheft(save, plan.verdict, "c1");
-  assertSame(save.money, 30, "the struck captain loses the share");
+  assertSame(save.money, 39, "the struck captain loses the share");
   const poor = captainSave("TH", "me");
   poor.money = 20;
   applyFleetTheft(
@@ -2976,6 +2977,129 @@ test("the Lord strikes in the fleet settlement, and the theft rides with the ver
     "c1",
   );
   assertSame(poor.money, 0, "never below zero");
+});
+
+test("the Lord leaves half of what a captain has once the bills are paid, and judges the richest by it", () => {
+  for (const purse of [19, 20, 36, 60, 100, 333]) {
+    const { s, saves } = fleetWithSaves("open_waters", [purse, 18]);
+    s.redSails = RED_SAILS_LORD_FROM;
+    s.formation = formationAt(2, { c1: "Quanzhou Port", c2: "Goryeo Port" });
+    const plan = planFleetSettlement(s, 2, saves, new Map());
+    assert(plan !== null, "the fleet acted");
+    const save = saves.get("c1")!;
+    withFleetVerdict(
+      (g, l) => finishSettlement(g, l),
+      plan.verdict,
+      "c1",
+    )(save, []);
+    const kept = purse - 18;
+    assertSame(
+      save.money,
+      kept - Math.max(1, Math.floor(kept / 2)),
+      `a purse of ${purse} loses half of the ${kept} it ends the round with`,
+    );
+  }
+  // The larger purse with the larger payroll is not the richest ship.
+  const { s, saves } = fleetWithSaves("open_waters", [100, 90]);
+  const crew = saves.get("c1")!;
+  for (let i = 0; i < 6; i++)
+    crew.workers.weaver.push({
+      task: null,
+      producedCount: 0,
+      isSkilled: false,
+    });
+  s.redSails = RED_SAILS_LORD_FROM;
+  const plan = planFleetSettlement(s, 2, saves, new Map());
+  assertSame(
+    plan?.verdict.thefts,
+    [{ userId: "c2", amount: 36 }],
+    "the ship with the most left after its bills",
+  );
+});
+
+test("a Rescue covers a purse already in debt, so the captain it pays for sails on", () => {
+  for (const purse of [-20, -1, 0, 5]) {
+    const { s, saves } = fleetWithSaves("open_waters", [purse, 100]);
+    fund(s, 100);
+    const save = saves.get("c1")!;
+    assertSame(settlementShortfall(save), 18 - purse, "the debt counts");
+    const plan = planFleetSettlement(
+      s,
+      2,
+      saves,
+      new Map([["c1", settlementShortfall(save)]]),
+    );
+    assert(plan !== null, "the fleet acted");
+    assertSame(plan.verdict.rescues, { c1: 18 - purse }, "paid in full");
+    withFleetVerdict(
+      (g, l) => finishSettlement(g, l),
+      plan.verdict,
+      "c1",
+    )(save, []);
+    assertSame(
+      [save.money, save.phase, save.gameOver],
+      [0, 4, false],
+      `a purse of ${purse} pays its bills and sails on`,
+    );
+  }
+});
+
+test("Sound the Shoals always changes a port the captain can choose, when there is one to change", () => {
+  let tried = 0;
+  for (const difficulty of TIERS)
+    for (let n = 0; n < 120; n++) {
+      const save = captainSave(`SH${n}`, "a", difficulty);
+      const first = chartOptions(save);
+      save.route = [{ round: 1, port: first[n % first.length].port }];
+      save.portOfCall = null;
+      save.currentRound = 2;
+      const before = chartOptions(save).map((c) => c.port);
+      applyFleetRoleEffects(save, {
+        round: 2,
+        role: "scout",
+        extraCargoLots: 0,
+        freeReroll: false,
+        escortScale: 1,
+        shoalsRound: 2,
+      });
+      const after = chartOptions(save).map((c) => c.port);
+      tried += 1;
+      assertSame(after.length, before.length, "as many ports to choose from");
+      assertSame(
+        after.filter((p) => !before.includes(p)).length,
+        1,
+        `${difficulty} ${n}: exactly one offered port is new`,
+      );
+    }
+  assert(tried === 360, "every chart was tried");
+});
+
+test("rewards that are exactly whole are never a coin or a point short", () => {
+  const s = roled(null, null, null);
+  s.talents = ["commerce_1", "commerce_2"];
+  // 600 base value times 1.3 times 1.15 is exactly 897.
+  const price = commissionBasePrice("Hemp");
+  const units = 600 / price;
+  assert(Number.isInteger(units), "a whole count of Hemp worth 600");
+  assertSame(
+    commissionReward(s, {
+      id: "L1C1",
+      leg: 1,
+      items: [{ item: "Hemp", line: "loom", units }],
+      deliveries: {},
+      completed: false,
+      expired: false,
+    }),
+    897,
+    "the commission",
+  );
+  // 18 Reputation on Open Waters under Ensign IV is exactly 31.5.
+  assertSame(
+    renownPayout(18, 1.25 * ensignRenownMultiplier(4)),
+    32,
+    "the Renown",
+  );
+  assertSame(renownPayout(-5, 1.25), 0, "never below nothing");
 });
 
 test("the Red Sails fall by three at a leg's end, and a Broadside lifts a Blockade", () => {

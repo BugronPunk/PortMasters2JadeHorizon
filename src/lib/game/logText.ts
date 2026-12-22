@@ -729,6 +729,10 @@ const RULES: Rule[] = [
     re: /^🪲 The Jade Cicada's creditors waive this round's ship maintenance as well\.$/,
     zh: () => "🪲 翠玉金蝉的债主也免去了本回合的船只维护费。",
   },
+  {
+    re: /^🪲 The Jade Cicada's creditors waive this round's income tax as well$/,
+    zh: () => "🪲 翠玉金蝉的债主也免去了本回合的所得税",
+  },
 
   // ===== Round settlement and the phases around it =====
   {

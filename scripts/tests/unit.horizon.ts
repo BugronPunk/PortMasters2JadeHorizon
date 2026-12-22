@@ -203,6 +203,7 @@ import {
   UNDER_WATCH_SCALE,
   upgradeShip,
   settleOutstandingDebts,
+  skipUpgrade,
 } from "../../src/lib/game/engine";
 import { translateLogEntry } from "../../src/lib/game/logText";
 import {
@@ -1179,6 +1180,39 @@ test("jade_cicada: the first bankruptcy becomes a 0 Gold survival, once", () => 
     "the second time is a real bankruptcy",
   );
   assertEqual(s.outcome, "bankrupt", "outcome reported");
+});
+
+test("jade_cicada: a profitable round's income tax is waived with the rest of its bills", () => {
+  for (const wages of [false, true]) {
+    const s = withCurio("jade_cicada");
+    s.phase = 3;
+    s.currentRound = 1;
+    // Sold well, then a raid took the purse before the bills came due.
+    s.money = 0;
+    s.roundRevenue = 300;
+    s.roundCosts = 60;
+    if (wages)
+      s.workers.weaver.push({
+        task: null,
+        producedCount: 0,
+        isSkilled: false,
+      });
+    finishSettlement(s, []);
+    assertEqual(s.money, 0, "saved with 0 Gold");
+    const logs: LogLine[] = [];
+    skipUpgrade(s, logs);
+    assertEqual(s.money, 0, "sails on with 0 Gold, never in debt");
+    assertEqual(s.incomeTaxPaid, 0, "no tax booked");
+    assert(
+      english(logs).some((line) => line.includes("waive this round's income")),
+      "the waived tax is named in the log",
+    );
+    // Only that round: the next profitable one is taxed as usual.
+    s.roundRevenue = 100;
+    s.money = 100;
+    skipUpgrade(s, []);
+    assertEqual(s.money, 90, "the next round is taxed again");
+  }
 });
 
 test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", () => {

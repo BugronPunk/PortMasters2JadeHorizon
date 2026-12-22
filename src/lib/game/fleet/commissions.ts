@@ -228,7 +228,9 @@ export function commissionReward(
     COMMISSION_REWARD_SCALE *
     (merchant ? 1 + COMMISSION_MERCHANT_BONUS : 1) *
     (talent ? 1 + FLEET_TALENT_COMMISSION_SCALE : 1);
-  return Math.floor(value * scale);
+  // The float noise is cleared first: 600 * 1.3 * 1.15 is exactly 897 but
+  // comes out a hair below it, and a bare floor paid 896.
+  return Math.floor(Number((value * scale).toFixed(6)));
 }
 
 // Records one captain's delivery. The caller has checked the room is in
