@@ -1,7 +1,7 @@
 "use client";
 
-import type { LogLine } from "@/lib/game/logEntry";
-import { motion } from "framer-motion";
+import type { Act } from "@/lib/useGameSession";
+import { Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
@@ -24,7 +24,6 @@ import {
 import {
   burdenById,
   curioById,
-  ICONS,
   ITEM_NAMES_ZH,
   PORT_NAMES_ZH,
   type Burden,
@@ -44,13 +43,27 @@ import {
   type GameContext,
   type GameState,
 } from "@/lib/game/types";
-import { cn } from "@/lib/utils";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
+import {
+  EmptyState,
+  Grid,
+  ItemIcon,
+  Notice,
+  Pill,
+  SectionLabel,
+} from "../../shared";
 import { ReadyBar } from "../ReadyBar";
-import type { PhaseSync } from "./PhaseShared";
+import {
+  ActionBar,
+  ChoiceCard,
+  ChoiceRow,
+  PhaseHeader,
+  PhaseWaiting,
+  type PhaseSync,
+} from "./PhaseShared";
 
 // Joins a list of port names with hoverable specialty tooltips.
 function renderPortList(ports: string[], sep: string, locale: "en" | "zh") {
@@ -63,6 +76,43 @@ function renderPortList(ports: string[], sep: string, locale: "en" | "zh") {
       </span>
     </span>
   ));
+}
+
+// The rest of the leg, one stop per round. Its last stop is always the port
+// where the Imperial Assessment falls due.
+function WatersAhead({
+  stops,
+}: {
+  stops: { round: number; ports: string[] }[];
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  return (
+    <section className="grid gap-1.5">
+      <SectionLabel>{zh ? "前方水域" : "The waters ahead"}</SectionLabel>
+      <ol className="pm-route">
+        {stops.map((stop, i) => (
+          <li key={stop.round}>
+            <span className="pm-route-round">
+              {zh ? `第 ${stop.round} 回合` : `Round ${stop.round}`}
+              {i === stops.length - 1 && (
+                <>
+                  {" "}
+                  · ⚖️{" "}
+                  <Term term="Imperial Assessment">
+                    {uiString("assessment", locale)}
+                  </Term>
+                </>
+              )}
+            </span>
+            <span className="pm-wrap">
+              {renderPortList(stop.ports, zh ? "、" : ", ", locale)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 // [HORIZON 02] The Sea Chart: the first screen of every Horizon round. A
@@ -80,11 +130,12 @@ export function SeaChart({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
+  act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
   const { locale } = useLocale();
+  const zh = locale === "zh";
   const options = chartOptions(game);
   const selected = game.portOfCall;
   const trait = activeChartTrait(game);
@@ -106,248 +157,212 @@ export function SeaChart({
 
   if (phaseSync.waiting) {
     return (
-      <div className="max-w-md mx-auto text-center py-10">
-        <div className="text-2xl font-bold mb-1 pm-text-gold">
-          {locale === "zh" ? "⚓ 航向已定" : "⚓ Course Set"}
-        </div>
-        <p className="text-sm text-muted-foreground mb-5">
-          {selected
-            ? locale === "zh"
+      <PhaseWaiting
+        icon="⚓"
+        title={zh ? "航向已定" : "Course Set"}
+        lead={
+          selected
+            ? zh
               ? `船头已对准${localeName(selected, PORT_NAMES_ZH, locale)}。${uiString("leg_begins_all", locale)}`
               : `The helm is set for ${selected}. ${uiString("leg_begins_all", locale)}`
-            : uiString("leg_begins_all", locale)}
-        </p>
-        <ReadyBar
-          ready={phaseSync.ready}
-          members={members}
-          className="justify-center mb-5"
-        />
-        <Button
-          variant="secondary"
-          className="rounded-xl"
-          onClick={phaseSync.cancelReady}
-        >
-          {courseLocked
-            ? locale === "zh"
+            : uiString("leg_begins_all", locale)
+        }
+        phaseSync={phaseSync}
+        members={members}
+        backLabel={
+          courseLocked
+            ? zh
               ? "↩️ 返回海图"
               : "↩️ Return to the Sea Chart"
-            : locale === "zh"
+            : zh
               ? "↩️ 更换停靠港"
-              : "↩️ Change the port of call"}
-        </Button>
+              : "↩️ Change the port of call"
+        }
+      />
+    );
+  }
+
+  const heading = (
+    <PhaseHeader
+      icon="🧭"
+      title={uiString("sea_chart", locale)}
+      lead={
+        <>
+          {zh
+            ? `第 ${game.currentRound} 回合${
+                game.chart ? ` · 第 ${game.chart.leg} 航段` : ""
+              }。`
+            : `${uiString("round", locale)} ${game.currentRound}${
+                game.chart
+                  ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
+                  : ""
+              }.`}{" "}
+          {options.length === 1
+            ? uiString(
+                assessment ? "chart_assessor_only" : "chart_one_port",
+                locale,
+              )
+            : uiString("choose_port", locale)}
+        </>
+      }
+    />
+  );
+
+  if (options.length === 0) {
+    // A save that lost its chart must not strand the captain. Sailing on
+    // without a choice is exactly what the engine fallback does.
+    return (
+      <div className="pm-phase">
+        {heading}
+        <EmptyState
+          icon={Compass}
+          className="flex-1"
+          title={zh ? "海图空白" : "The chart is blank"}
+          hint={
+            zh
+              ? "继续前行，领航员将接管航向。"
+              : "Sail on and the Navigator will take the helm."
+          }
+        />
+        <ActionBar>
+          <Button
+            size="lg"
+            onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
+          >
+            🚢 {uiString("set_sail", locale)}
+          </Button>
+        </ActionBar>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto text-center py-2">
-      <div className="text-2xl font-bold mb-1 pm-text-gold">
-        🧭 {uiString("sea_chart", locale)}
-      </div>
-      <p className="text-sm text-muted-foreground mb-2">
-        {locale === "zh"
-          ? `第 ${game.currentRound} 回合${
-              game.chart ? ` · 第 ${game.chart.leg} 航段` : ""
-            }。`
-          : `${uiString("round", locale)} ${game.currentRound}${
-              game.chart
-                ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
-                : ""
-            }.`}{" "}
-        {options.length === 1
-          ? uiString(
-              assessment ? "chart_assessor_only" : "chart_one_port",
-              locale,
-            )
-          : uiString("choose_port", locale)}
-      </p>
-      {!game.solo && (
-        <ReadyBar
-          ready={phaseSync.ready}
-          members={members}
-          className="justify-center mb-3"
-        />
+    <div className="pm-phase">
+      {heading}
+
+      <ChoiceRow>
+        {options.map((card) => {
+          const cardTrait = game.chart?.traits[card.port];
+          const info = cardTrait ? CHART_TRAIT_INFO[cardTrait] : null;
+          const isSelected = selected === card.port;
+          // What this port's market leans toward, so cards differ by more
+          // than their names.
+          const goods = portGoods(game, card.port);
+          return (
+            <ChoiceCard
+              key={card.port}
+              icon="⚓"
+              tone={isSelected ? "jade" : "gold"}
+              selected={isSelected}
+              title={localeName(card.port, PORT_NAMES_ZH, locale)}
+              badge={
+                card.tiding && (
+                  <Pill tone="amber">
+                    {zh ? "📜 此处有见闻" : "📜 A Tiding waits here"}
+                  </Pill>
+                )
+              }
+              action={
+                <Button
+                  className="w-full"
+                  variant={isSelected ? "default" : "gold"}
+                  disabled={courseLocked && !isSelected}
+                  onClick={() =>
+                    act((g, l) => choosePortOfCall(g, card.port, l))
+                  }
+                >
+                  {isSelected
+                    ? zh
+                      ? "✅ 本回合港口"
+                      : "✅ Port of Call"
+                    : zh
+                      ? "🧭 驶向此港"
+                      : "🧭 Sail Here"}
+                </Button>
+              }
+            >
+              {goods.length > 0 && (
+                <p>
+                  {zh
+                    ? "特产（此处更多也更便宜）："
+                    : "Known for (more of it, and cheaper): "}
+                  {goods.map((g, idx) => (
+                    <span key={g} className="text-foreground">
+                      {idx > 0 && (zh ? "、" : ", ")}
+                      <ItemIcon item={g} />{" "}
+                      <Term term={g}>
+                        {localeName(g, ITEM_NAMES_ZH, locale)}
+                      </Term>
+                    </span>
+                  ))}
+                </p>
+              )}
+              {info && (
+                <div className="pm-inset px-2.5 py-1.5 text-xs leading-relaxed">
+                  <div className="font-bold text-foreground">
+                    {info.icon}{" "}
+                    <Term term={info.name}>{tn(info, "name", locale)}</Term>
+                  </div>
+                  <div>{tn(info, "desc", locale)}</div>
+                </div>
+              )}
+              <p className="text-xs">
+                {card.leads.length > 0 ? (
+                  zh ? (
+                    <>前方可达 {renderPortList(card.leads, "、", locale)}。</>
+                  ) : (
+                    <>
+                      Leads onward to {renderPortList(card.leads, ", ", locale)}
+                      .
+                    </>
+                  )
+                ) : (
+                  uiString("final_port", locale)
+                )}
+              </p>
+            </ChoiceCard>
+          );
+        })}
+      </ChoiceRow>
+
+      {assessment && (
+        <Notice tone="amber" icon="⚖️">
+          {zh ? (
+            "本航段末港有朝廷考核。考核将在本回合结算时进行。"
+          ) : (
+            <>
+              The Emperor&apos;s assessor waits at this leg&apos;s final port.
+              The Assessment falls at this round&apos;s settlement.
+            </>
+          )}
+        </Notice>
       )}
 
-      {options.length === 0 ? (
-        // A save that lost its chart must not strand the captain. Sailing
-        // on without a choice is exactly what the engine fallback does.
-        <div className="py-8">
-          <p className="text-sm text-muted-foreground mb-4">
-            {locale === "zh"
-              ? "海图空白。继续前行，领航员将接管航向。"
-              : "The chart is blank. Sail on and the Navigator will take the helm."}
-          </p>
-          <Button
-            className="pm-grad-emerald text-white rounded-xl"
-            onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
-          >
-            🚢 {uiString("set_sail", locale)}
-          </Button>
-        </div>
-      ) : (
-        <>
-          {/* A chosen port prunes the next round's options, so a column can
-              hold fewer than three cards. The row centers whatever remains
-              rather than leaving holes at the end of a fixed grid. */}
-          <motion.div
-            className="flex flex-wrap justify-center gap-4"
-            initial="hidden"
-            animate="visible"
-            variants={{
-              hidden: {},
-              visible: { transition: { staggerChildren: 0.06 } },
-            }}
-          >
-            {options.map((card) => {
-              const cardTrait = game.chart?.traits[card.port];
-              const info = cardTrait ? CHART_TRAIT_INFO[cardTrait] : null;
-              const isSelected = selected === card.port;
-              // What this port's market leans toward, so cards differ by
-              // more than their names.
-              const goods = portGoods(game, card.port);
-              return (
-                <motion.div
-                  key={card.port}
-                  variants={{
-                    hidden: { opacity: 0, y: 16 },
-                    visible: {
-                      opacity: 1,
-                      y: 0,
-                      transition: { duration: 0.22, ease: "easeOut" },
-                    },
-                  }}
-                  whileHover={{ y: -6 }}
-                  className={cn(
-                    "pm-glass rounded-2xl p-5 flex flex-col items-center text-center border w-full sm:w-[calc((100%_-_2rem)/3)]",
-                    isSelected
-                      ? "border-teal-500/60 bg-teal-500/[0.08]"
-                      : "border-amber-500/20",
-                  )}
-                >
-                  <div className="text-5xl mb-2">⚓</div>
-                  <div className="font-semibold text-foreground mb-2">
-                    {localeName(card.port, PORT_NAMES_ZH, locale)}
-                  </div>
-                  {goods.length > 0 && (
-                    <div className="text-[11px] text-muted-foreground mb-2">
-                      {locale === "zh"
-                        ? "特产（此处更多也更便宜）："
-                        : "Known for (more of it, and cheaper): "}
-                      {goods.map((g, idx) => (
-                        <span key={g}>
-                          {idx > 0 && (locale === "zh" ? "、" : ", ")}
-                          {ICONS[g] ?? ""}
-                          <Term term={g}>
-                            {localeName(g, ITEM_NAMES_ZH, locale)}
-                          </Term>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {info && (
-                    <div className="rounded-lg border border-teal-500/25 bg-teal-500/[0.06] px-2.5 py-1.5 mb-2 text-[11px] leading-relaxed">
-                      <div className="font-semibold">
-                        {info.icon}{" "}
-                        <Term term={info.name}>{tn(info, "name", locale)}</Term>
-                      </div>
-                      <div className="text-muted-foreground">
-                        {tn(info, "desc", locale)}
-                      </div>
-                    </div>
-                  )}
-                  <div className="text-[11px] text-muted-foreground leading-relaxed flex-1 mb-4">
-                    {card.tiding && (
-                      <div className="mb-1 font-semibold text-amber-700 dark:text-amber-300">
-                        {locale === "zh"
-                          ? "📜 此处有见闻"
-                          : "📜 A Tiding waits here"}
-                      </div>
-                    )}
-                    {card.leads.length > 0 ? (
-                      locale === "zh" ? (
-                        <>
-                          前方可达 {renderPortList(card.leads, "、", locale)}。
-                        </>
-                      ) : (
-                        <>
-                          Leads onward to{" "}
-                          {renderPortList(card.leads, ", ", locale)}.
-                        </>
-                      )
-                    ) : (
-                      uiString("final_port", locale)
-                    )}
-                  </div>
-                  <Button
-                    className={cn(
-                      "rounded-xl w-full h-auto min-h-10 px-1 py-1.5 whitespace-normal break-keep",
-                      isSelected
-                        ? "pm-grad-emerald text-white"
-                        : "pm-grad-gold text-amber-950 font-semibold",
-                    )}
-                    disabled={courseLocked && !isSelected}
-                    onClick={() =>
-                      act((g, l) => choosePortOfCall(g, card.port, l))
-                    }
-                  >
-                    {isSelected
-                      ? locale === "zh"
-                        ? "✅ 本回合港口"
-                        : "✅ Port of Call"
-                      : locale === "zh"
-                        ? "🧭 驶向此港"
-                        : "🧭 Sail Here"}
-                  </Button>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-
-          {assessment && (
-            <p className="text-xs text-amber-700 dark:text-amber-300 mt-3">
-              {locale === "zh" ? (
-                "⚖️ 本航段末港有朝廷考核。考核将在本回合结算时进行。"
-              ) : (
-                <>
-                  ⚖️ The Emperor&apos;s assessor waits at this leg&apos;s final
-                  port. The Assessment falls at this round&apos;s settlement.
-                </>
-              )}
-            </p>
-          )}
-
-          {selected && traitInfo && (
-            <div className="pm-glass rounded-xl border border-teal-500/25 p-4 mt-4 text-left">
-              <div className="text-sm font-semibold mb-1">
-                {traitInfo.icon}{" "}
-                <Term term={traitInfo.name}>
-                  {tn(traitInfo, "name", locale)}
-                </Term>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {tn(traitInfo, "desc", locale)}
-              </div>
-              {trait === "temple" && <TempleShop game={game} act={act} />}
-            </div>
-          )}
-
-          {selected && story && (
-            <div className="pm-glass rounded-xl border border-amber-500/30 p-4 mt-4 text-left">
-              <div className="text-sm font-semibold mb-1">
+      {selected && (story || storyRecord || traitInfo) && (
+        <Grid min="19rem" className="items-start">
+          {story && (
+            // The one thing standing between the captain and open water, so
+            // it brings itself into view when it opens below the cards.
+            <section
+              className="pm-card"
+              data-tone="amber"
+              ref={bringIntoView}
+              aria-label={tidingTitle(story, locale)}
+            >
+              <h3 className="text-base font-bold">
                 📜 {tidingTitle(story, locale)}
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mb-3">
+              </h3>
+              <p className="pm-wrap text-sm leading-relaxed text-muted-foreground">
                 {tidingText(story, locale)}
               </p>
               {pilgrimOdds && (
-                <p className="text-[11px] text-teal-700 dark:text-teal-300 mb-2">
-                  {locale === "zh"
+                <p className="text-xs font-semibold text-teal-ink">
+                  {zh
                     ? "🏺 朝圣者的目光能读出确切的概率。"
                     : "🏺 Your Pilgrim's eye reads the exact odds."}
                 </p>
               )}
-              <div className="space-y-2">
+              <div className="grid gap-2">
                 {story.choices.map((c) => {
                   const affordable = canPay(game, tidingChoiceCost(c));
                   return (
@@ -355,39 +370,36 @@ export function SeaChart({
                       key={c.id}
                       type="button"
                       data-tiding-choice={c.id}
+                      data-tone="amber"
                       disabled={!affordable}
                       onClick={() =>
                         act((g, l) => resolveTiding(g, ctx, c.id, l))
                       }
-                      className={cn(
-                        "w-full rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-left transition-colors hover:bg-amber-500/[0.12]",
-                        !affordable &&
-                          "cursor-not-allowed opacity-45 hover:bg-amber-500/[0.06]",
-                      )}
+                      className="pm-card gap-0.5 px-3 py-2"
                     >
-                      <div className="text-xs font-semibold">
+                      <span className="text-sm font-bold">
                         {tidingChoiceLabel(story, c, locale)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      </span>
+                      <span className="pm-wrap text-xs text-muted-foreground">
                         {describeTidingChoice(c, pilgrimOdds, locale, draws)}
-                      </div>
+                      </span>
                       {!affordable && (
-                        <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
-                          {locale === "zh"
+                        <span className="text-xs font-semibold text-amber-ink">
+                          {zh
                             ? "金币不足，无法选择。"
                             : "Not enough Gold for this choice."}
-                        </div>
+                        </span>
                       )}
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </section>
           )}
 
-          {selected && !story && storyRecord && (
-            <div className="pm-glass rounded-xl border border-amber-500/25 p-4 mt-4 text-left">
-              <div className="text-sm font-semibold mb-1">
+          {!story && storyRecord && (
+            <section className="pm-card" data-tone="amber">
+              <h3 className="text-base font-bold">
                 📜{" "}
                 {(() => {
                   const resolved = tidingById(storyRecord.tiding);
@@ -395,88 +407,82 @@ export function SeaChart({
                     ? tidingTitle(resolved, locale)
                     : storyRecord.tiding;
                 })()}
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {locale === "zh"
+              </h3>
+              <p className="pm-wrap text-sm leading-relaxed">
+                {zh
                   ? (storyRecord.resultZh ??
                     TIDINGS_ZH[storyRecord.tiding]?.choices[storyRecord.choice]
                       ?.outcomes[storyRecord.outcome] ??
                     storyRecord.result)
                   : storyRecord.result}
               </p>
-              <p className="text-[11px] text-muted-foreground/80 mt-2">
-                {locale === "zh"
+              <p className="text-xs text-muted-foreground">
+                {zh
                   ? "见闻已定。航向已锁。"
                   : "The Tiding is answered. The course is set."}
               </p>
-            </div>
+            </section>
           )}
 
-          {preview.length > 0 && (
-            <div className="mt-4 text-[11px] text-muted-foreground">
-              <span className="font-semibold">
-                {locale === "zh" ? "前方水域：" : "The waters ahead: "}
-              </span>
-              {preview.map((p, idx) => (
-                <span key={p.round}>
-                  {idx > 0 && " · "}
-                  {locale === "zh" ? `第 ${p.round} 回合 ` : `R${p.round} `}
-                  {renderPortList(
-                    p.ports,
-                    locale === "zh" ? " 或 " : " or ",
-                    locale,
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-5">
-            {story ? (
-              <p className="text-xs text-muted-foreground mb-2">
-                {locale === "zh"
-                  ? "回答见闻后方可启航。"
-                  : "Answer the Tiding before setting sail."}
+          {traitInfo && (
+            <section className="pm-card" data-tone="teal">
+              <h3 className="text-base font-bold">
+                {traitInfo.icon}{" "}
+                <Term term={traitInfo.name}>
+                  {tn(traitInfo, "name", locale)}
+                </Term>
+              </h3>
+              <p className="pm-wrap text-sm text-muted-foreground">
+                {tn(traitInfo, "desc", locale)}
               </p>
-            ) : (
-              !selected && (
-                <p className="text-xs text-muted-foreground mb-2">
-                  {uiString("choose_port", locale)}
-                </p>
-              )
-            )}
-            <Button
-              size="lg"
-              className={cn(
-                "rounded-xl px-8",
-                selected && !story
-                  ? "pm-grad-emerald text-white"
-                  : "pm-grad-primary text-white",
-              )}
-              disabled={!selected || !!story}
-              onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
-            >
-              🚢 {uiString("set_sail", locale)}
-            </Button>
-          </div>
-        </>
+              {trait === "temple" && <TempleShop game={game} act={act} />}
+            </section>
+          )}
+        </Grid>
       )}
+
+      {preview.length > 0 && <WatersAhead stops={preview} />}
+
+      <ActionBar
+        note={
+          story ? (
+            zh ? (
+              "回答见闻后方可启航。"
+            ) : (
+              "Answer the Tiding before setting sail."
+            )
+          ) : !selected ? (
+            // The heading beside the button on a phone already says it.
+            <span className="short:hidden">
+              {uiString("choose_port", locale)}
+            </span>
+          ) : undefined
+        }
+      >
+        <ReadyBar ready={phaseSync.ready} members={members} />
+        <Button
+          size="lg"
+          disabled={!selected || !!story}
+          onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
+        >
+          🚢 {uiString("set_sail", locale)}
+        </Button>
+      </ActionBar>
     </div>
   );
+}
+
+function bringIntoView(el: HTMLElement | null) {
+  el?.scrollIntoView({ block: "nearest" });
 }
 
 // [HORIZON 02] The Temple port's two services: buy one of the two jade
 // pieces the keeper sets out, or pay a rite to lift a Burden. Both prices
 // come from the engine, so the button never quotes one figure and charges
 // another, and both are personal like the rest of the chart screen.
-function TempleShop({
-  game,
-  act,
-}: {
-  game: GameState;
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
-}) {
+function TempleShop({ game, act }: { game: GameState; act: Act }) {
   const { locale } = useLocale();
+  const zh = locale === "zh";
   const curios = game.templeCurioChoices
     .map((id) => curioById(id))
     .filter((c): c is Curio => Boolean(c));
@@ -487,85 +493,75 @@ function TempleShop({
   const curioCost = templeCurioCost(game);
   const shedCost = templeShedCost(game);
   return (
-    <div className="mt-3 space-y-3">
+    <div className="grid gap-3 border-t border-border pt-2.5">
       {curios.length > 0 && (
-        <div>
-          <div className="text-xs font-semibold mb-1.5">
-            {locale === "zh" ? (
+        <div className="grid gap-1.5">
+          <h4 className="text-sm font-bold">
+            {zh ? (
               `⛩️ 庙宇供品（每件 ${curioCost} ${uiString("gold", locale)}）`
             ) : (
               <>⛩️ The keeper&apos;s tray ({curioCost} Gold each)</>
             )}
-          </div>
-          {/* Buying a piece takes it off the tray, so the row centers what
-              is left instead of leaving a gap where the sale was made. */}
-          <div className="flex flex-wrap justify-center gap-2">
+          </h4>
+          {/* Buying a piece takes it off the tray, and the one left behind
+              spreads over the row instead of leaving a gap. */}
+          <Grid min="11rem">
             {curios.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-lg border border-teal-500/20 bg-background/50 p-2.5 w-full sm:w-[calc((100%_-_0.5rem)/2)]"
-              >
-                <div className="text-xs font-semibold">
+              <div key={c.id} className="pm-inset flex flex-col gap-1.5 p-2.5">
+                <div className="text-sm font-bold">
                   {c.icon} <Term term={c.name}>{tn(c, "name", locale)}</Term>
                 </div>
-                <div className="text-[11px] text-muted-foreground mb-2">
+                <p className="pm-wrap flex-1 text-xs text-muted-foreground">
                   {tn(c, "desc", locale)}
-                </div>
+                </p>
                 <Button
                   size="sm"
-                  variant="secondary"
-                  className="rounded-lg"
+                  variant="gold"
                   disabled={!canPay(game, curioCost)}
                   onClick={() => act((g, l) => takeTempleCurio(g, c.id, l))}
                 >
-                  {locale === "zh"
+                  {zh
                     ? `花费 ${curioCost} 金币获取`
                     : `Take it for ${curioCost} Gold`}
                 </Button>
               </div>
             ))}
-          </div>
+          </Grid>
         </div>
       )}
       {burdens.length > 0 && (
-        <div>
-          <div className="text-xs font-semibold mb-1.5">
-            {locale === "zh"
+        <div className="grid gap-1.5">
+          <h4 className="text-sm font-bold">
+            {zh
               ? `⛩️ 祈福卸下负担（${shedCost === 0 ? "香客免费" : `${shedCost} 金币`}）`
               : `⛩️ Rites to lift a Burden (${shedCost === 0 ? "free for the Pilgrim" : `${shedCost} Gold`})`}
-          </div>
-          <div className="space-y-2">
-            {burdens.map((b) => (
-              <div
-                key={b.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-rose-500/20 bg-rose-500/[0.04] p-2.5"
-              >
-                <div className="text-left">
-                  <div className="text-xs font-semibold">
-                    {b.icon} <Term term={b.name}>{tn(b, "name", locale)}</Term>
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {tn(b, "desc", locale)}
-                  </div>
+          </h4>
+          {burdens.map((b) => (
+            <div key={b.id} className="pm-row">
+              <div>
+                <div className="text-sm font-bold">
+                  {b.icon} <Term term={b.name}>{tn(b, "name", locale)}</Term>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="rounded-lg"
-                  disabled={!canPay(game, shedCost)}
-                  onClick={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
-                >
-                  {shedCost === 0
-                    ? locale === "zh"
-                      ? "免费消除"
-                      : "Lift it, free"
-                    : locale === "zh"
-                      ? `花费 ${shedCost} 金币消除`
-                      : `Lift it for ${shedCost} Gold`}
-                </Button>
+                <div className="pm-wrap text-xs text-muted-foreground">
+                  {tn(b, "desc", locale)}
+                </div>
               </div>
-            ))}
-          </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!canPay(game, shedCost)}
+                onClick={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
+              >
+                {shedCost === 0
+                  ? zh
+                    ? "免费消除"
+                    : "Lift it, free"
+                  : zh
+                    ? `花费 ${shedCost} 金币消除`
+                    : `Lift it for ${shedCost} Gold`}
+              </Button>
+            </div>
+          ))}
         </div>
       )}
     </div>

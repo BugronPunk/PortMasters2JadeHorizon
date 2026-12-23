@@ -155,7 +155,7 @@ test("receiveBackedCoverage credits the lender exactly the amount the backer cov
 // total default nothing ever called it. settleOutstandingDebts only recorded a
 // settlement when the borrower paid something, and that record is the one
 // signal that closes the loan on the server's ledger and resolves the pledge
-// (see aid:repay in src/server/realtime.ts). A borrower reaching the final
+// (see aid:repay in src/server/realtime/loans.ts). A borrower reaching the final
 // round with no Gold therefore stranded the loan open forever: the backer's
 // escrowed Gold was neither returned nor called, and the lender never received
 // the coverage that pledge existed for, in exactly the case Backing is for.

@@ -257,21 +257,28 @@ export async function run(baseUrl: string): Promise<void> {
       );
     });
 
-    await test("on a phone in landscape the page scrolls, so the phase is never squeezed", async () => {
+    await test("on a phone in landscape the phase keeps most of the screen, with the way forward in sight", async () => {
       await session.page.setViewportSize({ width: 750, height: 342 });
       // Every bar above the play area used to leave it under 100px of a
-      // 342px screen. It now takes its full height and the page scrolls.
-      const phone = await session.page.evaluate(() => {
-        const page = document.querySelector(".pm-game")!;
-        const stage = document.querySelector(".pm-game-stage")!;
-        return {
-          stage: stage.getBoundingClientRect().height,
-          scrolls: page.scrollHeight > page.clientHeight,
-        };
-      });
+      // 342px screen. The tabs now stand beside it and take width instead,
+      // and a phase too long for the panel scrolls inside it.
+      const stage = await session.page.locator(".pm-game-stage").boundingBox();
       assert(
-        phone.scrolls && phone.stage >= 342,
-        `expected a full height phase on a scrolling page, got ${JSON.stringify(phone)}`,
+        !!stage && stage.height >= 228 && stage.y + stage.height <= 342,
+        `expected the phase to keep two thirds of the screen, got ${JSON.stringify(stage)}`,
+      );
+      await session.page
+        .getByRole("button", { name: /Lock In Boon/i })
+        .first()
+        .click();
+      const next = session.page.getByRole("button", {
+        name: /Complete Purchase, Continue/i,
+      });
+      await next.waitFor({ timeout: 10_000 });
+      const box = await next.boundingBox();
+      assert(
+        !!box && box.y >= 0 && box.y + box.height <= 342,
+        `expected the way out of the market in sight, got ${JSON.stringify(box)}`,
       );
     });
   } finally {

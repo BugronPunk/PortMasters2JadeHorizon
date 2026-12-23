@@ -19,9 +19,9 @@ export type PlayerDetailData = {
   inventory: GameState["inventory"];
   workers: GameState["workers"];
   equippedModules: Module[];
-  // The ledger tail as English sentences, which every build reads.
+  // The ledger tail in English, for a reader whose build cannot read an entry.
   logs: string[];
-  // The same lines as recorded. A build from before them sends none.
+  // The same lines as recorded.
   entries?: LogLine[];
 };
 

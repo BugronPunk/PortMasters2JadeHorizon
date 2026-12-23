@@ -1,6 +1,5 @@
 "use client";
 
-import { Ban, ShieldMinus, ShieldPlus, Trash2, Undo2 } from "lucide-react";
 import type { SelfUser } from "@/lib/api";
 import type { AdminPlayer } from "@/lib/admin/actions";
 import { canModerate, type ModerationAction } from "@/lib/admin/rules";
@@ -8,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
 import { Avatar, OnlineDot, Pill } from "../shared";
+import { ACTION_LOOK } from "./AdminActionParts";
 import type { PendingAction } from "./PlayerActionDialog";
 
 function joinedOn(iso: string, locale: string): string {
@@ -45,18 +45,14 @@ export function PlayerRow({
     }).ok;
   const isMe = player.id === me.id;
   const selectable = allowed("ban");
+  const act = (kind: ModerationAction) => () => onAction({ kind, player });
 
   return (
-    <div
-      className={cn(
-        "pm-glass rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3",
-        selected && "ring-2 ring-teal-500/40",
-      )}
-    >
+    <li className="pm-card pm-account" data-selected={selected}>
       <label
         className={cn(
-          "flex items-center shrink-0",
-          selectable ? "cursor-pointer" : "opacity-30 cursor-not-allowed",
+          "pm-tick",
+          selectable ? "cursor-pointer" : "cursor-not-allowed opacity-35",
         )}
         title={
           selectable
@@ -70,7 +66,6 @@ export function PlayerRow({
       >
         <input
           type="checkbox"
-          className="h-4 w-4 accent-teal-600 cursor-pointer disabled:cursor-not-allowed"
           checked={selected}
           disabled={!selectable}
           onChange={() => onToggle(player.id)}
@@ -79,49 +74,49 @@ export function PlayerRow({
           }
         />
       </label>
-      <div className="relative shrink-0">
-        <Avatar hue={player.avatarHue} name={player.displayName} size={40} />
+      <span className="relative shrink-0">
+        <Avatar hue={player.avatarHue} name={player.displayName} size={38} />
         <OnlineDot
           online={player.online}
-          size={9}
-          className="absolute -bottom-0.5 -right-0.5 ring-2 ring-background"
+          className="absolute -right-0.5 -bottom-0.5 size-2.5 ring-2 ring-card"
         />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium truncate">{player.displayName}</span>
-          <span className="text-xs text-muted-foreground">
+      </span>
+
+      <div className="pm-account-who">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="pm-wrap min-w-0 font-bold">
+            {player.displayName}
+          </span>
+          <span className="pm-wrap min-w-0 text-xs text-muted-foreground">
             @{player.username}
           </span>
           {isMe && <Pill>{zh ? "你" : "you"}</Pill>}
           {player.role === "admin" && (
-            <Pill tone="rose">{zh ? "管理员" : "Admin"}</Pill>
+            <Pill tone="jade">{zh ? "管理员" : "Admin"}</Pill>
           )}
           {player.role === "moderator" && (
-            <Pill tone="amber">{zh ? "版主" : "Moderator"}</Pill>
+            <Pill tone="gold">{zh ? "版主" : "Moderator"}</Pill>
           )}
           {player.bannedAt && (
             <Pill tone="rose">{zh ? "已封禁" : "Banned"}</Pill>
           )}
         </div>
-        <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-2 flex-wrap">
-          <span>
+        <ul className="pm-account-facts">
+          <li>
             {zh ? "名望" : "Renown"} {player.renownLevel}
-          </span>
-          <span>·</span>
-          <span>
+          </li>
+          <li>
             {zh
               ? `完成 ${player.voyagesCompleted} 段航程`
               : `${player.voyagesCompleted} ${
                   player.voyagesCompleted === 1 ? "voyage" : "voyages"
                 }`}
-          </span>
-          <span>·</span>
-          <span>
+          </li>
+          <li>
             {zh ? "加入于" : "Joined"} {joinedOn(player.createdAt, locale)}
-          </span>
-          <span>·</span>
-          <span>
+          </li>
+          {/* The dot on the portrait already says so, and most are. */}
+          <li className={player.online ? undefined : "sr-only"}>
             {player.online
               ? zh
                 ? "在线"
@@ -129,70 +124,81 @@ export function PlayerRow({
               : zh
                 ? "离线"
                 : "Offline"}
-          </span>
-        </div>
+          </li>
+        </ul>
         {player.bannedAt && player.banReason && (
-          <div className="text-[11px] text-rose-600 dark:text-rose-300 mt-1 leading-relaxed">
+          <p className="pm-wrap text-xs text-vermilion-ink">
             {zh ? "封禁理由" : "Ban reason"}: {player.banReason}
-          </div>
+          </p>
         )}
       </div>
-      <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
-        {player.bannedAt
-          ? allowed("unban") && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="rounded-lg"
-                onClick={() => onAction({ kind: "unban", player })}
-              >
-                <Undo2 className="h-3.5 w-3.5" /> {zh ? "解除封禁" : "Lift ban"}
-              </Button>
-            )
-          : allowed("ban") && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="rounded-lg text-rose-600 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/10"
-                onClick={() => onAction({ kind: "ban", player })}
-              >
-                <Ban className="h-3.5 w-3.5" /> {zh ? "封禁" : "Ban"}
-              </Button>
-            )}
-        {allowed("promote") && !player.bannedAt && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-lg"
-            onClick={() => onAction({ kind: "promote", player })}
-          >
-            <ShieldPlus className="h-3.5 w-3.5" />{" "}
-            {zh ? "任命版主" : "Make moderator"}
-          </Button>
+
+      <div className="pm-account-actions">
+        {player.bannedAt ? (
+          <AccountAction
+            kind="unban"
+            show={allowed("unban")}
+            label={zh ? "解除封禁" : "Lift ban"}
+            onClick={act("unban")}
+          />
+        ) : (
+          <AccountAction
+            kind="ban"
+            show={allowed("ban")}
+            label={zh ? "封禁" : "Ban"}
+            onClick={act("ban")}
+          />
         )}
-        {allowed("demote") && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-lg"
-            onClick={() => onAction({ kind: "demote", player })}
-          >
-            <ShieldMinus className="h-3.5 w-3.5" />{" "}
-            {zh ? "撤销版主" : "Remove moderator"}
-          </Button>
-        )}
-        {allowed("delete") && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="rounded-lg text-rose-600 dark:text-rose-300 hover:bg-rose-500/10"
-            onClick={() => onAction({ kind: "delete", player })}
-            title={zh ? "删除此账号" : "Delete this account"}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        )}
+        <AccountAction
+          kind="promote"
+          show={allowed("promote") && !player.bannedAt}
+          label={zh ? "任命版主" : "Make moderator"}
+          onClick={act("promote")}
+        />
+        <AccountAction
+          kind="demote"
+          show={allowed("demote")}
+          label={zh ? "撤销版主" : "Remove moderator"}
+          onClick={act("demote")}
+        />
+        <AccountAction
+          kind="delete"
+          show={allowed("delete")}
+          label={zh ? "删除" : "Delete"}
+          title={zh ? "删除此账号" : "Delete this account"}
+          onClick={act("delete")}
+        />
       </div>
-    </div>
+    </li>
+  );
+}
+
+// One action on an account. The dangerous two are written in vermilion, so
+// they never read as the ordinary choice in the row.
+function AccountAction({
+  kind,
+  show,
+  label,
+  title,
+  onClick,
+}: {
+  kind: ModerationAction;
+  show: boolean;
+  label: string;
+  title?: string;
+  onClick: () => void;
+}) {
+  if (!show) return null;
+  const { icon: Icon, tone } = ACTION_LOOK[kind];
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className={cn(tone === "rose" && "text-vermilion-ink")}
+      title={title}
+      onClick={onClick}
+    >
+      <Icon /> {label}
+    </Button>
   );
 }

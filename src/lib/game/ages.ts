@@ -21,12 +21,12 @@ export type Age = {
   summaryZh: string;
 };
 
-const AGES: readonly Age[] = [
+export const AGES: readonly Age[] = [
   {
     id: "lender",
     name: "Age of the Lender",
     nameZh: "借贷时代",
-    icon: "🛡️",
+    icon: "🔐",
     summary:
       "Backing another captain's loan pays bonus Renown when the risk pays off.",
     summaryZh: "为同行船长的借款担保，若风险平安度过，可获得额外名望。",
@@ -44,7 +44,7 @@ const AGES: readonly Age[] = [
     id: "broker",
     name: "Age of the Broker",
     nameZh: "牙行时代",
-    icon: "📜",
+    icon: "🗞️",
     summary: "The Broker's Favor commission is 25% lighter.",
     summaryZh: "牙行恩惠的抽成减少 25%。",
   },
@@ -61,7 +61,6 @@ const AGE_EPOCH_MS = Date.UTC(2026, 0, 5);
 type AgeCycle = {
   age: Age;
   index: number;
-  startsAt: Date;
   endsAt: Date;
 };
 
@@ -74,38 +73,19 @@ function dateMs(date: number | Date): number {
   return Number.isFinite(ms) ? ms : AGE_EPOCH_MS;
 }
 
-export function ageCycleForDate(date: number | Date): AgeCycle {
-  const t = dateMs(date);
-  const cycle = Math.floor((t - AGE_EPOCH_MS) / AGE_DURATION_MS);
+export function currentAgeCycle(now: number | Date = new Date()): AgeCycle {
+  const cycle = Math.floor((dateMs(now) - AGE_EPOCH_MS) / AGE_DURATION_MS);
   const index =
     ((cycle % AGE_ORDER.length) + AGE_ORDER.length) % AGE_ORDER.length;
-  const startsAtMs = AGE_EPOCH_MS + cycle * AGE_DURATION_MS;
   return {
     age: ageById(AGE_ORDER[index]),
     index,
-    startsAt: new Date(startsAtMs),
-    endsAt: new Date(startsAtMs + AGE_DURATION_MS),
+    endsAt: new Date(AGE_EPOCH_MS + (cycle + 1) * AGE_DURATION_MS),
   };
 }
 
-function ageForDate(date: number | Date): Age {
-  return ageCycleForDate(date).age;
-}
-
-export function ageIdForDate(date: number | Date): AgeId {
-  return ageForDate(date).id;
-}
-
-export function currentAgeCycle(now: number | Date = new Date()): AgeCycle {
-  return ageCycleForDate(now);
-}
-
-function currentAge(now: number | Date = new Date()): Age {
-  return currentAgeCycle(now).age;
-}
-
 export function currentAgeId(now: number | Date = new Date()): AgeId {
-  return currentAge(now).id;
+  return currentAgeCycle(now).age.id;
 }
 
 export function ageDaysRemaining(

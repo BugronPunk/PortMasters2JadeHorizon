@@ -25,9 +25,9 @@ export async function GET(
       },
     },
   });
-  if (!room) return jsonError("Room not found", 404);
+  if (!room) return jsonError("Harbor not found", 404);
   if (!room.members.some((m) => m.userId === user.id)) {
-    return jsonError("Not a member of that room", 403);
+    return jsonError("Not a member of that harbor", 403);
   }
 
   return NextResponse.json({

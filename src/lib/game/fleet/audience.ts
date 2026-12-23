@@ -88,7 +88,7 @@ export function startFleetAudience(
   const made = makeFleetAudience(
     state.difficulty,
     state.leg,
-    state.captains.length,
+    state.captainsAtLegStart,
     seedBase,
     voyageEpoch,
   );

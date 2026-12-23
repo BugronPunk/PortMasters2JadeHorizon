@@ -751,9 +751,7 @@ test("every message is worded completely, whatever it names", () => {
 });
 
 test("the sweep writes every message in the catalog", () => {
-  const written = new Set(
-    transcript.map((line) => (typeof line === "string" ? "" : line.key)),
-  );
+  const written = new Set(transcript.map((line) => line.key));
   // No Tiding takes Reputation today, so nothing can write that one.
   const missed = Object.keys(LOG_CATALOG).filter(
     (key) => key !== "tiding.lostReputation" && !written.has(key as never),
@@ -764,20 +762,11 @@ test("the sweep writes every message in the catalog", () => {
   );
 });
 
-test("no line is still written as a sentence", () => {
-  const sentences = transcript.filter((line) => typeof line === "string");
-  assert(
-    sentences.length === 0,
-    `${sentences.length}, such as: ${sentences.slice(0, 5).join(" | ")}`,
-  );
-});
-
-// Another captain's details carry their ledger across builds, and whatever
-// their browser sends.
+// Another captain's details carry whatever their browser sends, which may be
+// running another build.
 suite("Ledger lines from another captain");
 
 const SENTENCE = "📜 The Imperial Writ is spent.";
-const CHINESE = renderLog(SENTENCE, "zh");
 const CATALOG: Record<string, LogMessage> = {
   "test.paid": {
     params: { gold: kinds.num, name: kinds.text },
@@ -788,14 +777,9 @@ const CATALOG: Record<string, LogMessage> = {
 const paid = (params: unknown) =>
   renderEntry({ key: "test.paid", params }, "en", CATALOG);
 
-test("a reply from an older build, with no entries, is still translated", () => {
-  assert(CHINESE !== SENTENCE, "the sentence has a Chinese form");
-  assert(renderShared(SENTENCE, undefined, "zh") === CHINESE, "translated");
-  assert(renderShared(SENTENCE, undefined, "en") === SENTENCE, "untouched");
-});
-
 test("an unknown key or a junk entry falls back to the sentence", () => {
   const junk = [
+    undefined,
     { key: "no.such.line" },
     { key: "toString" },
     { key: 5 },
@@ -806,7 +790,7 @@ test("an unknown key or a junk entry falls back to the sentence", () => {
   ];
   for (const entry of junk)
     assert(
-      renderShared(SENTENCE, entry, "zh") === CHINESE,
+      renderShared(SENTENCE, entry, "zh") === SENTENCE,
       `fell back for ${JSON.stringify(entry)}`,
     );
 });
@@ -814,11 +798,11 @@ test("an unknown key or a junk entry falls back to the sentence", () => {
 test("a keyed line is read from the entry, in the reader's language", () => {
   const clear = renderShared(SENTENCE, { key: "pirates.clear" }, "zh");
   assert(
-    clear === renderLog({ key: "pirates.clear" }, "zh") && clear !== CHINESE,
+    clear === renderLog({ key: "pirates.clear" }, "zh") && clear !== SENTENCE,
     "the catalog wrote it, not the sentence",
   );
   const broken = { key: "pirates.lostAll", params: { gold: "all" } };
-  assert(renderShared(SENTENCE, broken, "zh") === CHINESE, "bad value");
+  assert(renderShared(SENTENCE, broken, "zh") === SENTENCE, "bad value");
 });
 
 test("a keyed line is written only when every value fits", () => {

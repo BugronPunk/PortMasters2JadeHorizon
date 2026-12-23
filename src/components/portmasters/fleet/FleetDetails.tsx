@@ -7,17 +7,23 @@
 // Audience and the Fleet log. Split out of FleetLayer.tsx, which keeps the
 // dock, the setup dialog and the hooks that write Fleet onto the save.
 // =====================================================================
-import { useState, type ReactNode } from "react";
-import { BookOpen } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { BookOpen, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { Avatar, Grid, Notice, Pill, type Tone } from "../shared";
 import { edictById } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { CHART_TRAIT_INFO, type GameState } from "@/lib/game/types";
@@ -38,7 +44,6 @@ import {
   RED_SAILS_STAGE_HELP,
   audienceLevyDelivered,
   audienceLevyDone,
-  audienceLevyRemaining,
   commissionDelivered,
   commissionReward,
   ensignRenownMultiplier,
@@ -191,7 +196,7 @@ export function FleetDetails({
   const huntedThisRound = state.hunts.some(
     (h) => h.leg === state.leg && h.round === game.currentRound,
   );
-  const bountyCost = RED_SAILS_BOUNTY_PER_CAPTAIN * state.captains.length;
+  const bountyCost = RED_SAILS_BOUNTY_PER_CAPTAIN * state.captainsAtLegStart;
   const canHunt =
     role === "warship" &&
     me?.status === "sailing" &&
@@ -271,7 +276,7 @@ export function FleetDetails({
     state.audience && state.audience.leg === state.leg ? state.audience : null;
   const canDeliverLevy = trading && me?.status === "sailing";
 
-  // The Flagship sees the next leg's edict before the fleet reaches it.
+  // The Flagship sees the next leg's Edict before the fleet reaches it.
   const nextEdictId =
     role === "flagship" && state.leg < tier.legs.length
       ? game.assessments.find(
@@ -290,273 +295,184 @@ export function FleetDetails({
         }))
       : [];
 
+  const zh = locale === "zh";
+  const fine = "text-xs text-muted-foreground";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* [FLEET 12] From 768px up the briefing flows into two balanced
-          columns, in the same order, rather than one 32rem column several
-          screens tall. No section is split between the columns. */}
-      <DialogContent className="max-w-lg md:w-[calc(100%-2rem)] md:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>⚓ {tx(FLEET_MODE_NAME)}</DialogTitle>
+      <DialogContent size="xl">
+        <DialogHeader icon="⚓">
+          <DialogTitle>{tx(FLEET_MODE_NAME)}</DialogTitle>
           <DialogDescription>{tierName}</DialogDescription>
         </DialogHeader>
-        <div className="text-[13px] md:columns-2 md:gap-6 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0">
+        <DialogBody>
+          {/* [FLEET 12] The briefing flows into two balanced columns where
+              the window has room for both. What a captain can act on comes
+              first, and what they may look up comes after it. */}
           {status}
-          <section>
-            <h3 className="mb-1 font-semibold">{tx(FLEET_UI.briefing)}</h3>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-              {state.outcome !== null && (
+          <div className="pm-columns">
+            <Panel
+              tone="teal"
+              icon="🚩"
+              title={
                 <>
-                  <dt className="text-muted-foreground">
-                    {tx(FLEET_UI.result)}
-                  </dt>
-                  <dd data-fleet-outcome={state.outcome}>
-                    🏁 {tx(FLEET_ENDINGS[state.outcome])}
-                  </dd>
+                  {tx(FLEET_UI.roles)}
+                  {fleetColon(locale)}
+                  {role ? tx(FLEET_ROLES[role]) : tx(FLEET_UI.noRole)}
                 </>
-              )}
-              <dt className="text-muted-foreground">{tx(FLEET_UI.legs)}</dt>
-              <dd>{tier.legs.join(" · ")}</dd>
-              <dt className="text-muted-foreground">
-                {tx(FLEET_UI.tributeByLeg)}
-              </dt>
-              <dd>{tier.tributePerCaptain.join(separator)}</dd>
-              <dt className="text-muted-foreground">{tx(FLEET_UI.pardons)}</dt>
-              <dd>{pardons}</dd>
-              <dt className="text-muted-foreground">{tx(FLEET_UI.rescues)}</dt>
-              <dd>{rescues}</dd>
-              <dt className="text-muted-foreground">
-                {tx(FLEET_UI.ensignCurrent)}
-              </dt>
-              <dd data-fleet-ensign-state={state.ensign}>
-                {ensignLabel(state.ensign, locale)}
-                {state.ensign > 0 && (
-                  <span className="block text-[11px] text-muted-foreground">
-                    {tx(FLEET_UI.ensignRenown)} +
-                    {Math.round(
-                      (ensignRenownMultiplier(state.ensign) - 1) * 100,
-                    )}
-                    %
-                  </span>
-                )}
-              </dd>
-            </dl>
-            {ensignRule && (
-              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                {tx(ensignRule)}
-              </p>
-            )}
-          </section>
-          <section>
-            <h3 className="mb-1 font-semibold">{tx(FLEET_UI.captains)}</h3>
-            <ul className="space-y-1">
-              {state.captains.map((c) => (
-                <li
-                  key={c.userId}
-                  className="flex items-start justify-between gap-3"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate">{c.name}</span>
-                    <span className="block text-[11px] text-muted-foreground">
-                      {c.role ? tx(FLEET_ROLES[c.role]) : tx(FLEET_UI.noRole)}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right text-muted-foreground">
-                    {tx(
-                      c.status === "sailing"
-                        ? FLEET_UI.sailing
-                        : FLEET_UI.laidUp,
-                    )}{" "}
-                    · {c.deposited} {tx(FLEET_UI.gold)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section
-            className="rounded-xl border border-teal-500/25 px-2.5 py-2"
-            data-fleet-orders
-          >
-            <h3 className="mb-1 font-semibold">
-              {tx(FLEET_UI.roles)}
-              {fleetColon(locale)}
-              {role ? tx(FLEET_ROLES[role]) : tx(FLEET_UI.noRole)}
-            </h3>
-            {role && (
-              <p className="mb-1.5 text-[12px] leading-snug text-muted-foreground">
-                {tx(FLEET_ROLE_PASSIVE[role])}
-              </p>
-            )}
-            {order && role ? (
-              <div className="space-y-1.5">
-                <p className="font-medium">🚩 {tx(FLEET_ROLES[role].order)}</p>
-                <p className="text-[12px] leading-snug text-muted-foreground">
-                  {tx(FLEET_ORDER_HELP[order])}
-                </p>
-                {order === "open_stores" && !used && (
-                  <label className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                    <span className="text-muted-foreground">
-                      {tx(FLEET_UI.orderTarget)}
-                    </span>
-                    <select
-                      value={chosenTarget}
-                      onChange={(e) => setTarget(e.target.value)}
-                      className="h-8 max-w-full rounded-lg border border-border/70 bg-card/80 px-2 text-[12px]"
-                    >
-                      {sailing.map((c) => (
-                        <option key={c.userId} value={c.userId}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    className="h-8 rounded-lg"
-                    disabled={
-                      used ||
-                      !onChart ||
-                      me?.status !== "sailing" ||
-                      (order === "open_stores" && !chosenTarget)
-                    }
-                    onClick={() =>
-                      onOrder(
-                        order === "open_stores" ? chosenTarget : undefined,
-                      )
-                    }
-                  >
-                    {used ? tx(FLEET_UI.orderUsed) : tx(FLEET_UI.orderNow)}
-                  </Button>
-                  {!used && !onChart && (
-                    <span className="text-[11px] text-muted-foreground">
-                      {tx(FLEET_UI.orderOnChart)}
-                    </span>
+              }
+              data-fleet-orders
+            >
+              {role && <p className={fine}>{tx(FLEET_ROLE_PASSIVE[role])}</p>}
+              {order && role ? (
+                <div className="pm-inset grid gap-2 px-3 py-2.5">
+                  <div>
+                    <p className="text-sm font-bold">
+                      {tx(FLEET_ROLES[role].order)}
+                    </p>
+                    <p className={fine}>{tx(FLEET_ORDER_HELP[order])}</p>
+                  </div>
+                  {order === "open_stores" && !used && (
+                    <Field label={tx(FLEET_UI.orderTarget)}>
+                      <Select
+                        value={chosenTarget}
+                        onChange={(e) => setTarget(e.target.value)}
+                      >
+                        {sailing.map((c) => (
+                          <option key={c.userId} value={c.userId}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
                   )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      disabled={
+                        used ||
+                        !onChart ||
+                        me?.status !== "sailing" ||
+                        (order === "open_stores" && !chosenTarget)
+                      }
+                      onClick={() =>
+                        onOrder(
+                          order === "open_stores" ? chosenTarget : undefined,
+                        )
+                      }
+                    >
+                      {used ? tx(FLEET_UI.orderUsed) : tx(FLEET_UI.orderNow)}
+                    </Button>
+                    {!used && !onChart && (
+                      <span className={fine}>{tx(FLEET_UI.orderOnChart)}</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <p className="text-[12px] text-muted-foreground">
-                {tx(FLEET_UI.noRoleNote)}
-              </p>
-            )}
-            {nextEdict && (
-              <p className="mt-1.5 text-[12px]">
-                🔮 {tx(FLEET_UI.nextEdict)}
-                {fleetColon(locale)}
-                {nextEdict.icon}{" "}
-                {locale === "zh"
-                  ? (nextEdict.nameZh ?? nextEdict.name)
-                  : nextEdict.name}
-              </p>
-            )}
-            {scoutSight.length > 0 && (
-              <p className="mt-1.5 text-[12px]">
-                🧭 {tx(FLEET_UI.scoutSight)}
-                {fleetColon(locale)}
-                {scoutSight
-                  .map(({ port, trait }) => {
-                    const info = trait ? CHART_TRAIT_INFO[trait] : undefined;
-                    const name = fleetPortName(port, locale);
-                    if (!info) return name;
-                    const traitName =
-                      locale === "zh" ? (info.nameZh ?? info.name) : info.name;
-                    return `${name} · ${info.icon} ${traitName}`;
-                  })
-                  .join(separator)}
-              </p>
-            )}
-          </section>
-          <section
-            className="rounded-xl border border-rose-500/25 px-2.5 py-2"
-            data-fleet-red-sails-panel
-          >
-            <h3 className="mb-1 flex flex-wrap items-baseline gap-x-1.5 font-semibold">
-              <span>🏴 {tx(FLEET_UI.redSails)}</span>
-              <span className="text-[12px] font-normal text-muted-foreground">
-                {tx(FLEET_UI.redSailsStage)}
-                {fleetColon(locale)}
-                {tx(stage)} · {state.redSails}
-              </span>
-            </h3>
-            <p className="text-[12px] leading-snug text-muted-foreground">
-              {tx(RED_SAILS_STAGE_HELP[stageId])}
-            </p>
-            {blockadePort && (
-              <p className="mt-1.5 text-[12px] text-rose-700 dark:text-rose-300">
-                ⛔ {tx(FLEET_UI.redSailsClosed)}
-                {fleetColon(locale)}
-                {fleetPortName(blockadePort, locale)}
-              </p>
-            )}
-            {redSailsEffects?.escortCover && (
-              <p className="mt-1.5 text-[12px] text-teal-700 dark:text-teal-300">
-                🛡️ {tx(FLEET_UI.redSailsCover)}
-              </p>
-            )}
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <div className="min-w-0 rounded-lg border border-border/60 px-2 py-1.5">
-                <p className="font-medium">⚔️ {tx(FLEET_UI.redSailsHunt)}</p>
-                <p className="text-[11px] leading-snug text-muted-foreground">
-                  {tx(FLEET_UI.redSailsHuntNote)} {RED_SAILS_HUNT_COST}{" "}
-                  {tx(FLEET_UI.gold)}
+              ) : (
+                <p className={fine}>{tx(FLEET_UI.noRoleNote)}</p>
+              )}
+              {nextEdict && (
+                <p className="text-sm">
+                  🔮 {tx(FLEET_UI.nextEdict)}
+                  {fleetColon(locale)}
+                  <strong>
+                    {nextEdict.icon}{" "}
+                    {zh ? (nextEdict.nameZh ?? nextEdict.name) : nextEdict.name}
+                  </strong>
                 </p>
-                {role === "warship" && (
+              )}
+              {scoutSight.length > 0 && (
+                <p className="text-sm">
+                  🧭 {tx(FLEET_UI.scoutSight)}
+                  {fleetColon(locale)}
+                  {scoutSight
+                    .map(({ port, trait }) => {
+                      const info = trait ? CHART_TRAIT_INFO[trait] : undefined;
+                      const name = fleetPortName(port, locale);
+                      if (!info) return name;
+                      const traitName = zh
+                        ? (info.nameZh ?? info.name)
+                        : info.name;
+                      return `${name} · ${info.icon} ${traitName}`;
+                    })
+                    .join(separator)}
+                </p>
+              )}
+            </Panel>
+
+            <Panel
+              tone="rose"
+              icon="🏴"
+              title={tx(FLEET_UI.redSails)}
+              aside={
+                <Pill tone="rose">
+                  {tx(stage)} · {state.redSails}
+                </Pill>
+              }
+              data-fleet-red-sails-panel
+            >
+              <p className={fine}>{tx(RED_SAILS_STAGE_HELP[stageId])}</p>
+              {blockadePort && (
+                <Notice tone="rose" icon="⛔" role="status">
+                  {tx(FLEET_UI.redSailsClosed)}
+                  {fleetColon(locale)}
+                  {fleetPortName(blockadePort, locale)}
+                </Notice>
+              )}
+              {redSailsEffects?.escortCover && (
+                <Notice tone="jade" icon="🛡️">
+                  {tx(FLEET_UI.redSailsCover)}
+                </Notice>
+              )}
+              <Grid min="10rem" className="gap-2">
+                <Choice
+                  icon="⚔️"
+                  title={tx(FLEET_UI.redSailsHunt)}
+                  help={`${tx(FLEET_UI.redSailsHuntNote)} ${RED_SAILS_HUNT_COST} ${tx(FLEET_UI.gold)}`}
+                >
+                  {role === "warship" && (
+                    <Button size="sm" disabled={!canHunt} onClick={onHunt}>
+                      {huntedThisRound
+                        ? tx(FLEET_UI.redSailsHuntUsed)
+                        : tx(FLEET_UI.redSailsHunt)}
+                    </Button>
+                  )}
+                </Choice>
+                <Choice
+                  icon="💰"
+                  title={tx(FLEET_UI.redSailsBounty)}
+                  help={`${tx(FLEET_UI.redSailsBountyNote)} ${bountyCost} ${tx(FLEET_UI.gold)}`}
+                >
                   <Button
                     size="sm"
-                    className="mt-1.5 h-8 rounded-lg"
-                    disabled={!canHunt}
-                    onClick={onHunt}
+                    variant="outline"
+                    disabled={!canBounty}
+                    onClick={onBounty}
                   >
-                    {huntedThisRound
-                      ? tx(FLEET_UI.redSailsHuntUsed)
-                      : tx(FLEET_UI.redSailsHunt)}
+                    {tx(FLEET_UI.redSailsBounty)}
                   </Button>
-                )}
-              </div>
-              <div className="min-w-0 rounded-lg border border-border/60 px-2 py-1.5">
-                <p className="font-medium">💰 {tx(FLEET_UI.redSailsBounty)}</p>
-                <p className="text-[11px] leading-snug text-muted-foreground">
-                  {tx(FLEET_UI.redSailsBountyNote)} {bountyCost}{" "}
-                  {tx(FLEET_UI.gold)}
-                </p>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="mt-1.5 h-8 rounded-lg"
-                  disabled={!canBounty}
-                  onClick={onBounty}
-                >
-                  {tx(FLEET_UI.redSailsBounty)}
-                </Button>
-              </div>
-            </div>
-            {!onChart && (
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
-                {tx(FLEET_UI.redSailsOnChart)}
-              </p>
-            )}
-          </section>
-          <section
-            className="rounded-xl border border-amber-500/25 px-2.5 py-2"
-            data-fleet-commissions
-          >
-            <h3 className="mb-1 flex flex-wrap items-baseline gap-x-1.5 font-semibold">
-              <span>📜 {tx(FLEET_UI.commissions)}</span>
-              <span className="text-[12px] font-normal text-muted-foreground">
-                {tx(FLEET_UI.honor)}
-                {fleetColon(locale)}
-                {state.honor}
-              </span>
-            </h3>
-            {openCommissions.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">
-                {tx(FLEET_UI.commissionNoOpen)}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {openCommissions.map((commission) => (
+                </Choice>
+              </Grid>
+              {!onChart && (
+                <p className={fine}>{tx(FLEET_UI.redSailsOnChart)}</p>
+              )}
+            </Panel>
+
+            <Panel
+              tone="gold"
+              icon="📜"
+              title={tx(FLEET_UI.commissions)}
+              aside={
+                <Pill tone="violet">
+                  {tx(FLEET_UI.honor)} {state.honor}
+                </Pill>
+              }
+              data-fleet-commissions
+            >
+              {openCommissions.length === 0 ? (
+                <p className={fine}>{tx(FLEET_UI.commissionNoOpen)}</p>
+              ) : (
+                openCommissions.map((commission) => (
                   <CommissionCard
                     key={commission.id}
                     commission={commission}
@@ -566,353 +482,551 @@ export function FleetDetails({
                     canDeliver={canDeliver}
                     onDeliver={onDeliver}
                   />
-                ))}
-              </div>
-            )}
-            {!trading && (
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
-                {tx(FLEET_UI.commissionTradeOnly)}
-              </p>
-            )}
-            {merchantSailing && openCommissions.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
-                🛒 {tx(FLEET_UI.commissionMerchant)}
-              </p>
-            )}
-            {pastCommissions.length > 0 && (
-              <div className="mt-2">
-                <p className="text-[11px] font-semibold text-muted-foreground">
-                  {tx(FLEET_UI.commissionHistory)}
-                </p>
-                <ul className="mt-0.5 space-y-0.5 text-[12px] text-muted-foreground">
-                  {pastCommissions.map((c) => (
-                    <li key={c.id}>
-                      📜 {fleetCommissionName(c.id, locale)} ·{" "}
-                      {tx(
-                        c.completed
-                          ? FLEET_UI.commissionCompleted
-                          : FLEET_UI.commissionExpired,
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-          <section
-            className="rounded-xl border border-sky-500/25 px-2.5 py-2"
-            data-fleet-council
-          >
-            <h3 className="mb-1 flex flex-wrap items-baseline gap-x-1.5 font-semibold">
-              <span>🏛️ {tx(FLEET_UI.council)}</span>
-              <span className="text-[12px] font-normal text-muted-foreground">
-                {tx(FLEET_UI.talents)} · {tx(FLEET_UI.honor)}
-                {fleetColon(locale)}
-                {state.honor}
-              </span>
-            </h3>
-            <p className="text-[12px] leading-snug text-muted-foreground">
-              {councilOpen
-                ? tx(FLEET_UI.councilOpen)
-                : tx(FLEET_UI.councilNoCouncil)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {tx(FLEET_UI.councilWinner)}
-            </p>
-            {state.talents.length === 0 && !councilOpen && (
-              <p className="mt-1 text-[12px] text-muted-foreground">
-                {tx(FLEET_UI.councilNone)}
-              </p>
-            )}
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {FLEET_TALENT_BRANCH_IDS.map((branch) => {
-                const info = FLEET_TALENT_BRANCHES[branch];
-                const next = nextTalentFor(state.talents, branch);
-                return (
-                  <div
-                    key={branch}
-                    className="min-w-0 rounded-lg border border-border/60 px-2 py-1.5"
-                    data-fleet-branch={branch}
-                  >
-                    <p className="font-medium">{tx(info)}</p>
-                    <ul className="mt-1 space-y-1.5">
-                      {info.talents.map((name, i) => {
-                        const id = talentId(branch, i + 1);
-                        const owned = state.talents.includes(id);
-                        const isNext = next === id;
-                        const votes = voteCounts.get(id) ?? [];
-                        const mine = myVote === id;
-                        return (
-                          <li key={id} className="min-w-0 text-[12px]">
-                            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-0.5">
-                              <span className="min-w-0 leading-snug">
-                                <span
-                                  className={
-                                    owned ? "font-semibold" : undefined
-                                  }
-                                >
-                                  {tx(name)}
-                                </span>
-                                <span className="block text-[11px] text-muted-foreground">
-                                  {tx(FLEET_TALENT_HELP[id])}
-                                </span>
-                              </span>
-                              <span className="shrink-0 text-[11px] text-muted-foreground">
-                                {tx(FLEET_UI.councilCost)} {talentCost(id)}
-                              </span>
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                              {owned ? (
-                                <span className="rounded-full border border-teal-500/30 px-1.5 py-0.5 text-[10px] text-teal-700 dark:text-teal-300">
-                                  ✓ {tx(FLEET_UI.councilOwned)}
-                                </span>
-                              ) : isNext ? (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant={mine ? "default" : "secondary"}
-                                    className="h-7 rounded-lg px-2 text-[11px]"
-                                    disabled={!councilOpen}
-                                    aria-pressed={mine}
-                                    data-fleet-vote={id}
-                                    onClick={() => onVote(id)}
-                                  >
-                                    {mine
-                                      ? tx(FLEET_UI.councilVoted)
-                                      : tx(FLEET_UI.councilVote)}
-                                  </Button>
-                                  {votes.length > 0 && (
-                                    <span className="min-w-0 text-[11px] text-muted-foreground">
-                                      {tx(FLEET_UI.councilVotes)} {votes.length}{" "}
-                                      · {fleetNameList(votes, locale === "zh")}
-                                    </span>
-                                  )}
-                                </>
-                              ) : (
-                                <span className="text-[10px] text-muted-foreground">
-                                  {tx(FLEET_UI.councilLocked)}
-                                </span>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-          <section
-            className="rounded-xl border border-violet-500/25 px-2.5 py-2"
-            data-fleet-tiding
-          >
-            <h3 className="mb-1 flex flex-wrap items-baseline gap-x-1.5 font-semibold">
-              <span>📖 {tx(FLEET_UI.tidings)}</span>
-              {tidingDef && (
-                <span className="text-[12px] font-normal text-muted-foreground">
-                  {tx(tidingDef.name)}
-                </span>
+                ))
               )}
-            </h3>
-            {!tidingDef || !tiding ? (
-              <p className="text-[12px] text-muted-foreground">
-                {tx(FLEET_UI.tidingNoTiding)}
-              </p>
-            ) : (
-              <>
-                <p className="text-[12px] leading-snug text-muted-foreground">
-                  {tx(tidingDef.story)}
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {tiding.choice !== null
-                    ? tx(FLEET_UI.tidingAnswered)
-                    : tidingRound
-                      ? tx(FLEET_UI.tidingWinner)
-                      : tx(FLEET_UI.tidingNoAnswer)}
-                </p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {(["a", "b"] as const).map((optionId) => {
-                    const option = tidingDef.options[optionId];
-                    const votes = tidingVoteCounts.get(optionId) ?? [];
-                    const mine = myTidingVote === optionId;
-                    return (
-                      <div
-                        key={optionId}
-                        className="min-w-0 rounded-lg border border-border/60 px-2 py-1.5"
-                        data-fleet-tiding-option={optionId}
-                      >
-                        <p className="font-medium">{tx(option.name)}</p>
-                        <p className="text-[11px] leading-snug text-muted-foreground">
-                          {tx(option.help)}
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {!trading && (
+                <p className={fine}>{tx(FLEET_UI.commissionTradeOnly)}</p>
+              )}
+              {merchantSailing && openCommissions.length > 0 && (
+                <p className={fine}>🛒 {tx(FLEET_UI.commissionMerchant)}</p>
+              )}
+              {pastCommissions.length > 0 && (
+                <div className={fine}>
+                  <p className="font-bold">{tx(FLEET_UI.commissionHistory)}</p>
+                  <ul>
+                    {pastCommissions.map((c) => (
+                      <li key={c.id}>
+                        {fleetCommissionName(c.id, locale)} ·{" "}
+                        {tx(
+                          c.completed
+                            ? FLEET_UI.commissionCompleted
+                            : FLEET_UI.commissionExpired,
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Panel>
+
+            <Panel
+              tone="violet"
+              icon="📖"
+              title={tx(FLEET_UI.tidings)}
+              aside={
+                tidingDef && <Pill tone="violet">{tx(tidingDef.name)}</Pill>
+              }
+              data-fleet-tiding
+            >
+              {!tidingDef || !tiding ? (
+                <p className={fine}>{tx(FLEET_UI.tidingNoTiding)}</p>
+              ) : (
+                <>
+                  <p className="text-sm">{tx(tidingDef.story)}</p>
+                  <p className={fine}>
+                    {tiding.choice !== null
+                      ? tx(FLEET_UI.tidingAnswered)
+                      : tidingRound
+                        ? tx(FLEET_UI.tidingWinner)
+                        : tx(FLEET_UI.tidingNoAnswer)}
+                  </p>
+                  <Grid min="10rem" className="gap-2">
+                    {(["a", "b"] as const).map((optionId) => {
+                      const option = tidingDef.options[optionId];
+                      const votes = tidingVoteCounts.get(optionId) ?? [];
+                      const mine = myTidingVote === optionId;
+                      return (
+                        <Choice
+                          key={optionId}
+                          title={tx(option.name)}
+                          help={tx(option.help)}
+                          data-fleet-tiding-option={optionId}
+                        >
                           {!option.odds && (
-                            <span className="text-[11px] text-teal-700 dark:text-teal-300">
+                            <span className="text-xs font-bold text-jade-ink">
                               {effectText(option.effect)}
                             </span>
                           )}
                           {option.odds && exactOdds && (
-                            <span className="rounded-full border border-border/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                              {tx(FLEET_UI.tidingChance)}
-                              {fleetColon(locale)}
+                            <Pill>
+                              {tx(FLEET_UI.tidingChance)}{" "}
                               {Math.round(option.odds.chance * 100)}%
-                            </span>
+                            </Pill>
                           )}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
                           <Button
                             size="sm"
-                            variant={mine ? "default" : "secondary"}
-                            className="h-7 rounded-lg px-2 text-[11px]"
+                            variant={mine ? "default" : "outline"}
                             disabled={!tidingOpen}
                             aria-pressed={mine}
                             data-fleet-tiding-vote={optionId}
                             onClick={() => onVoteTiding(optionId)}
                           >
+                            {mine && <Check />}
                             {mine
                               ? tx(FLEET_UI.tidingVoted)
                               : tx(FLEET_UI.tidingVote)}
                           </Button>
                           {votes.length > 0 && (
-                            <span className="min-w-0 text-[11px] text-muted-foreground">
+                            <span className={fine}>
                               {tx(FLEET_UI.tidingVotes)} {votes.length} ·{" "}
-                              {fleetNameList(votes, locale === "zh")}
+                              {fleetNameList(votes, zh)}
                             </span>
                           )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {tidingAsksVolunteer(tiding.id) && tiding.choice === null && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-                    <span className="text-muted-foreground">
-                      {tx(FLEET_UI.tidingVolunteer)}
-                      {fleetColon(locale)}
-                      {tiding.volunteer
-                        ? nameOf(tiding.volunteer)
-                        : tx(FLEET_UI.tidingVolunteerNone)}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-7 rounded-lg px-2 text-[11px]"
-                      disabled={
-                        !tidingOpen ||
-                        (!!tiding.volunteer && tiding.volunteer !== myUserId)
-                      }
-                      data-fleet-tiding-volunteer
-                      onClick={onVolunteerTiding}
-                    >
-                      {tiding.volunteer === myUserId
-                        ? tx(FLEET_UI.tidingVolunteered)
-                        : tx(FLEET_UI.tidingVolunteer)}
-                    </Button>
-                  </div>
-                )}
-                {tiding.choice !== null && tidingOut && (
-                  <div className="mt-2 rounded-lg border border-violet-500/30 bg-violet-500/5 px-2 py-1.5 text-[12px]">
-                    <p>
-                      🏳️ {tx(FLEET_UI.tidingChosen)}
-                      {fleetColon(locale)}
-                      <strong>{tx(tidingOut.option.name)}</strong>
-                    </p>
-                    {tidingOut.succeeded !== null && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {tx(
-                          tidingOut.succeeded
-                            ? FLEET_UI.tidingSuccess
-                            : FLEET_UI.tidingFailure,
-                        )}
-                      </p>
-                    )}
-                    {effectText(tidingOut.effect) && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {effectText(tidingOut.effect)}
-                      </p>
-                    )}
-                    {tiding.volunteer && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {tx(FLEET_UI.tidingVolunteerNamed)}
+                        </Choice>
+                      );
+                    })}
+                  </Grid>
+                  {tidingAsksVolunteer(tiding.id) && tiding.choice === null && (
+                    <div className="pm-row">
+                      <span className="text-xs">
+                        {tx(FLEET_UI.tidingVolunteer)}
                         {fleetColon(locale)}
-                        {nameOf(tiding.volunteer)}
-                      </p>
-                    )}
+                        <strong>
+                          {tiding.volunteer
+                            ? nameOf(tiding.volunteer)
+                            : tx(FLEET_UI.tidingVolunteerNone)}
+                        </strong>
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          !tidingOpen ||
+                          (!!tiding.volunteer && tiding.volunteer !== myUserId)
+                        }
+                        data-fleet-tiding-volunteer
+                        onClick={onVolunteerTiding}
+                      >
+                        {tiding.volunteer === myUserId
+                          ? tx(FLEET_UI.tidingVolunteered)
+                          : tx(FLEET_UI.tidingVolunteer)}
+                      </Button>
+                    </div>
+                  )}
+                  {tiding.choice !== null && tidingOut && (
+                    <Notice
+                      tone="violet"
+                      icon="🏳️"
+                      title={
+                        <>
+                          {tx(FLEET_UI.tidingChosen)}
+                          {fleetColon(locale)}
+                          {tx(tidingOut.option.name)}
+                        </>
+                      }
+                      className="text-xs"
+                    >
+                      {tidingOut.succeeded !== null && (
+                        <p>
+                          {tx(
+                            tidingOut.succeeded
+                              ? FLEET_UI.tidingSuccess
+                              : FLEET_UI.tidingFailure,
+                          )}
+                        </p>
+                      )}
+                      {effectText(tidingOut.effect) && (
+                        <p>{effectText(tidingOut.effect)}</p>
+                      )}
+                      {tiding.volunteer && (
+                        <p>
+                          {tx(FLEET_UI.tidingVolunteerNamed)}
+                          {fleetColon(locale)}
+                          {nameOf(tiding.volunteer)}
+                        </p>
+                      )}
+                    </Notice>
+                  )}
+                </>
+              )}
+            </Panel>
+
+            {audience && (
+              <AudiencePanel
+                audience={audience}
+                state={state}
+                game={game}
+                locale={locale}
+                canDeliver={canDeliverLevy}
+                onDeliver={onDeliverLevy}
+              />
+            )}
+
+            <Panel
+              tone="tide"
+              icon="🏛️"
+              title={tx(FLEET_UI.council)}
+              aside={
+                <Pill tone="violet">
+                  {tx(FLEET_UI.honor)} {state.honor}
+                </Pill>
+              }
+              className="pm-columns-span"
+              data-fleet-council
+            >
+              <p className={fine}>
+                {councilOpen
+                  ? tx(FLEET_UI.councilOpen)
+                  : tx(FLEET_UI.councilNoCouncil)}{" "}
+                {tx(FLEET_UI.councilWinner)}{" "}
+                {state.talents.length === 0 &&
+                  !councilOpen &&
+                  tx(FLEET_UI.councilNone)}
+              </p>
+              <Grid min="13rem" className="gap-2.5">
+                {FLEET_TALENT_BRANCH_IDS.map((branch) => {
+                  const info = FLEET_TALENT_BRANCHES[branch];
+                  const next = nextTalentFor(state.talents, branch);
+                  return (
+                    <div
+                      key={branch}
+                      className="pm-inset min-w-0 px-3 py-2"
+                      data-fleet-branch={branch}
+                    >
+                      <h4 className="text-sm font-bold">{tx(info)}</h4>
+                      <ul className="divide-y divide-border">
+                        {info.talents.map((name, i) => {
+                          const id = talentId(branch, i + 1);
+                          const owned = state.talents.includes(id);
+                          const isNext = next === id;
+                          const votes = voteCounts.get(id) ?? [];
+                          const mine = myVote === id;
+                          return (
+                            <li key={id} className="grid gap-1 py-2">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span
+                                  className={cn(
+                                    "pm-wrap min-w-0 text-sm font-semibold",
+                                    !owned &&
+                                      !isNext &&
+                                      "text-muted-foreground",
+                                  )}
+                                >
+                                  {tx(name)}
+                                </span>
+                                <span className={cn(fine, "shrink-0")}>
+                                  {tx(FLEET_UI.councilCost)} {talentCost(id)}
+                                </span>
+                              </div>
+                              <p className={fine}>
+                                {tx(FLEET_TALENT_HELP[id])}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {owned ? (
+                                  <Pill tone="jade">
+                                    <Check aria-hidden />{" "}
+                                    {tx(FLEET_UI.councilOwned)}
+                                  </Pill>
+                                ) : isNext ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant={mine ? "default" : "outline"}
+                                      disabled={!councilOpen}
+                                      aria-pressed={mine}
+                                      data-fleet-vote={id}
+                                      onClick={() => onVote(id)}
+                                    >
+                                      {mine && <Check />}
+                                      {mine
+                                        ? tx(FLEET_UI.councilVoted)
+                                        : tx(FLEET_UI.councilVote)}
+                                    </Button>
+                                    {votes.length > 0 && (
+                                      <span className={fine}>
+                                        {tx(FLEET_UI.councilVotes)}{" "}
+                                        {votes.length} ·{" "}
+                                        {fleetNameList(votes, zh)}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className={fine}>
+                                    🔒 {tx(FLEET_UI.councilLocked)}
+                                  </span>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </Grid>
+            </Panel>
+
+            <Panel icon="👥" title={tx(FLEET_UI.captains)}>
+              <ul className="divide-y divide-border">
+                {state.captains.map((c, i) => (
+                  <li
+                    key={c.userId}
+                    className="flex items-center gap-2.5 py-1.5"
+                  >
+                    {/* The fleet record keeps no avatar hue, so each berth
+                        wears its own. */}
+                    <Avatar
+                      hue={(i * 95 + 170) % 360}
+                      name={c.name}
+                      size={28}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="pm-wrap block text-sm leading-tight font-bold">
+                        {c.name}
+                      </span>
+                      <span className={cn(fine, "block")}>
+                        {c.role ? tx(FLEET_ROLES[c.role]) : tx(FLEET_UI.noRole)}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      <span className="pm-num text-xs">
+                        {c.deposited} {tx(FLEET_UI.gold)}
+                      </span>
+                      <Pill tone={c.status === "sailing" ? "jade" : "amber"}>
+                        {tx(
+                          c.departedLeg !== null
+                            ? FLEET_UI.departed
+                            : c.status === "sailing"
+                              ? FLEET_UI.sailing
+                              : FLEET_UI.laidUp,
+                        )}
+                      </Pill>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+
+            <Panel icon="🗺️" title={tx(FLEET_UI.briefing)}>
+              <dl>
+                {state.outcome !== null && (
+                  <div className="pm-kv">
+                    <dt>{tx(FLEET_UI.result)}</dt>
+                    <dd data-fleet-outcome={state.outcome}>
+                      🏁 {tx(FLEET_ENDINGS[state.outcome])}
+                    </dd>
                   </div>
                 )}
-              </>
-            )}
-          </section>
-          {audience && (
-            <AudiencePanel
-              audience={audience}
-              state={state}
-              game={game}
-              locale={locale}
-              canDeliver={canDeliverLevy}
-              onDeliver={onDeliverLevy}
-            />
-          )}
-          <section>
-            <h3 className="mb-1 font-semibold">{tx(FLEET_UI.ordersThisLeg)}</h3>
-            {legOrders.length === 0 ? (
-              <p className="text-muted-foreground">{tx(FLEET_UI.noOrders)}</p>
-            ) : (
-              <ul className="space-y-1">
-                {legOrders.map((o) => (
-                  <li key={`${o.leg}-${o.userId}`}>
-                    {fleetEventText(
-                      {
-                        kind: "order_used",
-                        userId: o.userId,
-                        role: o.role,
-                        order: o.order,
-                        ...(o.targetUserId
-                          ? { targetUserId: o.targetUserId }
-                          : {}),
-                      },
-                      locale,
-                      nameOf,
+                <div className="pm-kv">
+                  <dt>{tx(FLEET_UI.legs)}</dt>
+                  <dd>{tier.legs.join(" · ")}</dd>
+                </div>
+                <div className="pm-kv">
+                  <dt>{tx(FLEET_UI.tributeByLeg)}</dt>
+                  <dd>{tier.tributePerCaptain.join(separator)}</dd>
+                </div>
+                <div className="pm-kv">
+                  <dt>{tx(FLEET_UI.pardons)}</dt>
+                  <dd>{pardons}</dd>
+                </div>
+                <div className="pm-kv">
+                  <dt>{tx(FLEET_UI.rescues)}</dt>
+                  <dd>{rescues}</dd>
+                </div>
+                <div className="pm-kv">
+                  <dt>{tx(FLEET_UI.ensignCurrent)}</dt>
+                  <dd data-fleet-ensign-state={state.ensign}>
+                    {ensignLabel(state.ensign, locale)}
+                    {state.ensign > 0 && (
+                      <span className={cn(fine, "block font-normal")}>
+                        {tx(FLEET_UI.ensignRenown)} +
+                        {Math.round(
+                          (ensignRenownMultiplier(state.ensign) - 1) * 100,
+                        )}
+                        %
+                      </span>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section>
-            <h3 className="mb-1 font-semibold">{tx(FLEET_UI.feed)}</h3>
-            {feed.length === 0 ? (
-              <p className="text-muted-foreground">{tx(FLEET_UI.noEvents)}</p>
-            ) : (
-              <ul className="max-h-48 space-y-1 overflow-y-auto">
-                {feed.map((event, i) => (
-                  <li key={`${event.kind}-${i}`}>
-                    {fleetEventText(event, locale, nameOf)}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="rounded-lg"
-            onClick={onGuide}
-          >
-            <BookOpen className="h-3.5 w-3.5" /> {tx(FLEET_UI.guide)}
+                  </dd>
+                </div>
+              </dl>
+              {ensignRule && <p className={fine}>{tx(ensignRule)}</p>}
+            </Panel>
+
+            <Panel icon="🚩" title={tx(FLEET_UI.ordersThisLeg)}>
+              {legOrders.length === 0 ? (
+                <p className={fine}>{tx(FLEET_UI.noOrders)}</p>
+              ) : (
+                <ul className="grid gap-1 text-sm">
+                  {legOrders.map((o) => (
+                    <li key={`${o.leg}-${o.userId}`}>
+                      {fleetEventText(
+                        {
+                          kind: "order_used",
+                          userId: o.userId,
+                          role: o.role,
+                          order: o.order,
+                          ...(o.targetUserId
+                            ? { targetUserId: o.targetUserId }
+                            : {}),
+                        },
+                        locale,
+                        nameOf,
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel icon="🪶" title={tx(FLEET_UI.feed)}>
+              {feed.length === 0 ? (
+                <p className={fine}>{tx(FLEET_UI.noEvents)}</p>
+              ) : (
+                <ul className="pm-scroll max-h-[13rem] divide-y divide-border overflow-y-auto text-sm">
+                  {feed.map((event, i) => (
+                    <li key={`${event.kind}-${i}`} className="py-1">
+                      {fleetEventText(event, locale, nameOf)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+        </DialogBody>
+        <DialogFooter className="justify-between">
+          <Button variant="outline" onClick={onGuide}>
+            <BookOpen /> {tx(FLEET_UI.guide)}
           </Button>
-        </div>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {zh ? "关闭" : "Close"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// One section of the briefing: a card with its name, an optional figure
+// beside it, and whatever can be done there.
+function Panel({
+  tone,
+  icon,
+  title,
+  aside,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"section">, "title"> & {
+  tone?: Tone;
+  icon: string;
+  title: ReactNode;
+  aside?: ReactNode;
+}) {
+  return (
+    <section data-tone={tone} className={cn("pm-card", className)} {...props}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="pm-wrap min-w-0 text-base font-bold">
+          <span aria-hidden>{icon}</span> {title}
+        </h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// One of two courses the fleet can take, with what it means and its button.
+function Choice({
+  icon,
+  title,
+  help,
+  children,
+  ...props
+}: Omit<ComponentProps<"div">, "title"> & {
+  icon?: string;
+  title: ReactNode;
+  help: ReactNode;
+}) {
+  return (
+    <div
+      className="pm-inset flex min-w-0 flex-col gap-1.5 px-3 py-2.5"
+      {...props}
+    >
+      <div>
+        <p className="pm-wrap text-sm font-bold">
+          {icon} {title}
+        </p>
+        <p className="pm-wrap text-xs text-muted-foreground">{help}</p>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// One good the fleet has been asked for: how much has been delivered, what
+// this captain holds, and a box to deliver part of it from their own hold.
+// The server checks every delivery against the stored save, so this only
+// decides what the button offers.
+function GoodsRow({
+  item,
+  units,
+  delivered,
+  held,
+  locale,
+  canDeliver,
+  label,
+  onDeliver,
+}: {
+  item: string;
+  units: number;
+  delivered: number;
+  held: number;
+  locale: FleetLocale;
+  canDeliver: boolean;
+  label: string;
+  onDeliver: (units: number) => void;
+}) {
+  const tx = (entry: Bilingual) => fleetText(entry, locale);
+  const [raw, setRaw] = useState("");
+  const remaining = Math.max(0, units - delivered);
+  const max = Math.min(remaining, held);
+  const n = Number(raw);
+  const ok = canDeliver && Number.isInteger(n) && n > 0 && n <= max;
+  const name = fleetItemName(item, locale);
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1.5">
+      <span className="min-w-0 flex-1 basis-32 text-sm">
+        <strong>
+          {name} ×{units}
+        </strong>
+        <span className="block text-xs text-muted-foreground">
+          {tx(FLEET_UI.commissionDelivered)} {delivered}/{units} ·{" "}
+          {tx(FLEET_UI.commissionHave)} {held}
+        </span>
+      </span>
+      {remaining > 0 && canDeliver && (
+        <form
+          className="flex shrink-0 items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!ok) return;
+            onDeliver(n);
+            setRaw("");
+          }}
+        >
+          <Input
+            aria-label={`${tx(FLEET_UI.commissionUnits)} ${name}`}
+            inputMode="numeric"
+            value={raw}
+            placeholder={String(max)}
+            onChange={(e) => setRaw(e.target.value.replace(/[^0-9]/g, ""))}
+            className="h-(--control-h-sm) w-16 text-center"
+          />
+          <Button type="submit" size="sm" disabled={!ok}>
+            {label}
+          </Button>
+        </form>
+      )}
+    </li>
   );
 }
 
 // [FLEET 10] The Imperial Audience 进宫面圣: the final leg's Levy and Feat.
 // The Levy asks for two goods, one unit per captain of each, delivered
 // during Trade Transactions from each captain's own hold; the Feat is the
-// Gold the Treasury must still hold after the Tribute is paid. The server
-// checks every delivery against the stored save.
+// Gold the Treasury must still hold after the Tribute is paid.
 function AudiencePanel({
   audience,
   state,
@@ -929,125 +1043,76 @@ function AudiencePanel({
   onDeliver: (item: string, units: number) => void;
 }) {
   const tx = (entry: Bilingual) => fleetText(entry, locale);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const done = audienceLevyDone(audience);
   return (
-    <section
-      className="rounded-xl border border-yellow-500/30 px-2.5 py-2"
+    <Panel
+      tone="gold"
+      icon="👑"
+      title={tx(FLEET_UI.audience)}
+      aside={
+        <Pill
+          tone={
+            audience.passed === null ? "ink" : audience.passed ? "jade" : "rose"
+          }
+        >
+          {audience.passed === null
+            ? tx(FLEET_UI.audienceNotYet)
+            : tx(
+                audience.passed
+                  ? FLEET_UI.audiencePassed
+                  : FLEET_UI.audienceFailed,
+              )}
+        </Pill>
+      }
       data-fleet-audience
     >
-      <h3 className="mb-1 flex flex-wrap items-baseline gap-x-1.5 font-semibold">
-        <span>👑 {tx(FLEET_UI.audience)}</span>
-        <span className="text-[12px] font-normal text-muted-foreground">
-          {tx(FLEET_UI.audienceLevy)} · {tx(FLEET_UI.audienceFeat)}
-        </span>
-      </h3>
-      <p className="text-[12px] leading-snug text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {tx(FLEET_UI.audienceIntro)}
       </p>
-      <p
-        className={`mt-1 text-[12px] ${
-          audience.passed === null
-            ? "text-muted-foreground"
-            : audience.passed
-              ? "text-teal-700 dark:text-teal-300"
-              : "text-rose-700 dark:text-rose-300"
-        }`}
-      >
-        {audience.passed === null
-          ? tx(FLEET_UI.audienceNotYet)
-          : tx(
-              audience.passed
-                ? FLEET_UI.audiencePassed
-                : FLEET_UI.audienceFailed,
-            )}
-      </p>
-      <div className="mt-2 space-y-1.5">
-        <p className="text-[11px] font-semibold">{tx(FLEET_UI.audienceLevy)}</p>
-        <ul className="space-y-1">
-          {audience.levy.map((g) => {
-            const delivered = audienceLevyDelivered(audience, g.item);
-            const remaining = audienceLevyRemaining(audience, g.item);
-            const held = game.inventory[g.item] || 0;
-            const max = Math.min(remaining, held);
-            const raw = amounts[g.item] ?? "";
-            const n = Number(raw);
-            const ok =
-              canDeliver &&
-              remaining > 0 &&
-              Number.isInteger(n) &&
-              n > 0 &&
-              n <= max;
-            return (
-              <li
-                key={g.item}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]"
-              >
-                <span className="min-w-0 leading-snug">
-                  <span className="font-medium">
-                    {fleetItemName(g.item, locale)}
-                  </span>{" "}
-                  <span className="text-muted-foreground">
-                    ×{g.units} · {tx(FLEET_UI.commissionDelivered)} {delivered}/
-                    {g.units} · {tx(FLEET_UI.commissionHave)} {held}
-                  </span>
-                </span>
-                {remaining > 0 && canDeliver && (
-                  <span className="ml-auto flex shrink-0 items-center gap-1">
-                    <Input
-                      aria-label={`${tx(FLEET_UI.commissionUnits)} ${fleetItemName(g.item, locale)}`}
-                      inputMode="numeric"
-                      value={raw}
-                      placeholder={String(max)}
-                      onChange={(e) => {
-                        const next = e.target.value.replace(/[^0-9]/g, "");
-                        setAmounts((prev) => ({ ...prev, [g.item]: next }));
-                      }}
-                      className="h-7 w-14 text-[12px]"
-                    />
-                    <Button
-                      size="sm"
-                      className="h-7 rounded-lg px-2 text-[11px]"
-                      disabled={!ok}
-                      onClick={() => {
-                        if (!ok) return;
-                        onDeliver(g.item, n);
-                        setAmounts((prev) => ({ ...prev, [g.item]: "" }));
-                      }}
-                    >
-                      {tx(FLEET_UI.audienceDeliver)}
-                    </Button>
-                  </span>
-                )}
-              </li>
-            );
-          })}
+      <div className="pm-inset px-3 py-2">
+        <h4 className="text-sm font-bold">{tx(FLEET_UI.audienceLevy)}</h4>
+        <ul className="divide-y divide-border">
+          {audience.levy.map((g) => (
+            <GoodsRow
+              key={g.item}
+              item={g.item}
+              units={g.units}
+              delivered={audienceLevyDelivered(audience, g.item)}
+              held={game.inventory[g.item] || 0}
+              locale={locale}
+              canDeliver={canDeliver}
+              label={tx(FLEET_UI.audienceDeliver)}
+              onDeliver={(units) => onDeliver(g.item, units)}
+            />
+          ))}
         </ul>
-        {!done && (
-          <p className="text-[11px] leading-snug text-muted-foreground">
+        {!audienceLevyDone(audience) && (
+          <p className="text-xs text-muted-foreground">
             {tx(FLEET_UI.audienceLevyNote)}
           </p>
         )}
       </div>
-      <p className="mt-1.5 text-[12px]">
-        {tx(FLEET_UI.audienceFeat)}
-        {fleetColon(locale)}
-        <strong>{audience.feat}</strong> {tx(FLEET_UI.gold)} ·{" "}
-        {tx(FLEET_UI.audienceHeld)}
-        {fleetColon(locale)}
-        {state.treasury} {tx(FLEET_UI.gold)}
-      </p>
-      <p className="text-[11px] leading-snug text-muted-foreground">
-        {tx(FLEET_UI.audienceFeatNote)}
-      </p>
-    </section>
+      <div className="pm-inset px-3 py-2">
+        <h4 className="text-sm font-bold">{tx(FLEET_UI.audienceFeat)}</h4>
+        <p className="text-sm">
+          <strong>
+            {state.treasury}/{audience.feat}
+          </strong>{" "}
+          {tx(FLEET_UI.gold)}
+          <span className="text-muted-foreground">
+            {" "}
+            · {tx(FLEET_UI.audienceHeld)}
+          </span>
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {tx(FLEET_UI.audienceFeatNote)}
+        </p>
+      </div>
+    </Panel>
   );
 }
 
-// [FLEET 08] One open Grand Commission: every good it asks for, how much the
-// fleet has delivered, what this captain holds, and a box to deliver part of
-// it while the room is in Trade Transaction. The server checks the delivery
-// against the stored save, so this only decides what the button offers.
+// [FLEET 08] One open Grand Commission, delivered to while the room is in
+// Trade Transaction.
 function CommissionCard({
   commission,
   state,
@@ -1064,83 +1129,34 @@ function CommissionCard({
   onDeliver: (commissionId: string, item: string, units: number) => void;
 }) {
   const tx = (entry: Bilingual) => fleetText(entry, locale);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const reward = commissionReward(state, commission);
   return (
     <div
-      className="min-w-0 rounded-lg border border-border/60 px-2 py-1.5"
+      className="pm-inset min-w-0 px-3 py-2"
       data-fleet-commission={commission.id}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <p className="font-medium">
-          📜 {fleetCommissionName(commission.id, locale)}
-        </p>
-        <p className="text-[11px] text-muted-foreground">
-          {tx(FLEET_UI.commissionReward)}
-          {fleetColon(locale)}
-          <strong>
-            {reward} {tx(FLEET_UI.gold)}
-          </strong>
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h4 className="pm-wrap text-sm font-bold">
+          {fleetCommissionName(commission.id, locale)}
+        </h4>
+        <Pill tone="gold">
+          {tx(FLEET_UI.commissionReward)} {commissionReward(state, commission)}{" "}
+          {tx(FLEET_UI.gold)}
+        </Pill>
       </div>
-      <ul className="mt-1 space-y-1">
-        {commission.items.map((g) => {
-          const delivered = commissionDelivered(commission, g.item);
-          const remaining = Math.max(0, g.units - delivered);
-          const held = game.inventory[g.item] || 0;
-          const max = Math.min(remaining, held);
-          const raw = amounts[g.item] ?? "";
-          const n = Number(raw);
-          const ok =
-            canDeliver &&
-            remaining > 0 &&
-            Number.isInteger(n) &&
-            n > 0 &&
-            n <= max;
-          return (
-            <li
-              key={g.item}
-              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]"
-            >
-              <span className="min-w-0 leading-snug">
-                <span className="font-medium">
-                  {fleetItemName(g.item, locale)}
-                </span>{" "}
-                <span className="text-muted-foreground">
-                  ×{g.units} · {tx(FLEET_UI.commissionDelivered)} {delivered}/
-                  {g.units} · {tx(FLEET_UI.commissionHave)} {held}
-                </span>
-              </span>
-              {remaining > 0 && canDeliver && (
-                <span className="ml-auto flex shrink-0 items-center gap-1">
-                  <Input
-                    aria-label={`${tx(FLEET_UI.commissionUnits)} ${fleetItemName(g.item, locale)}`}
-                    inputMode="numeric"
-                    value={raw}
-                    placeholder={String(max)}
-                    onChange={(e) => {
-                      const next = e.target.value.replace(/[^0-9]/g, "");
-                      setAmounts((prev) => ({ ...prev, [g.item]: next }));
-                    }}
-                    className="h-7 w-14 text-[12px]"
-                  />
-                  <Button
-                    size="sm"
-                    className="h-7 rounded-lg px-2 text-[11px]"
-                    disabled={!ok}
-                    onClick={() => {
-                      if (!ok) return;
-                      onDeliver(commission.id, g.item, n);
-                      setAmounts((prev) => ({ ...prev, [g.item]: "" }));
-                    }}
-                  >
-                    {tx(FLEET_UI.commissionDeliver)}
-                  </Button>
-                </span>
-              )}
-            </li>
-          );
-        })}
+      <ul className="divide-y divide-border">
+        {commission.items.map((g) => (
+          <GoodsRow
+            key={g.item}
+            item={g.item}
+            units={g.units}
+            delivered={commissionDelivered(commission, g.item)}
+            held={game.inventory[g.item] || 0}
+            locale={locale}
+            canDeliver={canDeliver}
+            label={tx(FLEET_UI.commissionDeliver)}
+            onDeliver={(units) => onDeliver(commission.id, g.item, units)}
+          />
+        ))}
       </ul>
     </div>
   );

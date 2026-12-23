@@ -1,0 +1,795 @@
+/* =====================================================================
+   Whole screens outside the game itself: the harbor drawing, sign in, the
+   lobby, the Harbor Office, and the loading and error screens.
+   ===================================================================== */
+@layer components {
+  /* ---------- The drawing ----------
+     The harbor from public/art, pinned behind a screen, with a junk that
+     rides the swell. It keeps its sun and its summit in view at every shape
+     of window, from a sideways phone to an ultrawide. */
+  .pm-scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--sky);
+  }
+  .pm-scene-art {
+    position: absolute;
+    inset: 0;
+    background: var(--art) 100% 42% / cover no-repeat;
+  }
+  .pm-scene-junk {
+    position: absolute;
+    left: 55%;
+    top: 70%;
+    width: clamp(3.4rem, 8vw, 9rem);
+    height: auto;
+    transform-origin: 50% 90%;
+    animation: pm-swell 9s ease-in-out infinite;
+  }
+
+  /* ---------- Sign in and register ----------
+     The harbor fills the page. The harbor master's welcome and the registry
+     card stand together on the open side of it, and their note is pinned to
+     the far corner where there is room for one. */
+  .pm-auth {
+    --auth-x: clamp(1.1rem, 7vw, 9rem);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    min-height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    padding: max(clamp(0.8rem, 2.6vh, 1.8rem), var(--safe-t))
+      max(var(--auth-x), var(--safe-r)) max(1rem, var(--safe-b))
+      max(var(--auth-x), var(--safe-l));
+  }
+  .pm-auth > .pm-scene {
+    position: fixed;
+    z-index: -1;
+  }
+  .pm-auth-top {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .pm-auth-house {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .pm-auth-name {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.65rem;
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .pm-auth-page {
+    display: grid;
+    width: min(100%, 27rem);
+    align-content: center;
+    gap: clamp(0.8rem, 2.4vh, 1.4rem);
+    padding-block: clamp(0.6rem, 2vh, 1.4rem);
+  }
+  .pm-auth-hero {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--auth-x));
+  }
+  .pm-auth-tide {
+    font-size: var(--text-2xl);
+    line-height: 1.1;
+    color: var(--amber-ink);
+  }
+  .pm-auth-hero-title {
+    margin-top: 0.15rem;
+    font-size: clamp(1.5rem, min(2.7vw, 4.6vh), 2.7rem);
+    line-height: 1.18;
+    font-weight: 600;
+  }
+  .pm-auth-card {
+    display: grid;
+    gap: clamp(0.7rem, 1.9vh, 1.05rem);
+    padding: clamp(1rem, 2.9vh, 1.75rem) clamp(1.1rem, 2vw, 1.75rem);
+    border: 1px solid var(--border);
+    border-radius: 1.7rem;
+    background: var(--paper-solid);
+    box-shadow: var(--shadow-3);
+  }
+  .pm-auth-title {
+    font-size: var(--text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .pm-auth-hint {
+    margin-top: 0.2rem;
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+  .pm-auth-form {
+    display: grid;
+    min-width: 0;
+    gap: clamp(0.7rem, 1.9vh, 1.05rem);
+    margin-top: clamp(0.7rem, 1.9vh, 1.05rem);
+  }
+  .pm-auth-fields {
+    display: grid;
+    align-content: start;
+    gap: clamp(0.55rem, 1.5vh, 0.85rem);
+  }
+  .pm-auth-quiet {
+    display: flex;
+    gap: 0.6rem;
+    padding-top: clamp(0.6rem, 1.6vh, 0.9rem);
+    border-top: 1px dashed var(--line-strong);
+    font-size: var(--text-lg);
+    line-height: 1.2;
+    color: var(--muted-foreground);
+  }
+  .pm-auth-quiet svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
+    margin-top: 0.1rem;
+    color: var(--jade);
+  }
+  /* The harbor master's note, pinned a little crooked over the water. */
+  .pm-auth-note {
+    position: absolute;
+    right: max(var(--auth-x), var(--safe-r));
+    bottom: clamp(1.4rem, 5vh, 3.4rem);
+    width: 19rem;
+    padding: 1.05rem 1.2rem 0.8rem;
+    transform: rotate(1.6deg);
+  }
+  .pm-auth-note::before {
+    content: "📌";
+    position: absolute;
+    top: -1rem;
+    left: 50%;
+    font-family: var(--font-sans);
+    font-size: 1.7rem;
+    line-height: 1;
+    transform: translateX(-50%) rotate(9deg);
+  }
+  .pm-auth-quote {
+    font-size: 1.45rem;
+    line-height: 1.16;
+  }
+  :lang(zh) .pm-auth-quote {
+    font-size: 1.2rem;
+    line-height: 1.4;
+  }
+  .pm-auth-note > .pm-kicker {
+    margin-top: 0.45rem;
+    text-align: end;
+    color: var(--gold-ink);
+  }
+  @media (max-width: 1099.98px), (max-height: 599.98px) {
+    .pm-auth-note {
+      display: none;
+    }
+  }
+  /* A window with less height gives up the asides first, never a field. */
+  @media (max-height: 759.98px) {
+    .pm-auth-quiet {
+      display: none;
+    }
+  }
+  @media (max-height: 639.98px) {
+    .pm-auth-hero {
+      display: none;
+    }
+  }
+  /* A message or a claim is a card in the same place. */
+  .pm-auth-single > .pm-auth-card {
+    grid-row: 1 / -1;
+    width: min(100%, 27rem);
+    align-self: center;
+  }
+  @media (orientation: portrait) {
+    /* Upright, the view stands above and the card under it. */
+    .pm-scene-art {
+      background-position: 68% 1.4rem;
+      background-size: auto 61dvh;
+      background-color: transparent;
+      mask-image: linear-gradient(#000 52dvh, transparent 62dvh);
+    }
+    .pm-auth > .pm-scene::after {
+      content: "";
+      position: absolute;
+      inset: 45dvh 0 0;
+      z-index: -1;
+      background: var(--sea-foot);
+    }
+    .pm-auth > .pm-scene > .pm-scene-junk {
+      left: 9%;
+      top: 37%;
+    }
+    .pm-auth-page {
+      width: min(100%, 30rem);
+      align-content: end;
+      margin-inline: auto;
+    }
+    .pm-auth-hero {
+      display: none;
+    }
+  }
+  /* A sideways phone: tighter lines, and two fields abreast. */
+  @media (max-height: 519.98px) {
+    .pm-auth {
+      --auth-x: clamp(0.8rem, 4vw, 2.6rem);
+      padding-block: max(0.4rem, var(--safe-t)) max(0.4rem, var(--safe-b));
+    }
+    .pm-auth-page {
+      width: min(100%, 27rem);
+      padding-block: 0.4rem;
+    }
+    .pm-auth-card {
+      gap: 0.5rem;
+      padding: 0.7rem 0.85rem 0.8rem;
+      border-radius: 1.3rem;
+    }
+    .pm-auth-page .pm-auth-heading {
+      @apply sr-only;
+    }
+    .pm-auth-form {
+      gap: 0.6rem;
+      margin-top: 0.5rem;
+    }
+    .pm-auth-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem 0.8rem;
+    }
+    .pm-auth-fields[data-mode="register"] > :last-child {
+      grid-column: 1 / -1;
+    }
+    .pm-auth-fields [data-slot="field-hint"] {
+      @apply sr-only;
+    }
+    .pm-scene-junk {
+      left: 50%;
+      top: 76%;
+    }
+  }
+
+  /* ---------- The lobby ----------
+     The ways to set out, the harbors to join, who is about, and the
+     conversation. data-layout picks the shape, as it does for a voyage.
+     data-pinned says the ways to set out stay on screen beside the tabs. */
+  [data-layout="wide"] .pm-lobby {
+    grid-template-columns:
+      clamp(17.5rem, 23vw, 23rem) minmax(0, 1fr)
+      clamp(16rem, 21vw, 22rem);
+    grid-template-rows: fit-content(44%) minmax(0, 1fr);
+    grid-template-areas:
+      "sail harbors crew"
+      "sail harbors chat";
+  }
+  [data-layout="split"] .pm-lobby {
+    grid-template-columns: clamp(17rem, 34vw, 22rem) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "sail nav"
+      "sail panel";
+  }
+  [data-layout="rail"] .pm-lobby {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "nav panel";
+  }
+  [data-layout="rail"][data-pinned] .pm-lobby {
+    grid-template-columns: auto minmax(0, 0.86fr) minmax(0, 1.14fr);
+    grid-template-areas: "nav sail panel";
+  }
+  [data-layout="stack"] .pm-lobby {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "panel"
+      "nav";
+  }
+  [data-layout="stack"][data-pinned] .pm-lobby {
+    grid-template-rows: fit-content(48%) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "sail"
+      "panel"
+      "nav";
+  }
+  .pm-lobby > [data-slot-name] {
+    grid-area: panel;
+  }
+  [data-layout="wide"] .pm-lobby > [data-slot-name="sail"],
+  [data-pinned] .pm-lobby > [data-slot-name="sail"] {
+    grid-area: sail;
+  }
+  [data-layout="wide"] .pm-lobby > [data-slot-name="harbors"] {
+    grid-area: harbors;
+  }
+  [data-layout="wide"] .pm-lobby > [data-slot-name="crew"] {
+    grid-area: crew;
+  }
+  [data-layout="wide"] .pm-lobby > [data-slot-name="chat"] {
+    grid-area: chat;
+  }
+
+  /* The harbor view takes whatever height the rest of its column leaves, so
+     the column always ends level with the panels beside it. Beside other
+     panels the column also knows its height, and folds itself to fit it. */
+  .pm-sail {
+    container: sail / inline-size;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-radius: calc(var(--radius) + 0.25rem);
+  }
+  :is([data-layout="wide"], [data-layout="split"]) .pm-sail {
+    container-type: size;
+  }
+  .pm-sail-flow {
+    display: grid;
+    min-height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(8rem, 1fr);
+    grid-auto-rows: auto;
+    gap: var(--gap);
+  }
+  /* The welcome: a card with the harbor in it, and the captain's name in
+     its sky. */
+  .pm-welcome {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.35rem;
+    overflow: hidden;
+    padding: 0.95rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 0.25rem);
+    box-shadow: var(--shadow-2);
+  }
+  .pm-welcome > .pm-scene {
+    z-index: -1;
+  }
+  /* The whole view stands at the foot of the card, as wide as the card
+     itself. */
+  .pm-welcome > .pm-scene > .pm-scene-art {
+    background-position: 50% 100%;
+    background-size: max(104%, 21rem) auto;
+  }
+  .pm-welcome-words {
+    position: relative;
+  }
+  /* Paper laid under the words, however many lines they take. */
+  .pm-welcome-words::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -6rem -2rem -2.4rem;
+    background: linear-gradient(
+      var(--paper-solid) calc(100% - 4.6rem),
+      color-mix(in oklab, var(--paper-solid) 80%, transparent)
+        calc(100% - 2.4rem),
+      transparent
+    );
+  }
+  .pm-welcome > .pm-scene > .pm-scene-junk {
+    left: 9%;
+    top: auto;
+    bottom: 4%;
+    width: 3.6rem;
+  }
+
+  @media (max-height: 719.98px) and (min-width: 1000px) {
+    .pm-welcome > .pm-scene > .pm-scene-junk {
+      display: none;
+    }
+  }
+  .pm-welcome-line {
+    max-width: 22rem;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    color: var(--muted-foreground);
+  }
+  @media (max-height: 519.98px) {
+    .pm-welcome-line {
+      display: none;
+    }
+  }
+
+  /* The ways to set out: one card that finds a crew, and three buttons. */
+  .pm-play {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .pm-play > :is([data-quick-start], [data-wide]) {
+    grid-column: 1 / -1;
+  }
+  .pm-card.pm-play-option {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.7rem 0.95rem 0.7rem 0.75rem;
+    border-color: color-mix(in oklab, var(--tone) 34%, transparent);
+    border-radius: calc(var(--radius) + 0.25rem);
+    background: color-mix(in oklab, var(--tone) 13%, var(--paper-solid));
+  }
+  .pm-play-hint {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: var(--text-xs);
+    line-height: 1.35;
+    color: var(--muted-foreground);
+  }
+  .pm-play-go {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
+    color: var(--tone-ink);
+    transition: transform 160ms ease-out;
+  }
+  .pm-play-option:hover .pm-play-go {
+    transform: translateX(0.2rem);
+  }
+  @container sail (min-width: 40rem) {
+    .pm-sail-flow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto;
+    }
+    .pm-play {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .pm-play > [data-wide] {
+      grid-column: auto;
+    }
+  }
+  /* Short of height, the card that finds a crew keeps its name and lets go
+     of the line under it. */
+  @container sail (max-height: 42rem) and (max-width: 39.99rem) {
+    .pm-play-hint {
+      display: none;
+    }
+    .pm-card.pm-play-option {
+      padding-block: 0.45rem;
+    }
+  }
+  @media (max-height: 519.98px) {
+    .pm-sail-flow {
+      grid-template-rows: auto;
+      align-content: start;
+    }
+    .pm-welcome > .pm-scene > .pm-scene-junk {
+      display: none;
+    }
+    .pm-welcome {
+      min-height: 5rem;
+      padding: 0.6rem 0.8rem;
+    }
+    .pm-play {
+      gap: 0.4rem;
+    }
+    .pm-play-hint {
+      display: none;
+    }
+    .pm-card.pm-play-option {
+      gap: 0.5rem;
+      padding: 0.35rem 0.7rem 0.35rem 0.45rem;
+    }
+    .pm-play-option .pm-icon {
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+  }
+
+  /* The day's voyage, on paper the color of its own seal. */
+  .pm-card[data-daily-card] {
+    border-color: color-mix(in oklab, var(--gold) 45%, transparent);
+    border-radius: calc(var(--radius) + 0.25rem);
+    background: color-mix(in oklab, var(--gold) 15%, var(--paper-solid));
+  }
+
+  /* A harbor on the tide, as one row with its door at the end. */
+  .pm-harbor {
+    container: harbor / inline-size;
+  }
+  .pm-harbor-short {
+    display: none;
+  }
+  @container harbor (max-width: 27rem) {
+    .pm-harbor-long {
+      display: none;
+    }
+    .pm-harbor-short {
+      display: inline;
+    }
+  }
+
+  /* ---------- The Harbor Office ----------
+     The roster and the log, side by side or behind two tabs. */
+  :is([data-layout="wide"], [data-layout="split"]) .pm-office {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 27vw, 25rem);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "roster log";
+  }
+  [data-layout="rail"] .pm-office {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "nav panel";
+  }
+  [data-layout="stack"] .pm-office {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "panel"
+      "nav";
+  }
+  .pm-office > [data-slot-name] {
+    grid-area: panel;
+  }
+  :is([data-layout="wide"], [data-layout="split"])
+    .pm-office
+    > [data-slot-name="roster"] {
+    grid-area: roster;
+  }
+  :is([data-layout="wide"], [data-layout="split"])
+    .pm-office
+    > [data-slot-name="log"] {
+    grid-area: log;
+  }
+
+  /* The roster's head: what the list is, the tools beside it and the search
+     under both. A short screen fits all three on one line. */
+  .pm-side-head.pm-office-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title tools"
+      "search search";
+    align-items: start;
+  }
+  .pm-office-head > :first-child {
+    grid-area: title;
+  }
+  .pm-office-search {
+    position: relative;
+    grid-area: search;
+    min-width: 0;
+  }
+  .pm-office-search > svg {
+    position: absolute;
+    top: 50%;
+    left: 0.7rem;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  /* The browser's own clear button, redrawn in the ink of everything else. */
+  .pm-office-search input::-webkit-search-cancel-button {
+    width: 1.1em;
+    height: 1.1em;
+    appearance: none;
+    cursor: pointer;
+    background: var(--muted-foreground);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  .pm-office-tools {
+    display: flex;
+    grid-area: tools;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+  @container side (max-width: 30rem) {
+    .pm-side-head.pm-office-head {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "title"
+        "tools"
+        "search";
+    }
+    .pm-office-tools {
+      justify-content: flex-start;
+    }
+  }
+  @media (max-height: 519.98px) {
+    .pm-side-head.pm-office-head {
+      grid-template-columns: auto minmax(6rem, 1fr) auto;
+      grid-template-areas: "title search tools";
+      align-items: center;
+      padding-block: 0.3rem;
+    }
+    .pm-office-bar {
+      padding-block: 0.1rem;
+    }
+  }
+
+  /* A checkbox with a target a finger can hit. */
+  .pm-tick {
+    display: inline-grid;
+    flex: none;
+    min-width: var(--control-h-sm);
+    min-height: var(--control-h-sm);
+    place-items: center;
+  }
+  .pm-tick > input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--jade);
+    cursor: inherit;
+  }
+  /* What to do with the captains ticked below, on one line that holds still
+     between the search and the list. Its own box lines up with theirs. */
+  .pm-office-bar {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.4rem;
+    padding: 0.25rem 0.75rem 0.25rem calc(1.3rem + 1px);
+    border-bottom: 1px solid var(--line);
+  }
+  .pm-office-bar {
+    transition:
+      background-color 160ms ease-out,
+      border-color 160ms ease-out;
+  }
+  /* While a selection is waiting on the bar, it takes a wash of jade. */
+  .pm-office-bar-active {
+    border-bottom-color: color-mix(in oklab, var(--jade) 45%, transparent);
+    background: color-mix(in oklab, var(--jade) 11%, var(--paper-solid));
+  }
+  .pm-tick-all {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    user-select: none;
+  }
+  /* A narrow roster shows the icons alone. The words stay for a screen
+     reader. */
+  @container side (max-width: 38rem) {
+    .pm-office-bar .pm-office-word {
+      @apply sr-only;
+    }
+    @media (max-height: 519.98px) {
+      .pm-office-tools .pm-office-word {
+        @apply sr-only;
+      }
+    }
+  }
+
+  /* One account on the roster: who it is, then what this viewer may do. The
+     actions take a line of their own when the two no longer fit side by
+     side. */
+  .pm-card.pm-account {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.45rem 0.7rem;
+    padding: 0.5rem 0.75rem 0.5rem 0.55rem;
+  }
+  .pm-account-who {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 15rem;
+    gap: 0.15rem;
+  }
+  /* Every fact is led by a dot, and the list hides the ones in its margin,
+     so a line never starts or ends with one however the facts wrap. */
+  .pm-account-facts {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline-start: -1.1em;
+    clip-path: inset(0 0 0 1.1em);
+    font-size: var(--text-xs);
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+  .pm-account-facts > li {
+    position: relative;
+    padding-inline-start: 1.1em;
+  }
+  .pm-account-facts > li::before {
+    position: absolute;
+    inset-inline-start: 0.4em;
+    content: "·";
+  }
+  .pm-account-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-inline-start: auto;
+  }
+  .pm-account-actions:empty {
+    display: none;
+  }
+
+  /* ---------- Loading, empty and error screens ----------
+     One message on a card over the harbor. It covers a slow start, a voyage that
+     cannot be fetched, a missing page and a crash. */
+  .pm-status {
+    display: grid;
+    justify-items: start;
+    gap: 0.8rem;
+  }
+  .pm-status-mark {
+    position: relative;
+    display: grid;
+    width: 3.6rem;
+    height: 3.6rem;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--tone-ink, var(--jade-ink));
+    background: color-mix(in oklab, var(--tone, var(--jade)) 17%, transparent);
+  }
+  .pm-status-mark svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .pm-status-busy .pm-status-mark::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 2px solid var(--jade);
+    border-radius: 999px;
+    animation: pm-ripple 2.6s ease-out infinite;
+  }
+}
+
+/* ---------- Unlayered restyling of shared primitives ----------
+   Tailwind v4 puts utilities in their own cascade layer, above the
+   components layer. These rules restyle a primitive for one screen, so they
+   sit outside the layer to win over the primitive's utility classes. */
+.pm-auth-top [data-slot="button"] {
+  border-color: var(--border);
+  background: var(--paper-solid);
+  box-shadow: var(--shadow-1);
+}
+
+@keyframes pm-swell {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-1.2deg);
+  }
+  50% {
+    transform: translate(0.5rem, 0.22rem) rotate(1.4deg);
+  }
+}
+@keyframes pm-ripple {
+  from {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-scene-junk,
+  .pm-status-busy .pm-status-mark::after {
+    animation: none;
+  }
+}

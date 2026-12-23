@@ -1,5 +1,6 @@
 "use client";
 
+import type { Act } from "@/lib/useGameSession";
 import type { LogLine } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
@@ -63,8 +64,11 @@ export function usePhaseSync(
   roomId: string,
   socket: Socket | null,
   game: GameState,
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void,
+  act: Act,
   authed: boolean,
+  // Whether the captain's save has arrived. Until it has, `game` is a blank
+  // stand in that looks exactly like a captain waiting in the lobby.
+  loaded: boolean,
   myUserId: string,
   // [HORIZON 01] beginVoyage needs the captain's deterministic seed to roll
   // the voyage's Assessments, so the same ctx useGameSession built is handed
@@ -80,16 +84,18 @@ export function usePhaseSync(
     null,
   );
   // [HORIZON 01] Guards the voyage opening against running twice for the same
-  // epoch: room:started and the solo desync catch up below can both see the
-  // client still in the lobby on the same tick.
+  // epoch: room:started and the desync catch up below can both see the client
+  // still in the lobby on the same tick.
   const begunEpoch = useRef<number | null>(null);
 
   // Keep the latest game snapshot available to the listeners below
   // without resubscribing them on every change.
   const gameRef = useRef(game);
+  const loadedRef = useRef(loaded);
   useEffect(() => {
     gameRef.current = game;
-  }, [game]);
+    loadedRef.current = loaded;
+  }, [game, loaded]);
 
   // Same pattern as gameRef: this only settles once the captain's
   // CaptainLegacy row has loaded (see useGameSession), a moment after
@@ -108,7 +114,7 @@ export function usePhaseSync(
     // boon draft. A duplicate call would only reroll the same seeded picks.
     const beginOnce = () => {
       const g = gameRef.current;
-      if (begunEpoch.current === g.voyageEpoch) return;
+      if (!loadedRef.current || begunEpoch.current === g.voyageEpoch) return;
       begunEpoch.current = g.voyageEpoch;
       act((state, logs) => beginVoyage(state, ctx, logs));
     };
@@ -165,16 +171,16 @@ export function usePhaseSync(
         return;
       }
 
-      // [HORIZON 01] A solo voyage that started while this captain was not
-      // connected (they reopened the tab after the server had already marked
-      // the room started, so the one room:started broadcast went out without
-      // them) would otherwise sit in the lobby forever. The checkpoint the
-      // server just handed us is the truth: if it is already past the lobby
-      // and this client is not, run the same opening every captain runs on
-      // room:started, once. [HORIZON 02] A Horizon room opens on "chart".
+      // [HORIZON 01] A voyage that started while this captain was away (they
+      // were reloading, or their phone had locked its screen) sent its one
+      // room:started broadcast out without them. They would otherwise sit in
+      // the lobby forever, and the whole harbor with them, since it waits for
+      // every captain aboard. The checkpoint the server just handed us is the
+      // truth: if it is already past the lobby and this client is not, run
+      // the same opening every captain runs on room:started, once.
+      // [HORIZON 02] A Horizon room opens on "chart".
       if (
-        solo &&
-        g.solo &&
+        data.round === 1 &&
         (data.phase === "5" || data.phase === "chart") &&
         g.currentRound === 1 &&
         String(g.phase) === "0"
@@ -217,7 +223,7 @@ export function usePhaseSync(
         // meaning every captain just readied up out of boon drafting and is
         // about to run startPhase1 for this round. Computed server side from
         // last round's room wide purchase tally (see maybeAdvance in
-        // src/server/realtime.ts) and delivered on this same broadcast so it
+        // src/server/realtime/phases.ts) and delivered on this same broadcast so it
         // lands before genResourceCard runs, never as a separate race prone
         // round trip.
         harborPulse?: Record<string, number>;
@@ -345,8 +351,8 @@ export function usePhaseSync(
     socket.on("room:restarted", onRestarted);
     socket.on("room:error", onError);
 
-    // Sync initial/reconnected ready state only once `authed` flips true in the
-    // effect below, avoiding a duplicate request on mount when already authed.
+    // The initial and reconnected ready state is asked for in the effect below
+    // alone, so mounting on a live connection never asks twice.
     return () => {
       socket.off("phase:ready_update", onReadyUpdate);
       socket.off("phase:advance", onAdvance);
@@ -354,15 +360,16 @@ export function usePhaseSync(
       socket.off("room:restarted", onRestarted);
       socket.off("room:error", onError);
     };
-  }, [socket, roomId, act, myUserId, ctx, solo]);
+  }, [socket, roomId, act, myUserId, ctx]);
 
-  // Once authed flips to true, fire the deferred phase:state:request so the
-  // client gets the room's current checkpoint + ready set.  This covers the
-  // case where the effect above mounted before authentication completed.
+  // Asks for the room's current checkpoint and ready set once the connection
+  // is authenticated and the save is in hand. The answer to room:join can
+  // arrive before the save does, with nothing real to compare it to yet, so
+  // this is the one the catch up above can rely on.
   useEffect(() => {
-    if (!socket || !authed) return;
+    if (!socket || !authed || !loaded) return;
     socket.emit("phase:state:request", { roomId });
-  }, [socket, authed, roomId]);
+  }, [socket, authed, loaded, roomId]);
 
   const markReady = useCallback(
     (fn: (g: GameState, logs: LogLine[]) => void) => {

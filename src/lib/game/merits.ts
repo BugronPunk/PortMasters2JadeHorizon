@@ -128,8 +128,8 @@ export const MERITS: MeritDef[] = [
     nameZh: "风暴之眼",
     descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程。`,
   },
-  // [FLEET 11] The Fleet's five merits. Their names match FLEET_MERITS in
-  // src/lib/game/fleet/names.ts; the Fleet rules decide who earns them.
+  // [FLEET 11] The Fleet's five merits. The Fleet rules decide who earns
+  // them (src/lib/game/fleet/merits.ts).
   {
     id: "one_boat",
     name: "One Boat",

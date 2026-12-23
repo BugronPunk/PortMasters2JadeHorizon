@@ -149,7 +149,7 @@ export function startFleetCommissions(
   state: {
     difficulty: unknown;
     leg: number;
-    captains: unknown[];
+    captainsAtLegStart: number;
     commissions: FleetCommission[];
     outcome: unknown;
   },
@@ -162,7 +162,7 @@ export function startFleetCommissions(
   const made = makeFleetCommissions(
     state.difficulty,
     state.leg,
-    state.captains.length,
+    state.captainsAtLegStart,
     seedBase,
     voyageEpoch,
   );
@@ -193,17 +193,6 @@ export function commissionRemaining(
   const wanted = commission.items.find((g) => g.item === item);
   if (!wanted) return 0;
   return Math.max(0, wanted.units - commissionDelivered(commission, item));
-}
-
-// How many units one captain has delivered to the commission, all goods.
-export function commissionDeliveredBy(
-  commission: FleetCommission,
-  userId: string,
-): number {
-  return Object.values(commission.deliveries[userId] ?? {}).reduce(
-    (sum, n) => sum + n,
-    0,
-  );
 }
 
 // What completing this commission pays the Treasury: about 1.3 times the

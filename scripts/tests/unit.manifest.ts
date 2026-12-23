@@ -27,15 +27,14 @@ import {
   houseRallyBonusMultiplier,
   houseRallyFor,
   houseRallyFromStatuses,
-  houseRallyOrigin,
 } from "../../src/lib/game/houseRally";
 import {
   AGE_DURATION_DAYS,
   AGE_LENDER_RENOWN_CAP,
   AGE_TRADER_MAX_TRADES,
-  ageCycleForDate,
+  currentAgeCycle,
   ageDaysRemaining,
-  ageIdForDate,
+  currentAgeId,
   ageLenderRenownBonusFor,
   brokersFavorCommissionForAge,
   clampAgeLenderRenown,
@@ -325,7 +324,7 @@ test("the live rally uses the local captain origin and unknown statuses count", 
     "expected a missing peer origin to break a two captain majority",
   );
   assertEqual(
-    houseRallyOrigin(["free_trader", "free_trader"]),
+    houseRallyFor(["free_trader", "free_trader"])?.origin,
     "free_trader",
     "expected the default origin to rally when shared",
   );
@@ -337,32 +336,32 @@ test("the age cycle is a pure two week UTC rotation from the fixed anchor", () =
   const day = 24 * 60 * 60 * 1000;
   const epoch = Date.UTC(2026, 0, 5);
   assertEqual(
-    ageIdForDate(epoch),
+    currentAgeId(epoch),
     "lender",
     "expected the anchor to open the Age of the Lender",
   );
   assertEqual(
-    ageIdForDate(epoch + AGE_DURATION_DAYS * day),
+    currentAgeId(epoch + AGE_DURATION_DAYS * day),
     "trader",
     "expected the second cycle to be the Age of the Trader",
   );
   assertEqual(
-    ageIdForDate(epoch + AGE_DURATION_DAYS * 2 * day),
+    currentAgeId(epoch + AGE_DURATION_DAYS * 2 * day),
     "broker",
     "expected the third cycle to be the Age of the Broker",
   );
   assertEqual(
-    ageIdForDate(epoch + AGE_DURATION_DAYS * 3 * day),
+    currentAgeId(epoch + AGE_DURATION_DAYS * 3 * day),
     "lender",
     "expected the rotation to wrap back to the Lender",
   );
   assertEqual(
-    ageIdForDate(epoch - 1),
+    currentAgeId(epoch - 1),
     "broker",
     "expected dates before the anchor to wrap cleanly",
   );
   assertEqual(
-    ageIdForDate(Number.NaN),
+    currentAgeId(Number.NaN),
     "lender",
     "expected an invalid date to fall back to the anchor",
   );
@@ -371,7 +370,7 @@ test("the age cycle is a pure two week UTC rotation from the fixed anchor", () =
 test("days remaining counts down to the next cycle boundary", () => {
   const day = 24 * 60 * 60 * 1000;
   const epoch = Date.UTC(2026, 0, 5);
-  const cycle = ageCycleForDate(epoch);
+  const cycle = currentAgeCycle(epoch);
   assertEqual(
     ageDaysRemaining(cycle, epoch),
     AGE_DURATION_DAYS,

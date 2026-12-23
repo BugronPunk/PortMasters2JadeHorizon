@@ -32,7 +32,6 @@ import {
   type GameState,
 } from "../types";
 import { settleOutstandingDebts } from "./aid";
-import { completeBarterPhase } from "./barter";
 import { startBoonDrafting } from "./boons";
 import {
   chartOptions,
@@ -50,7 +49,6 @@ import {
 import { completePhase1, startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
 import { applyOrigin } from "./origins";
-import { resolvePirateAttack } from "./pirates";
 import {
   calcIncomeTax,
   cicadaWaives,
@@ -115,6 +113,26 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   if (state.vatPaid > 0)
     logs.push({ key: "tax.vatSoFar", params: { gold: state.vatPaid } });
 
+  clearRoundLedger(state);
+  state.currentRound++;
+  if (state.currentRound > state.maxRounds) {
+    settleOutstandingDebts(state, logs);
+    endGame(state, logs);
+    return;
+  }
+  logs.push({ key: "round.preparing", params: { round: state.currentRound } });
+  state.phase = 0;
+  clearRoundBoards(state);
+  // [HORIZON 02] A Horizon round opens on the Sea Chart; choosing the port
+  // of call is what leads into the Boon draft.
+  if (state.mode === "horizon") startCharting(state, logs, ctx);
+  else startBoonDrafting(state, logs);
+}
+
+// Everything that belongs to one round alone: its Boon, its rumors and the
+// ledger its income tax is charged on. endRound closes a round with it, and a
+// laid up ship that rejoins the fleet in a later round starts clean with it.
+export function clearRoundLedger(state: GameState): void {
   state.modifierFlags = {};
   state.activeBoonId = null;
   state.phase2DemandTags = [];
@@ -125,24 +143,16 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   state.materialCosts = 0;
   state.workerWages = 0;
   state.otherCosts = 0;
-  state.currentRound++;
-  if (state.currentRound > state.maxRounds) {
-    settleOutstandingDebts(state, logs);
-    endGame(state, logs);
-    return;
-  }
-  logs.push({ key: "round.preparing", params: { round: state.currentRound } });
-  state.phase = 0;
+}
+
+// The round's two card boards and what was taken from each.
+export function clearRoundBoards(state: GameState): void {
   state.purchaseCount = 0;
   state.orderCount = 0;
   state.resourceCards = [];
   state.customerCards = [];
   state.purchasedCards = [];
   state.completedOrders = [];
-  // [HORIZON 02] A Horizon round opens on the Sea Chart; choosing the port
-  // of call is what leads into the Boon draft.
-  if (state.mode === "horizon") startCharting(state, logs, ctx);
-  else startBoonDrafting(state, logs);
 }
 
 export function completePhase2(state: GameState, logs: LogLine[]) {
@@ -425,10 +435,9 @@ export function showWelcome(state: GameState, logs: LogLine[]) {
   logs.push({ key: "divider" });
 }
 
-// [HORIZON 02] Leaves the chart for the Boon draft. The Sea Chart's Set
-// Sail button and the generic Next fallback both run this, and with no port
-// chosen it sails with the first offered one, so a click can never strand
-// the room on a phase whose only exit is a choice.
+// [HORIZON 02] Leaves the chart for the Boon draft. With no port chosen it
+// sails with the first offered one, so a click can never strand the room on
+// a phase whose only exit is a choice.
 // [HORIZON 06] A stop's Tiding is answered before the ship sails: a pending
 // story holds the helm, because its card is the one thing on this screen a
 // captain must read before the round begins.
@@ -447,30 +456,21 @@ export function setSail(state: GameState, logs: LogLine[]) {
   startBoonDrafting(state, logs);
 }
 
+// What Ctrl+Enter runs: the same step as the current screen's own button to
+// move on. Barter (which hands back open offers) and the raid (which is not a
+// phase of its own) are handled by the caller, in GameRoom.
 export function nextPhase(state: GameState, ctx: GameContext, logs: LogLine[]) {
-  if (state.phase === "chart") {
-    // [HORIZON 02] Sails as if Set Sail were pressed with the first card
-    // selected, rather than letting the generic Next button stall the room.
-    setSail(state, logs);
-  } else if (state.phase === 1) completePhase1(state, logs);
-  // No refunds here: this generic fallback is only reached via the
-  // control bar "Next Phase" button / Ctrl+N, which a captain who has
-  // actually posted a barter offer wouldn't use without first visiting the
-  // Barter phase panel itself (whose own "Finish Barter" button passes
-  // the real refund list, see GamePhasePanel.tsx).
-  else if (state.phase === "barter") completeBarterPhase(state, [], logs);
+  if (state.phase === 1) completePhase1(state, logs);
   else if (state.phase === "worker_mgmt") startPhase2(state, ctx, logs);
   else if (state.phase === 2) completePhase2(state, logs);
-  else if (state.phase === 3) {
-    if (!state.pirateAttackResolved) resolvePirateAttack(state, logs);
-    else finishSettlement(state, logs);
-  } else if (state.phase === 4) skipUpgrade(state, logs, ctx);
+  else if (state.phase === 3) finishSettlement(state, logs);
+  else if (state.phase === 4) skipUpgrade(state, logs, ctx);
 }
 
 // A captain joining a room for the first time should drop into the voyage
 // wherever the room currently is rather than back at round 1, otherwise
 // they'd never be able to ready up for the same checkpoint as everyone
-// else (see the ready check protocol in src/server/realtime.ts). This runs
+// else (see the ready check protocol in src/server/realtime/phases.ts). This runs
 // the same setup calls a normal transition would, just once, up front, so
 // a fresh captain lands on a fully formed phase (cards generated, etc.)
 // instead of an empty one.

@@ -1,9 +1,9 @@
 // =====================================================================
 // PortMasters 2: Jade Horizon: shared realtime server state & helpers
 // =====================================================================
-import type { Server } from "socket.io";
+import type { Server, Socket } from "socket.io";
 import type { PublicUser } from "../../lib/publicUser";
-import type { BarterOffer, CaptainStatus } from "../../lib/realtimeTypes";
+import type { CaptainStatus } from "../../lib/realtimeTypes";
 
 export type SocketState = {
   userId: string;
@@ -19,6 +19,41 @@ export type Checkpoint = {
   advancing: boolean;
 };
 
+// What a feature needs to answer one connected socket. Each feature file has
+// a register function that takes these and adds its own events.
+export type RoomSocketTools = {
+  socket: Socket;
+  // Listens for an event. A failure inside the handler is logged, never left
+  // as an unhandled rejection that could take the whole server down.
+  safeOn: <T>(
+    event: string,
+    handler: (payload: T) => Promise<void> | void,
+  ) => void;
+  // The signed in captain, or null after telling the socket to sign in.
+  ensureAuthed: () => Promise<SocketState | null>;
+  // The captain and the harbor they are sitting in, or null when the event
+  // names any other harbor.
+  requireRoomSocket: (payload?: {
+    roomId?: string;
+  }) => Promise<{ s: SocketState; roomId: string } | null>;
+  // The harbor's row when this captain hosts it. Otherwise null, after
+  // sending `errMsg` when there is one.
+  requireHost: (
+    roomId: string,
+    userId: string,
+    errMsg: string | null,
+  ) => Promise<HostedRoom | null>;
+};
+
+type HostedRoom = {
+  hostId: string;
+  started: boolean;
+  solo: boolean;
+  mode: string;
+  voyageEpoch: number;
+  dailyKey: string | null;
+};
+
 type PendingDelivery = {
   roomId: string;
   event: string;
@@ -31,7 +66,6 @@ export type RealtimeShared = {
   io: Server;
   sockets: Map<string, SocketState>;
   userSockets: Map<string, Set<string>>;
-  pendingDeliveries: Map<string, PendingDelivery[]>;
   emitToUser: (userId: string, event: string, payload: unknown) => void;
   emitOrQueueToUser: (
     userId: string,
@@ -40,7 +74,7 @@ export type RealtimeShared = {
     payload: unknown,
   ) => void;
   flushPendingDeliveries: (userId: string, roomId: string) => void;
-  roomMembers: (roomId: string) => Array<PublicUser & { socketId: string }>;
+  roomMembers: (roomId: string) => PublicUser[];
   latestSocketIdForUser: (userId: string) => string | undefined;
   withRoomLock: <T>(roomId: string, work: () => Promise<T>) => Promise<T>;
   clearPendingForRoom: (roomId: string) => void;
@@ -110,22 +144,17 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     return latest;
   }
 
-  // One roster entry per captain, picking the user's most recently connected
-  // socket in this room rather than scanning every socket server wide.
-  function roomMembers(
-    roomId: string,
-  ): Array<PublicUser & { socketId: string }> {
-    const members: Array<PublicUser & { socketId: string }> = [];
+  // One roster entry per captain, from their most recently connected socket
+  // in this room.
+  function roomMembers(roomId: string): PublicUser[] {
+    const members: PublicUser[] = [];
     for (const sids of userSockets.values()) {
-      let matched: { user: PublicUser; socketId: string } | null = null;
+      let user: PublicUser | null = null;
       for (const sid of sids) {
         const st = sockets.get(sid);
-        if (st && st.roomId === roomId) {
-          matched = { user: st.user, socketId: sid };
-        }
+        if (st?.roomId === roomId) user = st.user;
       }
-      if (matched)
-        members.push({ ...matched.user, socketId: matched.socketId });
+      if (user) members.push(user);
     }
     return members;
   }
@@ -153,7 +182,6 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     io,
     sockets,
     userSockets,
-    pendingDeliveries,
     emitToUser,
     emitOrQueueToUser,
     flushPendingDeliveries,
@@ -162,18 +190,6 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     withRoomLock,
     clearPendingForRoom,
   };
-}
-
-// Filters a room's Barter list so private direct offers reach only the poster
-// and named recipient.
-export function visibleBarterOffers(
-  offers: BarterOffer[],
-  userId: string,
-): BarterOffer[] {
-  return offers.filter(
-    (o) =>
-      !o.targetUserId || o.targetUserId === userId || o.fromUserId === userId,
-  );
 }
 
 // Shared map list removal helper used by Barter and Aid boards.

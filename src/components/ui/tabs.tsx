@@ -18,6 +18,8 @@ function Tabs({
   );
 }
 
+// Names in a rounded tray. The open one is raised on paper. A list too long
+// for a narrow panel scrolls sideways.
 function TabsList({
   className,
   ...props
@@ -26,7 +28,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex h-10 w-fit max-w-full items-center justify-center gap-0.5 rounded-full border border-foreground/[0.08] bg-secondary/65 p-1 text-muted-foreground",
+        "pm-scroll-x relative flex min-h-(--control-h) w-full shrink-0 items-stretch gap-1 rounded-full bg-[color-mix(in_oklab,var(--jade)_12%,transparent)] p-1 text-muted-foreground",
         className,
       )}
       {...props}
@@ -42,7 +44,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex h-full min-h-0 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-transparent px-3 py-1 text-[13px] font-semibold whitespace-nowrap text-foreground/70 transition-[color,background-color,box-shadow] outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-foreground/10 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[0_2px_7px_-4px_oklch(0.3_0.04_80/0.24)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold whitespace-nowrap text-muted-foreground transition-[color,background-color,box-shadow] duration-200 outline-none before:pointer-events-none before:absolute before:-inset-y-1 before:inset-x-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--tab-on)] data-[state=active]:text-jade-ink data-[state=active]:shadow-[0_1px_3px_rgb(24_70_66/0.16)] motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[2] [&_svg:not([class*='size-'])]:size-[1.1em]",
         className,
       )}
       {...props}
@@ -57,7 +59,7 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("min-w-0 flex-1 border-0 p-0 outline-none", className)}
+      className={cn("min-w-0 flex-1 outline-none", className)}
       {...props}
     />
   );

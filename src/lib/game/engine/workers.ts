@@ -160,7 +160,7 @@ export function processProduction(state: GameState, logs: LogLine[]) {
   for (const { list, id } of allLists) {
     for (const w of list) {
       if (w.task) {
-        let base = w.isSkilled ? 2 : 1;
+        const base = w.isSkilled ? 2 : 1;
         let amt = base + bonus;
         if (hasModule(state, "artisans_workshop")) amt += 1;
         // [HORIZON 05] The Crew line capstone: every working artisan makes one

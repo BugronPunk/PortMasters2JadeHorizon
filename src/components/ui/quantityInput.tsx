@@ -88,7 +88,7 @@ export function QuantityInput({
           (e.target as HTMLInputElement).blur();
         }
       }}
-      className={cn(className)}
+      className={cn("pm-num text-center font-bold", className)}
     />
   );
 }

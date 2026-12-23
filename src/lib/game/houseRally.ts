@@ -43,12 +43,6 @@ export function houseRallyFor(
   return null;
 }
 
-export function houseRallyOrigin(
-  origins: ReadonlyArray<string | null | undefined>,
-): OriginId | null {
-  return houseRallyFor(origins)?.origin ?? null;
-}
-
 export function houseRallyBonusMultiplier(
   origin: string | null | undefined,
   rallyOrigin: OriginId | null,

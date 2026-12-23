@@ -2,7 +2,7 @@
 // Every existing pure logic test (unit/effects/integration/harbor/convoy/
 // backing) simulates ONE captain's GameState with direct engine function
 // calls; none of them run the actual ready check the server owns in
-// src/lib/usePhaseSync.ts (backed by src/server/realtime.ts) across two
+// src/lib/usePhaseSync.ts (backed by src/server/realtime/phases.ts) across two
 // independently connected clients. That mechanism is exactly where a real
 // desync bug would live (one captain's client racing ahead of, or never
 // hearing from, another's), and it's untestable without two real browser
@@ -30,13 +30,7 @@ export async function run(baseUrl: string): Promise<void> {
   const { context: ctxB, page: pageB } = await openAuthedPage(baseUrl, guest);
   try {
     await test("host's Start the Voyage arms once a second captain has joined", async () => {
-      // Two distinct "Start the Voyage" buttons legitimately coexist once
-      // armed: Welcome.tsx's own big call to action and GameControlPanel's
-      // persistent bottom bar control, so this is deliberately .first(),
-      // not a workaround for duplication that shouldn't be there.
-      const btn = pageA
-        .getByRole("button", { name: /Start the Voyage/i })
-        .first();
+      const btn = pageA.getByRole("button", { name: /Start the Voyage/i });
       await btn.waitFor({ state: "visible", timeout: 8000 });
       assert(
         await btn.isEnabled(),
@@ -51,10 +45,7 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     await test("starting the voyage moves both captains to the Boon Draft", async () => {
-      await pageA
-        .getByRole("button", { name: /Start the Voyage/i })
-        .first()
-        .click();
+      await pageA.getByRole("button", { name: /Start the Voyage/i }).click();
       await pageA
         .getByText("🧭 The Navigator's Compass", { exact: true })
         .waitFor({ timeout: 8000 });
@@ -96,8 +87,95 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("Port Purchase", { exact: true })
         .waitFor({ timeout: 8000 });
     });
+
+    await test("Ctrl+Enter moves both captains on, one phase at a time", async () => {
+      for (const next of [
+        /Finish Barter/i,
+        /Complete Management, Set Sail/i,
+        /Complete Trades, Continue/i,
+        /Set Sail Anyway/i,
+      ]) {
+        for (const page of [pageA, pageB])
+          await page.keyboard.press("Control+Enter");
+        for (const page of [pageA, pageB])
+          await page
+            .getByRole("button", { name: next })
+            .waitFor({ timeout: 8000 });
+      }
+    });
+
+    await test("Ctrl+Enter meets the raid first, and only then settles the bills", async () => {
+      const bills = "Bills Due This Round";
+      // Pressed on the raid it used to vote ready for all of Settlement, so
+      // the harbor could sail on without this captain's bills.
+      for (const page of [pageA, pageB]) {
+        await page.keyboard.press("Control+Enter");
+        await page.getByText(bills).waitFor({ timeout: 8000 });
+      }
+      for (const page of [pageA, pageB])
+        await page.keyboard.press("Control+Enter");
+      // A raid that struck may have ended a voyage, so this asks only that
+      // Settlement is behind them both.
+      for (const page of [pageA, pageB])
+        await page.getByText(bills).waitFor({ state: "hidden", timeout: 8000 });
+    });
   } finally {
     await ctxA.close();
     await ctxB.close();
   }
+
+  // The start is announced once. A captain whose page was reloading, or
+  // whose phone had locked its screen, used to come back to the lobby and
+  // stay there, with every other captain waiting on them.
+  await test("a captain who was away as the voyage began sails with the rest", async () => {
+    const early = new TestClient(baseUrl);
+    await early.register(uniqueUsername("mpC"), "testpass123", "Captain Coral");
+    const late = new TestClient(baseUrl);
+    await late.register(uniqueUsername("mpD"), "testpass123", "Captain Dune");
+    const { room: harbor } = await early.createRoom({
+      name: "MP Late Room",
+      difficulty: "fair_winds",
+    });
+    await late.joinRoomByCode(harbor.code);
+    const here = await openAuthedPage(baseUrl, early);
+    const away = await openAuthedPage(baseUrl, late);
+    try {
+      // Without a save of their own they would be dealt in as a newcomer,
+      // which always worked.
+      let saved = false;
+      for (let i = 0; i < 50 && !saved; i++) {
+        saved = Boolean((await late.getGameState(harbor.id)).state);
+        await away.page.waitForTimeout(100);
+      }
+      assert(saved, "expected the lobby to be on record before leaving it");
+
+      await away.page.goto("about:blank");
+      await here.page
+        .getByRole("button", { name: /Start the Voyage/i })
+        .click();
+      const compass = "🧭 The Navigator's Compass";
+      await here.page
+        .getByText(compass, { exact: true })
+        .waitFor({ timeout: 8000 });
+
+      await away.page.goto(baseUrl, { waitUntil: "networkidle" });
+      await away.page
+        .getByText(compass, { exact: true })
+        .waitFor({ timeout: 8000 });
+      for (const { page } of [here, away]) {
+        await page
+          .getByRole("button", { name: /Lock In Boon/i })
+          .first()
+          .click();
+      }
+      for (const { page } of [here, away]) {
+        await page
+          .getByText("Port Purchase", { exact: true })
+          .waitFor({ timeout: 8000 });
+      }
+    } finally {
+      await here.context.close();
+      await away.context.close();
+    }
+  });
 }

@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/rules";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -18,9 +19,10 @@ import {
 } from "@/components/ui/dialog";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
+import { Notice } from "../shared";
 import {
+  ACTION_LOOK,
   AdminDialogFooter,
-  AdminErrorNotice,
   AdminReasonField,
   AdminTypedConfirmField,
   isAdminForbiddenError,
@@ -122,6 +124,7 @@ export function BulkActionDialog({
   const zh = locale === "zh";
 
   const copy = (zh ? COPY_ZH : COPY)[action];
+  const { icon: Icon, tone } = ACTION_LOOK[action];
   const { eligible, skipped } = bulkEligibility(
     { id: me.id, role: me.role },
     action,
@@ -189,98 +192,110 @@ export function BulkActionDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
-        </DialogHeader>
+      <DialogContent>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canConfirm) void confirm();
+          }}
+        >
+          <DialogHeader icon={<Icon />} data-tone={tone}>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>
+              {zh ? `已选 ${players.length} 人` : `${players.length} selected`}
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-2 text-sm">
-          <div className="rounded-lg bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2 leading-relaxed">
-            <span className="font-medium">
-              {zh
-                ? `${count} 位船长`
-                : `${count} ${count === 1 ? "captain" : "captains"}`}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              {count > 0
-                ? zh
-                  ? `将受此操作影响：${names(eligible, 6, zh)}。`
-                  : `will be reached: ${names(eligible)}.`
-                : zh
-                  ? "不受此操作影响。"
-                  : "can be reached by this action."}
-            </span>
-          </div>
-          {skipped.length > 0 && (
-            <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
-              <span className="font-medium">
+          <DialogBody>
+            <p className="pm-wrap text-sm">{copy.description}</p>
+            <p className="pm-inset pm-wrap px-3 py-2.5 text-sm">
+              <strong>
                 {zh
-                  ? `已跳过 ${skipped.length} 位：`
-                  : `Skipped ${skipped.length}:`}
-              </span>{" "}
-              {skipped
-                .map(
-                  (s) =>
-                    `${s.target.displayName} (${
-                      zh
-                        ? localizeServerText(s.reason, "zh").replace(/。$/, "")
-                        : s.reason.replace(/\.$/, "")
-                    })`,
-                )
-                .join(zh ? "；" : "; ")}
-              {zh ? "。" : "."}
-            </div>
-          )}
-        </div>
+                  ? `${count} 位船长`
+                  : `${count} ${count === 1 ? "captain" : "captains"}`}
+              </strong>{" "}
+              <span className="text-muted-foreground">
+                {count > 0
+                  ? zh
+                    ? `将受此操作影响：${names(eligible, 6, zh)}。`
+                    : `will be reached: ${names(eligible)}.`
+                  : zh
+                    ? "不受此操作影响。"
+                    : "can be reached by this action."}
+              </span>
+            </p>
+            {skipped.length > 0 && (
+              <Notice
+                tone="amber"
+                title={
+                  zh
+                    ? `已跳过 ${skipped.length} 位：`
+                    : `Skipped ${skipped.length}:`
+                }
+              >
+                {skipped
+                  .map(
+                    (s) =>
+                      `${s.target.displayName} (${
+                        zh
+                          ? localizeServerText(s.reason, "zh").replace(
+                              /。$/,
+                              "",
+                            )
+                          : s.reason.replace(/\.$/, "")
+                      })`,
+                  )
+                  .join(zh ? "；" : "; ")}
+                {zh ? "。" : "."}
+              </Notice>
+            )}
 
-        {needsReason && (
-          <AdminReasonField
-            label={zh ? "所有人共用的封禁理由" : "Reason for all of them"}
-            value={reason}
-            onChange={setReason}
-            placeholder={
-              zh
-                ? "例如：在港口聊天中协同骚扰他人"
-                : "e.g. Coordinated harassment in harbor chat"
-            }
-            onEnter={() => canConfirm && confirm()}
+            {needsReason && (
+              <AdminReasonField
+                label={zh ? "所有人共用的封禁理由" : "Reason for all of them"}
+                value={reason}
+                onChange={setReason}
+                placeholder={
+                  zh
+                    ? "例如：在港口聊天中协同骚扰他人"
+                    : "e.g. Coordinated harassment in harbor chat"
+                }
+              />
+            )}
+
+            {needsTypedCount && count > 0 && (
+              <AdminTypedConfirmField
+                label={
+                  zh ? (
+                    <>
+                      输入 <span className="font-mono">{count}</span>{" "}
+                      以确认要处理的账号数量
+                    </>
+                  ) : (
+                    <>
+                      Type <span className="font-mono">{count}</span> to confirm
+                      the number of accounts
+                    </>
+                  )
+                }
+                value={typed}
+                onChange={setTyped}
+                placeholder={String(count)}
+              />
+            )}
+          </DialogBody>
+
+          <AdminDialogFooter
+            busy={busy}
+            destructive={copy.destructive}
+            confirmLabel={`${copy.confirm} ${count}`}
+            canConfirm={canConfirm}
+            onCancel={onClose}
+            error={error}
+            locale={locale}
           />
-        )}
-
-        {needsTypedCount && count > 0 && (
-          <AdminTypedConfirmField
-            label={
-              zh ? (
-                <>
-                  输入 <span className="font-mono">{count}</span>{" "}
-                  以确认要处理的账号数量
-                </>
-              ) : (
-                <>
-                  Type <span className="font-mono">{count}</span> to confirm the
-                  number of accounts
-                </>
-              )
-            }
-            value={typed}
-            onChange={setTyped}
-            placeholder={String(count)}
-            onEnter={() => canConfirm && confirm()}
-          />
-        )}
-
-        <AdminErrorNotice error={error} locale={locale} />
-
-        <AdminDialogFooter
-          busy={busy}
-          zh={zh}
-          destructive={copy.destructive}
-          confirmLabel={`${copy.confirm} ${count}`}
-          canConfirm={canConfirm}
-          onCancel={onClose}
-          onConfirm={confirm}
-        />
+        </form>
       </DialogContent>
     </Dialog>
   );

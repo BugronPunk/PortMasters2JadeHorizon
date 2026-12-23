@@ -4,36 +4,38 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+// Heights come from the --control-h variables, which grow on a touch screen.
+// A label only wraps once the button has reached the full width of its
+// container, so a long phrase in a narrow panel never runs off the edge.
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold whitespace-nowrap select-none outline-none transition-[transform,background-color,border-color,box-shadow,color,filter] duration-150 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.975] active:duration-100 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-none disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none disabled:hover:translate-y-0 disabled:active:scale-100 motion-reduce:transform-none motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent text-center leading-tight font-bold whitespace-normal select-none outline-none transition-[background-color,border-color,color,filter,opacity,box-shadow] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-default motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[2.1] [&_svg:not([class*='size-'])]:size-[1.2em]",
   {
     variants: {
       variant: {
+        // One clear color each. A button that cannot be pressed yet keeps it
+        // and only grows faint, so the way forward is always recognizable.
         default:
-          "pm-grad-primary text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.33_0.075_168/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.33_0.075_168/0.45)]",
-        // The default's ramp, shadow and hover in the game's amber, in sea
-        // blue and in gold, for a call to action that should read as its
-        // own while still belonging beside the jade one. Gold is the
-        // palette's color for reward.
+          "pm-grad-primary [font-palette:--harbor-night] text-[#fffdf6] shadow-[0_6px_14px_-9px_rgb(20_70_62/0.75)] disabled:shadow-none hover:brightness-115 disabled:opacity-40",
         amber:
-          "pm-grad-amber text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.4_0.1_50/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.4_0.1_50/0.45)]",
-        tide: "pm-grad-tide text-primary-foreground shadow-[0_3px_10px_-5px_oklch(0.32_0.065_232/0.42)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.32_0.065_232/0.45)]",
-        gold: "pm-grad-gold text-[oklch(0.25_0.05_72)] shadow-[0_3px_10px_-5px_oklch(0.5_0.09_75/0.45)] hover:brightness-[1.035] hover:shadow-[0_5px_14px_-6px_oklch(0.5_0.09_75/0.48)]",
+          "pm-grad-amber [font-palette:--harbor-night] text-[#fffdf6] shadow-[0_6px_14px_-9px_rgb(20_70_62/0.75)] disabled:shadow-none hover:brightness-112 disabled:opacity-40",
+        tide: "pm-grad-tide [font-palette:--harbor-night] text-[#fffdf6] shadow-[0_6px_14px_-9px_rgb(20_70_62/0.75)] disabled:shadow-none hover:brightness-112 disabled:opacity-40",
+        gold: "pm-grad-gold [font-palette:normal] text-[#4a3413] shadow-[0_6px_14px_-9px_rgb(120_84_20/0.7)] hover:brightness-104 disabled:opacity-50 disabled:shadow-none",
         destructive:
-          "bg-destructive text-white shadow-[0_3px_10px_-5px_oklch(0.45_0.15_28/0.38)] hover:brightness-[1.035]",
+          "[background-image:var(--grad-cinnabar)] [font-palette:--harbor-night] text-[#fffdf6] hover:brightness-112 disabled:opacity-40",
         outline:
-          "border border-foreground/15 bg-card/72 text-foreground shadow-[0_1px_2px_oklch(0.3_0.04_80/0.05)] hover:border-primary/28 hover:bg-card hover:text-foreground",
+          "border-input bg-[var(--paper-solid)] text-foreground hover:border-[var(--jade)] hover:bg-secondary disabled:opacity-45",
         secondary:
-          "border border-foreground/8 bg-secondary text-secondary-foreground hover:bg-secondary/78",
+          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--secondary)_90%,var(--foreground))] disabled:opacity-45",
         ghost:
-          "text-foreground/78 hover:bg-primary/[0.065] hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "text-foreground/80 hover:bg-secondary hover:text-foreground disabled:opacity-40",
+        link: "text-jade-ink underline-offset-4 hover:underline disabled:opacity-40",
       },
       size: {
-        default: "h-10 px-4 py-2 has-[>svg]:px-3.5",
-        sm: "h-8 gap-1.5 rounded-lg px-3 text-[13px] has-[>svg]:px-2.5",
-        lg: "h-11 rounded-xl px-6 text-[15px] has-[>svg]:px-4",
-        icon: "size-10",
+        default: "min-h-(--control-h) px-4 py-1.5 text-sm",
+        sm: "min-h-(--control-h-sm) gap-1.5 px-3 py-1 text-xs",
+        lg: "min-h-(--control-h-lg) px-6 py-2 text-base",
+        icon: "size-(--control-h) p-0 text-base",
+        "icon-sm": "size-(--control-h-sm) p-0 text-sm",
       },
     },
     defaultVariants: {

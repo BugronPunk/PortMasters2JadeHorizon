@@ -52,7 +52,7 @@ The horizon widens as the voyage goes on. The first leg works the home coast (Qu
 1. **Beside the classic voyage, never instead of it.** A room is either classic or Horizon. Classic rooms, their balance and the game session screen stay exactly as they are. Where a shared function gains a Horizon branch, the classic path must behave as before, pinned by the existing suites.
 2. **Reuse before adding.** Every feature extends a system that already exists. There is no new currency: Renown stays the one account level track.
 3. **One source for every number.** New effects land in the functions that already compute both what a screen shows and what settlement charges: `quoteOrder`, `rumorQuote`, `raidChance`, `escortCost`, `explainTransportCost`, `explainExpectedPrice`, `calcIncomeTax` and `payWages`. Each new effect gets a test in `scripts/tests/effects.audit.ts` or `scripts/tests/unit.horizon.ts` proving the quote and the settlement agree.
-4. **Seeded, never `Math.random`.** Every new random draw comes from a named stream, built from the same `createRng` seed string the market and order boards already use with a new stream name on the end (`chart`, `tiding`, `assessment`). A reload must never reroll a chart, a Tiding or an Assessment.
+4. **Seeded, never `Math.random`.** Every new random draw comes from a named stream, built from the same `createRng` seed string the market and trade boards already use with a new stream name on the end (`chart`, `tiding`, `assessment`). A reload must never reroll a chart, a Tiding or an Assessment.
 5. **Saves stay compatible.** Every new `GameState` field gets a default in `createInitialGameState` and a normalizer on load, the pattern `normalizeInventory` and `normalizeWorkerRoster` already follow in `src/lib/useGameSession.ts`.
 6. **The look stays.** Parchment and jade. New screens slot into the phase panel the way `BoonDraft` and `Shipyard` do, and new widgets wrap their text and scroll internally. No drawn maps, compass roses or sailboats: the Sea Chart is a set of port cards.
 7. **The copy rules hold.** No en or em dashes and no hyphens in prose. A voyage is the whole game and a round is one cycle, and the new terms are fixed in the glossary at the end.
@@ -97,7 +97,7 @@ _A captain who arrives alone sets sail at once._
 
 Wave One. Effort: moderate.
 
-**The situation today.** The `room:start` handler in `src/server/realtime.ts` refuses a room with fewer than two captains, and the README tells players a solo room is not allowed to sail. A newcomer without a friend's room code has nothing to play.
+**The situation today.** The `room:start` handler in `src/server/realtime.ts` refuses a room with fewer than two captains, and the README tells players a solo room is not allowed to sail. A newcomer without a friend's harbor code has nothing to play.
 
 **What the player sees.** A Sail Alone button in the Lobby beside room creation. The captain picks a tier, with Fair Winds preselected for an account that has never finished a voyage, and an origin (07), and the voyage begins at once. There is no ready bar and no waiting. Leaving is safe at any point, and the voyage resumes where it stopped. The first solo voyage on an account is meant to be a guided one: Fair Winds and the Free Trader, with the tutorial rewritten for the Horizon round. That guided run is still to come; today a new captain picks any open tier and origin from the start.
 
@@ -168,9 +168,9 @@ _Each leg ends with the Emperor's assessor at the dock._
 
 Wave One. Effort: moderate.
 
-**The situation today.** Imperial Mandates already arrive on scheduled rounds of Open Waters and Monsoon Season: an extra order with a large reward (`MANDATE_TEMPLATES`, injected in `startPhase2` in `src/lib/game/engine/orders.ts`). They are optional. Nothing in a voyage must be cleared, and bankruptcy is the only way to lose.
+**The situation today.** Emperor's Mandates already arrive on scheduled rounds of Open Waters and Monsoon Season: an extra order with a large reward (`MANDATE_TEMPLATES`, injected in `startPhase2` in `src/lib/game/engine/orders.ts`). They are optional. Nothing in a voyage must be cleared, and bankruptcy is the only way to lose.
 
-**What the player sees.** From the first round of a leg, the coming Assessment sits in the status panel with its round, its demand and its edict. On the Assessment round the edict applies, and at the end of settlement the assessor checks the demand. A pass offers a choice of three Jade Curios (04). A fail ends the voyage, except on Fair Winds.
+**What the player sees.** From the first round of a leg, the coming Assessment sits in the status panel with its round, its demand and its Edict. On the Assessment round the Edict applies, and at the end of settlement the assessor checks the demand. A pass offers a choice of three Jade Curios (04). A fail ends the voyage, except on Fair Winds.
 
 **Rules.**
 
@@ -178,7 +178,7 @@ Wave One. Effort: moderate.
   - **Tribute:** pay a sum of Gold at the end of settlement.
   - **Levy:** deliver specific goods. The levy waits on the trade board as a mandatory order that pays a token sum and no VAT. The mandate templates set its shape, how many goods and how many of each, and every voyage draws the goods themselves from those its leg has opened, each of the same kind as the template's and worth between half and double it. The Levy waits at the assessor's port, which the leg's chart ends on, so the port it names is the port the captain is in that round.
   - **Feat:** a deed within the round, such as completing three orders, or holding a stated sum of Gold once that round's wages and maintenance are paid, which is checked before the Shipyard.
-- Every Assessment brings one **edict** for its round, rolled per voyage:
+- Every Assessment brings one **Edict** for its round, rolled per voyage:
 
 | Edict                 | Effect on the Assessment round                                       |
 | --------------------- | -------------------------------------------------------------------- |
@@ -210,7 +210,7 @@ Wave One. Effort: moderate.
 - `GameState` gains the voyage's `assessments`, rolled when the voyage starts on the `assessment` stream, and the `outcome` field.
 - `CaptainStatus` in `src/lib/realtimeTypes.ts` gains `outcome`. `maybeConcludeVoyage` in `src/server/realtime/conclusion.ts` crowns only a `"completed"` voyage and counts only `"completed"` as solvent for merits and the Iron Hull streak.
 
-**Tests.** Tribute is taken once, at the right moment. A Levy settles like a mandate. A failed Assessment ends the voyage as impounded on Open Waters and puts the captain Under Watch on Fair Winds. An unpaid Tribute on Fair Winds is collected with the next Assessment. A defaulter is never crowned. Every edict's quote matches its settlement.
+**Tests.** Tribute is taken once, at the right moment. A Levy settles like a mandate. A failed Assessment ends the voyage as impounded on Open Waters and puts the captain Under Watch on Fair Winds. An unpaid Tribute on Fair Winds is collected with the next Assessment. A defaulter is never crowned. Every Edict's quote matches its settlement.
 
 ### 04. Jade Curios
 
@@ -335,7 +335,7 @@ Wave Two. Effort: moderate. Built.
 
 | Origin                    | Loadout                                                | Rule                                                                                               | Unlocks at |
 | ------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------- |
-| The Free Trader           | The standard start                                     | The first boon reroll each leg is free, unless a Jade Seal sets a price                            | Open       |
+| The Free Trader           | The standard start                                     | The first boon swap each leg is free, unless a Jade Seal sets a price                              | Open       |
 | The Silk Heiress          | A skilled Master Weaver and 6 extra Silk, 30 Gold less | Loom line bonuses need one fewer piece                                                             | Open       |
 | The Shipwright's Daughter | Ship level 1, 25 Gold less                             | Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer four choices | Renown 2   |
 | The Smuggler              | Ship level 1 with Smuggler's Hold installed            | Raid odds 5 points higher before reductions, and rumors cost 1 Gold                                | Renown 4   |
@@ -365,7 +365,7 @@ Wave Three. Effort: light to moderate. Built.
 | I    | Maintenance 3 Gold higher                              |
 | II   | Assessments demand 15% more                            |
 | III  | One fewer order card each round                        |
-| IV   | The boon reroll costs 20 Gold                          |
+| IV   | The boon swap costs 20 Gold                            |
 | V    | Raid odds 5 points higher before other raid reductions |
 | VI   | Starting Gold 20 less                                  |
 | VII  | Curio offers show two choices instead of three         |
@@ -375,7 +375,7 @@ Each seal also adds 10% to the tier's Renown multiplier.
 
 **Built on.** `DIFFICULTIES` in `src/lib/game/difficulty.ts` is already one data table with a Renown multiplier. A `SEALS` table, read through one getter per effect, hands every reader of the tier table the sealed numbers. `Room` gains `seal`. `statsByDifficulty` on `CaptainLegacy` already stores each tier's crowns and best score. It gains `highestSeal`, under separate Horizon keys so classic records never mix with Horizon ones.
 
-**As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the order board, the boon reroll, the raid odds, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime/conclusion.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
+**As built.** `src/lib/game/seals.ts` owns the catalogue and one getter per effect. Maintenance, Assessment demands, the trade board, the boon swap, the raid odds, starting Gold, and the curio offer each ask their own getter, so the stack the picker prints is the stack the engine charges. The Renown bonus lands in the voyage conclusion in `src/server/realtime/conclusion.ts`. `highestSeal` is stored under `horizon:<difficulty>`, so a sealed run never touches a classic record. `POST /api/rooms` refuses a seal above the captain's record on that tier, and a daily voyage never carries one.
 
 **Tests.** Each seal's effect, the stacking, the unlock ladder and the multiplier are pinned in `scripts/tests/unit.horizon.ts`. `scripts/tests/e2e/scenarios/jadeSeals.ts` proves the server's ladder, the classic zero, the solo chart rule, the shared chart, and the picker.
 

@@ -35,6 +35,9 @@ import {
 // once used a bare 500 stay in sync by construction rather than by habit.
 const LEDGER_LINE_CAP = 500;
 
+// Applies one change to the captain's save, writing its ledger lines.
+export type Act = (fn: (g: GameState, logs: LogLine[]) => void) => void;
+
 // Exported (along with Action and reducer below) so the reducer, a pure
 // function with no React dependency, can be unit tested directly without
 // mounting a component or a browser. See scripts/tests/unit.session.ts.
@@ -429,19 +432,7 @@ export function useGameSession(
       socket.emit("game:status", statusOf(roomId, state.game));
     }, 8000);
     return () => clearInterval(t);
-  }, [
-    state.loaded,
-    socket,
-    roomId,
-    state.game.currentRound,
-    state.game.phase,
-    state.game.money,
-    state.game.score,
-    state.game.shipLevel,
-    state.game.gameOver,
-    state.game.outcome,
-    state.game.origin,
-  ]);
+  }, [state.loaded, socket, roomId, state.game]);
 
   // Autosave to the server (flushed immediately when a voyage ends so the
   // conclusion check reads final route, build, and legsCleared).

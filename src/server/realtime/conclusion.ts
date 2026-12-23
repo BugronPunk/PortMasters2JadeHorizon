@@ -462,7 +462,6 @@ export async function maybeConcludeVoyage(
       crowned,
       bankrupt,
       renownLevel: record.newLevel,
-      renownTitle: renownTitleForLevel(record.newLevel),
       xpGained,
       houseRally: !forged && rallyMultiplier > 1,
       ageRenownBonus: ageRenownBonus > 0 ? ageRenownBonus : undefined,

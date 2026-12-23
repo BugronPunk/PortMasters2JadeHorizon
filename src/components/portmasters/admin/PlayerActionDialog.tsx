@@ -10,15 +10,17 @@ import {
 } from "@/lib/admin/rules";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useLocale } from "@/lib/i18n";
+import { Avatar } from "../shared";
 import {
+  ACTION_LOOK,
   AdminDialogFooter,
-  AdminErrorNotice,
   AdminReasonField,
   AdminTypedConfirmField,
   isAdminForbiddenError,
@@ -132,6 +134,7 @@ export function PlayerActionDialog({
 
   const { kind, player } = pending;
   const copy = (zh ? COPY_ZH : COPY)[kind];
+  const { icon: Icon, tone } = ACTION_LOOK[kind];
   const needsReason = kind === "ban";
   const needsTypedName = kind === "delete";
   const reasonOk =
@@ -183,66 +186,78 @@ export function PlayerActionDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>
-            <span className="font-medium text-foreground">
-              {player.displayName}
-            </span>{" "}
-            <span className="text-muted-foreground">@{player.username}</span>
-            <br />
-            {copy.description}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canConfirm) void confirm();
+          }}
+        >
+          <DialogHeader icon={<Icon />} data-tone={tone}>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>
+              {player.displayName} @{player.username}
+            </DialogDescription>
+          </DialogHeader>
 
-        {needsReason && (
-          <AdminReasonField
-            label={zh ? "理由" : "Reason"}
-            value={reason}
-            onChange={setReason}
-            placeholder={
-              zh
-                ? "例如：在港口聊天中骚扰其他船长"
-                : "e.g. Harassing other captains in harbor chat"
-            }
-            onEnter={() => canConfirm && confirm()}
+          <DialogBody>
+            <div className="pm-inset flex items-center gap-3 p-3">
+              <Avatar
+                hue={player.avatarHue}
+                name={player.displayName}
+                size={40}
+              />
+              <p className="pm-wrap min-w-0 flex-1 text-sm">
+                {copy.description}
+              </p>
+            </div>
+
+            {needsReason && (
+              <AdminReasonField
+                label={zh ? "理由" : "Reason"}
+                value={reason}
+                onChange={setReason}
+                placeholder={
+                  zh
+                    ? "例如：在港口聊天中骚扰其他船长"
+                    : "e.g. Harassing other captains in harbor chat"
+                }
+              />
+            )}
+
+            {needsTypedName && (
+              <AdminTypedConfirmField
+                label={
+                  zh ? (
+                    <>
+                      输入 <span className="font-mono">{player.username}</span>{" "}
+                      以确认
+                    </>
+                  ) : (
+                    <>
+                      Type <span className="font-mono">{player.username}</span>{" "}
+                      to confirm
+                    </>
+                  )
+                }
+                value={typed}
+                onChange={setTyped}
+                placeholder={player.username}
+              />
+            )}
+          </DialogBody>
+
+          <AdminDialogFooter
+            busy={busy}
+            destructive={copy.destructive}
+            confirmLabel={copy.confirm}
+            canConfirm={canConfirm}
+            onCancel={onClose}
+            error={error}
+            locale={locale}
           />
-        )}
-
-        {needsTypedName && (
-          <AdminTypedConfirmField
-            label={
-              zh ? (
-                <>
-                  输入 <span className="font-mono">{player.username}</span>{" "}
-                  以确认
-                </>
-              ) : (
-                <>
-                  Type <span className="font-mono">{player.username}</span> to
-                  confirm
-                </>
-              )
-            }
-            value={typed}
-            onChange={setTyped}
-            placeholder={player.username}
-            onEnter={() => canConfirm && confirm()}
-          />
-        )}
-
-        <AdminErrorNotice error={error} locale={locale} />
-
-        <AdminDialogFooter
-          busy={busy}
-          zh={zh}
-          destructive={copy.destructive}
-          confirmLabel={copy.confirm}
-          canConfirm={canConfirm}
-          onCancel={onClose}
-          onConfirm={confirm}
-        />
+        </form>
       </DialogContent>
     </Dialog>
   );

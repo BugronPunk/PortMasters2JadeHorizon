@@ -60,7 +60,6 @@ import {
   ALMANAC_ENTRIES,
   ALMANAC_TYPE_ORDER,
   almanacKey,
-  almanacUnlockLevel,
   curioUnlockLevel,
   discoveriesFromGameState,
   isKnownAlmanacKey,
@@ -162,7 +161,6 @@ import {
   minFreight,
   moduleDraftSize,
   nextAssessment,
-  nextPhase,
   originGoldDelta,
   payMaintenance,
   payWages,
@@ -205,7 +203,6 @@ import {
   settleOutstandingDebts,
   skipUpgrade,
 } from "../../src/lib/game/engine";
-import { translateLogEntry } from "../../src/lib/game/logText";
 import {
   levyOrderFor,
   rollAssessmentSchedule,
@@ -799,7 +796,7 @@ test("a Levy waits at the port the chart ends its leg on", () => {
 });
 
 test("on a shared chart every captain's Levy names the same port", () => {
-  const shared = (_: string) => "room:shared";
+  const shared = () => "room:shared";
   for (const { leg, demand } of levies("open_waters", 60, shared))
     assertEqual(
       demand.port,
@@ -1887,13 +1884,6 @@ test("a Horizon voyage opens on the chart, and Set Sail falls back to the first 
   const classic = createInitialGameState();
   beginVoyage(classic, ctx, []);
   assertEqual(classic.phase, 5, "a classic voyage still opens on the boons");
-});
-
-test("the generic Next button sails the chart instead of stalling it", () => {
-  const s = charted();
-  nextPhase(s, ctx, []);
-  assertEqual(s.phase, 5, "the boon draft follows");
-  assert(!!s.portOfCall, "a port was picked");
 });
 
 test("a damaged save keeps a sound chart and drops a broken one", () => {
@@ -4476,11 +4466,6 @@ test("the unlock schedule matches the plan", () => {
       almanacKey(entry.type, entry.id),
       "the key names its page",
     );
-    assertEqual(
-      entry.unlockLevel,
-      almanacUnlockLevel(entry.type, entry.id),
-      `${entry.key}: the catalogue reads the one schedule`,
-    );
     assert(isKnownAlmanacKey(entry.key), `${entry.key}: the key is known`);
   }
 });
@@ -4992,18 +4977,6 @@ test("a loan settled from a purse in debt pays zero, never a negative", () => {
   );
 });
 
-test("ledger lines that print a debt still read in Chinese", () => {
-  for (const line of [
-    "💰 Current Funds: -64 Gold",
-    "💰 Final Funds: -22 Gold",
-    "⚠️ Insufficient funds! Needed: 98 Gold, Have: -50 Gold",
-    "❌ Can't pay 1 Gold, only have -2",
-  ]) {
-    const zh = translateLogEntry(line, "zh");
-    assert(!/[A-Za-z]{2,}/.test(zh), `left in English: ${zh}`);
-  }
-});
-
 test("paying the reaver needs the whole price", () => {
   const s = forcedTiding("reaver_offer", "open_waters");
   const pay = pendingTiding(s)!.choices.find((c) => c.id === "pay")!;
@@ -5013,16 +4986,11 @@ test("paying the reaver needs the whole price", () => {
   assert(resolveTiding(s, ctx, "refuse", []), "refusing is always open");
 });
 
-test("goods that are counted read as one or many, in both tongues", () => {
+test("goods that are counted read as one or many", () => {
   assertEqual(countedGood("Sachet", 1), "Sachet", "one");
   assertEqual(countedGood("Sachet", 2), "Sachets", "many");
   assertEqual(countedGood("Pearls", 1), "Pearl", "one of a plural name");
   assertEqual(countedGood("Silk", 2), "Silk", "a mass noun never changes");
-  assertEqual(
-    translateLogEntry("🤝 Traded 1 Pearl for 2 Bronze Mirrors", "zh"),
-    "🤝 已用 1 珍珠 换得 2 紫铜镜",
-    "the counted forms translate whole",
-  );
 });
 
 // =====================================================================

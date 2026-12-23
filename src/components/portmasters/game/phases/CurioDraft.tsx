@@ -1,15 +1,16 @@
 "use client";
 
-import type { LogLine } from "@/lib/game/logEntry";
-import { motion } from "framer-motion";
+import type { Act } from "@/lib/useGameSession";
 import { Button } from "@/components/ui/button";
 import { chooseCurio, finishOriginDraft } from "@/lib/game/engine";
 import { curioById, type Curio } from "@/lib/game/constants";
 import type { GameContext, GameState } from "@/lib/game/types";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
+import { Pill } from "../../shared";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
+import { ChoiceCard, ChoiceRow, PhaseHeader, PhaseMark } from "./PhaseShared";
 
 // [HORIZON 04] The curios an Imperial Assessment pass leaves on the
 // assessor's tray, three or two under Seal VII. One is kept for the rest of
@@ -25,17 +26,15 @@ export function CurioDraft({
   ctx,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
+  act: Act;
   ctx: GameContext;
 }) {
   const { locale } = useLocale();
+  const zh = locale === "zh";
   const picks = game.curioChoices
     .map((id) => curioById(id))
     .filter((c): c is Curio => Boolean(c));
   const pilgrim = game.originCurioDraft;
-  // Seal VII trims the tray to two, and a nearly empty deck can leave one,
-  // so the farewell counts what is really on screen rather than assume three.
-  const offerCount = picks.length;
 
   if (picks.length === 0) {
     // A save that landed here without an offer (a damaged save, or a reload
@@ -43,28 +42,26 @@ export function CurioDraft({
     // blank screen; the Shipyard is the next phase either way, except for
     // the Pilgrim, whose choice opens the chart.
     return (
-      <div className="max-w-2xl mx-auto text-center">
-        <div className="text-2xl font-bold mb-1">
-          {pilgrim
-            ? locale === "zh"
-              ? "🏺 香客之玉"
-              : "🏺 The Pilgrim's Jade"
-            : locale === "zh"
-              ? "🏺 玉制珍玩抽选"
-              : "🏺 Jade Curios"}
-        </div>
-        <p className="text-sm text-muted-foreground mb-4">
-          {locale === "zh" ? (
-            `御史的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
-          ) : (
-            <>
-              The assessor&apos;s tray is empty. Continue to the{" "}
-              {pilgrim ? "Sea Chart" : "Shipyard"}.
-            </>
-          )}
-        </p>
+      <div className="pm-phase pm-phase-center">
+        <PhaseMark
+          icon="🏺"
+          title={
+            pilgrim
+              ? zh
+                ? "香客之玉"
+                : "The Pilgrim's Jade"
+              : zh
+                ? "玉制珍玩抽选"
+                : "Jade Curios"
+          }
+          lead={
+            zh
+              ? `御史的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
+              : `The assessor's tray is empty. Continue to the ${pilgrim ? "Sea Chart" : "Shipyard"}.`
+          }
+        />
         <Button
-          className="pm-grad-emerald text-white rounded-xl"
+          size="lg"
           onClick={() =>
             act((g, l) => {
               if (g.originCurioDraft) finishOriginDraft(g, l, ctx);
@@ -73,10 +70,10 @@ export function CurioDraft({
           }
         >
           {pilgrim
-            ? locale === "zh"
+            ? zh
               ? "⏭️ 前往海图"
               : "⏭️ Continue to the Sea Chart"
-            : locale === "zh"
+            : zh
               ? "⏭️ 前往船坞"
               : "⏭️ Continue to the Shipyard"}
         </Button>
@@ -85,75 +82,56 @@ export function CurioDraft({
   }
 
   return (
-    <div className="max-w-4xl mx-auto text-center">
-      <div className="text-2xl font-bold mb-1">
-        {pilgrim
-          ? locale === "zh"
-            ? "🏺 香客之玉"
-            : "🏺 The Pilgrim's Jade"
-          : locale === "zh"
-            ? "🏺 珍玩抽选"
-            : "🏺 Curio Draft"}
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        {pilgrim
-          ? uiString("curio_pilgrim", locale)
-          : uiString("curio_stays", locale)}
-      </p>
+    <div className="pm-phase">
+      <PhaseHeader
+        icon="🏺"
+        tone="gold"
+        title={
+          pilgrim
+            ? zh
+              ? "香客之玉"
+              : "The Pilgrim's Jade"
+            : zh
+              ? "珍玩抽选"
+              : "Curio Draft"
+        }
+        hint={
+          pilgrim
+            ? uiString("curio_pilgrim", locale)
+            : uiString("curio_stays", locale)
+        }
+      />
       {/* The tray holds two or three pieces, and a nearly empty deck can
           leave one. The row centers whatever is on it. */}
-      <motion.div
-        className="flex flex-wrap justify-center gap-4"
-        initial="hidden"
-        animate="visible"
-        variants={{
-          hidden: {},
-          visible: { transition: { staggerChildren: 0.06 } },
-        }}
-      >
+      <ChoiceRow>
         {picks.map((c) => (
-          <motion.div
+          <ChoiceCard
             key={c.id}
-            variants={{
-              hidden: { opacity: 0, y: 16 },
-              visible: {
-                opacity: 1,
-                y: 0,
-                transition: { duration: 0.22, ease: "easeOut" },
-              },
-            }}
-            whileHover={{ y: -6 }}
-            className={`pm-glass rounded-2xl p-5 flex flex-col items-center text-center border border-teal-500/20 w-full ${
-              pilgrim || offerCount === 2
-                ? "sm:w-[calc((100%_-_1rem)/2)]"
-                : "sm:w-[calc((100%_-_2rem)/3)]"
-            }`}
+            icon={c.icon}
+            tone="teal"
+            title={<Term term={c.name}>{tn(c, "name", locale)}</Term>}
+            badge={
+              c.line ? (
+                <TradeLineBadge game={game} line={c.line} />
+              ) : (
+                <Pill>{uiString("curio", locale)}</Pill>
+              )
+            }
+            action={
+              <Button
+                variant="gold"
+                className="w-full"
+                onClick={() => act((g, l) => chooseCurio(g, c.id, l, ctx))}
+              >
+                {zh ? "🏺 选此玉制珍玩" : "🏺 Take this Curio"}
+              </Button>
+            }
           >
-            <div className="text-5xl mb-2">{c.icon}</div>
-            <div className="font-semibold mb-1">
-              <Term term={c.name}>{tn(c, "name", locale)}</Term>
-            </div>
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground/70 mb-2">
-              <TradeLineBadge
-                game={game}
-                line={c.line}
-                className="normal-case tracking-wide"
-              />
-              {!c.line && uiString("curio", locale)}
-            </div>
-            <div className="text-xs text-muted-foreground leading-relaxed flex-1 mb-4">
-              {tn(c, "desc", locale)}
-            </div>
-            <Button
-              className="pm-grad-gold text-amber-950 font-semibold rounded-xl w-full"
-              onClick={() => act((g, l) => chooseCurio(g, c.id, l, ctx))}
-            >
-              {locale === "zh" ? "🏺 选此玉制珍玩" : "🏺 Take this Curio"}
-            </Button>
-          </motion.div>
+            <p>{tn(c, "desc", locale)}</p>
+          </ChoiceCard>
         ))}
-      </motion.div>
-      <p className="text-[11px] text-muted-foreground mt-4">
+      </ChoiceRow>
+      <p className="pm-wrap text-xs text-muted-foreground">
         {uiString("curio_choose_hint", locale)}
       </p>
     </div>

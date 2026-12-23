@@ -48,7 +48,7 @@ type FleetView = {
   charter: () => void;
   deposit: (amount: number, purse: number) => void;
   // [FLEET 04b] Reports this captain's own shortfall for the round's bills.
-  reportBills: (round: number, shortfall: number) => void;
+  reportBills: (round: number, epoch: number, shortfall: number) => void;
   // [FLEET 05] Reports this captain's course for the round while on the Sea
   // Chart, so the server can settle the fleet's Formation at Set Sail.
   reportCourse: (round: number, epoch: number, port: string) => void;
@@ -244,9 +244,9 @@ export function useFleet(
   );
 
   const reportBills = useCallback(
-    (round: number, shortfall: number) => {
+    (round: number, epoch: number, shortfall: number) => {
       if (!socket) return;
-      socket.emit("fleet:bills", { roomId, round, shortfall });
+      socket.emit("fleet:bills", { roomId, round, epoch, shortfall });
     },
     [socket, roomId],
   );

@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Anchor,
   ArrowLeft,
   Ban,
+  ChevronLeft,
+  ChevronRight,
   Download,
+  EllipsisVertical,
+  Languages,
   Loader2,
   LogOut,
   RefreshCw,
@@ -32,9 +35,12 @@ import {
 } from "@/lib/admin/rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
-import { Avatar, Pill } from "../shared";
+import { trackHudHeight } from "@/lib/hudHeight";
+import { useLayoutMode } from "@/lib/useLayoutMode";
+import { Avatar, EmptyState, PanelHeading, Pill } from "../shared";
 import { LocaleToggle } from "../LocaleToggle";
 import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
@@ -68,8 +74,14 @@ export function AdminConsole({
   // for the admin.
   onRoleChanged: (role: Role) => void;
 }) {
-  const { locale } = useLocale();
+  const { locale, setLocale } = useLocale();
   const zh = locale === "zh";
+  const layout = useLayoutMode();
+  const rail = layout === "rail";
+  // The roster and the log sit side by side where both fit, and behind two
+  // tabs where they do not.
+  const paired = layout === "wide" || layout === "split";
+  const [panel, setPanel] = useState<"roster" | "log">("roster");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -268,253 +280,366 @@ export function AdminConsole({
 
   const pageCount = Math.max(1, Math.ceil(total / PLAYER_PAGE_SIZE));
 
+  const tabs = [
+    { id: "roster" as const, label: zh ? "船长" : "Captains", icon: Users },
+    { id: "log" as const, label: zh ? "日志" : "Log", icon: ScrollText },
+  ];
+
   return (
-    <div className="pm-canvas min-h-screen w-full">
-      <header className="sticky top-0 z-30 px-4 sm:px-6 py-3">
-        <div className="pm-glass rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 max-w-7xl mx-auto">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="pm-grad-primary h-9 w-9 rounded-xl flex items-center justify-center shrink-0">
-              <ShieldCheck className="h-5 w-5 text-white" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="font-bold leading-tight tracking-tight text-sm">
-                {zh ? "港务衙门" : "Harbor Office"}
-              </h1>
-              <p className="text-[11px] text-muted-foreground leading-tight">
+    <div className="pm-canvas pm-frame" data-layout={layout}>
+      <header ref={trackHudHeight} className="pm-hud pm-hud-plain">
+        <div className="pm-hud-id">
+          <span
+            className={cn("pm-icon", rail ? "size-7" : "size-9")}
+            data-tone="gold"
+            aria-hidden
+          >
+            <ShieldCheck />
+          </span>
+          <div className="min-w-0">
+            <h1 className="pm-serif truncate text-xl leading-tight font-semibold">
+              {zh ? "港务衙门" : "Harbor Office"}
+            </h1>
+            {!rail && layout !== "stack" && (
+              <p className="pm-kicker truncate">
                 {zh
                   ? "封禁、职衔与审核日志"
                   : "Bans, roles and the moderation log"}
               </p>
-            </div>
+            )}
           </div>
-          <div className="flex items-center gap-3">
-            <LocaleToggle />
-            <Link href="/" className="pm-pressable">
-              <Pill tone="sea">
-                <ArrowLeft className="h-3 w-3" />{" "}
-                <span className="hidden sm:inline">
-                  {zh ? "返回大厅" : "Back to the Lobby"}
-                </span>
-                <span className="sm:hidden">{zh ? "大厅" : "Lobby"}</span>
-              </Pill>
+        </div>
+
+        <div className="pm-hud-tools">
+          <Button asChild variant="ghost" size={rail ? "sm" : "default"}>
+            <Link href="/">
+              <ArrowLeft />
+              {paired
+                ? zh
+                  ? "返回大厅"
+                  : "Back to the Lobby"
+                : zh
+                  ? "大厅"
+                  : "Lobby"}
             </Link>
-            <div className="flex items-center gap-2 pl-2 border-l border-black/5 dark:border-white/10">
-              <Avatar hue={me.avatarHue} name={me.displayName} size={32} ring />
-              <div className="hidden sm:block leading-tight">
-                <div className="text-sm font-medium">{me.displayName}</div>
-                <div className="text-[10px] text-muted-foreground">
-                  {roleLabel(me.role, locale)}
-                </div>
-              </div>
+          </Button>
+          {paired ? (
+            <>
+              <LocaleToggle />
+              <span className="mx-1.5 flex min-w-0 items-center gap-2 border-l border-border pl-3">
+                <Avatar hue={me.avatarHue} name={me.displayName} size={32} />
+                <span className="min-w-0 leading-tight">
+                  <span className="block max-w-36 truncate text-sm font-bold">
+                    {me.displayName}
+                  </span>
+                  <span className="block max-w-36 truncate text-xs text-muted-foreground">
+                    {roleLabel(me.role, locale)}
+                  </span>
+                </span>
+              </span>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 rounded-full"
                 onClick={onSignOut}
                 title={zh ? "登出" : "Sign out"}
+                aria-label={zh ? "登出" : "Sign out"}
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut />
               </Button>
-            </div>
-          </div>
+            </>
+          ) : (
+            <Menu
+              label={zh ? "更多" : "More"}
+              icon={<EllipsisVertical />}
+              className="shrink-0"
+            >
+              <div className="flex items-center gap-2.5 px-2.5 py-1.5">
+                <Avatar hue={me.avatarHue} name={me.displayName} size={30} />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold">
+                    {me.displayName}
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {roleLabel(me.role, locale)}
+                  </div>
+                </div>
+              </div>
+              <MenuItem
+                icon={<Languages />}
+                onClick={() => setLocale(zh ? "en" : "zh")}
+              >
+                {zh ? "Switch to English" : "切换到中文"}
+              </MenuItem>
+              <MenuItem icon={<LogOut />} onClick={onSignOut}>
+                {zh ? "登出" : "Sign out"}
+              </MenuItem>
+            </Menu>
+          )}
         </div>
       </header>
 
-      <main className="px-4 sm:px-6 pb-10 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 mt-2">
-          <section className="pm-glass rounded-2xl p-5">
-            <div className="flex items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Users className="h-5 w-5 text-teal-600 dark:text-teal-400" />{" "}
-                  {zh ? "船长" : "Captains"}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {total === 1
-                    ? zh
-                      ? "已注册一个账号。"
-                      : "One registered account."
-                    : zh
-                      ? `已注册 ${total} 个账号。`
-                      : `${total} registered accounts.`}{" "}
-                  {me.role === "admin"
-                    ? zh
-                      ? "你可以封禁、任命版主、删除账号，可逐个处理，也可勾选批量处理；还可以导出或导入整份船长名册。"
-                      : "You can ban, appoint moderators, and delete accounts, one at a time or as a selection, and export or import the whole roster."
-                    : zh
-                      ? "你可以封禁和解封船长，可逐个处理，也可勾选批量处理。职衔与删除由管理员处理。"
-                      : "You can ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {me.role === "admin" && (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={exportRoster}
-                      disabled={exporting}
-                      title={
-                        zh
-                          ? "将所有船长的账号下载为名册文件"
-                          : "Download every captain's account as a roster file"
-                      }
-                    >
-                      {exporting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Download className="h-3.5 w-3.5" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {zh ? "导出" : "Export"}
-                      </span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={() => setImporting(true)}
-                      title={
-                        zh
-                          ? "从名册文件新增或更新船长"
-                          : "Add or update captains from a roster file"
-                      }
-                    >
-                      <Upload className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">
-                        {zh ? "导入" : "Import"}
-                      </span>
-                    </Button>
-                  </>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={refresh}
-                  disabled={loadingPlayers}
-                  title={zh ? "刷新" : "Refresh"}
-                >
-                  <RefreshCw
-                    className={cn("h-4 w-4", loadingPlayers && "animate-spin")}
-                  />
-                </Button>
-              </div>
-            </div>
+      <main className="pm-office">
+        {!paired && (
+          <nav
+            className="pm-nav"
+            aria-label={zh ? "衙门面板" : "Office panels"}
+          >
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className="pm-nav-item"
+                aria-current={panel === id ? "page" : undefined}
+                onClick={() => setPanel(id)}
+              >
+                <Icon aria-hidden />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
 
-            <div className="relative mb-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <section
+          data-slot-name="roster"
+          hidden={!paired && panel !== "roster"}
+          className="pm-panel pm-side"
+          aria-label={zh ? "船长" : "Captains"}
+        >
+          <div className="pm-side-head pm-office-head">
+            <PanelHeading
+              icon={Users}
+              title={
+                <>
+                  {zh ? "船长" : "Captains"}{" "}
+                  <span className="pm-num font-sans text-sm font-bold text-muted-foreground">
+                    {total}
+                  </span>
+                </>
+              }
+              subtitle={
+                me.role === "admin"
+                  ? zh
+                    ? "封禁、任命版主或删除账号，可逐个处理，也可勾选批量处理；还可以导出或导入整份名册。"
+                    : "Ban, appoint moderators or delete accounts, one at a time or as a selection, and export or import the whole roster."
+                  : zh
+                    ? "封禁或解封船长，可逐个处理，也可勾选批量处理。职衔与删除由管理员处理。"
+                    : "Ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."
+              }
+              className="flex-nowrap"
+            />
+            <div className="pm-office-search">
+              <Search aria-hidden />
               <Input
+                type="search"
+                className="pl-9"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label={zh ? "搜索船长" : "Search the captains"}
                 placeholder={
                   zh
                     ? "按账号名或显示名搜索"
                     : "Search by captain name or display name"
                 }
-                className="h-10 pl-9"
               />
             </div>
+            <div className="pm-office-tools">
+              {me.role === "admin" && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={exportRoster}
+                    disabled={exporting}
+                    title={
+                      zh
+                        ? "将所有船长的账号下载为名册文件"
+                        : "Download every captain's account as a roster file"
+                    }
+                  >
+                    {exporting ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <Download />
+                    )}
+                    <span className="pm-office-word">
+                      {zh ? "导出" : "Export"}
+                    </span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setImporting(true)}
+                    title={
+                      zh
+                        ? "从名册文件新增或更新船长"
+                        : "Add or update captains from a roster file"
+                    }
+                  >
+                    <Upload />
+                    <span className="pm-office-word">
+                      {zh ? "导入" : "Import"}
+                    </span>
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={refresh}
+                disabled={loadingPlayers}
+                title={zh ? "刷新" : "Refresh"}
+                aria-label={zh ? "刷新" : "Refresh"}
+              >
+                <RefreshCw className={cn(loadingPlayers && "animate-spin")} />
+              </Button>
+            </div>
+          </div>
 
-            <div className="flex items-center justify-between gap-3 mb-3 min-h-9">
+          {/* What to do with the selection, and the way to the next page. The
+              bar is always there and always one line, so choosing captains
+              never moves the row under the pointer. */}
+          {players.length > 0 && (
+            <div
+              className={cn(
+                "pm-office-bar",
+                selection.length > 0 && "pm-office-bar-active",
+              )}
+            >
               <label
                 className={cn(
-                  "flex items-center gap-2 text-xs text-muted-foreground select-none",
+                  "pm-tick-all",
                   selectableOnPage.length
                     ? "cursor-pointer"
-                    : "opacity-40 cursor-not-allowed",
+                    : "cursor-not-allowed opacity-45",
                 )}
               >
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-teal-600"
-                  checked={allOnPageSelected}
-                  disabled={selectableOnPage.length === 0}
-                  onChange={toggleAllOnPage}
-                  aria-label={
-                    zh
-                      ? "选中本页所有船长"
-                      : "Select every captain on this page"
-                  }
-                />
-                {allOnPageSelected
-                  ? zh
-                    ? "取消本页选择"
-                    : "Clear this page"
-                  : zh
-                    ? "选中本页所有船长"
-                    : "Select everyone on this page"}
-              </label>
-              {selection.length > 0 && (
-                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                  <Pill tone="sea">
+                <span className="pm-tick">
+                  <input
+                    type="checkbox"
+                    checked={allOnPageSelected}
+                    disabled={selectableOnPage.length === 0}
+                    onChange={toggleAllOnPage}
+                    aria-label={
+                      zh ? "选中本页所有船长" : "Select everyone on this page"
+                    }
+                  />
+                </span>
+                {selection.length > 0 ? (
+                  <Pill tone="gold" className="pm-num">
                     {zh
                       ? `已选 ${selection.length} 人`
                       : `${selection.length} selected`}
                   </Pill>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-lg text-rose-600 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/10"
+                ) : (
+                  <span className="text-muted-foreground">
+                    {zh ? "选中本页所有船长" : "Select everyone on this page"}
+                  </span>
+                )}
+              </label>
+              {selection.length > 0 && (
+                <div
+                  className="flex min-w-0 items-center gap-1.5"
+                  role="group"
+                  aria-label={zh ? "处理所选船长" : "Act on the selection"}
+                >
+                  <SelectionAction
+                    icon={<Ban />}
+                    label={zh ? "封禁" : "Ban"}
+                    danger
                     disabled={reach("ban") === 0}
                     onClick={() => setBulk("ban")}
-                  >
-                    <Ban className="h-3.5 w-3.5" /> {zh ? "封禁" : "Ban"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-lg"
+                  />
+                  <SelectionAction
+                    icon={<Undo2 />}
+                    label={zh ? "解除封禁" : "Lift bans"}
                     disabled={reach("unban") === 0}
                     onClick={() => setBulk("unban")}
-                  >
-                    <Undo2 className="h-3.5 w-3.5" />{" "}
-                    {zh ? "解除封禁" : "Lift bans"}
-                  </Button>
+                  />
                   {me.role === "admin" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-lg text-rose-600 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/10"
+                    <SelectionAction
+                      icon={<Trash2 />}
+                      label={zh ? "删除" : "Delete"}
+                      danger
                       disabled={reach("delete") === 0}
                       onClick={() => setBulk("delete")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />{" "}
-                      {zh ? "删除" : "Delete"}
-                    </Button>
+                    />
                   )}
                   <Button
-                    size="sm"
+                    size="icon-sm"
                     variant="ghost"
-                    className="rounded-lg"
                     onClick={() => setSelected(new Map())}
                     title={zh ? "清除选择" : "Clear the selection"}
+                    aria-label={zh ? "清除选择" : "Clear the selection"}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X />
                   </Button>
                 </div>
               )}
+              {pageCount > 1 && (
+                <nav
+                  className="ml-auto flex shrink-0 items-center gap-1"
+                  aria-label={zh ? "名册分页" : "Roster pages"}
+                >
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={page <= 1 || loadingPlayers}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    title={zh ? "上一页" : "Previous"}
+                    aria-label={zh ? "上一页" : "Previous"}
+                  >
+                    <ChevronLeft />
+                  </Button>
+                  <span
+                    className="pm-num text-xs font-semibold text-muted-foreground"
+                    title={
+                      zh
+                        ? `第 ${page} 页，共 ${pageCount} 页`
+                        : `Page ${page} of ${pageCount}`
+                    }
+                  >
+                    {page} / {pageCount}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={page >= pageCount || loadingPlayers}
+                    onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                    title={zh ? "下一页" : "Next"}
+                    aria-label={zh ? "下一页" : "Next"}
+                  >
+                    <ChevronRight />
+                  </Button>
+                </nav>
+              )}
             </div>
+          )}
 
-            <div className="space-y-2">
-              {loadingPlayers && players.length === 0 ? (
-                <div className="py-10 flex items-center justify-center text-muted-foreground text-sm">
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />{" "}
+          <div className="pm-side-body pm-scroll">
+            {players.length === 0 ? (
+              loadingPlayers ? (
+                <p className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
                   {zh ? "正在翻阅船员名册…" : "Reading the crew manifest…"}
-                </div>
-              ) : players.length === 0 ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">
-                  {search
-                    ? zh
-                      ? "没有船长符合该搜索。"
-                      : "No captain matches that search."
-                    : zh
-                      ? "尚无注册账号。"
-                      : "No accounts registered yet."}
-                </div>
+                </p>
               ) : (
-                players.map((p) => (
+                <EmptyState
+                  icon={Users}
+                  className="h-full"
+                  title={
+                    search
+                      ? zh
+                        ? "没有船长符合该搜索。"
+                        : "No captain matches that search."
+                      : zh
+                        ? "尚无注册账号。"
+                        : "No accounts registered yet."
+                  }
+                />
+              )
+            ) : (
+              <ul className="grid gap-1.5">
+                {players.map((p) => (
                   <PlayerRow
                     key={p.id}
                     me={me}
@@ -523,62 +648,19 @@ export function AdminConsole({
                     onToggle={toggle}
                     onAction={setPending}
                   />
-                ))
-              )}
-            </div>
-
-            {pageCount > 1 && (
-              <div className="flex items-center justify-between mt-4 text-xs text-muted-foreground">
-                <span>
-                  {zh
-                    ? `第 ${page} 页，共 ${pageCount} 页`
-                    : `Page ${page} of ${pageCount}`}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1 || loadingPlayers}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    {zh ? "上一页" : "Previous"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= pageCount || loadingPlayers}
-                    onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                  >
-                    {zh ? "下一页" : "Next"}
-                  </Button>
-                </div>
-              </div>
+                ))}
+              </ul>
             )}
-          </section>
+          </div>
+        </section>
 
-          <aside className="pm-glass rounded-2xl p-4 flex flex-col min-h-[420px] lg:max-h-[calc(100vh-7rem)] lg:sticky lg:top-20">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold flex items-center gap-2">
-                <ScrollText className="h-4 w-4 text-amber-600 dark:text-amber-400" />{" "}
-                {zh ? "审核日志" : "Moderation log"}
-              </h3>
-              <Pill tone="amber">{entries.length}</Pill>
-            </div>
-            <ModerationLog
-              entries={entries}
-              loading={loadingLog}
-              canClear={me.role === "admin"}
-              onCleared={loadLog}
-            />
-          </aside>
-        </div>
-
-        <p className="mt-6 text-center text-[11px] text-muted-foreground/80 flex items-center justify-center gap-1.5">
-          <Anchor className="h-3 w-3" />{" "}
-          {zh
-            ? "此处的每一项操作都会记录在日志中，并署上你的名字。"
-            : "Every action here is written to the log with your name on it."}
-        </p>
+        <ModerationLog
+          entries={entries}
+          loading={loadingLog}
+          canClear={me.role === "admin"}
+          hidden={!paired && panel !== "log"}
+          onCleared={loadLog}
+        />
       </main>
 
       {pending && (
@@ -621,5 +703,35 @@ export function AdminConsole({
         />
       )}
     </div>
+  );
+}
+
+// One thing to do to everyone selected. A narrow roster shows the icon alone,
+// so the name is always on the button for a screen reader and as its title.
+function SelectionAction({
+  icon,
+  label,
+  danger,
+  disabled,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  danger?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className={cn(danger && "text-vermilion-ink")}
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {icon} <span className="pm-office-word">{label}</span>
+    </Button>
   );
 }

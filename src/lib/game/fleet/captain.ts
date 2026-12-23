@@ -11,6 +11,7 @@
 import type { LogLine } from "../logEntry";
 import { WORKER_TYPES } from "../constants";
 import { hasCurio } from "../engine/core";
+import { clearRoundBoards, clearRoundLedger } from "../engine/lifecycle";
 import { getHireCost, maintenanceDue } from "../engine/pricing";
 import type { GameState } from "../types";
 import type { FleetAdvance } from "./assessment";
@@ -94,6 +95,14 @@ export function applyFleetRejoin(
   state.currentRound = round;
   state.phase = 4;
   state.money = gold;
+  // The round the ship went down in was never closed, so its ledger, Boon and
+  // port would otherwise follow it here, and the coming income tax would be
+  // charged on trade from rounds ago out of the rejoining Gold.
+  if (round > downRound) {
+    clearRoundLedger(state);
+    clearRoundBoards(state);
+    state.portOfCall = null;
+  }
   for (const a of state.assessments) {
     if (a.result || a.round > round) continue;
     const verdict = settled.find((v) => v.round === a.round)?.assessment;

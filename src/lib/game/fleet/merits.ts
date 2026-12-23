@@ -27,13 +27,6 @@ export const FLEET_MERIT_IDS: readonly FleetMeritId[] = [
   "lifeline",
 ];
 
-export function isFleetMeritId(raw: unknown): raw is FleetMeritId {
-  return (
-    typeof raw === "string" &&
-    (FLEET_MERIT_IDS as readonly string[]).includes(raw)
-  );
-}
-
 // Every unit of commission goods one captain delivered this voyage.
 export function fleetDeliveredBy(state: FleetState, userId: string): number {
   let units = 0;

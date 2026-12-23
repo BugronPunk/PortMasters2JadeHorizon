@@ -159,7 +159,7 @@ export const CHART_TRAIT_INFO: Record<
   },
   guild_hall: {
     name: "Guild Hall",
-    icon: "🏯",
+    icon: "🏘️",
     desc: "Artisans hired here arrive skilled.",
     nameZh: "会馆",
     descZh: "在此雇得的匠人，一到手便是熟练匠。",

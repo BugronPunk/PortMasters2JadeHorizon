@@ -75,7 +75,7 @@ function fleetScheduleSeed(roomId: string): string {
 }
 
 // The fleet's version of each of this captain's unsettled Assessments: a
-// Tribute of the per captain share, under the room's edict for that leg.
+// Tribute of the per captain share, under the room's Edict for that leg.
 function alignedAssessments(state: GameState, roomId: string) {
   const schedule = rollAssessmentSchedule(
     fleetScheduleSeed(roomId),

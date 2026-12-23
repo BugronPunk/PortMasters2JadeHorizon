@@ -183,8 +183,8 @@ export function explainTransportCost(
     steps.push({
       label:
         scale < 1
-          ? "The Salt Commissioner's edict (halved by Friends Everywhere)"
-          : "The Salt Commissioner's edict (freight doubled)",
+          ? "The Salt Commissioner's Edict (halved by Friends Everywhere)"
+          : "The Salt Commissioner's Edict (freight doubled)",
       delta: next - cost,
     });
     cost = next;
@@ -265,8 +265,8 @@ export function explainVAT(
     steps.push({
       label:
         scale < 1
-          ? "The Customs Censor's edict (halved by Friends Everywhere)"
-          : "The Customs Censor's edict (VAT doubled)",
+          ? "The Customs Censor's Edict (halved by Friends Everywhere)"
+          : "The Customs Censor's Edict (VAT doubled)",
       delta: next - vat,
     });
     vat = next;

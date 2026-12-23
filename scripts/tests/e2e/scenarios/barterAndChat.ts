@@ -1,6 +1,6 @@
 // =====================================================================
-// The barter:* and chat:* socket handlers in src/server/realtime.ts have
-// no coverage of any kind. The unit suite (scripts/tests/unit.barter.ts)
+// The barter:* and chat:* socket handlers in src/server/realtime/ are
+// reached by no other suite. The unit suite (scripts/tests/unit.barter.ts)
 // proves the engine side arithmetic is right, but it calls those pure
 // functions directly and never touches a socket, so none of the handler
 // code around them is exercised: payload validation, the room membership

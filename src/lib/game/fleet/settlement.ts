@@ -34,6 +34,7 @@ import type { FleetEvent } from "./events";
 import { resolveRedSailsLord } from "./redsails";
 import {
   beginNextLeg,
+  captainsThisLeg,
   fleetFallbackShare,
   fleetLegForRound,
   rescueCaptain,
@@ -152,7 +153,7 @@ export function planFleetSettlement(
   const at = fleetLegForRound(state.difficulty, round);
   if (!state.outcome && at && at.leg === state.leg) {
     const fallback = fleetFallbackShare(state);
-    const shares = state.captains.map((c) => {
+    const shares = captainsThisLeg(state).map((c) => {
       const save = saves.get(c.userId);
       if (!save) return fallback;
       try {

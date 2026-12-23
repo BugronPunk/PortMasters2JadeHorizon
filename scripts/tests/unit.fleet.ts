@@ -44,8 +44,6 @@ import {
   FLEET_ENDINGS,
   FLEET_ENSIGNS,
   FLEET_FORMATIONS,
-  FLEET_MERITS,
-  isFleetMeritId,
   FLEET_MODE_NAME,
   FLEET_ROLES,
   FLEET_TALENT_BRANCHES,
@@ -71,7 +69,6 @@ import {
   fleetFlagOn,
   savedPurse,
   FLEET_GUIDE,
-  FLEET_REFUSAL_CODES,
   FLEET_UI,
   applyFleetDeposit,
   captainCountText,
@@ -146,6 +143,7 @@ import {
   applyFleetTheft,
   blockadePortFor,
   bountyRedSails,
+  captainsThisLeg,
   fleetRedSailsEffects,
   fleetRedSailsNeeded,
   huntRedSails,
@@ -167,7 +165,6 @@ import {
   applyFleetVerdictBefore,
   commissionBasePrice,
   commissionDelivered,
-  commissionDeliveredBy,
   commissionLinesForLeg,
   commissionRemaining,
   commissionReward,
@@ -195,7 +192,6 @@ import {
   applyFleetTalentEffects,
   availableTalents,
   buyFleetTalent,
-  councilLegFor,
   councilWinner,
   fleetLegStartRound,
   fleetTalentEffects,
@@ -226,8 +222,6 @@ import {
   resolveFleetTiding,
   startFleetTidings,
   tidingAsksVolunteer,
-  tidingName,
-  tidingOptionName,
   tidingWinner,
   voteForTiding,
   volunteerForTiding,
@@ -743,7 +737,10 @@ test("Fleet names keep the Chinese standard and never repeat a name already in t
     ...Object.values(FLEET_TALENT_BRANCHES).flatMap((b) => b.talents),
     ...FLEET_ENSIGNS,
     ...Object.values(FLEET_ENDINGS),
-    ...Object.values(FLEET_MERITS),
+    ...FLEET_MERIT_IDS.map((id) => {
+      const merit = MERITS.find((m) => m.id === id)!;
+      return { en: merit.name, zh: merit.nameZh };
+    }),
   ];
   for (const n of items)
     assert(len(n.zh) === 4, `named item ${n.en} is four characters: ${n.zh}`);
@@ -770,7 +767,9 @@ test("Fleet names keep the Chinese standard and never repeat a name already in t
     ...RENOWN_TITLES.map((t) => t.titleZh),
     // The Fleet merits are deliberately named in MERITS too, so they are
     // not names that predate the mode.
-    ...MERITS.filter((m) => !isFleetMeritId(m.id)).map((m) => m.nameZh),
+    ...MERITS.filter(
+      (m) => !(FLEET_MERIT_IDS as readonly string[]).includes(m.id),
+    ).map((m) => m.nameZh),
     ...WORKER_TYPES.map((w) => (w as { labelZh?: string }).labelZh ?? ""),
   ]);
   for (const zh of fleetZh)
@@ -1658,7 +1657,7 @@ test("a missed Formation is applied when the fleet state arrives, and no Formati
   s.phase = 5;
   const transition = (g: GameState, logs: LogLine[]) => {
     g.money += 5;
-    logs.push("sailed");
+    logs.push({ key: "pirates.clear" });
   };
   assert(
     withFleetFormation(transition, undefined, "a") === transition,
@@ -1668,7 +1667,7 @@ test("a missed Formation is applied when the fleet state arrives, and no Formati
   const logs: LogLine[] = [];
   withFleetFormation(transition, f, "a")(s, logs);
   assertSame(s.money, before + 5, "the transition still runs");
-  assertSame(logs, ["sailed"], "and keeps its log");
+  assertSame(logs, [{ key: "pirates.clear" }], "and keeps its log");
   assertSame(
     fleetFormationMissing(s, f, "a"),
     false,
@@ -3348,11 +3347,7 @@ test("deliveries are capped by the hold, complete the commission, and pay the Tr
     c.items.map((g) => g.units),
     "every good is fully delivered",
   );
-  assertSame(
-    commissionDeliveredBy(c, "c1"),
-    c.items.reduce((sum, g) => sum + g.units, 0),
-    "all of it by one captain",
-  );
+  assertSame(Object.keys(c.deliveries), ["c1"], "all of it by one captain");
   assertSame(
     rest.value.events.map((e) => e.kind),
     ["commission_delivered", "commission_completed"],
@@ -4000,16 +3995,6 @@ test("the Council sits on the opening round of every leg after the first", () =>
     [1, 7, 13],
     "Monsoon on its own rounds",
   );
-  assertSame(
-    [1, 2, 3, 4].map((leg) => councilLegFor("open_waters", leg)),
-    [false, true, true, false],
-    "legs 2 and 3, never the first or past the last",
-  );
-  assertSame(
-    [1, 2, 3].map((leg) => councilLegFor("fair_winds", leg)),
-    [false, true, false],
-    "a two leg voyage has one Council",
-  );
 });
 
 test("the shared state Talents change rewards, interest, Pardons and the demand", () => {
@@ -4495,7 +4480,6 @@ test("six tidings sail on Open Waters and Monsoon, and every name is four charac
   assertSame(FLEET_TIDING_IDS.length, 6, "six tidings");
   for (const id of FLEET_TIDING_IDS) {
     const def = FLEET_TIDINGS[id];
-    assertSame(tidingName(id), def.name, `${id} names itself`);
     assertSame(
       Array.from(def.name.zh).length,
       4,
@@ -4511,9 +4495,8 @@ test("six tidings sail on Open Waters and Monsoon, and every name is four charac
       `${id} Chinese story has no English`,
     );
     for (const optionId of ["a", "b"] as const) {
-      const name = tidingOptionName(id, optionId);
       const option = def.options[optionId];
-      assertSame(name, option.name, `${id}.${optionId} names itself`);
+      const { name } = option;
       assertSame(
         Array.from(name.zh).length,
         4,
@@ -5781,12 +5764,12 @@ test("the Almanac carries a page for every named part of Fleet", () => {
   );
 });
 
-test("a captain who leaves the harbor is laid up on autopilot", () => {
+test("a captain who leaves the harbor is laid up for good", () => {
   const s = fleet("open_waters", 3);
   assertSame(
     layUpCaptain(s, "c2"),
-    [{ kind: "laid_up", userId: "c2", rejoinLeg: 2 }],
-    "the leaving ship sits out this leg",
+    [{ kind: "laid_up", userId: "c2", rejoinLeg: null }],
+    "the leaving ship sits out the rest of the voyage",
   );
   assertSame(
     [s.captains[1].status, s.captainsAtLegStart],
@@ -5810,7 +5793,7 @@ test("a captain who leaves the harbor is laid up on autopilot", () => {
       empty.outcome,
     ],
     [
-      [{ kind: "laid_up", userId: "c1", rejoinLeg: 2 }],
+      [{ kind: "laid_up", userId: "c1", rejoinLeg: null }],
       "lost_at_sea",
       "lost_at_sea",
     ],
@@ -5819,6 +5802,61 @@ test("a captain who leaves the harbor is laid up on autopilot", () => {
   const over = fleet("open_waters", 2);
   over.outcome = "triumph";
   assertSame(layUpCaptain(over, "c1"), [], "an ended voyage takes no one else");
+});
+
+test("a departed ship owes this leg's share, then is counted no more", () => {
+  const s = fleet("monsoon", 4);
+  s.treasury = 5000;
+  // c1 is laid up by its bills and still aboard; c2 is laid up, then leaves;
+  // c3 leaves while sailing.
+  s.captains[0].status = "laid_up";
+  s.captains[1].status = "laid_up";
+  assertSame(
+    layUpCaptain(s, "c2"),
+    [{ kind: "laid_up", userId: "c2", rejoinLeg: null }],
+    "the fleet is told a laid up ship will not be back after all",
+  );
+  layUpCaptain(s, "c3");
+  assertSame(
+    [captainsThisLeg(s).length, fleetTributeDue(s)],
+    [4, 4 * 90],
+    "leg 1 still asks for four shares",
+  );
+  const kept = normalizeFleetState(JSON.parse(JSON.stringify(s)));
+  assertSame(
+    kept?.captains.map((c) => c.departedLeg),
+    [null, 1, 1, null],
+    "and a reload remembers who left",
+  );
+  for (const [leg, share] of [
+    [2, 210],
+    [3, 360],
+  ]) {
+    const rejoined = beginNextLeg(s).flatMap((e) =>
+      e.kind === "rejoined" ? [e.userId] : [],
+    );
+    assertSame(rejoined, leg === 2 ? ["c1"] : [], "only c1 comes back");
+    assertSame(
+      s.captains.map((c) => c.status),
+      ["sailing", "laid_up", "laid_up", "sailing"],
+      "the departed ships stay laid up",
+    );
+    assertSame(fleetTributeDue(s), 2 * share, "two shares are owed");
+    startFleetCommissions(s, "room", 0);
+    assertSame(
+      s.commissions
+        .filter((c) => c.leg === leg)
+        .map((c) => c.items.reduce((n, g) => n + g.units, 0)),
+      [6, 6],
+      "commissions ask three units from each of two captains",
+    );
+  }
+  startFleetAudience(s, "room", 0);
+  assertSame(s.audience?.feat, 2 * AUDIENCE_FEAT_PER_CAPTAIN, "the Feat");
+  s.redSails = 4;
+  const before = s.treasury;
+  bountyRedSails(s);
+  assertSame(before - s.treasury, 20, "a bounty costs 10 Gold for each of two");
 });
 
 test("the Fleet log is stored with the voyage, capped and read defensively", () => {
@@ -5967,7 +6005,10 @@ test("every refusal the rules or the server can send reads in both languages", (
   ].map((m) => m[1]);
   assert(serverCodes.length > 0, "the server's own refusal codes are found");
   for (const code of new Set([...coreCodes, ...serverCodes])) {
-    assert(FLEET_REFUSAL_CODES.includes(code), `${code} has text`);
+    assert(
+      fleetRefusalText(code, "en") !== fleetRefusalText("", "en"),
+      `${code} has text`,
+    );
     assert(
       !/[A-Za-z]/.test(fleetRefusalText(code, "zh")),
       `${code} Chinese has no English`,
@@ -6012,7 +6053,7 @@ test("a confirmed deposit leaves the captain's purse, never below zero", () => {
 
 suite("Isolation");
 
-test("only Fleet's own files import Fleet, plus its guarded entry points in the server, the room screen, the phase sync, the book and the conclusion", () => {
+test("only Fleet's own files import Fleet, plus its guarded entry points in the server's coordinator and phase sync, the room screen, the phase sync, the book and the conclusion", () => {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -6033,18 +6074,18 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
     {
       file: join("src", "server", "realtime.ts"),
       from: "./realtime/fleet",
-      names: [
-        "fleetAdvance",
-        "fleetDeparture",
-        "fleetStartRefusal",
-        "registerFleetHandlers",
-      ],
+      names: ["fleetDeparture", "fleetStartRefusal", "registerFleetHandlers"],
       uses: [
         [/registerFleetHandlers\(/g, 1],
-        [/fleetAdvance\(/g, 1],
         [/fleetDeparture\(/g, 1],
         [/fleetStartRefusal\(/g, 1],
       ] as [RegExp, number][],
+    },
+    {
+      file: join("src", "server", "realtime", "phases.ts"),
+      from: "./fleet",
+      names: ["fleetAdvance"],
+      uses: [[/fleetAdvance\(/g, 1]] as [RegExp, number][],
     },
     {
       file: join("src", "components", "portmasters", "GameRoom.tsx"),
@@ -6092,7 +6133,7 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
   assertSame(
     importers.sort(),
     entryPoints.map((e) => e.file).sort(),
-    "the only existing files that import Fleet are its five entry points",
+    "the only existing files that import Fleet are its entry points",
   );
   for (const entry of entryPoints) {
     const text = readFileSync(entry.file, "utf8");
