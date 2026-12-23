@@ -3,13 +3,14 @@
 import { useMemo } from "react";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scrollArea";
 import { tutorialSteps } from "@/lib/game/constants";
 import type { Difficulty, VoyageMode } from "@/lib/game/difficulty";
 import {
@@ -31,24 +32,34 @@ import type { PlayerDetailData } from "@/lib/usePlayerDetail";
 import { captureSightFor, cargoBandLabel } from "@/lib/game/partialSight";
 import type { PublicUser } from "@/lib/api";
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
-import { clockTime, cn } from "@/lib/utils";
+import { clockTime } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
-import { Avatar, Pill, ItemIcon } from "../shared";
+import {
+  Avatar,
+  EmptyState,
+  Grid,
+  ItemIcon,
+  Notice,
+  Pill,
+  SectionLabel,
+  StatTile,
+} from "../shared";
 import { Term } from "../Term";
 import { CaptainLegacyCard } from "../CaptainLegacyCard";
 import { ManualDialog, manualFromText, splitIcon } from "../ManualDialog";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import {
-  Sparkles,
-  BookOpen,
-  Coins,
-  Trophy,
-  Ship,
-  Loader2,
-  Eye,
-  RotateCcw,
   Bell,
   BellOff,
+  BookOpen,
+  CloudOff,
+  Coins,
+  Eye,
+  Hourglass,
+  RotateCcw,
+  Ship,
+  Sparkles,
+  Trophy,
 } from "lucide-react";
 import type { NotificationItem } from "@/lib/useNotifications";
 
@@ -103,65 +114,73 @@ export function NotificationHistoryModal({
   const zh = locale === "zh";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-            {uiString("notifications", locale)}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
+      <DialogContent>
+        <DialogHeader icon={<Bell />}>
+          <DialogTitle>{uiString("notifications", locale)}</DialogTitle>
+          <DialogDescription>
             {zh
               ? "本次航行以来的每一条日志、港口消息与私信"
               : "Every ledger update, harbor message, and direct message this session"}
           </DialogDescription>
         </DialogHeader>
-        <ScrollArea className="max-h-[60vh]">
+        <DialogBody>
           {items.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 text-muted-foreground text-sm py-10">
-              <BellOff className="h-6 w-6" />{" "}
-              {zh ? "本次航行尚无消息。" : "Nothing yet this voyage."}
-            </div>
+            <EmptyState
+              icon={BellOff}
+              title={zh ? "本次航行尚无消息。" : "Nothing yet this voyage."}
+            />
           ) : (
-            <div className="space-y-2 pr-2">
-              {items.map((n) => (
-                <button
-                  key={n.id}
-                  onClick={() => {
-                    n.onActivate?.();
-                    onOpenChange(false);
-                  }}
-                  className={cn(
-                    "w-full text-left rounded-xl px-3.5 py-2.5 border border-black/5 dark:border-white/10 bg-background/50 transition-colors",
-                    n.onActivate && "hover:border-teal-500/40 cursor-pointer",
-                  )}
-                >
-                  <div className="text-sm font-semibold mb-1 flex items-center gap-1.5">
-                    <span className="text-base">{n.icon}</span>{" "}
-                    {notificationTitle(n.title, locale)}
-                    <span className="ml-auto text-[10px] text-muted-foreground font-normal">
-                      {clockTime(n.at, locale)}
+            <ul className="grid gap-2">
+              {items.map((n) => {
+                const body = (
+                  <>
+                    <span className="flex items-baseline gap-2">
+                      <strong className="min-w-0 flex-1 text-sm">
+                        <span aria-hidden>{n.icon}</span>{" "}
+                        {n.title && notificationTitle(n.title, locale)}
+                      </strong>
+                      <span className="pm-num text-xs text-muted-foreground">
+                        {clockTime(n.at, locale)}
+                      </span>
                     </span>
-                  </div>
-                  <div className="space-y-0.5">
-                    {n.lines.map((line, i) => (
-                      <div
-                        key={i}
-                        className="text-[12.5px] text-foreground/80 leading-snug break-words"
+                    <span className="block space-y-0.5 text-sm leading-snug text-foreground/85">
+                      {n.lines.map((line, i) => (
+                        <span key={i} className="pm-wrap block">
+                          {notificationLine(line, locale)}
+                        </span>
+                      ))}
+                    </span>
+                  </>
+                );
+                const card = "pm-card w-full gap-1 px-3 py-2";
+                // Only a message that leads somewhere is a button.
+                return (
+                  <li key={n.id}>
+                    {n.onActivate ? (
+                      <button
+                        type="button"
+                        className={card}
+                        onClick={() => {
+                          n.onActivate?.();
+                          onOpenChange(false);
+                        }}
                       >
-                        {notificationLine(line, locale, n.kind)}
-                      </div>
-                    ))}
-                  </div>
-                </button>
-              ))}
-            </div>
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={card}>{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </ScrollArea>
-        <div className="flex justify-end">
+        </DialogBody>
+        <DialogFooter>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {uiString("close", locale)}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -187,10 +206,9 @@ export function RumorBoardModal({
   const rumorCount = rumor.paid + rumor.free;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+      <DialogContent>
+        <DialogHeader icon="🔮">
+          <DialogTitle>
             {zh ? "牙行密语榜" : "Broker's Whisper Board"}
           </DialogTitle>
           <DialogDescription>
@@ -199,11 +217,49 @@ export function RumorBoardModal({
               : "Spend Gold to reveal Phase 2 demand rumors!"}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex justify-center my-2">
-          <Button
-            className="pm-grad-gold text-amber-950 rounded-xl"
-            onClick={onBuy}
-          >
+        <DialogBody>
+          {game.revealedIntel.length ? (
+            <section className="grid gap-1.5">
+              <SectionLabel trailing={game.revealedIntel.length}>
+                {zh ? "已探明的密语" : "Revealed Rumors"}
+              </SectionLabel>
+              <ul className="pm-inset divide-y divide-border">
+                {game.revealedIntel.map((i, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 px-3 py-2 text-sm"
+                  >
+                    <span aria-hidden>🗣️</span>
+                    <span>
+                      {zh ? (
+                        `「${localeName(i.port, PORT_NAMES_ZH, locale)}求购${localeName(i.item, ITEM_NAMES_ZH, locale)}」`
+                      ) : (
+                        <>
+                          {i.port} wants <ItemIcon item={i.item} /> {i.item}
+                        </>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <EmptyState
+              icon={Sparkles}
+              title={zh ? "尚未有密语揭晓" : "No rumors revealed yet"}
+              hint={
+                zh
+                  ? "花费金币，听听牙行的低语。"
+                  : "Spend Gold to listen to the Broker's whispers."
+              }
+            />
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {uiString("close", locale)}
+          </Button>
+          <Button variant="gold" onClick={onBuy}>
             🔮{" "}
             {zh
               ? `购得${rumorCount}条密语`
@@ -212,35 +268,7 @@ export function RumorBoardModal({
                 : `Buy ${rumorCount} Rumors`}{" "}
             ({rumor.cost}💰)
           </Button>
-        </div>
-        <div className="rounded-lg border border-teal-500/15 bg-teal-500/[0.04] p-3.5 min-h-[110px]">
-          {game.revealedIntel.length ? (
-            <>
-              <div className="font-semibold text-teal-700 dark:text-teal-300 text-sm mb-1.5">
-                {zh ? "📜 已探明的内情：" : "📜 Revealed Intel:"}
-              </div>
-              {game.revealedIntel.map((i, idx) => (
-                <div key={idx} className="text-[13px] py-0.5">
-                  • 🗣️{" "}
-                  {zh
-                    ? `「${localeName(i.port, PORT_NAMES_ZH, locale)}求购${localeName(i.item, ITEM_NAMES_ZH, locale)}」`
-                    : `'${i.port} wants ${i.item}'`}
-                </div>
-              ))}
-            </>
-          ) : (
-            <div className="text-muted-foreground text-center py-5 text-sm">
-              {zh
-                ? "✨ 尚未有密语揭晓……花费金币，听听牙行的低语。"
-                : "✨ No rumors revealed yet... Spend Gold to listen to the Broker's whispers."}
-            </div>
-          )}
-        </div>
-        <div className="flex justify-end mt-2">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {zh ? "关闭" : "Close Board"}
-          </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -265,19 +293,20 @@ export function RestartConfirmModal({
   const zh = locale === "zh";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <RotateCcw className="h-5 w-5 text-rose-600 dark:text-rose-400" />{" "}
+      <DialogContent>
+        <DialogHeader icon={<RotateCcw />} data-tone="rose">
+          <DialogTitle>
             {zh ? "重新开始这段航程？" : "Restart the voyage?"}
           </DialogTitle>
-          <DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription className="mt-0 text-foreground">
             {zh
               ? "港内所有船长都将回到第一回合：金币、货物、匠人与船坞升级全部重置。港口同时重新开放，新船长可以再度登船。此操作无法撤销。"
               : "Every captain currently in this harbor goes back to round one: Gold, cargo, artisans, and ship upgrades all reset. The harbor also reopens, so new captains can join again. This can't be undone."}
           </DialogDescription>
-        </DialogHeader>
-        <div className="flex justify-end gap-2 mt-2">
+        </DialogBody>
+        <DialogFooter>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {uiString("cancel", locale)}
           </Button>
@@ -290,7 +319,7 @@ export function RestartConfirmModal({
           >
             {zh ? "为所有人重新开始" : "Restart for Everyone"}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -335,7 +364,7 @@ export function TutorialModal({
     <ManualDialog
       open={open}
       onOpenChange={onOpenChange}
-      icon={<BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />}
+      icon={<BookOpen />}
       title={uiString("new_player_tutorial", locale)}
       srDescription={
         zh
@@ -347,46 +376,11 @@ export function TutorialModal({
       nextLabel={uiString("continue", locale)}
       finishLabel={<>🚢 {zh ? "扬帆出海！" : "Set Sail!"}</>}
       footerNote={(close) => (
-        <div className="pm-manual-skip mt-1.5 text-center">
-          <button
-            onClick={close}
-            className="text-[11px] text-muted-foreground/70 underline underline-offset-2 hover:text-muted-foreground"
-          >
-            {zh ? "跳过教程" : "Skip tutorial"}
-          </button>
-        </div>
+        <Button variant="link" size="sm" className="px-1" onClick={close}>
+          {zh ? "跳过教程" : "Skip tutorial"}
+        </Button>
       )}
     />
-  );
-}
-
-// One stat, its own tile instead of a pill sharing a row with three
-// others. Reused for every number the profile leads with (Gold,
-// Reputation, Ship Level), so a future stat is one more tile, not a
-// rework of a cramped row.
-function ProfileStatTile({
-  icon,
-  value,
-  label,
-  toneClassName,
-}: {
-  icon: React.ReactNode;
-  value: string | number;
-  label: string;
-  toneClassName: string;
-}) {
-  return (
-    <div className="rounded-lg bg-black/[0.03] dark:bg-white/[0.05] py-2 text-center">
-      <div
-        className={cn(
-          "text-sm font-semibold flex items-center justify-center gap-1",
-          toneClassName,
-        )}
-      >
-        {icon} {value}
-      </div>
-      <div className="text-[10px] text-muted-foreground mt-0.5">{label}</div>
-    </div>
   );
 }
 
@@ -395,32 +389,29 @@ function CargoColumn({
   items,
   inventory,
   colorFor,
-  locale,
   valueFor,
 }: {
   title: string;
   items: string[];
   inventory: Record<string, number>;
   colorFor: (item: string) => string | undefined;
-  locale: "en" | "zh";
   // [MANIFEST 06: Partial Sight] Renders each count as a banded label when
   // showing another captain's hold during an ongoing voyage.
   valueFor?: (count: number) => string;
 }) {
+  const { locale } = useLocale();
   return (
-    <div>
-      <div className="text-[10px] font-medium text-muted-foreground mb-1">
-        {title}
-      </div>
+    <div className="min-w-0">
+      <SectionLabel>{title}</SectionLabel>
       {items.map((item) => (
-        <div key={item} className="flex items-center text-[12px] py-0.5">
-          <ItemIcon item={item} className="mr-1.5 h-3.5 w-3.5" />
-          <span className="flex-1" style={{ color: colorFor(item) }}>
+        <div key={item} className="pm-kv">
+          <span className="font-semibold" style={{ color: colorFor(item) }}>
+            <ItemIcon item={item} />{" "}
             <Term term={item}>{localeName(item, ITEM_NAMES_ZH, locale)}</Term>
           </span>
-          <b style={{ color: colorFor(item) }}>
+          <span className="pm-num" style={{ color: colorFor(item) }}>
             {valueFor ? valueFor(inventory[item] || 0) : inventory[item] || 0}
-          </b>
+          </span>
         </div>
       ))}
     </div>
@@ -432,11 +423,9 @@ function CargoColumn({
  * bankrupt captain's spectator window. There's no separate read only
  * board, watching the rest of the room just means opening their popups.
  *
- * Laid out as a profile: an identity header, a headline stat row, Renown
- * underneath it, then cargo/workers and modules/log side by side. The
- * previous version stacked seven separate boxes in one narrow column
- * inside a wide dialog, tightly packed text top to bottom while using
- * barely half the available width; this uses the width instead.
+ * Laid out as a profile: an identity header, a headline stat row, then
+ * Renown, cargo, artisans, modules and the log as cards that take as many
+ * columns as the window has room for.
  */
 export function PlayerDetailModal({
   open,
@@ -502,138 +491,131 @@ export function PlayerDetailModal({
   });
   const partial = sight === "partial";
 
+  const status = detail
+    ? phaseLabelFor(
+        {
+          phase: detail.phase as GameState["phase"],
+          currentRound: detail.round,
+        },
+        locale,
+      )
+    : loading
+      ? zh
+        ? "正在读取…"
+        : "Loading…"
+      : zh
+        ? "暂不可用"
+        : "Unavailable";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-5xl">
+      <DialogContent size="xl">
         <DialogHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              {player && (
-                <Avatar
-                  hue={player.avatarHue}
-                  name={player.displayName}
-                  size={44}
-                />
-              )}
-              <div>
-                <DialogTitle className="flex items-center gap-2 text-base">
+          <div className="flex min-w-0 items-center gap-3">
+            {player && (
+              <Avatar
+                hue={player.avatarHue}
+                name={player.displayName}
+                size={42}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <DialogTitle>
                   {player?.displayName ?? (zh ? "船长" : "Captain")}
-                  {isMe && (
-                    <span className="text-xs text-muted-foreground font-normal">
-                      {zh ? "（你）" : "(you)"}
-                    </span>
-                  )}
                 </DialogTitle>
-                <div className="text-xs text-muted-foreground mt-0.5">
-                  {detail
-                    ? phaseLabelFor(
-                        {
-                          phase: detail.phase as GameState["phase"],
-                          currentRound: detail.round,
-                        },
-                        locale,
-                      )
-                    : loading
-                      ? zh
-                        ? "正在读取…"
-                        : "Loading…"
-                      : zh
-                        ? "暂不可用"
-                        : "Unavailable"}
-                </div>
+                {isMe && <Pill tone="jade">{zh ? "你" : "you"}</Pill>}
+                {partial && (
+                  <Pill tone="tide">
+                    <Eye aria-hidden /> {zh ? "局部视野" : "Partial Sight"}
+                  </Pill>
+                )}
+                {detail?.phase === "bankruptcy" && (
+                  <Pill tone="rose">
+                    {zh ? "💥 破产观战" : "💥 Bankrupt, spectating"}
+                  </Pill>
+                )}
+                {detail?.phase === "endgame" && (
+                  <Pill tone="amber">
+                    {zh ? "🏁 航程结束" : "🏁 Voyage complete"}
+                  </Pill>
+                )}
               </div>
+              <DialogDescription>{status}</DialogDescription>
             </div>
-            {partial && (
-              <Pill tone="sea" className="shrink-0">
-                <Eye className="h-3 w-3" /> {zh ? "局部视野" : "Partial Sight"}
-              </Pill>
-            )}
-            {detail?.phase === "bankruptcy" && (
-              <Pill tone="rose" className="shrink-0">
-                {zh ? "💥 破产观战" : "💥 Bankrupt, spectating"}
-              </Pill>
-            )}
-            {detail?.phase === "endgame" && (
-              <Pill tone="amber" className="shrink-0">
-                {zh ? "🏁 航程结束" : "🏁 Voyage complete"}
-              </Pill>
-            )}
           </div>
-          <DialogDescription className="sr-only">
-            {zh ? "详细的航程状态" : "Detailed voyage status"}
-          </DialogDescription>
         </DialogHeader>
 
-        {!detail ? (
-          <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm py-10">
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />{" "}
-                {zh ? "正在向港务官问询…" : "Asking the harbor master…"}
-              </>
-            ) : zh ? (
-              "暂时无从得知，也许船长已暂离。"
-            ) : (
-              "Not available right now, they may have stepped away."
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3.5">
-            {/* Headline: this voyage's numbers, each in its own tile
-                instead of a row of pills competing for space. */}
-            <div className="grid grid-cols-3 gap-2">
-              <ProfileStatTile
-                icon={<Coins className="h-3.5 w-3.5" />}
-                value={detail.money}
-                label={zh ? "金币" : "Gold"}
-                toneClassName="text-emerald-600 dark:text-emerald-400"
-              />
-              <ProfileStatTile
-                icon={<Trophy className="h-3.5 w-3.5" />}
-                value={detail.score}
-                label={zh ? "声望" : "Reputation"}
-                toneClassName="text-amber-600 dark:text-amber-400"
-              />
-              <ProfileStatTile
-                icon={<Ship className="h-3.5 w-3.5" />}
-                value={detail.shipLevel}
-                label={zh ? "船只等级" : "Ship Level"}
-                toneClassName="text-teal-600 dark:text-teal-400"
-              />
-            </div>
+        <DialogBody>
+          {!detail ? (
+            <EmptyState
+              icon={loading ? Hourglass : CloudOff}
+              title={
+                loading
+                  ? zh
+                    ? "正在向港务官问询…"
+                    : "Asking the harbor master…"
+                  : zh
+                    ? "暂时无从得知"
+                    : "Not available right now"
+              }
+              hint={
+                loading
+                  ? undefined
+                  : zh
+                    ? "也许船长已暂离。"
+                    : "They may have stepped away."
+              }
+            />
+          ) : (
+            <>
+              {/* Headline: this voyage's numbers, each in its own tile. */}
+              <Grid min="7rem" className="gap-2">
+                <StatTile
+                  tone="gold"
+                  icon={<Coins />}
+                  value={detail.money}
+                  label={zh ? "金币" : "Gold"}
+                />
+                <StatTile
+                  tone="jade"
+                  icon={<Trophy />}
+                  value={detail.score}
+                  label={zh ? "声望" : "Reputation"}
+                />
+                <StatTile
+                  tone="teal"
+                  icon={<Ship />}
+                  value={detail.shipLevel}
+                  label={zh ? "船只等级" : "Ship Level"}
+                />
+              </Grid>
 
-            {/* Renown is server side, account wide data (see
-                src/lib/game/legacy.ts), so it's shown independently of
-                the live cargo/workers/log below, which relies on that
-                captain's own client relaying it back and can be
-                unavailable if they've stepped away. */}
-            {legacy && (
-              <CaptainLegacyCard legacy={legacy} compact rival={rival} />
-            )}
+              <Grid min="18rem" className="items-start">
+                {/* Renown is server side, account wide data (see
+                    src/lib/game/legacy.ts), so it's shown independently of
+                    the live cargo/workers/log below, which relies on that
+                    captain's own client relaying it back and can be
+                    unavailable if they've stepped away. */}
+                {legacy && (
+                  <CaptainLegacyCard legacy={legacy} compact rival={rival} />
+                )}
 
-            {/* Body: cargo and workers on the left, modules and the log
-                on the right, instead of four boxes stacked one under
-                the other in a single narrow column. */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-              <div className="space-y-3.5">
-                <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-3.5">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold text-muted-foreground">
-                      {zh ? "📦 货物" : "📦 Cargo"}
-                    </h4>
+                <section className="pm-card">
+                  <h3 className="flex flex-wrap items-baseline justify-between gap-2 text-base font-bold">
+                    {zh ? "📦 货物" : "📦 Cargo"}
                     {partial && (
-                      <span className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                      <span className="text-xs font-semibold text-tide-ink">
                         {zh ? "区间估算" : "Banded estimates"}
                       </span>
                     )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-4">
+                  </h3>
+                  <Grid min="8rem" className="gap-x-5">
                     <CargoColumn
-                      title={zh ? "主材" : "Raw Materials"}
+                      title={zh ? "原材料" : "Raw Materials"}
                       items={unlockedResources(voyageKey, detail.round)}
                       inventory={detail.inventory}
                       colorFor={resolveColor}
-                      locale={locale}
                       valueFor={
                         partial
                           ? (count: number) => cargoBandLabel(count, locale)
@@ -645,139 +627,129 @@ export function PlayerDetailModal({
                       items={unlockedProducts(voyageKey, detail.round)}
                       inventory={detail.inventory}
                       colorFor={resolveColor}
-                      locale={locale}
                       valueFor={
                         partial
                           ? (count: number) => cargoBandLabel(count, locale)
                           : undefined
                       }
                     />
-                  </div>
-                </div>
+                  </Grid>
+                </section>
 
-                {!partial && (
-                  <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
-                    <h4 className="text-xs font-semibold text-muted-foreground mb-2">
-                      {zh ? "👥 匠人" : "👥 Artisans"}
-                    </h4>
-                    {workerGroups.every((g) => g.list.length === 0) ? (
-                      <p className="text-xs text-muted-foreground">
-                        {zh ? "尚未雇佣匠人。" : "No artisans hired yet."}
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {workerGroups
-                          .filter((g) => g.list.length > 0)
-                          .map((g) => (
-                            <div key={g.name}>
-                              <div className="text-[11px] font-semibold mb-1">
-                                {g.icon} {g.name} ({g.list.length})
-                              </div>
-                              {g.list.map((w, i) => (
-                                <div
-                                  key={i}
-                                  className="text-[11px] text-muted-foreground"
-                                >
-                                  {w.task
-                                    ? zh
-                                      ? `正在制作：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " ⭐" : ""}`
-                                      : `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
-                                    : zh
-                                      ? `空闲${w.isSkilled ? " ⭐" : ""}`
-                                      : `Idle${w.isSkilled ? " ⭐" : ""}`}
-                                </div>
-                              ))}
-                            </div>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3.5">
                 {partial ? (
-                  <div
+                  <Notice
                     data-partial-sight
-                    className="rounded-xl border border-teal-500/20 bg-teal-500/[0.05] p-3.5"
+                    tone="tide"
+                    icon={<Eye />}
+                    title={zh ? "局部视野" : "Partial Sight"}
                   >
-                    <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-300">
-                      <Eye className="h-3.5 w-3.5" />{" "}
-                      {zh ? "局部视野" : "Partial Sight"}
-                    </h4>
-                    <p className="text-[12px] leading-relaxed text-muted-foreground">
-                      {zh
-                        ? "这艘船的航程仍在继续，你只能看到货舱的大致区间，无法看到精确数量。匠人、船只模块与近况日志暂不公开；待对方航程结束或破产后可见全貌。"
-                        : "This voyage is still underway. You can see banded ranges for their cargo, never the exact counts. Artisans, equipped modules and the recent log stay private until their voyage ends or they go bankrupt."}
-                    </p>
-                  </div>
+                    {zh
+                      ? "这艘船的航程仍在继续，你只能看到货舱的大致区间，无法看到精确数量。匠人、船只模块与近况日志暂不公开；待对方航程结束或破产后可见全貌。"
+                      : "This voyage is still underway. You can see banded ranges for their cargo, never the exact counts. Artisans, equipped modules and the recent log stay private until their voyage ends or they go bankrupt."}
+                  </Notice>
                 ) : (
                   <>
-                    <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
-                      <h4 className="text-xs font-semibold text-muted-foreground mb-2">
+                    <section className="pm-card">
+                      <h3 className="text-base font-bold">
+                        {zh ? "👥 匠人" : "👥 Artisans"}
+                      </h3>
+                      {workerGroups.every((g) => g.list.length === 0) ? (
+                        <p className="text-sm text-muted-foreground">
+                          {zh ? "尚未雇佣匠人。" : "No artisans hired yet."}
+                        </p>
+                      ) : (
+                        <Grid min="8rem" className="gap-3">
+                          {workerGroups
+                            .filter((g) => g.list.length > 0)
+                            .map((g) => (
+                              <div key={g.name}>
+                                <div className="text-sm font-bold">
+                                  {g.icon} {g.name} ({g.list.length})
+                                </div>
+                                {g.list.map((w, i) => (
+                                  <div
+                                    key={i}
+                                    className="text-xs text-muted-foreground"
+                                  >
+                                    {w.task
+                                      ? zh
+                                        ? `正在制作：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " ⭐" : ""}`
+                                        : `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
+                                      : zh
+                                        ? `空闲${w.isSkilled ? " ⭐" : ""}`
+                                        : `Idle${w.isSkilled ? " ⭐" : ""}`}
+                                  </div>
+                                ))}
+                              </div>
+                            ))}
+                        </Grid>
+                      )}
+                    </section>
+
+                    <section className="pm-card">
+                      <h3 className="text-base font-bold">
                         {zh ? "🔧 已装配船只模块" : "🔧 Equipped Modules"}
-                      </h4>
+                      </h3>
                       {detail.equippedModules.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {zh ? "尚未装配船只模块。" : "No modules installed."}
                         </p>
                       ) : (
-                        <div className="space-y-1">
+                        <ul className="grid gap-1.5">
                           {detail.equippedModules.map((m) => {
                             const row = MODULES.find((x) => x.id === m.id);
                             const name = row ? tn(row, "name", locale) : m.name;
                             const desc = row ? tn(row, "desc", locale) : m.desc;
                             return (
-                              <div key={m.id} className="text-[12px]">
+                              <li key={m.id} className="pm-wrap text-sm">
                                 {m.icon}{" "}
                                 <strong>
                                   <Term term={m.name}>{name}</Term>
                                 </strong>
                                 {zh ? "：" : ": "}
-                                {desc}
-                              </div>
+                                <span className="text-muted-foreground">
+                                  {desc}
+                                </span>
+                              </li>
                             );
                           })}
-                        </div>
+                        </ul>
                       )}
-                    </div>
+                    </section>
 
-                    <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5">
-                      <h4 className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
-                        <Eye className="h-3.5 w-3.5" />{" "}
-                        {zh ? "近况日志" : "Recent Log"}
-                      </h4>
-                      <ScrollArea className="h-40 pr-2">
-                        {detail.logs.length === 0 ? (
-                          <p className="text-xs text-muted-foreground/70 italic">
-                            {zh ? "尚无日志。" : "Nothing logged yet."}
-                          </p>
-                        ) : (
-                          <div className="space-y-0.5 font-mono text-[11px] leading-relaxed">
-                            {detail.logs.map((l, i) => (
-                              <div
-                                key={i}
-                                className="whitespace-pre-wrap break-words"
-                              >
-                                {renderShared(l, detail.entries?.[i], locale)}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </ScrollArea>
-                    </div>
+                    <section className="pm-card">
+                      <h3 className="text-base font-bold">
+                        {zh ? "📜 近况日志" : "📜 Recent Log"}
+                      </h3>
+                      {detail.logs.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          {zh ? "尚无日志。" : "Nothing logged yet."}
+                        </p>
+                      ) : (
+                        <ol className="pm-scroll max-h-[14rem] divide-y divide-border overflow-y-auto">
+                          {detail.logs.map((l, i) => (
+                            <li
+                              key={i}
+                              className="py-1 text-xs leading-relaxed break-words whitespace-pre-wrap"
+                            >
+                              {renderShared(l, detail.entries?.[i], locale)}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </section>
                   </>
                 )}
-              </div>
-            </div>
-          </div>
-        )}
+              </Grid>
+            </>
+          )}
+        </DialogBody>
 
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {uiString("close", locale)}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -1,0 +1,660 @@
+/* =====================================================================
+   Surfaces, voices and small parts shared by every screen.
+   Everything here sits in the components layer, so a utility class on an
+   element always wins over it.
+   ===================================================================== */
+@layer components {
+  /* ---------- Tones ----------
+     A tone is one accent used across a chip, a notice, a card or a meter.
+     Setting data-tone picks the hue (--tone) and the ink that stays readable
+     on top of it (--tone-ink). Both resolve where they are used, so the same
+     tone turns lighter on its own inside the dark lacquer frame. */
+  [data-tone="jade"] {
+    --tone: var(--jade);
+    --tone-ink: var(--jade-ink);
+  }
+  [data-tone="gold"] {
+    --tone: var(--gold);
+    --tone-ink: var(--gold-ink);
+  }
+  [data-tone="amber"] {
+    --tone: var(--amber);
+    --tone-ink: var(--amber-ink);
+  }
+  [data-tone="rose"] {
+    --tone: var(--vermilion);
+    --tone-ink: var(--vermilion-ink);
+  }
+  [data-tone="tide"] {
+    --tone: var(--tide);
+    --tone-ink: var(--tide-ink);
+  }
+  [data-tone="violet"] {
+    --tone: var(--violet);
+    --tone-ink: var(--violet-ink);
+  }
+  [data-tone="teal"] {
+    --tone: var(--teal);
+    --tone-ink: var(--teal-ink);
+  }
+  [data-tone="ink"] {
+    --tone: var(--muted-foreground);
+    --tone-ink: var(--foreground);
+  }
+
+  /* One hue per artisan trade, on the same two variables. */
+  .pm-artisan {
+    --tone: oklch(0.5 0.09 190);
+    --tone-ink: oklch(0.4 0.08 190);
+  }
+  .pm-artisan-weaver {
+    --tone: oklch(0.52 0.13 265);
+    --tone-ink: oklch(0.42 0.13 265);
+  }
+  .pm-artisan-master {
+    --tone: oklch(0.52 0.14 305);
+    --tone-ink: oklch(0.42 0.13 305);
+  }
+  .pm-artisan-sachet_maker {
+    --tone: oklch(0.56 0.15 350);
+    --tone-ink: oklch(0.45 0.14 350);
+  }
+  .pm-artisan-coppersmith {
+    --tone: oklch(0.58 0.13 50);
+    --tone-ink: oklch(0.45 0.11 50);
+  }
+  .pm-artisan-potter {
+    --tone: oklch(0.52 0.1 160);
+    --tone-ink: oklch(0.41 0.09 160);
+  }
+  .pm-artisan-perfumer {
+    --tone: oklch(0.6 0.11 85);
+    --tone-ink: oklch(0.44 0.09 85);
+  }
+  .pm-artisan-jeweler {
+    --tone: oklch(0.54 0.11 215);
+    --tone-ink: oklch(0.42 0.1 218);
+  }
+  .dark .pm-artisan {
+    --tone: oklch(0.72 0.09 190);
+    --tone-ink: oklch(0.85 0.07 190);
+  }
+  .dark .pm-artisan-weaver {
+    --tone: oklch(0.7 0.12 265);
+    --tone-ink: oklch(0.84 0.08 265);
+  }
+  .dark .pm-artisan-master {
+    --tone: oklch(0.7 0.13 305);
+    --tone-ink: oklch(0.84 0.09 305);
+  }
+  .dark .pm-artisan-sachet_maker {
+    --tone: oklch(0.72 0.13 350);
+    --tone-ink: oklch(0.85 0.09 350);
+  }
+  .dark .pm-artisan-coppersmith {
+    --tone: oklch(0.74 0.12 50);
+    --tone-ink: oklch(0.86 0.08 55);
+  }
+  .dark .pm-artisan-potter {
+    --tone: oklch(0.72 0.1 160);
+    --tone-ink: oklch(0.85 0.08 160);
+  }
+  .dark .pm-artisan-perfumer {
+    --tone: oklch(0.78 0.11 85);
+    --tone-ink: oklch(0.88 0.08 88);
+  }
+  .dark .pm-artisan-jeweler {
+    --tone: oklch(0.72 0.1 215);
+    --tone-ink: oklch(0.85 0.07 215);
+  }
+
+  /* ---------- Surfaces ---------- */
+  /* The sheet everything is written on. */
+  .pm-canvas {
+    position: relative;
+    isolation: isolate;
+    color: var(--foreground);
+    background: var(--sky);
+  }
+
+  /* Night ink, for what floats over the page: a toast, the newest news. It
+     redefines the theme tokens for whatever sits on it, so an ordinary chip
+     or ghost button needs no second set of styles. */
+  .pm-lacquer {
+    --background: var(--lacquer-deep);
+    --foreground: oklch(0.965 0.012 120);
+    --card: oklch(1 0 0 / 0.08);
+    --card-foreground: oklch(0.965 0.012 120);
+    --muted-foreground: oklch(0.82 0.026 165);
+    --secondary: oklch(1 0 0 / 0.1);
+    --secondary-foreground: oklch(0.965 0.012 120);
+    --muted: oklch(1 0 0 / 0.07);
+    --primary: oklch(0.8 0.1 168);
+    --border: oklch(1 0 0 / 0.16);
+    --line: oklch(1 0 0 / 0.13);
+    --line-strong: oklch(1 0 0 / 0.24);
+    --inset: oklch(0.12 0.02 195 / 0.42);
+    --ring: oklch(0.84 0.11 86);
+    --jade: oklch(0.79 0.105 168);
+    --jade-ink: oklch(0.88 0.085 168);
+    --gold: oklch(0.84 0.115 86);
+    --gold-ink: oklch(0.89 0.095 88);
+    --amber: oklch(0.79 0.13 62);
+    --amber-ink: oklch(0.88 0.085 68);
+    --vermilion: oklch(0.72 0.155 28);
+    --vermilion-ink: oklch(0.86 0.085 28);
+    --tide: oklch(0.76 0.09 232);
+    --tide-ink: oklch(0.88 0.06 230);
+    --violet: oklch(0.76 0.11 302);
+    --violet-ink: oklch(0.88 0.07 302);
+    --teal: oklch(0.76 0.08 205);
+    --teal-ink: oklch(0.88 0.055 205);
+    color: var(--foreground);
+    background: var(--lacquer-fill);
+  }
+
+  /* A sheet of paper laid on the sky, round at the corners. */
+  .pm-panel {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 0.25rem);
+    background: color-mix(in oklab, var(--paper-solid) 88%, transparent);
+    box-shadow: var(--shadow-2);
+  }
+
+  /* A recess inside a panel, for rows, wells and quiet groups. */
+  .pm-inset {
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) - 0.2rem);
+    background: var(--inset);
+  }
+
+  /* A slip of warm paper for the captain's own notes and quotes. */
+  .pm-note {
+    border: 1px solid color-mix(in oklab, var(--jade) 16%, transparent);
+    border-radius: var(--radius);
+    background: color-mix(in oklab, var(--gold) 20%, var(--paper-solid));
+    box-shadow: var(--shadow-2);
+  }
+
+  /* ---------- Voices ---------- */
+  .pm-serif {
+    font-family: var(--font-display);
+    letter-spacing: -0.012em;
+  }
+  .pm-hand {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    letter-spacing: 0.005em;
+  }
+  :lang(zh) .pm-hand {
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+  .pm-kicker {
+    font-size: var(--text-2xs);
+    line-height: 1.4;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--jade-ink);
+  }
+  :lang(zh) .pm-kicker {
+    letter-spacing: 0.06em;
+  }
+  .pm-wrap {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .pm-balance {
+    text-wrap: balance;
+  }
+  /* Figures that change in place keep their columns still. */
+  .pm-num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  /* ---------- Gradients for actions ---------- */
+  .pm-grad-primary {
+    background-image: var(--grad-jade);
+  }
+  .pm-grad-gold {
+    background-image: var(--grad-gilt);
+  }
+  .pm-grad-amber {
+    background-image: var(--grad-amber);
+  }
+  .pm-grad-violet {
+    background-image: var(--grad-violet);
+  }
+  .pm-grad-tide {
+    background-image: var(--grad-tide);
+  }
+
+  /* The stamp: pressed by hand, so never quite straight. */
+  .pm-seal {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0.12em 0.6em 0.16em;
+    border: 1.5px solid currentcolor;
+    border-radius: 0.5em;
+    color: var(--cinnabar);
+    background: color-mix(in oklab, var(--cinnabar) 7%, transparent);
+    font-family: var(--font-hand);
+    font-size: var(--text-sm);
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transform: rotate(-3deg);
+  }
+  :lang(zh) .pm-seal {
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    letter-spacing: 0.08em;
+  }
+
+  /* ---------- Chips ----------
+     A small rounded tag in a wash of its own tone. */
+  .pm-chip {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.38em;
+    padding: 0.22em 0.8em;
+    border: 1px solid
+      color-mix(in oklab, var(--tone, var(--foreground)) 30%, transparent);
+    border-radius: 999px;
+    color: var(--tone-ink, var(--foreground));
+    background: color-mix(
+      in oklab,
+      var(--tone, var(--foreground)) 13%,
+      var(--paper-solid)
+    );
+    font-size: var(--text-2xs);
+    line-height: 1.45;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pm-chip[data-tone="ink"] {
+    border-color: var(--line-strong);
+    background: var(--inset);
+  }
+  .pm-chip svg {
+    width: 1.15em;
+    height: 1.15em;
+    flex-shrink: 0;
+  }
+  /* A long name inside a chip gives way before the chip's neighbours do. */
+  .pm-chip > .pm-chip-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* A solid chip is the same word in reverse. */
+  .pm-chip[data-solid] {
+    color: var(--background);
+    background: var(--tone-ink, var(--jade-ink));
+  }
+
+  /* ---------- Notices ----------
+     One shape for every message set into a page: a warning, an error, a
+     hint. Its icon says which, so it never depends on color alone. */
+  .pm-notice {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.2rem 0.65rem;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid
+      color-mix(in oklab, var(--tone, var(--jade)) 30%, transparent);
+    border-radius: calc(var(--radius) - 0.15rem);
+    color: var(--foreground);
+    background: color-mix(
+      in oklab,
+      var(--tone, var(--jade)) 10%,
+      var(--paper-solid)
+    );
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .pm-notice-icon {
+    display: grid;
+    place-items: center;
+    height: 1.5em;
+    color: var(--tone-ink, var(--jade-ink));
+  }
+  .pm-notice-icon svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+  .pm-notice-title {
+    font-weight: 700;
+    color: var(--tone-ink, var(--jade-ink));
+  }
+  .pm-notice-action {
+    grid-column: 1 / -1;
+    margin-top: 0.3rem;
+  }
+
+  /* ---------- Cards ----------
+     A card holds one thing to read or choose. It is drawn with a single
+     hairline; the tone speaks through its icon and only takes the edge once
+     the card is chosen. */
+  .pm-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--foreground);
+    background: var(--paper-solid);
+    box-shadow: var(--shadow-1);
+    text-align: start;
+    transition:
+      border-color 220ms ease-out,
+      background-color 220ms ease-out,
+      box-shadow 220ms ease-out;
+  }
+  button.pm-card,
+  .pm-card[data-press] {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    button.pm-card:not(:disabled):hover,
+    .pm-card[data-press]:hover {
+      border-color: color-mix(
+        in oklab,
+        var(--tone, var(--jade)) 55%,
+        transparent
+      );
+      background: var(--paper-hi);
+      box-shadow: var(--shadow-2);
+    }
+  }
+  .pm-card[aria-pressed="true"],
+  .pm-card[aria-checked="true"],
+  .pm-card[data-selected="true"] {
+    border-color: var(--tone-ink, var(--jade-ink));
+    background: var(--paper-hi);
+    box-shadow: inset 0 0 0 1px var(--tone-ink, var(--jade-ink));
+  }
+  .pm-card:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
+    outline-offset: 2px;
+  }
+  .pm-card:disabled,
+  .pm-card[data-locked="true"] {
+    cursor: not-allowed;
+    color: var(--muted-foreground);
+    background: transparent;
+    border-style: dashed;
+  }
+
+  /* The mark beside a name: its picture on a round of its own tone. */
+  .pm-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 999px;
+    color: var(--tone-ink, var(--jade-ink));
+    background: color-mix(in oklab, var(--tone, var(--jade)) 15%, transparent);
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+  .pm-icon svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    stroke-width: 2;
+  }
+
+  /* ---------- Figures ----------
+     A label over a number. Tiles share a row through .pm-grid. */
+  .pm-tile {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) - 0.2rem);
+    background: var(--inset);
+  }
+  .pm-tile-label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.3em;
+    font-size: var(--text-2xs);
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .pm-tile-label svg {
+    width: 1.1em;
+    height: 1.1em;
+    flex-shrink: 0;
+    color: var(--tone-ink, var(--muted-foreground));
+  }
+  .pm-tile-value {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    line-height: 1.2;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--tone-ink, var(--foreground));
+    overflow-wrap: anywhere;
+  }
+
+  /* A line in a list: something on the left, its figure or action on the
+     right. The row wraps rather than squeezing the left side under
+     --row-min. */
+  .pm-row {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.7rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .pm-row > :first-child {
+    flex: 1 1 var(--row-min, 7rem);
+    min-width: 0;
+  }
+
+  /* A small control keeps its looks and answers to a tap around it too. */
+  .pm-reach {
+    position: relative;
+  }
+  .pm-reach::after {
+    position: absolute;
+    inset: -0.7rem -0.4rem;
+    content: "";
+  }
+
+  /* A chat log squeezed by its neighbours says that it is empty in one line,
+     without the picture and the advice. */
+  .pm-chat-log {
+    container: chatlog / size;
+  }
+  @container chatlog (max-height: 9rem) {
+    .pm-empty {
+      padding-block: 0;
+    }
+    .pm-empty > :is(.pm-icon, p + p) {
+      display: none;
+    }
+  }
+
+  /* Columns that decide their own number. Set --min to the narrowest a
+     child can be and the grid fits as many as the container allows. */
+  .pm-grid {
+    display: grid;
+    min-width: 0;
+    gap: 0.7rem;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, var(--min, 15rem)), 1fr)
+    );
+  }
+  .pm-grid[data-fill] {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--min, 15rem)), 1fr)
+    );
+  }
+
+  /* The same columns for cards that should close every row: the last one
+     stretches over whatever its row has left instead of leaving a hole. */
+  .pm-grid[data-flow] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .pm-grid[data-flow] > * {
+    flex: 1 1 min(100%, var(--min, 15rem));
+  }
+  /* In a narrow window, five of them stand three over two. */
+  @container window (max-width: 40rem) {
+    .pm-grid[data-flow]:has(> :nth-child(5):last-child) > * {
+      flex-basis: 30%;
+    }
+  }
+
+  /* Cards that flow down one column and then the next, for a long run of
+     sections of very different heights. No card is split between columns. */
+  .pm-columns {
+    columns: 2 20rem;
+    column-gap: 0.8rem;
+  }
+  /* Safari splits a block between two columns whatever it is asked, and
+     never an inline one. */
+  .pm-columns > * {
+    display: inline-flex;
+    width: 100%;
+    margin-bottom: 0.8rem;
+    vertical-align: top;
+    break-inside: avoid;
+  }
+  .pm-columns > :last-child {
+    margin-bottom: 0;
+  }
+  .pm-columns > .pm-columns-span {
+    display: flex;
+    column-span: all;
+  }
+
+  /* ---------- Loading and progress ---------- */
+  .pm-meter {
+    position: relative;
+    height: 0.55rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .pm-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--tone, var(--jade));
+    transition: width 400ms ease-out;
+  }
+
+  /* ---------- Links and presses ---------- */
+  .pm-pressable {
+    cursor: pointer;
+    transition:
+      background-color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      color 160ms ease-out,
+      border-color 160ms ease-out;
+  }
+  .pm-pressable:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
+    outline-offset: 1px;
+  }
+
+  /* A line that was not there a moment ago. */
+  .pm-fresh {
+    animation: pm-fresh 2.6s ease-out;
+  }
+
+  /* ---------- Scrolling ---------- */
+  .pm-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 24%, transparent)
+      transparent;
+    overscroll-behavior: contain;
+  }
+  /* A list cut by the edge of its panel fades there for as long as it goes
+     on, so half a row reads as more to come and not as a broken one. */
+  @supports (animation-timeline: scroll()) {
+    :is(.pm-fades, .pm-side-body, .pm-news-lines) {
+      mask-image: linear-gradient(
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      );
+      animation:
+        pm-fade-start linear both,
+        pm-fade-end linear both;
+      animation-timeline: scroll(self), scroll(self);
+      animation-range:
+        0% 1.25rem,
+        calc(100% - 1.25rem) 100%;
+    }
+  }
+  /* A sideways strip shows that it continues by fading at its edges. */
+  .pm-scroll-x {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .pm-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes pm-fade-start {
+  to {
+    --fade-start: 1.25rem;
+  }
+}
+@keyframes pm-fade-end {
+  from {
+    --fade-end: 1.25rem;
+  }
+}
+
+@keyframes pm-fresh {
+  from {
+    background: color-mix(in oklab, var(--gold) 38%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}

@@ -190,11 +190,13 @@ export function lowerRedSails(
 // and Wrath of the Red Sails has him strike twice, the second strike at the
 // next richest ship unless the first already drove him off. Null when he
 // does not appear: below his stage, no ship with Gold at sea, or the voyage
-// already over.
+// already over. purses is what each captain ends the round with once their
+// bills are paid; a captain it does not name is judged by their saved purse.
 export function resolveRedSailsLord(
   state: FleetState,
   round: number,
   saves: ReadonlyMap<string, GameState | null>,
+  purses?: ReadonlyMap<string, number>,
 ): {
   thefts: { userId: string; amount: number }[];
   events: FleetEvent[];
@@ -209,9 +211,10 @@ export function resolveRedSailsLord(
     if (captain.status !== "sailing") continue;
     const save = saves.get(captain.userId);
     if (!save) continue;
+    const purse = purses?.get(captain.userId) ?? save.money;
     const money =
-      typeof save.money === "number" && Number.isFinite(save.money)
-        ? Math.floor(save.money)
+      typeof purse === "number" && Number.isFinite(purse)
+        ? Math.floor(purse)
         : 0;
     if (money <= 0) continue;
     richest.push({

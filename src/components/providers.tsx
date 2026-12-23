@@ -21,7 +21,7 @@ function ClientToaster() {
     getServerSnapshot,
   );
   if (!mounted) return null;
-  return <SonnerToaster position="bottom-right" richColors closeButton />;
+  return <SonnerToaster />;
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {

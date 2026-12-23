@@ -7,9 +7,9 @@
 import { db } from "../../lib/db";
 import { computeBackingResolution } from "../../lib/game/backing";
 import type { OutstandingLoan } from "../../lib/realtimeTypes";
-import type { RealtimeShared } from "./context";
+import type { RealtimeShared, RoomSocketTools } from "./context";
 
-export function toLoanSummary(row: {
+function toLoanSummary(row: {
   id: string;
   borrowerId: string;
   borrowerName: string;
@@ -60,7 +60,7 @@ export async function listRoomLoans(
   return rows.map(toLoanSummary);
 }
 
-export async function broadcastLoans(
+async function broadcastLoans(
   shared: RealtimeShared,
   roomId: string,
   voyageEpoch?: number,
@@ -110,7 +110,7 @@ export async function clearRoomLoans(
   });
 }
 
-export function resolveBackingFor(
+function resolveBackingFor(
   shared: RealtimeShared,
   roomId: string,
   loan: OutstandingLoan,
@@ -178,4 +178,190 @@ export async function pruneStaleLoansOnBoot(): Promise<void> {
       `[loans] pruned ${staleIds.length} stale loan(s) from prior voyages`,
     );
   }
+}
+
+// Repaying, redirecting and backing a loan. Every change runs inside the
+// room lock.
+export function registerLoanHandlers(
+  shared: RealtimeShared,
+  { socket, safeOn, requireRoomSocket }: RoomSocketTools,
+) {
+  const { emitToUser, emitOrQueueToUser, roomMembers, withRoomLock } = shared;
+
+  safeOn<{
+    roomId?: string;
+    lenderId?: string;
+    amount?: number;
+    debtId?: string;
+  }>("aid:repay", async (payload) => {
+    const ctx = await requireRoomSocket(payload);
+    if (!ctx) return;
+    const { s, roomId } = ctx;
+    const lenderId = payload?.lenderId;
+    const amount = payload?.amount;
+    const debtId = payload?.debtId;
+    if (
+      !lenderId ||
+      !debtId ||
+      !Number.isInteger(amount) ||
+      (amount as number) < 0
+    ) {
+      return;
+    }
+
+    await withRoomLock(roomId, async () => {
+      const epoch = await currentEpoch(roomId);
+      if (epoch === null) return;
+      const row = await db.loan.findUnique({ where: { id: debtId } });
+      if (
+        !row ||
+        row.roomId !== roomId ||
+        row.voyageEpoch !== epoch ||
+        row.borrowerId !== s.userId
+      ) {
+        return;
+      }
+      await db.loan.delete({ where: { id: debtId } });
+      const loan = toLoanSummary(row);
+
+      if ((amount as number) > 0) {
+        emitOrQueueToUser(
+          loan.redirectToUserId ?? loan.lenderId,
+          roomId,
+          "aid:repaid",
+          {
+            roomId,
+            debtId,
+            amount,
+            fromUserId: s.userId,
+            fromName: s.user.displayName,
+          },
+        );
+      }
+      if (loan.redirectToName) {
+        emitOrQueueToUser(loan.lenderId, roomId, "aid:redirected", {
+          roomId,
+          debtId,
+          redirectedToName: loan.redirectToName,
+        });
+      }
+      resolveBackingFor(shared, roomId, loan, amount as number);
+      await broadcastLoans(shared, roomId, epoch);
+    });
+  });
+
+  safeOn<{ roomId?: string; debtId?: string; targetUserId?: string }>(
+    "loan:redirect",
+    async (payload) => {
+      const ctx = await requireRoomSocket(payload);
+      if (!ctx || !payload?.debtId) return;
+      const { s, roomId } = ctx;
+      const debtId = payload.debtId;
+      const targetUserId = payload.targetUserId ?? "";
+
+      await withRoomLock(roomId, async () => {
+        const epoch = await currentEpoch(roomId);
+        if (epoch === null) return;
+        const row = await db.loan.findUnique({ where: { id: debtId } });
+        if (
+          !row ||
+          row.roomId !== roomId ||
+          row.voyageEpoch !== epoch ||
+          row.lenderId !== s.userId
+        ) {
+          return;
+        }
+        if (!targetUserId) {
+          await db.loan.update({
+            where: { id: debtId },
+            data: { redirectToUserId: null, redirectToName: null },
+          });
+          await broadcastLoans(shared, roomId, epoch);
+          return;
+        }
+        if (targetUserId === row.lenderId || targetUserId === row.borrowerId) {
+          return;
+        }
+        const target = roomMembers(roomId).find((m) => m.id === targetUserId);
+        if (!target) return;
+        await db.loan.update({
+          where: { id: debtId },
+          data: {
+            redirectToUserId: target.id,
+            redirectToName: target.displayName,
+          },
+        });
+        await broadcastLoans(shared, roomId, epoch);
+      });
+    },
+  );
+
+  safeOn<{ roomId?: string }>("loans:state:request", async (payload) => {
+    const ctx = await requireRoomSocket(payload);
+    if (!ctx) return;
+    socket.emit("loans:update", {
+      roomId: ctx.roomId,
+      loans: await listRoomLoans(ctx.roomId),
+    });
+  });
+
+  safeOn<{ roomId?: string; debtId?: string; amount?: number }>(
+    "backing:offer",
+    async (payload) => {
+      const ctx = await requireRoomSocket(payload);
+      if (!ctx) return;
+      const { s, roomId } = ctx;
+      const debtId = payload?.debtId;
+      const amount = payload?.amount;
+      if (!debtId || !Number.isInteger(amount) || (amount as number) < 1) {
+        return;
+      }
+
+      await withRoomLock(roomId, async () => {
+        const epoch = await currentEpoch(roomId);
+        const row =
+          epoch !== null
+            ? await db.loan.findUnique({ where: { id: debtId } })
+            : null;
+        if (!row || row.roomId !== roomId || row.voyageEpoch !== epoch) {
+          socket.emit("backing:fail", {
+            roomId,
+            debtId,
+            reason: "That loan is no longer outstanding.",
+          });
+          return;
+        }
+        if (row.borrowerId === s.userId || row.lenderId === s.userId) {
+          socket.emit("backing:fail", {
+            roomId,
+            debtId,
+            reason: "You can't back a loan you're already part of.",
+          });
+          return;
+        }
+        if (row.backerId) {
+          socket.emit("backing:fail", {
+            roomId,
+            debtId,
+            reason: "That loan already has a backer.",
+          });
+          return;
+        }
+        const accepted = Math.min(amount as number, row.amount);
+        const updated = await db.loan.update({
+          where: { id: debtId },
+          data: {
+            backerId: s.userId,
+            backerName: s.user.displayName,
+            backedAmount: accepted,
+          },
+        });
+        await broadcastLoans(shared, roomId, epoch);
+        emitToUser(s.userId, "backing:accepted", {
+          ...toLoanSummary(updated),
+          roomId,
+        });
+      });
+    },
+  );
 }

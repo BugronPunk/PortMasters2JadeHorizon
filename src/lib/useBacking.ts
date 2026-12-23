@@ -16,7 +16,7 @@ export type {
 
 /**
  * [MANIFEST 05: Backing] Room wide visibility into every outstanding loan
- * (see aid:help in src/server/realtime.ts, the moment a request becomes a
+ * (see aid:help in src/server/realtime/aid.ts, the moment a request becomes a
  * real debt), and the one action a third captain can take on one: pledge
  * part of their own Gold as a safety net for the lender. The same thin
  * relay shape as useAid: this hook only tracks the board and tells the
@@ -103,7 +103,7 @@ export function useBacking(
 
   // [MANIFEST 07: Bequest Routing] Only the lender of one of these loans
   // can call this meaningfully; the server enforces that regardless (see
-  // loan:redirect in src/server/realtime.ts). Pass an empty targetUserId
+  // loan:redirect in src/server/realtime/loans.ts). Pass an empty targetUserId
   // to clear an already set redirect.
   const redirect = useCallback(
     (debtId: string, targetUserId: string) => {

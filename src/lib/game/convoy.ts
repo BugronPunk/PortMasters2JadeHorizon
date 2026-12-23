@@ -1,14 +1,14 @@
 // =====================================================================
 // [MANIFEST 04: Convoy Ventures] Pure decision logic, split out of
-// src/server/realtime.ts for the same reason computeHarborPulse was split
+// src/server/realtime/ventures.ts for the same reason computeHarborPulse was split
 // out into harborPulse.ts: this is real Gold math and the one exploit
 // prevention rule (one filled venture per voyage, room wide) that a
 // doctored client or a race between two captains has to actually be safe
 // against, and none of it can be unit tested while it sits nested inside
-// attachRealtime's socket closures, where nothing outside a live server
+// socket closures, where nothing outside a live server
 // with a live database could import or exercise it.
 //
-// The server (src/server/realtime.ts) is still the one authority over
+// The server (src/server/realtime/ventures.ts) is still the one authority over
 // *when* each of these run and over the one check that genuinely can't be
 // pure, hasRoomClaimedVenture, which has to ask the database whether any
 // venture in this room's voyage has ever reached "filled". Everything here
@@ -148,10 +148,10 @@ export function computeVentureDeadlineBounds(
 // copy are both derived from one constant rather than two separate numbers.
 export function ventureAnnouncementFor(outcome: VentureOutcome): string {
   if (outcome === "filled") {
-    return `⚓ A Convoy Venture filled! Every contributor is paid their share, times ${CONVOY_VENTURE_PAYOUT_MULTIPLIER}x. This harbor's one Convoy Venture chance for this voyage has now been used.`;
+    return `⚓ A Convoy Venture filled! Every contributor is paid ${CONVOY_VENTURE_PAYOUT_MULTIPLIER} times their share. This harbor's one Convoy Venture chance for this voyage has now been used.`;
   }
   if (outcome === "failed") {
     return `⚓ A Convoy Venture missed its deadline. Every contributor gets back a partial refund.`;
   }
-  return `⚓ A Convoy Venture was cancelled: another venture in the harbor already claimed this voyage's one chance. Every contributor gets back their full stake.`;
+  return `⚓ A Convoy Venture was canceled: another venture in the harbor already claimed this voyage's one chance. Every contributor gets back their full stake.`;
 }

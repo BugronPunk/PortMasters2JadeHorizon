@@ -1,5 +1,5 @@
 // Pure functions for Manifest 05: Backing, extracted out of
-// attachRealtime's aid:repay closure in src/server/realtime.ts for the same
+// the aid:repay handler in src/server/realtime/loans.ts for the same
 // reason convoy.ts's functions were: so a regression in the shortfall and
 // coverage math shows up in a fast, deterministic test, not only in a live
 // multi captain run against a real server.

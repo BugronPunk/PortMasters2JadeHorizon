@@ -28,7 +28,7 @@ export function PriceBreakdownTooltip({
   const { locale } = useLocale();
   const zh = locale === "zh";
   return (
-    <div className="space-y-0.5 min-w-[160px]">
+    <div className="pm-num min-w-40 space-y-0.5">
       <div className="flex justify-between gap-3">
         <span>{zh ? "基础价" : "Base"}</span>
         <span>
@@ -45,7 +45,7 @@ export function PriceBreakdownTooltip({
           </span>
         </div>
       ))}
-      <div className="flex justify-between gap-3 font-semibold border-t border-current/15 pt-0.5 mt-0.5">
+      <div className="mt-1 flex justify-between gap-3 border-t border-border pt-1 font-bold">
         <span>{zh ? "最终价" : "Final"}</span>
         <span>
           {breakdown.final}
@@ -60,23 +60,21 @@ function ExpectedPriceTooltip({ price }: { price: ExpectedPrice }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   return (
-    <div className="space-y-1 min-w-[170px]">
-      <div className="font-semibold">
+    <div className="min-w-44 space-y-1">
+      <div className="font-bold">
         {zh
           ? `通常 ${price.min} 至 ${price.max} 金币${price.isProduct ? "（每件）" : "（每份）"}`
           : `Typically ${price.min} to ${price.max} Gold ${price.isProduct ? "per item" : "per unit"}`}
       </div>
       {price.modifiers.map((m, i) => (
-        <div key={i} className="text-[11px]">
-          {priceModifier(m, locale)}
-        </div>
+        <div key={i}>{priceModifier(m, locale)}</div>
       ))}
       {!price.isProduct && (
-        <div className="text-[11px] opacity-80">
+        <div className="text-muted-foreground">
           {zh ? "因港口不同，上下浮动1金币" : "±1 Gold depending on the port"}
         </div>
       )}
-      <div className="text-[11px] opacity-70 pt-0.5 border-t border-current/15 mt-1">
+      <div className="border-t border-border pt-1 text-muted-foreground">
         {zh
           ? "本回合实际行情仍可能有所变动"
           : "Actual market cards this round can still vary"}
@@ -113,7 +111,7 @@ export function priceAwareTermContent(
   return (
     <div className="space-y-1.5">
       {description && <div>{description}</div>}
-      <div className="pt-1 border-t border-current/15">
+      <div className="border-t border-border pt-1.5">
         <ExpectedPriceTooltip price={price} />
       </div>
     </div>

@@ -33,7 +33,7 @@ Railway assigns the public `PORT` automatically. `server.ts` reads it from the e
 
 ### Persisting the database
 
-Railway’s filesystem is cleared on every deploy, so the SQLite file must live on a Railway volume in order to survive redeployments.
+Railway's filesystem is cleared on every deploy, so the SQLite file must live on a Railway volume in order to survive redeployments.
 
 1. In the Railway service, add a volume, for example mounted at `/data`.
 2. Set `DATABASE_URL=file:/data/prod.db` on the service.

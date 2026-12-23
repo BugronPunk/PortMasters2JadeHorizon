@@ -1,7 +1,7 @@
 // =====================================================================
 // Phase 2, the trade manifest: the orders a captain can fill, what
 // filling one actually pays, and the two ways an order can be conjured
-// outside the ordinary draw (an Imperial Mandate, or calling in the
+// outside the ordinary draw (an Emperor's Mandate, or calling in the
 // Broker's Favor).
 //
 // Settling an order is strictly ordered and the order is the behavior: VAT
@@ -89,7 +89,10 @@ type OrderQuote = {
   vat: number;
   // The percentage bonuses in the order they apply, each with what it added.
   bonuses: { name: string; amount: number; log: LogLine }[];
+  // The Broker's cut of a Broker's Favor sale, in Gold and as a share of what
+  // the sale pays after VAT and bonuses. Both are 0 on every other order.
   commission: number;
+  commissionPercent: number;
   // What the captain is paid once VAT, bonuses and commission are applied.
   payout: number;
   // The payout less freight: the order's change to Gold and to Reputation.
@@ -208,7 +211,7 @@ export function quoteOrder(
   if (activeChartTrait(state) === "pirate_waters") {
     addBonus("Pirate Waters", 0.2, { key: "bonus.pirateWaters" });
   }
-  // [HORIZON 03] The Silk Censor's edict takes a fifth off Silk goods,
+  // [HORIZON 03] The Silk Censor's Edict takes a fifth off Silk goods,
   // recorded as a bonus with a negative amount so the trade board lists it
   // beside the others and the payout already includes it.
   // [FLEET 09] Friends Everywhere halves it to a tenth.
@@ -216,7 +219,7 @@ export function quoteOrder(
     const scale = fleetEdictScale(state);
     const amount = -Math.floor(reward * 0.2 * scale);
     bonuses.push({
-      name: "The Silk Censor's edict",
+      name: "The Silk Censor's Edict",
       amount,
       log: { key: scale < 1 ? "bonus.silkCensorHalved" : "bonus.silkCensor" },
     });
@@ -234,12 +237,18 @@ export function quoteOrder(
     });
     reward += amount;
   }
-  // Broker's Favor commission: the Broker takes a cut of the order's
-  // reward (see brokersFavorCommission), so the captain's own money,
-  // revenue, and score all reflect the amount net of the commission.
+  // Broker's Favor commission: the Broker takes a cut of what the sale
+  // pays once VAT and every bonus are in (see brokersFavorCommission), so the
+  // captain's own money, revenue, and score all reflect the amount net of the
+  // commission. It used to be reckoned on the price before both, so VAT could
+  // push a large favor below nothing and a bonus could carry one far past the
+  // cap the commission exists to hold.
+  const sale = reward;
   const commission = order.isBrokerFavor
-    ? brokersFavorCommission(order.reward, age)
+    ? brokersFavorCommission(sale, age)
     : 0;
+  const commissionPercent =
+    sale > 0 ? Math.round((commission / sale) * 100) : 0;
   reward -= commission;
   return {
     freight,
@@ -248,6 +257,7 @@ export function quoteOrder(
     vat,
     bonuses,
     commission,
+    commissionPercent,
     payout: reward,
     net: reward - freight,
   };
@@ -313,13 +323,9 @@ export function completeOrder(
     state.roundCosts -= origTransport - transport;
   }
   if (order.isBrokerFavor) {
-    const pct =
-      order.reward > 0
-        ? Math.round((quote.commission / order.reward) * 100)
-        : 0;
     logs.push({
       key: "orders.commission",
-      params: { percent: pct, gold: quote.commission },
+      params: { percent: quote.commissionPercent, gold: quote.commission },
     });
     if (age === "broker") {
       logs.push({ key: "orders.ageBroker" });

@@ -47,22 +47,22 @@ export const ICONS: Record<string, string> = {
 };
 
 export const COLORS: Record<string, string> = {
-  Gold: "#D4A017",
-  Hemp: "#8B7355",
-  Silk: "#DC143C",
-  Tea: "#228B22",
-  "Linen Clothes": "#D2691E",
-  "Cotton Clothes": "#4169E1",
-  Brocade: "#8B008B",
-  Sachet: "#FF1493",
-  "Porcelain Clay": "#8FA5B6",
-  "Copper Ore": "#B87333",
-  "Celadon Ware": "#6FA292",
-  "Bronze Mirror": "#8C7853",
-  Spices: "#C1440E",
-  Pearls: "#9AA7B1",
-  "Foreign Balm": "#C99B6E",
-  "Pearl String": "#B9A0E0",
+  Gold: "#94712E",
+  Hemp: "#7A6A4C",
+  Silk: "#A8452F",
+  Tea: "#4B7A46",
+  "Linen Clothes": "#A0672F",
+  "Cotton Clothes": "#48708F",
+  Brocade: "#7C4A73",
+  Sachet: "#B0577A",
+  "Porcelain Clay": "#66808F",
+  "Copper Ore": "#A0602F",
+  "Celadon Ware": "#4C8577",
+  "Bronze Mirror": "#7D6A44",
+  Spices: "#AE5426",
+  Pearls: "#72838D",
+  "Foreign Balm": "#9A7145",
+  "Pearl String": "#7F6FA3",
 };
 
 // [MANIFEST 16: Colorblind Safe Palette] The set above puts Silk (a
@@ -345,7 +345,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "织女",
     plural: "Weavers",
     pluralZh: "织女",
-    icon: "👩‍🔧",
+    icon: "🧷",
     wage: 8,
     tier: 0,
   },
@@ -355,7 +355,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "纺织大师",
     plural: "Master Weavers",
     pluralZh: "纺织大师",
-    icon: "👩‍🎨",
+    icon: "✂️",
     wage: 12,
     tier: 0,
   },
@@ -365,7 +365,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "香囊师",
     plural: "Sachet Makers",
     pluralZh: "香囊师",
-    icon: "🌸",
+    icon: "💐",
     wage: 20,
     tier: 0,
   },
@@ -375,7 +375,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "铜匠",
     plural: "Coppersmiths",
     pluralZh: "铜匠",
-    icon: "🪞",
+    icon: "⚒️",
     wage: 12,
     tier: 1,
   },
@@ -385,7 +385,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "陶匠",
     plural: "Potters",
     pluralZh: "陶匠",
-    icon: "🫖",
+    icon: "⚱️",
     wage: 14,
     tier: 1,
   },
@@ -395,7 +395,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "香料师",
     plural: "Perfumers",
     pluralZh: "香料师",
-    icon: "🧴",
+    icon: "⚗️",
     wage: 18,
     tier: 2,
   },
@@ -405,7 +405,7 @@ export const WORKER_TYPES: WorkerType[] = [
     labelZh: "珠宝匠",
     plural: "Jewelers",
     pluralZh: "珠宝匠",
-    icon: "📿",
+    icon: "💍",
     wage: 24,
     tier: 2,
   },
@@ -485,7 +485,8 @@ type TradeLine = {
   lightZh?: string; // [BILINGUAL]
   capstone: string;
   capstoneZh?: string; // [BILINGUAL]
-  tone: string;
+  // The accent a lit badge wears, one per line (see styles/surfaces.css).
+  tone: "rose" | "amber" | "tide" | "violet" | "teal" | "gold" | "jade";
 };
 
 export const TRADE_LINES: TradeLine[] = [
@@ -498,18 +499,18 @@ export const TRADE_LINES: TradeLine[] = [
     lightZh: "麻布与丝绸每件便宜1金币。",
     capstone: "Brocade and Sachet orders pay 15% more.",
     capstoneZh: "绫罗绸缎与香囊订单报酬提高15%。",
-    tone: "border-rose-500/30 text-rose-200",
+    tone: "rose",
   },
   {
     id: "kiln",
     name: "Kiln",
     nameZh: "窑火",
-    icon: "🏮",
+    icon: "♨️",
     light: "Porcelain Clay and Copper Ore cost 1 Gold less per unit.",
     lightZh: "瓷土与铜矿每件便宜1金币。",
     capstone: "Celadon Ware and Bronze Mirror orders pay 15% more.",
     capstoneZh: "青瓷器与紫铜镜订单报酬提高15%。",
-    tone: "border-orange-500/30 text-orange-200",
+    tone: "amber",
   },
   {
     id: "freight",
@@ -521,51 +522,51 @@ export const TRADE_LINES: TradeLine[] = [
     lightZh: "每张订单运费便宜2金币，不低于下限，船只模块折扣另算。",
     capstone: "No order's freight exceeds 10 Gold before any Edict changes it.",
     capstoneZh: "在敕令改动之前，任何订单运费不超过10金币。",
-    tone: "border-sky-500/30 text-sky-200",
+    tone: "tide",
   },
   {
     id: "broker",
     name: "Broker",
     nameZh: "牙行",
-    icon: "🕵️",
+    icon: "🪭",
     light: "Broker rumors cost 2 Gold less.",
     lightZh: "牙行密语便宜2金币。",
     capstone: "Orders backed by a revealed tip pay 15% more.",
     capstoneZh: "由密语保底的订单报酬提高15%。",
-    tone: "border-violet-500/30 text-violet-200",
+    tone: "violet",
   },
   {
     id: "southern_seas",
     name: "Southern Seas",
     nameZh: "南洋",
-    icon: "🧭",
+    icon: "🏝️",
     light: "Raid odds are 10% lower.",
     lightZh: "海盗袭扰概率降低10%。",
     capstone: "Foreign Balm and Pearl String orders pay 15% more.",
     capstoneZh: "蕃香脂与珠链订单报酬提高15%。",
-    tone: "border-cyan-500/30 text-cyan-200",
+    tone: "teal",
   },
   {
     id: "crew",
     name: "Crew",
     nameZh: "匠坊",
-    icon: "🛠️",
+    icon: "🧤",
     light: "Wages are 10% lower.",
     lightZh: "匠人工钱降低10%。",
     capstone: "Every working artisan makes one extra item each round.",
     capstoneZh: "每位在岗匠人每回合额外多产1件。",
-    tone: "border-amber-500/30 text-amber-200",
+    tone: "gold",
   },
   {
     id: "ledger",
     name: "Ledger",
     nameZh: "账房",
-    icon: "📜",
+    icon: "📚",
     light: "Income tax is 2 points lower.",
     lightZh: "所得税降低2个百分点。",
     capstone: "VAT is halved.",
     capstoneZh: "增值税减半。",
-    tone: "border-emerald-500/30 text-emerald-200",
+    tone: "jade",
   },
 ];
 
@@ -603,18 +604,18 @@ export const ORIGINS: Origin[] = [
     id: "free_trader",
     name: "The Free Trader",
     nameZh: "自由商人",
-    icon: "🧭",
+    icon: "🧳",
     loadout: "The standard start",
     loadoutZh: "标准起始",
-    rule: "The first boon reroll each leg is free, unless a Jade Seal sets a price.",
-    ruleZh: "每个航段第一次重选福缘免费，除非玉印另有定价。",
+    rule: "The first boon swap each leg is free, unless a Jade Seal sets a price.",
+    ruleZh: "每个航段第一次更换福缘免费，除非玉印另有定价。",
     unlockLevel: 1,
   },
   {
     id: "silk_heiress",
     name: "The Silk Heiress",
     nameZh: "丝绸世家",
-    icon: "🧵",
+    icon: "🎀",
     loadout: "A skilled Master Weaver, 6 extra Silk, 30 Gold less",
     loadoutZh: "一位熟练纺织大师，6匹丝绸，少30金币",
     rule: "Loom line bonuses need one fewer piece.",
@@ -625,7 +626,7 @@ export const ORIGINS: Origin[] = [
     id: "shipwrights_daughter",
     name: "The Shipwright's Daughter",
     nameZh: "船匠之后",
-    icon: "🛠️",
+    icon: "📐",
     loadout: "Ship level 1, 25 Gold less",
     loadoutZh: "船只1级，少25金币",
     rule: "Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer four choices.",
@@ -636,7 +637,7 @@ export const ORIGINS: Origin[] = [
     id: "smuggler",
     name: "The Smuggler",
     nameZh: "走私枭雄",
-    icon: "🏴‍☠️",
+    icon: "🗝️",
     loadout: "Ship level 1 with Smuggler's Hold installed",
     loadoutZh: "船只1级且装有走私暗舱",
     rule: "Raid odds are 5 points higher before reductions, and rumors cost 1 Gold.",
@@ -647,7 +648,7 @@ export const ORIGINS: Origin[] = [
     id: "imperial_clerk",
     name: "The Imperial Clerk",
     nameZh: "朝廷书吏",
-    icon: "📜",
+    icon: "✒️",
     loadout: "20 Gold less",
     loadoutZh: "少20金币",
     rule: "Assessments demand 15% less.",
@@ -658,7 +659,7 @@ export const ORIGINS: Origin[] = [
     id: "pilgrim",
     name: "The Pilgrim",
     nameZh: "朝圣香客",
-    icon: "🏺",
+    icon: "🪷",
     loadout: "A Jade Curio chosen from two, 30 Gold less",
     loadoutZh: "从两件玉制珍玩中选一件，少30金币",
     rule: "Tidings show exact odds, and Temples shed Burdens for free.",
@@ -712,7 +713,7 @@ export const BOONS_TIER0: Boon[] = [
     id: "favorable_tides",
     name: "Favorable Tides",
     nameZh: "顺风顺水",
-    icon: "🌊",
+    icon: "🐬",
     desc: "Freight is 4 Gold cheaper on each order this round, never below the freight minimum (5 Gold, or 3 with the Tide Table), before module discounts. An order already at the minimum pays the same.",
     descZh:
       "本回合每笔订单运费减4金币，不低于运费下限（5金币；持有潮汐宝图则为3金币），船只模块折扣另算。已在下限的订单运费不变。",
@@ -743,7 +744,7 @@ export const BOONS_TIER0: Boon[] = [
     id: "emergency_loan",
     name: "Emergency Loan",
     nameZh: "紧急钱庄",
-    icon: "💰",
+    icon: "💵",
     desc: "Gain 40 Gold immediately. No strings attached.",
     descZh: "立即获得40金币，无需偿还。",
     line: "ledger",
@@ -753,7 +754,7 @@ export const BOONS_TIER0: Boon[] = [
     id: "tax_shelter",
     name: "Tax Shelter",
     nameZh: "免税恩令",
-    icon: "📜",
+    icon: "⛱️",
     desc: "Income tax rate is 5% this round, before port and Trade Line modifiers.",
     descZh: "本回合所得税率降至5%，港口与商路加成另算。",
     line: "ledger",
@@ -763,7 +764,7 @@ export const BOONS_TIER0: Boon[] = [
     id: "hemp_monopoly",
     name: "Hemp Monopoly",
     nameZh: "麻布专营",
-    icon: "🧶",
+    icon: "🪢",
     desc: "Hemp purchase prices reduced by 2 Gold per unit this round.",
     descZh: "本回合麻布采购单价降低2金币。",
     line: "loom",
@@ -798,7 +799,7 @@ export const BOONS_TIER1: Boon[] = [
     id: "kiln_and_forge_guild",
     name: "Kiln and Forge Guild",
     nameZh: "陶铜联号",
-    icon: "🏮",
+    icon: "🏭",
     desc: "Celadon Ware & Bronze Mirror orders pay 15% more this round.",
     descZh: "本回合青瓷器与紫铜镜订单报酬提高15%。",
     line: "kiln",
@@ -808,7 +809,7 @@ export const BOONS_TIER1: Boon[] = [
     id: "frontier_tariff_relief",
     name: "Frontier Tariff Relief",
     nameZh: "拓商减负",
-    icon: "🧾",
+    icon: "⛰️",
     desc: "VAT on finished goods is halved this round.",
     descZh: "本回合成品订单的增值税减半。",
     line: "ledger",
@@ -871,7 +872,7 @@ export const MODULES_TIER0: Module[] = [
     id: "smugglers_hold",
     name: "Smuggler's Hold",
     nameZh: "走私暗舱",
-    icon: "🏴‍☠️",
+    icon: "🛢️",
     desc: "Port purchases cost 15% less. Income Tax is 20% higher.",
     descZh: "港口采购便宜15%，所得税提高20%。",
     line: "ledger",
@@ -889,7 +890,7 @@ export const MODULES_TIER0: Module[] = [
     id: "artisans_workshop",
     name: "Artisan's Workshop",
     nameZh: "匠人工坊",
-    icon: "🛠️",
+    icon: "🪚",
     desc: "Artisans produce +1 item. Wages +20%.",
     descZh: "匠人多产1件，工钱多20%。",
     line: "crew",
@@ -907,7 +908,7 @@ export const MODULES_TIER0: Module[] = [
     id: "silk_monopoly",
     name: "Silk Road Monopoly",
     nameZh: "丝路垄断",
-    icon: "👘",
+    icon: "🐪",
     desc: "Orders carrying Silk, Cotton Clothes, Brocade or Sachet ship free and pay 20% more.",
     descZh: "载有丝绸、布衣、绫罗绸缎或香囊的订单免运费，且报酬提高20%。",
     line: "loom",
@@ -916,7 +917,7 @@ export const MODULES_TIER0: Module[] = [
     id: "brokers_network",
     name: "Broker's Network",
     nameZh: "牙行网络",
-    icon: "🕵️",
+    icon: "🕸️",
     desc: "Rumors cost 2 Gold each, and every purchase reveals up to 2.",
     descZh: "每条密语2金币，每次购买最多显示2条。",
     line: "broker",
@@ -956,7 +957,7 @@ export const MODULES_TIER1: Module[] = [
     id: "kiln_cellar",
     name: "Kiln Cellar",
     nameZh: "窑火地窖",
-    icon: "🔥",
+    icon: "🪵",
     desc: "Porcelain Clay and Copper Ore cost 2 Gold less per unit.",
     descZh: "瓷土与铜矿采购单价各降低2金币。",
     line: "kiln",
@@ -1063,7 +1064,7 @@ export const CURIOS: Curio[] = [
     id: "glaziers_seal",
     name: "Glazier's Seal",
     nameZh: "窑匠金印",
-    icon: "🏺",
+    icon: "🖌️",
     desc: "Every Potter and Coppersmith you hire arrives skilled.",
     descZh: "雇佣的陶匠和铜匠直接获得熟练。",
     line: "kiln",
@@ -1103,7 +1104,7 @@ export const CURIOS: Curio[] = [
     id: "teahouse_token",
     name: "Teahouse Token",
     nameZh: "茶楼金牌",
-    icon: "🍵",
+    icon: "🪧",
     desc: "One extra buyer joins your trade board every round.",
     descZh: "每回合交易阶段额外出现1张订单。",
     line: "broker",
@@ -1230,7 +1231,7 @@ export const EDICTS: Edict[] = [
     id: "customs_censor",
     name: "The Customs Censor",
     nameZh: "榷税御史",
-    icon: "🧾",
+    icon: "🖋️",
     desc: "VAT doubles this round.",
     descZh: "本回合增值税加倍。",
   },
@@ -1246,7 +1247,7 @@ export const EDICTS: Edict[] = [
     id: "admiralty_envoy",
     name: "The Admiralty Envoy",
     nameZh: "水师钦差",
-    icon: "⚓",
+    icon: "🪖",
     desc: "No escort can be hired this round.",
     descZh: "本回合不得雇佣护航。",
   },
@@ -1254,7 +1255,7 @@ export const EDICTS: Edict[] = [
     id: "silk_censor",
     name: "The Silk Censor",
     nameZh: "丝绸御史",
-    icon: "👘",
+    icon: "🧣",
     desc: "Orders carrying Silk, Cotton Clothes, Brocade or Sachet pay 20% less this round.",
     descZh: "本回合载有丝绸、布衣、绫罗绸缎或香囊的订单少付两成。",
   },
@@ -1297,7 +1298,7 @@ export const BURDENS: Burden[] = [
     id: "owed_favor",
     name: "Owed a Favor",
     nameZh: "欠下人情",
-    icon: "🤝",
+    icon: "🪝",
     desc: "Your next Assessment demands 20% more. Lifted when that Assessment ends.",
     descZh: "下一次朝廷考核要求提高20%，考核结束后解除。",
   },
@@ -1349,7 +1350,7 @@ export const MERCHANT_RATINGS: MerchantRating[] = [
     labelZh: "成功商人",
   },
   { minScore: 50, icon: "👍", label: "Qualified Trader", labelZh: "合格商人" },
-  { minScore: 0, icon: "🌊", label: "Novice Merchant", labelZh: "新手商人" },
+  { minScore: 0, icon: "🐣", label: "Novice Merchant", labelZh: "新手商人" },
 ];
 
 // Broker's Favor: a Renown gated, once per voyage skill a captain invokes in
@@ -1364,7 +1365,7 @@ export const BROKERS_FAVOR_UNLOCK_LEVEL = 5;
 export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 
 // [MANIFEST 02: Word on the Docks] A room wide race, layered alongside the
-// scheduled Imperial Mandates above rather than replacing them: whichever
+// scheduled Emperor's Mandates above rather than replacing them: whichever
 // captain is first in the harbor to complete this many trade orders across
 // the whole voyage (cumulative, not per round, see GameState.
 // totalOrdersCompleted) wins a flat Gold reward, announced to the room the
@@ -1394,7 +1395,7 @@ export const TIDEWATCH_SURGE_THRESHOLD = 500;
 // across every contributor in exact proportion to what they put in. Missing
 // the deadline instead pays every contributor back only a fraction of their
 // own stake, so joining one is a real wager on the room finishing it, not a
-// free favor with no downside. See src/server/realtime.ts for where a
+// free favor with no downside. See src/server/realtime/ventures.ts for where a
 // venture is actually posted, contributed to, and resolved.
 export const CONVOY_VENTURE_MIN_TARGET = 150;
 export const CONVOY_VENTURE_MAX_TARGET = 2000;
@@ -1589,7 +1590,7 @@ export function tutorialSteps(
       content: `<p>${APP_NAME} puts you on the ancient Silk Road. ${cfg.rounds} rounds, limited Gold, and a lot of merchants trying to outmaneuver you at every port.</p>
 <p>These waters are <strong>${cfg.name}</strong>: ${cfg.tagline}</p>
 ${horizon ? `<p>This is a <strong>Horizon Voyage</strong>. The ${cfg.rounds} rounds are cut into ${legs.legs.length} legs (${legs.legs.join(" then ")} rounds), and every leg ends with an <strong>Imperial Assessment</strong>. ${legs.impoundOnFail ? "Fail one and the assessor impounds your ship, ending the voyage on the spot." : "On these gentler waters a failed Assessment leaves you Under Watch, raising the next demand by a quarter, except on the final leg, where a failed Assessment still completes the voyage without the Emperor's commendation."}</p>` : ""}
-${solo ? "<p>You sail alone. There are no other captains, no bartering, and nobody to lend you Gold. The port market, the order board, and your own planning are the whole of it.</p>" : ""}
+${solo ? "<p>You sail alone. There are no other captains, no bartering, and nobody to lend you Gold. The port market, your trade board, and your own planning are the whole of it.</p>" : ""}
 <p>The rules are easy to pick up, but money is tight early on and a string of bad calls compounds quickly. This walks through the rules that catch new captains out most.</p>
 <p class="pm-tut-fine">A few minutes to read. Saves a lot of frustrated restarts.</p>`,
     },
@@ -1607,16 +1608,16 @@ ${horizon ? `<p>Starting Gold begins at <strong>${cfg.startingGold}</strong> on 
 <div class="pm-tut-steps">
   ${horizon ? `<div class="pm-tut-step" data-tone="teal"><strong>🧭 Chart</strong><br><span>Pick the round's port of call</span></div>` : ""}
   <div class="pm-tut-step" data-tone="violet"><strong>🌿 Boon Draft</strong><br><span>Choose a boon for the round</span></div>
-  <div class="pm-tut-step" data-tone="jade"><strong>1️⃣ Buy</strong><br><span>Stock up at port markets</span></div>
+  <div class="pm-tut-step" data-tone="jade"><strong>① Buy</strong><br><span>Stock up at port markets</span></div>
   ${solo ? "" : `<div class="pm-tut-step" data-tone="amber"><strong>🤝 Barter</strong><br><span>Swap goods with other captains</span></div>`}
   <div class="pm-tut-step" data-tone="indigo"><strong>👥 Artisans</strong><br><span>Hire &amp; assign craft work</span></div>
-  <div class="pm-tut-step" data-tone="sky"><strong>2️⃣ Trade</strong><br><span>Sell to waiting buyers</span></div>
-  <div class="pm-tut-step" data-tone="gold"><strong>3️⃣ Settle</strong><br><span>Production lands, bills come due</span></div>
-  <div class="pm-tut-step" data-tone="rose"><strong>4️⃣ Shipyard</strong><br><span>Improve your ship</span></div>
+  <div class="pm-tut-step" data-tone="sky"><strong>② Trade</strong><br><span>Sell to waiting buyers</span></div>
+  <div class="pm-tut-step" data-tone="gold"><strong>③ Settle</strong><br><span>Production lands, bills come due</span></div>
+  <div class="pm-tut-step" data-tone="rose"><strong>④ Shipyard</strong><br><span>Improve your ship</span></div>
 </div>
 ${horizon ? "<p>A Horizon round opens on the <strong>Sea Chart</strong>: choose a port of call, then the Boon draft follows. The port holds that round's market, and its trait, if it has one, applies until the round ends.</p>" : ""}
 ${horizon ? "<p>On a round that closes a leg, the <strong>Imperial Assessment</strong> is checked right after the bills in Phase 3.</p>" : ""}
-<p class="pm-tut-fine"><kbd>Ctrl+N</kbd> moves you between phases without clicking.</p>`,
+<p class="pm-tut-fine"><kbd>Ctrl+Enter</kbd> moves you between phases without clicking.</p>`,
     },
     {
       title: "🏪 Phase 1: Port Purchase",
@@ -1642,7 +1643,7 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
         ]),
     {
       title: "📋 Phase 2: Trade Transaction",
-      content: `<p>Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the shipping fee. Your take is whatever is left after fees and tax.</p>
+      content: `<p>Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the freight. Your take is whatever is left after fees and tax.</p>
 <p>You can fill as many orders as your cargo allows in a single phase.</p>
 <div class="pm-tut-note">
   📌 <strong>Finished goods</strong> (Linen Clothes, Cotton Clothes, Brocade, Sachet) pay two to three times more than raw materials. The catch is they need artisans, and artisans take a full round to deliver. That is covered next.
@@ -1860,16 +1861,16 @@ ${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startin
 <div class="pm-tut-steps">
   ${horizon ? `<div class="pm-tut-step" data-tone="teal"><strong>🧭 海图</strong><br><span>选定本回合的停靠港</span></div>` : ""}
   <div class="pm-tut-step" data-tone="violet"><strong>🌿 福缘抽取</strong><br><span>为本回合挑选一项福缘</span></div>
-  <div class="pm-tut-step" data-tone="jade"><strong>1️⃣ 采购</strong><br><span>在港口市场备货</span></div>
+  <div class="pm-tut-step" data-tone="jade"><strong>① 采购</strong><br><span>在港口市场备货</span></div>
   ${solo ? "" : `<div class="pm-tut-step" data-tone="amber"><strong>🤝 易物</strong><br><span>与其他船长交换货物</span></div>`}
   <div class="pm-tut-step" data-tone="indigo"><strong>👥 匠人</strong><br><span>雇佣与指派制造</span></div>
-  <div class="pm-tut-step" data-tone="sky"><strong>2️⃣ 交易</strong><br><span>向等候的买家售货</span></div>
-  <div class="pm-tut-step" data-tone="gold"><strong>3️⃣ 结算</strong><br><span>产出到位，账单到期</span></div>
-  <div class="pm-tut-step" data-tone="rose"><strong>4️⃣ 船坞</strong><br><span>改装你的船只</span></div>
+  <div class="pm-tut-step" data-tone="sky"><strong>② 交易</strong><br><span>向等候的买家售货</span></div>
+  <div class="pm-tut-step" data-tone="gold"><strong>③ 结算</strong><br><span>产出到位，账单到期</span></div>
+  <div class="pm-tut-step" data-tone="rose"><strong>④ 船坞</strong><br><span>改装你的船只</span></div>
 </div>
 ${horizon ? "<p>远洋回合以<strong>海图</strong>开场：先选一处停靠港，随后抽取福缘。停靠港坐拥本回合的市场；若它带有特质，特质会一直生效到回合结束。</p>" : ""}
 ${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在第三阶段的账单之后立即核对。</p>" : ""}
-<p class="pm-tut-fine"><kbd>Ctrl+N</kbd> 可不点鼠标切换阶段。</p>`,
+<p class="pm-tut-fine"><kbd>Ctrl+Enter</kbd> 可不点鼠标切换阶段。</p>`,
     },
     {
       title: "🏪 第一阶段：港口采购",
@@ -1877,7 +1878,7 @@ ${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在�
 ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、港口与匠人。完整指南会逐一列出它们到来时的回合。</p>" : ""}
 <p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求密语，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
 <div class="pm-tut-tip">
-  💡 头两三个回合，安心做主材生意。它们买入的当回合就能卖出，不用等，也没有风险。
+  💡 头两三个回合，安心做原材料生意。它们买入的当回合就能卖出，不用等，也没有风险。
 </div>`,
     },
     ...(solo
@@ -1898,14 +1899,14 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
       content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、报酬与运费，扣去费用与税之后剩下的，才归你所有。</p>
 <p>一个阶段之内，只要货舱承受得起，你想交多少笔订单都可以。</p>
 <div class="pm-tut-note">
-  📌 <strong>成品</strong>（麻衣、布衣、绫罗绸缎、香囊）的售价是主材的两三倍。代价是它们需要匠人，而匠人交付要整整一个回合。下一个陷阱就由此而来。
+  📌 <strong>成品</strong>（麻衣、布衣、绫罗绸缎、香囊）的售价是原材料的两三倍。代价是它们需要匠人，而匠人交付要整整一个回合。下一个陷阱就由此而来。
 </div>
 ${mandates.length ? `<p>📜 在第 ${mandates.join("、")} 回合，皇上会下<strong>旨意</strong>：一笔报酬固定的大订单，也是唯一免征增值税的订单。它常常超过单舱的承载，需靠易物或借款来凑齐。</p>` : ""}
 ${horizon ? `<p>⚖️ 若某航段的考核为<strong>征课</strong>，皇上的订单便会出现在你的交易板上。完成它，便是清缴征课的方式，也是唯一免征增值税的订单。</p>` : ""}`,
     },
     {
       title: "⚠️ 匠人的陷阱",
-      content: `<p>匠人把主材制成高价值的成品，并在每个第三阶段领取工钱。这部分很简单。真正让新船长栽跟头的在这里：</p>
+      content: `<p>匠人把原材料制成高价值的成品，并在每个第三阶段领取工钱。这部分很简单。真正让新船长栽跟头的在这里：</p>
 <div class="pm-tut-alert">
   本回合派下活计。<br>成品要到下个回合才交付，不是这一个。
 </div>
@@ -2030,7 +2031,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
       title: "🚢 万事俱备",
       content: `<p>航行之时，请把这些记在心上：</p>
 <ul>
-  <li>从主材订单做起。来钱快，没枝节。</li>
+  <li>从原材料订单做起。来钱快，没枝节。</li>
   <li>永远在第三阶段的开销之上，留出至少 <strong>30 金币</strong>。</li>
   <li>只有当你能垫付<strong>整整两回合的工钱</strong>时，才雇匠人。</li>
   <li>第四阶段的船只升级利上滚利。别跳过它们。</li>
@@ -2097,7 +2098,7 @@ ${
 • The Almanac in the Lobby records every curio, boon, module, port, Tiding, and origin you meet, plus your last fifty voyages
 • The Daily Voyage is one seeded run a day, the same for every captain, resumable but never restartable
 • A Horizon harbor may share its Sea Chart, so every captain charts the same ports and Tidings while markets and orders stay personal
-• A Horizon Voyage schedules no Imperial Mandates; its Assessments take those rounds
+• A Horizon Voyage schedules no Emperor's Mandates; its Assessments take those rounds
 
 ⚓ Captain Origins:
 • Chosen before Set Sail: a starting loadout plus one lasting rule for the whole voyage
@@ -2125,13 +2126,13 @@ Brocade (70 to 90💰), Sachet (95 to 120💰)
 • Sachet Maker (20 Gold/Round): Makes Sachets
 ${horizon ? horizonCharterCopy(cfg) : charterCopy(cfg)}
 🧾 Tax System:
-• VAT: 5% on finished product profit margin
+• VAT: 5% on the profit margin of finished goods
 • Income Tax: 10% on each round's net profit, charged as the round closes
 
 🔮 Broker's Whisper:
 • Phase 1: Click "Broker's Whisper" to open the window
 • Spend 5 Gold to buy a "rumor" about Phase 2 demand
-• Revealed intel guarantees matching orders will appear
+• Every revealed rumor guarantees a matching order
 • A rumor is always true and always delivered, on every tier${cfg.brokerCorruption ? `\n• Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid odds rise, and the log tells you when` : ""}
 ${
   solo
@@ -2165,7 +2166,7 @@ ${
 • Phase 3, before the bills below: ${raidCopy(cfg)} of losing all Gold you carry
 • Hire an escort for ${escortPct(cfg)} of your current Gold to guarantee safe passage instead
 • The choice has to be made before that round's pirates are rolled for
-${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Imperial Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
+${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Emperor's Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
     solo
       ? ""
       : `📣 Word on the Docks:
@@ -2188,7 +2189,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Reach the target in time and it fills: every contributor is paid back ${Math.round((CONVOY_VENTURE_PAYOUT_MULTIPLIER - 1) * 100)}% more Gold than they put in, split in exact proportion to their share
 • Miss the deadline and it fails: every contributor only gets back ${Math.round(CONVOY_VENTURE_FAILURE_REFUND_RATE * 100)}% of their own stake, the rest is lost
 • Contributing is a real wager on the rest of the harbor coming through, not a free favor
-• Your whole harbor only ever gets one filled venture per voyage: the moment any venture fills, every other open venture is cancelled and fully refunded, and posting a new one is disabled until the next voyage
+• Your whole harbor only ever gets one filled venture per voyage: the moment any venture fills, every other open venture is canceled and fully refunded, and posting a new one is disabled until the next voyage
 • A deadline can never land on your voyage's final round: it always leaves at least one full round afterward to actually spend whatever you're paid
 • No single captain can ever fund more than ${Math.round(CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE * 100)}% of a venture's target alone: it always needs at least one other captain to fund the rest before it can fill
 
@@ -2261,7 +2262,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 
 🌊 Round Phases:
 ${horizon ? "0. Sea Chart: choose this round's port of call; its trait applies all round, and any Tiding is answered before Set Sail\n" : ""}Boon Draft: choose this round's boon
-1. Port Purchase: buy resources at ports (plus Broker rumors)
+1. Port Purchase: buy goods at ports (plus Broker rumors)
 ${solo ? "" : "   ↳ Barter window opens right after, before Artisan Management\n"}Artisan Management: hire artisans and assign craft work (completes next round)
 2. Trade Transaction: complete orders
 3. Settlement: pirates may strike first, then wages and maintenance come due${solo ? "" : " (ask for a loan if you're short)"}${horizon ? "\n   ↳ On the last round of a leg, the Imperial Assessment is checked right after" : ""}
@@ -2269,7 +2270,7 @@ ${solo ? "" : "   ↳ Barter window opens right after, before Artisan Management
 
 ⌨️ Shortcuts:
 • Ctrl+S: Save Voyage
-• Ctrl+N: Next Phase
+• Ctrl+Enter: Next Phase
 • Ctrl+R: Restart (host only)
 • F1: Navigation Guide
 
@@ -2341,7 +2342,7 @@ ${
 航行 ${cfg.rounds} 个回合，积累财富与声望！
 ${horizon ? "闯过各航段收尾的朝廷考核，走完全程。\n" : ""}${solo ? "你独自航行：没有易物，没有借款，终点也没有冠冕，只有你自己的纪录。\n" : ""}
 📦 货物体系：
-主材：麻布（3 至 6💰）、丝绸（6 至 10💰）、茶叶（10 至 14💰）
+原材料：麻布（3 至 6💰）、丝绸（6 至 10💰）、茶叶（10 至 14💰）
 成品：麻衣（30 至 42💰）、布衣（50 至 65💰）、
 绫罗绸缎（70 至 90💰）、香囊（95 至 120💰）
 
@@ -2357,7 +2358,7 @@ ${horizon ? horizonCharterCopyZh(cfg) : charterCopyZh(cfg)}
 🔮 牙行密语：
 • 第一阶段：点击「牙行密语」打开窗口
 • 花费 5 金币，买一则关于第二阶段需求的「密语」
-• 已探明的内情将确保对应的订单出现
+• 每条已探明的密语都会带来一笔对应的订单
 • 密语永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的密语，但方位会泄露，本回合的袭扰概率随之升高，事发时日志会有明言" : ""}
 ${
   solo
@@ -2486,7 +2487,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 
 🌊 回合阶段：
 ${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}福缘抽取：为本回合挑选一项福缘
-1. 港口采购：在港口购买主材（以及牙行密语）
+1. 港口采购：在港口购买原材料（以及牙行密语）
 ${solo ? "" : "   ↳ 随后开启易物窗口，在匠人管理之前\n"}匠人管理：雇佣匠人并指派下回合的生产活计
 2. 交易阶段：完成订单
 3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}
@@ -2494,7 +2495,7 @@ ${solo ? "" : "   ↳ 随后开启易物窗口，在匠人管理之前\n"}匠人
 
 ⌨️ 快捷键：
 • Ctrl+S：保存航程
-• Ctrl+N：下一阶段
+• Ctrl+Enter：下一阶段
 • Ctrl+R：重新开始（仅限房主）
 • F1：航海指南
 
@@ -2528,12 +2529,12 @@ ${WORKER_TYPES.filter(
 🔮 Broker's Whisper Strategy:
 1. Buy rumors early if you have spare Gold
 2. Hoard revealed items to guarantee Phase 2 profits
-3. Balance intel purchases with other investments
+3. Balance rumors with your other spending
 
 🛒 Buying Strategy:
 1. Reserve funds for maintenance + wages first
 2. Select goods with high value for money
-3. Prioritize port specialties + revealed intel
+3. Prioritize port specialties and revealed rumors
 ${
   horizon
     ? `
@@ -2642,7 +2643,7 @@ ${WORKER_TYPES.filter(
 🛒 采购之策：
 1. 先为维护费与工钱留足本钱
 2. 挑选物有所值的货物
-3. 优先考虑港口特产与已揭晓的内情
+3. 优先考虑港口特产与已探明的密语
 ${
   horizon
     ? `
@@ -2682,7 +2683,7 @@ ${
   solo
     ? ""
     : `🔄 易物之策：
-1. 用多余的主材换你真正短缺的那一种
+1. 用多余的原材料换你真正短缺的那一种
 2. 一笔薄利的金币报价，往往比等下一回合的市场更快拿到想要的货
 3. 若你更想自己留住那份材料，就撤回久无人接的报价
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { LogLine } from "@/lib/game/logEntry";
+import type { Act } from "@/lib/useGameSession";
 import { Button } from "@/components/ui/button";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import {
@@ -12,18 +12,21 @@ import {
   purchaseCard,
 } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
-import { cn } from "@/lib/utils";
 import { itemColorResolver } from "@/lib/useColorPreference";
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
 import { useLocale, localeName } from "@/lib/i18n";
 import { materialDetailsZh } from "@/lib/i18n/pricingText";
 import { bracketed, colon, uiString } from "@/lib/i18n/strings";
-import { Anchor } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
-import { ItemIcon } from "../../shared";
+import { Grid, ItemIcon, Pill, SectionLabel } from "../../shared";
 import { PriceBreakdownTooltip, priceAwareTermContent } from "../PriceTooltips";
-import { ReadyFooter, RumorBanner, type PhaseSync } from "./PhaseShared";
+import {
+  PhaseHeader,
+  ReadyFooter,
+  RumorBanner,
+  type PhaseSync,
+} from "./PhaseShared";
 
 // Every raw material and product this voyage has opened gets a price preview
 // here, not just the ones that happened to roll onto this round's market
@@ -44,25 +47,23 @@ function MarketPriceReference({
     ...unlockedProducts(game, game.currentRound),
   ];
   return (
-    <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] px-3.5 py-2.5 mb-3.5">
-      <div className="text-[10px] font-semibold tracking-wide text-muted-foreground/80 mb-1.5">
-        {locale === "zh"
-          ? "市场行情参考（悬停查看详情）"
-          : "MARKET PRICE REFERENCE (hover for details)"}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 [@media(max-height:520px)]:flex-nowrap [@media(max-height:520px)]:overflow-x-auto [@media(max-height:520px)]:pb-1">
+    <div className="grid gap-1.5 short:flex short:items-center short:gap-2.5">
+      <SectionLabel className="shrink-0">
+        {locale === "zh" ? "市场行情参考" : "Going rates"}{" "}
+        <span className="short:hidden">
+          {locale === "zh" ? "（点按查看详情）" : "(tap a good for details)"}
+        </span>
+      </SectionLabel>
+      <div className="pm-strip short:flex-1">
         {goods.map((item) => (
           <Term
             key={item}
             term={item}
-            className="shrink-0"
+            className="pm-chip border-border bg-inset no-underline"
             content={priceAwareTermContent(game, item, locale)}
           >
-            <span
-              className="shrink-0 text-[11px] whitespace-nowrap"
-              style={{ color: colorFor(item) }}
-            >
-              <ItemIcon item={item} className="h-3 w-3" />{" "}
+            <ItemIcon item={item} />
+            <span style={{ color: colorFor(item) }}>
               {localeName(item, ITEM_NAMES_ZH, locale)}
             </span>
           </Term>
@@ -81,7 +82,7 @@ export function Purchase({
   colorFor,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
+  act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
   onShowRumors: () => void;
@@ -91,46 +92,50 @@ export function Purchase({
 }) {
   const resolveColor = itemColorResolver(colorFor);
   const { locale } = useLocale();
+  const zh = locale === "zh";
   // A Horizon board is held at the port of call, so every card names the same
   // port. That name is shown once above the board instead of on each card.
   const boardPort =
     game.mode === "horizon" && game.portOfCall ? game.portOfCall : null;
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Anchor className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-          {uiString("phase_purchase", locale)}
-        </h2>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="rounded-lg"
-          onClick={onShowRumors}
-        >
+    <div className="pm-phase">
+      <PhaseHeader
+        icon="⚓"
+        title={uiString("phase_purchase", locale)}
+        lead={
+          boardPort && (
+            <>
+              <Term term={boardPort}>
+                <strong className="text-foreground">
+                  📍 {localeName(boardPort, PORT_NAMES_ZH, locale)}
+                </strong>
+              </Term>{" "}
+              · {uiString("port_of_call", locale)}
+            </>
+          )
+        }
+        hint={
+          boardPort
+            ? undefined
+            : zh
+              ? "从各港的货主手中购入材料与成品。"
+              : "Buy materials and finished goods from the merchants at each port."
+        }
+      >
+        <Button variant="secondary" size="sm" onClick={onShowRumors}>
           🔮 {uiString("broker_whisper_panel", locale)}
         </Button>
-      </div>
+      </PhaseHeader>
       <RumorBanner
         intel={game.revealedIntel}
         hint={
-          locale === "zh"
+          zh
             ? "（密语保底的订单保证在第二阶段出现，请按需采购）。"
             : "(a matching order is guaranteed in Phase 2, buy accordingly)."
         }
       />
       <MarketPriceReference game={game} colorFor={resolveColor} />
-      {boardPort && (
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Term term={boardPort}>
-            <span>📍 {localeName(boardPort, PORT_NAMES_ZH, locale)}</span>
-          </Term>
-          <span className="text-xs font-normal text-muted-foreground">
-            {uiString("port_of_call", locale)}
-          </span>
-        </div>
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+      <Grid min="14.5rem">
         {game.resourceCards.map((c) => {
           const finalCost = getCardFinalCost(game, c);
           const breakdown = explainCardPrice(game, c);
@@ -139,91 +144,94 @@ export function Purchase({
           return (
             <div
               key={c.id}
-              className={cn(
-                "rounded-xl border overflow-hidden flex flex-col",
-                purchased
-                  ? "border-emerald-500/30 bg-emerald-500/[0.04]"
-                  : "border-black/10 dark:border-white/10 bg-background/50",
-              )}
+              className="pm-card"
+              data-tone={
+                purchased ? "jade" : c.isProductCard ? "violet" : "teal"
+              }
+              data-selected={purchased || undefined}
             >
-              <div className="px-3.5 py-2 text-xs font-semibold border-b border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-between">
-                <span>
-                  {c.port !== boardPort && (
-                    <Term term={c.port}>
-                      <span>
-                        📍 {localeName(c.port, PORT_NAMES_ZH, locale)}
-                      </span>
-                    </Term>
-                  )}
-                </span>
-                <span className="shrink-0 whitespace-nowrap pl-2 text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                {c.port !== boardPort && (
+                  <Term term={c.port}>
+                    <strong className="text-sm">
+                      📍 {localeName(c.port, PORT_NAMES_ZH, locale)}
+                    </strong>
+                  </Term>
+                )}
+                <Pill tone={c.isProductCard ? "violet" : "teal"}>
                   {c.isProductCard
                     ? uiString("product", locale)
                     : uiString("raw_material", locale)}
-                </span>
+                </Pill>
               </div>
-              <div className="p-3.5 flex-1 space-y-1.5">
+              <ul className="@container flex-1 space-y-1">
                 {c.resources.map((r, i) => (
-                  <div
-                    key={i}
-                    className="flex flex-wrap items-center gap-y-0.5 text-[12px]"
-                  >
-                    <ItemIcon item={r.type} className="mr-1.5 h-4 w-4" />
-                    <Term
-                      term={r.type}
-                      content={priceAwareTermContent(game, r.type, locale)}
-                    >
-                      <span
-                        className="font-medium"
-                        style={{ color: resolveColor(r.type) }}
+                  // The name may run on to a second line; the price keeps its
+                  // place at the end of the first, in one column.
+                  <li key={i} className="flex items-baseline gap-x-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      <ItemIcon item={r.type} />{" "}
+                      <Term
+                        term={r.type}
+                        content={priceAwareTermContent(game, r.type, locale)}
                       >
-                        {localeName(r.type, ITEM_NAMES_ZH, locale)}
+                        <span
+                          className="font-bold"
+                          style={{ color: resolveColor(r.type) }}
+                        >
+                          {localeName(r.type, ITEM_NAMES_ZH, locale)}
+                        </span>
+                      </Term>{" "}
+                      <span className="pm-num">×{r.quantity}</span>
+                      {!c.isProductCard && portCheapens(c.port, r.type) && (
+                        <>
+                          {" "}
+                          <Pill tone="jade" className="align-middle">
+                            {uiString("cheaper_here", locale)}
+                          </Pill>
+                        </>
+                      )}
+                    </span>
+                    <span className="pm-num shrink-0 text-xs text-muted-foreground">
+                      <span
+                        className={zh ? undefined : "@max-[13.6rem]:hidden"}
+                      >
+                        {uiString("per_unit", locale)}
+                        {colon(locale)}
                       </span>
-                    </Term>
-                    <span className="mx-1.5">×{r.quantity}</span>
-                    {!c.isProductCard && portCheapens(c.port, r.type) && (
-                      <span className="mr-1.5 whitespace-nowrap rounded bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        {uiString("cheaper_here", locale)}
-                      </span>
-                    )}
-                    <span className="ml-auto whitespace-nowrap text-muted-foreground">
-                      {uiString("per_unit", locale)}
-                      {colon(locale)}
+                      {!zh && <span className="@min-[13.6rem]:hidden">@</span>}
                       {r.price}💰
                     </span>
-                  </div>
+                  </li>
                 ))}
                 {c.isProductCard && c.resources[0].materialCost ? (
-                  <div className="text-[10px] text-muted-foreground pl-6">
-                    {locale === "zh"
+                  <li className="pm-wrap text-xs text-muted-foreground">
+                    {zh
                       ? `📦 材料成本：${c.resources[0].materialCost} 金币（${materialDetailsZh(c.resources[0].materialDetails ?? "")}）`
                       : `📦 Mat Cost: ${c.resources[0].materialCost} Gold (${c.resources[0].materialDetails})`}
-                  </div>
+                  </li>
                 ) : null}
-                <div className="pt-2 mt-1 border-t border-dashed border-black/10 dark:border-white/10">
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2">
+                <span className="min-w-0 text-sm">
                   <Term
                     content={<PriceBreakdownTooltip breakdown={breakdown} />}
                   >
-                    <span className="text-rose-600 dark:text-rose-400 font-bold text-sm">
-                      💰 {locale === "zh" ? "合计" : "Total"}: {finalCost}{" "}
-                      {uiString("gold", locale)}
-                    </span>
+                    <strong className="pm-num">
+                      💰 {zh ? "合计" : "Total"}
+                      {colon(locale)}
+                      {finalCost} {uiString("gold", locale)}
+                    </strong>
                   </Term>
                   {finalCost < c.totalCost && (
-                    <span className="text-muted-foreground text-[10px] ml-1">
-                      {locale === "zh"
-                        ? `（原价 ${c.totalCost}）`
-                        : `(Was ${c.totalCost})`}
+                    <span className="ml-1 text-xs whitespace-nowrap text-muted-foreground">
+                      {zh ? `（原价 ${c.totalCost}）` : `(Was ${c.totalCost})`}
                     </span>
                   )}
-                </div>
-              </div>
-              <div className="p-3 pt-0">
+                </span>
                 <Button
-                  className={cn(
-                    "w-full rounded-lg",
-                    canAfford ? "pm-grad-emerald text-white" : "",
-                  )}
+                  size="sm"
+                  className="flex-auto whitespace-nowrap"
                   variant={canAfford ? "default" : "secondary"}
                   disabled={!canAfford}
                   onClick={() => act((g, l) => purchaseCard(g, c.id, l))}
@@ -236,15 +244,11 @@ export function Purchase({
             </div>
           );
         })}
-      </div>
+      </Grid>
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={
-          locale === "zh"
-            ? "✅ 完成采购，继续"
-            : "✅ Complete Purchase, Continue"
-        }
+        idleLabel={zh ? "✅ 完成采购，继续" : "✅ Complete Purchase, Continue"}
         onConfirm={() => phaseSync.markReady((g, l) => completePhase1(g, l))}
       />
     </div>

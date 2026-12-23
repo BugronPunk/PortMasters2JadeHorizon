@@ -50,8 +50,8 @@ const EXACT_ZH: Record<string, string> = {
   "Overdrive Engine module": "超载引擎船只模块",
   "Silk Road Monopoly module (Silk freight waived)":
     "丝路垄断船只模块（丝绸货物免运费）",
-  "The Salt Commissioner's edict (freight doubled)": "盐政监察敕令（运费翻倍）",
-  "The Salt Commissioner's edict (halved by Friends Everywhere)":
+  "The Salt Commissioner's Edict (freight doubled)": "盐政监察敕令（运费翻倍）",
+  "The Salt Commissioner's Edict (halved by Friends Everywhere)":
     "盐政监察敕令（左右逢源减半）",
   // Taxes
   "Average material cost": "材料平均成本",
@@ -59,8 +59,8 @@ const EXACT_ZH: Record<string, string> = {
   "Tax Evasion Ledger module (halved)": "避税账本船只模块（减半）",
   "Ledger line capstone (halved)": "账房商路终章（减半）",
   "Half the Duty Talent (halved)": "税负减半天赋（减半）",
-  "The Customs Censor's edict (VAT doubled)": "榷税御史敕令（增值税翻倍）",
-  "The Customs Censor's edict (halved by Friends Everywhere)":
+  "The Customs Censor's Edict (VAT doubled)": "榷税御史敕令（增值税翻倍）",
+  "The Customs Censor's Edict (halved by Friends Everywhere)":
     "榷税御史敕令（左右逢源减半）",
   // Market cards and expected prices
   "Silkworm Basket curio (1 Gold off per Silk)":
@@ -141,7 +141,7 @@ export function entityNameZh(name: string): string | undefined {
     const zh = LINE_NAMES.get(line[1]);
     if (zh) return `${zh}商路`;
   }
-  const edict = name.match(/^(.+)'s edict$/);
+  const edict = name.match(/^(.+)'s Edict$/);
   if (edict) {
     const zh = EDICT_NAMES.get(edict[1]);
     if (zh) return `${zh}的敕令`;

@@ -1,10 +1,10 @@
 # Ledger Messages: Plan
 
-Status: stages 0 to 2 built. Stage 3 waits for one release after stage 2 ships.
+Status: built. Stages 0 to 2 shipped in v0.3.0, and stage 3 removed the old translator after it.
 
 ## The problem
 
-The engine used to write each ledger line as an English sentence, which `src/lib/game/logText.ts` turned into Chinese at display time by matching it against 226 patterns. Reword a line, or add one without a pattern, and a Chinese player silently got English. Negative Gold balances did exactly this.
+The engine used to write each ledger line as an English sentence, which a separate translator turned into Chinese at display time by matching it against 226 patterns. Reword a line, or add one without a pattern, and a Chinese player silently got English. Negative Gold balances did exactly this.
 
 The fix was to record what happened (a message key plus its values) and write the sentence at display time. Fleet already works this way: `fleet/events.ts` and `fleet/text.ts`.
 
@@ -21,7 +21,7 @@ Two things still need care.
 | Sender | Receiver | What must happen                                                         |
 | ------ | -------- | ------------------------------------------------------------------------ |
 | New    | Old      | `logs` still arrives as English strings for the old tab's own translator |
-| Old    | New      | No `entries`, so the new tab translates `logs` the old way               |
+| Old    | New      | No `entries`, so the new tab shows the English `logs` as they are        |
 | New    | New      | The receiver reads `entries`, and uses `logs[i]` for any it cannot read  |
 
 So `logs: string[]` stays on the wire and `entries` is added beside it. An old tab given objects in `logs` would crash. Entries come from another player's browser, so an unknown key or a bad value must fall back to the English string, never throw.
@@ -89,13 +89,15 @@ The ledger suite now also checks that:
 
 While converting, each message's Chinese was also checked against what the old translator made of its English.
 
-To add a line, add its message to `logCatalog.ts` and write its key. Leave `logText.ts` as it is. Its patterns read what older builds wrote, and a tab on an older build translates with its own copy, so no change here reaches it. That tab shows a new or reworded line in English until it reloads.
+To add a line, add its message to `logCatalog.ts` and write its key. A tab on an older build shows a new or reworded line in English until it reloads.
 
-### Stage 3: remove the old translator, one release later
+### Stage 3: remove the old translator (built)
 
-- Delete `logText.ts`, the tests that call it, and the string form of `LogLine`.
-- Chat notification bubbles share the ledger's line type and are plain text, so `NotificationItem.lines` must still allow a string.
-- A tab left open since before stage 2 sends only sentences, so a Chinese reader on the new build would see that captain's details in English until the old tab reloads.
+- The translator, the tests that called it, and the string form of `LogLine` are gone. A ledger line is now only ever a key with its values.
+- Chat notification bubbles are plain text, so `NotificationItem.lines` still allows a string.
+- A tab left open since before stage 2 sends only sentences, so a Chinese reader on the new build sees that captain's details in English until the old tab reloads.
+
+A transcript recorded before this stage matched one recorded after it, byte for byte, in both languages.
 
 ## Done when
 

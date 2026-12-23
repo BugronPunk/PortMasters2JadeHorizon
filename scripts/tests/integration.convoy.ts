@@ -2,7 +2,7 @@
 // Integration test: Convoy Ventures (Manifest 04), merged as its own
 // commit after the three room wide harbor systems in integration.harbor.ts.
 //
-// This feature's server side (src/server/realtime.ts) went through three
+// This feature's server side (src/server/realtime/ventures.ts) went through three
 // real bugs before this suite existed: an infinite Gold duplication
 // exploit (two captains could fund the same venture repeatedly, each fill
 // paying out more than was put in with nothing offsetting it), a deadline
@@ -12,13 +12,13 @@
 // themselves, printing Gold and burning the room's one shared chance for
 // personal gain instead of the room's). All three fixes live in the pure
 // functions this suite imports from src/lib/game/convoy.ts, extracted out
-// of attachRealtime's socket closures for exactly this reason: so a
+// of the socket closures for exactly this reason: so a
 // regression in any one of them shows up here, in a few seconds, instead
 // of only being catchable by a live multi captain run against a real
 // server.
 //
 // hasRoomClaimedVenture and destroyOtherOpenVentures themselves stay in
-// realtime.ts, since they genuinely need a live database (asking "has any
+// src/server/realtime/ventures.ts, since they genuinely need a live database (asking "has any
 // venture in this room's voyage ever reached filled") the way
 // computeHarborPulse's own room wide tally accumulation does; this suite
 // covers everything that can be a pure function of its arguments, which is

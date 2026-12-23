@@ -149,7 +149,7 @@ export function startFleetCommissions(
   state: {
     difficulty: unknown;
     leg: number;
-    captains: unknown[];
+    captainsAtLegStart: number;
     commissions: FleetCommission[];
     outcome: unknown;
   },
@@ -162,7 +162,7 @@ export function startFleetCommissions(
   const made = makeFleetCommissions(
     state.difficulty,
     state.leg,
-    state.captains.length,
+    state.captainsAtLegStart,
     seedBase,
     voyageEpoch,
   );
@@ -195,17 +195,6 @@ export function commissionRemaining(
   return Math.max(0, wanted.units - commissionDelivered(commission, item));
 }
 
-// How many units one captain has delivered to the commission, all goods.
-export function commissionDeliveredBy(
-  commission: FleetCommission,
-  userId: string,
-): number {
-  return Object.values(commission.deliveries[userId] ?? {}).reduce(
-    (sum, n) => sum + n,
-    0,
-  );
-}
-
 // What completing this commission pays the Treasury: about 1.3 times the
 // goods' base value, plus the Merchantman's tenth while that ship sails,
 // plus the Commerce II Talent's share of fifteen percent [FLEET 09].
@@ -228,7 +217,9 @@ export function commissionReward(
     COMMISSION_REWARD_SCALE *
     (merchant ? 1 + COMMISSION_MERCHANT_BONUS : 1) *
     (talent ? 1 + FLEET_TALENT_COMMISSION_SCALE : 1);
-  return Math.floor(value * scale);
+  // The float noise is cleared first: 600 * 1.3 * 1.15 is exactly 897 but
+  // comes out a hair below it, and a bare floor paid 896.
+  return Math.floor(Number((value * scale).toFixed(6)));
 }
 
 // Records one captain's delivery. The caller has checked the room is in

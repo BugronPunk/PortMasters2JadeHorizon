@@ -1,20 +1,26 @@
 "use client";
 
-import type { LogLine } from "@/lib/game/logEntry";
+import type { Act } from "@/lib/useGameSession";
 import { Button } from "@/components/ui/button";
 import { ITEM_NAMES_ZH, STARTING_STOCK } from "@/lib/game/constants";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { originGoldDelta } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
-import { cn } from "@/lib/utils";
-import { Ship, BookOpen } from "lucide-react";
+import { BookOpen, ChevronRight, Hourglass, Ship } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { bracketed, colon, uiString } from "@/lib/i18n/strings";
-import { Avatar } from "../../shared";
+import {
+  Avatar,
+  Grid,
+  Notice,
+  Pill,
+  SectionLabel,
+  type Tone,
+} from "../../shared";
 import { OriginPicker } from "../../OriginPicker";
-import type { PhaseSync } from "./PhaseShared";
+import { ActionBar, PhaseHeader, type PhaseSync } from "./PhaseShared";
 
 // The pre voyage lobby roster: just avatars and a headcount, no ready/not
 // ready state since there's nothing to ready up for yet. Separate from
@@ -23,17 +29,16 @@ import type { PhaseSync } from "./PhaseShared";
 function HarborRoster({
   members,
   ids,
-  locale,
 }: {
   members: PublicUser[];
   ids: string[];
-  locale: "en" | "zh";
 }) {
+  const { locale } = useLocale();
   if (ids.length === 0) return null;
   const byId = new Map(members.map((m) => [m.id, m]));
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div className="flex items-center gap-1.5">
+    <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center">
         {ids.map((id) => {
           const m = byId.get(id);
           return m ? (
@@ -41,45 +46,49 @@ function HarborRoster({
               key={id}
               hue={m.avatarHue}
               name={m.displayName}
-              size={28}
+              size={30}
               ring
+              className="not-first:-ml-1.5"
             />
           ) : null;
         })}
       </div>
-      <div className="text-xs text-muted-foreground">
+      <span className="text-xs font-semibold text-muted-foreground short:sr-only">
         {locale === "zh"
           ? `${ids.length} 位${uiString("captain", locale)}在港内`
           : `${ids.length} captain${ids.length !== 1 ? "s" : ""} in the harbor`}
-      </div>
+      </span>
     </div>
   );
 }
 
 function InfoCard({
   tone,
+  icon,
   title,
   rows,
 }: {
-  tone: "emerald" | "amber" | "sea" | "rose";
+  tone: Tone;
+  icon: string;
   title: string;
   rows: string[];
 }) {
-  const tones: Record<string, string> = {
-    emerald: "bg-emerald-500/[0.06] border-emerald-500/20",
-    amber: "bg-amber-500/[0.06] border-amber-500/20",
-    sea: "bg-teal-500/[0.06] border-teal-500/20",
-    rose: "bg-rose-500/[0.06] border-rose-500/20",
-  };
   return (
-    <div className={cn("rounded-lg border p-3", tones[tone])}>
-      <div className="font-semibold text-sm mb-1">{title}</div>
-      {rows.map((r, i) => (
-        <div key={i} className="text-xs">
-          {r}
-        </div>
-      ))}
-    </div>
+    <section className="pm-card gap-1.5" data-tone={tone}>
+      <h3 className="flex items-center gap-2 text-sm font-bold">
+        <span className="pm-icon size-[1.9rem] text-base" aria-hidden>
+          {icon}
+        </span>
+        {title}
+      </h3>
+      <ul className="space-y-0.5">
+        {rows.map((r) => (
+          <li key={r} className="pm-wrap text-xs text-muted-foreground">
+            {r}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -92,13 +101,14 @@ export function Welcome({
   onShowTutorial,
 }: {
   game: GameState;
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
+  act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
   isHost: boolean;
   onShowTutorial: () => void;
 }) {
   const { locale } = useLocale();
+  const zh = locale === "zh";
   const harborIds = phaseSync.ready?.requiredUserIds ?? [];
   // [HORIZON 01] A solo voyage needs only its one captain; the two captain
   // floor is a harbor rule. The room also starts itself, so this button is
@@ -139,62 +149,46 @@ export function Welcome({
   // A Chinese sentence ends in a full stop of its own, so the hardcoded
   // English period after the round count does not leak into Chinese copy.
   const stop = locale === "zh" ? "。" : ".";
+  // The order of a round, as a captain will meet it.
+  const steps = zh
+    ? [
+        "🌿 福缘抽取",
+        game.solo ? "⚓ 港口采购" : "⚓ 港口采购 + 🤝 易物",
+        "👥 匠人管理",
+        "💰 交易阶段",
+        "🔧 结算",
+        "🚢 船坞",
+      ]
+    : [
+        "🌿 Boon Draft",
+        game.solo ? "⚓ Port Purchase" : "⚓ Port Purchase + 🤝 Barter",
+        "👥 Artisan Management",
+        "💰 Trade Transaction",
+        "🔧 Settlement",
+        "🚢 Shipyard",
+      ];
   return (
-    <div className="max-w-3xl mx-auto text-center py-4">
-      <div className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-1">
-        <span className="pm-text-sea">
-          ⚓ {uiString("app_name", locale)} 🚢
-        </span>
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        {game.mode === "horizon"
-          ? game.solo
-            ? `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("clear_assessments", locale)}`
-            : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("clear_assessments_harbor", locale)}`
-          : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("become_sea_master", locale)}`}
-      </p>
-      <div className="flex flex-col items-center gap-3 mb-6">
-        <HarborRoster members={members} ids={harborIds} locale={locale} />
-        {isHost ? (
-          <>
-            <Button
-              size="lg"
-              className={cn(
-                "rounded-xl h-12 px-8 text-base",
-                canStart && "pm-grad-primary text-white",
-              )}
-              variant={canStart ? "default" : "secondary"}
-              disabled={!canStart}
-              onClick={() => phaseSync.startGame()}
-            >
-              <Ship className="h-5 w-5 mr-2" />
-              {canStart
-                ? uiString("start_voyage", locale)
-                : `${uiString("need_captains", locale)}${bracketed(`${harborIds.length}/2`, locale)}`}
-            </Button>
-            {phaseSync.startError && (
-              <p className="text-xs text-rose-600 dark:text-rose-400">
-                {localizeServerText(phaseSync.startError, locale)}
-              </p>
-            )}
-          </>
-        ) : (
-          <div className="text-sm text-muted-foreground">
-            ⏳ {uiString("waiting_for_host", locale)}
-            {bracketed(harborIds.length, locale)}
-          </div>
-        )}
-        <Button variant="ghost" className="rounded-xl" onClick={onShowTutorial}>
-          <BookOpen className="h-4 w-4 mr-2" />
+    <div className="pm-phase">
+      <PhaseHeader
+        icon="⚓"
+        tone="gold"
+        title={uiString("app_name", locale)}
+        hint={
+          game.mode === "horizon"
+            ? `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString(game.solo ? "clear_assessments" : "clear_assessments_harbor", locale)}`
+            : `🌊 ${cfg.rounds} ${uiString("rounds_await", locale)}${stop} ${uiString("become_sea_master", locale)}`
+        }
+      >
+        <Button variant="secondary" size="sm" onClick={onShowTutorial}>
+          <BookOpen />
           {uiString("new_player_tutorial", locale)}
         </Button>
-      </div>
+      </PhaseHeader>
       {/* [HORIZON 07] Every captain in a Horizon room picks their own
           origin before the host weighs anchor. The choice is theirs alone,
           stored in their game state and applied once the voyage begins. */}
       {game.mode === "horizon" && !game.solo && (
         <OriginPicker
-          className="max-w-2xl mx-auto mb-3"
           selected={game.origin}
           onSelect={(id) =>
             act((g) => {
@@ -206,10 +200,11 @@ export function Welcome({
           funds={game.money}
         />
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left max-w-2xl mx-auto">
+      <Grid min="15rem" className="gap-2.5" data-flow>
         <InfoCard
-          tone="emerald"
-          title={`🚀 ${uiString("starting_resources", locale)}`}
+          tone="jade"
+          icon="🚀"
+          title={uiString("starting_resources", locale)}
           rows={[
             `📦 ${stock}`,
             `💰 ${previewMoney} ${uiString("gold", locale)}`,
@@ -217,31 +212,35 @@ export function Welcome({
         />
         <InfoCard
           tone="amber"
-          title={`⏱️ ${uiString("production_delay", locale)}`}
+          icon="⏱️"
+          title={uiString("production_delay", locale)}
           rows={[
             uiString("production_delay_line1", locale),
             uiString("production_delay_line2", locale),
           ]}
         />
         <InfoCard
-          tone="sea"
-          title={`💸 ${uiString("round_end_costs", locale)}`}
+          tone="teal"
+          icon="💸"
+          title={uiString("round_end_costs", locale)}
           rows={[
             `🔧 ${uiString("maintenance", locale)}${colon(locale)}${game.fixedCost} ${uiString("gold", locale)}`,
             `👥 ${uiString("wages_at_phase3", locale)}`,
           ]}
         />
         <InfoCard
-          tone="rose"
-          title={`🧾 ${uiString("taxes_explained", locale)}`}
+          tone="violet"
+          icon="🧾"
+          title={uiString("taxes_explained", locale)}
           rows={[
             uiString("vat_explained", locale),
             uiString("income_tax_explained", locale),
           ]}
         />
         <InfoCard
-          tone="amber"
-          title={`🏴‍☠️ ${uiString("pirates_info", locale)}`}
+          tone="rose"
+          icon="🏴‍☠️"
+          title={uiString("pirates_info", locale)}
           rows={[
             raidLine,
             game.solo
@@ -251,33 +250,72 @@ export function Welcome({
         />
         {game.mode === "horizon" && (
           <InfoCard
-            tone="sea"
-            title={`⚖️ ${uiString("assessments_info", locale)}`}
+            tone="gold"
+            icon="⚖️"
+            title={uiString("assessments_info", locale)}
             rows={[
               uiString("assessment_line1", locale),
               uiString("assessment_line2", locale),
             ]}
           />
         )}
-      </div>
-      <div className="max-w-2xl mx-auto mt-3 space-y-2">
-        <div className="rounded-lg bg-teal-500/[0.06] border border-teal-500/15 px-3.5 py-2.5 text-xs">
-          <strong>
-            🔄 {uiString("phases_per_round", locale)}
-            {colon(locale)}
-          </strong>
-          {locale === "zh"
-            ? `🌿 福缘抽取 → 1️⃣ 港口采购${game.solo ? "" : "（+ 🤝 易物）"} → 👥 匠人管理 → 2️⃣ 交易阶段 → 3️⃣ 结算 → 4️⃣ 船坞`
-            : `🌿 Boon Draft → 1️⃣ Port Purchase${game.solo ? "" : " (+ 🤝 Barter)"} → 👥 Artisan Management → 2️⃣ Trade Transaction → 3️⃣ Settlement → 4️⃣ Shipyard`}
-        </div>
-        <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/15 px-3.5 py-2.5 text-xs">
-          <strong>
-            💡 {uiString("new_captain_tip", locale)}
-            {colon(locale)}
-          </strong>
-          {uiString("new_captain_tip_body", locale)}
-        </div>
-      </div>
+      </Grid>
+      <section className="grid gap-1.5">
+        <SectionLabel>{uiString("phases_per_round", locale)}</SectionLabel>
+        <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
+          {steps.map((step, i) => (
+            <li key={step} className="flex items-center gap-1.5">
+              {i > 0 && (
+                <ChevronRight
+                  aria-hidden
+                  className="size-[1em] text-muted-foreground"
+                />
+              )}
+              <Pill className="text-xs">{step}</Pill>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <Notice tone="gold" title={uiString("new_captain_tip", locale)}>
+        {uiString("new_captain_tip_body", locale)}
+      </Notice>
+
+      <ActionBar>
+        <HarborRoster members={members} ids={harborIds} />
+        {isHost ? (
+          <Button
+            size="lg"
+            variant={canStart ? "default" : "secondary"}
+            disabled={!canStart}
+            onClick={() => phaseSync.startGame()}
+          >
+            <Ship />
+            {canStart
+              ? uiString("start_voyage", locale)
+              : `${uiString("need_captains", locale)}${bracketed(`${harborIds.length}/2`, locale)}`}
+          </Button>
+        ) : (
+          <Button size="lg" variant="secondary" disabled>
+            <Hourglass />
+            {zh ? (
+              "等待房主启航…"
+            ) : (
+              <span>
+                Waiting for host
+                <span className="short:sr-only"> to set sail</span>…
+              </span>
+            )}
+          </Button>
+        )}
+        {phaseSync.startError && (
+          <p
+            role="alert"
+            className="w-full text-end text-xs font-semibold text-vermilion-ink"
+          >
+            {localizeServerText(phaseSync.startError, locale)}
+          </p>
+        )}
+      </ActionBar>
     </div>
   );
 }

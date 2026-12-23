@@ -261,8 +261,8 @@ function genResourceCard(
   const port = portOverride ?? dealtPort ?? pick(rng, pools.ports);
   for (let i = 0; i < num; i++) {
     if (!available.length) break;
-    let r = rng(),
-      acc = 0,
+    const r = rng();
+    let acc = 0,
       chosen = available[0];
     for (let j = 0; j < available.length; j++) {
       acc += probs[j];
@@ -414,7 +414,7 @@ export function startPhase1(
   const marketPools = poolsFor(state);
   const allItems = [...marketPools.resources, ...marketPools.products];
   for (let i = 0; i < 5; i++) {
-    let t = pick(intelRng, allItems as readonly string[]);
+    const t = pick(intelRng, allItems as readonly string[]);
     if (!state.phase2DemandTags.includes(t)) state.phase2DemandTags.push(t);
   }
   state.revealedIntel = [];
@@ -472,7 +472,7 @@ export function startPhase1(
   // announced once, the moment the surge itself triggered (see
   // applyTidewatchSurge), so this stays a quiet +1 every round after that
   // rather than repeating the announcement.
-  // [HORIZON 03] The Grain Inspector's edict holds back two lots, never the
+  // [HORIZON 03] The Grain Inspector's Edict holds back two lots, never the
   // last one. Fewer draws from the same seeded stream, so the lots that do
   // appear are the ones that would have led the board anyway.
   // [FLEET 09] Friends Everywhere halves that: one lot fewer instead of two.

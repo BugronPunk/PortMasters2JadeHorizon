@@ -17,7 +17,7 @@
 //   fleet:state    {roomId}                 any captain; starts the fleet
 //                                           state once the voyage has begun
 //   fleet:deposit  {roomId, amount, purse}  a sailing captain
-//   fleet:bills    {roomId, round, shortfall}  a captain in Settlement
+//   fleet:bills    {roomId, round, epoch, shortfall}  a captain in Settlement
 //                                           reporting their own shortfall
 //   fleet:courses  {roomId, round, epoch, port}  a captain on the Sea Chart
 //                                           reporting their course
@@ -55,7 +55,7 @@
 // item, units} to the deliverer, fleet:levied {roomId, item, units} to the
 // Levy's deliverer, and fleet:error {roomId, code} to the asking socket.
 //
-// [FLEET 04, 04b, 05] fleetAdvance, called from maybeAdvance in realtime.ts,
+// [FLEET 04, 04b, 05] fleetAdvance, called from maybeAdvance in phases.ts,
 // settles Rescues, lay ups and, on a leg's last round, the shared Assessment
 // as the room leaves Settlement, and the round's Formation as it leaves the
 // Sea Chart. It returns the payload that travels with that phase advance.
@@ -65,13 +65,13 @@
 // room's checkpoint, so one can only be given while the room is on the Sea
 // Chart, and are recorded in the fleet state for every client to apply.
 // =====================================================================
-import type { Socket } from "socket.io";
 import { db } from "../../lib/db";
 import { normalizeDifficulty } from "../../lib/game/difficulty";
 import { parseStatsByDifficulty } from "../../lib/game/legacy";
 import type { GameState } from "../../lib/game/types";
 import {
   bountyRedSails,
+  captainsThisLeg,
   charterRefusal,
   chartedStartRefusal,
   claimFleetRole,
@@ -122,15 +122,11 @@ import {
   type FleetRoleMap,
   type FleetState,
 } from "../../lib/game/fleet";
-import type { Checkpoint, RealtimeShared, SocketState } from "./context";
+import type { Checkpoint, RealtimeShared, RoomSocketTools } from "./context";
 
-export function fleetEnabled(): boolean {
+function fleetEnabled(): boolean {
   return fleetFlagOn(process.env.FLEET_ENABLED);
 }
-
-type RequireRoomSocket = (payload?: {
-  roomId?: string;
-}) => Promise<{ s: SocketState; roomId: string } | null>;
 
 type FleetPayload = {
   roomId?: string;
@@ -155,13 +151,18 @@ type FleetPayload = {
 // restarts mid round falls back on each captain's stored save.
 const billReports = new Map<
   string,
-  Map<string, { round: number; shortfall: number }>
+  Map<string, { epoch: number; round: number; shortfall: number }>
 >();
 
-function billReportsFor(roomId: string, round: number): Map<string, number> {
+function billReportsFor(
+  roomId: string,
+  epoch: number,
+  round: number,
+): Map<string, number> {
   const out = new Map<string, number>();
   for (const [userId, report] of billReports.get(roomId) ?? [])
-    if (report.round === round) out.set(userId, report.shortfall);
+    if (report.epoch === epoch && report.round === round)
+      out.set(userId, report.shortfall);
   return out;
 }
 
@@ -270,13 +271,14 @@ async function captainShares(
 ): Promise<number[]> {
   const round = fleetLegRound(state.difficulty, state.leg);
   const fallback = fleetFallbackShare(state);
-  if (round === null) return state.captains.map(() => fallback);
+  const captains = captainsThisLeg(state);
+  if (round === null) return captains.map(() => fallback);
   const saves = await db.gameState.findMany({
-    where: { roomId, userId: { in: state.captains.map((c) => c.userId) } },
+    where: { roomId, userId: { in: captains.map((c) => c.userId) } },
     select: { userId: true, data: true },
   });
   const byUser = new Map(saves.map((s) => [s.userId, s.data]));
-  return state.captains.map((c) => {
+  return captains.map((c) => {
     const save = parseJson(byUser.get(c.userId) ?? null);
     if (!save || typeof save !== "object") return fallback;
     try {
@@ -376,7 +378,7 @@ async function broadcast(
 //            (see planFleetFormation), saved in the fleet state.
 //   "3"      Rescues and lay ups for captains whose purse cannot meet this
 //            round's bills, and on a leg's last round the shared Assessment.
-// realtime.ts sends what this returns with that phase advance, so every
+// maybeAdvance sends what this returns with that phase advance, so every
 // captain applies the same decision at the same moment (see
 // withFleetVerdict and withFleetFormation). Returns nothing, and changes
 // nothing, unless Fleet is switched on, this harbor sails as a fleet, and the
@@ -443,7 +445,7 @@ export async function fleetAdvance(
         state,
         round,
         await loadSaves(roomId, state),
-        billReportsFor(roomId, round),
+        billReportsFor(roomId, room.voyageEpoch, round),
       );
       if (!plan) return undefined;
       // [FLEET 08] A new leg brings its Grand Commissions with it, drawn from
@@ -481,7 +483,7 @@ export async function fleetStartRefusal(
 }
 
 // [FLEET 12] A captain who leaves the harbor during a fleet voyage stays on
-// the roster as a laid up ship, on autopilot to the next leg. Called from the
+// the roster as a ship laid up for the rest of the voyage. Called from the
 // room's own departure sync, after the membership row is gone and before the
 // ready gate is read again, so a fleet never waits on a seat that left.
 // Returns without touching anything unless Fleet is switched on and this
@@ -511,9 +513,8 @@ export async function fleetDeparture(
 }
 
 export function registerFleetHandlers(
-  socket: Socket,
   shared: RealtimeShared,
-  requireRoomSocket: RequireRoomSocket,
+  { socket, safeOn, requireRoomSocket }: RoomSocketTools,
   getCheckpoint: (roomId: string) => Promise<Checkpoint>,
 ): void {
   if (!fleetEnabled()) return;
@@ -522,19 +523,7 @@ export function registerFleetHandlers(
     socket.emit("fleet:error", { roomId, code });
   };
 
-  // The same guard realtime.ts gives its own events: a failure inside an
-  // async handler is logged, never left as an unhandled rejection that could
-  // take the whole server down.
-  const on = (
-    event: string,
-    handler: (payload?: FleetPayload) => Promise<void>,
-  ) => {
-    socket.on(event, (payload?: FleetPayload) => {
-      handler(payload).catch((err) => {
-        console.error(`[realtime:${event}]`, err);
-      });
-    });
-  };
+  const on = safeOn<FleetPayload | undefined>;
 
   on("fleet:charter", async (payload) => {
     const ctx = await requireRoomSocket(payload);
@@ -1008,9 +997,12 @@ export function registerFleetHandlers(
   on("fleet:bills", async (payload) => {
     const ctx = await requireRoomSocket(payload);
     if (!ctx) return;
+    const epoch = payload?.epoch;
     const round = payload?.round;
     const shortfall = payload?.shortfall;
     if (
+      typeof epoch !== "number" ||
+      !Number.isInteger(epoch) ||
       typeof round !== "number" ||
       !Number.isInteger(round) ||
       typeof shortfall !== "number" ||
@@ -1020,8 +1012,9 @@ export function registerFleetHandlers(
       return;
     const byUser = billReports.get(ctx.roomId) ?? new Map();
     for (const [userId, report] of byUser)
-      if (report.round !== round) byUser.delete(userId);
-    byUser.set(ctx.s.userId, { round, shortfall });
+      if (report.epoch !== epoch || report.round !== round)
+        byUser.delete(userId);
+    byUser.set(ctx.s.userId, { epoch, round, shortfall });
     billReports.set(ctx.roomId, byUser);
   });
 

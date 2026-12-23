@@ -86,7 +86,7 @@ export const GLOSSARY: Record<string, string> = {
   "Income Tax":
     "A 10% tax on your net profit for the round, charged as the round closes after the Shipyard, once everything else is paid. The Customs House port trait raises it by five points that round.",
   Freight:
-    "The shipping fee for completing a trade order, based on how many items you're moving. Reduced by your ship level and certain boons or modules.",
+    "What it costs to ship a trade order, based on how many items you're moving. Reduced by your ship level and certain boons or modules.",
   Maintenance:
     "A fixed per round upkeep fee for your ship, due at Phase 3 regardless of how the round went.",
   "Ship Level":

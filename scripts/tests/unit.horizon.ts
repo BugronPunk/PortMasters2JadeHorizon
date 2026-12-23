@@ -60,7 +60,6 @@ import {
   ALMANAC_ENTRIES,
   ALMANAC_TYPE_ORDER,
   almanacKey,
-  almanacUnlockLevel,
   curioUnlockLevel,
   discoveriesFromGameState,
   isKnownAlmanacKey,
@@ -162,7 +161,6 @@ import {
   minFreight,
   moduleDraftSize,
   nextAssessment,
-  nextPhase,
   originGoldDelta,
   payMaintenance,
   payWages,
@@ -203,8 +201,8 @@ import {
   UNDER_WATCH_SCALE,
   upgradeShip,
   settleOutstandingDebts,
+  skipUpgrade,
 } from "../../src/lib/game/engine";
-import { translateLogEntry } from "../../src/lib/game/logText";
 import {
   levyOrderFor,
   rollAssessmentSchedule,
@@ -798,7 +796,7 @@ test("a Levy waits at the port the chart ends its leg on", () => {
 });
 
 test("on a shared chart every captain's Levy names the same port", () => {
-  const shared = (_: string) => "room:shared";
+  const shared = () => "room:shared";
   for (const { leg, demand } of levies("open_waters", 60, shared))
     assertEqual(
       demand.port,
@@ -1179,6 +1177,39 @@ test("jade_cicada: the first bankruptcy becomes a 0 Gold survival, once", () => 
     "the second time is a real bankruptcy",
   );
   assertEqual(s.outcome, "bankrupt", "outcome reported");
+});
+
+test("jade_cicada: a profitable round's income tax is waived with the rest of its bills", () => {
+  for (const wages of [false, true]) {
+    const s = withCurio("jade_cicada");
+    s.phase = 3;
+    s.currentRound = 1;
+    // Sold well, then a raid took the purse before the bills came due.
+    s.money = 0;
+    s.roundRevenue = 300;
+    s.roundCosts = 60;
+    if (wages)
+      s.workers.weaver.push({
+        task: null,
+        producedCount: 0,
+        isSkilled: false,
+      });
+    finishSettlement(s, []);
+    assertEqual(s.money, 0, "saved with 0 Gold");
+    const logs: LogLine[] = [];
+    skipUpgrade(s, logs);
+    assertEqual(s.money, 0, "sails on with 0 Gold, never in debt");
+    assertEqual(s.incomeTaxPaid, 0, "no tax booked");
+    assert(
+      english(logs).some((line) => line.includes("waive this round's income")),
+      "the waived tax is named in the log",
+    );
+    // Only that round: the next profitable one is taxed as usual.
+    s.roundRevenue = 100;
+    s.money = 100;
+    skipUpgrade(s, []);
+    assertEqual(s.money, 90, "the next round is taxed again");
+  }
 });
 
 test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", () => {
@@ -1853,13 +1884,6 @@ test("a Horizon voyage opens on the chart, and Set Sail falls back to the first 
   const classic = createInitialGameState();
   beginVoyage(classic, ctx, []);
   assertEqual(classic.phase, 5, "a classic voyage still opens on the boons");
-});
-
-test("the generic Next button sails the chart instead of stalling it", () => {
-  const s = charted();
-  nextPhase(s, ctx, []);
-  assertEqual(s.phase, 5, "the boon draft follows");
-  assert(!!s.portOfCall, "a port was picked");
 });
 
 test("a damaged save keeps a sound chart and drops a broken one", () => {
@@ -4442,11 +4466,6 @@ test("the unlock schedule matches the plan", () => {
       almanacKey(entry.type, entry.id),
       "the key names its page",
     );
-    assertEqual(
-      entry.unlockLevel,
-      almanacUnlockLevel(entry.type, entry.id),
-      `${entry.key}: the catalogue reads the one schedule`,
-    );
     assert(isKnownAlmanacKey(entry.key), `${entry.key}: the key is known`);
   }
 });
@@ -4958,18 +4977,6 @@ test("a loan settled from a purse in debt pays zero, never a negative", () => {
   );
 });
 
-test("ledger lines that print a debt still read in Chinese", () => {
-  for (const line of [
-    "💰 Current Funds: -64 Gold",
-    "💰 Final Funds: -22 Gold",
-    "⚠️ Insufficient funds! Needed: 98 Gold, Have: -50 Gold",
-    "❌ Can't pay 1 Gold, only have -2",
-  ]) {
-    const zh = translateLogEntry(line, "zh");
-    assert(!/[A-Za-z]{2,}/.test(zh), `left in English: ${zh}`);
-  }
-});
-
 test("paying the reaver needs the whole price", () => {
   const s = forcedTiding("reaver_offer", "open_waters");
   const pay = pendingTiding(s)!.choices.find((c) => c.id === "pay")!;
@@ -4979,16 +4986,11 @@ test("paying the reaver needs the whole price", () => {
   assert(resolveTiding(s, ctx, "refuse", []), "refusing is always open");
 });
 
-test("goods that are counted read as one or many, in both tongues", () => {
+test("goods that are counted read as one or many", () => {
   assertEqual(countedGood("Sachet", 1), "Sachet", "one");
   assertEqual(countedGood("Sachet", 2), "Sachets", "many");
   assertEqual(countedGood("Pearls", 1), "Pearl", "one of a plural name");
   assertEqual(countedGood("Silk", 2), "Silk", "a mass noun never changes");
-  assertEqual(
-    translateLogEntry("🤝 Traded 1 Pearl for 2 Bronze Mirrors", "zh"),
-    "🤝 已用 1 珍珠 换得 2 紫铜镜",
-    "the counted forms translate whole",
-  );
 });
 
 // =====================================================================

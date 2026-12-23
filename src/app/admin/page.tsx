@@ -8,7 +8,6 @@
 // request; this page only asks and renders the answer.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Anchor, Loader2 } from "lucide-react";
 import { api, type SelfUser } from "@/lib/api";
 import { disconnectSocket } from "@/lib/realtime";
 import { isStaff, type Role } from "@/lib/admin/rules";
@@ -16,7 +15,9 @@ import { useLocale } from "@/lib/i18n";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { AdminConsole } from "@/components/portmasters/admin/AdminConsole";
 import { ClaimSeatCard } from "@/components/portmasters/admin/ClaimSeatCard";
+import { HarborScene } from "@/components/portmasters/HarborScene";
 import { LocaleToggle } from "@/components/portmasters/LocaleToggle";
+import { StatusScreen } from "@/components/portmasters/StatusScreen";
 
 type View =
   | { kind: "loading" }
@@ -94,17 +95,10 @@ export default function AdminPage() {
 
   if (view.kind === "loading") {
     return (
-      <div className="pm-canvas min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <div className="pm-grad-primary h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg">
-            <Anchor className="h-6 w-6 text-white" />
-          </div>
-          <span className="text-sm flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />{" "}
-            {zh ? "正在开启港务衙门…" : "Unlocking the office…"}
-          </span>
-        </div>
-      </div>
+      <StatusScreen
+        busy
+        title={zh ? "正在开启港务衙门…" : "Unlocking the office…"}
+      />
     );
   }
 
@@ -114,9 +108,16 @@ export default function AdminPage() {
 
   if (view.kind === "claim") {
     return (
-      <div className="pm-canvas min-h-screen w-full flex items-center justify-center p-4">
-        <div className="w-full max-w-md space-y-4">
-          <div className="flex justify-end">
+      <main className="pm-auth pm-auth-single">
+        <HarborScene />
+        <div className="pm-auth-card">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <Link
+              href="/"
+              className="pm-reach text-sm font-semibold text-jade-ink underline-offset-4 hover:underline"
+            >
+              {zh ? "返回港口" : "Back to the harbor"}
+            </Link>
             <LocaleToggle />
           </div>
           <ClaimSeatCard
@@ -125,13 +126,8 @@ export default function AdminPage() {
             seatTaken={view.seatTaken}
             onClaimed={() => onRoleChanged("admin")}
           />
-          <p className="text-center text-xs text-muted-foreground">
-            <Link href="/" className="underline underline-offset-4">
-              {zh ? "返回港口" : "Back to the harbor"}
-            </Link>
-          </p>
         </div>
-      </div>
+      </main>
     );
   }
 

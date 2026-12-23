@@ -12,8 +12,8 @@
 // save, so the hook keeps the keys of the orders already applied and a
 // reload can never reroll the same chart card twice.
 // =====================================================================
-import { chartPortsForLeg } from "../engine/horizon";
-import { streamRng } from "../engine/core";
+import { chartOptions, chartPortsForLeg } from "../engine/horizon";
+import { fleetClosedPort, streamRng } from "../engine/core";
 import { pick } from "../rng";
 import type { FleetRoleHook, GameState } from "../types";
 import type { FleetRoleId } from "./names";
@@ -147,16 +147,22 @@ export function applyFleetRoleEffects(
 
 // Rerolls one card in this round's chart column, never the assessor's port,
 // never a port the round cannot offer, and never the card the captain is
-// standing on. The previous column's leads are moved to the new port so the
-// chart stays connected. The card's own leads are kept: they describe where
-// the stop can sail next, not which port it is.
+// standing on. A card this captain is offered is rerolled ahead of one their
+// last port does not lead to, which would change nothing they can choose. The
+// previous column's leads are moved to the new port so the chart stays
+// connected. The card's own leads are kept: they describe where the stop can
+// sail next, not which port it is.
 function rerollFleetChartCard(state: GameState): boolean {
   const chart = state.chart;
   if (!chart) return false;
   const offset = state.currentRound - chart.rounds[0];
   const column = chart.columns[offset];
   if (!column || column.length < 2) return false;
-  const card = [...column].reverse().find((c) => c.port !== state.portOfCall);
+  const movable = [...column]
+    .reverse()
+    .filter((c) => c.port !== state.portOfCall);
+  const offered = new Set(chartOptions(state).map((c) => c.port));
+  const card = movable.find((c) => offered.has(c.port)) ?? movable[0];
   if (!card) return false;
   const assessor = chart.columns[chart.columns.length - 1]?.[0]?.port;
   const previous = state.route.find(
@@ -165,6 +171,8 @@ function rerollFleetChartCard(state: GameState): boolean {
   const blocked = new Set(column.map((c) => c.port));
   if (assessor) blocked.add(assessor);
   if (previous) blocked.add(previous);
+  const closed = fleetClosedPort(state);
+  if (closed) blocked.add(closed);
   const candidates = chartPortsForLeg(chart.leg).filter(
     (port) => !blocked.has(port),
   );

@@ -230,7 +230,7 @@ export function startBoonDrafting(state: GameState, logs: LogLine[]) {
   state.pirateAttackResolved = false;
   state.escortHired = false;
   state.brokerTippedPirates = false;
-  // [HORIZON 03] An Assessment round announces its edict as it opens, so the
+  // [HORIZON 03] An Assessment round announces its Edict as it opens, so the
   // rule is known before the first purchase it touches.
   const edict = edictById(activeEdict(state));
   if (edict) {

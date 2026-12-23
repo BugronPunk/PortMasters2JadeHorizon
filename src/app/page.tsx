@@ -6,7 +6,7 @@ import { disconnectSocket, onSessionRevoked } from "@/lib/realtime";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { Lobby } from "@/components/portmasters/Lobby";
 import { GameRoom } from "@/components/portmasters/GameRoom";
-import { Anchor } from "lucide-react";
+import { StatusScreen } from "@/components/portmasters/StatusScreen";
 
 type Status = "loading" | "auth" | "lobby" | "game";
 
@@ -25,7 +25,7 @@ export default function Home() {
   // The room used to live purely in the React state below, so a reload always
   // landed in the Lobby even mid voyage. That was not merely inconvenient:
   // membership is durable, and the realtime layer builds each checkpoint's
-  // required roster from it (activeRosterSet in src/server/realtime.ts), so
+  // required roster from it (activeRosterSet in src/server/realtime/phases.ts), so
   // the harbor went on waiting for a ready vote the reloaded captain had no
   // way to cast from the Lobby, freezing every other captain at that
   // checkpoint until the reloaded one found and rejoined their own room by
@@ -98,23 +98,7 @@ export default function Home() {
   // The loading mark is deliberately language neutral: the stored locale
   // is only known in the browser, so a localized line here would disagree
   // with the server rendered markup during hydration.
-  if (status === "loading") {
-    return (
-      <div
-        className="pm-canvas min-h-screen flex items-center justify-center"
-        aria-busy="true"
-      >
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <div className="pm-grad-primary h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg">
-            <Anchor className="h-6 w-6 text-white" />
-          </div>
-          <span className="animate-pulse text-sm" aria-hidden="true">
-            …
-          </span>
-        </div>
-      </div>
-    );
-  }
+  if (status === "loading") return <StatusScreen busy />;
 
   if (status === "auth" || !user) {
     return (

@@ -5,7 +5,7 @@
 // barter trade. Both sides need to agree it happened, but neither side's
 // Gold total is the server's to know, so posting a request and finding a
 // captain to help happen over the aid:* socket events
-// (src/server/realtime.ts, src/lib/useAid.ts) while the functions here
+// (src/server/realtime/aid.ts, src/lib/useAid.ts) while the functions here
 // only move the money on whichever client they run on.
 //
 // grantHelperReputation lives here rather than in ./backingState because
@@ -182,7 +182,7 @@ export function settleOutstandingDebts(state: GameState, logs: LogLine[]) {
     // Reported even when paid is 0. This record is not only "credit the
     // lender", it is also the one signal that closes the debt on the server's
     // ledger and resolves any Backing pledge on it (see aid:repay in
-    // src/server/realtime.ts). Skipping it for a total default used to strand
+    // src/server/realtime/loans.ts). Skipping it for a total default used to strand
     // the loan open forever: the backer's escrowed Gold was neither returned
     // nor called, and the lender never received the coverage that pledge
     // existed for, which is precisely the case Backing is meant to cover.

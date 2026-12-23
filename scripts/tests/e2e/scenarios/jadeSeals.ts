@@ -112,7 +112,7 @@ export async function run(baseUrl: string): Promise<void> {
         .waitFor({ timeout: 15_000 });
       const card = session.page
         .getByText("Seal Bearing Harbor", { exact: true })
-        .locator("xpath=ancestor::div[contains(@class, 'rounded-2xl')][1]");
+        .locator("xpath=ancestor::div[contains(@class, 'pm-harbor')][1]");
       const text = await card.textContent();
       assert(!!text && text.includes("Horizon"), "expected the Horizon pill");
       assert(

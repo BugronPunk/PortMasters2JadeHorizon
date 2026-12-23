@@ -50,7 +50,7 @@ import {
 import { SEALS } from "../../src/lib/game/seals";
 import { GLOSSARY } from "../../src/lib/game/glossary";
 import { GLOSSARY_ZH } from "../../src/lib/game/glossary.zh";
-import { translateLogEntry } from "../../src/lib/game/logText";
+import { renderLog } from "../../src/lib/game/logEntry";
 import {
   applyBoon,
   calcTransportCost,
@@ -828,7 +828,7 @@ test("deep_sea_escort_pact: pirate raid chance halved", () => {
 });
 
 test("merchants_converge: one extra trade order appears on the board", () => {
-  // Round 9: tier2 unlocked (opens round 8) but no Imperial Mandate scheduled
+  // Round 9: tier2 unlocked (opens round 8) but no Emperor's Mandate scheduled
   // (open_waters mandates fall on 4/8/12), round 8 itself would add a
   // mandate order on top and throw off the plain "+1" count below.
   const s = freshState("open_waters", 9);
@@ -1229,9 +1229,8 @@ test("the round end ledger keeps non freight setbacks out of Freight", () => {
     english(logs).includes("   🧾 Other Costs: 20 Gold"),
     "the non freight setbacks get their own line",
   );
-  assertEqual(
-    translateLogEntry("   🧾 Other Costs: 20 Gold", "zh"),
-    "   🧾 其他支出：20 金币",
+  assert(
+    logs.some((line) => renderLog(line, "zh") === "   🧾 其他支出：20 金币"),
     "the new ledger line reads in Chinese",
   );
 });

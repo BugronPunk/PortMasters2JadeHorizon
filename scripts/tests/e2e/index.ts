@@ -24,6 +24,8 @@ import { run as almanac } from "./scenarios/almanac";
 import { run as jadeSeals } from "./scenarios/jadeSeals";
 import { run as dailyVoyage } from "./scenarios/dailyVoyage";
 import { run as manuals } from "./scenarios/manuals";
+import { run as icons } from "./scenarios/icons";
+import { run as layout } from "./scenarios/layout";
 import { runOff as fleetOff, runOn as fleetOn } from "./scenarios/fleetVoyage";
 
 async function main() {
@@ -51,6 +53,8 @@ async function main() {
     await jadeSeals(server.baseUrl);
     await dailyVoyage(server.baseUrl);
     await manuals(server.baseUrl);
+    await icons(server.baseUrl);
+    await layout(server.baseUrl);
     await fleetOff(server.baseUrl);
 
     // Next allows only one dev server per working directory, so the first

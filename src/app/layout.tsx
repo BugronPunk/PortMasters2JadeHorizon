@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/nunito";
 import "@fontsource-variable/noto-serif-sc";
 import "@fontsource-variable/caveat";
@@ -22,6 +22,18 @@ export const metadata: Metadata = {
   authors: [{ name: "Joe Zhou" }, { name: "Aaron Zhu" }],
 };
 
+// viewportFit lets the header color run under a phone's notch, with the
+// controls kept clear of it by the --safe variables in globals.css.
+// interactiveWidget shrinks the page when the keyboard opens, so the chat
+// box stays above it.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#fdf8ea",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -29,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-full bg-background text-foreground antialiased">
+      <body>
         <Providers>{children}</Providers>
       </body>
     </html>

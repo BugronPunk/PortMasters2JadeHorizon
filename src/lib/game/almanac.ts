@@ -83,27 +83,6 @@ export function tidingUnlockLevel(id: string): number {
   return 6;
 }
 
-function originAlmanacUnlockLevel(id: string): number {
-  return ORIGINS.find((o) => o.id === id)?.unlockLevel ?? 1;
-}
-
-export function almanacUnlockLevel(type: AlmanacType, id: string): number {
-  switch (type) {
-    case "boon":
-      return 1;
-    case "module":
-      return moduleUnlockLevel(id);
-    case "curio":
-      return curioUnlockLevel(id);
-    case "port":
-      return 1;
-    case "tiding":
-      return tidingUnlockLevel(id);
-    case "origin":
-      return originAlmanacUnlockLevel(id);
-  }
-}
-
 // ========== The catalogue ==========
 const PORT_TIER_LABELS = ["Home waters", "Outer islands", "Far waters"];
 const PORT_TIER_LABELS_ZH = ["近海", "外岛", "远海"];

@@ -72,7 +72,7 @@ export function roomSummary(room: RoomWithRoster) {
 // a refresh) is always welcome back to their own seat. Membership is an
 // upsert for the same reason, so joining twice is harmless.
 const VOYAGE_UNDER_WAY_MESSAGE =
-  "This voyage has already set sail. Ask the host to open a new room.";
+  "This voyage has already set sail. Ask the host to open a new harbor.";
 // [HORIZON 01] A solo voyage is one captain's alone, before it sails as well
 // as after, so nobody else is ever let in.
 const SOLO_VOYAGE_MESSAGE =
@@ -94,7 +94,7 @@ export async function joinRoom(
         members: { where: { userId }, select: { id: true } },
       },
     });
-    if (!fresh) return { ok: false, error: "Room not found" };
+    if (!fresh) return { ok: false, error: "Harbor not found" };
     const alreadyMember = fresh.members.length > 0;
     if (!alreadyMember && fresh.solo) {
       return { ok: false, error: SOLO_VOYAGE_MESSAGE };

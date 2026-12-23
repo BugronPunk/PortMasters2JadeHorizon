@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(
     req,
     Schema,
-    `A ${ROOM_CODE_LENGTH} character room code is required`,
+    `A ${ROOM_CODE_LENGTH} character harbor code is required`,
   );
   if (!parsed.ok) return parsed.response;
 
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     where: { code: parsed.data.code.toUpperCase() },
     include: ROOM_SUMMARY_INCLUDE,
   });
-  if (!room) return jsonError("No room exists with that code", 404);
+  if (!room) return jsonError("No harbor exists with that code", 404);
 
   const joined = await joinRoom(user.id, room);
   if (!joined.ok) return jsonError(joined.error, 403);

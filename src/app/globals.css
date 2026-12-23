@@ -1,24 +1,35 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./fonts/harbor-glyphs.css";
+@import "./styles/surfaces.css";
+@import "./styles/screens.css";
+@import "./styles/game.css";
+@import "./styles/dialogs.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A landscape phone, or any window too short to stack bars above the page.
+   The same height decides the game shell's layout in useLayoutMode.ts. */
+@custom-variant short (@media (max-height: 519.98px));
+@custom-variant coarse (@media (pointer: coarse));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  /* Nunito for everything to read, a warm serif for names and titles, and
+     Caveat for the harbor master's own hand. Chinese falls through to the
+     matching system face, or to a brush script for the hand. Harbor Glyphs
+     comes first and only claims pictographs (see fonts/harbor-glyphs.css). */
   --font-sans:
-    "Nunito Variable", "Nunito", ui-rounded, "Avenir Next", system-ui,
-    sans-serif;
+    "Harbor Glyphs", "Nunito Variable", "Nunito", ui-rounded, "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-display:
-    "Noto Serif SC Variable", "Noto Serif SC", Georgia, "Times New Roman", serif;
-  /* Caveat has no Chinese glyphs, so a Chinese line in the handwritten voice
-     falls through to Ma Shan Zheng, a brush script, rather than to whatever
-     plain sans the system happens to carry. */
+    "Harbor Glyphs", "Noto Serif SC Variable", "Noto Serif SC", "Songti SC",
+    Georgia, "Times New Roman", serif;
   --font-hand:
-    "Caveat Variable", "Bradley Hand", "Segoe Print", "Ma Shan Zheng",
-    "Noto Serif SC Variable", serif;
+    "Harbor Glyphs", "Caveat Variable", "Bradley Hand", "Segoe Print",
+    "Ma Shan Zheng", "Noto Serif SC Variable", serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -32,103 +43,276 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
-  --color-tide: var(--tide);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
+  /* Each accent comes as a pair: the hue itself for fills and edges, and an
+     ink of the same family that stays readable as text on its surface. */
+  --color-jade: var(--jade);
+  --color-jade-ink: var(--jade-ink);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
+  --color-vermilion: var(--vermilion);
+  --color-vermilion-ink: var(--vermilion-ink);
+  --color-tide: var(--tide);
+  --color-tide-ink: var(--tide-ink);
+  --color-violet: var(--violet);
+  --color-violet-ink: var(--violet-ink);
+  --color-teal: var(--teal);
+  --color-teal-ink: var(--teal-ink);
+  --color-inset: var(--inset);
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root {
-  --radius: 0.95rem;
-
-  /* Celestial Dawn: warm ivory skies, a pale jade horizon, ink dark
-     enough to read at a glance, and three accents borrowed from the
-     harbor itself. Vermilion is reserved for seals and ceremony, gold
-     for memory and reward, jade for every action that moves the trade
-     forward. */
-  --background: oklch(0.975 0.012 90);
-  --foreground: oklch(0.275 0.032 246);
-  --card: oklch(0.994 0.006 90);
-  --card-foreground: oklch(0.275 0.032 246);
-  --popover: oklch(0.995 0.005 90);
-  --popover-foreground: oklch(0.275 0.032 246);
-  --primary: oklch(0.455 0.088 166);
-  --primary-foreground: oklch(0.985 0.008 90);
-  --secondary: oklch(0.945 0.019 88);
-  --secondary-foreground: oklch(0.34 0.035 238);
-  --muted: oklch(0.951 0.014 88);
-  --muted-foreground: oklch(0.46 0.032 238);
-  --accent: oklch(0.81 0.105 82);
-  --accent-foreground: oklch(0.3 0.055 72);
-  --destructive: oklch(0.55 0.17 28);
-  --border: oklch(0.42 0.035 80 / 0.17);
-  --input: oklch(0.4 0.035 80 / 0.23);
-  --ring: oklch(0.5 0.085 166);
-
-  /* Shared accents for the surfaces below. */
-  --jade: oklch(0.455 0.088 166);
-  --jade-deep: oklch(0.35 0.072 170);
-  --jade-soft: oklch(0.82 0.045 166);
-  --gold: oklch(0.76 0.11 80);
-  --gold-soft: oklch(0.93 0.052 88);
-  /* Sea blue from the waterline of the canvas, for matchmaking. */
-  --tide: oklch(0.46 0.078 230);
-  --vermilion: oklch(0.49 0.15 30);
-  --ink: oklch(0.275 0.032 246);
-  --ink-soft: oklch(0.46 0.032 238);
+/* The type scale. Sizes follow the root, which follows the screen, and each
+   step has a floor so small print stays readable on the smallest phone.
+   These are real variables rather than inlined ones, so Chinese text can
+   raise the floors below. */
+@theme {
+  --text-2xs: max(0.72rem, 11px);
+  --text-2xs--line-height: 1.4;
+  --text-xs: max(0.79rem, 12px);
+  --text-xs--line-height: 1.45;
+  --text-sm: max(0.88rem, 13px);
+  --text-sm--line-height: 1.5;
+  --text-base: max(1rem, 14px);
+  --text-base--line-height: 1.55;
+  --text-lg: max(1.13rem, 15.5px);
+  --text-lg--line-height: 1.4;
+  --text-xl: max(1.3rem, 17px);
+  --text-xl--line-height: 1.28;
+  --text-2xl: max(1.55rem, 19.5px);
+  --text-2xl--line-height: 1.2;
+  --text-3xl: max(1.95rem, 23px);
+  --text-3xl--line-height: 1.15;
+  --text-4xl: max(2.45rem, 28px);
+  --text-4xl--line-height: 1.1;
 }
 
-.dark {
-  --background: oklch(0.175 0.025 235);
-  --foreground: oklch(0.94 0.012 90);
-  --card: oklch(0.215 0.026 235);
-  --card-foreground: oklch(0.94 0.012 90);
-  --popover: oklch(0.22 0.026 235);
-  --popover-foreground: oklch(0.94 0.012 90);
-  --primary: oklch(0.7 0.095 166);
-  --primary-foreground: oklch(0.18 0.026 235);
-  --secondary: oklch(0.27 0.026 235);
-  --secondary-foreground: oklch(0.93 0.012 90);
-  --muted: oklch(0.26 0.025 235);
-  --muted-foreground: oklch(0.76 0.022 228);
-  --accent: oklch(0.81 0.105 82);
-  --accent-foreground: oklch(0.25 0.045 72);
-  --destructive: oklch(0.65 0.16 28);
-  --border: oklch(1 0 0 / 0.13);
-  --input: oklch(1 0 0 / 0.17);
-  --ring: oklch(0.7 0.095 166);
+:root {
+  --radius: 1.05rem;
 
-  --jade: oklch(0.7 0.095 166);
-  --jade-deep: oklch(0.78 0.085 166);
-  --jade-soft: oklch(0.38 0.05 168);
-  --gold: oklch(0.82 0.1 82);
-  --gold-soft: oklch(0.35 0.055 80);
-  --tide: oklch(0.72 0.075 228);
-  --vermilion: oklch(0.7 0.14 30);
-  --ink: oklch(0.94 0.012 90);
-  --ink-soft: oklch(0.76 0.022 228);
+  /* First light over the harbor: a warm sky that cools into pale jade water,
+     white paper cards floating on it, and ink dark enough to read at a
+     glance. Jade moves the trade forward, gold is memory and reward, coral
+     is the sun, the stamp and anything that needs a captain now. */
+  --background: #f6f8f1;
+  --foreground: #1f3a45;
+  --card: #fffefa;
+  --card-foreground: #1f3a45;
+  --popover: #fffefa;
+  --popover-foreground: #1f3a45;
+  --primary: #177058;
+  --primary-foreground: #fffdf6;
+  --secondary: #eaf1ea;
+  --secondary-foreground: #24505a;
+  --muted: #eef3ec;
+  --muted-foreground: #55707a;
+  --accent: #fbd079;
+  --accent-foreground: #4a3413;
+  --destructive: #c14a34;
+  --border: rgb(36 84 88 / 0.14);
+  --input: rgb(36 84 88 / 0.22);
+  --ring: #2f9f80;
+
+  --jade: #2f9f80;
+  --jade-ink: #14634e;
+  --gold: #e3a63e;
+  --gold-ink: #80570f;
+  --amber: #e58a44;
+  --amber-ink: #95490f;
+  --vermilion: #e2604a;
+  --vermilion-ink: #a93a26;
+  --tide: #3d8dbd;
+  --tide-ink: #1f5f88;
+  --violet: #8668c2;
+  --violet-ink: #5d439a;
+  --teal: #2f98a0;
+  --teal-ink: #1a6670;
+
+  --paper-solid: #fffefa;
+  --tab-on: #fffefa;
+  --sea-foot: #cee8e5;
+  --pigment: 88%;
+  --paper-hi: #ffffff;
+  --brass-line: rgb(36 84 88 / 0.13);
+  --cinnabar: #dd5b45;
+
+  /* The sky behind every screen, and the drawing that stands in it
+     (scripts/drawings/drawHarbor.ts). */
+  --sky:
+    radial-gradient(60rem 34rem at 84% -8%, #ffe9c4, transparent 70%),
+    linear-gradient(#fdf8ea, #f3f8f1 46%, #dff0ea);
+  --art: url("/art/harbor-day.svg");
+  --sheet-veil: rgb(255 254 250 / 0.66);
+
+  /* The actions, each a single clear color. */
+  --grad-jade: linear-gradient(#1a7a60, #166c55);
+  --grad-gilt: linear-gradient(#ffd98a, #f9c765);
+  --grad-amber: linear-gradient(#cf7430, #c06726);
+  --grad-tide: linear-gradient(#35799f, #2d6c90);
+  --grad-violet: linear-gradient(#7a5cb6, #6d50a6);
+  --grad-cinnabar: linear-gradient(#d35640, #c24a35);
+
+  /* Night ink, for the few things that float over the page. */
+  --lacquer-deep: #1d4048;
+  --lacquer-line: rgb(255 255 255 / 0.12);
+  --lacquer-fill: #1d4048;
+
+  --inset: rgb(36 100 92 / 0.055);
+  --line: rgb(36 84 88 / 0.11);
+  --line-strong: rgb(36 84 88 / 0.2);
+
+  --shadow-1: 0 1px 2px rgb(24 70 66 / 0.06);
+  --shadow-2:
+    0 1px 2px rgb(24 70 66 / 0.05), 0 14px 34px -22px rgb(24 78 72 / 0.42);
+  --shadow-3:
+    0 2px 6px rgb(24 70 66 / 0.06), 0 34px 70px -30px rgb(20 66 62 / 0.5);
+
+  /* Control heights. Every button, field and tab takes its height from
+     here, so a touch screen can raise all of them at once. */
+  --control-h: 2.5rem;
+  --control-h-sm: 2.1rem;
+  --control-h-lg: 2.95rem;
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* The page margin and the gap between panels, both tied to the screen. */
+  --edge: clamp(0.5rem, 1.5vw, 1.8rem);
+  --gap: clamp(0.45rem, 0.95vw, 1.05rem);
+  --edge-l: max(var(--edge), var(--safe-l));
+  --edge-r: max(var(--edge), var(--safe-r));
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-h: max(2.5rem, 44px);
+    --control-h-sm: max(2.1rem, 40px);
+    --control-h-lg: max(2.95rem, 48px);
+  }
+}
+@media (pointer: coarse) and (max-height: 519.98px) {
+  :root {
+    --control-h: max(2.5rem, 40px);
+    --control-h-sm: max(2.1rem, 36px);
+    --control-h-lg: max(2.95rem, 42px);
+  }
+}
+
+/* The same harbor after dark: deep water, lamps in the windows, a moon. */
+.dark {
+  --background: #10222b;
+  --foreground: #e9f0ea;
+  --card: #183039;
+  --card-foreground: #e9f0ea;
+  --popover: #1b3640;
+  --popover-foreground: #e9f0ea;
+  --primary: #7fd3b7;
+  --primary-foreground: #0c2a24;
+  --secondary: #213f48;
+  --secondary-foreground: #dfeae4;
+  --muted: #1d3841;
+  --muted-foreground: #a3b9b9;
+  --accent: #fbd079;
+  --accent-foreground: #3a2a0d;
+  --destructive: #ee8a74;
+  --border: rgb(214 236 228 / 0.14);
+  --input: rgb(214 236 228 / 0.24);
+  --ring: #7fd3b7;
+
+  --jade: #5bc5a3;
+  --jade-ink: #a3e4cd;
+  --gold: #eebb5c;
+  --gold-ink: #fbdc9a;
+  --amber: #ee9e60;
+  --amber-ink: #fac79d;
+  --vermilion: #f08b73;
+  --vermilion-ink: #ffb9a6;
+  --tide: #72bae0;
+  --tide-ink: #b4def4;
+  --violet: #ad94de;
+  --violet-ink: #d7c8f5;
+  --teal: #6cc4cb;
+  --teal-ink: #aee4e8;
+
+  --paper-solid: #183039;
+  --tab-on: #28565a;
+  --sea-foot: #14323c;
+  --pigment: 48%;
+  --paper-hi: #1f3a44;
+  --brass-line: rgb(214 236 228 / 0.13);
+  --cinnabar: #d9604a;
+
+  --sky:
+    radial-gradient(54rem 30rem at 84% -8%, #28454a, transparent 70%),
+    linear-gradient(#0f2029, #12272f 50%, #153038);
+  --art: url("/art/harbor-night.svg");
+  --sheet-veil: rgb(24 48 57 / 0.68);
+
+  --grad-jade: linear-gradient(#2f8b70, #297d64);
+  --grad-gilt: linear-gradient(#f5cc78, #e8b858);
+  --lacquer-deep: #274b54;
+  --lacquer-fill: #274b54;
+
+  --inset: rgb(214 236 228 / 0.055);
+  --line: rgb(214 236 228 / 0.11);
+  --line-strong: rgb(214 236 228 / 0.2);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.2);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.18), 0 16px 36px -22px rgb(0 0 0 / 0.7);
+  --shadow-3: 0 2px 6px rgb(0 0 0 / 0.2), 0 34px 70px -28px rgb(0 0 0 / 0.8);
+
+  font-palette: --harbor-night;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  /* A grid given no columns has one, and that one may be narrower than the
+     longest line inside it. Otherwise a single wide child pushes every row
+     past the edge of its panel. */
+  :where(div, section, form, ul, ol, li) {
+    grid-auto-columns: minmax(0, 1fr);
+  }
   html {
     height: 100%;
+    /* Everything is sized in rem, so this one line scales the whole app: a
+       compact 13.5px on a landscape phone, about 15px on a laptop, up to 20px
+       on a large monitor. The height term keeps a wide but short window from
+       growing past the room it has. */
+    font-size: clamp(84.375%, min(70.6% + 0.27vw, 62% + 0.8vh), 125%);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Chinese glyphs carry more strokes, so their small sizes start larger. */
+  html:lang(zh) {
+    --text-2xs: max(0.76rem, 12px);
+    --text-xs: max(0.82rem, 12.5px);
+    --text-sm: max(0.9rem, 13.5px);
   }
   body {
     @apply bg-background text-foreground;
     min-height: 100%;
+    background: var(--sky) fixed;
     font-family: var(--font-sans);
+    font-size: var(--text-base);
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    /* No paragraph ends on a single stray word or character. */
+    text-wrap: pretty;
   }
   ::selection {
-    background: oklch(0.81 0.105 82 / 0.38);
+    background: color-mix(in oklab, var(--gold) 34%, transparent);
   }
   button,
   input,
@@ -136,1826 +320,12 @@
   select {
     font: inherit;
   }
-}
-
-/* =====================================================================
-   The harbor surface system
-   ===================================================================== */
-@layer utilities {
-  /* A luminous dawn coast. Warm ivory at the top of the sky, pale jade
-     and sea blue toward the waterline, with a low sun warming one edge.
-     The whole field is quiet enough for dense parchment panels to sit
-     on it without fighting for attention. */
-  .pm-canvas {
-    position: relative;
-    isolation: isolate;
-    color: var(--ink);
-    background:
-      radial-gradient(
-        1200px 780px at 8% -10%,
-        oklch(0.95 0.055 84 / 0.62),
-        transparent 60%
-      ),
-      radial-gradient(
-        1080px 720px at 104% 2%,
-        oklch(0.91 0.028 232 / 0.34),
-        transparent 56%
-      ),
-      radial-gradient(
-        980px 700px at 92% 104%,
-        oklch(0.9 0.038 166 / 0.24),
-        transparent 60%
-      ),
-      linear-gradient(
-        172deg,
-        oklch(0.993 0.007 92) 0%,
-        oklch(0.978 0.013 90) 26%,
-        oklch(0.963 0.016 100) 52%,
-        oklch(0.956 0.017 156) 78%,
-        oklch(0.953 0.016 208) 100%
-      );
-    background-attachment: fixed;
-  }
-  .dark .pm-canvas {
-    color: var(--foreground);
-    background:
-      radial-gradient(
-        1100px 720px at 10% -8%,
-        oklch(0.31 0.04 70 / 0.35),
-        transparent 58%
-      ),
-      radial-gradient(
-        1000px 700px at 98% 4%,
-        oklch(0.25 0.035 220 / 0.3),
-        transparent 56%
-      ),
-      linear-gradient(
-        172deg,
-        oklch(0.2 0.026 235) 0%,
-        oklch(0.16 0.023 238) 100%
-      );
-    background-attachment: fixed;
-  }
-
-  /* Frosted parchment. The grain of the surface comes from a single soft
-     vertical wash rather than a glossy highlight, so panels read as paper
-     resting in daylight instead of polished plastic. */
-  .pm-paper {
-    background: linear-gradient(
-      180deg,
-      oklch(0.995 0.006 90 / 0.94),
-      oklch(0.975 0.013 88 / 0.91)
-    );
-    border: 1px solid oklch(0.42 0.035 80 / 0.15);
-    box-shadow:
-      0 6px 26px -18px oklch(0.3 0.04 72 / 0.28),
-      0 1px 2px oklch(0.3 0.04 72 / 0.05);
-    backdrop-filter: blur(12px) saturate(104%);
-    -webkit-backdrop-filter: blur(12px) saturate(104%);
-  }
-  .pm-glass {
-    background: linear-gradient(
-      180deg,
-      oklch(0.998 0.005 90 / 0.8),
-      oklch(0.976 0.012 88 / 0.75)
-    );
-    border: 1px solid oklch(0.42 0.035 80 / 0.16);
-    box-shadow:
-      0 5px 24px -18px oklch(0.3 0.04 72 / 0.24),
-      0 1px 2px oklch(0.3 0.04 72 / 0.04);
-    backdrop-filter: blur(16px) saturate(106%);
-    -webkit-backdrop-filter: blur(16px) saturate(106%);
-  }
-  .pm-glass-strong {
-    background: linear-gradient(
-      180deg,
-      oklch(0.997 0.006 90 / 0.985),
-      oklch(0.974 0.014 88 / 0.975)
-    );
-    border: 1px solid oklch(0.42 0.035 80 / 0.2);
-    box-shadow:
-      0 28px 68px -34px oklch(0.27 0.04 70 / 0.32),
-      0 2px 8px -2px oklch(0.3 0.04 72 / 0.08);
-    backdrop-filter: blur(22px) saturate(106%);
-    -webkit-backdrop-filter: blur(22px) saturate(106%);
-  }
-  .dark .pm-paper,
-  .dark .pm-glass,
-  .dark .pm-glass-strong {
-    background: linear-gradient(
-      180deg,
-      oklch(0.225 0.026 235 / 0.96),
-      oklch(0.195 0.024 238 / 0.96)
-    );
-    border-color: oklch(1 0 0 / 0.1);
-    box-shadow:
-      0 22px 56px -32px oklch(0.03 0.01 240 / 0.72),
-      0 1px 2px oklch(0.03 0.01 240 / 0.2);
-  }
-
-  /* A warm recess for fields, notice cards, and list rows. */
-  .pm-inner {
-    background: linear-gradient(
-      180deg,
-      oklch(0.956 0.018 88 / 0.72),
-      oklch(0.974 0.014 88 / 0.66)
-    );
-    border: 1px solid oklch(0.42 0.035 80 / 0.12);
-  }
-  .dark .pm-inner {
-    background: oklch(1 0 0 / 0.045);
-    border-color: oklch(1 0 0 / 0.07);
-  }
-
-  .pm-note {
-    background: linear-gradient(
-      180deg,
-      oklch(0.972 0.052 90),
-      oklch(0.951 0.062 86)
-    );
-    border: 1px solid oklch(0.76 0.09 82 / 0.36);
-    box-shadow: 0 3px 14px -10px oklch(0.45 0.08 78 / 0.32);
-  }
-  .dark .pm-note {
-    background: linear-gradient(
-      180deg,
-      oklch(0.31 0.05 80 / 0.86),
-      oklch(0.27 0.045 78 / 0.86)
-    );
-    border-color: oklch(0.78 0.08 82 / 0.26);
-  }
-
-  .pm-serif {
-    font-family: var(--font-display);
-    letter-spacing: -0.012em;
-  }
-  .pm-hand {
-    font-family: var(--font-hand);
-    font-weight: 600;
-    letter-spacing: 0.005em;
-  }
-  /* Ma Shan Zheng ships a single weight, so the Latin stack's semibold would
-     only be synthesised: heavier and muddier than the brush strokes drawn.
-     The Chinese line keeps its own weight and a little breathing room. */
-  :lang(zh) .pm-hand {
-    font-weight: 400;
-    letter-spacing: 0.02em;
-  }
-  .pm-kicker {
-    font-size: 0.7rem;
-    line-height: 1.4;
-    font-weight: 800;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-    color: oklch(0.43 0.07 166);
-  }
-  .dark .pm-kicker {
-    color: oklch(0.78 0.06 166);
-  }
-  .pm-wrap {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-  .pm-balance {
-    text-wrap: balance;
-  }
-
-  /* Text and action gradients. The jade is deliberately deep enough to
-     carry white button labels at small sizes. */
-  .pm-text-sea {
-    background: linear-gradient(
-      100deg,
-      oklch(0.34 0.09 174),
-      oklch(0.43 0.09 150)
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .dark .pm-text-sea {
-    background: linear-gradient(
-      100deg,
-      oklch(0.84 0.08 170),
-      oklch(0.9 0.065 145)
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-  }
-  .pm-text-gold {
-    background: linear-gradient(
-      100deg,
-      oklch(0.54 0.11 66),
-      oklch(0.67 0.11 84)
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .pm-grad-primary {
-    background-image: linear-gradient(
-      135deg,
-      oklch(0.485 0.092 164),
-      oklch(0.405 0.082 168) 56%,
-      oklch(0.355 0.073 172)
-    );
-  }
-  .pm-grad-gold {
-    background-image: linear-gradient(
-      135deg,
-      oklch(0.84 0.095 88),
-      oklch(0.77 0.105 80) 56%,
-      oklch(0.7 0.105 76)
-    );
-  }
-  .pm-grad-emerald {
-    background-image: linear-gradient(
-      135deg,
-      oklch(0.48 0.085 162),
-      oklch(0.405 0.08 158)
-    );
-  }
-  .pm-grad-amber {
-    background-image: linear-gradient(
-      135deg,
-      oklch(0.56 0.13 52),
-      oklch(0.485 0.12 46)
-    );
-  }
-  .pm-grad-violet {
-    background-image: linear-gradient(
-      135deg,
-      oklch(0.47 0.1 304),
-      oklch(0.405 0.09 298)
-    );
-  }
-  /* The jade primary's own ramp (lightness, chroma, sheen) turned to the
-     sea blue of the waterline, so a tide button stands beside a jade one
-     as a sibling rather than a stranger. */
-  .pm-grad-tide {
-    background-image: linear-gradient(
-      135deg,
-      oklch(0.5 0.084 224),
-      oklch(0.425 0.078 230) 56%,
-      oklch(0.375 0.07 236)
-    );
-  }
-
-  /* A small vermilion seal, stamped onto parchment. */
-  .pm-seal {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1.5px solid oklch(0.49 0.14 30 / 0.62);
-    color: oklch(0.44 0.14 30);
-    background: oklch(0.95 0.03 32 / 0.55);
-    font-family: var(--font-hand);
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    transform: rotate(-1.5deg);
-  }
-  .dark .pm-seal {
-    border-color: oklch(0.72 0.12 30 / 0.56);
-    color: oklch(0.83 0.09 32);
-    background: oklch(0.32 0.06 30 / 0.5);
-  }
-
-  .pm-pressable {
-    transition:
-      transform 160ms ease-out,
-      background-color 160ms ease-out,
-      box-shadow 160ms ease-out,
-      color 160ms ease-out,
-      border-color 160ms ease-out;
-    will-change: transform;
-    cursor: pointer;
-  }
-  .pm-pressable:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px -12px oklch(0.3 0.04 80 / 0.34);
-  }
-  .pm-pressable:active {
-    transform: scale(0.98);
-    transition-duration: 90ms;
-  }
-  .pm-pressable:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px oklch(0.5 0.085 166 / 0.35);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pm-pressable,
-    .pm-pressable:hover,
-    .pm-pressable:active {
-      transition: none;
-      transform: none;
+  /* iOS zooms the page when a field under 16px takes focus. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select {
+      font-size: max(16px, 1em) !important;
     }
-  }
-
-  .pm-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: oklch(0.45 0.04 80 / 0.26) transparent;
-  }
-  .pm-scroll::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .pm-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .pm-scroll::-webkit-scrollbar-thumb {
-    background-color: oklch(0.45 0.04 80 / 0.24);
-    border-radius: 999px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  .pm-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: oklch(0.42 0.04 78 / 0.4);
-    background-clip: content-box;
-  }
-  .dark .pm-scroll {
-    scrollbar-color: oklch(0.85 0.02 90 / 0.28) transparent;
-  }
-  .dark .pm-scroll::-webkit-scrollbar-thumb {
-    background-color: oklch(0.85 0.02 90 / 0.24);
-    background-clip: content-box;
-  }
-
-  /* ========== Artisan identity palette ==========
-     One hue per artisan type. Each type carries only its oklch components,
-     so one property can serve solid ink, a 7% wash and a 30% border without
-     a second variable per shade. */
-  .pm-artisan {
-    --pm-artisan: 0.45 0.09 190;
-  }
-  .pm-artisan-weaver {
-    --pm-artisan: 0.45 0.12 265;
-  }
-  .pm-artisan-master {
-    --pm-artisan: 0.45 0.12 305;
-  }
-  .pm-artisan-sachet_maker {
-    --pm-artisan: 0.48 0.13 350;
-  }
-  .pm-artisan-coppersmith {
-    --pm-artisan: 0.48 0.11 50;
-  }
-  .pm-artisan-potter {
-    --pm-artisan: 0.43 0.09 160;
-  }
-  .pm-artisan-perfumer {
-    --pm-artisan: 0.45 0.09 85;
-  }
-  .pm-artisan-jeweler {
-    --pm-artisan: 0.45 0.1 215;
-  }
-  .dark .pm-artisan-weaver {
-    --pm-artisan: 0.79 0.13 265;
-  }
-  .dark .pm-artisan-master {
-    --pm-artisan: 0.79 0.14 305;
-  }
-  .dark .pm-artisan-sachet_maker {
-    --pm-artisan: 0.8 0.14 350;
-  }
-  .dark .pm-artisan-coppersmith {
-    --pm-artisan: 0.81 0.13 50;
-  }
-  .dark .pm-artisan-potter {
-    --pm-artisan: 0.8 0.12 160;
-  }
-  .dark .pm-artisan-perfumer {
-    --pm-artisan: 0.84 0.14 85;
-  }
-  .dark .pm-artisan-jeweler {
-    --pm-artisan: 0.8 0.11 215;
-  }
-
-  .pm-artisan .pm-artisan-ink,
-  .pm-artisan.pm-artisan-ink {
-    color: oklch(var(--pm-artisan));
-  }
-  .pm-artisan .pm-artisan-edge,
-  .pm-artisan.pm-artisan-edge {
-    border-color: oklch(var(--pm-artisan) / 0.5);
-  }
-  .pm-artisan .pm-artisan-wash,
-  .pm-artisan.pm-artisan-wash {
-    background-color: oklch(var(--pm-artisan) / 0.06);
-  }
-  .pm-artisan .pm-artisan-chip,
-  .pm-artisan.pm-artisan-chip {
-    color: oklch(var(--pm-artisan));
-    background-color: oklch(var(--pm-artisan) / 0.12);
-    border-color: oklch(var(--pm-artisan) / 0.28);
-  }
-  .pm-artisan .pm-artisan-chip:hover,
-  .pm-artisan.pm-artisan-chip:hover {
-    color: oklch(var(--pm-artisan));
-    background-color: oklch(var(--pm-artisan) / 0.2);
-  }
-}
-
-/* =====================================================================
-   Decorative harbor weather: a quiet dawn coast
-   ===================================================================== */
-.pm-dawn-sun {
-  position: absolute;
-  top: clamp(-14rem, -17vw, -8rem);
-  right: clamp(1rem, 7vw, 7rem);
-  width: clamp(16rem, 30vw, 30rem);
-  aspect-ratio: 1;
-  border-radius: 999px;
-  background: radial-gradient(
-    circle at 46% 48%,
-    oklch(0.985 0.055 90 / 0.76) 0%,
-    oklch(0.955 0.075 84 / 0.4) 34%,
-    oklch(0.93 0.065 82 / 0.12) 58%,
-    transparent 72%
-  );
-  filter: blur(3px);
-  animation: pm-dawn-breathe 16s ease-in-out infinite;
-}
-.pm-dawn-glow {
-  position: absolute;
-  inset-inline: -10%;
-  bottom: -22%;
-  height: 58%;
-  background: radial-gradient(
-    70% 80% at 50% 100%,
-    oklch(0.88 0.045 188 / 0.2),
-    transparent 72%
-  );
-  pointer-events: none;
-}
-.pm-cloud {
-  position: absolute;
-  border-radius: 999px;
-  background: radial-gradient(
-    ellipse at 50% 50%,
-    oklch(1 0 0 / 0.52) 0%,
-    oklch(1 0 0 / 0.18) 48%,
-    transparent 72%
-  );
-  filter: blur(18px);
-  animation: pm-cloud-drift 26s ease-in-out infinite;
-}
-/* Calm water as light and ruling rather than drawn curliques. The fine
-   horizontal lines read as a charted sea, the wash as dawn reflected in it. */
-.pm-sea {
-  position: absolute;
-  inset-inline: -4%;
-  bottom: -2%;
-  height: clamp(8rem, 24vh, 19rem);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      oklch(0.48 0.055 186 / 0.045) 0 1px,
-      transparent 1px 11px
-    ),
-    linear-gradient(to top, oklch(0.82 0.045 184 / 0.22), transparent 82%);
-  -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 96%);
-  mask-image: linear-gradient(to top, #000 18%, transparent 96%);
-}
-
-/* =====================================================================
-   The captain's registry: sign in and register
-   ---------------------------------------------------------------------
-   One landscape card with a stable footprint at every size class, so
-   switching between the two modes never resizes the frame. The left half
-   tells the harbor's story, the right half holds the form. Short landscape
-   screens fold into a compact centered card; tall narrow screens settle
-   into a single column.
-   ===================================================================== */
-.pm-auth-page {
-  --pm-auth-gutter: clamp(0.65rem, 3.2vmin, 1.25rem);
-  min-height: 100dvh;
-  padding: var(--pm-auth-gutter);
-  /* Keep the ledger clear of a landscape phone's notch and rounded sides. */
-  padding-left: max(var(--pm-auth-gutter), env(safe-area-inset-left));
-  padding-right: max(var(--pm-auth-gutter), env(safe-area-inset-right));
-}
-
-.pm-auth-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: min(30rem, 100%);
-  height: min(31.25rem, calc(100dvh - (var(--pm-auth-gutter) * 2)));
-  max-height: calc(100dvh - (var(--pm-auth-gutter) * 2));
-  border-radius: 1.5rem;
-  overflow: hidden;
-}
-
-/* The illustrated half. Warm dawn light, jade ranges, and a low sun,
-   painted as atmosphere rather than objects. */
-.pm-auth-art {
-  --pm-auth-ink: oklch(0.3 0.032 246);
-  --pm-auth-soft: oklch(0.41 0.032 238);
-  --pm-auth-gold: oklch(0.47 0.09 72);
-
-  display: none;
-  position: relative;
-  min-height: 0;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: clamp(1.35rem, 3vh, 1.7rem);
-  color: var(--pm-auth-ink);
-  border-right: 1px solid var(--border);
-  background:
-    radial-gradient(
-      92% 66% at 88% 8%,
-      oklch(0.945 0.06 86 / 0.7),
-      transparent 62%
-    ),
-    radial-gradient(
-      90% 70% at 0% 100%,
-      oklch(0.9 0.04 168 / 0.42),
-      transparent 66%
-    ),
-    linear-gradient(
-      158deg,
-      oklch(0.988 0.018 92) 0%,
-      oklch(0.967 0.027 118) 48%,
-      oklch(0.948 0.032 176) 100%
-    );
-}
-.dark .pm-auth-art {
-  --pm-auth-ink: oklch(0.95 0.012 90);
-  --pm-auth-soft: oklch(0.8 0.02 228);
-  --pm-auth-gold: oklch(0.85 0.09 82);
-
-  border-right-color: oklch(1 0 0 / 0.08);
-  background:
-    radial-gradient(
-      92% 66% at 88% 8%,
-      oklch(0.34 0.05 80 / 0.5),
-      transparent 62%
-    ),
-    radial-gradient(
-      90% 70% at 0% 100%,
-      oklch(0.28 0.04 190 / 0.5),
-      transparent 66%
-    ),
-    linear-gradient(
-      158deg,
-      oklch(0.255 0.032 235) 0%,
-      oklch(0.215 0.028 240) 100%
-    );
-}
-
-/* A fine gold frame inside the art, like a print mounted on the panel. */
-.pm-auth-art::before {
-  content: "";
-  position: absolute;
-  inset: 0.7rem;
-  z-index: 0;
-  border: 1px solid oklch(0.76 0.09 82 / 0.2);
-  border-radius: 1.1rem;
-  pointer-events: none;
-}
-.dark .pm-auth-art::before {
-  border-color: oklch(0.82 0.09 82 / 0.13);
-}
-
-.pm-auth-scene {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.pm-auth-scene-sun {
-  position: absolute;
-  top: 18%;
-  right: -8%;
-  width: 68%;
-  aspect-ratio: 1;
-  border-radius: 999px;
-  background: radial-gradient(
-    circle at 50% 50%,
-    oklch(0.9 0.095 84 / 0.4),
-    oklch(0.92 0.07 86 / 0.14) 48%,
-    transparent 70%
-  );
-  filter: blur(3px);
-}
-.dark .pm-auth-scene-sun {
-  background: radial-gradient(
-    circle at 50% 50%,
-    oklch(0.8 0.08 84 / 0.32),
-    oklch(0.66 0.06 80 / 0.1) 48%,
-    transparent 70%
-  );
-}
-.pm-auth-scene-range-far,
-.pm-auth-scene-range-near {
-  position: absolute;
-  inset-inline: -10%;
-  bottom: 0;
-}
-.pm-auth-scene-range-far {
-  height: 46%;
-  background:
-    radial-gradient(
-      48% 100% at 18% 100%,
-      oklch(0.64 0.045 176 / 0.16),
-      transparent 68%
-    ),
-    radial-gradient(
-      42% 100% at 46% 100%,
-      oklch(0.62 0.04 182 / 0.13),
-      transparent 66%
-    ),
-    radial-gradient(
-      54% 100% at 78% 100%,
-      oklch(0.63 0.045 170 / 0.15),
-      transparent 68%
-    );
-  filter: blur(7px);
-}
-.dark .pm-auth-scene-range-far {
-  background:
-    radial-gradient(
-      48% 100% at 18% 100%,
-      oklch(0.5 0.04 176 / 0.2),
-      transparent 68%
-    ),
-    radial-gradient(
-      42% 100% at 46% 100%,
-      oklch(0.48 0.04 182 / 0.16),
-      transparent 66%
-    ),
-    radial-gradient(
-      54% 100% at 78% 100%,
-      oklch(0.5 0.045 170 / 0.18),
-      transparent 68%
-    );
-}
-.pm-auth-scene-range-near {
-  height: 31%;
-  background:
-    radial-gradient(
-      46% 100% at 26% 100%,
-      oklch(0.52 0.045 184 / 0.19),
-      transparent 66%
-    ),
-    radial-gradient(
-      52% 100% at 64% 100%,
-      oklch(0.5 0.04 188 / 0.17),
-      transparent 64%
-    ),
-    radial-gradient(
-      40% 100% at 90% 100%,
-      oklch(0.53 0.045 180 / 0.15),
-      transparent 62%
-    );
-  filter: blur(2.5px);
-}
-.dark .pm-auth-scene-range-near {
-  background:
-    radial-gradient(
-      46% 100% at 26% 100%,
-      oklch(0.42 0.04 184 / 0.28),
-      transparent 66%
-    ),
-    radial-gradient(
-      52% 100% at 64% 100%,
-      oklch(0.4 0.04 188 / 0.24),
-      transparent 64%
-    ),
-    radial-gradient(
-      40% 100% at 90% 100%,
-      oklch(0.43 0.045 180 / 0.22),
-      transparent 62%
-    );
-}
-.pm-auth-scene-ridge {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 27%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    oklch(0.68 0.09 80 / 0.26) 12%,
-    oklch(0.76 0.1 82 / 0.42) 50%,
-    oklch(0.68 0.09 80 / 0.26) 88%,
-    transparent
-  );
-}
-.dark .pm-auth-scene-ridge {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    oklch(0.82 0.09 82 / 0.16) 12%,
-    oklch(0.86 0.1 84 / 0.28) 50%,
-    oklch(0.82 0.09 82 / 0.16) 88%,
-    transparent
-  );
-}
-.pm-auth-scene-sea {
-  position: absolute;
-  inset-inline: -6%;
-  bottom: -2%;
-  height: 27%;
-  background: linear-gradient(
-    to top,
-    oklch(0.8 0.045 182 / 0.22),
-    transparent 84%
-  );
-  -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 96%);
-  mask-image: linear-gradient(to top, #000 18%, transparent 96%);
-}
-.dark .pm-auth-scene-sea {
-  background: linear-gradient(
-    to top,
-    oklch(0.55 0.05 190 / 0.16),
-    transparent 84%
-  );
-}
-
-/* --- The story column --- */
-.pm-auth-identity {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.6rem;
-}
-.pm-auth-mark {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.72rem;
-  box-shadow: 0 3px 10px -5px oklch(0.33 0.07 168 / 0.42);
-}
-.pm-auth-mark-sm {
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 0.6rem;
-}
-.pm-auth-identity .pm-kicker {
-  font-size: 0.56rem;
-  letter-spacing: 0.1em;
-}
-.pm-auth-title-row {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.14rem;
-}
-.pm-auth-wordmark {
-  flex-shrink: 0;
-  font-size: 1.1rem;
-  line-height: 1.08;
-  font-weight: 600;
-}
-.pm-auth-identity-seal {
-  flex-shrink: 0;
-  border-radius: 0.28rem;
-  padding: 0.14rem 0.32rem;
-  font-size: 0.48rem;
-}
-.pm-auth-locale {
-  border: 1px solid oklch(0.42 0.035 80 / 0.14);
-  background: oklch(1 0 0 / 0.34);
-}
-.pm-auth-locale:hover {
-  background: oklch(1 0 0 / 0.62);
-}
-.dark .pm-auth-locale {
-  border-color: oklch(1 0 0 / 0.12);
-  background: oklch(1 0 0 / 0.05);
-}
-.dark .pm-auth-locale:hover {
-  background: oklch(1 0 0 / 0.1);
-}
-
-.pm-auth-hero {
-  position: relative;
-  z-index: 1;
-  margin-block: auto;
-  padding-block: clamp(0.9rem, 3vh, 1.6rem);
-  max-width: 19rem;
-}
-.pm-auth-tide {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-size: 1.15rem;
-  line-height: 1.05;
-  color: var(--pm-auth-gold);
-}
-.pm-auth-tide::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  max-width: 3.25rem;
-  background: linear-gradient(90deg, oklch(0.76 0.1 82 / 0.65), transparent);
-}
-.dark .pm-auth-tide::after {
-  background: linear-gradient(90deg, oklch(0.85 0.08 82 / 0.45), transparent);
-}
-.pm-auth-hero-title {
-  margin-top: 0.55rem;
-  font-size: clamp(1.55rem, 1.8vw, 1.75rem);
-  line-height: 1.08;
-  letter-spacing: -0.012em;
-  font-weight: 600;
-  color: var(--pm-auth-ink);
-}
-.pm-auth-hero-desc {
-  margin-top: 0.65rem;
-  max-width: 17rem;
-  font-size: 0.76rem;
-  line-height: 1.6;
-  color: var(--pm-auth-soft);
-}
-
-.pm-auth-note {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  border-radius: 0.85rem;
-  padding: 0.7rem 0.85rem 0.55rem;
-}
-.pm-auth-quote {
-  font-size: 1rem;
-  line-height: 1.3;
-  color: oklch(0.34 0.055 72);
-}
-.dark .pm-auth-quote {
-  color: oklch(0.91 0.04 82);
-}
-.pm-auth-note-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.7rem;
-  margin-top: 0.4rem;
-}
-.pm-auth-quote-by {
-  font-size: 0.54rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--pm-auth-gold);
-  text-align: right;
-}
-
-/* --- The form column --- */
-.pm-auth-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: clamp(1.05rem, 4vw, 1.6rem);
-}
-.pm-auth-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  width: 100%;
-  max-width: 20rem;
-  margin-inline: auto;
-}
-
-.pm-auth-brandbar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.55rem;
-  margin-bottom: clamp(0.7rem, 2.2vh, 1rem);
-}
-.pm-auth-brand-line {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.45rem;
-}
-.pm-auth-brand-name {
-  flex-shrink: 0;
-  font-size: 0.85rem;
-  line-height: 1.12;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.pm-auth-brand-tag {
-  font-size: 0.62rem;
-  line-height: 1.25;
-  color: var(--muted-foreground);
-}
-.pm-auth-brand-seal {
-  flex-shrink: 0;
-  border-radius: 0.3rem;
-  padding: 0.16rem 0.36rem;
-  font-size: 0.5rem;
-}
-
-.pm-auth-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-.pm-auth-heading {
-  margin-bottom: clamp(0.75rem, 2vh, 1rem);
-}
-.pm-auth-title {
-  font-size: clamp(1.35rem, 0.5vw + 1.1rem, 1.6rem);
-  line-height: 1.12;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-.pm-auth-sub {
-  margin-top: 0.35rem;
-  font-size: 0.78rem;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-}
-.pm-auth-notice {
-  margin-bottom: clamp(0.65rem, 1.8vh, 0.9rem);
-}
-
-.pm-auth-tabs-root {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.72rem;
-}
-.pm-auth-tabs {
-  /* The track's inset and border sit at the outer edges but not at the seam.
-     Matching the seam gap to twice that inset keeps the active pill and both
-     labels optically centered in their halves. */
-  --pm-auth-tab-inset: 0.16rem;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  /* The row must stay inside the track's padding. Otherwise the trigger's
-     line box and padding push the active thumb past the bottom edge. */
-  grid-template-rows: minmax(0, 1fr);
-  align-items: stretch;
-  gap: 0;
-  column-gap: calc(2 * var(--pm-auth-tab-inset) + 2px);
-  width: 100%;
-  height: 2rem;
-  margin: 0 auto;
-  padding: var(--pm-auth-tab-inset);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: oklch(0.951 0.014 88 / 0.8);
-}
-.pm-auth-tabs button {
-  height: 100%;
-  min-height: 0;
-  padding-block: 0;
-  line-height: 1;
-  font-size: 0.72rem;
-}
-.dark .pm-auth-tabs {
-  border-color: oklch(1 0 0 / 0.1);
-  background: oklch(1 0 0 / 0.05);
-}
-
-.pm-auth-form {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-.pm-auth-fields {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-.pm-auth-field {
-  min-width: 0;
-}
-.pm-auth-label {
-  font-size: 0.7rem;
-  line-height: 1;
-  font-weight: 600;
-}
-.pm-auth-hint {
-  font-size: 0.58rem;
-  line-height: 1.35;
-  color: var(--muted-foreground);
-}
-.pm-auth-input {
-  height: 2.25rem;
-  padding-inline: 0.72rem;
-  font-size: 0.8rem;
-}
-.pm-auth-submit {
-  height: 2.3rem;
-  margin-top: 0.75rem;
-  font-size: 0.8rem;
-}
-.pm-auth-quiet {
-  display: flex;
-  flex-shrink: 0;
-  align-items: flex-start;
-  gap: 0.45rem;
-  margin-top: 0.8rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid oklch(0.42 0.035 80 / 0.1);
-  color: var(--muted-foreground);
-}
-.dark .pm-auth-quiet {
-  border-top-color: oklch(1 0 0 / 0.08);
-}
-.pm-auth-quiet p {
-  font-size: 0.78rem;
-  line-height: 1.3;
-}
-
-/* Tablets and wider phones in portrait get a slightly more generous card. */
-@media (min-width: 640px) {
-  .pm-auth-card {
-    width: min(26rem, 100%);
-    height: min(32.5rem, calc(100dvh - (var(--pm-auth-gutter) * 2)));
-    border-radius: 1.6rem;
-  }
-  .pm-auth-panel {
-    padding: 1.6rem;
-  }
-}
-
-/* Laptops and iPads in landscape: the full two column registry card. The
-   fixed height is what keeps the frame steady while the form changes. */
-@media (min-width: 1024px) and (orientation: landscape) {
-  .pm-auth-page {
-    --pm-auth-gutter: 1.25rem;
-  }
-  .pm-auth-card {
-    width: min(48rem, 100%);
-    height: 30rem;
-    min-height: 0;
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-    border-radius: 1.6rem;
-  }
-  .pm-auth-art {
-    display: flex;
-  }
-  .pm-auth-brandbar {
-    display: none;
-  }
-  .pm-auth-panel {
-    padding: clamp(1.35rem, 3vh, 1.65rem);
-  }
-  .pm-auth-title {
-    font-size: clamp(1.4rem, 0.5vw + 1.25rem, 1.6rem);
-  }
-  .pm-auth-tabs-root {
-    gap: 0.72rem;
-  }
-}
-
-/* Phones and short windows in landscape: a compact card with the heading and
-   form in one column, centered so the mode switch sits on the card's axis.
-   The fields keep their two column rhythm so the register form never needs
-   to scroll on a phone. */
-@media (orientation: landscape) and (max-height: 640px) {
-  .pm-auth-page {
-    --pm-auth-gutter: 0.35rem;
-  }
-  .pm-auth-card {
-    width: min(34rem, 100%);
-    height: min(calc(100dvh - (var(--pm-auth-gutter) * 2)), 24rem);
-    min-height: 0;
-    max-height: none;
-    grid-template-columns: minmax(0, 1fr);
-    border-radius: 1.1rem;
-  }
-  .pm-auth-art {
-    display: none;
-  }
-  .pm-auth-brandbar {
-    display: flex;
-    gap: 0.45rem;
-  }
-  .pm-auth-panel {
-    padding: clamp(0.45rem, 1.6vh, 0.7rem) clamp(0.8rem, 2.4vw, 1.3rem);
-  }
-  .pm-auth-body {
-    max-width: 26rem;
-  }
-  .pm-auth-brandbar {
-    margin-bottom: 0.3rem;
-  }
-  .pm-auth-mark-sm {
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.55rem;
-  }
-  .pm-auth-brand-name {
-    font-size: 0.8rem;
-  }
-  .pm-auth-brand-tag {
-    font-size: 0.58rem;
-  }
-  .pm-auth-brand-seal {
-    font-size: 0.48rem;
-  }
-  .pm-auth-main {
-    justify-content: center;
-  }
-  .pm-auth-intro {
-    align-self: center;
-    padding-right: 0;
-  }
-  .pm-auth-heading {
-    width: fit-content;
-    max-width: 100%;
-    margin-inline: auto;
-    margin-bottom: 0.45rem;
-  }
-  .pm-auth-tabs-root {
-    align-self: stretch;
-    gap: 0.4rem;
-  }
-  .pm-auth-quiet {
-    display: none;
-  }
-  .pm-auth-title {
-    font-size: clamp(1rem, 1.2vh + 0.8rem, 1.3rem);
-  }
-  .pm-auth-sub {
-    margin-top: 0.25rem;
-    font-size: 0.65rem;
-    line-height: 1.4;
-  }
-  .pm-auth-tabs {
-    height: 1.9rem;
-  }
-  .pm-auth-tabs button {
-    font-size: 0.68rem;
-  }
-  .pm-auth-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.3rem 0.5rem;
-  }
-  .pm-auth-fields .pm-auth-field:nth-child(3):last-child {
-    grid-column: 1 / -1;
-  }
-  .pm-auth-field > div:first-child {
-    margin-bottom: 0.15rem;
-  }
-  .pm-auth-label {
-    font-size: 0.63rem;
-  }
-  .pm-auth-hint {
-    display: none;
-  }
-  .pm-auth-input {
-    height: 2rem;
-    padding-inline: 0.62rem;
-    font-size: 0.76rem;
-  }
-  .pm-auth-submit {
-    height: 2.05rem;
-    margin-top: 0.4rem;
-    font-size: 0.76rem;
-  }
-  .pm-auth-notice {
-    margin-bottom: 0.4rem;
-    padding: 0.3rem 0.55rem;
-    font-size: 0.66rem;
-  }
-}
-
-/* The shortest landscape phones: keep only what the form needs, and let
-   the two columns carry the height. */
-@media (orientation: landscape) and (max-height: 470px) {
-  .pm-auth-card {
-    border-radius: 0.9rem;
-  }
-  .pm-auth-panel {
-    padding: 0.4rem 0.65rem;
-  }
-  .pm-auth-brandbar {
-    gap: 0.4rem;
-    margin-bottom: 0.25rem;
-  }
-  .pm-auth-heading {
-    margin-bottom: 0.35rem;
-  }
-  .pm-auth-brand-tag {
-    display: none;
-  }
-  .pm-auth-mark-sm {
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: 0.5rem;
-  }
-  .pm-auth-brand-name {
-    font-size: 0.76rem;
-  }
-  .pm-auth-title {
-    font-size: 1rem;
-  }
-  .pm-auth-sub {
-    margin-top: 0.2rem;
-    max-width: 14rem;
-    font-size: 0.6rem;
-    line-height: 1.4;
-  }
-  .pm-auth-tabs {
-    height: 1.8rem;
-  }
-  .pm-auth-tabs button {
-    font-size: 0.66rem;
-  }
-  .pm-auth-fields {
-    gap: 0.25rem 0.45rem;
-  }
-  .pm-auth-field > div:first-child {
-    margin-bottom: 0.1rem;
-  }
-  .pm-auth-label {
-    font-size: 0.6rem;
-  }
-  .pm-auth-input {
-    height: 1.9rem;
-    padding-inline: 0.55rem;
-    font-size: 0.72rem;
-  }
-  .pm-auth-submit {
-    height: 1.9rem;
-    margin-top: 0.3rem;
-    font-size: 0.72rem;
-  }
-  .pm-auth-notice {
-    margin-bottom: 0.3rem;
-    padding: 0.25rem 0.45rem;
-    font-size: 0.62rem;
-  }
-}
-@keyframes pm-dawn-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.035);
-    opacity: 1;
-  }
-}
-@keyframes pm-cloud-drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(18px, -7px, 0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pm-dawn-sun,
-  .pm-cloud {
-    animation: none;
-  }
-}
-
-/* =====================================================================
-   Responsive fit rules
-   Everything that can hold a long room name, a localized phrase, or a
-   growing dialog body is allowed to wrap or scroll. Nothing may be clipped
-   just because a child is wider or taller than its parent.
-   ===================================================================== */
-.pm-fit {
-  min-width: 0;
-  min-height: 0;
-}
-
-/* Phones in landscape are too short to hold the whole game screen at once:
-   the play area was squeezed to a sliver between the bars. There the page
-   scrolls instead, each phase takes the height it needs, and the tab bar and
-   command bar stay in reach. Larger screens keep the fixed frame. */
-@media (max-height: 520px) and (max-width: 1023px) {
-  .pm-game {
-    overflow-y: auto;
-  }
-  .pm-game > main,
-  .pm-game-tabs,
-  .pm-game-voyage,
-  .pm-game-voyage > section,
-  .pm-game-stage,
-  .pm-game-stage > div,
-  .pm-game-stage > div > div {
-    flex: none;
-    height: auto;
-    overflow: visible;
-  }
-  .pm-game-tabbar,
-  .pm-game-controls {
-    position: sticky;
-    z-index: 20;
-    /* Content scrolls underneath, so the bars need a solid backing. */
-    background: var(--background);
-    border-radius: 1rem;
-  }
-  .pm-game-tabbar {
-    top: 0;
-  }
-  .pm-game-controls {
-    bottom: 0;
-  }
-  .pm-game-stage > div > div {
-    scroll-margin-top: 2.5rem;
-  }
-  /* The other tabs keep scrolling inside themselves, a screen at a time. */
-  .pm-game-side {
-    flex: none;
-    height: calc(100dvh - 2.5rem);
-  }
-}
-.pm-dialog-shell {
-  max-height: calc(100dvh - 1.5rem);
-}
-
-/* Manuals: the tutorial, the Navigation Guide, the Trade Strategy Advice and
-   the Fleet guide share one book (ManualDialog.tsx). The frame has a fixed
-   size for each screen class instead of following its page, so turning a
-   page never moves the header, the contents or the footer: only the page
-   scrolls. Phones keep the contents as a strip above the page; from 640px
-   up the contents sit in a column beside it, which also holds the page to
-   a comfortable reading width. */
-.pm-manual-dialog {
-  width: calc(100dvw - 1.5rem);
-  height: min(38rem, calc(100dvh - 1.5rem));
-}
-.pm-manual-dialog > .pm-scroll {
-  grid-template-rows: auto minmax(0, 1fr);
-  align-content: stretch;
-  gap: 0.85rem;
-  overflow: hidden;
-}
-.pm-manual-body {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 0.75rem;
-  min-height: 0;
-}
-.pm-manual-rail {
-  display: flex;
-  gap: 0.2rem;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding: 0.25rem;
-  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-  border-radius: 1rem;
-  background: color-mix(in oklab, var(--secondary) 55%, transparent);
-}
-.pm-manual-tab {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid transparent;
-  border-radius: 0.75rem;
-  color: color-mix(in oklab, var(--foreground) 70%, transparent);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color 150ms,
-    background-color 150ms,
-    box-shadow 150ms;
-}
-.pm-manual-tab:hover {
-  background: color-mix(in oklab, var(--card) 55%, transparent);
-  color: var(--foreground);
-}
-.pm-manual-tab:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 35%, transparent);
-}
-.pm-manual-tab[aria-current] {
-  border-color: color-mix(in oklab, var(--foreground) 10%, transparent);
-  background: var(--card);
-  color: var(--foreground);
-  font-weight: 600;
-  box-shadow: 0 2px 7px -4px oklch(0.3 0.04 80 / 0.24);
-}
-.pm-manual-tab-icon {
-  width: 1.2rem;
-  flex-shrink: 0;
-  text-align: center;
-}
-.pm-manual-page {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 0.35rem;
-}
-.pm-manual-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  margin-bottom: 0.65rem;
-  font-family: var(--font-display);
-  font-size: 1.08rem;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.012em;
-}
-
-/* One reading style for every manual page: the same size, leading and
-   spacing whether the page is tutorial markup or a rules section. */
-.pm-manual-prose {
-  color: color-mix(in oklab, var(--foreground) 90%, transparent);
-  font-size: 13.5px;
-  line-height: 1.65;
-  overflow-wrap: break-word;
-}
-.pm-manual-prose > * + * {
-  margin-top: 0.6rem;
-}
-.pm-manual-prose > [data-mark] + [data-mark],
-.pm-manual-prose li + li {
-  margin-top: 0.3rem;
-}
-.pm-manual-prose strong {
-  color: var(--foreground);
-  font-weight: 600;
-}
-.pm-manual-prose li,
-.pm-manual-prose [data-mark] {
-  position: relative;
-  padding-left: 1.15rem;
-}
-.pm-manual-prose li::before,
-.pm-manual-prose [data-mark]::before {
-  content: "•";
-  position: absolute;
-  left: 0.2rem;
-  color: var(--muted-foreground);
-}
-.pm-manual-prose [data-mark]::before {
-  content: attr(data-mark);
-}
-.pm-manual-prose [data-kind="step"] {
-  padding-left: 1.6rem;
-}
-.pm-manual-prose [data-kind="step"]::before {
-  left: 0;
-  font-variant-numeric: tabular-nums;
-}
-.pm-manual-prose [data-kind="aside"] {
-  padding-left: 2.6rem;
-  color: var(--muted-foreground);
-}
-.pm-manual-prose [data-kind="aside"]::before {
-  left: 1.4rem;
-}
-.pm-manual-prose kbd {
-  padding: 0.05rem 0.4rem;
-  border: 1px solid color-mix(in oklab, var(--foreground) 16%, transparent);
-  border-bottom-width: 2px;
-  border-radius: 0.35rem;
-  background: var(--card);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-.pm-manual-closing {
-  padding-top: 0.4rem;
-  color: var(--muted-foreground);
-  text-align: center;
-}
-.pm-tut-fine {
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-/* Tutorial callouts, tinted from the theme rather than fixed hex colors so
-   they sit in the same palette as the rest of the harbor. */
-.pm-tut-tip,
-.pm-tut-note,
-.pm-tut-alert,
-.pm-tut-finale {
-  padding: 0.6rem 0.8rem;
-  border: 1px solid;
-  border-radius: 0.75rem;
-  font-size: 13px;
-  line-height: 1.55;
-}
-.pm-tut-tip {
-  border-color: color-mix(in oklab, var(--gold) 55%, transparent);
-  background: color-mix(in oklab, var(--gold) 14%, transparent);
-}
-.pm-tut-note {
-  border-color: color-mix(in oklab, var(--tide) 28%, transparent);
-  background: color-mix(in oklab, var(--tide) 8%, transparent);
-}
-.pm-tut-alert {
-  padding: 0.75rem;
-  border-color: color-mix(in oklab, var(--destructive) 38%, transparent);
-  background: color-mix(in oklab, var(--destructive) 10%, transparent);
-  color: color-mix(in oklab, var(--destructive) 78%, var(--foreground));
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.6;
-  text-align: center;
-}
-.pm-tut-finale {
-  padding: 0.75rem;
-  border-color: color-mix(in oklab, var(--primary) 30%, transparent);
-  background: color-mix(in oklab, var(--primary) 8%, transparent);
-  font-size: 14px;
-  text-align: center;
-}
-.pm-tut-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-  gap: 0.5rem;
-}
-.pm-tut-wide {
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-}
-.pm-tut-step {
-  padding: 0.5rem 0.65rem;
-  border-left: 3px solid color-mix(in oklab, var(--tone) 72%, transparent);
-  border-radius: 0.6rem;
-  background: color-mix(in oklab, var(--tone) 9%, transparent);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.pm-tut-step span {
-  color: var(--muted-foreground);
-  font-size: 11.5px;
-}
-.pm-tut-bill {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.pm-tut-bill-icon {
-  font-size: 1.35rem;
-  line-height: 1;
-}
-.pm-tut-step[data-tone="teal"] {
-  --tone: oklch(0.55 0.09 185);
-}
-.pm-tut-step[data-tone="violet"] {
-  --tone: oklch(0.55 0.14 305);
-}
-.pm-tut-step[data-tone="jade"] {
-  --tone: var(--primary);
-}
-.pm-tut-step[data-tone="amber"] {
-  --tone: oklch(0.7 0.14 65);
-}
-.pm-tut-step[data-tone="indigo"] {
-  --tone: oklch(0.5 0.12 275);
-}
-.pm-tut-step[data-tone="sky"] {
-  --tone: var(--tide);
-}
-.pm-tut-step[data-tone="gold"] {
-  --tone: var(--gold);
-}
-.pm-tut-step[data-tone="rose"] {
-  --tone: oklch(0.6 0.16 5);
-}
-
-@media (min-width: 640px) {
-  .pm-manual-dialog {
-    width: min(calc(100dvw - 2rem), 48rem);
-    height: min(38rem, calc(100dvh - 2rem));
-  }
-  .pm-manual-body {
-    grid-template-columns: 12rem minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: 1.25rem;
-  }
-  .pm-manual-rail {
-    flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .pm-manual-tab {
-    align-items: flex-start;
-    white-space: normal;
-  }
-}
-@media (min-width: 1024px) {
-  .pm-manual-dialog {
-    height: min(38rem, calc(100dvh - 3rem));
-  }
-}
-
-/* The two creation dialogs keep a wide, low shape: the choices that make
-   up the decision sit in columns, and every row that reads as a whole
-   (the note, an error, the actions) spans the full width. */
-@media (min-width: 640px) {
-  .pm-chart-form {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 0.85rem 1rem;
-  }
-  .pm-chart-form > * {
-    min-width: 0;
-  }
-  .pm-chart-mode,
-  .pm-chart-waters,
-  .pm-chart-seal,
-  .pm-chart-shared,
-  .pm-chart-error,
-  .pm-chart-actions {
-    grid-column: 1 / -1;
-  }
-  /* The voyage and water cards carry a lot of small print, so the
-     creation dialog trims their padding and type a little to keep the
-     whole form in view without a scroll. */
-  .pm-chart-form .pm-chart-mode button,
-  .pm-chart-form .pm-chart-waters button,
-  .pm-solo-form .pm-solo-waters button {
-    padding: 0.55rem 0.65rem;
-  }
-  .pm-chart-form .pm-create-tagline,
-  .pm-solo-form .pm-create-tagline {
-    font-size: 10.5px;
-    line-height: 1.35;
-  }
-  /* The seal strip fills the width, so its detail card sits beside the
-     buttons rather than under them. */
-  .pm-seal-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 0.5rem 0.75rem;
-  }
-  .pm-seal-split > :first-child {
-    grid-column: 1 / -1;
-  }
-  .pm-seal-split > .grid {
-    grid-column: 1;
-  }
-  .pm-seal-split > :last-child {
-    grid-column: 2;
-    margin-top: 0;
-  }
-}
-@media (min-width: 768px) {
-  .pm-solo-form {
-    display: grid;
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-    align-items: start;
-    gap: 0.85rem 1rem;
-  }
-  .pm-solo-form > * {
-    min-width: 0;
-  }
-  .pm-solo-note,
-  .pm-solo-error,
-  .pm-solo-actions {
-    grid-column: 1 / -1;
-  }
-  .pm-solo-name {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .pm-solo-waters {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .pm-solo-seal {
-    grid-column: 1;
-    grid-row: 4;
-  }
-  .pm-solo-origin {
-    grid-column: 2;
-    grid-row: 2 / span 3;
-  }
-}
-@media (max-height: 640px) and (orientation: landscape) {
-  .pm-dialog-shell {
-    max-height: calc(100dvh - 0.75rem);
-  }
-  .pm-dialog-shell > div {
-    padding: 1rem;
-  }
-  /* Short landscape screens trade the book's height for its width and trim
-     its padding, so the page keeps most of the frame. */
-  .pm-manual-dialog {
-    width: min(calc(100dvw - 1.5rem), 50rem);
-    height: calc(100dvh - 0.75rem);
-  }
-  .pm-manual-dialog > .pm-scroll {
-    gap: 0.55rem;
-    padding: 0.8rem 1rem;
-  }
-  .pm-manual-dialog > .pm-dialog-footer {
-    padding: 0.45rem 1rem;
-  }
-  .pm-manual-dialog .pm-manual-skip {
-    margin-top: 0.25rem;
-  }
-  .pm-manual-heading {
-    margin-bottom: 0.45rem;
-  }
-
-  /* On a short landscape screen the creation dialogs keep their column
-     shape but trim their padding, so the action row stays within reach. */
-  .pm-chart-dialog,
-  .pm-solo-dialog {
-    width: calc(100% - 1rem) !important;
-    max-width: 48rem !important;
-  }
-  .pm-chart-dialog > div,
-  .pm-solo-dialog > div {
-    gap: 0.65rem;
-    padding: 0.9rem 1rem;
-  }
-  .pm-chart-dialog [data-slot="dialog-header"],
-  .pm-solo-dialog [data-slot="dialog-header"] {
-    gap: 0.3rem;
-    padding-right: 2.25rem;
-  }
-  .pm-chart-dialog [data-slot="dialog-title"],
-  .pm-solo-dialog [data-slot="dialog-title"] {
-    font-size: 1.16rem;
-  }
-  .pm-chart-dialog [data-slot="dialog-description"],
-  .pm-solo-dialog [data-slot="dialog-description"] {
-    font-size: 12px;
-    line-height: 1.45;
-  }
-  .pm-chart-dialog input,
-  .pm-solo-dialog input {
-    height: 2.3rem;
-  }
-  .pm-chart-waters button,
-  .pm-solo-waters button {
-    padding: 0.5rem;
-  }
-  .pm-chart-dialog .pm-create-tagline,
-  .pm-solo-dialog .pm-create-tagline {
-    font-size: 10.5px;
-    line-height: 1.3;
-  }
-  .pm-chart-actions button,
-  .pm-solo-actions button {
-    height: 2.1rem;
-  }
-}
-
-@media (max-height: 560px) and (orientation: landscape) {
-  .pm-dialog-shell {
-    max-height: calc(100dvh - 0.5rem);
-  }
-  .pm-manual-dialog {
-    width: min(calc(100dvw - 1rem), 50rem);
-    height: calc(100dvh - 0.5rem);
-  }
-  .pm-manual-dialog > .pm-scroll {
-    gap: 0.45rem;
-    padding: 0.65rem 0.95rem;
-  }
-  .pm-manual-dialog > .pm-dialog-footer {
-    padding: 0.35rem 0.95rem;
-  }
-  .pm-manual-dialog .pm-manual-skip {
-    margin-top: 0.15rem;
-  }
-  /* The title alone names the book here; its lead line gives its height
-     back to the page. */
-  .pm-manual-header [data-slot="dialog-description"] {
-    display: none;
-  }
-  .pm-manual-body {
-    grid-template-columns: 10.5rem minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: 0.9rem;
-  }
-  /* The contents sit beside the page here even under 640px wide, so they
-     read down as a list, as they do on wider screens, rather than as one
-     sideways strip squeezed into the narrow column. */
-  .pm-manual-rail {
-    flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .pm-manual-tab {
-    align-items: flex-start;
-    white-space: normal;
-  }
-  .pm-manual-heading {
-    font-size: 1rem;
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   api,
   apiErrorText,
@@ -34,16 +34,26 @@ import {
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "@/lib/game/difficulty";
 import { sealByLevel, sealName } from "@/lib/game/seals";
 import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BookOpen, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  EmptyState,
+  Grid,
+  Notice,
+  Pill,
+  SectionLabel,
+  type Tone,
+} from "./shared";
 
 // [HORIZON 09] The Almanac: the Captain's Legacy card's book. Renown opens
 // its pages; each entry is blank until it has been offered, and carries a
@@ -55,29 +65,19 @@ import { cn } from "@/lib/utils";
 // a boon that no longer exists. While it is open it fetches fresh, since the
 // voyage that just ended may have added a record.
 
-function entryBadge(entry: AlmanacPageEntry, locale: Locale) {
+function entryBadge(
+  entry: AlmanacPageEntry,
+  locale: Locale,
+): { label: string; tone: Tone } {
   const zh = locale === "zh";
   if (!entry.unlocked)
     return {
       label: zh ? `名望 ${entry.unlockLevel}` : `Renown ${entry.unlockLevel}`,
-      className: "border-foreground/10 text-muted-foreground",
+      tone: "ink",
     };
-  if (entry.used)
-    return {
-      label: zh ? "已用" : "Used",
-      className:
-        "border-teal-600/30 bg-teal-500/[0.12] text-teal-800 dark:text-teal-300",
-    };
-  if (entry.seen)
-    return {
-      label: zh ? "已见" : "Seen",
-      className:
-        "border-amber-600/30 bg-amber-500/[0.12] text-amber-800 dark:text-amber-300",
-    };
-  return {
-    label: zh ? "未发现" : "Undiscovered",
-    className: "border-foreground/10 text-muted-foreground",
-  };
+  if (entry.used) return { label: zh ? "已用" : "Used", tone: "jade" };
+  if (entry.seen) return { label: zh ? "已见" : "Seen", tone: "gold" };
+  return { label: zh ? "未发现" : "Undiscovered", tone: "ink" };
 }
 
 // [BILINGUAL] Page names and summaries come off the server in English. This
@@ -145,49 +145,27 @@ function EntryCard({
   return (
     <div
       data-almanac-key={entry.key}
-      className={cn(
-        "rounded-xl border p-2.5",
-        blank
-          ? "border-dashed border-foreground/15 bg-card/30"
-          : "border-foreground/[0.08] bg-card/55",
-      )}
+      data-locked={blank}
+      className={cn("pm-card gap-1 px-3 py-2.5", blank && "border-dashed")}
     >
-      <div className="flex min-w-0 items-start gap-2">
-        <span
-          className={cn(
-            "grid size-7 shrink-0 place-items-center rounded-lg border text-[14px]",
-            blank
-              ? "border-foreground/10 bg-card/40 opacity-45"
-              : "border-teal-600/20 bg-teal-500/[0.08]",
-          )}
-        >
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="text-lg leading-none" aria-hidden>
           {blank ? "🔒" : entry.icon}
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-            <div className="min-w-0 text-[12px] font-semibold pm-wrap">
-              {blank ? (zh ? "空白页" : "A blank page") : text.name}
-            </div>
-            <span
-              className={cn(
-                "rounded-full border px-1.5 py-0.5 text-[9px] font-semibold tracking-wide uppercase",
-                badge.className,
-              )}
-            >
-              {badge.label}
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-            {!entry.unlocked
-              ? zh
-                ? `名望 ${entry.unlockLevel} 级解锁。`
-                : `Unlocks at Renown ${entry.unlockLevel}.`
-              : !entry.seen
-                ? hint
-                : text.summary}
-          </p>
-        </div>
+        <h4 className="pm-wrap min-w-0 flex-1 text-sm leading-tight font-bold">
+          {blank ? (zh ? "空白页" : "A blank page") : text.name}
+        </h4>
+        <Pill tone={badge.tone}>{badge.label}</Pill>
       </div>
+      <p className="pm-wrap text-xs text-muted-foreground">
+        {!entry.unlocked
+          ? zh
+            ? `名望 ${entry.unlockLevel} 级解锁。`
+            : `Unlocks at Renown ${entry.unlockLevel}.`
+          : !entry.seen
+            ? hint
+            : text.summary}
+      </p>
     </div>
   );
 }
@@ -205,21 +183,19 @@ function FleetPageCard({
   return (
     <div
       data-fleet-almanac-key={page.key}
-      className="rounded-xl border border-foreground/[0.08] bg-card/55 p-2.5"
+      className="pm-card gap-1 px-3 py-2.5"
     >
-      <div className="flex min-w-0 items-start gap-2">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-teal-600/20 bg-teal-500/[0.08] text-[14px]">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="text-lg leading-none" aria-hidden>
           {page.icon}
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="min-w-0 text-[12px] font-semibold pm-wrap">
-            {zh ? page.name.zh : page.name.en}
-          </div>
-          <p className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
-            {zh ? page.summary.zh : page.summary.en}
-          </p>
-        </div>
+        <h4 className="pm-wrap min-w-0 text-sm leading-tight font-bold">
+          {zh ? page.name.zh : page.name.en}
+        </h4>
       </div>
+      <p className="pm-wrap text-xs text-muted-foreground">
+        {zh ? page.summary.zh : page.summary.en}
+      </p>
     </div>
   );
 }
@@ -289,37 +265,45 @@ function VoyageCard({
       : "",
   ].filter(Boolean);
   return (
-    <div className="rounded-xl border border-foreground/[0.08] bg-card/55 p-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-        <div className="text-[12px] font-semibold">
+    <div className="pm-card gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h4 className="pm-wrap text-sm font-bold">
           {difficulty.icon} {tn(difficulty, "name", locale)}
           {seal
             ? ` · ${tn(seal, "name", locale)}`
             : voyage.seal > 0
               ? ` · ${sealName(voyage.seal)}`
               : ""}
-        </div>
-        <div className="text-[10px] text-muted-foreground">
-          {date.toLocaleDateString(zh ? "zh-CN" : "en-US")} ·{" "}
-          {voyage.mode === "horizon"
-            ? zh
-              ? "远洋"
-              : "Horizon"
-            : zh
-              ? "经典"
-              : "Classic"}
-          {voyage.dayKey ? (zh ? " · 每日" : " · Daily") : ""}
-        </div>
+        </h4>
+        <Pill tone={voyage.outcome === "completed" ? "jade" : "amber"}>
+          {outcome}
+        </Pill>
       </div>
-      <div className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
+      <p className="text-xs text-muted-foreground">
+        {date.toLocaleDateString(zh ? "zh-CN" : "en-US")} ·{" "}
+        {voyage.mode === "horizon"
+          ? zh
+            ? "远洋"
+            : "Horizon"
+          : zh
+            ? "经典"
+            : "Classic"}
+        {voyage.dayKey ? (zh ? " · 每日" : " · Daily") : ""}
+      </p>
+      <p className="pm-num text-sm font-semibold">
+        {zh
+          ? `通过 ${voyage.legsCleared} 个航段 · 声望 ${voyage.reputation} · 金币 ${voyage.gold}`
+          : `${voyage.legsCleared} leg${voyage.legsCleared === 1 ? "" : "s"} cleared · ${voyage.reputation} Reputation · ${voyage.gold} Gold`}
+      </p>
+      <p className="pm-wrap text-xs text-muted-foreground">
         {origin
           ? `${origin.icon} ${tn(origin, "name", locale)}`
           : zh
             ? "未记出身"
             : "No origin recorded"}
         {route ? (zh ? ` · 航线：${route}` : ` · Route: ${route}`) : ""}
-      </div>
-      <div className="mt-1 text-[11px] leading-snug text-muted-foreground pm-wrap">
+      </p>
+      <p className="pm-wrap text-xs text-muted-foreground">
         {buildParts.length
           ? zh
             ? `最终配置：${buildParts.join(" · ")}`
@@ -327,15 +311,7 @@ function VoyageCard({
           : zh
             ? "未记最终配置"
             : "No final build recorded"}
-      </div>
-      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[10px]">
-        <span className="font-semibold">{outcome}</span>
-        <span className="text-muted-foreground">
-          {zh
-            ? `通过 ${voyage.legsCleared} 个航段 · 声望 ${voyage.reputation} · 金币 ${voyage.gold}`
-            : `${voyage.legsCleared} leg${voyage.legsCleared === 1 ? "" : "s"} cleared · ${voyage.reputation} Reputation · ${voyage.gold} Gold`}
-        </span>
-      </div>
+      </p>
     </div>
   );
 }
@@ -351,6 +327,8 @@ export function AlmanacBook({
   const zh = locale === "zh";
   const [book, setBook] = useState<AlmanacResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const pageRef = useRef<HTMLDivElement>(null);
   // [FLEET 11] The Fleet tab appears only while the server has Fleet on,
   // so an ordinary book looks exactly as it did before.
   const [fleetEnabled, setFleetEnabled] = useState(false);
@@ -387,22 +365,36 @@ export function AlmanacBook({
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, [open, attempt]);
 
   const schedule = zh
     ? (book?.scheduleZh ?? book?.schedule ?? [])
     : (book?.schedule ?? []);
 
+  const contents: { value: string; label: string; count?: string }[] = [
+    ...ALMANAC_TYPE_ORDER.map((type) => {
+      const pages = book?.entries.filter((e) => e.type === type);
+      return {
+        value: type,
+        label: (zh ? ALMANAC_TYPE_LABEL_ZH : ALMANAC_TYPE_LABEL)[type],
+        count: pages && `${pages.filter((e) => e.seen).length}/${pages.length}`,
+      };
+    }),
+    ...(fleetEnabled
+      ? [{ value: "fleet", label: zh ? "同舟航程" : "Fleet Voyage" }]
+      : []),
+    { value: "voyages", label: zh ? "航程" : "Voyages" },
+    { value: "renown", label: zh ? "名望开启之物" : "What Renown opens" },
+  ];
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88vh] overflow-hidden sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-lg border border-teal-600/25 bg-teal-500/[0.12] text-teal-800 dark:text-teal-300">
-              <BookOpen className="h-4 w-4" />
-            </span>
-            {zh ? "航海宝鉴" : "The Almanac"}
-          </DialogTitle>
+      {/* The same book as the guides: a frame that never changes size, with
+          the contents beside the page. Only the page scrolls, so a short tab
+          cannot shrink the book and move it on screen. */}
+      <DialogContent size="xl" className="pm-manual-dialog">
+        <DialogHeader icon={<BookOpen />}>
+          <DialogTitle>{zh ? "航海宝鉴" : "The Almanac"}</DialogTitle>
           <DialogDescription>
             {zh
               ? "丝路为你展开的一切。名望开启书页，每一页在你初次见到和被真正选用时，都会留下印记。"
@@ -410,50 +402,65 @@ export function AlmanacBook({
           </DialogDescription>
         </DialogHeader>
 
-        {error ? (
-          <div className="rounded-xl border border-red-600/25 bg-red-500/[0.07] p-3 text-[12px] text-red-800 dark:text-red-300">
-            {apiErrorText(
-              error,
-              locale,
-              "The book would not open.",
-              "书卷未能打开。",
-            )}
-          </div>
-        ) : !book ? (
-          <div className="grid place-items-center py-10 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" />
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px]">
-              <div className="font-semibold">
-                {zh
-                  ? `名望 ${book.renownLevel} · 已见 ${book.counts.seen} / ${book.counts.total} 页 · 已用 ${book.counts.used}`
-                  : `Renown ${book.renownLevel} · ${book.counts.seen} of ${book.counts.total} pages seen · ${book.counts.used} used`}
-              </div>
-            </div>
-            <Tabs defaultValue="curio" className="min-h-0">
-              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-                {ALMANAC_TYPE_ORDER.map((type) => (
-                  <TabsTrigger key={type} value={type} className="text-[11px]">
-                    {(zh ? ALMANAC_TYPE_LABEL_ZH : ALMANAC_TYPE_LABEL)[type]}
-                  </TabsTrigger>
-                ))}
-                {fleetEnabled && (
-                  <TabsTrigger value="fleet" className="text-[11px]">
-                    {zh ? "同舟航程" : "Fleet Voyage"}
-                  </TabsTrigger>
+        <TabsPrimitive.Root
+          defaultValue="curio"
+          orientation="vertical"
+          className="pm-dialog-body"
+          // Each tab opens at its top, wherever the last one was left.
+          onValueChange={() => pageRef.current?.scrollTo({ top: 0 })}
+        >
+          <TabsPrimitive.List className="pm-manual-rail pm-scroll">
+            {contents.map(({ value, label, count }) => (
+              <TabsPrimitive.Trigger
+                key={value}
+                value={value}
+                className="pm-manual-tab justify-between"
+              >
+                {label}
+                {count && (
+                  <span className="pm-num text-2xs font-semibold text-muted-foreground">
+                    {count}
+                  </span>
                 )}
-                <TabsTrigger value="voyages" className="text-[11px]">
-                  {zh ? "航程" : "Voyages"}
-                </TabsTrigger>
-              </TabsList>
-              {/* A fixed height, not a cap: a short tab (Origins, Voyages)
-                  would otherwise shrink the book and move it on screen. */}
-              <div className="h-[46vh] overflow-y-auto pr-1">
+              </TabsPrimitive.Trigger>
+            ))}
+          </TabsPrimitive.List>
+          <div ref={pageRef} className="pm-manual-page pm-scroll">
+            {error ? (
+              <Notice
+                tone="rose"
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setError(null);
+                      setAttempt((n) => n + 1);
+                    }}
+                  >
+                    {zh ? "再试一次" : "Try again"}
+                  </Button>
+                }
+              >
+                {apiErrorText(
+                  error,
+                  locale,
+                  "The book would not open.",
+                  "书卷未能打开。",
+                )}
+              </Notice>
+            ) : !book ? (
+              <div className="grid h-full place-items-center text-muted-foreground">
+                <Loader2
+                  className="size-6 animate-spin"
+                  aria-label={zh ? "加载中…" : "Loading…"}
+                />
+              </div>
+            ) : (
+              <>
                 {ALMANAC_TYPE_ORDER.map((type) => (
-                  <TabsContent key={type} value={type} className="mt-2">
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <TabsPrimitive.Content key={type} value={type}>
+                    <Grid min="15rem" data-fill className="gap-2">
                       {book.entries
                         .filter((e) => e.type === type)
                         .map((entry) => (
@@ -464,66 +471,73 @@ export function AlmanacBook({
                             locale={locale}
                           />
                         ))}
-                    </div>
-                  </TabsContent>
+                    </Grid>
+                  </TabsPrimitive.Content>
                 ))}
                 {fleetEnabled && (
-                  <TabsContent value="fleet" className="mt-2">
-                    <div className="space-y-3">
-                      {FLEET_ALMANAC_GROUPS.map((group) => (
-                        <section key={group.id}>
-                          <div className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                            {zh ? group.name.zh : group.name.en}
-                          </div>
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {FLEET_ALMANAC_PAGES.filter(
-                              (page) => page.group === group.id,
-                            ).map((page) => (
-                              <FleetPageCard
-                                key={page.key}
-                                page={page}
-                                locale={locale}
-                              />
-                            ))}
-                          </div>
-                        </section>
-                      ))}
-                    </div>
-                  </TabsContent>
+                  <TabsPrimitive.Content value="fleet" className="grid gap-4">
+                    {FLEET_ALMANAC_GROUPS.map((group) => (
+                      <section key={group.id} className="grid gap-1.5">
+                        <SectionLabel>
+                          {zh ? group.name.zh : group.name.en}
+                        </SectionLabel>
+                        <Grid min="15rem" data-fill className="gap-2">
+                          {FLEET_ALMANAC_PAGES.filter(
+                            (page) => page.group === group.id,
+                          ).map((page) => (
+                            <FleetPageCard
+                              key={page.key}
+                              page={page}
+                              locale={locale}
+                            />
+                          ))}
+                        </Grid>
+                      </section>
+                    ))}
+                  </TabsPrimitive.Content>
                 )}
-                <TabsContent value="voyages" className="mt-2">
+                <TabsPrimitive.Content value="voyages" className="grid gap-2">
                   {book.voyages.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-foreground/15 p-4 text-center text-[12px] text-muted-foreground">
-                      {zh
-                        ? "尚无完成的航程。书卷会记住每一段走完的路。"
-                        : "No voyage has finished yet. The book remembers the ones that do."}
-                    </div>
+                    <EmptyState
+                      title={
+                        zh
+                          ? "尚无完成的航程。书卷会记住每一段走完的路。"
+                          : "No voyage has finished yet. The book remembers the ones that do."
+                      }
+                    />
                   ) : (
-                    <div className="space-y-2">
-                      {book.voyages.map((voyage) => (
-                        <VoyageCard
-                          key={voyage.id}
-                          voyage={voyage}
-                          locale={locale}
-                        />
-                      ))}
-                    </div>
+                    book.voyages.map((voyage) => (
+                      <VoyageCard
+                        key={voyage.id}
+                        voyage={voyage}
+                        locale={locale}
+                      />
+                    ))
                   )}
-                </TabsContent>
-              </div>
-            </Tabs>
-            <div className="border-t border-foreground/[0.06] pt-2">
-              <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                {zh ? "名望开启之物" : "What Renown opens"}
-              </div>
-              <ul className="mt-1 space-y-0.5 text-[10px] leading-snug text-muted-foreground">
-                {schedule.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          </>
-        )}
+                </TabsPrimitive.Content>
+                <TabsPrimitive.Content value="renown">
+                  <ul className="pm-manual-prose">
+                    {schedule.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </TabsPrimitive.Content>
+              </>
+            )}
+          </div>
+        </TabsPrimitive.Root>
+
+        <DialogFooter className="justify-between">
+          <span className="pm-num min-w-0 flex-1 basis-48 text-xs font-semibold text-muted-foreground">
+            {book &&
+              (zh
+                ? `名望 ${book.renownLevel} · 已见 ${book.counts.seen} / ${book.counts.total} 页 · 已用 ${book.counts.used}`
+                : `Renown ${book.renownLevel} · ${book.counts.seen} of ${book.counts.total} pages seen · ${book.counts.used} used`)}
+          </span>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {zh ? "合上" : "Close"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -10,7 +10,7 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import React from "react";
@@ -27,7 +27,18 @@ export function currentLocale(): Locale {
   return readStoredLocale();
 }
 
+// The choice made since this page loaded, for a browser that refuses storage.
+let chosen: Locale | null = null;
+const listeners = new Set<() => void>();
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
+
 function readStoredLocale(): Locale {
+  if (chosen) return chosen;
   if (typeof window === "undefined") return "en";
   try {
     const v = localStorage.getItem(STORAGE_KEY);
@@ -46,10 +57,19 @@ interface LocaleCtx {
 const Ctx = createContext<LocaleCtx>({ locale: "en", setLocale: () => {} });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(readStoredLocale);
+  // The server cannot know the captain's choice and writes every page in
+  // English. Reading it as an outside store lets the browser take over that
+  // page first and change the language right after. Reading it on the first
+  // render instead made the two disagree, and React threw the page away.
+  const locale = useSyncExternalStore<Locale>(
+    subscribe,
+    readStoredLocale,
+    () => "en",
+  );
 
   const setLocale = useCallback((l: Locale) => {
-    setLocaleState(l);
+    chosen = l;
+    listeners.forEach((tell) => tell());
     // A toast is drawn once, in the language it was fired in, so one still
     // on screen after the switch would sit in the new interface in the old
     // tongue. Clear them; anything important is also in the in game

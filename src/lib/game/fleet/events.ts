@@ -262,8 +262,8 @@ function orderEffectText(
   switch (order) {
     case "signal_flags":
       return zh
-        ? "本回合每位船长都可以免费重抽一次福缘。"
-        : "Every captain may reroll this round's boon draft once, free.";
+        ? "本回合每位船长都能免费换一批福缘。"
+        : "Every captain may swap this round's boon choices once, free.";
     case "open_market":
       return zh
         ? "本回合市场多三批货物。"

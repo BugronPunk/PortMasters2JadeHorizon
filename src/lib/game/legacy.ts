@@ -34,6 +34,14 @@ export function levelForRenownXP(xp: number): number {
   return level;
 }
 
+// The Renown a voyage's Reputation pays once every multiplier is in, rounded
+// to the nearest whole point. The multipliers are floats, so a payout that is
+// exactly a half can come out a hair below it and lose the point; six
+// decimals is far finer than any real figure, so only that noise is cleared.
+export function renownPayout(reputation: number, multiplier: number): number {
+  return Math.round(Number((Math.max(0, reputation) * multiplier).toFixed(6)));
+}
+
 type RenownProgress = {
   level: number;
   xpIntoLevel: number;

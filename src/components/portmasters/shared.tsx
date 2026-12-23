@@ -1,9 +1,15 @@
 "use client";
 
+import { useId } from "react";
 import {
   Anchor,
+  CircleAlert,
+  CircleCheck,
   Coins,
   Crown,
+  Info,
+  Sparkles,
+  TriangleAlert,
   Trophy,
   Gem,
   HandCoins,
@@ -21,7 +27,13 @@ import type { MeritId } from "@/lib/game/merits";
 import { ICONS } from "@/lib/game/constants";
 import { cn } from "@/lib/utils";
 
-// A circular gradient avatar keyed off the user's avatarHue.
+// The accents a chip, a notice, a card or a meter can wear. Each one is a
+// data-tone value defined in styles/surfaces.css.
+export type Tone =
+  "jade" | "gold" | "amber" | "rose" | "tide" | "violet" | "teal" | "ink";
+
+// A round avatar in one flat hue keyed off the user's avatarHue. The size is
+// given in design pixels and drawn in rem, so it scales with the screen.
 export function Avatar({
   hue,
   name,
@@ -38,96 +50,69 @@ export function Avatar({
   // Array.from keeps a name that opens with an emoji whole, where charAt(0)
   // would take only half of its surrogate pair and draw a broken glyph.
   const initial = (Array.from((name || "?").trim())[0] ?? "?").toUpperCase();
-  const c1 = `oklch(0.53 0.125 ${hue}deg)`;
-  const c2 = `oklch(0.44 0.115 ${(hue + 38) % 360}deg)`;
+  const rem = size / 16;
   return (
-    <div
+    <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-extrabold text-white select-none",
-        "shadow-[0_2px_7px_-4px_oklch(0.2_0.03_225/0.42)]",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-extrabold text-[#fffdf6] select-none",
         ring && "ring-2 ring-card",
         className,
       )}
       style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.42,
-        backgroundImage: `linear-gradient(135deg, ${c1}, ${c2})`,
+        width: `${rem}rem`,
+        height: `${rem}rem`,
+        fontSize: `max(${rem * 0.43}rem, 11px)`,
+        backgroundColor: `oklch(0.58 0.1 ${hue}deg)`,
       }}
       aria-hidden
     >
       {/* A capital sits above the line box center, since the descent below
           the baseline is empty. The nudge puts the ink itself at the center
           of the circle rather than the line box that carries it. */}
-      <span className="inline-block translate-y-[0.04em]">{initial}</span>
-    </div>
+      <span className="inline-block translate-y-[0.04em] leading-none">
+        {initial}
+      </span>
+    </span>
   );
 }
 
 export function OnlineDot({
   online,
-  size = 10,
   className,
 }: {
   online: boolean;
-  size?: number;
   className?: string;
 }) {
   return (
     <span
       className={cn(
-        "inline-block shrink-0 rounded-full",
-        online
-          ? "bg-[oklch(0.64_0.14_158)]"
-          : "bg-[oklch(0.62_0.02_210_/_0.5)]",
+        "inline-block size-1.5 shrink-0 rounded-full",
+        online ? "bg-jade" : "bg-muted-foreground/60",
         className,
       )}
-      style={{
-        width: size,
-        height: size,
-        boxShadow: online
-          ? "0 0 0 1px oklch(0.98 0.01 88 / 0.7), 0 0 8px 1px oklch(0.7 0.15 158 / 0.5)"
-          : "none",
-      }}
       aria-hidden
     />
   );
 }
 
-// A quiet pill badge, tuned for the paper surface rather than a dark panel.
+// A small label for a state, a count or a kind.
 export function Pill({
   children,
-  tone = "default",
+  tone = "ink",
   className,
-}: {
+  ...props
+}: Omit<React.ComponentProps<"span">, "children"> & {
   children: React.ReactNode;
-  tone?: "default" | "gold" | "sea" | "emerald" | "rose" | "amber";
-  className?: string;
+  tone?: Tone;
 }) {
-  const tones: Record<string, string> = {
-    default: "border-foreground/12 bg-foreground/[0.05] text-foreground/78",
-    gold: "border-amber-700/22 bg-amber-500/[0.13] text-amber-900 dark:text-amber-300",
-    sea: "border-teal-700/22 bg-teal-600/[0.1] text-teal-900 dark:text-teal-300",
-    emerald:
-      "border-emerald-700/22 bg-emerald-600/[0.1] text-emerald-900 dark:text-emerald-300",
-    rose: "border-rose-700/22 bg-rose-500/[0.09] text-rose-800 dark:text-rose-300",
-    amber:
-      "border-orange-700/22 bg-orange-500/[0.1] text-orange-900 dark:text-orange-300",
-  };
   return (
-    <span
-      className={cn(
-        "inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border px-2.5 py-[0.22rem] text-[11px] leading-none font-semibold whitespace-nowrap",
-        tones[tone],
-        className,
-      )}
-    >
+    <span data-tone={tone} className={cn("pm-chip", className)} {...props}>
       {children}
     </span>
   );
 }
 
-// A small caption above a list, used by the lobby's room list.
+// A small caption above a list, with room for a count or an action beside it.
 export function SectionLabel({
   children,
   className,
@@ -140,13 +125,13 @@ export function SectionLabel({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center justify-between gap-2",
+        "flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1",
         className,
       )}
     >
-      <span className="pm-kicker min-w-0 pm-wrap">{children}</span>
+      <h3 className="pm-kicker pm-wrap min-w-0">{children}</h3>
       {trailing && (
-        <span className="shrink-0 text-[11.5px] font-medium text-muted-foreground">
+        <span className="text-xs font-semibold text-muted-foreground">
           {trailing}
         </span>
       )}
@@ -154,45 +139,138 @@ export function SectionLabel({
   );
 }
 
-// The shared masthead for every paper panel in the lobby and the session.
+// The masthead every panel shares, in the lobby, the voyage and the office.
 export function PanelHeading({
   icon: Icon,
   title,
   subtitle,
   action,
+  tone = "jade",
   className,
 }: {
   icon?: LucideIcon;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   action?: React.ReactNode;
+  tone?: Tone;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "flex min-w-0 items-start justify-between gap-3",
+        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
         className,
       )}
     >
-      <div className="flex min-w-0 items-start gap-2.5">
-        {Icon && (
-          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/[0.08] text-primary">
-            <Icon className="size-4" strokeWidth={2} aria-hidden />
-          </span>
+      {Icon && (
+        <span className="pm-icon" data-tone={tone} aria-hidden>
+          <Icon strokeWidth={2.1} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1 basis-32">
+        <h2 className="pm-serif pm-wrap text-xl leading-tight font-semibold">
+          {title}
+        </h2>
+        {subtitle && (
+          <p className="pm-wrap text-xs text-muted-foreground short:hidden">
+            {subtitle}
+          </p>
         )}
-        <div className="min-w-0">
-          <h2 className="pm-serif flex min-w-0 items-center gap-2 text-[1.15rem] leading-tight font-semibold tracking-tight">
-            <span className="min-w-0 pm-wrap">{title}</span>
-          </h2>
-          {subtitle && (
-            <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground pm-wrap">
-              {subtitle}
-            </p>
-          )}
-        </div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && (
+        <div className="flex flex-wrap items-center gap-2">{action}</div>
+      )}
+    </div>
+  );
+}
+
+const NOTICE_ICONS: Record<Tone, LucideIcon> = {
+  jade: CircleCheck,
+  gold: Sparkles,
+  amber: TriangleAlert,
+  rose: CircleAlert,
+  tide: Info,
+  violet: Sparkles,
+  teal: Info,
+  ink: Info,
+};
+
+// The one box for a message set into a page: what went wrong, what to watch
+// for, or what something means. A rose notice is an error, so it is announced
+// to a screen reader as soon as it appears.
+export function Notice({
+  tone = "tide",
+  icon,
+  title,
+  action,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"div">, "title"> & {
+  tone?: Tone;
+  icon?: React.ReactNode;
+  title?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  const Icon = NOTICE_ICONS[tone];
+  return (
+    <div
+      role={tone === "rose" ? "alert" : undefined}
+      data-tone={tone}
+      className={cn("pm-notice", className)}
+      {...props}
+    >
+      <span className="pm-notice-icon" aria-hidden>
+        {icon ?? <Icon strokeWidth={2.2} />}
+      </span>
+      <div className="min-w-0">
+        {title && <div className="pm-notice-title">{title}</div>}
+        {children}
+      </div>
+      {action && <div className="pm-notice-action">{action}</div>}
+    </div>
+  );
+}
+
+// Columns that decide their own number from the room they are given, never
+// from the size of the screen. `min` is the narrowest a child may become
+// before the row breaks.
+export function Grid({
+  min,
+  className,
+  style,
+  ...props
+}: React.ComponentProps<"div"> & { min?: string }) {
+  return (
+    <div
+      className={cn("pm-grid", className)}
+      style={min ? ({ "--min": min, ...style } as typeof style) : style}
+      {...props}
+    />
+  );
+}
+
+// A label over a figure. Several of them share a row inside a Grid.
+export function StatTile({
+  label,
+  value,
+  tone,
+  icon,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"div">, "children"> & {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  tone?: Tone;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div data-tone={tone} className={cn("pm-tile", className)} {...props}>
+      <span className="pm-tile-label">
+        {icon}
+        <span className="min-w-0">{label}</span>
+      </span>
+      <span className="pm-tile-value">{value}</span>
     </div>
   );
 }
@@ -212,40 +290,79 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex min-h-0 flex-col items-center justify-center px-5 py-6 text-center",
+        "pm-empty flex min-h-0 flex-col items-center justify-center gap-1 px-4 py-6 text-center",
         className,
       )}
     >
-      <span className="mb-2 grid size-9 place-items-center rounded-full border border-foreground/10 bg-primary/[0.05] text-muted-foreground">
-        <Icon className="size-4" strokeWidth={1.8} />
+      <span className="pm-icon mb-1 rounded-full" data-tone="ink" aria-hidden>
+        <Icon strokeWidth={1.9} />
       </span>
-      <p className="text-[12.5px] leading-relaxed text-muted-foreground pm-wrap">
-        <span className="font-semibold text-foreground/80">{title}</span>
-        {hint && (
-          <>
-            <br />
-            {hint}
-          </>
-        )}
+      <p className="pm-wrap pm-balance text-sm font-bold text-foreground/85">
+        {title}
       </p>
+      {hint && (
+        <p className="pm-wrap pm-balance max-w-[28rem] text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
 
-// The harbor mark used on the lobby masthead and the session header. The warm
-// marigold tile is the one shape carried straight from the PortMasters 2
-// account card, so the whole app opens with the same welcome.
+// The harbor mark: the drawing behind the whole game in one round badge. A
+// sun, two ranges, and a junk on the water.
 export function HarborCrest({ className }: { className?: string }) {
+  const clip = useId();
   return (
-    <span
-      className={cn(
-        "pm-grad-gold grid shrink-0 place-items-center rounded-xl border border-[oklch(0.63_0.09_78/0.22)] text-[oklch(0.27_0.05_72)] shadow-[0_3px_9px_-5px_oklch(0.37_0.075_75/0.32)]",
-        className,
-      )}
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      className={cn("size-9 shrink-0", className)}
       aria-hidden
     >
-      <Anchor className="size-[55%]" strokeWidth={2.2} />
-    </span>
+      <clipPath id={clip}>
+        <circle cx="24" cy="24" r="22" />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <path fill="#fbe6c3" d="M0 0H48V48H0Z" />
+        <circle cx="33.5" cy="14.5" r="5.6" fill="#e8745a" />
+        <path
+          fill="#9fcfc0"
+          d="M0 27C5 26 8 17 13 17S20 24 25 25.5C31 27 33 21 38 21S45 26 48 27V34H0Z"
+        />
+        <path fill="#4fa08d" d="M0 32C4 31 6 27 10 27S16 31 21 32H48V36H0Z" />
+        <path
+          fill="#1b7564"
+          d="M0 33.5Q6 31.5 12 33.5T24 33.5T36 33.5T48 33.5V48H0Z"
+        />
+        <path
+          stroke="#8fd0bd"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+          d="M6 40Q9 38.5 12 40T18 40M28 42.5Q31 41 34 42.5T40 42.5"
+        />
+        <path
+          fill="#fffaf0"
+          d="M23 12C30 15 33 21 32.5 29Q27 31 22.5 29.5Q24.5 20 23 12Z"
+        />
+        <path
+          fill="#f6d690"
+          d="M20.5 17.5Q21.5 24 20.5 29.5Q17 30 14.5 28.5Q18.5 24 20.5 17.5Z"
+        />
+        <path
+          stroke="#c98f3f"
+          strokeWidth=".9"
+          strokeLinecap="round"
+          d="M24.3 19.5Q27.5 20.3 30 19.2M24.2 24.5Q28.5 25.6 32 24.2"
+        />
+        <path
+          fill="#7a3b2a"
+          d="M12.5 31.5Q24 34.5 36 30.5Q34.5 37 29 37.5H19.5Q14.5 37 12.5 31.5Z"
+        />
+      </g>
+      <circle cx="24" cy="24" r="22" stroke="#fffaf0" strokeWidth="2.4" />
+      <circle cx="24" cy="24" r="23.3" stroke="#1b7564" strokeWidth="1.3" />
+    </svg>
   );
 }
 
@@ -283,19 +400,8 @@ export function MeritIcon({
   return <Icon className={className} aria-hidden />;
 }
 
-// Hemp, Silk, and Tea have real cropped artwork (see public/icons, sourced
-// from the modern UI pass); every other good still falls back to its own
-// emoji from ICONS, exactly as before. The source images are a big circle
-// already, so this only ever needs a plain circular clip, no separate
-// masking: the black square corners the source files ship with are already
-// cropped out ahead of time, this just fits the remaining circle into the
-// surrounding text.
-const ITEM_IMAGES: Record<string, string> = {
-  Hemp: "/icons/hemp.png",
-  Silk: "/icons/silk.png",
-  Tea: "/icons/tea.png",
-};
-
+// A good's own mark, drawn in the ink of the words around it by the Harbor
+// Glyphs face (see globals.css), so all sixteen goods read as one set.
 export function ItemIcon({
   item,
   className,
@@ -303,23 +409,9 @@ export function ItemIcon({
   item: string;
   className?: string;
 }) {
-  const src = ITEM_IMAGES[item];
-  if (!src) {
-    return (
-      <span className={className} aria-hidden>
-        {ICONS[item] ?? ""}
-      </span>
-    );
-  }
   return (
-    <img
-      src={src}
-      alt=""
-      className={cn(
-        "inline-block h-4 w-4 shrink-0 rounded-full object-cover align-[-3px]",
-        className,
-      )}
-      aria-hidden
-    />
+    <span className={className} aria-hidden>
+      {ICONS[item] ?? ""}
+    </span>
   );
 }
