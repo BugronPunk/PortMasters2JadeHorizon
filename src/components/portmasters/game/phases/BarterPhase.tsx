@@ -9,7 +9,6 @@ import { ICONS, ITEM_NAMES_ZH, countedGood } from "@/lib/game/constants";
 import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
-import { itemColorResolver } from "@/lib/useColorPreference";
 import { ArrowLeftRight } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
 import type { BarterOffer } from "@/lib/useBarter";
@@ -22,7 +21,7 @@ import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
-import { EmptyState, Grid, ItemIcon, Notice, Pill } from "../../shared";
+import { EmptyState, GoodTile, Grid, Notice, Pill } from "../../shared";
 import {
   BoardError,
   PhaseHeader,
@@ -37,7 +36,6 @@ export function BarterPhase({
   myUserId,
   phaseSync,
   members,
-  colorFor,
 }: {
   game: GameState;
   act: Act;
@@ -45,12 +43,10 @@ export function BarterPhase({
   myUserId: string;
   phaseSync: PhaseSync;
   members: PublicUser[];
-  colorFor?: (item: string) => string | undefined;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const age = currentAgeId();
-  const resolveColor = itemColorResolver(colorFor);
   const unlockedItems = [
     "Gold",
     ...unlockedResources(game, game.currentRound),
@@ -257,18 +253,13 @@ export function BarterPhase({
                         <span className="text-muted-foreground">
                           {uiString("offer", locale)}
                         </span>
-                        <TradeGood
-                          item={o.offerItem}
-                          amount={o.offerAmount}
-                          color={resolveColor(o.offerItem)}
-                        />
+                        <TradeGood item={o.offerItem} amount={o.offerAmount} />
                         <span className="text-muted-foreground">
                           {uiString("request", locale)}
                         </span>
                         <TradeGood
                           item={o.requestItem}
                           amount={o.requestAmount}
-                          color={resolveColor(o.requestItem)}
                         />
                       </div>
                     </div>
@@ -302,7 +293,7 @@ export function BarterPhase({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={zh ? "✅ 易物结束，继续" : "✅ Finish Barter, Continue"}
+        idleLabel={zh ? "易物结束，继续" : "Finish Barter, Continue"}
         onConfirm={() =>
           phaseSync.markReady((g, l) =>
             completeBarterPhase(g, barter.takeMyOpenRefunds(), l),
@@ -359,19 +350,11 @@ function TradeSide({
   );
 }
 
-function TradeGood({
-  item,
-  amount,
-  color,
-}: {
-  item: string;
-  amount: number;
-  color?: string;
-}) {
+function TradeGood({ item, amount }: { item: string; amount: number }) {
   const { locale } = useLocale();
   return (
-    <span className="font-bold" style={{ color }}>
-      <ItemIcon item={item} /> {amount}{" "}
+    <span className="inline-flex items-center gap-1.5 font-bold">
+      <GoodTile item={item} size={24} /> {amount}{" "}
       <Term term={item}>
         {locale === "zh"
           ? localeName(item, ITEM_NAMES_ZH, locale)

@@ -2,6 +2,7 @@
 
 import { renderLog } from "@/lib/game/logEntry";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   api,
   type ChatMessage,
@@ -24,24 +25,24 @@ import { useRoomRoster } from "@/lib/useRoomRoster";
 import { useNotificationCenter } from "@/lib/useNotifications";
 import { serverWords, useVoyageNotify } from "@/lib/notice";
 import { PlayerDetailModal } from "./game/GameModals";
-import { GameStatusPanel } from "./game/GameStatusPanel";
 import { GamePhasePanel } from "./game/GamePhasePanel";
-import { GameLogPanel } from "./game/GameLogPanel";
+import { HoldPanel, type HoldTab } from "./game/HoldPanel";
+import { ShipPanel } from "./game/ShipPanel";
 import { VoyageHud } from "./game/VoyageHud";
+import { VoyageTrack } from "./game/VoyageTrack";
 import {
   TextModal,
   RumorBoardModal,
   TutorialModal,
+  LeaveConfirmModal,
   RestartConfirmModal,
   NotificationHistoryModal,
 } from "./game/GameModals";
 import { MembersPanel } from "./MembersPanel";
 import { PanelNav, type PanelTab } from "./PanelNav";
-import { FleetTicker } from "./FleetTicker";
-import { HouseRallyBanner } from "./HouseRallyBanner";
-import { AgeBanner } from "./AgeBanner";
 import { ChatPanel } from "./ChatPanel";
 import { DirectMessages } from "./DirectMessages";
+import { SettingsDialog } from "./SettingsDialog";
 import { SectionLabel } from "./shared";
 import { StatusScreen } from "./StatusScreen";
 import { NotificationCenter } from "./NotificationCenter";
@@ -53,13 +54,14 @@ import {
   Lightbulb,
   Users,
   MessageCircle,
-  ScrollText,
+  Package,
   Ship,
   Compass,
 } from "lucide-react";
-import { useColorPreference } from "@/lib/useColorPreference";
 import { useLayoutMode, useLowScreen } from "@/lib/useLayoutMode";
+import { useMarks } from "@/lib/useMarks";
 import { useLocale } from "@/lib/i18n";
+import { clockTime } from "@/lib/utils";
 import { uiString } from "@/lib/i18n/strings";
 import { FleetLayer } from "./fleet/FleetLayer";
 import {
@@ -73,9 +75,10 @@ import {
 // signal, not per room state, so joining a second harbor does not replay it.
 const TUTORIAL_SEEN_KEY = "portmasters_tutorial_seen";
 
-// The four panels of a voyage. On a solo voyage nobody else is aboard, so the
-// crew panel holds the Captain's Ledger instead of a roster of one.
-type DeckTab = "voyage" | "ship" | "crew" | "chat";
+// The panels of a voyage: the step at hand, what the captain has, what is at
+// work and ahead, who is aboard and what is being said. Nobody else is aboard
+// a solo voyage, so it has no crew.
+type DeckTab = "voyage" | "hold" | "ship" | "crew" | "chat";
 
 export function GameRoom({
   me,
@@ -137,6 +140,10 @@ export function GameRoom({
     room.solo,
     room.mode === "horizon" && !room.solo ? flush : undefined,
   );
+
+  // What the captain has marked at the market or on the trade board, paid for
+  // and delivered with the button that moves on.
+  const marks = useMarks(room.id, state.game, phaseSync.waiting);
 
   useAlmanacDiscoveries(state.game, state.loaded);
 
@@ -201,11 +208,7 @@ export function GameRoom({
   );
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-
-  // [MANIFEST 16: Colorblind Safe Palette] colorFor threads down to every
-  // panel that colors a good's name; see useColorPreference for why this
-  // stays client only.
-  const { colorblindSafe, setColorblindSafe, colorFor } = useColorPreference();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const myDetail = useCallback(
     (): PlayerDetailData => ({
@@ -230,6 +233,7 @@ export function GameRoom({
   const [rumorOpen, setRumorOpen] = useState(false);
   const [tutOpen, setTutOpen] = useState(false);
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [restMembers, setRestMembers] = useState<
@@ -249,30 +253,27 @@ export function GameRoom({
     room.solo ? "dm" : "room",
   );
 
-  // Which panels take turns where the screen cannot show all four at once.
-  // On a low laptop the crew and the chat share a column. A tablet keeps
-  // the voyage in view and gives the rest one panel beside it, and a phone
-  // shows one panel at a time.
+  // Which panels take turns where the screen cannot show all of them at once.
+  // A laptop always has the hold on the left and the step in the middle; on
+  // the right the crew stays in view above the talk or the ship, except on a
+  // low one, where the three take turns. A tablet keeps the step in view and
+  // gives the rest one panel beside it, and a phone shows one at a time.
   const layout = useLayoutMode();
-  const low = useLowScreen() && layout === "wide";
+  const low = useLowScreen() && layout === "wide" && !room.solo;
+  const crew: DeckTab[] = room.solo ? [] : ["crew"];
   const turns: DeckTab[] =
     layout === "wide"
-      ? low
-        ? ["crew", "chat"]
-        : []
+      ? room.solo
+        ? ["ship", "chat"]
+        : [...(low ? crew : []), "chat", "ship"]
       : layout === "split"
-        ? ["ship", "crew", "chat"]
-        : ["voyage", "ship", "crew", "chat"];
+        ? ["hold", "ship", ...crew, "chat"]
+        : ["voyage", "hold", "ship", ...crew, "chat"];
   const [tab, setTab] = useState<DeckTab>("voyage");
-  // Until the captain picks one it is the first of them, except that a low
-  // laptop opens a shared voyage on the harbor's talk: the header already
-  // carries every captain's standing.
-  const openPanel = turns.includes(tab)
-    ? tab
-    : low && !room.solo
-      ? "chat"
-      : turns[0];
+  const openPanel = turns.includes(tab) ? tab : turns[0];
   const shows = (name: DeckTab) => !turns.includes(name) || name === openPanel;
+  const [holdTab, setHoldTab] = useState<HoldTab>("hold");
+  const stageRef = useRef<HTMLElement>(null);
 
   // A dot on the Chat tab for a message that arrived while it was closed,
   // and one on the Voyage tab once the room has sailed on to a new phase.
@@ -282,10 +283,10 @@ export function GameRoom({
     chatShownRef.current = chatShown;
   }, [chatShown]);
   const [chatUnread, setChatUnread] = useState(false);
-  // What the captain can already read without a notification: a solo ledger
-  // in its own panel, whichever conversation is open, and the honors on the
-  // closing screen.
-  const ledgerShown = Boolean(room.solo) && shows("crew");
+  // What the captain can already read without a notification: the open
+  // ledger, whichever conversation is open, and the honors on the closing
+  // screen.
+  const ledgerShown = shows("hold") && holdTab === "log";
   const harborShown = chatShown && chatTab === "room";
   const dmShownWith = chatShown && chatTab === "dm" ? dm.target?.id : undefined;
   const endingShown = state.game.phase === "endgame" && shows("voyage");
@@ -474,12 +475,13 @@ export function GameRoom({
       act((g, l) => resolvePirateAttack(g, l));
       return;
     }
-    phaseSync.markReady((g, l) => nextPhase(g, ctx, l));
+    phaseSync.markReady((g, l) => nextPhase(g, ctx, l), marks.settle);
   }, [
     canAdvancePhase,
     state.game.phase,
     state.game.pirateAttackResolved,
     phaseSync,
+    marks.settle,
     barter,
     act,
     ctx,
@@ -519,6 +521,32 @@ export function GameRoom({
   const confirmRestart = useCallback(() => {
     phaseSync.restartVoyage();
   }, [phaseSync]);
+
+  // Nothing is lost by walking off a harbor still waiting, or a voyage that is
+  // over, so only one under way asks first.
+  const underWay =
+    state.game.phase !== 0 &&
+    state.game.phase !== "endgame" &&
+    state.game.phase !== "bankruptcy";
+  const canRestart = isHost && !room.dailyKey;
+  const restartHint = room.dailyKey
+    ? locale === "zh"
+      ? "每日航程只有一次机会，不能重新开始。"
+      : "A Daily Voyage is one attempt and cannot be restarted."
+    : locale === "zh"
+      ? "只有房主可以重新开始航程。"
+      : "Only the host can restart the voyage.";
+  const savedHint = state.saving
+    ? locale === "zh"
+      ? "保存中…"
+      : "Saving…"
+    : state.lastSavedAt
+      ? locale === "zh"
+        ? `已于 ${clockTime(state.lastSavedAt, locale)} 保存`
+        : `Saved at ${clockTime(state.lastSavedAt, locale)}`
+      : locale === "zh"
+        ? "已保存"
+        : "Saved";
 
   const openGuide = useCallback(() => setGuideOpen(true), []);
   useVoyageShortcuts({
@@ -618,25 +646,9 @@ export function GameRoom({
       icon: Compass,
       dot: !shows("voyage") && seenPhase !== phaseKey,
     },
-    {
-      id: "ship",
-      label: locale === "zh" ? "船只" : "Ship",
-      icon: Ship,
-      dot: false,
-    },
-    room.solo
-      ? {
-          id: "crew",
-          label: locale === "zh" ? "日志" : "Ledger",
-          icon: ScrollText,
-          dot: false,
-        }
-      : {
-          id: "crew",
-          label: locale === "zh" ? "船员" : "Crew",
-          icon: Users,
-          dot: false,
-        },
+    { id: "hold", label: t("cargo_tab"), icon: Package },
+    { id: "ship", label: locale === "zh" ? "船只" : "Ship", icon: Ship },
+    { id: "crew", label: locale === "zh" ? "船员" : "Crew", icon: Users },
     {
       id: "chat",
       label: locale === "zh" ? "聊天" : "Chat",
@@ -661,6 +673,15 @@ export function GameRoom({
     />
   );
 
+  const nav = (
+    <PanelNav
+      label={locale === "zh" ? "航程面板" : "Voyage panels"}
+      tabs={turns.map((id) => tabs.find((item) => item.id === id)!)}
+      open={openPanel}
+      onOpen={openTab}
+    />
+  );
+
   return (
     <div
       className="pm-canvas pm-game pm-frame"
@@ -668,54 +689,38 @@ export function GameRoom({
       data-low={low || undefined}
       data-solo={room.solo || undefined}
     >
+      {/* Straight to the step at hand, past the tools and the hold. */}
+      <button
+        type="button"
+        className="pm-skip"
+        onClick={() => {
+          flushSync(() => openTab("voyage"));
+          stageRef.current?.focus();
+        }}
+      >
+        {locale === "zh" ? "跳到当前步骤" : "Skip to this step"}
+      </button>
+
       <VoyageHud
-        layout={layout}
         room={room}
-        me={me}
         game={state.game}
         memberCount={members.length}
         online={connected && authed}
-        saving={state.saving}
-        lastSavedAt={state.lastSavedAt}
         unread={notifications.unreadCount}
-        isHost={isHost}
-        colorblindSafe={colorblindSafe}
-        onToggleColorblind={() => setColorblindSafe(!colorblindSafe)}
         onCopyCode={copyCode}
-        onNotifications={() => {
+        onNews={() => {
           setNotificationsOpen((v) => !v);
           notifications.markAllRead();
         }}
         onGuide={openGuide}
-        onSave={handleSave}
-        onRestart={handleRestart}
-        onLeave={handleLeave}
+        onSettings={() => setSettingsOpen(true)}
+        onLeave={() =>
+          underWay ? setLeaveConfirmOpen(true) : void handleLeave()
+        }
       >
-        <AgeBanner />
-        {state.game.mode === "horizon" && !state.game.solo && (
-          <HouseRallyBanner
-            memberIds={members.map((m) => m.id)}
-            myUserId={me.id}
-            myOrigin={state.game.origin ?? null}
-            statuses={roster.statuses}
-          />
-        )}
-        {/* [MANIFEST 18: Fleet Ticker] In the header on every screen size, so
-            the whole harbor's headline numbers are visible whichever tab is
-            open. */}
-        {!room.solo && (
-          <FleetTicker
-            socket={socket}
-            roomId={room.id}
-            me={me}
-            initialMembers={members}
-            roster={roster}
-          />
-        )}
-        {/* [FLEET 12] The Fleet dock shares the Fleet Ticker's line, so a
-            fleet voyage keeps the same play area as every other harbor.
-            FleetLayer renders nothing outside a fleet harbor, and the
-            ticker then fills the line on its own. */}
+        {/* [FLEET 12] The Fleet dock has the header's second line to itself.
+            FleetLayer renders nothing outside a fleet harbor, and the line
+            then takes no room. */}
         <FleetLayer
           socket={socket}
           room={room}
@@ -729,21 +734,39 @@ export function GameRoom({
         />
       </VoyageHud>
 
+      <VoyageTrack game={state.game} />
+
       {/* One workspace, four shapes (see useLayoutMode). Every panel stays
           mounted while it is out of view, so chat history and roster
           listeners are never torn down by a tab switch or by turning a
-          tablet; the ones not on screen are only hidden. */}
+          tablet; the ones not on screen are only hidden. The tabs come where
+          the eye meets them: ahead of the panels, or on a laptop ahead of the
+          ones they change. */}
       <main className="pm-deck" data-open={openPanel}>
-        {turns.length > 0 && (
-          <PanelNav
-            label={locale === "zh" ? "航程面板" : "Voyage panels"}
-            tabs={tabs.filter((item) => turns.includes(item.id))}
-            open={openPanel}
-            onOpen={openTab}
+        {layout !== "wide" && nav}
+
+        {/* What the captain has. Each part scrolls inside itself, so a
+            growing hold, loan list or ledger never moves anything else. */}
+        <aside
+          data-slot-name="hold"
+          hidden={!shows("hold")}
+          aria-label={t("cargo_tab")}
+        >
+          <HoldPanel
+            game={state.game}
+            after={marks.after}
+            logs={state.logs}
+            tab={holdTab}
+            onTab={setHoldTab}
+            onRepayLoan={handleRepayLoan}
+            convoy={convoy}
+            myUserId={me.id}
           />
-        )}
+        </aside>
 
         <section
+          ref={stageRef}
+          tabIndex={-1}
           data-slot-name="stage"
           hidden={!shows("voyage")}
           aria-label={locale === "zh" ? "航程" : "Voyage"}
@@ -756,6 +779,7 @@ export function GameRoom({
             myUserId={me.id}
             isHost={isHost}
             phaseSync={phaseSync}
+            marks={marks}
             barter={barter}
             aid={aid}
             backing={backing}
@@ -765,45 +789,16 @@ export function GameRoom({
             onShowRumors={() => setRumorOpen(true)}
             onShowTutorial={() => setTutOpen(true)}
             onShowTips={() => setTipsOpen(true)}
-            colorFor={colorFor}
           />
         </section>
 
-        {/* The captain's own panel. It scrolls inside itself, so a growing
-            hold, loan list or ledger never moves anything else. */}
-        <aside
-          data-slot-name="ship"
-          hidden={!shows("ship")}
-          className="pm-panel pm-side"
-          aria-label={locale === "zh" ? "船只" : "Ship"}
-        >
-          <GameStatusPanel
-            game={state.game}
-            logs={state.logs}
-            onRepayLoan={handleRepayLoan}
-            convoy={convoy}
-            myUserId={me.id}
-            colorFor={colorFor}
-          />
-        </aside>
-
-        <aside
-          data-slot-name="crew"
-          hidden={!shows("crew")}
-          className="pm-panel pm-side"
-          aria-label={
-            room.solo
-              ? locale === "zh"
-                ? "日志"
-                : "Ledger"
-              : locale === "zh"
-                ? "船员"
-                : "Crew"
-          }
-        >
-          {room.solo ? (
-            <GameLogPanel logs={state.logs} />
-          ) : (
+        {!room.solo && (
+          <aside
+            data-slot-name="crew"
+            hidden={!shows("crew")}
+            className="pm-panel pm-side"
+            aria-label={locale === "zh" ? "船员" : "Crew"}
+          >
             <MembersPanel
               socket={socket}
               roomId={room.id}
@@ -812,8 +807,25 @@ export function GameRoom({
               hostId={hostId}
               onSelectPlayer={captainCard.show}
               roster={roster}
+              ready={phaseSync.ready}
             />
-          )}
+          </aside>
+        )}
+
+        {layout === "wide" && nav}
+
+        <aside
+          data-slot-name="ship"
+          className="pm-scroll pm-fades"
+          hidden={!shows("ship")}
+          aria-label={locale === "zh" ? "船只" : "Ship"}
+        >
+          <ShipPanel
+            game={state.game}
+            myUserId={me.id}
+            memberIds={members.map((m) => m.id)}
+            statuses={roster.statuses}
+          />
         </aside>
 
         <aside
@@ -917,10 +929,29 @@ export function GameRoom({
         mode={state.game.mode}
         solo={state.game.solo}
       />
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        voyage={{
+          onSave: handleSave,
+          savedHint,
+          onRestart: handleRestart,
+          canRestart,
+          restartHint,
+        }}
+      />
       <RestartConfirmModal
         open={restartConfirmOpen}
+        solo={room.solo}
         onOpenChange={setRestartConfirmOpen}
         onConfirm={confirmRestart}
+      />
+      <LeaveConfirmModal
+        open={leaveConfirmOpen}
+        solo={room.solo}
+        daily={Boolean(room.dailyKey)}
+        onOpenChange={setLeaveConfirmOpen}
+        onConfirm={() => void handleLeave()}
       />
       <NotificationHistoryModal
         open={notificationsOpen}
@@ -934,7 +965,6 @@ export function GameRoom({
         isMe={captainCard.captainId === me.id}
         difficulty={state.game.difficulty}
         mode={state.game.mode}
-        colorFor={colorFor}
         detail={captainCard.detail}
         loading={captainCard.loading}
         legacy={captainCard.legacy}

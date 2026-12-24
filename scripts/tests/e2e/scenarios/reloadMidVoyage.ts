@@ -52,8 +52,8 @@ export async function run(baseUrl: string): Promise<void> {
     await test("initial load renders the saved round and funds", async () => {
       const body = await page.textContent("body");
       assert(
-        !!body && body.includes("6/12"),
-        "expected round 6/12 (open_waters) to render on first load",
+        !!body && body.includes("6 of 12"),
+        "expected round 6 of 12 (open_waters) to render on first load",
       );
       assert(
         !!body && body.includes(String(DISTINCTIVE_GOLD)),
@@ -66,8 +66,8 @@ export async function run(baseUrl: string): Promise<void> {
       await page.waitForTimeout(1000);
       const body = await page.textContent("body");
       assert(
-        !!body && body.includes("6/12"),
-        "expected round 6/12 to survive a reload instead of resetting to a fresh voyage",
+        !!body && body.includes("6 of 12"),
+        "expected round 6 of 12 to survive a reload instead of resetting to a fresh voyage",
       );
       assert(
         !!body && body.includes(String(DISTINCTIVE_GOLD)),

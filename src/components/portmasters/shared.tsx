@@ -23,7 +23,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { MeritId } from "@/lib/game/merits";
-import { ICONS } from "@/lib/game/constants";
+import { COLORS, COLORS_COLORBLIND_SAFE, ICONS } from "@/lib/game/constants";
+import { usePreferences } from "@/lib/usePreferences";
 import { cn } from "@/lib/utils";
 
 // The accents a chip, a notice, a card or a meter can wear. Each one is a
@@ -46,9 +47,12 @@ export function Avatar({
   className?: string;
   ring?: boolean;
 }) {
-  // Array.from keeps a name that opens with an emoji whole, where charAt(0)
-  // would take only half of its surrogate pair and draw a broken glyph.
-  const initial = (Array.from((name || "?").trim())[0] ?? "?").toUpperCase();
+  // Many captains sign with their title, and a crew of four "C"s tells nobody
+  // apart, so the letter comes from the name after it. Array.from keeps a name
+  // that opens with an emoji whole, where charAt(0) would take only half of
+  // its surrogate pair and draw a broken glyph.
+  const bare = (name || "?").trim().replace(/^(captain|capt\.?|船长)\s*/i, "");
+  const initial = (Array.from(bare || name.trim())[0] ?? "?").toUpperCase();
   const rem = size / 16;
   return (
     <span
@@ -60,7 +64,7 @@ export function Avatar({
       style={{
         width: `${rem}rem`,
         height: `${rem}rem`,
-        fontSize: `max(${rem * 0.43}rem, 11px)`,
+        fontSize: `max(${rem * 0.43}rem, 12px)`,
         backgroundColor: `oklch(0.52 0.075 ${hue}deg)`,
       }}
       aria-hidden
@@ -355,6 +359,42 @@ export function MeritIcon({
 }) {
   const Icon = MERIT_ICONS[id];
   return <Icon className={className} aria-hidden />;
+}
+
+// A good as something to look for: its mark on a tile of its own color. Names
+// stay in ink, so a list reads as text and the tile alone says which good it
+// is. The colors come from the palette this captain chose in Settings, and
+// `safe` shows one of the two whatever was chosen.
+export function GoodTile({
+  item,
+  size,
+  safe,
+  className,
+}: {
+  item: string;
+  // The side of the tile in design pixels, drawn in rem like an avatar.
+  size?: number;
+  safe?: boolean;
+  className?: string;
+}) {
+  const { safePalette } = usePreferences();
+  const palette = (safe ?? safePalette) ? COLORS_COLORBLIND_SAFE : COLORS;
+  return (
+    <span
+      aria-hidden
+      data-good={item}
+      data-safe={safe}
+      className={cn("pm-good", className)}
+      style={
+        {
+          "--hue": palette[item],
+          "--tile": size ? `${size / 16}rem` : undefined,
+        } as React.CSSProperties
+      }
+    >
+      {ICONS[item] ?? ""}
+    </span>
+  );
 }
 
 // A good's own mark, drawn in the ink of the words around it by the Harbor

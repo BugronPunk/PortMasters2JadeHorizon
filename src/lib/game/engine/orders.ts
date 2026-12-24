@@ -80,7 +80,7 @@ const LOOM_GOODS = new Set<string>(["Brocade", "Sachet"]);
 // out in the exact order completeOrder settles it. The Salvage Crane refund
 // and the Tax Evasion audit are left out because they are rolled at the
 // moment of sale and no quote can promise either.
-type OrderQuote = {
+export type OrderQuote = {
   // Freight after every discount, the Fleet of Treasures included.
   freight: number;
   freightBreakdown: PriceBreakdown;

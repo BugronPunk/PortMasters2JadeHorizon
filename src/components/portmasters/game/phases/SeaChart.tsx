@@ -1,7 +1,7 @@
 "use client";
 
 import type { Act } from "@/lib/useGameSession";
-import { Compass } from "lucide-react";
+import { Check, Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
@@ -40,6 +40,7 @@ import {
 import { TIDINGS_ZH } from "@/lib/game/tidings.zh";
 import {
   CHART_TRAIT_INFO,
+  type ChartPort,
   type GameContext,
   type GameState,
 } from "@/lib/game/types";
@@ -47,19 +48,12 @@ import type { PublicUser } from "@/lib/api";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
-import {
-  EmptyState,
-  Grid,
-  ItemIcon,
-  Notice,
-  Pill,
-  SectionLabel,
-} from "../../shared";
+import { EmptyState, GoodTile, Grid, Notice, SectionLabel } from "../../shared";
 import { ReadyBar } from "../ReadyBar";
+import { SeaChartMap } from "../SeaChartMap";
 import {
   ActionBar,
-  ChoiceCard,
-  ChoiceRow,
+  ForwardButton,
   PhaseHeader,
   PhaseWaiting,
   type PhaseSync,
@@ -79,7 +73,8 @@ function renderPortList(ports: string[], sep: string, locale: "en" | "zh") {
 }
 
 // The rest of the leg, one stop per round. Its last stop is always the port
-// where the Imperial Assessment falls due.
+// where the Imperial Assessment falls due. The chart above draws the same
+// stops, so this is only on screen where the chart has no room for names.
 function WatersAhead({
   stops,
 }: {
@@ -88,7 +83,7 @@ function WatersAhead({
   const { locale } = useLocale();
   const zh = locale === "zh";
   return (
-    <section className="grid gap-1.5">
+    <section className="pm-route-list">
       <SectionLabel>{zh ? "前方水域" : "The waters ahead"}</SectionLabel>
       <ol className="pm-route">
         {stops.map((stop, i) => (
@@ -97,8 +92,7 @@ function WatersAhead({
               {zh ? `第 ${stop.round} 回合` : `Round ${stop.round}`}
               {i === stops.length - 1 && (
                 <>
-                  {" "}
-                  · ⚖️{" "}
+                  {zh ? "，" : ", "}
                   <Term term="Imperial Assessment">
                     {uiString("assessment", locale)}
                   </Term>
@@ -115,9 +109,10 @@ function WatersAhead({
   );
 }
 
-// [HORIZON 02] The Sea Chart: the first screen of every Horizon round. A
-// leg is charted as columns of port cards, one column per round, and the
-// captain picks the round's port of call before the Boon draft opens. The
+// [HORIZON 02] The Sea Chart: the first screen of every Horizon round. The
+// leg is drawn on the harbor painting, one stop to a round, with a card under
+// it for each port on offer, and the captain picks the round's port of call
+// before the Boon draft opens. The
 // chart itself is personal (each captain charts their own seeded leg), but
 // leaving the screen is a room checkpoint like every other phase boundary,
 // so Set Sail files the same ready vote BoonDraft does.
@@ -184,29 +179,22 @@ export function SeaChart({
 
   const heading = (
     <PhaseHeader
+      plain
       icon="🧭"
       title={uiString("sea_chart", locale)}
       lead={
-        <>
-          {zh
-            ? `第 ${game.currentRound} 回合${
-                game.chart ? ` · 第 ${game.chart.leg} 航段` : ""
-              }。`
-            : `${uiString("round", locale)} ${game.currentRound}${
-                game.chart
-                  ? ` · ${uiString("leg", locale)} ${game.chart.leg}`
-                  : ""
-              }.`}{" "}
-          {options.length === 1
-            ? uiString(
-                assessment ? "chart_assessor_only" : "chart_one_port",
-                locale,
-              )
-            : uiString("choose_port", locale)}
-        </>
+        options.length === 1
+          ? uiString(
+              assessment ? "chart_assessor_only" : "chart_one_port",
+              locale,
+            )
+          : zh
+            ? `为第 ${game.currentRound} 回合选择停靠港。`
+            : `Choose your port of call for Round ${game.currentRound}.`
       }
     />
   );
+  const choose = (port: string) => act((g, l) => choosePortOfCall(g, port, l));
 
   if (options.length === 0) {
     // A save that lost its chart must not strand the captain. Sailing on
@@ -225,12 +213,11 @@ export function SeaChart({
           }
         />
         <ActionBar>
-          <Button
-            size="lg"
+          <ForwardButton
             onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
           >
-            🚢 {uiString("set_sail", locale)}
-          </Button>
+            {uiString("set_sail", locale)}
+          </ForwardButton>
         </ActionBar>
       </div>
     );
@@ -240,90 +227,21 @@ export function SeaChart({
     <div className="pm-phase">
       {heading}
 
-      <ChoiceRow>
-        {options.map((card) => {
-          const cardTrait = game.chart?.traits[card.port];
-          const info = cardTrait ? CHART_TRAIT_INFO[cardTrait] : null;
-          const isSelected = selected === card.port;
-          // What this port's market leans toward, so cards differ by more
-          // than their names.
-          const goods = portGoods(game, card.port);
-          return (
-            <ChoiceCard
-              key={card.port}
-              icon="⚓"
-              tone={isSelected ? "jade" : "gold"}
-              selected={isSelected}
-              title={localeName(card.port, PORT_NAMES_ZH, locale)}
-              badge={
-                card.tiding && (
-                  <Pill tone="amber">
-                    {zh ? "📜 此处有见闻" : "📜 A Tiding waits here"}
-                  </Pill>
-                )
-              }
-              action={
-                <Button
-                  className="w-full"
-                  variant={isSelected ? "default" : "gold"}
-                  disabled={courseLocked && !isSelected}
-                  onClick={() =>
-                    act((g, l) => choosePortOfCall(g, card.port, l))
-                  }
-                >
-                  {isSelected
-                    ? zh
-                      ? "✅ 本回合港口"
-                      : "✅ Port of Call"
-                    : zh
-                      ? "🧭 驶向此港"
-                      : "🧭 Sail Here"}
-                </Button>
-              }
-            >
-              {goods.length > 0 && (
-                <p>
-                  {zh
-                    ? "特产（此处更多也更便宜）："
-                    : "Known for (more of it, and cheaper): "}
-                  {goods.map((g, idx) => (
-                    <span key={g} className="text-foreground">
-                      {idx > 0 && (zh ? "、" : ", ")}
-                      <ItemIcon item={g} />{" "}
-                      <Term term={g}>
-                        {localeName(g, ITEM_NAMES_ZH, locale)}
-                      </Term>
-                    </span>
-                  ))}
-                </p>
-              )}
-              {info && (
-                <div className="pm-inset px-2.5 py-1.5 text-xs leading-relaxed">
-                  <div className="font-bold text-foreground">
-                    {info.icon}{" "}
-                    <Term term={info.name}>{tn(info, "name", locale)}</Term>
-                  </div>
-                  <div>{tn(info, "desc", locale)}</div>
-                </div>
-              )}
-              <p className="text-xs">
-                {card.leads.length > 0 ? (
-                  zh ? (
-                    <>前方可达 {renderPortList(card.leads, "、", locale)}。</>
-                  ) : (
-                    <>
-                      Leads onward to {renderPortList(card.leads, ", ", locale)}
-                      .
-                    </>
-                  )
-                ) : (
-                  uiString("final_port", locale)
-                )}
-              </p>
-            </ChoiceCard>
-          );
-        })}
-      </ChoiceRow>
+      <SeaChartMap game={game} locked={courseLocked} onChoose={choose} />
+
+      <ul className="pm-ports">
+        {options.map((card) => (
+          <li key={card.port}>
+            <PortCard
+              game={game}
+              card={card}
+              selected={selected === card.port}
+              locked={courseLocked}
+              onChoose={choose}
+            />
+          </li>
+        ))}
+      </ul>
 
       {assessment && (
         <Notice tone="amber" icon="⚖️">
@@ -446,29 +364,161 @@ export function SeaChart({
       <ActionBar
         note={
           story ? (
-            zh ? (
-              "回答见闻后方可启航。"
-            ) : (
-              "Answer the Tiding before setting sail."
-            )
-          ) : !selected ? (
+            <strong className="text-amber-ink">
+              {zh
+                ? "先回应见闻，方可启航。"
+                : "Answer the Tiding before setting sail."}
+            </strong>
+          ) : selected ? (
+            <Onward game={game} />
+          ) : (
             // The heading beside the button on a phone already says it.
             <span className="short:hidden">
               {uiString("choose_port", locale)}
             </span>
-          ) : undefined
+          )
         }
       >
         <ReadyBar ready={phaseSync.ready} members={members} />
-        <Button
-          size="lg"
+        <ForwardButton
           disabled={!selected || !!story}
           onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
         >
-          🚢 {uiString("set_sail", locale)}
-        </Button>
+          {selected
+            ? zh
+              ? `启航前往${localeName(selected, PORT_NAMES_ZH, locale)}`
+              : `Set sail for ${selected}`
+            : uiString("set_sail", locale)}
+        </ForwardButton>
       </ActionBar>
     </div>
+  );
+}
+
+// Where the chosen course leads after this round, in one sentence.
+function Onward({ game }: { game: GameState }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const name = (port: string) => localeName(port, PORT_NAMES_ZH, locale);
+  const card = chartOptions(game).find((c) => c.port === game.portOfCall);
+  const stops = chartPreview(game);
+  if (!card) return null;
+  const here = <strong className="text-foreground">{name(card.port)}</strong>;
+  if (stops.length === 0)
+    return zh ? (
+      <>{here}，本回合结算时进行朝廷考核。</>
+    ) : (
+      <>{here}, and the Assessment at this round&apos;s Settlement.</>
+    );
+  if (stops.length === 1) {
+    const end = name(stops[0].ports[0]);
+    return zh ? (
+      <>
+        {here}，随后前往{end}，第 {stops[0].round} 回合朝廷考核。
+      </>
+    ) : (
+      <>
+        {here}, then on to {end} for the Assessment in Round {stops[0].round}.
+      </>
+    );
+  }
+  const next = card.leads.map(name).join(zh ? "或" : " or ");
+  return zh ? (
+    <>
+      {here}，随后可前往{next}。
+    </>
+  ) : (
+    <>
+      {here}, then on to {next}.
+    </>
+  );
+}
+
+// One port on offer: what its market leans toward, what else it holds and
+// where it leads. The whole card sets the course, and a Tiding or a trait is
+// told in a sentence, so nothing on it has to be opened first.
+function PortCard({
+  game,
+  card,
+  selected,
+  locked,
+  onChoose,
+}: {
+  game: GameState;
+  card: ChartPort;
+  selected: boolean;
+  locked: boolean;
+  onChoose: (port: string) => void;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const trait = game.chart?.traits[card.port];
+  const info = trait ? CHART_TRAIT_INFO[trait] : null;
+  const goods = portGoods(game, card.port);
+  const open = selected || !locked;
+  return (
+    <button
+      type="button"
+      className="pm-port"
+      aria-pressed={selected}
+      aria-disabled={!open || undefined}
+      onClick={(e) => {
+        if (open && !selected && !e.defaultPrevented) onChoose(card.port);
+      }}
+    >
+      <span className="pm-port-head">
+        <strong>{localeName(card.port, PORT_NAMES_ZH, locale)}</strong>
+        <span className="pm-port-state">
+          {selected ? (
+            <>
+              <Check aria-hidden /> {zh ? "航向已定" : "Course set"}
+            </>
+          ) : open ? (
+            zh ? (
+              "选择"
+            ) : (
+              "Choose"
+            )
+          ) : null}
+        </span>
+      </span>
+      {goods.length > 0 && (
+        <span className="pm-port-goods">
+          <span>{zh ? "此处更便宜" : "Cheaper here"}</span>
+          {goods.map((g) => (
+            <span key={g}>
+              <GoodTile item={g} size={28} />
+              <Term term={g}>{localeName(g, ITEM_NAMES_ZH, locale)}</Term>
+            </span>
+          ))}
+        </span>
+      )}
+      {info && (
+        <span className="pm-port-word">
+          <b>{tn(info, "name", locale)}</b>
+          {zh ? "：" : ": "}
+          {tn(info, "desc", locale)}
+        </span>
+      )}
+      {card.tiding && (
+        <span className="pm-port-word">
+          <b>{zh ? "此处有见闻" : "A Tiding waits here"}</b>
+          {zh
+            ? "：一件需要你作出选择的事。"
+            : ": an event with a choice to make."}
+        </span>
+      )}
+      <span className="pm-port-leads">
+        {card.leads.length > 0 ? (
+          <>
+            {zh ? "前方可达" : "Leads on to "}
+            {renderPortList(card.leads, zh ? "或" : " or ", locale)}
+          </>
+        ) : (
+          uiString("final_port", locale)
+        )}
+      </span>
+    </button>
   );
 }
 

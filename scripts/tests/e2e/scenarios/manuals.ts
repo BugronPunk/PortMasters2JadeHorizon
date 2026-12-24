@@ -91,7 +91,7 @@ export async function run(baseUrl: string): Promise<void> {
 
     await test("the Almanac keeps one size on every tab", async () => {
       await page
-        .getByRole("button", { name: "Captain's Legacy" })
+        .getByRole("button", { name: /^Captain's Legacy/ })
         .first()
         .click();
       await page

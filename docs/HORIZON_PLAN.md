@@ -247,7 +247,7 @@ Wave One. Effort: moderate, mostly content.
 - A `CURIOS` table in `src/lib/game/constants.ts` shaped like `MODULES`, a `curios` list on `GameState`, and `hasCurio` beside `hasModule` in `src/lib/game/engine/core.ts`.
 - Effects are read where module effects already are: the quote functions in ground rule 3, plus the wage and maintenance bankruptcy checks in `src/lib/game/engine/workers.ts` for Jade Cicada.
 - `src/lib/game/integrity.ts` assumes stacked order bonuses never pass double the base payout (`MODIFIER_STACK_CEILING`). The combined payout of boons, modules, curios and line bonuses must stay under that, or the ceiling is raised on purpose, with a test.
-- The shelf sits under the module list in `GameStatusPanel` without changing the layout.
+- The shelf sits under the module list in `ShipPanel` without changing the layout.
 
 **Tests.** One audit test per curio proving its quote matches its settlement. Curios stay unique. Offers respect the voyage's tiers.
 

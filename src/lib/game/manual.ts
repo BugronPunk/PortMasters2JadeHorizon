@@ -226,14 +226,14 @@ ${horizon ? `<p>Starting Gold begins at <strong>${cfg.startingGold}</strong> on 
   <div class="pm-tut-step" data-tone="rose"><strong>④ Shipyard</strong><br><span>Improve your ship</span></div>
 </div>
 ${horizon ? "<p>A Horizon round opens on the <strong>Sea Chart</strong>: choose a port of call, then the Boon draft follows. The port holds that round's market, and its trait, if it has one, applies until the round ends.</p>" : ""}
-${horizon ? "<p>On a round that closes a leg, the <strong>Imperial Assessment</strong> is checked right after the bills in Phase 3.</p>" : ""}
+${horizon ? "<p>On a round that closes a leg, the <strong>Imperial Assessment</strong> is checked right after the bills at Settlement.</p>" : ""}
 <p class="pm-tut-fine"><kbd>Ctrl+Enter</kbd> moves you between phases without clicking.</p>`,
     },
     {
-      title: "🏪 Phase 1: Port Purchase",
-      content: `<p>The port market has Hemp, Silk, and Tea at prices that shift every round. Buy now${solo ? "" : ", barter if you need to"}, then sell in Phase 2. That is the core loop.</p>
+      title: "🏪 Port Purchase",
+      content: `<p>The port market has Hemp, Silk, and Tea at prices that shift every round. Buy now${solo ? "" : ", barter if you need to"}, then sell at Trade Transaction. That is the core loop.</p>
 ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs go by. The full guide lists exactly what arrives and on which round.</p>" : ""}
-<p>One thing worth knowing about: the <strong>Broker</strong>. Pay a small fee for a demand rumor and a specific trade order is <em>guaranteed</em> to appear when Phase 2 opens. Useful when you have stocked a particular good and want to make sure a buyer shows up.</p>
+<p>One thing worth knowing about: the <strong>Broker</strong>. Pay a small fee for a demand rumor and a specific trade order is <em>guaranteed</em> to appear when Trade Transaction opens. Useful when you have stocked a particular good and want to make sure a buyer shows up.</p>
 <div class="pm-tut-tip">
   💡 For the first two or three rounds, stick to raw materials. They sell the same round you buy them. No waiting and no risk.
 </div>`,
@@ -252,7 +252,7 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
           },
         ]),
     {
-      title: "📋 Phase 2: Trade Transaction",
+      title: "📋 Trade Transaction",
       content: `<p>Trade orders appear and you match your cargo to them. Each one shows the goods needed, the reward, and the freight. Your take is whatever is left after fees and tax.</p>
 <p>You can fill as many orders as your cargo allows in a single phase.</p>
 <div class="pm-tut-note">
@@ -263,7 +263,7 @@ ${horizon ? `<p>⚖️ On a leg whose Assessment is a <strong>Levy</strong>, the
     },
     {
       title: "⚠️ The artisan trap",
-      content: `<p>Artisans turn raw materials into high value finished goods and collect wages at each Phase 3. That part is simple. What catches most new captains is this:</p>
+      content: `<p>Artisans turn raw materials into high value finished goods and collect wages at each Settlement. That part is simple. What catches most new captains is this:</p>
 <div class="pm-tut-alert">
   Assign a task this round.<br>The goods are ready next round, not this one.
 </div>
@@ -277,7 +277,7 @@ ${horizon ? `<p>⚖️ On a leg whose Assessment is a <strong>Levy</strong>, the
         )} all charge wages <strong>every round</strong>, even when idle. Only hire once you have enough Gold to cover at least two rounds of wages alongside your other bills.</p>`,
     },
     {
-      title: "🏴‍☠️ Pirates at Phase 3",
+      title: "🏴‍☠️ Pirates at Settlement",
       content: `<p>Before the bills below come due each round, there's ${raidCopy(cfg)} that pirates find your ship and take all the Gold you're carrying.</p>
 <p>You get one choice before that roll happens: hire an escort for ${escortPct(cfg)} of your current Gold and sail through guaranteed safe, or set sail anyway and keep the Gold if the pirates don't show.</p>
 ${cfg.brokerCorruption ? `<p>In these waters a broker can be corrupt. The rumor you buy is still true and still arrives, always, but a corrupt one also leaks your position to the pirates. The log says so plainly when it happens, and the odds you see already include it.</p>` : ""}
@@ -287,7 +287,7 @@ ${horizon ? "<p>One Edict, the Admiralty Envoy, closes the harbor to escorts for
 </div>`,
     },
     {
-      title: "💸 Phase 3: Settlement",
+      title: "💸 Settlement",
       content: `<p>Once the pirates are dealt with, two bills come due:</p>
 <div class="pm-tut-steps pm-tut-wide">
   <div class="pm-tut-step pm-tut-bill" data-tone="sky">
@@ -336,7 +336,7 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
           },
           {
             title: "⚖️ Imperial Assessments",
-            content: `<p>Each leg ends with an <strong>Imperial Assessment</strong>, checked right after wages and maintenance in Phase 3. The assessor asks one of three things:</p>
+            content: `<p>Each leg ends with an <strong>Imperial Assessment</strong>, checked right after wages and maintenance at Settlement. The assessor asks one of three things:</p>
 <ul>
   <li><strong>Tribute</strong>: pay a fixed amount of Gold.</li>
   <li><strong>Levy</strong>: deliver goods as a trade order on your board. It waits at the port where the assessor ends the leg, and the goods change from voyage to voyage. Clearing that order is what clears the Levy.</li>
@@ -389,9 +389,9 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
       content: `<p>Keep these points in mind as you play:</p>
 <ul>
   <li>Start with raw material orders. Fast money, no complications.</li>
-  <li>Always keep at least <strong>30 Gold above</strong> what Phase 3 will cost you.</li>
+  <li>Always keep at least <strong>30 Gold above</strong> what Settlement will cost you.</li>
   <li>Hire artisans only when you can cover <strong>two full rounds of wages</strong>.</li>
-  <li>Phase 4 ship upgrades compound quickly. Do not skip them.</li>
+  <li>Shipyard upgrades compound quickly. Do not skip them.</li>
   ${solo ? "<li>No loans and no bartering on a solo voyage. Hold a bigger cash cushion than you would in a harbor, and keep a way to raise Gold quickly before each settlement.</li>" : "<li>Caught short by pirates or a bad round? Ask the harbor for a loan before you assume the voyage is over.</li>"}
   ${horizon ? "<li>The next Imperial Assessment and its Edict are always on the status panel. Read them before you buy for the round.</li>" : ""}
   ${horizon ? "<li>A card that completes a Trade Line is often worth more than a stronger standalone card. Check the Ship tab before drafting.</li>" : ""}
@@ -470,14 +470,14 @@ ${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startin
   <div class="pm-tut-step" data-tone="rose"><strong>④ 船坞</strong><br><span>改装你的船只</span></div>
 </div>
 ${horizon ? "<p>远洋回合以<strong>海图</strong>开场：先选一处停靠港，随后抽取福缘。停靠港坐拥本回合的市场；若它带有特质，特质会一直生效到回合结束。</p>" : ""}
-${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在第三阶段的账单之后立即核对。</p>" : ""}
+${horizon ? "<p>在航段收尾的回合，<strong>朝廷考核</strong>会在结算的账单之后立即核对。</p>" : ""}
 <p class="pm-tut-fine"><kbd>Ctrl+Enter</kbd> 可不点鼠标切换阶段。</p>`,
     },
     {
-      title: "🏪 第一阶段：港口采购",
-      content: `<p>港口市场有麻布、丝绸、茶叶，价格每回合浮动。此时买入${solo ? "" : "，需要的话再去易物"}，第二阶段卖出。这便是核心循环。</p>
+      title: "🏪 港口采购",
+      content: `<p>港口市场有麻布、丝绸、茶叶，价格每回合浮动。此时买入${solo ? "" : "，需要的话再去易物"}，交易阶段卖出。这便是核心循环。</p>
 ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、港口与匠人。完整指南会逐一列出它们到来时的回合。</p>" : ""}
-<p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求密语，第二阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
+<p>有一件事值得了解：<strong>牙行</strong>。花些小钱买一则需求密语，交易阶段开场时，对应的交易订单便<em>必定</em>出现。当你囤了某种货物，只盼着买家现身，这钱花得值。</p>
 <div class="pm-tut-tip">
   💡 头两三个回合，安心做原材料生意。它们买入的当回合就能卖出，不用等，也没有风险。
 </div>`,
@@ -496,7 +496,7 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
           },
         ]),
     {
-      title: "📋 第二阶段：交易阶段",
+      title: "📋 交易阶段",
       content: `<p>交易订单纷至沓来，你要以船上的货物一一对应。每笔订单都写明所需货物、报酬与运费，扣去费用与税之后剩下的，才归你所有。</p>
 <p>一个阶段之内，只要货舱承受得起，你想交多少笔订单都可以。</p>
 <div class="pm-tut-note">
@@ -507,7 +507,7 @@ ${horizon ? `<p>⚖️ 若某航段的考核为<strong>征课</strong>，皇上�
     },
     {
       title: "⚠️ 匠人的陷阱",
-      content: `<p>匠人把原材料制成高价值的成品，并在每个第三阶段领取工钱。这部分很简单。真正让新船长栽跟头的在这里：</p>
+      content: `<p>匠人把原材料制成高价值的成品，并在每次结算时领取工钱。这部分很简单。真正让新船长栽跟头的在这里：</p>
 <div class="pm-tut-alert">
   本回合派下活计。<br>成品要到下个回合才交付，不是这一个。
 </div>
@@ -521,7 +521,7 @@ ${horizon ? `<p>⚖️ 若某航段的考核为<strong>征课</strong>，皇上�
         )}<strong>每回合</strong>都要开工钱，闲时也一样。等你手头的金币足以在支付其他账单之外，还够垫付至少两回合的工钱，再考虑雇人。</p>`,
     },
     {
-      title: "🏴‍☠️ 第三阶段的海盗",
+      title: "🏴‍☠️ 结算时的海盗",
       content: `<p>每回合账单到期之前，海盗有 ${raidCopyZh(cfg)} 找到你的船，将你随身的金币尽数掠走。</p>
 <p>在那次掷骰发生之前，你有一次选择：花去现有金币的 ${escortPct(cfg)} 雇一支护航，确保平安通过；或者照常启航，海盗若未现身，金币便仍归你。</p>
 ${cfg.brokerCorruption ? `<p>在这片水域，牙行可能腐败。你买来的密语依然为真，也依然必定送达，但腐败的牙行会把你的方位泄露给海盗。事发时日志会写得明明白白，你看到的概率也已计入其中。</p>` : ""}
@@ -531,7 +531,7 @@ ${horizon ? "<p>有一道敕令「水师钦差」，会在其回合内关闭港�
 </div>`,
     },
     {
-      title: "💸 第三阶段：结算",
+      title: "💸 结算",
       content: `<p>打发走海盗之后，两份账单到期：</p>
 <div class="pm-tut-steps pm-tut-wide">
   <div class="pm-tut-step pm-tut-bill" data-tone="sky">
@@ -580,7 +580,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
           },
           {
             title: "⚖️ 朝廷考核",
-            content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在第三阶段的匠人工钱与船只维护之后核对。考核使只问三件事之一：</p>
+            content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在结算的匠人工钱与船只维护之后核对。考核使只问三件事之一：</p>
 <ul>
   <li><strong>贡金</strong>：缴纳一笔固定数额的金币。</li>
   <li><strong>征课</strong>：作为交易板上的订单交付货物。它在考核使所在、本航段最后停靠的港口等候，所需货物每次航程各不相同。清掉那笔订单，便是清掉了征课。</li>
@@ -633,9 +633,9 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
       content: `<p>航行之时，请把这些记在心上：</p>
 <ul>
   <li>从原材料订单做起。来钱快，没枝节。</li>
-  <li>永远在第三阶段的开销之上，留出至少 <strong>30 金币</strong>。</li>
+  <li>永远在结算的开销之上，留出至少 <strong>30 金币</strong>。</li>
   <li>只有当你能垫付<strong>整整两回合的工钱</strong>时，才雇匠人。</li>
-  <li>第四阶段的船只升级利上滚利。别跳过它们。</li>
+  <li>船坞的船只升级利上滚利。别跳过它们。</li>
   ${solo ? "<li>独自航程没有借款，也没有易物。钱袋要比在港口时更厚实，并在每次结算之前想好临时筹钱的法子。</li>" : "<li>被海盗或一个糟糕的回合逼到墙角？在断定航程终结之前，先向港内开口借款。</li>"}
   ${horizon ? "<li>下一场朝廷考核与它的敕令，始终写在状态面板上。为本回合采购之前，先读一遍。</li>" : ""}
   ${horizon ? "<li>一张能凑齐商路的卡片，往往胜过一张单看更强的卡片。抽取之前，看看「船只」页。</li>" : ""}
@@ -726,8 +726,8 @@ ${charterCopy(difficulty, mode)}
 • Income Tax: 10% on each round's net profit, charged as the round closes
 
 🔮 Broker's Whisper:
-• Phase 1: Click "Broker's Whisper" to open the window
-• Spend 5 Gold to buy a "rumor" about Phase 2 demand
+• At Port Purchase: click "Broker's Whisper" to open the window
+• Spend 5 Gold to buy a "rumor" about demand at Trade Transaction
 • Every revealed rumor guarantees a matching order
 • A rumor is always true and always delivered, on every tier${cfg.brokerCorruption ? `\n• Here a broker may still be corrupt: you get the true rumor, but your position leaks and this round's raid odds rise, and the log tells you when` : ""}
 ${
@@ -735,7 +735,7 @@ ${
     ? ""
     : `
 🤝 Barter:
-• Right after Phase 1, before Phase 2 opens: trade directly with the other captains in your harbor
+• Right after Port Purchase, before Trade Transaction opens: trade directly with the other captains in your harbor
 • Post what you have and what you want for it; anyone can accept it with one click
 • An offer can't be an item for itself, and both amounts must be whole numbers of at least 1
 • You can never offer more than you currently own, it's set aside the moment you post, and returned to you if you cancel or nobody takes it
@@ -743,7 +743,7 @@ ${
 `
 }
 🔧 Ship Modules:
-• Phase 4, the Shipyard: upgrade your ship to unlock Module Slots
+• At the Shipyard: upgrade your ship to unlock Module Slots
 • Draft powerful modules to create unique synergies
 • Swap modules to adapt to your current voyage!
 • A draft deals only from what this voyage has opened; ${laterTierNote}
@@ -759,7 +759,7 @@ ${
 • The draft screen states the exact pool, every condition, and when the rest arrives
 
 🏴‍☠️ Pirates and Escorts:
-• Phase 3, before the bills below: ${raidCopy(cfg)} of losing all Gold you carry
+• At Settlement, before the bills below: ${raidCopy(cfg)} of losing all Gold you carry
 • Hire an escort for ${escortPct(cfg)} of your current Gold to guarantee safe passage instead
 • The choice has to be made before that round's pirates are rolled for
 ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Emperor's Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
@@ -815,7 +815,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Temple: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both, at prices that rise each leg
 
 ⚖️ Imperial Assessments:
-• Each leg ends with one, checked after wages and maintenance in Phase 3
+• Each leg ends with one, checked after wages and maintenance at Settlement
 • Tribute: pay a set amount of Gold
 • Levy: deliver goods as a trade order on your board, waiting at the port where the assessor ends the leg; clearing that order clears the Levy
 • Feat: complete a set number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid
@@ -948,8 +948,8 @@ ${charterCopyZh(difficulty, mode)}
 • 所得税：按每回合净利润的 10% 征收，于回合结束时计征
 
 🔮 牙行密语：
-• 第一阶段：点击「牙行密语」打开窗口
-• 花费 5 金币，买一则关于第二阶段需求的「密语」
+• 港口采购时：点击「牙行密语」打开窗口
+• 花费 5 金币，买一则关于交易阶段需求的「密语」
 • 每条已探明的密语都会带来一笔对应的订单
 • 密语永远为真，也必定送达，各档水域皆然${cfg.brokerCorruption ? "\n• 此地牙行可能腐败：你仍会得到真实的密语，但方位会泄露，本回合的袭扰概率随之升高，事发时日志会有明言" : ""}
 ${
@@ -957,7 +957,7 @@ ${
     ? ""
     : `
 🤝 易物：
-• 第一阶段刚结束、第二阶段尚未开启：与港内其他船长直接交易
+• 港口采购刚结束、交易阶段尚未开启：与港内其他船长直接交易
 • 挂出你有的与你想要的，任何人都能一键接下
 • 报价不能拿同一种物品换它自己，两边数量都必须是至少一件的整数
 • 报出的数量永远不能超过你现有的库存；挂出即被预留，撤回或无人问津时原样奉还
@@ -965,7 +965,7 @@ ${
 `
 }
 🔧 船只模块：
-• 第四阶段「船坞」：升级你的船只，开启船只模块槽位
+• 船坞：升级你的船只，开启船只模块槽位
 • 抽取强力的船只模块，构筑独特的配合
 • 更换船只模块，随机应变，应对眼前的航程！
 • 抽取只会来自本航程已开放的档位；${laterTierNote}
@@ -981,7 +981,7 @@ ${
 • 抽取画面会写明确切的池子、每一项条件，以及其余内容何时到来
 
 🏴‍☠️ 海盗与护航：
-• 第三阶段、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
+• 结算时、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
 • 花去现有金币的 ${escortPct(cfg)} 雇一支护航，便可确保平安通过
 • 这一选择必须在该回合的袭扰判定之前做出
 ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔报酬固定的大订单\n• 旨意订单是唯一免征增值税的订单\n• 港内每位船长分到同一份旨意，因此这是一场竞逐\n` : ""}${
@@ -1037,7 +1037,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 庙宇：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办，价格随航段递增
 
 ⚖️ 朝廷考核：
-• 每个航段收尾一场，在第三阶段的工钱与维护之后核对
+• 每个航段收尾一场，在结算的工钱与维护之后核对
 • 贡金：缴纳一定数额的金币
 • 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；清掉那笔订单，便清掉了征课
 • 功业：本回合内完成一定数量的交易订单，或在支付本回合工钱和维护费后仍持有一定数额的金币
@@ -1121,7 +1121,7 @@ ${WORKER_TYPES.filter(
 
 🔮 Broker's Whisper Strategy:
 1. Buy rumors early if you have spare Gold
-2. Hoard revealed items to guarantee Phase 2 profits
+2. Hoard revealed items to guarantee profits at Trade Transaction
 3. Balance rumors with your other spending
 
 🛒 Buying Strategy:
@@ -1230,7 +1230,7 @@ ${WORKER_TYPES.filter(
 
 🔮 牙行密语之策：
 1. 手头有余钱时，早些买下密语
-2. 囤住揭晓的货物，锁定第二阶段的利润
+2. 囤住揭晓的货物，锁定交易阶段的利润
 3. 在打探消息与其他投资之间留有余地
 
 🛒 采购之策：

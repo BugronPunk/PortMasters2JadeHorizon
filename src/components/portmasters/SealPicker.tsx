@@ -138,7 +138,7 @@ export function SealPicker({
   );
 }
 
-// Reusable tooltip body for the active Jade Seal banner in GameStatusPanel and
+// Reusable tooltip body for the active Jade Seal banner in ShipPanel and
 // Endgame, showing the chosen seal, its Renown multiplier, and every stacked
 // seal hardship currently in force.
 export function SealTooltipContent({ seal }: { seal: number }) {

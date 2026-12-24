@@ -134,15 +134,19 @@ export async function run(baseUrl: string): Promise<void> {
       assertEqual(await belowTheFold(page), before, "the place in the log");
     });
 
-    await test("the menu gives the focus back when it is closed", async () => {
-      const more = page.getByRole("button", { name: "More", exact: true });
-      await more.click();
+    await test("the settings give the focus back when they are closed", async () => {
+      const settings = page.getByRole("button", {
+        name: "Settings",
+        exact: true,
+      });
+      await settings.click();
+      await page.getByRole("dialog").waitFor();
       await page.keyboard.press("Tab");
       await page.keyboard.press("Escape");
       await page.waitForTimeout(200);
       assert(
-        await more.evaluate((el) => el === document.activeElement),
-        "expected the focus on the button that opened the menu",
+        await settings.evaluate((el) => el === document.activeElement),
+        "expected the focus on the button that opened them",
       );
     });
 
@@ -175,7 +179,7 @@ export async function run(baseUrl: string): Promise<void> {
   try {
     await test("a double click ends one phase, not two", async () => {
       await solo.page
-        .getByRole("button", { name: /Complete Purchase/ })
+        .getByRole("button", { name: /Continue without buying/ })
         .dblclick();
       await solo.page.waitForTimeout(1200);
       await solo.page

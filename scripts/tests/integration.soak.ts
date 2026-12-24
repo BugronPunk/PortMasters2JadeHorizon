@@ -17,6 +17,8 @@
 //     with no gap, no English left in Chinese and no Chinese in English
 //   every price label a tooltip can show has its Chinese wording
 //   a trade order pays exactly what its quote promised
+//   what the screens forecast for marked lots and orders is what the
+//     purse, the hold and the Reputation come to once they are paid
 //   the Ledger Integrity Pass never flags an honest voyage
 //   barter and loans between captains create and destroy nothing
 //
@@ -114,6 +116,61 @@ function checkState(s: GameState, problems: Problems, where: string) {
     s.equippedModules.length
   )
     record(problems, "a module is installed twice", where);
+}
+
+// Marks every lot and order on the board, backward so that the ones that
+// change a later price come first as often as last, and pays the plan on a
+// copy. Nothing here rolls the captain's dice, so the voyage sails on as if
+// it had not been looked at.
+function checkPlans(s: GameState, problems: Problems, where: string) {
+  const before = JSON.stringify(s);
+  const hold = (g: GameState) => JSON.stringify(g.inventory);
+
+  const lots = s.resourceCards.map((c) => c.id).reverse();
+  const bought = structuredClone(s);
+  const buying = E.planPurchases(s, lots);
+  for (const id of buying.ids) E.purchaseCard(bought, id, []);
+  const spent = buying.ids.reduce((sum, id) => sum + buying.costs[id], 0);
+  if (
+    bought.money !== buying.after.money ||
+    s.money - spent !== bought.money ||
+    hold(bought) !== hold(buying.after)
+  )
+    record(
+      problems,
+      "marked lots came to other than their forecast",
+      `${where}: forecast ${buying.after.money}, paid down to ${bought.money}`,
+    );
+  if (buying.after.money < Math.min(0, s.money))
+    record(problems, "a forecast spends Gold nobody has", where);
+
+  const orders = s.customerCards.map((o) => o.id).reverse();
+  const sold = structuredClone(s);
+  const lines: LogLine[] = [];
+  const selling = E.planDeliveries(s, orders);
+  for (const id of selling.ids) E.completeOrder(sold, id, lines);
+  // The two rolls a forecast leaves out, as the ledger settled them.
+  let refunds = 0;
+  let audits = 0;
+  for (const line of lines) {
+    if (typeof line === "string") continue;
+    if (line.key === "orders.salvage")
+      refunds += Number((line.params as { gold: number }).gold);
+    if (line.key === "orders.audit") audits += 20;
+  }
+  if (
+    sold.money !== selling.after.money + refunds - audits ||
+    sold.score !== selling.after.score + refunds ||
+    sold.orderCount !== selling.after.orderCount ||
+    hold(sold) !== hold(selling.after)
+  )
+    record(
+      problems,
+      "marked orders came to other than their forecast",
+      `${where}: forecast ${selling.after.money} Gold and ${selling.after.score} Reputation, got ${sold.money} and ${sold.score}, refunds ${refunds}, audits ${audits}`,
+    );
+  if (JSON.stringify(s) !== before)
+    record(problems, "a forecast changed the voyage", where);
 }
 
 function checkLines(
@@ -325,6 +382,7 @@ function playVoyage(n: number) {
       else step("skip boon", () => E.skipBoon(s, ctx, logs));
     } else if (phase === "1") {
       if (chance(0.4)) step("buy rumor", () => E.purchaseIntel(s, logs));
+      checkPlans(s, voyageProblems, where());
       for (const card of [...s.resourceCards])
         if (
           chance(0.5) &&
@@ -356,6 +414,7 @@ function playVoyage(n: number) {
       step("start trade", () => E.startPhase2(s, ctx, logs));
     } else if (phase === "2") {
       checkPrices(s, voyageProblems, where());
+      checkPlans(s, voyageProblems, where());
       for (let k = 0; k < 6; k++) {
         const open = s.customerCards.filter(
           (o) => !s.completedOrders.includes(o.id),

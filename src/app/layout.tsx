@@ -9,6 +9,7 @@ import "@fontsource/ma-shan-zheng";
 import "@fontsource-variable/noto-serif-sc";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { BOOT_SCRIPT } from "@/lib/preferences";
 import { APP_EDITION, APP_NAME, APP_TAGLINE } from "@/lib/game/constants";
 
 export const metadata: Metadata = {
@@ -46,6 +47,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
+        {/* The captain's own text size has to be known before anything is
+            drawn, or the first screen is laid out twice. */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <Providers>{children}</Providers>
       </body>
     </html>

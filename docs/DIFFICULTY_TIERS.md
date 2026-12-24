@@ -132,7 +132,7 @@ Difficulty is a room property. The host picks it when creating the room, it is s
 | Restart keeping the tier                           | `restartGame` in `src/lib/game/engine/lifecycle.ts`                                                                                                                                  |
 | Renown multiplier and difficulty merits at the end | `maybeConcludeVoyage` in `src/server/realtime/conclusion.ts`, with the per tier crown and best score split written to `CaptainLegacy.statsByDifficulty`                              |
 | Picking a tier                                     | The three way toggle in the create room form in `src/components/portmasters/Lobby.tsx`, plus the tier chip on every room card                                                        |
-| Seeing the tier in play                            | The chip beside the round counter in `GameStatusPanel`, the tier aware Settlement copy, and the per tier row on the Captain's Legacy card                                            |
+| Seeing the tier in play                            | The ship's facts in `ShipPanel`, the tier aware Settlement copy, and the per tier row on the Captain's Legacy card                                                                   |
 | Tier aware player copy                             | `tutorialSteps`, `guideText` and `tipsText` in `src/lib/game/manual.ts`, generated from the tier so voyage length, raid odds and mandate rounds never drift from the engine          |
 
 Loading a saved voyage refreshes `state.difficulty` from the room, the same way `renownLevel` is refreshed, so a save can never carry a tier the room does not have.

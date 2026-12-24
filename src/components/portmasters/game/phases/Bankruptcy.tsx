@@ -8,7 +8,8 @@ import { Select } from "@/components/ui/select";
 import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Grid, Notice, StatTile } from "../../shared";
-import { PhaseMark, type Backing } from "./PhaseShared";
+import { DailyResultPanel } from "../DailyResultPanel";
+import { ActionBar, PhaseHeader, type Backing } from "./PhaseShared";
 
 // [MANIFEST 07: Bequest Routing] Extends the already shipped Silent
 // Partner panel below: at the moment bankruptcy is reached, a captain
@@ -22,30 +23,33 @@ export function Bankruptcy({
   members,
   backing,
   myUserId,
+  onRestart,
   onShowTips,
 }: {
   game: GameState;
   members?: PublicUser[];
   backing?: Backing;
   myUserId?: string;
+  onRestart: () => void;
   onShowTips: () => void;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const gold = uiString("gold", locale);
   return (
-    <div className="pm-phase pm-phase-center">
-      <PhaseMark
+    <div className="pm-phase">
+      <PhaseHeader
+        hero
         icon="💥"
         tone="rose"
         title={uiString("bankrupt_title", locale)}
-        lead={
+        hint={
           game.money <= 0
             ? uiString("bankrupt_body_solo", locale)
             : uiString("bankrupt_body", locale)
         }
       />
-      <div className="grid w-full max-w-[46rem] gap-3 text-left">
+      <div className="grid gap-3">
         <Grid min="8rem" className="gap-2" data-flow>
           <StatTile
             icon="🌊"
@@ -136,15 +140,25 @@ export function Bankruptcy({
             </ul>
           </section>
         )}
-        <Notice tone="tide">
-          {game.solo
-            ? uiString("bankrupt_ended_solo", locale)
-            : uiString("bankrupt_ended", locale)}
-        </Notice>
+        {!game.solo && (
+          <Notice tone="tide">{uiString("bankrupt_ended", locale)}</Notice>
+        )}
+        {game.dailyKey && <DailyResultPanel />}
       </div>
-      <Button variant="secondary" onClick={onShowTips}>
-        <Lightbulb /> {zh ? "交易策略建议" : "Trade Strategy Advice"}
-      </Button>
+      <ActionBar
+        note={game.dailyKey ? uiString("daily_one_attempt", locale) : undefined}
+      >
+        <Button variant="secondary" className="mr-auto" onClick={onShowTips}>
+          <Lightbulb /> {zh ? "交易策略建议" : "Trade Strategy Advice"}
+        </Button>
+        {/* A crew's host finds Restart in Settings: it would also call back
+            the captains still at sea. */}
+        {game.solo && !game.dailyKey && (
+          <Button size="lg" onClick={onRestart}>
+            {uiString("restart", locale)}
+          </Button>
+        )}
+      </ActionBar>
     </div>
   );
 }

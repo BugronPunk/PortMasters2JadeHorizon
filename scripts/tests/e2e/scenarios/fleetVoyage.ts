@@ -12,7 +12,7 @@
 // =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import { framesAcrossPages } from "./manuals";
 
 export async function runOff(fleetOffUrl: string): Promise<void> {
@@ -161,12 +161,8 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         .getByRole("button", { name: /Start the Voyage/i })
         .first()
         .click();
-      await pageA
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
-      await pageB
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(pageA, "The Sea Chart").waitFor({ timeout: 10_000 });
+      await atStep(pageB, "The Sea Chart").waitFor({ timeout: 10_000 });
 
       await pageA
         .locator('[data-fleet="bar"]')
@@ -213,12 +209,9 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
             box.y + box.height <= vp.height + 1,
           `expected the Fleet bar to fit inside a ${vp.width}x${vp.height} ${vp.name}`,
         );
-        // The dock shares the Fleet Ticker's row above the play area, so
-        // it never takes height from the phase the way a panel under it
-        // would.
-        const stage = await pageA
-          .getByText("🧭 The Sea Chart", { exact: true })
-          .boundingBox();
+        // The dock is the header's second line, above the play area, so it
+        // never takes height from the phase the way a panel under it would.
+        const stage = await atStep(pageA, "The Sea Chart").boundingBox();
         assert(
           !!box && !!stage && box.y + box.height <= stage.y,
           `expected the Fleet dock to sit above the play area on ${vp.name}`,
@@ -258,9 +251,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
 
     await test("the Fleet log is read back from the stored fleet state after a reload", async () => {
       await pageB.reload({ waitUntil: "networkidle" });
-      await pageB
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(pageB, "The Sea Chart").waitFor({ timeout: 10_000 });
       await pageB
         .locator('[data-fleet="bar"]')
         .waitFor({ state: "visible", timeout: 10_000 });
@@ -275,9 +266,11 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
       await pageB.keyboard.press("Escape");
       await pageB.getByRole("dialog").waitFor({ state: "hidden" });
       await pageB
-        .getByRole("button", { name: "Leave the harbor" })
+        .getByRole("button", { name: "Leave", exact: true })
         .first()
         .click();
+      // The crew has set sail, so leaving is asked about first.
+      await pageB.locator("[data-leave-confirm]").click();
       await pageA.getByRole("button", { name: "Fleet", exact: true }).click();
       const dialog = pageA.getByRole("dialog");
       await dialog
@@ -361,8 +354,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         )
         .waitFor({ timeout: 10_000 });
       assert(
-        (await page.getByText("🧭 The Sea Chart", { exact: true }).count()) ===
-          0,
+        (await atStep(page, "The Sea Chart").count()) === 0,
         "expected the crowded fleet to stay on the Welcome screen",
       );
     } finally {

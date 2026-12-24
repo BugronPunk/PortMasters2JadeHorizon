@@ -13,6 +13,7 @@ import { localizeServerText } from "@/lib/i18n/serverText";
 import { bracketed, colon, uiString } from "@/lib/i18n/strings";
 import {
   Avatar,
+  GoodTile,
   Grid,
   Notice,
   Pill,
@@ -71,7 +72,7 @@ function InfoCard({
   tone: Tone;
   icon: string;
   title: string;
-  rows: string[];
+  rows: React.ReactNode[];
 }) {
   return (
     <section className="pm-card gap-1.5" data-tone={tone}>
@@ -82,8 +83,8 @@ function InfoCard({
         {title}
       </h3>
       <ul className="space-y-0.5">
-        {rows.map((r) => (
-          <li key={r} className="pm-wrap text-xs text-muted-foreground">
+        {rows.map((r, i) => (
+          <li key={i} className="pm-wrap text-xs text-muted-foreground">
             {r}
           </li>
         ))}
@@ -139,19 +140,18 @@ export function Welcome({
       ? (game.origin ?? "free_trader")
       : null;
   const previewMoney = game.money + (originId ? originGoldDelta(originId) : 0);
-  const stock = Object.entries(STARTING_STOCK)
-    .map(([item, qty]) => {
-      const held =
-        originId === "silk_heiress" && item === "Silk" ? qty + 6 : qty;
-      return `${localeName(item, ITEM_NAMES_ZH, locale)}×${held}`;
-    })
-    .join(", ");
+  const stock = Object.entries(STARTING_STOCK).map(([item, qty]) => ({
+    item,
+    held: originId === "silk_heiress" && item === "Silk" ? qty + 6 : qty,
+  }));
   // A Chinese sentence ends in a full stop of its own, so the hardcoded
   // English period after the round count does not leak into Chinese copy.
   const stop = locale === "zh" ? "。" : ".";
   // The order of a round, as a captain will meet it.
+  const horizon = game.mode === "horizon";
   const steps = zh
     ? [
+        ...(horizon ? ["🧭 海图"] : []),
         "🌿 福缘抽取",
         game.solo ? "⚓ 港口采购" : "⚓ 港口采购 + 🤝 易物",
         "👥 匠人管理",
@@ -160,6 +160,7 @@ export function Welcome({
         "🚢 船坞",
       ]
     : [
+        ...(horizon ? ["🧭 Sea Chart"] : []),
         "🌿 Boon Draft",
         game.solo ? "⚓ Port Purchase" : "⚓ Port Purchase + 🤝 Barter",
         "👥 Artisan Management",
@@ -206,7 +207,17 @@ export function Welcome({
           icon="🚀"
           title={uiString("starting_resources", locale)}
           rows={[
-            `📦 ${stock}`,
+            <span key="stock" className="flex flex-wrap gap-x-3 gap-y-1">
+              {stock.map(({ item, held }) => (
+                <span key={item} className="flex items-center gap-1.5">
+                  <GoodTile item={item} size={20} />
+                  <span>
+                    {localeName(item, ITEM_NAMES_ZH, locale)}{" "}
+                    <b className="pm-num text-foreground">{held}</b>
+                  </span>
+                </span>
+              ))}
+            </span>,
             `💰 ${previewMoney} ${uiString("gold", locale)}`,
           ]}
         />
@@ -265,13 +276,15 @@ export function Welcome({
         <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
           {steps.map((step, i) => (
             <li key={step} className="flex items-center gap-1.5">
-              {i > 0 && (
+              <Pill className="text-xs">{step}</Pill>
+              {/* The arrow stays with the step it leaves, so a second line
+                  never begins with one. */}
+              {i < steps.length - 1 && (
                 <ChevronRight
                   aria-hidden
                   className="size-[1em] text-muted-foreground"
                 />
               )}
-              <Pill className="text-xs">{step}</Pill>
             </li>
           ))}
         </ol>

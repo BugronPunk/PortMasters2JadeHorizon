@@ -429,8 +429,8 @@ export const LOG_CATALOG = {
   ),
   "market.header": msg(
     { round: num },
-    (p) => `\n⚓=== Round ${p.round} · Phase 1: Port Purchase ===`,
-    (p) => `\n⚓=== 第 ${p.round} 回合 · 第一阶段：港口采购 ===`,
+    (p) => `\n⚓=== Round ${p.round} · Port Purchase ===`,
+    (p) => `\n⚓=== 第 ${p.round} 回合 · 港口采购 ===`,
   ),
   "market.funds": gold(
     (n) => `💰 Current Funds: ${n} Gold`,
@@ -933,8 +933,8 @@ export const LOG_CATALOG = {
   ),
   "trade.header": msg(
     { round: num },
-    (p) => `\n🤝=== Round ${p.round} · Phase 2: Trade Transaction ===`,
-    (p) => `\n🤝=== 第 ${p.round} 回合 · 第二阶段：交易 ===`,
+    (p) => `\n🤝=== Round ${p.round} · Trade Transaction ===`,
+    (p) => `\n🤝=== 第 ${p.round} 回合 · 交易阶段 ===`,
   ),
   "trade.converge": fixed(
     "🛍️ Merchants Converge: One extra order appeared.",
@@ -1314,8 +1314,8 @@ export const LOG_CATALOG = {
   ),
   "settlement.header": msg(
     { round: num },
-    (p) => `\n🔧=== Round ${p.round} · Phase 3: Settlement ===`,
-    (p) => `\n🔧=== 第 ${p.round} 回合 · 第三阶段：结算 ===`,
+    (p) => `\n🔧=== Round ${p.round} · Settlement ===`,
+    (p) => `\n🔧=== 第 ${p.round} 回合 · 结算 ===`,
   ),
   "settlement.maintenanceWaived": fixed(
     "🪲 The Jade Cicada's creditors waive this round's ship maintenance as well.",
@@ -1365,8 +1365,8 @@ export const LOG_CATALOG = {
   ),
   "shipyard.header": msg(
     { round: num },
-    (p) => `\n🚢=== Round ${p.round} · Phase 4: Shipyard & Modules ===`,
-    (p) => `\n🚢=== 第 ${p.round} 回合 · 第四阶段：船坞与船只模块 ===`,
+    (p) => `\n🚢=== Round ${p.round} · Shipyard ===`,
+    (p) => `\n🚢=== 第 ${p.round} 回合 · 船坞 ===`,
   ),
   "shipyard.skipped": fixed("⏭️ Skipped Shipyard Actions", "⏭️ 已跳过船坞操作"),
   "assessments.title": fixed(

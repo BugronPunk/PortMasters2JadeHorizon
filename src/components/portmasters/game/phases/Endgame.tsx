@@ -267,9 +267,7 @@ export function Endgame({
       <ActionBar
         note={
           game.dailyKey
-            ? zh
-              ? "🗓️ 每日航程只有一次机会。明天再来挑战新航程。"
-              : "🗓️ A Daily Voyage is one attempt. Come back tomorrow for a new one."
+            ? uiString("daily_one_attempt", locale)
             : !isHost
               ? zh
                 ? "等待房主重新开始航程…"
@@ -282,7 +280,7 @@ export function Endgame({
         </Button>
         {!game.dailyKey && isHost && (
           <Button size="lg" onClick={onRestart}>
-            🔄 {uiString("restart", locale)}
+            {uiString("restart", locale)}
           </Button>
         )}
       </ActionBar>

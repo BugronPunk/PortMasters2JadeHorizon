@@ -7,7 +7,7 @@
 // =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage, sailToFirstPort } from "../browser";
 
 export async function run(baseUrl: string): Promise<void> {
   suite("E2E: a solo voyage starts itself and sails into round two");
@@ -64,11 +64,9 @@ export async function run(baseUrl: string): Promise<void> {
     await test("the voyage starts itself, with no Start button and no ready bar", async () => {
       // [HORIZON 02] A Horizon Voyage opens on the Sea Chart, ahead of the
       // boon draft.
+      await atStep(page, "The Sea Chart").waitFor({ timeout: 30_000 });
       await page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 30_000 });
-      await page
-        .getByText("Solo Voyage", { exact: true })
+        .getByText("Solo voyage", { exact: true })
         .waitFor({ timeout: 5_000 });
       assertEqual(
         await page.getByRole("button", { name: /Start the Voyage/i }).count(),
@@ -83,21 +81,10 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     await test("the Sea Chart sets a port of call and sails to the boon draft", async () => {
-      await page
-        .getByRole("button", { name: /Sail Here/i })
-        .first()
-        .click();
-      await page
-        .getByRole("button", { name: /Port of Call/i })
-        .waitFor({ timeout: 5_000 });
-      // [HORIZON 06] The first card may carry a Tiding, which must be
-      // answered before the helm is free.
-      const tiding = page.locator("[data-tiding-choice]").first();
-      if ((await tiding.count()) > 0) await tiding.click();
-      await page.getByRole("button", { name: /Set Sail/i }).click();
-      await page
-        .getByText("🧭 The Navigator's Compass", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await sailToFirstPort(page);
+      await atStep(page, "The Navigator's Compass").waitFor({
+        timeout: 10_000,
+      });
       // [HORIZON 05] Every boon card names its Trade Line, and a fresh
       // voyage holds no pieces yet.
       const lineBadges = page.locator("[data-trade-line]");
@@ -119,9 +106,7 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Lock In Boon/i })
         .first()
         .click();
-      await page
-        .getByText("Port Purchase", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(page, "Port Purchase").waitFor({ timeout: 10_000 });
       await page.waitForTimeout(1000);
       assertEqual(
         await page.getByText("🧭 Boon Locked In", { exact: true }).count(),
@@ -130,7 +115,7 @@ export async function run(baseUrl: string): Promise<void> {
       );
       // [HORIZON 05] The drafted boon counts as one piece of its line, and
       // the Ship tab keeps every line on show.
-      await page.getByRole("tab", { name: "Ship", exact: true }).click();
+      await page.getByRole("button", { name: "Ship", exact: true }).click();
       // [HORIZON 07] The Ship tab names the origin the voyage was born with.
       await page
         .locator('[data-origin="silk_heiress"]')
@@ -153,7 +138,7 @@ export async function run(baseUrl: string): Promise<void> {
         !!shipTab && shipTab.includes("/7 lit"),
         "expected the Ship tab to count how many lines are lit",
       );
-      await page.getByRole("tab", { name: "Cargo", exact: true }).click();
+      await page.getByRole("tab", { name: "Hold", exact: true }).click();
       // [HORIZON 07] The Silk Heiress opens with one skilled Master Weaver.
       // Her six extra Silk are pinned by unit.horizon, not here: the first
       // chart card may carry a Tiding whose outcome moves cargo before the
@@ -169,13 +154,11 @@ export async function run(baseUrl: string): Promise<void> {
 
     await test("solo skips barter and reaches the artisan table", async () => {
       await page
-        .getByRole("button", { name: /Complete Purchase, Continue/i })
+        .getByRole("button", { name: /Continue without buying/i })
         .click();
-      await page
-        .getByText("👥 Artisan Management", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(page, "Artisan Management").waitFor({ timeout: 10_000 });
       assertEqual(
-        await page.getByText("Barter", { exact: true }).count(),
+        await page.getByRole("heading", { name: "Barter" }).count(),
         0,
         "expected barter to be skipped on a solo voyage",
       );
@@ -183,42 +166,30 @@ export async function run(baseUrl: string): Promise<void> {
 
     await test("the round settles and the voyage sails into round two", async () => {
       await page
-        .getByRole("button", { name: /Complete Management, Set Sail/i })
+        .getByRole("button", { name: /Done here, on to trade/i })
         .click();
+      await atStep(page, "Trade Transaction").waitFor({ timeout: 10_000 });
       await page
-        .getByText("Trade Transaction", { exact: true })
-        .waitFor({ timeout: 10_000 });
-      await page
-        .getByRole("button", { name: /Complete Trades, Continue/i })
+        .getByRole("button", { name: /Continue without trading/i })
         .click();
       // Hiring the escort takes the raid roll out of the round, so the
       // settlement below can never be emptied by a lucky pirate roll.
       await page.getByRole("button", { name: /Hire Escort/i }).click();
       await page.getByText("Bills Due This Round").waitFor({ timeout: 10_000 });
       await page.getByRole("button", { name: /Settle Bills/ }).click();
-      await page
-        .getByText("🚢 Shipyard", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(page, "Shipyard").waitFor({ timeout: 10_000 });
       await page.getByRole("button", { name: /Continue Voyage/i }).click();
       // [HORIZON 02] Round two opens on the Sea Chart. Pick a port, sail,
       // and the boon draft follows.
-      await page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
-      await page
-        .getByRole("button", { name: /Sail Here/i })
-        .first()
-        .click();
-      const tiding = page.locator("[data-tiding-choice]").first();
-      if ((await tiding.count()) > 0) await tiding.click();
-      await page.getByRole("button", { name: /Set Sail/i }).click();
-      await page
-        .getByText("🧭 The Navigator's Compass", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(page, "The Sea Chart").waitFor({ timeout: 10_000 });
+      await sailToFirstPort(page);
+      await atStep(page, "The Navigator's Compass").waitFor({
+        timeout: 10_000,
+      });
       const body = await page.textContent("body");
       assert(
-        !!body && body.includes("2/8"),
-        "expected the round counter to read 2/8 at the start of round two",
+        !!body && body.includes("2 of 8"),
+        "expected the round counter to read 2 of 8 at the start of round two",
       );
       // [HORIZON 05] The round one boon has expired and no module was taken,
       // so round two opens with every line back at zero.
@@ -247,12 +218,12 @@ export async function run(baseUrl: string): Promise<void> {
       // to be exempt really would be gone by the time the captain returns.
       await new Promise((resolve) => setTimeout(resolve, 35_000));
       session = await openAuthedPage(baseUrl, captain);
-      await session.page
-        .getByText("🧭 The Navigator's Compass", { exact: true })
-        .waitFor({ timeout: 20_000 });
+      await atStep(session.page, "The Navigator's Compass").waitFor({
+        timeout: 20_000,
+      });
       const body = await session.page.textContent("body");
       assert(
-        !!body && body.includes("2/8"),
+        !!body && body.includes("2 of 8"),
         "expected the voyage to resume at round two after the tab closed",
       );
     });
@@ -272,7 +243,7 @@ export async function run(baseUrl: string): Promise<void> {
         .first()
         .click();
       const next = session.page.getByRole("button", {
-        name: /Complete Purchase, Continue/i,
+        name: /Continue without buying/i,
       });
       await next.waitFor({ timeout: 10_000 });
       const box = await next.boundingBox();
@@ -338,10 +309,10 @@ export async function run(baseUrl: string): Promise<void> {
         "expected the Heiress card to preview her thirty Gold cost",
       );
       await lobby.page.getByRole("button", { name: /Begin Voyage/i }).click();
+      await atStep(lobby.page, "The Sea Chart").waitFor({ timeout: 30_000 });
       await lobby.page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 30_000 });
-      await lobby.page.getByRole("tab", { name: "Ship", exact: true }).click();
+        .getByRole("button", { name: "Ship", exact: true })
+        .click();
       await lobby.page
         .locator('[data-origin="silk_heiress"]')
         .waitFor({ timeout: 5_000 });

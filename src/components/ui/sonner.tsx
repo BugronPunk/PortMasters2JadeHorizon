@@ -11,9 +11,9 @@ import { uiString } from "@/lib/i18n/strings";
 // They drop in from the top center, just under the header: the bottom of the
 // screen holds the tab bar and the chat box, and the old bottom right corner
 // covered both. --hud-h is the measured height of the header on screen
-// (lib/hudHeight.ts); a page without one falls back to the top edge. Tablets
-// and phones have no strip to spare below the header, so styles/dialogs.css
-// shrinks the card into the header's own gap between its name and tools.
+// (lib/hudHeight.ts); a page without one falls back to the top edge. Where the
+// header has a gap between its name and its tools, styles/dialogs.css shrinks
+// the card into it, since the lobby has no strip to spare below the header.
 const below = "calc(var(--hud-h, var(--safe-t)) + 0.6rem)";
 
 const Toaster = ({ ...props }: ToasterProps) => {

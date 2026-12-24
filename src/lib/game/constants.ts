@@ -67,16 +67,17 @@ export const COLORS: Record<string, string> = {
 // protanopia or deuteranopia (reds, greens, and browns collapsing toward
 // each other) as far apart as possible. Anchored on the Okabe and Ito
 // palette, a widely cited set of hues confirmed distinguishable under
-// every common form of color vision deficiency. Selecting it changes
+// every common form of color vision deficiency. The seven founding goods share
+// nearly every order, so each two of them are held apart by measure in
+// scripts/tests/unit.preferences.ts. Selecting it changes
 // nothing about game rules, balance, or what any other captain sees, only
 // how one captain's own client renders a color already being shown to
-// them anyway; see useColorPreference in src/lib/useColorPreference.ts
-// for where a player turns it on.
+// them anyway. A captain turns it on in Settings (src/lib/preferences.ts).
 export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
   Gold: "#E8A33D",
-  Hemp: "#A67C52",
+  Hemp: "#7A5430",
   Silk: "#CC79A7",
-  Tea: "#009E73",
+  Tea: "#00936A",
   "Linen Clothes": "#0072B2",
   "Cotton Clothes": "#56B4E9",
   Brocade: "#D55E00",

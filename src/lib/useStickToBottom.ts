@@ -87,7 +87,9 @@ export function useStickToBottom<T extends HTMLElement>(
     if (!el) return;
     returning.current = true;
     shape.current = shapeOf(el);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still =
+      document.documentElement.dataset.motion === "still" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({ top: el.scrollHeight, behavior: still ? "auto" : "smooth" });
   }, []);
 

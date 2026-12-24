@@ -10,7 +10,7 @@
 // =====================================================================
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 
 export async function run(baseUrl: string): Promise<void> {
   suite("E2E: the room wide ready gate actually waits for every captain");
@@ -46,12 +46,8 @@ export async function run(baseUrl: string): Promise<void> {
 
     await test("starting the voyage moves both captains to the Boon Draft", async () => {
       await pageA.getByRole("button", { name: /Start the Voyage/i }).click();
-      await pageA
-        .getByText("🧭 The Navigator's Compass", { exact: true })
-        .waitFor({ timeout: 8000 });
-      await pageB
-        .getByText("🧭 The Navigator's Compass", { exact: true })
-        .waitFor({ timeout: 8000 });
+      await atStep(pageA, "The Navigator's Compass").waitFor({ timeout: 8000 });
+      await atStep(pageB, "The Navigator's Compass").waitFor({ timeout: 8000 });
     });
 
     await test("one captain locking in a boon does not advance the room alone", async () => {
@@ -66,9 +62,10 @@ export async function run(baseUrl: string): Promise<void> {
       // Give a wrongly premature advance a real chance to happen if the
       // gate were broken, rather than just checking the instant after.
       await pageB.waitForTimeout(1500);
-      const stillPicking = await pageB
-        .getByText("🧭 The Navigator's Compass", { exact: true })
-        .count();
+      const stillPicking = await atStep(
+        pageB,
+        "The Navigator's Compass",
+      ).count();
       assert(
         stillPicking > 0,
         "the second captain should still be choosing a boon while only 1 of 2 is ready, meaning the room advanced early",
@@ -80,19 +77,15 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Lock In Boon/i })
         .first()
         .click();
-      await pageA
-        .getByText("Port Purchase", { exact: true })
-        .waitFor({ timeout: 8000 });
-      await pageB
-        .getByText("Port Purchase", { exact: true })
-        .waitFor({ timeout: 8000 });
+      await atStep(pageA, "Port Purchase").waitFor({ timeout: 8000 });
+      await atStep(pageB, "Port Purchase").waitFor({ timeout: 8000 });
     });
 
     await test("Ctrl+Enter moves both captains on, one phase at a time", async () => {
       for (const next of [
         /Finish Barter/i,
-        /Complete Management, Set Sail/i,
-        /Complete Trades, Continue/i,
+        /Done here, on to trade/i,
+        /Continue without trading/i,
         /Set Sail Anyway/i,
       ]) {
         for (const page of [pageA, pageB])
@@ -169,9 +162,7 @@ export async function run(baseUrl: string): Promise<void> {
           .click();
       }
       for (const { page } of [here, away]) {
-        await page
-          .getByText("Port Purchase", { exact: true })
-          .waitFor({ timeout: 8000 });
+        await atStep(page, "Port Purchase").waitFor({ timeout: 8000 });
       }
     } finally {
       await here.context.close();

@@ -335,8 +335,6 @@ export function AdminConsole({
           <AccountControls
             me={me}
             caption={roleLabel(me.role, locale)}
-            spread={paired}
-            named
             onSignOut={onSignOut}
           />
         </div>

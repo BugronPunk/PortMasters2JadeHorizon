@@ -10,10 +10,9 @@ import { GLOSSARY_ZH } from "@/lib/game/glossary.zh";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// A Chinese name has no spaces, so without break-keep a line may end in the
-// middle of it.
-export const TERM_LINE =
-  "break-keep underline decoration-muted-foreground/60 decoration-dotted underline-offset-[0.2em]";
+// Says that a word explains itself: a hairline of dots, which a dense list
+// keeps to the row in hand (.pm-term in styles/surfaces.css).
+export const TERM_LINE = "pm-term";
 
 /**
  * Wraps a label with a tooltip explaining what it means, opened by a hover or

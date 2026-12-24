@@ -10,30 +10,35 @@ import {
   PORT_NAMES_ZH,
   PRODUCTS,
   RESOURCES,
+  countedGood,
 } from "@/lib/game/constants";
 import {
   AGE_BROKER_COMMISSION_MULTIPLIER,
   currentAgeId,
 } from "@/lib/game/ages";
-import { useLocale, localeName } from "@/lib/i18n";
-import { bracketed, colon, uiString } from "@/lib/i18n/strings";
+import type { Marks } from "@/lib/useMarks";
+import { useLocale, localeName, type Locale } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import { entityNameZh } from "@/lib/i18n/pricingText";
 import {
+  assessmentGoldNeeded,
   callBrokersFavor,
-  completeOrder,
   completePhase2,
   explainVAT,
+  goodsShort,
+  hasModule,
   isGuaranteedOrder,
+  levyLossFrom,
   quoteOrder,
-  type PriceBreakdown,
+  type OrderQuote,
 } from "@/lib/game/engine";
-import type { GameState } from "@/lib/game/types";
-import { cn } from "@/lib/utils";
-import { itemColorResolver } from "@/lib/useColorPreference";
+import type { GameState, OrderCard } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
-import { Grid, ItemIcon, Notice, Pill } from "../../shared";
+import { GoodTile, Notice, Pill } from "../../shared";
+import { Forecast } from "../Forecast";
 import { PriceBreakdownTooltip } from "../PriceTooltips";
+import { roundDues } from "../roundDues";
 import {
   PhaseHeader,
   ReadyFooter,
@@ -41,260 +46,400 @@ import {
   type PhaseSync,
 } from "./PhaseShared";
 
-// A deduction, with its sign, unless there is nothing to deduct.
-function minus(n: number) {
-  return n > 0 ? `−${n}` : "0";
-}
-
+/**
+ * The trade board. An order is one card to press, like a lot at the market:
+ * pressing it marks it for delivery, and the hold, the Assessment and the
+ * purse show what that would leave. Everything marked goes out together when
+ * the captain moves on (see useMarks).
+ */
 export function Orders({
   game,
   act,
+  marks,
   phaseSync,
   members,
-  colorFor,
 }: {
   game: GameState;
   act: Act;
+  marks: Marks;
   phaseSync: PhaseSync;
   members: PublicUser[];
-  // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
-  // plain COLORS lookup when a caller hasn't wired useColorPreference in.
-  colorFor?: (item: string) => string | undefined;
 }) {
-  const resolveColor = itemColorResolver(colorFor);
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const age = currentAgeId();
+  const going = marks.delivery?.ids.length ?? 0;
   return (
     <div className="pm-phase">
       <PhaseHeader
         icon="💰"
         tone="gold"
         title={uiString("phase_trade", locale)}
-        hint={
+        lead={
           zh
-            ? "从货舱交付订单，换取金币与声望。"
-            : "Deliver orders from your hold for Gold and Reputation."
+            ? "利润已扣除运费和增值税。"
+            : "Profit shown is after freight and VAT."
         }
       />
       <RumorBanner
         intel={game.revealedIntel}
-        hint={zh ? "（寻找下方 🔮 标记）。" : "(look for the 🔮 badge below)."}
+        hint={
+          zh
+            ? "相应的订单在下方标有“保底”。"
+            : "Its order is marked Guaranteed below."
+        }
       />
-      <Grid min="15.5rem">
-        {game.customerCards.map((o) => {
-          const canComplete = o.resources.every(
-            (r) => (game.inventory[r.type] || 0) >= r.required!,
-          );
-          const completed = game.completedOrders.includes(o.id);
-          // The engine's own quote, the exact numbers completeOrder settles
-          // with, so freight and net include every boon and module in play.
-          const quote = quoteOrder(game, o, age);
-          const transport = quote.freight;
-          const netProfit = quote.net;
-          const totalVat = quote.vat;
-          const vatBreakdown: PriceBreakdown | null = o.isProductOrder
-            ? explainVAT(
-                game,
-                o.resources[0].type,
-                o.reward / o.resources[0].required!,
-              )
-            : null;
-          const brokerCommission = quote.commission;
-          const brokerCommissionPct = quote.commissionPercent;
-          const matchesIntel = isGuaranteedOrder(game, o.id);
-          return (
-            <article
-              key={o.id}
-              className="pm-card"
-              data-tone={
-                o.isMandate
-                  ? "gold"
-                  : o.isBrokerFavor || matchesIntel
-                    ? "violet"
-                    : undefined
-              }
-              data-selected={completed || undefined}
-            >
-              <div className="grid justify-items-start gap-1">
-                <h3 className="text-base leading-snug font-bold">
-                  📍 {localeName(o.demandPort, PORT_NAMES_ZH, locale)}
-                </h3>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {/* What sets an order apart comes first, as a filled badge
-                      that never depends on its color alone. */}
-                  {o.isMandate ? (
-                    <Pill tone="gold" data-solid>
-                      📜{" "}
-                      <Term term={o.isLevy ? "Levy" : "Emperor's Mandate"}>
-                        {uiString("emperor_mandate", locale)}
-                      </Term>
-                    </Pill>
-                  ) : o.isBrokerFavor ? (
-                    <Pill tone="violet" data-solid>
-                      🤝{" "}
-                      <Term term="Broker's Favor">
-                        {zh ? "牙行恩惠" : "Broker's Favor"}
-                      </Term>
-                    </Pill>
-                  ) : (
-                    matchesIntel && (
-                      <Pill tone="violet" data-solid>
-                        🔮{" "}
-                        <Term term="Guaranteed">
-                          {uiString("guaranteed", locale)}
-                        </Term>
-                      </Pill>
-                    )
-                  )}
-                  <span className="text-xs text-muted-foreground">
-                    {o.isMandate
-                      ? zh
-                        ? "朝廷旨意"
-                        : "Imperial Commission"
-                      : o.isProductOrder
-                        ? zh
-                          ? "成品需求"
-                          : "Finished Goods Demand"
-                        : zh
-                          ? "原材料需求"
-                          : "Raw Material Demand"}
-                  </span>
-                </div>
-              </div>
-
-              <ul className="grid gap-1">
-                {o.resources.map((r, i) => {
-                  const held = game.inventory[r.type] || 0;
-                  const has = held >= r.required!;
-                  return (
-                    <li
-                      key={i}
-                      className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm"
-                    >
-                      <span aria-hidden>{has ? "✅" : "❌"}</span>
-                      <ItemIcon item={r.type} />
-                      <Term term={r.type}>
-                        <span
-                          className="font-bold"
-                          style={{ color: resolveColor(r.type) }}
-                        >
-                          {localeName(r.type, ITEM_NAMES_ZH, locale)}
-                        </span>
-                      </Term>
-                      <span className="pm-num">×{r.required}</span>
-                      <span
-                        className={cn(
-                          "pm-num ml-auto text-xs font-semibold",
-                          has ? "text-jade-ink" : "text-vermilion-ink",
-                        )}
-                      >
-                        {zh ? "库存" : "Inv"}
-                        {colon(locale)}
-                        {held}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              <div className="flex-1">
-                <div className="pm-kv">
-                  <span>{uiString("reward", locale)}</span>
-                  <span className="pm-num">
-                    {o.reward} {uiString("gold", locale)}
-                  </span>
-                </div>
-                <div className="pm-kv">
-                  <Term
-                    content={
-                      <PriceBreakdownTooltip
-                        breakdown={quote.freightBreakdown}
-                      />
-                    }
-                  >
-                    ⚓ {uiString("freight", locale)}
-                  </Term>
-                  <span className="pm-num text-vermilion-ink">
-                    {minus(transport)} {uiString("gold", locale)}
-                  </span>
-                </div>
-                {o.isProductOrder && vatBreakdown && (
-                  <div className="pm-kv">
-                    <Term
-                      content={
-                        <div className="space-y-1">
-                          <div className="font-bold">
-                            {zh ? "单件明细" : "Per unit"}
-                          </div>
-                          <PriceBreakdownTooltip breakdown={vatBreakdown} />
-                        </div>
-                      }
-                    >
-                      🧾 {zh ? `预计${uiString("vat", locale)}` : "Est. VAT"}
-                    </Term>
-                    <span className="pm-num text-vermilion-ink">
-                      {minus(totalVat)} {uiString("gold", locale)}
-                    </span>
-                  </div>
-                )}
-                {o.isBrokerFavor && (
-                  <div className="pm-kv">
-                    <span>
-                      {zh
-                        ? `🤝 牙行抽成（${brokerCommissionPct}%）`
-                        : `🤝 Broker's cut (${brokerCommissionPct}%)`}
-                    </span>
-                    <span className="pm-num text-vermilion-ink">
-                      {minus(brokerCommission)} {uiString("gold", locale)}
-                    </span>
-                  </div>
-                )}
-                {quote.bonuses.length > 0 && (
-                  <p className="pm-wrap border-t border-border pt-1.5 text-xs text-jade-ink">
-                    ✨{" "}
-                    {quote.bonuses.map((b, idx) => {
-                      const signed = `${b.amount >= 0 ? "+" : ""}${b.amount}`;
-                      const label = zh
-                        ? (entityNameZh(b.name) ?? b.name)
-                        : b.name;
-                      const termKey = b.name.replace(/'s Edict$/, "");
-                      return (
-                        <span key={`${b.name}:${idx}`}>
-                          {idx > 0 && (zh ? "、" : ", ")}
-                          <Term term={termKey}>{label}</Term> {signed}
-                        </span>
-                      );
-                    })}{" "}
-                    {uiString("gold", locale)}
-                  </p>
-                )}
-              </div>
-
-              <Button
-                className="w-full"
-                variant={canComplete && !completed ? "default" : "secondary"}
-                disabled={!canComplete || completed}
-                onClick={() => act((g, l) => completeOrder(g, o.id, l, age))}
-              >
-                {completed
-                  ? `✅ ${zh ? "已完成" : "Completed"}`
-                  : `🤝 ${uiString("deliver", locale)}${bracketed(`${zh ? "净收" : "Net"} ${netProfit}💰`, locale)}`}
-              </Button>
-            </article>
-          );
-        })}
-      </Grid>
+      <ul className="pm-orders">
+        {game.customerCards.map((order) => (
+          <li key={order.id}>
+            <Order game={game} marks={marks} order={order} />
+          </li>
+        ))}
+      </ul>
       <BrokersFavor game={game} act={act} />
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={zh ? "✅ 完成贸易，继续" : "✅ Complete Trades, Continue"}
-        onConfirm={() => phaseSync.markReady((g, l) => completePhase2(g, l))}
+        forecast={marks.delivery && <PurseAfter game={game} marks={marks} />}
+        idleLabel={
+          going > 0
+            ? zh
+              ? `交付 ${going} 笔订单，继续`
+              : `Deliver ${going} ${going === 1 ? "order" : "orders"} and continue`
+            : game.completedOrders.length > 0
+              ? uiString("continue", locale)
+              : zh
+                ? "不交易，继续"
+                : "Continue without trading"
+        }
+        onConfirm={() =>
+          phaseSync.markReady((g, l) => completePhase2(g, l), marks.settle)
+        }
       />
     </div>
   );
 }
+
+function Order({
+  game,
+  marks,
+  order: o,
+}: {
+  game: GameState;
+  marks: Marks;
+  order: OrderCard;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const { after, delivery } = marks;
+  const good = (type: string) => localeName(type, ITEM_NAMES_ZH, locale);
+  const done = game.completedOrders.includes(o.id);
+  const marked = delivery?.ids.includes(o.id) ?? false;
+  // The hold as this order finds it: everything else that is marked has gone.
+  const hold = marked
+    ? {
+        ...after,
+        inventory: o.resources.reduce(
+          (kept, r) => ({
+            ...kept,
+            [r.type]: (kept[r.type] || 0) + r.required!,
+          }),
+          after.inventory,
+        ),
+      }
+    : after;
+  const short = done
+    ? []
+    : o.resources.flatMap((r) => {
+        const n = goodsShort(hold, r.type, r.required!);
+        return n > 0 ? [amountOf(n, r.type, locale)] : [];
+      });
+  const open = delivery !== null && !done && short.length === 0;
+  // The engine's own quote, the exact numbers completeOrder settles with, so
+  // freight and profit include every boon and module in play.
+  const quote = marked
+    ? delivery!.quotes[o.id]
+    : quoteOrder(after, o, currentAgeId());
+  const robs = done || short.length > 0 ? [] : levyLossFrom(hold, o.id);
+  const says = done
+    ? zh
+      ? "已交付"
+      : "Delivered"
+    : short.length > 0
+      ? zh
+        ? `货舱不足：还缺${listed(short, locale)}`
+        : `Not enough aboard: ${listed(short, locale)} short`
+      : robs.length > 0
+        ? zh
+          ? `朝廷考核将缺${listed(
+              robs.map((r) => amountOf(r.short, r.good, locale)),
+              locale,
+            )}`
+          : `Assessment would lack ${listed(
+              robs.map((r) => amountOf(r.short, r.good, locale)),
+              locale,
+            )}`
+        : marked
+          ? zh
+            ? "已标记，继续时交付"
+            : "Marked for delivery"
+          : open
+            ? zh
+              ? "标记交付"
+              : "Mark for delivery"
+            : null;
+  return (
+    // aria-disabled for the same reason as a lot: what it pays can still be
+    // looked into.
+    <button
+      type="button"
+      className="pm-order"
+      aria-pressed={marked}
+      aria-disabled={!open || undefined}
+      data-state={
+        done
+          ? "done"
+          : short.length > 0
+            ? "short"
+            : robs.length > 0
+              ? "robs"
+              : undefined
+      }
+      onClick={(e) => {
+        if (open && !e.defaultPrevented) marks.toggle(o.id);
+      }}
+    >
+      <span className="pm-order-head">
+        <span className="min-w-0 flex-1">
+          <OrderBadge game={game} order={o} />
+          <strong className="pm-order-port">
+            {localeName(o.demandPort, PORT_NAMES_ZH, locale)}
+          </strong>
+          <span className="pm-order-terms">
+            <Terms game={after} order={o} quote={quote} />
+          </span>
+        </span>
+        <span className="pm-order-net">
+          <strong className="pm-num">{quote.net}</strong>
+          <span>{zh ? "利润" : "profit"}</span>
+        </span>
+      </span>
+      <span className="pm-order-goods">
+        {o.resources.map((r) => {
+          const held = hold.inventory[r.type] || 0;
+          const need = r.required!;
+          return (
+            <span key={r.type}>
+              <GoodTile item={r.type} />
+              <span>
+                {good(r.type)}{" "}
+                <span className="pm-num whitespace-nowrap">
+                  {done ? (
+                    <strong>×{need}</strong>
+                  ) : held < need ? (
+                    zh ? (
+                      <>
+                        需 <strong>{need}</strong>，有 {held}
+                      </>
+                    ) : (
+                      <>
+                        <strong>{need}</strong>, have {held}
+                      </>
+                    )
+                  ) : zh ? (
+                    <>
+                      <strong>{need}</strong> / {held}
+                    </>
+                  ) : (
+                    <>
+                      <strong>{need}</strong> of {held}
+                    </>
+                  )}
+                </span>
+              </span>
+            </span>
+          );
+        })}
+      </span>
+      {says && <span className="pm-order-says">{says}</span>}
+    </button>
+  );
+}
+
+// What sets an order apart from the rest, as a filled badge that never
+// depends on its color alone.
+function OrderBadge({ game, order: o }: { game: GameState; order: OrderCard }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  if (o.isMandate)
+    return (
+      <Pill tone="gold" data-solid>
+        📜{" "}
+        <Term term={o.isLevy ? "Levy" : "Emperor's Mandate"}>
+          {uiString("emperor_mandate", locale)}
+        </Term>
+      </Pill>
+    );
+  if (o.isBrokerFavor)
+    return (
+      <Pill tone="violet" data-solid>
+        🤝{" "}
+        <Term term="Broker's Favor">{zh ? "牙行恩惠" : "Broker's Favor"}</Term>
+      </Pill>
+    );
+  if (isGuaranteedOrder(game, o.id))
+    return (
+      <Pill tone="violet" data-solid>
+        🔮 <Term term="Guaranteed">{uiString("guaranteed", locale)}</Term>
+      </Pill>
+    );
+  return null;
+}
+
+// How an order comes to its profit, in the order it is settled: "Pays 84,
+// freight 3, VAT 2". Each part explains itself.
+function Terms({
+  game,
+  order: o,
+  quote,
+}: {
+  game: GameState;
+  order: OrderCard;
+  quote: OrderQuote;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const comma = zh ? "，" : ", ";
+  const freight = (
+    <Term
+      content={<PriceBreakdownTooltip breakdown={quote.freightBreakdown} />}
+    >
+      {quote.freight > 0
+        ? zh
+          ? `运费 ${quote.freight}`
+          : `freight ${quote.freight}`
+        : zh
+          ? "免运费"
+          : "freight free"}
+    </Term>
+  );
+  return (
+    <>
+      {zh ? `报酬 ${o.reward}` : `Pays ${o.reward}`}
+      {comma}
+      {freight}
+      {o.isProductOrder && quote.vat > 0 && (
+        <>
+          {comma}
+          <Term
+            content={
+              <div className="space-y-1">
+                <div className="font-bold">{zh ? "单件明细" : "Per unit"}</div>
+                <PriceBreakdownTooltip
+                  breakdown={explainVAT(
+                    game,
+                    o.resources[0].type,
+                    o.reward / o.resources[0].required!,
+                  )}
+                />
+              </div>
+            }
+          >
+            {`${uiString("vat", locale)} ${quote.vat}`}
+          </Term>
+        </>
+      )}
+      {o.isBrokerFavor &&
+        (zh
+          ? `，牙行抽成 ${quote.commission}（${quote.commissionPercent}%）`
+          : `, Broker's cut ${quote.commission} (${quote.commissionPercent}%)`)}
+      {quote.bonuses.map((b, i) => (
+        <span key={`${b.name}:${i}`} className="text-jade-ink">
+          {comma}
+          <Term term={b.name.replace(/'s Edict$/, "")}>
+            {zh ? (entityNameZh(b.name) ?? b.name) : b.name}
+          </Term>{" "}
+          {b.amount >= 0 ? `+${b.amount}` : `−${-b.amount}`}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function amountOf(n: number, good: string, locale: Locale) {
+  return locale === "zh"
+    ? ` ${n} 件${localeName(good, ITEM_NAMES_ZH, locale)}`
+    : `${n} ${countedGood(good, n)}`;
+}
+
+function listed(parts: string[], locale: Locale) {
+  if (parts.length < 2) return parts.join("");
+  const last = parts[parts.length - 1];
+  const rest = parts.slice(0, -1);
+  return locale === "zh"
+    ? `${rest.join("、")}和${last}`
+    : `${rest.join(", ")} and ${last}`;
+}
+
+// The purse once the marked orders are paid for and the round has charged its
+// due.
+function PurseAfter({ game, marks }: { game: GameState; marks: Marks }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const { after } = marks;
+  const due = roundDues(after).total;
+  const tribute = assessmentGoldNeeded(after);
+  const earned = after.money - game.money;
+  const left = after.money - due - tribute;
+  const rolls = [
+    hasModule(game, "salvage_crane") &&
+      (zh ? "打捞吊臂可能退回运费" : "the Salvage Crane may refund freight"),
+    hasModule(game, "tax_evasion") &&
+      (zh ? "也可能遇到查税" : "an audit may cost more"),
+  ].filter(Boolean);
+  return (
+    <Forecast
+      parts={[
+        {
+          // Drawn as what the purse keeps of today's Gold once all is paid.
+          fill: "jade",
+          amount: Math.max(0, game.money - due - tribute),
+          figure: game.money,
+          label: zh ? "现有" : "now",
+        },
+        { fill: "due", amount: due, label: zh ? "应付" : "due" },
+        {
+          fill: "tribute",
+          amount: tribute,
+          label: zh ? "考核" : "for the Assessment",
+        },
+        {
+          fill: "gold",
+          amount: Math.max(0, earned),
+          label: zh ? "订单收入" : "earned",
+        },
+      ]}
+      good={left >= 0}
+      result={
+        left >= 0
+          ? zh
+            ? `结算后余 ${left} 金币`
+            : `${left} left after Settlement`
+          : zh
+            ? `结算时将短缺 ${-left} 金币`
+            : `${-left} short at Settlement`
+      }
+      note={
+        marks.settle && rolls.length > 0
+          ? zh
+            ? `${rolls.join("，")}。`
+            : `${sentence(rolls.join(", and "))}.`
+          : undefined
+      }
+    />
+  );
+}
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // The Broker's one favor a voyage: pick a good from the hold, say how much,
 // and a buyer is guaranteed for it.
@@ -379,8 +524,8 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
                     setQty(game.inventory[it] || 1);
                   }}
                 >
-                  <ItemIcon item={it} /> {localeName(it, ITEM_NAMES_ZH, locale)}{" "}
-                  ({game.inventory[it]})
+                  <GoodTile item={it} size={24} />
+                  {localeName(it, ITEM_NAMES_ZH, locale)} ×{game.inventory[it]}
                 </Button>
               ))}
             </div>

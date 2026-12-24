@@ -43,6 +43,9 @@ function DialogContent({
   showCloseButton?: boolean;
 }) {
   const { locale } = useLocale();
+  // The game opens its windows from state and not from a Radix trigger, so
+  // the window itself remembers which button had the focus and hands it back.
+  const opener = React.useRef<Element | null>(null);
   return (
     <DialogPrimitive.Portal data-slot="dialog-portal">
       <DialogPrimitive.Overlay
@@ -52,12 +55,18 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         data-size={size}
-        // On a touch screen, focusing the first field would raise the
-        // keyboard over the window before anyone has read it.
         onOpenAutoFocus={(e) => {
+          opener.current = document.activeElement;
+          // On a touch screen, focusing the first field would raise the
+          // keyboard over the window before anyone has read it.
           if (!window.matchMedia("(pointer: coarse)").matches) return;
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          if (!(opener.current instanceof HTMLElement)) return;
+          e.preventDefault();
+          opener.current.focus({ preventScroll: true });
         }}
         className={cn(
           "pm-dialog duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",

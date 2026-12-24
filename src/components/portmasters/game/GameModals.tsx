@@ -38,11 +38,11 @@ import { captureSightFor, cargoBandLabel } from "@/lib/game/partialSight";
 import type { PublicUser } from "@/lib/api";
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import { clockTime } from "@/lib/utils";
-import { itemColorResolver } from "@/lib/useColorPreference";
 import {
   Avatar,
   EmptyState,
   Grid,
+  GoodTile,
   ItemIcon,
   Notice,
   Pill,
@@ -61,6 +61,7 @@ import {
   Coins,
   Eye,
   Hourglass,
+  LogOut,
   RotateCcw,
   Ship,
   Sparkles,
@@ -234,8 +235,8 @@ export function RumorBoardModal({
           </DialogTitle>
           <DialogDescription>
             {zh
-              ? "花费金币，提前探知第二阶段的需求密语！"
-              : "Spend Gold to reveal Phase 2 demand rumors!"}
+              ? "花费金币，提前探知交易阶段的需求密语！"
+              : "Spend Gold to learn what the orders will ask for."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -291,11 +292,8 @@ export function RumorBoardModal({
           <Button variant="gold" disabled={refusal !== null} onClick={onBuy}>
             🔮{" "}
             {zh
-              ? `购得${rumorCount}条密语`
-              : rumorCount === 1
-                ? "Buy Rumor"
-                : `Buy ${rumorCount} Rumors`}{" "}
-            ({rumor.cost}💰)
+              ? `购得${rumorCount}条密语，${rumor.cost}金币`
+              : `Buy ${rumorCount === 1 ? "a rumor" : `${rumorCount} rumors`}, ${rumor.cost} Gold`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -306,15 +304,17 @@ export function RumorBoardModal({
 /**
  * Host only confirmation before a restart goes out over the wire. A
  * restart resets every captain currently in the harbor back to round one,
- * not just whoever clicks the button, and reopens the room to new joins,
- * so it's worth one extra click to make sure that's actually intended.
+ * not just whoever presses the button, and reopens the room to new joins,
+ * so it's worth one extra press to make sure that's actually intended.
  */
 export function RestartConfirmModal({
   open,
+  solo,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
+  solo: boolean;
   onOpenChange: (v: boolean) => void;
   onConfirm: () => void;
 }) {
@@ -330,9 +330,13 @@ export function RestartConfirmModal({
         </DialogHeader>
         <DialogBody>
           <DialogDescription className="mt-0 text-foreground">
-            {zh
-              ? "港内所有船长都将回到第一回合：金币、货物、匠人与船坞升级全部重置。港口同时重新开放，新船长可以再度登船。此操作无法撤销。"
-              : "Every captain currently in this harbor goes back to round one: Gold, cargo, artisans, and ship upgrades all reset. The harbor also reopens, so new captains can join again. This can't be undone."}
+            {solo
+              ? zh
+                ? "你将回到第一回合：金币、货物、匠人与船坞升级全部重置。此操作无法撤销。"
+                : "You go back to round one: Gold, cargo, artisans, and ship upgrades all reset. This can't be undone."
+              : zh
+                ? "港内所有船长都将回到第一回合：金币、货物、匠人与船坞升级全部重置。港口同时重新开放，新船长可以再度登船。此操作无法撤销。"
+                : "Every captain currently in this harbor goes back to round one: Gold, cargo, artisans, and ship upgrades all reset. The harbor also reopens, so new captains can join again. This can't be undone."}
           </DialogDescription>
         </DialogBody>
         <DialogFooter>
@@ -346,7 +350,74 @@ export function RestartConfirmModal({
               onConfirm();
             }}
           >
-            {zh ? "为所有人重新开始" : "Restart for Everyone"}
+            {solo
+              ? uiString("restart", locale)
+              : zh
+                ? "为所有人重新开始"
+                : "Restart for Everyone"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Asked before a captain walks off a voyage under way. Leaving a solo voyage
+ * deletes it, and a crew that has set sail takes nobody back, while the
+ * button sits right beside the ones a captain presses every round.
+ */
+export function LeaveConfirmModal({
+  open,
+  solo,
+  daily,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  solo: boolean;
+  daily: boolean;
+  onOpenChange: (v: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader icon={<LogOut />} data-tone="rose">
+          <DialogTitle>
+            {zh ? "离开这段航程？" : "Leave this voyage?"}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription className="mt-0 text-foreground">
+            {solo
+              ? daily
+                ? zh
+                  ? "今日航程只有一次机会，离开后便到此为止。若只想歇一歇，关闭页面即可，航程会为你保留。"
+                  : "Today's voyage is a single attempt, and leaving ends it. To take a break, just close this page: the voyage waits for you."
+                : zh
+                  ? "离开后，这段航程便到此为止。若只想歇一歇，关闭页面即可，航程会为你保留。"
+                  : "Leaving ends this voyage for good. To take a break, just close this page: the voyage waits for you."
+              : zh
+                ? "船队已经启航，离开后便无法再登船。其他船长会继续航行。"
+                : "This crew has set sail, so you can't come back aboard once you leave. The others sail on without you."}
+          </DialogDescription>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {zh ? "留在船上" : "Stay aboard"}
+          </Button>
+          <Button
+            variant="destructive"
+            data-leave-confirm
+            onClick={() => {
+              onOpenChange(false);
+              onConfirm();
+            }}
+          >
+            {zh ? "离开航程" : "Leave the voyage"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -417,13 +488,11 @@ function CargoColumn({
   title,
   items,
   inventory,
-  colorFor,
   valueFor,
 }: {
   title: string;
   items: string[];
   inventory: Record<string, number>;
-  colorFor: (item: string) => string | undefined;
   // [MANIFEST 06: Partial Sight] Renders each count as a banded label when
   // showing another captain's hold during an ongoing voyage.
   valueFor?: (count: number) => string;
@@ -434,11 +503,11 @@ function CargoColumn({
       <SectionLabel>{title}</SectionLabel>
       {items.map((item) => (
         <div key={item} className="pm-kv">
-          <span className="font-semibold" style={{ color: colorFor(item) }}>
-            <ItemIcon item={item} />{" "}
+          <span className="flex items-center gap-2">
+            <GoodTile item={item} size={24} />
             <Term term={item}>{localeName(item, ITEM_NAMES_ZH, locale)}</Term>
           </span>
-          <span className="pm-num" style={{ color: colorFor(item) }}>
+          <span className="pm-num">
             {valueFor ? valueFor(inventory[item] || 0) : inventory[item] || 0}
           </span>
         </div>
@@ -467,7 +536,6 @@ export function PlayerDetailModal({
   rival,
   difficulty,
   mode,
-  colorFor,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -485,13 +553,9 @@ export function PlayerDetailModal({
   // pools on its own leg schedule rather than the classic one.
   difficulty: Difficulty;
   mode: VoyageMode;
-  // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
-  // plain COLORS lookup when a caller hasn't wired useColorPreference in.
-  colorFor?: (item: string) => string | undefined;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const resolveColor = itemColorResolver(colorFor);
   const voyageKey = { difficulty, mode };
   // Only artisans this voyage has actually unlocked, and each group reports
   // how many are trained. Difficulty is a room property so the viewer's own
@@ -644,7 +708,6 @@ export function PlayerDetailModal({
                       title={zh ? "原材料" : "Raw Materials"}
                       items={unlockedResources(voyageKey, detail.round)}
                       inventory={detail.inventory}
-                      colorFor={resolveColor}
                       valueFor={
                         partial
                           ? (count: number) => cargoBandLabel(count, locale)
@@ -655,7 +718,6 @@ export function PlayerDetailModal({
                       title={zh ? "成品" : "Finished Goods"}
                       items={unlockedProducts(voyageKey, detail.round)}
                       inventory={detail.inventory}
-                      colorFor={resolveColor}
                       valueFor={
                         partial
                           ? (count: number) => cargoBandLabel(count, locale)

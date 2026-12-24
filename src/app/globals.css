@@ -4,12 +4,14 @@
 @import "./styles/surfaces.css";
 @import "./styles/screens.css";
 @import "./styles/game.css";
+@import "./styles/voyage.css";
 @import "./styles/dialogs.css";
 
 @custom-variant dark (&:is(.dark *));
 /* A landscape phone, or any window too short to stack bars above the page.
-   The same height decides the game shell's layout in useLayoutMode.ts. */
-@custom-variant short (@media (max-height: 32.498em));
+   lib/preferences.ts writes the attribute, since a media query cannot know
+   the text size a captain has chosen. */
+@custom-variant short (:where([data-short]) &);
 @custom-variant coarse (@media (pointer: coarse));
 
 @theme inline {
@@ -75,30 +77,31 @@
    These are real variables rather than inlined ones, so Chinese text can
    raise the floors below. */
 @theme {
-  --text-2xs: max(0.72rem, 11px);
+  --text-2xs: max(0.75rem, 12px * var(--text-scale, 1));
   --text-2xs--line-height: 1.4;
-  --text-xs: max(0.79rem, 12px);
+  --text-xs: max(0.81rem, 12.5px * var(--text-scale, 1));
   --text-xs--line-height: 1.45;
-  --text-sm: max(0.88rem, 13px);
+  --text-sm: max(0.88rem, 13px * var(--text-scale, 1));
   --text-sm--line-height: 1.5;
-  --text-base: max(1rem, 14px);
+  --text-base: max(1rem, 14px * var(--text-scale, 1));
   --text-base--line-height: 1.55;
-  --text-lg: max(1.13rem, 15.5px);
+  --text-lg: max(1.13rem, 15.5px * var(--text-scale, 1));
   --text-lg--line-height: 1.4;
-  --text-xl: max(1.3rem, 17px);
+  --text-xl: max(1.3rem, 17px * var(--text-scale, 1));
   --text-xl--line-height: 1.28;
-  --text-2xl: max(1.55rem, 19.5px);
+  --text-2xl: max(1.55rem, 19.5px * var(--text-scale, 1));
   --text-2xl--line-height: 1.2;
-  --text-3xl: max(1.95rem, 23px);
+  --text-3xl: max(1.95rem, 23px * var(--text-scale, 1));
   --text-3xl--line-height: 1.15;
-  --text-4xl: max(2.45rem, 28px);
+  --text-4xl: max(2.45rem, 28px * var(--text-scale, 1));
   --text-4xl--line-height: 1.1;
 }
 
 :root {
-  /* Two corners: this one for panels and cards, and a tighter one for
-     anything a captain presses or types in. Only the moon gate and a
+  /* Three corners and no more: a sheet that holds a panel, a card on it, and
+     whatever a captain presses or types in. Only a mark, a dot and a
      captain's portrait are round. */
+  --radius-sheet: 0.95rem;
   --radius: 0.8rem;
   --radius-control: 0.55rem;
 
@@ -145,6 +148,11 @@
   --brass-line: rgb(22 72 66 / 0.12);
   --cinnabar: #b8432e;
   --gilt-line: rgb(181 138 56 / 0.42);
+  /* The one warm sheet on a screen: today's voyage, the coming Assessment. */
+  --gilt-wash: #f6ecd2;
+  /* A button that cannot be pressed yet. */
+  --waiting: #e7edea;
+  --waiting-ink: #5a6f6c;
 
   /* The sky, the water below it, and the paintings that stand between them
      (scripts/drawings/drawHarbor.ts). */
@@ -156,8 +164,8 @@
   --art-tall: url("/art/harbor-tall-day.webp");
 
   /* The actions, each a single clear color. */
-  --grad-jade: linear-gradient(#1b6f5c, #125645);
-  --grad-gilt: linear-gradient(#e6c87f, #d6b05c);
+  --grad-jade: linear-gradient(#17685a, #14604f);
+  --grad-gilt: linear-gradient(#d9b767, #cfa953);
   --grad-violet: linear-gradient(#6f5c9a, #5f4d88);
   --grad-cinnabar: linear-gradient(#b8432e, #a23926);
   --gilt-ink: #3a2a08;
@@ -168,6 +176,7 @@
   --lacquer-fill: #17393a;
 
   --inset: rgb(22 84 74 / 0.045);
+  --well: #eef4ef;
   --line: rgb(22 72 66 / 0.1);
   --line-strong: rgb(22 72 66 / 0.2);
 
@@ -182,6 +191,8 @@
   --control-h: 2.5rem;
   --control-h-sm: 2.1rem;
   --control-h-lg: 2.95rem;
+  /* The least the root size may shrink to, for the sake of the eyes. */
+  --rem-min: 81.25%;
 
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -200,12 +211,16 @@
     --control-h: max(2.5rem, 44px);
     --control-h-sm: max(2.1rem, 40px);
     --control-h-lg: max(2.95rem, 48px);
+    /* Held in the hand, the shorter side says how large things should be: it
+       grows quickly from a small phone to a large one, then slowly from
+       there to the largest tablet. */
+    --rem-min: min(62% + 0.95vmin, 80% + 0.15vmin);
   }
 }
-@media (pointer: coarse) and (max-height: 32.498em) {
-  :root {
-    --control-h: max(2.5rem, 40px);
-    --control-h-sm: max(2.1rem, 36px);
+@media (pointer: coarse) {
+  :root:where([data-short]) {
+    --control-h: max(2.5rem, 42px);
+    --control-h-sm: max(2.1rem, 40px);
     --control-h-lg: max(2.95rem, 42px);
   }
 }
@@ -251,6 +266,9 @@
   --brass-line: rgb(206 232 222 / 0.12);
   --cinnabar: #d0604a;
   --gilt-line: rgb(217 178 100 / 0.34);
+  --gilt-wash: #2b3025;
+  --waiting: #1b3436;
+  --waiting-ink: #93aaa5;
 
   --sky:
     radial-gradient(70rem 40rem at 50% -14%, #183a3e, transparent 70%),
@@ -265,6 +283,7 @@
   --lacquer-fill: #234648;
 
   --inset: rgb(206 232 222 / 0.05);
+  --well: #193336;
   --line: rgb(206 232 222 / 0.1);
   --line-strong: rgb(206 232 222 / 0.2);
 
@@ -287,20 +306,33 @@
   }
   html {
     height: 100%;
-    /* Everything is sized in rem, so this one line scales the whole app: a
-       compact 13.5px on a landscape phone, about 15px on a laptop, up to 20px
-       on a large monitor. The height term keeps a wide but short window from
-       growing past the room it has. */
-    font-size: clamp(84.375%, min(70.6% + 0.27vw, 62% + 0.8vh), 125%);
+    /* Everything is sized in rem, so this one line scales the whole app, and
+       it does so without steps: 13 to 14px on a phone, a tablet or a laptop,
+       14.5px on a desktop screen, 18px on a large monitor and 22px on a 4K
+       one, so each shows about as much of the game as the others. The screens
+       were drawn at 1440 by 900 with a rem of 14px, and the height counts as
+       much as the width: a laptop's browser keeps a good part of it to
+       itself. */
+    font-size: calc(
+      clamp(var(--rem-min), min(54% + 0.36vw, 50% + 0.68vh), 200%) *
+        var(--text-scale, 1)
+    );
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
+  /* The sizes a captain can choose in Settings (lib/preferences.ts). */
+  [data-text="large"] {
+    --text-scale: 1.12;
+  }
+  [data-text="largest"] {
+    --text-scale: 1.25;
+  }
   /* Chinese glyphs carry more strokes, so their small sizes start larger. */
   html:lang(zh) {
-    --text-2xs: max(0.76rem, 12px);
-    --text-xs: max(0.82rem, 12.5px);
-    --text-sm: max(0.9rem, 13.5px);
+    --text-2xs: max(0.77rem, 12px * var(--text-scale, 1));
+    --text-xs: max(0.82rem, 13px * var(--text-scale, 1));
+    --text-sm: max(0.9rem, 13.5px * var(--text-scale, 1));
   }
   /* Alegreya Sans has small lowercase letters, so Latin text is set by their
      height and reads as large as its size says. */
@@ -337,5 +369,25 @@
     select {
       font-size: max(16px, 1em) !important;
     }
+  }
+}
+
+/* A captain who asked for stillness, here or in their system's settings, sees
+   every change at once. The lists that fade at a cut edge keep doing so: that
+   follows the reader's own scrolling and moves nothing by itself. */
+[data-motion="still"] *:not(.pm-fades, .pm-side-body, .pm-news-lines),
+[data-motion="still"] ::before,
+[data-motion="still"] ::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *:not(.pm-fades, .pm-side-body, .pm-news-lines),
+  ::before,
+  ::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation: none !important;
   }
 }

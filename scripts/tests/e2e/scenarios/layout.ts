@@ -12,16 +12,31 @@
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 
+// What is left of each screen once the browser has taken its bars.
 const LAPTOP = { width: 1366, height: 657 };
+const LOW_LAPTOP = { width: 1280, height: 585 };
 const MONITOR = { width: 1920, height: 955 };
 const SIZES = [
   MONITOR,
+  { width: 1536, height: 730 },
+  { width: 1440, height: 789 },
   LAPTOP,
+  LOW_LAPTOP,
+  // Tablets, sideways and upright.
+  { width: 1180, height: 820 },
   { width: 1024, height: 694 },
+  { width: 768, height: 1024 },
+  // Phones held sideways, the way most captains hold them.
+  { width: 932, height: 430 },
   { width: 844, height: 390 },
+  { width: 667, height: 375 },
   { width: 568, height: 320 },
+  // And upright.
+  { width: 430, height: 932 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
 ];
 
 // Everything wrong with the screen as it stands, in words. Every control has
@@ -39,7 +54,10 @@ function faults(page: Page): Promise<string[]> {
     );
     const checked = new Set<Element>();
     for (const el of controls) {
-      if (el.clientWidth < 4 || !el.checkVisibility()) continue;
+      if (el.clientWidth < 4) continue;
+      if (!el.checkVisibility({ visibilityProperty: true })) continue;
+      // Waits above the page for the first press of Tab.
+      if (el.matches(".pm-skip")) continue;
       let held: Element = el;
       for (let up = el.parentElement; up; up = up.parentElement) {
         const { overflowX, overflowY } = getComputedStyle(up);
@@ -74,7 +92,7 @@ async function expectFits(page: Page, forward: RegExp): Promise<void> {
   const wrong: string[] = [];
   for (const { width, height } of SIZES) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(150);
     const found = await faults(page);
     const box = await button.boundingBox();
     const inSight =
@@ -85,6 +103,29 @@ async function expectFits(page: Page, forward: RegExp): Promise<void> {
       box.y + box.height <= height;
     if (!inSight) found.push(`${forward} is out of sight`);
     wrong.push(...found.map((fault) => `${fault} at ${width}x${height}`));
+  }
+  assertEqual(wrong.join("; "), "", "faults");
+}
+
+// Walks through every tab at every size, back to the first one each time.
+async function expectPanelsFit(page: Page): Promise<void> {
+  const tabs = page.locator(".pm-nav-item");
+  const wrong: string[] = [];
+  for (const { width, height } of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const count = await tabs.count();
+    for (let i = 0; i < count; i++) {
+      const name = (await tabs.nth(i).innerText()).trim();
+      await tabs.nth(i).click();
+      await page.waitForTimeout(60);
+      wrong.push(
+        ...(await faults(page)).map(
+          (fault) => `${fault} under ${name} at ${width}x${height}`,
+        ),
+      );
+    }
+    if (count) await tabs.first().click();
   }
   assertEqual(wrong.join("; "), "", "faults");
 }
@@ -113,10 +154,12 @@ export async function run(baseUrl: string): Promise<void> {
   const solo = await openAuthedPage(baseUrl, loner);
   try {
     await test("a voyage", async () => {
-      await solo.page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 15_000 });
-      await expectFits(solo.page, /Set Sail/);
+      await atStep(solo.page, "The Sea Chart").waitFor({ timeout: 15_000 });
+      await expectFits(solo.page, /^Set sail/i);
+    });
+
+    await test("a voyage's hold, ship and chat", async () => {
+      await expectPanelsFit(solo.page);
     });
 
     // Set in the browser's own settings rather than by zooming. The whole app
@@ -126,20 +169,52 @@ export async function run(baseUrl: string): Promise<void> {
       const readAt = (standard: number) =>
         settings.send("Page.setFontSizes", { fontSizes: { standard } });
       await readAt(24);
-      await expectFits(solo.page, /Set Sail/);
+      await expectFits(solo.page, /^Set sail/i);
       await readAt(16);
+    });
+
+    await test("a voyage in Chinese, at night, with the game's largest text", async () => {
+      const { page } = solo;
+      await page.evaluate(() => {
+        localStorage.setItem("pm2jh_locale", "zh");
+        localStorage.setItem("theme", "dark");
+        localStorage.setItem("portmasters_text_size", "largest");
+      });
+      await page.reload({ waitUntil: "networkidle" });
+      await expectFits(page, /扬帆出海|启航前往/);
+      await expectPanelsFit(page);
+      // What a captain chose is still there after a reload, on the page as
+      // well as in Settings.
+      assertEqual(
+        await page.evaluate(() => {
+          const root = document.documentElement;
+          return [
+            root.lang,
+            root.classList.contains("dark"),
+            root.dataset.text,
+          ].join(" ");
+        }),
+        "zh-CN true largest",
+        "the choices after a reload",
+      );
+      await page.evaluate(() => {
+        for (const key of ["pm2jh_locale", "theme", "portmasters_text_size"])
+          localStorage.removeItem(key);
+      });
+      await page.reload({ waitUntil: "networkidle" });
     });
 
     await test("the lobby", async () => {
       await loner.post(`/api/rooms/${alone.id}/leave`);
       await solo.page.goto(baseUrl, { waitUntil: "networkidle" });
       await solo.page
-        .getByRole("button", { name: /Quick Start Match/ })
+        .getByRole("button", { name: /^Quick Start/ })
         .waitFor({ timeout: 15_000 });
-      await expectFits(solo.page, /Quick Start Match/);
+      await expectFits(solo.page, /^Quick Start/);
+      await expectPanelsFit(solo.page);
     });
 
-    await test("a toast keeps to the header's empty gap on a tablet and a phone", async () => {
+    await test("a toast stays off the name, the tools and the button just pressed", async () => {
       const { page } = solo;
       await page.setViewportSize(LAPTOP);
       // A harbor that will not open is one of the few things the lobby still
@@ -148,7 +223,7 @@ export async function run(baseUrl: string): Promise<void> {
       await page.route(enter, (route) =>
         route.fulfill({ status: 503, json: { error: "The tide is out" } }),
       );
-      await page.getByRole("button", { name: /Quick Start Match/ }).click();
+      await page.getByRole("button", { name: /^Quick Start/ }).click();
       await page.locator("[data-sonner-toast]").first().waitFor({
         timeout: 8000,
       });
@@ -156,6 +231,10 @@ export async function run(baseUrl: string): Promise<void> {
       for (const { width, height } of SIZES) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(150);
+        // It slides into place, so measure it where it comes to rest.
+        await page.locator("[data-sonner-toast]").evaluate(async (el) => {
+          await Promise.allSettled(el.getAnimations().map((a) => a.finished));
+        });
         const found = await page.evaluate(() => {
           const toast = document
             .querySelector("[data-sonner-toast]")!
@@ -164,20 +243,26 @@ export async function run(baseUrl: string): Promise<void> {
             .querySelector("header.pm-hud")!
             .getBoundingClientRect();
           const faults: string[] = [];
-          for (const sel of [".pm-hud-id", ".pm-hud-tools"]) {
+          // Whatever the screen, never the button that was just pressed.
+          const kept = [".pm-play-first"];
+          // An upright phone has no gap between the name and the tools. It
+          // shows the toast over the greeting's view, or over the header
+          // where a very small screen has no view.
+          const phone = innerWidth < 640 && innerHeight > innerWidth;
+          if (!phone) kept.push(".pm-hud-id", ".pm-hud-tools");
+          for (const sel of kept) {
             const part = document.querySelector(sel)!.getBoundingClientRect();
             if (
               toast.left < part.right - 0.5 &&
               toast.right > part.left + 0.5 &&
               toast.top < part.bottom - 0.5 &&
               toast.bottom > part.top + 0.5
-            ) {
+            )
               faults.push(`it covers ${sel}`);
-            }
           }
-          // Below the wide layout the lobby has no strip to spare under the
-          // header, so the toast tucks into the header itself, on one line.
-          if (innerWidth < 1220) {
+          // The lobby has no strip to spare under the header, so the toast
+          // tucks into the header itself, on one line.
+          if (!phone) {
             if (toast.top < header.top || toast.bottom > header.bottom)
               faults.push(
                 `it leaves the header (${toast.top} to ${toast.bottom} in ${header.top} to ${header.bottom})`,
@@ -215,22 +300,34 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Start the Voyage/ })
         .waitFor({ timeout: 15_000 });
       await expectFits(page, /Start the Voyage/);
+      await expectPanelsFit(page);
     });
 
-    await test("the crew and the chat take turns on a low laptop, and stand together on a monitor", async () => {
+    await test("the crew takes a turn on a low laptop, and stays in view on every other", async () => {
       const tabs = page.getByRole("navigation", { name: "Voyage panels" });
       const chat = page.getByLabel("Harbor chat");
-      const roster = page.getByText("Harbor Roster", { exact: true });
-      await page.setViewportSize(LAPTOP);
+      const crew = page.getByRole("heading", { name: "Crew", exact: true });
+      await page.setViewportSize(LOW_LAPTOP);
+      await tabs.getByRole("button", { name: "Chat" }).click();
       await chat.waitFor({ timeout: 5000 });
-      assertEqual(await roster.isVisible(), false, "the roster waits its turn");
+      assertEqual(await crew.isVisible(), false, "the crew waits its turn");
       await tabs.getByRole("button", { name: "Crew" }).click();
-      await roster.waitFor({ timeout: 5000 });
+      await crew.waitFor({ timeout: 5000 });
       assertEqual(await chat.isVisible(), false, "the chat gives up its place");
-      await page.setViewportSize(MONITOR);
-      await chat.waitFor({ timeout: 5000 });
-      assert(await roster.isVisible(), "expected both panels on a monitor");
-      assertEqual(await tabs.count(), 0, "a monitor has no tabs to press");
+      await tabs.getByRole("button", { name: "Chat" }).click();
+      for (const size of [LAPTOP, MONITOR]) {
+        await page.setViewportSize(size);
+        await chat.waitFor({ timeout: 5000 });
+        assert(
+          await crew.isVisible(),
+          `expected the crew above the chat at ${size.width}x${size.height}`,
+        );
+        assertEqual(
+          await tabs.getByRole("button", { name: "Crew" }).count(),
+          0,
+          "a crew in view needs no tab",
+        );
+      }
     });
   } finally {
     await crewed.context.close();

@@ -1028,7 +1028,7 @@ test("a passed verdict settles the captain's own Assessment and offers a curio, 
     "passed and offered a curio, though their own purse could not cover a share",
   );
   assert(
-    !english(logs).some((l) => l.includes("Phase 4: Shipyard")),
+    !english(logs).some((l) => l.includes("· Shipyard ===")),
     "the Shipyard waits for the curio choice, as in Horizon",
   );
   assert(
@@ -1052,9 +1052,7 @@ test("a pardon leaves Under Watch, a final failure impounds, and a final pass is
   const watch = english(logs).findIndex((l) =>
     l.includes("You sail on Under Watch"),
   );
-  const header = english(logs).findIndex((l) =>
-    l.includes("Phase 4: Shipyard"),
-  );
+  const header = english(logs).findIndex((l) => l.includes("· Shipyard ==="));
   assert(watch >= 0 && header > watch, "the ledger reads in Horizon's order");
 
   const f = captainSave("R4", "b");

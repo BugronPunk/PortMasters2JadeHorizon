@@ -21,7 +21,7 @@ const S: Record<string, Record<Locale, string>> = {
   phase_worker: { en: "Artisan Management", zh: "匠人管理" },
   phase_trade: { en: "Trade Transaction", zh: "交易阶段" },
   phase_shipyard: { en: "Shipyard", zh: "船坞" },
-  phase_settlement: { en: "Phase 3: Settlement", zh: "第三阶段：结算" },
+  phase_settlement: { en: "Settlement", zh: "结算" },
 
   // ----- Common UI -----
   ready: { en: "Ready", zh: "准备就绪" },
@@ -91,7 +91,7 @@ const S: Record<string, Record<Locale, string>> = {
   no_captains_about: { en: "No captains about", zh: "目前没有船长在线" },
   connecting_harbor: { en: "Connecting to the harbor", zh: "正在连接港口" },
   enter_harbor: { en: "Enter this harbor", zh: "进入此港" },
-  quick_start: { en: "Quick Start Match", zh: "快速匹配" },
+  quick_start: { en: "Quick Start", zh: "快速启航" },
   quick_start_hint: {
     en: "Seat yourself in the next open public harbor with room, or pair with another waiting captain.",
     zh: "为你安排下一座有空位的开放港口，或与另一位等待的船长同船启航。",
@@ -164,16 +164,16 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "通过朝廷考核。",
   },
   production_delay_line1: {
-    en: "Assign task now → item arrives at Phase 3",
-    zh: "现在分配任务 → 第三阶段产出",
+    en: "Assign task now → item arrives at Settlement",
+    zh: "现在分配任务 → 结算时产出",
   },
   production_delay_line2: {
     en: "Artisans don't produce instantly!",
     zh: "匠人不会立即完工！",
   },
   wages_at_phase3: {
-    en: "Wages settled at Phase 3, not on hire",
-    zh: "工钱在第三阶段结算，不是雇佣时",
+    en: "Wages settled at Settlement, not on hire",
+    zh: "工钱在结算时支付，不是雇佣时",
   },
   vat_explained: {
     en: "VAT: 5% of finished good profit margin",
@@ -211,8 +211,8 @@ const S: Record<string, Record<Locale, string>> = {
   finished_goods: { en: "Finished Goods", zh: "成品" },
   round_revenue: { en: "Round Revenue", zh: "本回合收入" },
   ship_tab: { en: "Ship", zh: "船只" },
-  cargo_tab: { en: "Cargo", zh: "货舱" },
-  log_tab: { en: "Log", zh: "日志" },
+  cargo_tab: { en: "Hold", zh: "货舱" },
+  log_tab: { en: "Ledger", zh: "日志" },
   equipped_modules: { en: "Equipped Modules", zh: "已装备船只模块" },
   jade_curios_held: { en: "Jade Curios", zh: "持有玉制珍玩" },
   no_modules: { en: "No modules equipped", zh: "尚未装备船只模块" },
@@ -307,13 +307,13 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Not enough Gold to cover this round's wages and maintenance.",
     zh: "金币不够支付本回合的工钱和维护费。",
   },
-  bankrupt_ended_solo: {
-    en: "Your voyage has ended. Use Restart when you are ready to sail again.",
-    zh: "你的航程已结束。准备好后可以重新开始。",
+  daily_one_attempt: {
+    en: "A Daily Voyage is one attempt. Come back tomorrow for a new one.",
+    zh: "每日航程只有一次机会。明天再来挑战新航程。",
   },
   bankrupt_ended: {
-    en: "Your voyage has ended, but the others are still sailing. Click any captain in the Harbor Roster to watch their cargo, artisans, and log update live.",
-    zh: "你的航程已结束，但其他船长还在航行。点击船长列表中的任意一位，可以实时观看他们的货舱、匠人和日志。",
+    en: "Your voyage has ended, but the others are still sailing. Press any captain in the Crew list to watch their hold, artisans and ledger live.",
+    zh: "你的航程已结束，但其他船长还在航行。点按船员列表中的任意一位，可以实时观看他们的货舱、匠人和日志。",
   },
   send_repayment: { en: "Send repayment to", zh: "偿还借款给" },
 
@@ -395,13 +395,9 @@ const S: Record<string, Record<Locale, string>> = {
   },
 
   // ----- Auth decorative -----
-  auth_bottom: {
-    en: "Sail with a crew of friends, or chart a course alone.",
-    zh: "与同伴共航，或独自远征。",
-  },
   auth_hero: {
-    en: "Every voyage begins at one harbor.",
-    zh: "千帆万里，始于一港。",
+    en: "A trading game on the sea lanes of the Silk Road. Buy low, craft fine goods and deliver them port by port, with a crew or alone.",
+    zh: "海上丝路的贸易游戏：低价买入，精工制作，逐港交付。可与船队同航，也可独自远征。",
   },
   captain_name_hint: {
     en: "3 to 20 chars, letters, numbers, _",
@@ -411,7 +407,7 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Notifications -----
   new_messages: { en: "New messages", zh: "新消息" },
   to_latest: { en: "Back to the latest", zh: "回到最新" },
-  notifications: { en: "Notifications", zh: "通知" },
+  notifications: { en: "News", zh: "消息" },
   dismiss_notification: { en: "Dismiss notification", zh: "关闭通知" },
 
   // ----- Purchase phase -----
@@ -428,14 +424,6 @@ const S: Record<string, Record<Locale, string>> = {
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
   linking: { en: "Linking…", zh: "连接中…" },
-  colorblind_on: {
-    en: "Colorblind safe palette on, click to use the default colors",
-    zh: "色觉友好模式已开启，点击恢复默认配色",
-  },
-  colorblind_off: {
-    en: "Use a colorblind safe palette for goods",
-    zh: "为货物使用色觉友好配色",
-  },
 };
 
 export function uiString(key: string, locale: Locale): string {

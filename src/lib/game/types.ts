@@ -188,8 +188,8 @@ export const CHART_TRAIT_INFO: Record<
 };
 
 // [HORIZON 02] One card of a chart column: the port, the ports reachable
-// from it next round, and the Tiding that waits there, if one does. Ports
-// lead in words, never in drawn lines.
+// from it next round, and the Tiding that waits there, if one does. The
+// chart draws where a port leads, and always says it in words as well.
 export type ChartPort = {
   port: string;
   leads: string[];

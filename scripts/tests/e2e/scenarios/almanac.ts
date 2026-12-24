@@ -107,7 +107,7 @@ export async function run(baseUrl: string): Promise<void> {
   try {
     await test("the Legacy card opens the book on its Curios page", async () => {
       await session.page
-        .getByRole("button", { name: "Captain's Legacy" })
+        .getByRole("button", { name: /^Captain's Legacy/ })
         .click();
       await session.page
         .getByText("Captain's Legacy", { exact: true })

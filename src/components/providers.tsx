@@ -1,10 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { MotionConfig, MotionGlobalConfig } from "framer-motion";
 import { ThemeProvider } from "next-themes";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LocaleProvider } from "@/lib/i18n";
+import { usePreferences, usePreferencesOnPage } from "@/lib/usePreferences";
 
 const subscribe = () => () => {};
 const getSnapshot = () => true;
@@ -24,7 +26,22 @@ function ClientToaster() {
   return <SonnerToaster />;
 }
 
+// A captain who asked for stillness, here or in their system's settings, sees
+// every change at once. The stylesheet does the same for its own transitions.
+function Motion({ children }: { children: React.ReactNode }) {
+  const { still } = usePreferences();
+  useEffect(() => {
+    MotionGlobalConfig.skipAnimations = still;
+  }, [still]);
+  return (
+    <MotionConfig reducedMotion={still ? "always" : "user"}>
+      {children}
+    </MotionConfig>
+  );
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
+  usePreferencesOnPage();
   return (
     <ThemeProvider
       attribute="class"
@@ -34,7 +51,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <LocaleProvider>
         <TooltipProvider>
-          {children}
+          <Motion>{children}</Motion>
           <ClientToaster />
         </TooltipProvider>
       </LocaleProvider>
