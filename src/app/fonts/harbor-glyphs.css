@@ -1,0 +1,36 @@
+/* Written by scripts/drawings/buildIcons.ts. The harbor's own icons, and the
+   characters that call for them. Anything else a captain types keeps the
+   look of their own device. */
+@font-face {
+  font-family: "Harbor Glyphs";
+  src: url("./harbor-glyphs.woff2") format("woff2");
+  font-display: block;
+  unicode-range:
+    U+200D, U+21A9, U+2328, U+23ED, U+23F1, U+23F3, U+2460, U+2461, U+2462,
+    U+2463, U+2620, U+2668, U+267B, U+2692, U+2693, U+2694, U+2696, U+2697,
+    U+2699, U+26A0, U+26B1, U+26C8, U+26CF, U+26D3, U+26D4, U+26E9, U+26F0,
+    U+26F1, U+26F5, U+2702, U+2705, U+2709, U+2712, U+2713, U+2728, U+274C,
+    U+2B05, U+2B50, U+FE0F, U+1F198, U+1F300, U+1F30A, U+1F324, U+1F32B,
+    U+1F32C, U+1F336, U+1F338, U+1F33E, U+1F33F, U+1F375, U+1F376, U+1F380,
+    U+1F389, U+1F38F, U+1F393, U+1F396, U+1F3AA, U+1F3AB, U+1F3AE, U+1F3B2,
+    U+1F3C1, U+1F3C5, U+1F3C6, U+1F3D7, U+1F3D8, U+1F3DB, U+1F3DD, U+1F3E6,
+    U+1F3EA, U+1F3ED, U+1F3EE, U+1F3EF, U+1F3F3, U+1F3F4, U+1F3FA, U+1F423,
+    U+1F42A, U+1F42C, U+1F441, U+1F44D, U+1F451, U+1F454, U+1F455, U+1F457,
+    U+1F458, U+1F45B, U+1F465, U+1F48D, U+1F48E, U+1F490, U+1F494, U+1F4A1,
+    U+1F4A5, U+1F4B0, U+1F4B5, U+1F4B8, U+1F4B9, U+1F4BE, U+1F4C5, U+1F4C8,
+    U+1F4C9, U+1F4CA, U+1F4CB, U+1F4CC, U+1F4CD, U+1F4D0, U+1F4D2, U+1F4D5,
+    U+1F4D6, U+1F4DA, U+1F4DC, U+1F4E1, U+1F4E3, U+1F4E4, U+1F4E6, U+1F4EF,
+    U+1F4FF, U+1F504, U+1F50C, U+1F510, U+1F512, U+1F514, U+1F525, U+1F527,
+    U+1F528, U+1F52E, U+1F54A, U+1F575, U+1F578, U+1F58B, U+1F58C, U+1F5D1,
+    U+1F5D3, U+1F5DD, U+1F5DE, U+1F5E3, U+1F5FA, U+1F680, U+1F6A2, U+1F6A8,
+    U+1F6A9, U+1F6AA, U+1F6CD, U+1F6D2, U+1F6DF, U+1F6E0, U+1F6E1, U+1F6E2,
+    U+1F6F6, U+1F91D, U+1F947, U+1F948, U+1F949, U+1F9AA, U+1F9C2, U+1F9E3,
+    U+1F9E4, U+1F9E7, U+1F9ED, U+1F9EE, U+1F9F1, U+1F9F3, U+1F9F4, U+1F9F5,
+    U+1F9F6, U+1F9F7, U+1F9FA, U+1F9FE, U+1F9FF, U+1FA96, U+1FA99, U+1FA9A,
+    U+1FA9D, U+1FA9E, U+1FAA1, U+1FAA2, U+1FAA7, U+1FAAA, U+1FAAD, U+1FAB2,
+    U+1FAB5, U+1FAB6, U+1FAB7, U+1FAD6;
+}
+@font-palette-values --harbor-night {
+  font-family: "Harbor Glyphs";
+  base-palette: 1;
+}

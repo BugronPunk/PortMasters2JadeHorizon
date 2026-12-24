@@ -1,84 +1,91 @@
 "use client";
 
+import { useState } from "react";
 import { renderLog, type LogLine } from "@/lib/game/logEntry";
-import { useEffect, useRef } from "react";
-import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
+import { useStickToBottom } from "@/lib/useStickToBottom";
+import { cn } from "@/lib/utils";
+import { SectionLabel } from "../shared";
 
+// The engine opens each chapter of the voyage with a line such as
+// "⚓=== Round 2 · Phase 1 ===". Here the icon and the words are kept, and the
+// rules around them become a heading.
+const CHAPTER = /^\s*([^\s=]*)\s*===\s*(.+?)\s*===\s*$/;
+
+// The Captain's Ledger: every line the voyage has written. A solo captain
+// has it as a panel of its own; in a shared harbor it is a tab of the ship
+// panel, where `embedded` drops the heading the tab already gives it.
 export function GameLogPanel({
   logs,
   embedded,
 }: {
   logs: LogLine[];
-  // Drops the glass card chrome when the ledger is rendered inside another
-  // panel (the captain rail's Ledger tab), so it does not read as a card
-  // nested in a card.
   embedded?: boolean;
 }) {
   const { locale } = useLocale();
-  const ref = useRef<HTMLDivElement>(null);
-  // Follow new entries only while the reader is at the live end. Scrolling
-  // back through an old round no longer snaps to the bottom under them.
-  const stickRef = useRef(true);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [logs]);
-
-  function onScroll(event: React.UIEvent<HTMLDivElement>) {
-    const el = event.currentTarget;
-    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
-  }
+  const zh = locale === "zh";
+  const { ref, onScroll } = useStickToBottom<HTMLDivElement>(logs);
+  // Lines written since the panel opened light up for a moment, which is how
+  // a captain with the ledger in view learns what an action just did.
+  const [openedAt] = useState(logs.length);
+  const shown = logs.slice(-100);
+  const first = logs.length - shown.length;
+  const count = zh
+    ? `${logs.length} 条`
+    : `${logs.length} ${logs.length === 1 ? "entry" : "entries"}`;
 
   return (
-    <div
-      className={cn(
-        "flex h-full flex-col",
-        !embedded && "pm-glass rounded-2xl px-3 py-2.5",
-      )}
-    >
-      <div className="mb-1.5 flex shrink-0 items-center justify-between px-1">
-        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className={cn(embedded ? "px-1 pb-1.5" : "pm-side-head")}>
+        <SectionLabel className="w-full" trailing={count}>
           {embedded
-            ? locale === "zh"
-              ? "📜 日志"
-              : "📜 LEDGER"
-            : locale === "zh"
-              ? "📜 船长日志"
-              : "📜 CAPTAIN'S LEDGER"}
-        </span>
-        <span className="text-[10px] text-muted-foreground/60">
-          {locale === "zh"
-            ? `${logs.length} 条`
-            : `${logs.length} ${logs.length === 1 ? "entry" : "entries"}`}
-        </span>
+            ? zh
+              ? "日志"
+              : "Ledger"
+            : zh
+              ? "船长日志"
+              : "Captain's Ledger"}
+        </SectionLabel>
       </div>
       <div
         ref={ref}
         onScroll={onScroll}
         className={cn(
-          "pm-scroll overflow-y-auto pr-2 font-mono text-[11px] leading-relaxed",
-          // Embedded it always fills the tab; standalone it keeps its fixed
-          // height on small screens and only fills on the desktop rail.
-          embedded ? "min-h-0 flex-1" : "h-32 lg:h-auto lg:min-h-0 lg:flex-1",
+          "pm-scroll pm-fades min-h-0 flex-1 overflow-y-auto",
+          embedded ? "pr-1" : "px-3 py-2",
         )}
       >
         {logs.length === 0 ? (
-          <div className="px-1 py-2 text-muted-foreground/60 italic">
-            {locale === "zh"
-              ? "日志尚无记录。扬帆起航，开始记录你的远航。"
+          <p className="px-1 py-2 text-sm text-muted-foreground">
+            {zh
+              ? "日志尚无记录。扬帆启航，开始记录你的远航。"
               : "The ledger is empty. Set sail to begin recording your voyage."}
-          </div>
+          </p>
         ) : (
-          logs.slice(-100).map((m, i) => (
-            <div
-              key={i}
-              className="border-b border-black/[0.04] px-1 py-0.5 break-words whitespace-pre-wrap dark:border-white/[0.04]"
-            >
-              {renderLog(m, locale)}
-            </div>
-          ))
+          <ol className="divide-y divide-border">
+            {shown.map((m, i) => {
+              const line = renderLog(m, locale);
+              const chapter = CHAPTER.exec(line);
+              return (
+                <li
+                  key={first + i}
+                  className={cn(
+                    "px-1 py-1 text-xs leading-relaxed break-words whitespace-pre-wrap",
+                    first + i >= openedAt && "pm-fresh",
+                  )}
+                >
+                  {chapter ? (
+                    <strong className="flex items-baseline gap-1.5 pt-1.5 text-sm leading-snug font-bold">
+                      <span aria-hidden>{chapter[1]}</span>
+                      {chapter[2]}
+                    </strong>
+                  ) : (
+                    line
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
     </div>

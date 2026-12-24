@@ -45,7 +45,6 @@ export type VoyageStanding = {
   crowned: boolean;
   bankrupt: boolean;
   renownLevel: number;
-  renownTitle: string;
   xpGained: number;
   // [MANIFEST 09: House Rally] Whether this captain's Renown included the
   // shared origin rally bonus.
@@ -136,7 +135,7 @@ export type BackingCovered = {
   borrowerName: string;
 };
 
-export type VentureContributor = {
+type VentureContributor = {
   userId: string;
   name: string;
   amount: number;

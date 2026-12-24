@@ -381,9 +381,8 @@ function play(spec: Spec): Voyage {
   const badLogs = text.filter(
     (line) => !line.trim() || /undefined|NaN|\[object Object\]/.test(line),
   );
-  // [BILINGUAL] The ledger is written in English and translated line by line
-  // for a Chinese reader; a line the translator does not know falls back to
-  // English. Every tier, origin and seal writes its own lines, so the sweep
+  // [BILINGUAL] Each ledger line is a key with its values, worded in either
+  // language when it is shown. Every tier, origin and seal writes its own lines, so the sweep
   // is the widest net for one that shipped without its Chinese. Roman
   // numerals (seal and Ensign levels) are not English words.
   const zhLeaks = [

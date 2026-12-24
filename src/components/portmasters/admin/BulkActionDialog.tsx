@@ -4,34 +4,17 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api, type SelfUser } from "@/lib/api";
 import type { AdminPlayer, BulkOutcome } from "@/lib/admin/actions";
-import {
-  BAN_REASON_MAX_LENGTH,
-  bulkEligibility,
-  type BulkAction,
-} from "@/lib/admin/rules";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { bulkEligibility, type BulkAction } from "@/lib/admin/rules";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
+import { Notice } from "../shared";
 import {
-  AdminDialogFooter,
-  AdminErrorNotice,
+  AdminActionDialog,
   AdminReasonField,
   AdminTypedConfirmField,
-  isAdminForbiddenError,
+  banReasonGiven,
+  type ActionCopy,
 } from "./AdminActionParts";
-
-type ActionCopy = {
-  title: string;
-  description: string;
-  confirm: string;
-  destructive: boolean;
-};
 
 const COPY: Record<BulkAction, ActionCopy> = {
   ban: {
@@ -116,8 +99,6 @@ export function BulkActionDialog({
 }) {
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
   const { locale } = useLocale();
   const zh = locale === "zh";
 
@@ -130,158 +111,133 @@ export function BulkActionDialog({
   const count = eligible.length;
   const needsReason = action === "ban";
   const needsTypedCount = action === "delete";
-  const reasonOk =
-    reason.trim().length > 0 && reason.length <= BAN_REASON_MAX_LENGTH;
-  const canConfirm =
-    !busy &&
+  const ready =
     count > 0 &&
-    (!needsReason || reasonOk) &&
+    (!needsReason || banReasonGiven(reason)) &&
     (!needsTypedCount || typed.trim() === String(count));
 
-  async function confirm() {
-    setBusy(true);
-    setError(null);
-    try {
-      const outcome: BulkOutcome = await api.admin.bulk(
-        action,
-        eligible.map((p) => p.id),
-        needsReason ? reason.trim() : undefined,
-      );
-      const verb =
-        action === "ban"
+  async function perform() {
+    const outcome: BulkOutcome = await api.admin.bulk(
+      action,
+      eligible.map((p) => p.id),
+      needsReason ? reason.trim() : undefined,
+    );
+    const verb =
+      action === "ban"
+        ? zh
+          ? "已封禁"
+          : "banned"
+        : action === "unban"
           ? zh
-            ? "已封禁"
-            : "banned"
-          : action === "unban"
-            ? zh
-              ? "已解封"
-              : "unbanned"
-            : zh
-              ? "已删除"
-              : "deleted";
-      toast.success(
-        zh
-          ? `已处理 ${outcome.done.length} 位船长（${verb}）`
-          : `${outcome.done.length} ${outcome.done.length === 1 ? "captain" : "captains"} ${verb}`,
-        outcome.skipped.length
-          ? {
-              description: zh
-                ? `跳过 ${outcome.skipped.length} 位：${outcome.skipped
-                    .map(
-                      (s) =>
-                        `${s.displayName ?? s.id}（${localizeServerText(s.reason, "zh")}）`,
-                    )
-                    .join("；")}`
-                : `Skipped ${outcome.skipped.length}: ${outcome.skipped
-                    .map((s) => `${s.displayName ?? s.id} (${s.reason})`)
-                    .join("; ")}`,
-            }
-          : undefined,
-      );
-      onDone();
-    } catch (err) {
-      setError(err);
-      if (isAdminForbiddenError(err)) onForbidden();
-    } finally {
-      setBusy(false);
-    }
+            ? "已解封"
+            : "unbanned"
+          : zh
+            ? "已删除"
+            : "deleted";
+    toast.success(
+      zh
+        ? `已处理 ${outcome.done.length} 位船长（${verb}）`
+        : `${outcome.done.length} ${outcome.done.length === 1 ? "captain" : "captains"} ${verb}`,
+      outcome.skipped.length
+        ? {
+            description: zh
+              ? `跳过 ${outcome.skipped.length} 位：${outcome.skipped
+                  .map(
+                    (s) =>
+                      `${s.displayName ?? s.id}（${localizeServerText(s.reason, "zh")}）`,
+                  )
+                  .join("；")}`
+              : `Skipped ${outcome.skipped.length}: ${outcome.skipped
+                  .map((s) => `${s.displayName ?? s.id} (${s.reason})`)
+                  .join("; ")}`,
+          }
+        : undefined,
+    );
+    onDone();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
-        </DialogHeader>
+    <AdminActionDialog
+      action={action}
+      copy={copy}
+      subject={zh ? `已选 ${players.length} 人` : `${players.length} selected`}
+      ready={ready}
+      confirmLabel={`${copy.confirm} ${count}`}
+      perform={perform}
+      onClose={onClose}
+      onForbidden={onForbidden}
+    >
+      <p className="pm-wrap text-sm">{copy.description}</p>
+      <p className="pm-inset pm-wrap px-3 py-2.5 text-sm">
+        <strong>
+          {zh
+            ? `${count} 位船长`
+            : `${count} ${count === 1 ? "captain" : "captains"}`}
+        </strong>{" "}
+        <span className="text-muted-foreground">
+          {count > 0
+            ? zh
+              ? `将受此操作影响：${names(eligible, 6, zh)}。`
+              : `will be reached: ${names(eligible)}.`
+            : zh
+              ? "不受此操作影响。"
+              : "can be reached by this action."}
+        </span>
+      </p>
+      {skipped.length > 0 && (
+        <Notice
+          tone="amber"
+          title={
+            zh ? `已跳过 ${skipped.length} 位：` : `Skipped ${skipped.length}:`
+          }
+        >
+          {skipped
+            .map(
+              (s) =>
+                `${s.target.displayName} (${
+                  zh
+                    ? localizeServerText(s.reason, "zh").replace(/。$/, "")
+                    : s.reason.replace(/\.$/, "")
+                })`,
+            )
+            .join(zh ? "；" : "; ")}
+          {zh ? "。" : "."}
+        </Notice>
+      )}
 
-        <div className="space-y-2 text-sm">
-          <div className="rounded-lg bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2 leading-relaxed">
-            <span className="font-medium">
-              {zh
-                ? `${count} 位船长`
-                : `${count} ${count === 1 ? "captain" : "captains"}`}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              {count > 0
-                ? zh
-                  ? `将受此操作影响：${names(eligible, 6, zh)}。`
-                  : `will be reached: ${names(eligible)}.`
-                : zh
-                  ? "不受此操作影响。"
-                  : "can be reached by this action."}
-            </span>
-          </div>
-          {skipped.length > 0 && (
-            <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
-              <span className="font-medium">
-                {zh
-                  ? `已跳过 ${skipped.length} 位：`
-                  : `Skipped ${skipped.length}:`}
-              </span>{" "}
-              {skipped
-                .map(
-                  (s) =>
-                    `${s.target.displayName} (${
-                      zh
-                        ? localizeServerText(s.reason, "zh").replace(/。$/, "")
-                        : s.reason.replace(/\.$/, "")
-                    })`,
-                )
-                .join(zh ? "；" : "; ")}
-              {zh ? "。" : "."}
-            </div>
-          )}
-        </div>
-
-        {needsReason && (
-          <AdminReasonField
-            label={zh ? "所有人共用的封禁理由" : "Reason for all of them"}
-            value={reason}
-            onChange={setReason}
-            placeholder={
-              zh
-                ? "例如：在港口聊天中协同骚扰他人"
-                : "e.g. Coordinated harassment in harbor chat"
-            }
-            onEnter={() => canConfirm && confirm()}
-          />
-        )}
-
-        {needsTypedCount && count > 0 && (
-          <AdminTypedConfirmField
-            label={
-              zh ? (
-                <>
-                  输入 <span className="font-mono">{count}</span>{" "}
-                  以确认要处理的账号数量
-                </>
-              ) : (
-                <>
-                  Type <span className="font-mono">{count}</span> to confirm the
-                  number of accounts
-                </>
-              )
-            }
-            value={typed}
-            onChange={setTyped}
-            placeholder={String(count)}
-            onEnter={() => canConfirm && confirm()}
-          />
-        )}
-
-        <AdminErrorNotice error={error} locale={locale} />
-
-        <AdminDialogFooter
-          busy={busy}
-          zh={zh}
-          destructive={copy.destructive}
-          confirmLabel={`${copy.confirm} ${count}`}
-          canConfirm={canConfirm}
-          onCancel={onClose}
-          onConfirm={confirm}
+      {needsReason && (
+        <AdminReasonField
+          label={zh ? "所有人共用的封禁理由" : "Reason for all of them"}
+          value={reason}
+          onChange={setReason}
+          placeholder={
+            zh
+              ? "例如：在港口聊天中协同骚扰他人"
+              : "e.g. Coordinated harassment in harbor chat"
+          }
         />
-      </DialogContent>
-    </Dialog>
+      )}
+
+      {needsTypedCount && count > 0 && (
+        <AdminTypedConfirmField
+          label={
+            zh ? (
+              <>
+                输入 <span className="font-mono">{count}</span>{" "}
+                以确认要处理的账号数量
+              </>
+            ) : (
+              <>
+                Type <span className="font-mono">{count}</span> to confirm the
+                number of accounts
+              </>
+            )
+          }
+          value={typed}
+          onChange={setTyped}
+          placeholder={String(count)}
+        />
+      )}
+    </AdminActionDialog>
   );
 }

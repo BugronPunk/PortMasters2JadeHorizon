@@ -1,6 +1,6 @@
 "use client";
 
-import type { LogLine } from "@/lib/game/logEntry";
+import type { Act } from "@/lib/useGameSession";
 import { Button } from "@/components/ui/button";
 import { ICONS, ITEM_NAMES_ZH, RECIPES, WAGES } from "@/lib/game/constants";
 import {
@@ -18,101 +18,205 @@ import {
 import type { GameContext, GameState, Worker } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useLocale, tn, localeName } from "@/lib/i18n";
+import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { itemColorResolver } from "@/lib/useColorPreference";
 import { Term } from "../../Term";
-import { ItemIcon } from "../../shared";
-import { ReadyFooter, type PhaseSync } from "./PhaseShared";
+import { Grid, ItemIcon, Pill, SectionLabel } from "../../shared";
+import { PhaseHeader, ReadyFooter, type PhaseSync } from "./PhaseShared";
 
-// The wrapper that carries an artisan type's own hue to everything nested
-// inside it (see the .pm-artisan-* rules in globals.css). Composed from the
-// worker id rather than mapped here, so adding an artisan means adding one
-// hue in the stylesheet and nothing at all in this file.
-function artisanTint(id: string) {
-  return `pm-artisan pm-artisan-${id}`;
+// "Hemp ×2, Silk ×1": what one piece of a good takes to make.
+function recipeText(good: string, locale: Locale) {
+  return Object.entries(RECIPES[good]?.materials ?? {})
+    .map(([m, a]) => `${ICONS[m]}${localeName(m, ITEM_NAMES_ZH, locale)}×${a}`)
+    .join("+");
 }
 
-function WorkerList({
+// Everything about one trade in one card: what it makes, what it costs, who
+// is aboard and what they are working on. Hiring used to sit in a block of
+// its own under the roster, so each new artisan pushed the button away from
+// the captain's finger. Here the card only ever grows below the button.
+function TradeCard({
   type,
   icon,
-  list,
   name,
+  label,
+  cost,
+  list,
   tasks,
+  inventory,
   act,
 }: {
   type: string;
   icon: string;
-  list: Worker[];
   name: string;
+  // The English label, which is the glossary's key.
+  label: string;
+  cost: number;
+  list: Worker[];
   tasks: string[];
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
+  inventory: Record<string, number>;
+  act: Act;
 }) {
   const { locale } = useLocale();
-  if (!list.length) return null;
+  const zh = locale === "zh";
   return (
-    <div
-      className={cn(
-        artisanTint(type),
-        "pm-artisan-wash pm-artisan-edge my-2.5 rounded-lg border-l-[3px] px-3 py-2.5",
-      )}
+    // Each trade wears its own hue (the .pm-artisan-* rules in surfaces.css).
+    // The class is composed from the worker id, so adding an artisan means
+    // adding one hue in the stylesheet and nothing at all in this file. The
+    // empty data-tone asks for a tinted card without naming another hue.
+    <section
+      className={cn("pm-artisan pm-card", `pm-artisan-${type}`)}
+      data-tone=""
     >
-      <div className="pm-artisan-ink text-xs font-semibold">
-        {icon} {name} ×{list.length}
-      </div>
-      {list.map((w, i) => (
-        <div
-          key={i}
-          className="flex items-center justify-between bg-background/70 rounded-md px-3 py-1.5 my-1 text-xs border border-black/5 dark:border-white/10"
-        >
-          <span>
-            {name} {i + 1}
-            {locale === "zh" ? "：" : ": "}
-            {w.task
-              ? locale === "zh"
-                ? `生产中：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? "（熟练）" : ""}`
-                : `Working on: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (Skilled)" : ""}`
-              : locale === "zh"
-                ? `空闲${w.isSkilled ? " ⭐ 熟练" : ""}`
-                : `Idle${w.isSkilled ? " ⭐ Skilled" : ""}`}
-          </span>
-          {!w.task && (
-            // Quiet until you reach for it, but still edged so it reads as a
-            // button. Every artisan row used to end in a solid red block,
-            // which made dismissal the loudest thing on a screen that is
-            // otherwise about hiring and assigning.
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-6 px-2 text-[10px] rounded border border-rose-500/25 bg-rose-500/5 text-rose-600/90 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-600 dark:text-rose-400/90 dark:hover:text-rose-300"
-              onClick={() => act((g, l) => fireWorker(g, type, i, l))}
-            >
-              {locale === "zh" ? "辞退" : "Dismiss"} ({WAGES[type]}💰)
-            </Button>
-          )}
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className="pm-icon" aria-hidden>
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base leading-snug font-bold text-[var(--tone-ink)]">
+            <Term term={label}>{name}</Term>
+            {list.length > 0 && <span className="pm-num"> ×{list.length}</span>}
+          </h3>
+          <p className="pm-wrap text-xs text-muted-foreground">
+            {tasks
+              .map((t) => {
+                const good = localeName(t, ITEM_NAMES_ZH, locale);
+                const mats = recipeText(t, locale);
+                return zh ? `${good}（${mats}）` : `${good} (${mats})`;
+              })
+              .join(zh ? "、" : ", ")}
+          </p>
         </div>
-      ))}
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
-        {tasks.map((t) => {
-          const recipe = RECIPES[t];
-          const mats = Object.entries(recipe.materials)
-            .map(
-              ([m, a]) =>
-                `${ICONS[m]}${localeName(m, ITEM_NAMES_ZH, locale)}×${a}`,
-            )
-            .join("+");
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        className="w-full border-[color-mix(in_oklab,var(--tone)_45%,transparent)] text-[var(--tone-ink)]"
+        onClick={() => act((g, l) => hireWorker(g, type, l))}
+      >
+        {uiString("hire", locale)}
+        {zh ? "" : " "}
+        {name}
+        {zh
+          ? `（${cost}💰/${uiString("round", locale)}）`
+          : ` (${cost}💰/${uiString("round", locale)})`}
+      </Button>
+
+      {list.length > 0 && (
+        <>
+          <ul className="grid gap-1.5">
+            {/* A row is as tall at work as it is idle, so handing out one task
+                never slides the task buttons out from under the next tap. */}
+            {list.map((w, i) => (
+              <li
+                key={i}
+                className="pm-row min-h-[calc(var(--control-h-sm)+0.5rem+2px)] py-1 pr-1 [--row-min:4rem]"
+              >
+                <span className="text-sm">
+                  <span className="text-muted-foreground">
+                    <span className="short:hidden">{name} </span>
+                    {i + 1}
+                    {zh ? "：" : ": "}
+                  </span>
+                  <strong>
+                    {w.task
+                      ? zh
+                        ? `生产中：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? "（熟练）" : ""}`
+                        : `Working on: ${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " (Skilled)" : ""}`
+                      : zh
+                        ? `空闲${w.isSkilled ? " ⭐ 熟练" : ""}`
+                        : `Idle${w.isSkilled ? " ⭐ Skilled" : ""}`}
+                  </strong>
+                </span>
+                {!w.task && (
+                  // Quiet until you reach for it. Every artisan row used to
+                  // end in a solid red block, which made dismissal the
+                  // loudest thing on a screen about hiring and assigning.
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="px-2 text-vermilion-ink hover:bg-vermilion/10 hover:text-vermilion-ink"
+                    onClick={() => act((g, l) => fireWorker(g, type, i, l))}
+                  >
+                    {zh ? "辞退" : "Dismiss"} ({WAGES[type]}💰)
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="grid gap-1.5">
+            {tasks.map((t) => {
+              const short = Object.entries(RECIPES[t].materials).some(
+                ([m, a]) => (inventory[m] || 0) < a,
+              );
+              const good = localeName(t, ITEM_NAMES_ZH, locale);
+              return (
+                <Button
+                  key={t}
+                  size="sm"
+                  variant="secondary"
+                  className="w-full flex-wrap justify-between gap-y-0 text-left"
+                  onClick={() => act((g, l) => assignTask(g, type, t, l))}
+                >
+                  <span>
+                    <ItemIcon item={t} /> {zh ? `制作${good}` : `Make ${good}`}
+                  </span>{" "}
+                  <span
+                    className={cn(
+                      "text-2xs",
+                      short ? "text-vermilion-ink" : "text-muted-foreground",
+                    )}
+                  >
+                    {zh
+                      ? `（需 ${recipeText(t, locale)}）`
+                      : `(Need ${recipeText(t, locale)})`}
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// What the hold has to work with, on one line, so a captain can weigh a task
+// without leaving for the Ship panel.
+function HoldStrip({
+  title,
+  items,
+  inventory,
+  colorFor,
+}: {
+  title: string;
+  items: string[];
+  inventory: Record<string, number>;
+  colorFor: (item: string) => string | undefined;
+}) {
+  const { locale } = useLocale();
+  return (
+    <div className="grid content-start gap-1.5 short:flex short:items-center short:gap-2.5">
+      <SectionLabel className="shrink-0">{title}</SectionLabel>
+      <div className="pm-strip short:flex-1">
+        {items.map((r) => {
+          const held = inventory[r] || 0;
           return (
-            <Button
-              key={t}
-              size="sm"
-              variant="secondary"
-              className="pm-artisan-chip h-7 px-2.5 text-[10px] rounded border"
-              onClick={() => act((g, l) => assignTask(g, type, t, l))}
+            <Pill
+              key={r}
+              className={cn(
+                "border-border bg-inset text-xs",
+                held === 0 &&
+                  "text-muted-foreground [&>:first-child]:opacity-55",
+              )}
             >
-              {locale === "zh"
-                ? `制作${localeName(t, ITEM_NAMES_ZH, locale)}（需 ${mats}）`
-                : `Make ${localeName(t, ITEM_NAMES_ZH, locale)} (Need ${mats})`}
-            </Button>
+              <ItemIcon item={r} />
+              <span style={held > 0 ? { color: colorFor(r) } : undefined}>
+                <Term term={r}>{localeName(r, ITEM_NAMES_ZH, locale)}</Term>
+              </span>
+              <b className="pm-num">{held}</b>
+            </Pill>
           );
         })}
       </div>
@@ -130,7 +234,7 @@ export function WorkerMgmt({
 }: {
   game: GameState;
   ctx: GameContext;
-  act: (fn: (g: GameState, logs: LogLine[]) => void) => void;
+  act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
   // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
@@ -138,6 +242,7 @@ export function WorkerMgmt({
   colorFor?: (item: string) => string | undefined;
 }) {
   const { locale } = useLocale();
+  const zh = locale === "zh";
   const resolveColor = itemColorResolver(colorFor);
   // Driven by the roster rather than three hardcoded artisans, so the
   // Coppersmith and Potter a charter brings are hirable, payable, and
@@ -160,242 +265,134 @@ export function WorkerMgmt({
     };
   });
   const totalWages = roster.reduce((sum, r) => sum + r.due, 0);
-  const nW = roster.reduce((sum, r) => sum + r.list.length, 0);
+  const gold = uiString("gold", locale);
+
+  // Each step of the round and what it does to an artisan's work.
+  const cycle = [
+    {
+      tone: "jade",
+      when: zh ? "📋 当前" : "📋 Now",
+      what: zh ? "分配任务，消耗材料" : "Assign a task, materials are used",
+    },
+    {
+      tone: "tide",
+      when: zh ? "🤝 第二阶段" : "🤝 Phase 2",
+      what: uiString("phase_trade", locale),
+    },
+    {
+      tone: "amber",
+      when: zh ? "✅ 第三阶段" : "✅ Phase 3",
+      what: zh ? "成品产出，支付工钱" : "Goods are produced, wages are paid",
+    },
+    {
+      tone: "violet",
+      when: zh ? "🚢 第四阶段" : "🚢 Phase 4",
+      what: uiString("phase_shipyard", locale),
+    },
+  ];
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="text-2xl font-bold text-center mb-1">
-        👥 {uiString("phase_worker", locale)}
-      </div>
-      <p className="text-center text-sm text-muted-foreground mb-4">
-        💰{" "}
-        {locale === "zh"
-          ? `当前资金：${game.money} 金币`
-          : `Current Funds: ${game.money} Gold`}{" "}
-        | 📦 {locale === "zh" ? "库存见船只栏" : "See Inventory under Ship"}
-      </p>
-
-      <div className="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 p-3.5 mb-4 text-xs">
-        <strong>
-          ⏱️{" "}
-          {locale === "zh"
-            ? "生产周期：各阶段流程"
-            : "Production Cycle: What Happens When"}
-        </strong>
-        {/* Now and Phase 2 used to be two jades two degrees apart. Phase 2
-            sails in sea blue instead, on the same ramp as the jade beside
-            it, so the first two steps read as two. */}
-        <div className="grid grid-cols-4 gap-1.5 mt-2 text-center">
-          <div className="pm-grad-emerald text-white rounded-md py-1.5">
-            <div>📋 {locale === "zh" ? "当前" : "Now"}</div>
-            <div className="text-[9px] opacity-90">
-              {locale === "zh" ? "分配任务" : "Assign task"}
-              <br />
-              {locale === "zh" ? "消耗材料" : "consume materials"}
-            </div>
-          </div>
-          <div className="pm-grad-tide text-white rounded-md py-1.5">
-            <div>🤝 {locale === "zh" ? "第二阶段" : "Phase 2"}</div>
-            <div className="text-[9px] opacity-90">
-              {uiString("phase_trade", locale)}
-            </div>
-          </div>
-          <div className="pm-grad-amber text-white rounded-md py-1.5">
-            <div>✅ {locale === "zh" ? "第三阶段" : "Phase 3"}</div>
-            <div className="text-[9px] opacity-90">
-              {locale === "zh" ? "成品产出" : "Items produced"}
-              <br />
-              {locale === "zh" ? "+ 支付工钱" : "+ wages paid"}
-            </div>
-          </div>
-          <div className="bg-fuchsia-600 text-white rounded-md py-1.5">
-            <div>🚢 {locale === "zh" ? "第四阶段" : "Phase 4"}</div>
-            <div className="text-[9px] opacity-90">
-              {uiString("phase_shipyard", locale)}
-            </div>
-          </div>
-        </div>
-        <div className="mt-2 text-emerald-700 dark:text-emerald-300">
-          {locale === "zh" ? (
+    <div className="pm-phase">
+      <PhaseHeader
+        icon="👥"
+        title={uiString("phase_worker", locale)}
+        hint={
+          zh ? (
             <>
-              💡 材料<strong>立即</strong>消耗。成品产出和工钱扣除在
+              材料<strong>立即</strong>消耗。成品产出和工钱扣除在
               <strong>第三阶段</strong>结算。
             </>
           ) : (
             <>
-              💡 Materials consumed <strong>now</strong>. Finished goods and
-              wage deductions happen at <strong>Phase 3</strong>, not instantly.
+              Materials are used <strong>now</strong>. Finished goods and wages
+              come at <strong>Phase 3</strong>.
             </>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
-      <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
-        <h3 className="text-center font-semibold mb-2">
-          📦 {locale === "zh" ? "当前库存" : "Current Inventory"}
-        </h3>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <strong className="text-xs text-teal-700 dark:text-teal-300">
-              {uiString("raw_materials", locale)}
-              {locale === "zh" ? "：" : ":"}
-            </strong>
-            {unlockedResources(game, game.currentRound).map((r) => (
-              <div key={r} className="flex items-center text-[11px] py-0.5">
-                <ItemIcon item={r} className="mr-1.5 h-3.5 w-3.5" />
-                <span className="flex-1" style={{ color: resolveColor(r) }}>
-                  <Term term={r}>{localeName(r, ITEM_NAMES_ZH, locale)}</Term>
-                </span>
-                <b style={{ color: resolveColor(r) }}>
-                  {game.inventory[r] || 0}
-                </b>
-              </div>
-            ))}
-          </div>
-          <div>
-            <strong className="text-xs text-teal-700 dark:text-teal-300">
-              {uiString("finished_goods", locale)}
-              {locale === "zh" ? "：" : ":"}
-            </strong>
-            {openProducts.map((r) => (
-              <div key={r} className="flex items-center text-[11px] py-0.5">
-                <ItemIcon item={r} className="mr-1.5 h-3.5 w-3.5" />
-                <span className="flex-1" style={{ color: resolveColor(r) }}>
-                  <Term term={r}>{localeName(r, ITEM_NAMES_ZH, locale)}</Term>
-                </span>
-                <b style={{ color: resolveColor(r) }}>
-                  {game.inventory[r] || 0}
-                </b>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <Grid min="17rem" className="pm-strips">
+        <HoldStrip
+          title={uiString("raw_materials", locale)}
+          items={unlockedResources(game, game.currentRound)}
+          inventory={game.inventory}
+          colorFor={resolveColor}
+        />
+        <HoldStrip
+          title={uiString("finished_goods", locale)}
+          items={openProducts}
+          inventory={game.inventory}
+          colorFor={resolveColor}
+        />
+      </Grid>
 
-      {nW > 0 && (
-        <div className="rounded-xl bg-orange-500/[0.06] border border-orange-500/20 p-3.5 mb-4">
-          <h3 className="text-center font-semibold mb-2 text-orange-700 dark:text-orange-300">
-            💰{" "}
-            {locale === "zh"
-              ? "待付工钱：第三阶段扣除"
-              : "Pending Payroll: Deducted at Phase 3"}
-          </h3>
-          <div className="text-xs space-y-0.5">
+      {/* Two columns that each keep their own height, so a busy workshop
+          never leaves a hole beside it and a hire never moves a card from one
+          column to the other. */}
+      <Grid min="16.5rem" className="items-start">
+        {[0, 1].map((side) => (
+          <div key={side} className="grid min-w-0 gap-[inherit]">
             {roster
-              .filter((r) => r.due > 0)
+              .filter((_, i) => i % 2 === side)
               .map((r) => (
-                <div
+                <TradeCard
                   key={r.id}
-                  className={cn(artisanTint(r.id), "flex justify-between")}
-                >
-                  <span>
-                    {r.icon}{" "}
-                    <span className="pm-artisan-ink font-medium">
-                      {r.list.length}× {tn(r, "label", locale)}
-                    </span>{" "}
-                    @ {r.cost} {uiString("gold", locale)}
-                  </span>
-                  <b>
-                    {r.due} {uiString("gold", locale)}
-                  </b>
-                </div>
+                  type={r.id}
+                  icon={r.icon}
+                  name={tn(r, "label", locale)}
+                  label={r.label}
+                  cost={r.cost}
+                  list={r.list}
+                  tasks={r.tasks}
+                  inventory={game.inventory}
+                  act={act}
+                />
               ))}
-            <div className="flex justify-between border-t border-orange-500/20 pt-1 mt-1 font-bold">
-              <span>💸 {locale === "zh" ? "工钱合计" : "Total Wages Due"}</span>
-              <span className="text-rose-600 dark:text-rose-400">
-                {totalWages} {uiString("gold", locale)}
-              </span>
-            </div>
           </div>
-        </div>
-      )}
+        ))}
+      </Grid>
 
-      <div className="rounded-xl bg-amber-500/[0.05] border border-teal-500/15 p-4 mb-4">
-        <h3 className="text-center font-semibold mb-2">
-          🔨 {uiString("hire_artisan", locale)}
-        </h3>
-        <div className="text-xs space-y-1 mb-3">
-          {roster.map((r) => (
-            <div key={r.id} className={artisanTint(r.id)}>
-              <strong className="pm-artisan-ink">
-                {r.icon} <Term term={r.label}>{tn(r, "label", locale)}</Term>
+      <section className="grid gap-1.5">
+        <SectionLabel>
+          {zh ? "生产周期：各阶段流程" : "Production Cycle: What Happens When"}
+        </SectionLabel>
+        <Grid min="8.5rem" className="gap-2">
+          {cycle.map((step) => (
+            <div key={step.when} className="pm-tile" data-tone={step.tone}>
+              <strong className="text-sm text-[var(--tone-ink)]">
+                {step.when}
               </strong>
-              {locale === "zh" ? "：" : ": "}
-              {r.tasks
-                .map((t) => {
-                  const mats = Object.entries(RECIPES[t]?.materials ?? {})
-                    .map(
-                      ([m, a]) =>
-                        `${a} ${localeName(m, ITEM_NAMES_ZH, locale)}`,
-                    )
-                    .join("+");
-                  const name = localeName(t, ITEM_NAMES_ZH, locale);
-                  return locale === "zh"
-                    ? `${name}（${mats}）`
-                    : `${name}(${mats})`;
-                })
-                .join(locale === "zh" ? " 或 " : " or ")}
-              {locale === "zh" ? "，" : ", "}
-              <span className="text-orange-600 dark:text-orange-400">
-                {r.cost} {locale === "zh" ? "金币/回合" : "Gold/round"}
-              </span>
+              <span className="text-xs text-muted-foreground">{step.what}</span>
             </div>
           ))}
-        </div>
-        {/* Each hire button wears its own craft's hue. The old three color
-            cycle put the same saturated green on the first, fourth and
-            seventh artisan, so a row of seven read as one repeating stripe
-            and the color told you nothing about which artisan you were
-            about to hire. */}
-        <div className="flex flex-wrap justify-center gap-2">
-          {roster.map((r) => (
-            <Button
-              key={r.id}
-              size="sm"
-              variant="secondary"
-              className={cn(
-                artisanTint(r.id),
-                "pm-artisan-chip rounded-lg border font-medium",
-              )}
-              onClick={() => act((g, l) => hireWorker(g, r.id, l))}
-            >
-              {r.icon} {uiString("hire", locale)}
-              {locale === "zh" ? "" : " "}
-              {tn(r, "label", locale)}
-              {locale === "zh"
-                ? `（${r.cost}💰/${uiString("round", locale)}）`
-                : ` (${r.cost}💰/${uiString("round", locale)})`}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {nW > 0 ? (
-        <div className="rounded-xl border border-teal-500/15 bg-teal-500/[0.03] p-4 mb-4">
-          <h3 className="text-center font-semibold mb-2">
-            👥 {locale === "zh" ? "匠人状态与任务" : "Artisan Status & Tasks"}
-          </h3>
-          {roster.map((r) => (
-            <WorkerList
-              key={r.id}
-              type={r.id}
-              icon={r.icon}
-              list={r.list}
-              name={tn(r, "label", locale)}
-              tasks={r.tasks}
-              act={act}
-            />
-          ))}
-        </div>
-      ) : null}
+        </Grid>
+      </section>
 
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
         idleLabel={
-          locale === "zh"
-            ? "✅ 管理完毕，起航"
-            : "✅ Complete Management, Set Sail"
+          zh ? "✅ 管理完毕，启航" : "✅ Complete Management, Set Sail"
+        }
+        note={
+          totalWages > 0 && (
+            <>
+              {zh ? "💸 第三阶段应付工钱：" : "💸 Wages due at Phase 3: "}
+              <span className="short:hidden">
+                {roster
+                  .filter((r) => r.due > 0)
+                  .map(
+                    (r) =>
+                      `${r.list.length}× ${tn(r, "label", locale)} ${r.due}`,
+                  )
+                  .join(zh ? "、" : ", ")}
+                {zh ? "，合计 " : ", total "}
+              </span>
+              <strong className="text-foreground">
+                {totalWages} {gold}
+              </strong>
+            </>
+          )
         }
         onConfirm={() => phaseSync.markReady((g, l) => startPhase2(g, ctx, l))}
       />

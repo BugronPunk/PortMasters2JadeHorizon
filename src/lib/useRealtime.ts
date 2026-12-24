@@ -1,8 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { getSocket, type OnlineUser } from "@/lib/realtime";
 import type { PublicUser } from "@/lib/publicUser";
+
+function watchNetwork(notify: () => void) {
+  window.addEventListener("online", notify);
+  window.addEventListener("offline", notify);
+  return () => {
+    window.removeEventListener("online", notify);
+    window.removeEventListener("offline", notify);
+  };
+}
 
 // App wide realtime connection and presence. The socket is a singleton;
 // this hook attaches listeners for presence and auth and returns the live
@@ -14,6 +29,15 @@ export function useRealtime(user: PublicUser | null) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const alive = useRef(true);
+
+  // The browser knows at once that the network is gone. The socket only
+  // finds out at its next heartbeat, and until then the header would go on
+  // saying "online" over a line that carries nothing.
+  const networked = useSyncExternalStore(
+    watchNetwork,
+    () => navigator.onLine,
+    () => true,
+  );
 
   useEffect(() => {
     if (!socket) {
@@ -72,5 +96,11 @@ export function useRealtime(user: PublicUser | null) {
     };
   }, [socket]);
 
-  return { socket, connected, authed, authError, onlineUsers };
+  return {
+    socket,
+    connected: connected && networked,
+    authed,
+    authError,
+    onlineUsers,
+  };
 }

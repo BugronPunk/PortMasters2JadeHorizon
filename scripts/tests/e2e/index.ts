@@ -19,11 +19,15 @@ import { run as soloVoyage } from "./scenarios/soloVoyage";
 import { run as reloadMidVoyage } from "./scenarios/reloadMidVoyage";
 import { run as rapidActions } from "./scenarios/rapidActions";
 import { run as barterAndChat } from "./scenarios/barterAndChat";
+import { run as fairDealing } from "./scenarios/fairDealing";
 import { run as adminConsole } from "./scenarios/adminConsole";
 import { run as almanac } from "./scenarios/almanac";
 import { run as jadeSeals } from "./scenarios/jadeSeals";
 import { run as dailyVoyage } from "./scenarios/dailyVoyage";
 import { run as manuals } from "./scenarios/manuals";
+import { run as icons } from "./scenarios/icons";
+import { run as slips } from "./scenarios/slips";
+import { run as layout } from "./scenarios/layout";
 import { runOff as fleetOff, runOn as fleetOn } from "./scenarios/fleetVoyage";
 
 async function main() {
@@ -46,11 +50,15 @@ async function main() {
     await reloadMidVoyage(server.baseUrl);
     await rapidActions(server.baseUrl);
     await barterAndChat(server.baseUrl);
+    await fairDealing(server.baseUrl);
     await adminConsole(server.baseUrl);
     await almanac(server.baseUrl);
     await jadeSeals(server.baseUrl);
     await dailyVoyage(server.baseUrl);
     await manuals(server.baseUrl);
+    await icons(server.baseUrl);
+    await slips(server.baseUrl);
+    await layout(server.baseUrl);
     await fleetOff(server.baseUrl);
 
     // Next allows only one dev server per working directory, so the first

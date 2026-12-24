@@ -14,7 +14,7 @@
 
 export const MAX_SEAL = 8;
 
-export type Seal = {
+type Seal = {
   level: number;
   name: string;
   nameZh?: string; // [BILINGUAL]
@@ -43,7 +43,7 @@ export const SEALS: readonly Seal[] = [
     level: 2,
     name: "Higher Tribute",
     nameZh: "加重贡金",
-    icon: "📜",
+    icon: "🧧",
     rule: "Imperial demands rise by fifteen percent.",
     ruleZh: "朝廷考核要求提升15%。",
     effect: "+15% demand",
@@ -64,16 +64,16 @@ export const SEALS: readonly Seal[] = [
     name: "A Costly Whim",
     nameZh: "福缘有价",
     icon: "🎲",
-    rule: "A boon reroll costs 20 Gold.",
-    ruleZh: "重选福缘须付20金币。",
-    effect: "Reroll costs 20",
-    effectZh: "重选费20",
+    rule: "A boon swap costs 20 Gold.",
+    ruleZh: "更换福缘须付20金币。",
+    effect: "Swap costs 20",
+    effectZh: "更换费20",
   },
   {
     level: 5,
     name: "Restless Waters",
     nameZh: "海贼横行",
-    icon: "🌊",
+    icon: "🌀",
     rule: "Pirate raids are five points more likely before other raid reductions.",
     ruleZh: "海盗袭扰概率在各项减免之前提高5个百分点。",
     effect: "+5 raid odds",
@@ -93,7 +93,7 @@ export const SEALS: readonly Seal[] = [
     level: 7,
     name: "The Narrow Choice",
     nameZh: "择之两难",
-    icon: "🏺",
+    icon: "🚪",
     rule: "Curio offers show two choices instead of three.",
     ruleZh: "玉制珍玩抽选只给两个选项。",
     effect: "Two curios offered",
@@ -103,7 +103,7 @@ export const SEALS: readonly Seal[] = [
     level: 8,
     name: "Twice Woken",
     nameZh: "海寇再袭",
-    icon: "🏴‍☠️",
+    icon: "🔔",
     rule: "Pirates may strike twice in the final leg.",
     ruleZh: "最后一段航段海盗可能发动两次袭扰。",
     effect: "Second raid in the last leg",

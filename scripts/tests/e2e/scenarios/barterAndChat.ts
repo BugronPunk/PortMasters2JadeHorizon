@@ -1,6 +1,6 @@
 // =====================================================================
-// The barter:* and chat:* socket handlers in src/server/realtime.ts have
-// no coverage of any kind. The unit suite (scripts/tests/unit.barter.ts)
+// The barter:* and chat:* socket handlers in src/server/realtime/ are
+// reached by no other suite. The unit suite (scripts/tests/unit.barter.ts)
 // proves the engine side arithmetic is right, but it calls those pure
 // functions directly and never touches a socket, so none of the handler
 // code around them is exercised: payload validation, the room membership
@@ -150,7 +150,7 @@ export async function run(baseUrl: string): Promise<void> {
       );
     });
 
-    await test("cancelling an offer clears it from every captain's board", async () => {
+    await test("canceling an offer clears it from every captain's board", async () => {
       await pageA.getByRole("button", { name: /Post Offer/i }).click();
       await pageB
         .getByRole("button", { name: /Trade/i })

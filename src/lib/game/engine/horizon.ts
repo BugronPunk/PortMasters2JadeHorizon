@@ -1379,8 +1379,9 @@ export function takeCurio(
 // [HORIZON 04] The Jade Cicada: the first time a bill would bankrupt the
 // captain, whatever they hold goes to it and the voyage sails on at 0 Gold.
 // Returns whether it saved them, spending it if so. What it hands over is
-// booked as the round's cost, like any bill paid, so the round's income tax
-// is worked out on what the captain really kept.
+// booked as the round's cost, like any bill paid, so the round's ledger adds
+// up. The rest of the round's bills are waived, its income tax included (see
+// cicadaWaives in ./pricing): the flag lasts until the round closes.
 export function spendJadeCicada(
   state: GameState,
   bill: "wages" | "maintenance",
@@ -1393,6 +1394,9 @@ export function spendJadeCicada(
   if (bill === "wages") state.workerWages += taken;
   else state.maintenanceCosts += taken;
   state.money = 0;
+  // A new object, never a write into the old one: modifierFlags can be the
+  // active boon's own modifiers from the catalogue.
+  state.modifierFlags = { ...state.modifierFlags, bills_waived: 1 };
   logs.push({ key: "curio.cicada" });
   return true;
 }

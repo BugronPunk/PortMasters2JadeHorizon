@@ -9,6 +9,16 @@ import { COLORS, COLORS_COLORBLIND_SAFE } from "@/lib/game/constants";
 // new trust boundary, since this never changes what any other captain sees.
 const COLORBLIND_SAFE_KEY = "portmasters_colorblind_safe";
 
+// A good's pigment as it is written on the page. The text color of the
+// moment is mixed in, by the share styles set in globals.css for day and
+// night, so a dark pigment still reads on a dark panel.
+function ink(pigment: string | undefined) {
+  return (
+    pigment &&
+    `color-mix(in oklab, ${pigment} var(--pigment), var(--foreground))`
+  );
+}
+
 // Every panel that colors a good's name takes `colorFor` as an optional
 // prop, so a caller that has not wired the preference through still renders
 // correctly. Each one used to inline the same fallback expression, which put
@@ -18,7 +28,7 @@ const COLORBLIND_SAFE_KEY = "portmasters_colorblind_safe";
 export function itemColorResolver(
   colorFor?: (item: string) => string | undefined,
 ): (item: string) => string | undefined {
-  return colorFor ?? ((item: string) => COLORS[item]);
+  return colorFor ?? ((item: string) => ink(COLORS[item]));
 }
 
 export function useColorPreference() {
@@ -49,7 +59,7 @@ export function useColorPreference() {
 
   const colorFor = useCallback(
     (item: string): string | undefined =>
-      (colorblindSafe ? COLORS_COLORBLIND_SAFE : COLORS)[item],
+      ink((colorblindSafe ? COLORS_COLORBLIND_SAFE : COLORS)[item]),
     [colorblindSafe],
   );
 

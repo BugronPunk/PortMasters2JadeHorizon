@@ -8,6 +8,7 @@ import {
   chromium,
   type Browser,
   type BrowserContext,
+  type BrowserContextOptions,
   type Page,
 } from "playwright";
 import { SESSION_COOKIE_NAME } from "../../../src/lib/auth";
@@ -56,9 +57,10 @@ async function dismissTutorialIfPresent(page: Page): Promise<void> {
 export async function openAuthedPage(
   baseUrl: string,
   client: TestClient,
+  options?: BrowserContextOptions,
 ): Promise<{ context: BrowserContext; page: Page }> {
   const url = new URL(baseUrl);
-  const context = await (await getBrowser()).newContext();
+  const context = await (await getBrowser()).newContext(options);
   await context.addCookies([
     {
       name: SESSION_COOKIE_NAME,

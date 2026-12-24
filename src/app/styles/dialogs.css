@@ -1,0 +1,542 @@
+/* =====================================================================
+   Windows over the page: dialogs, the manuals, menus and toasts.
+   ===================================================================== */
+@layer components {
+  .pm-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgb(18 50 54 / 0.38);
+  }
+
+  /* The window is as wide as its content calls for and never larger than
+     the screen. It is measured in rem, so it grows with everything else on a
+     large monitor. The header and the footer hold still; the body between
+     them scrolls. */
+  .pm-dialog {
+    --dialog-gap: clamp(0.4rem, 2.2vmin, 1.5rem);
+    --dialog-x: clamp(0.9rem, 2vw, 1.5rem);
+    --dialog-y: clamp(0.65rem, 2.2vh, 1.15rem);
+    --dialog-w: 33rem;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    width: min(
+      var(--dialog-w),
+      100dvw - 2 * max(var(--dialog-gap), var(--safe-l), var(--safe-r))
+    );
+    max-height: calc(100dvh - 2 * var(--dialog-gap));
+    overflow: hidden;
+    translate: -50% -50%;
+    border: 1px solid var(--border);
+    border-radius: 1.6rem;
+    color: var(--foreground);
+    background: var(--popover);
+    box-shadow: var(--shadow-3);
+    outline: none;
+  }
+  .pm-dialog[data-size="sm"] {
+    --dialog-w: 26rem;
+  }
+  .pm-dialog[data-size="lg"] {
+    --dialog-w: 45rem;
+  }
+  .pm-dialog[data-size="xl"] {
+    --dialog-w: 60rem;
+  }
+  /* A book opened from inside another window takes its place. Without this
+     the first frame shows around the second like a printing error. */
+  .pm-dialog {
+    transition: opacity 150ms;
+  }
+  .pm-dialog:has(~ .pm-manual-dialog[data-state="open"]) {
+    opacity: 0;
+  }
+  .pm-dialog-header {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: var(--dialog-y)
+      calc(var(--dialog-x) + var(--control-h-sm) + 0.4rem) var(--dialog-y)
+      var(--dialog-x);
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(
+      color-mix(in oklab, var(--jade) 11%, transparent),
+      color-mix(in oklab, var(--jade) 4%, transparent)
+    );
+  }
+  .pm-dialog-body {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    container: window / inline-size;
+    padding: var(--dialog-y) var(--dialog-x);
+    overscroll-behavior: contain;
+  }
+  .pm-dialog-footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: calc(var(--dialog-y) * 0.75) var(--dialog-x);
+    border-top: 1px solid var(--line);
+  }
+  .pm-dialog-close {
+    position: absolute;
+    top: calc(var(--dialog-y) * 0.6);
+    right: calc(var(--dialog-x) * 0.7);
+    z-index: 3;
+    display: grid;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+    place-items: center;
+    border-radius: 999px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition:
+      color 150ms,
+      border-color 150ms,
+      background-color 150ms;
+  }
+  @media (hover: hover) {
+    .pm-dialog-close:hover {
+      color: var(--foreground);
+      background: var(--secondary);
+    }
+  }
+  .pm-dialog-close:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
+  }
+  .pm-dialog-close svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  /* A short screen keeps the title and its lead on one line and gives the
+     height back to the content. */
+  @media (max-height: 32.498em) {
+    .pm-dialog-header {
+      align-items: center;
+      padding-block: 0.4rem;
+    }
+    .pm-dialog-header > :last-child {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.75rem;
+    }
+    .pm-dialog-header .pm-icon {
+      width: 1.7rem;
+      height: 1.7rem;
+    }
+    /* It follows the title on the same line where it fits, and takes the
+       line under it where it does not. */
+    .pm-dialog-header [data-slot="dialog-description"] {
+      margin-top: 0;
+      font-size: var(--text-2xs);
+      line-height: 1.35;
+    }
+    .pm-dialog-header [data-slot="dialog-title"] {
+      font-size: var(--text-lg);
+      line-height: 1.25;
+    }
+    /* Small enough to sit inside that one line, with the reach of a full
+       sized button. */
+    .pm-dialog-close {
+      top: calc(var(--dialog-y) * 0.6);
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+    .pm-dialog-close::after {
+      content: "";
+      position: absolute;
+      inset: -0.5rem;
+    }
+  }
+
+  /* ---------- Manuals ----------
+     The tutorial, the Navigation Guide, the Trade Strategy Advice and the
+     Fleet guide share one book (ManualDialog.tsx), and the Almanac is bound
+     the same way (AlmanacBook.tsx). Its frame has a fixed
+     size instead of following its page, so turning a page never moves the
+     header, the contents or the footer. The contents sit beside the page
+     wherever there is width for both, and as a strip above it otherwise. */
+  .pm-manual-dialog {
+    --dialog-w: 56rem;
+    height: min(42rem, 100dvh - 2 * var(--dialog-gap));
+  }
+  .pm-manual-dialog .pm-dialog-body {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    gap: 0.65rem;
+    overflow: hidden;
+  }
+  .pm-manual-rail {
+    display: flex;
+    gap: 0.2rem;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .pm-manual-tab {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: calc(var(--control-h-sm) - 0.25rem);
+    padding: 0.35rem 0.6rem;
+    border-radius: calc(var(--radius) - 0.25rem);
+    color: color-mix(in oklab, var(--foreground) 74%, transparent);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      color 150ms,
+      background-color 150ms;
+  }
+  @media (pointer: coarse) {
+    .pm-manual-tab {
+      min-height: var(--control-h-sm);
+    }
+  }
+  @media (hover: hover) {
+    .pm-manual-tab:hover {
+      color: var(--foreground);
+      background: color-mix(in oklab, var(--jade) 7%, transparent);
+    }
+  }
+  .pm-manual-tab:focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
+    outline-offset: -2px;
+  }
+  .pm-manual-tab:is([aria-current], [data-state="active"]) {
+    color: var(--jade-ink);
+    background: color-mix(in oklab, var(--jade) 15%, transparent);
+  }
+  .pm-manual-tab-icon {
+    width: 1.25rem;
+    flex-shrink: 0;
+    text-align: center;
+  }
+  .pm-manual-page {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.5rem;
+  }
+  @media (min-width: 38.75em), (max-height: 32.498em) {
+    .pm-manual-dialog .pm-dialog-body {
+      grid-template-columns: clamp(9.5rem, 24%, 14rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 1.1rem;
+    }
+    .pm-manual-rail {
+      flex-direction: column;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .pm-manual-tab {
+      align-items: center;
+      white-space: normal;
+    }
+  }
+  .pm-manual-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: -0.012em;
+  }
+
+  /* One reading style for every manual page: the same size, leading and
+     spacing whether the page is tutorial markup or a rules section. */
+  .pm-manual-prose {
+    max-width: 44rem;
+    color: color-mix(in oklab, var(--foreground) 92%, transparent);
+    font-size: var(--text-sm);
+    line-height: 1.68;
+    overflow-wrap: break-word;
+  }
+  .pm-manual-prose > * + * {
+    margin-top: 0.65rem;
+  }
+  .pm-manual-prose > [data-mark] + [data-mark],
+  .pm-manual-prose li + li {
+    margin-top: 0.32rem;
+  }
+  .pm-manual-prose strong {
+    color: var(--foreground);
+    font-weight: 700;
+  }
+  .pm-manual-prose li,
+  .pm-manual-prose [data-mark] {
+    position: relative;
+    padding-left: 1.2rem;
+  }
+  .pm-manual-prose li::before,
+  .pm-manual-prose [data-mark]::before {
+    content: "•";
+    position: absolute;
+    left: 0.2rem;
+    color: var(--jade);
+  }
+  .pm-manual-prose [data-mark]::before {
+    content: attr(data-mark);
+  }
+  .pm-manual-prose [data-kind="step"] {
+    padding-left: 1.7rem;
+  }
+  .pm-manual-prose [data-kind="step"]::before {
+    left: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .pm-manual-prose [data-kind="aside"] {
+    padding-left: 2.7rem;
+    color: var(--muted-foreground);
+  }
+  .pm-manual-prose [data-kind="aside"]::before {
+    left: 1.45rem;
+  }
+  .pm-manual-prose kbd {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 0.35rem;
+    background: var(--card);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+  .pm-manual-closing {
+    padding-top: 0.4rem;
+    color: var(--muted-foreground);
+    text-align: center;
+  }
+
+  /* ---------- Tutorial markup ----------
+     The tutorial's pages are written as HTML in constants.ts and use these
+     classes. The callouts take their tint from the theme. */
+  .pm-tut-fine {
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+  .pm-tut-tip,
+  .pm-tut-note,
+  .pm-tut-alert,
+  .pm-tut-finale {
+    --tone: var(--gold);
+    padding: 0.65rem 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--tone) 34%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in oklab, var(--tone) 9%, var(--card));
+    line-height: 1.55;
+  }
+  .pm-tut-note {
+    --tone: var(--tide);
+  }
+  .pm-tut-alert {
+    --tone: var(--vermilion);
+    color: var(--vermilion-ink);
+    font-size: var(--text-base);
+    font-weight: 700;
+    text-align: center;
+  }
+  .pm-tut-finale {
+    --tone: var(--jade);
+    font-size: var(--text-base);
+    text-align: center;
+  }
+  .pm-tut-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 0.5rem;
+  }
+  .pm-tut-wide {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+  .pm-tut-step {
+    padding: 0.55rem 0.7rem;
+    border: 1px solid color-mix(in oklab, var(--tone) 22%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in oklab, var(--tone) 8%, var(--card));
+    line-height: 1.45;
+  }
+  .pm-tut-step span {
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+  .pm-tut-bill {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .pm-tut-bill-icon {
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+  .pm-tut-step[data-tone="indigo"] {
+    --tone: oklch(0.52 0.12 275);
+  }
+  .pm-tut-step[data-tone="sky"] {
+    --tone: var(--tide);
+  }
+
+  /* ---------- Overflow menu ---------- */
+  .pm-menu {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    right: 0;
+    z-index: 45;
+    display: grid;
+    width: max-content;
+    min-width: 13rem;
+    max-width: min(20rem, 84vw);
+    max-height: calc(100dvh - 5rem);
+    gap: 0.1rem;
+    overflow-y: auto;
+    padding: 0.35rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    color: var(--popover-foreground);
+    background: var(--popover);
+    box-shadow: var(--shadow-3);
+  }
+}
+
+/* The lobby's and the office's toasts look like the voyage's own message
+   card (.pm-news in game.css). Sonner styles its toasts outside any layer, so
+   these stay outside one too. */
+.pm-toast[data-sonner-toast][data-styled="true"] {
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.6rem 0.4rem 0.65rem 0.85rem;
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--foreground);
+  box-shadow: var(--shadow-3);
+}
+.pm-toast[data-sonner-toast][data-styled="true"][data-type="error"] {
+  border-color: color-mix(in oklab, var(--vermilion) 70%, transparent);
+}
+.pm-toast[data-sonner-toast][data-styled="true"] [data-content] {
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 0.05rem;
+}
+.pm-toast[data-sonner-toast][data-styled="true"] [data-title] {
+  font-weight: 700;
+  line-height: inherit;
+  color: var(--gold-ink);
+  overflow-wrap: anywhere;
+}
+.pm-toast[data-sonner-toast][data-styled="true"] [data-description] {
+  font-size: var(--text-xs);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.pm-toast[data-sonner-toast][data-styled="true"] [data-icon] {
+  width: 1.15em;
+  height: 1.4em;
+  margin: 0;
+  color: var(--jade-ink);
+}
+.pm-toast[data-sonner-toast][data-styled="true"] [data-icon] svg {
+  width: 100%;
+  margin: 0;
+}
+.pm-toast[data-sonner-toast][data-styled="true"][data-type="error"]
+  :is([data-icon], [data-title]) {
+  color: var(--vermilion-ink);
+}
+/* It closes from its own end of the row, not from a dot on the corner. */
+.pm-toast[data-sonner-toast][data-styled="true"] [data-close-button] {
+  position: static;
+  order: 3;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  flex: none;
+  margin-block: -0.35rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 0.15rem);
+  color: var(--foreground);
+  background: transparent;
+  transform: none;
+}
+.pm-toast[data-sonner-toast][data-styled="true"]:hover
+  [data-close-button]:hover {
+  background: var(--secondary);
+}
+.pm-toast[data-sonner-toast][data-styled="true"] [data-close-button] svg {
+  width: 1rem;
+  height: 1rem;
+}
+/* On a tablet and a sideways phone the header is the only strip with no
+   content in it: the lobby's tabs, or the office's first row, start right
+   under it. So a toast there becomes a compact capsule that sits inside the
+   header, in the gap between its name and its tools (--hud-mid-*, measured
+   in lib/hudHeight.ts). It never covers the name, a tool, or anything below
+   the header. Its two lines never wrap: one too long for a very small phone
+   ends in an ellipsis, and a screen reader still reads all of it. */
+:root:has(:is([data-layout="split"], [data-layout="rail"]))
+  [data-sonner-toaster][data-x-position="center"][data-y-position="top"] {
+  top: calc(
+    var(--hud-top, var(--safe-t)) +
+      max(0px, (var(--hud-h, 3rem) - var(--front-toast-height, 2.5rem)) / 2)
+  );
+  right: auto;
+  left: var(--hud-mid-c, 50%);
+  width: min(var(--hud-mid-w, 24rem), 27rem);
+  transform: translateX(-50%);
+}
+:root:has(:is([data-layout="split"], [data-layout="rail"]))
+  [data-sonner-toaster][data-x-position="center"]
+  [data-sonner-toast] {
+  right: auto;
+  left: 0;
+  width: 100%;
+}
+:root:has(:is([data-layout="split"], [data-layout="rail"]))
+  .pm-toast[data-sonner-toast][data-styled="true"] {
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.18rem 0.25rem 0.18rem 0.7rem;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+:root:has(:is([data-layout="split"], [data-layout="rail"]))
+  .pm-toast[data-sonner-toast][data-styled="true"]
+  :is([data-title], [data-description]) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+:root:has(:is([data-layout="split"], [data-layout="rail"]))
+  .pm-toast[data-sonner-toast][data-styled="true"]
+  [data-close-button] {
+  margin-block: -0.55rem;
+}

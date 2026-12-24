@@ -17,7 +17,7 @@ export async function POST(
     where: { id },
     include: ROOM_SUMMARY_INCLUDE,
   });
-  if (!room) return jsonError("Room not found", 404);
+  if (!room) return jsonError("Harbor not found", 404);
 
   const joined = await joinRoom(user.id, room);
   if (!joined.ok) return jsonError(joined.error, 403);

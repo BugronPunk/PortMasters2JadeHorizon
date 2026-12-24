@@ -7,74 +7,69 @@ import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
 
+/**
+ * Every window in the app has the same three parts: a header with the title,
+ * a body that scrolls, and an optional footer for the actions. Only the body
+ * scrolls, so the title, the close button and the actions stay in reach on a
+ * phone held sideways, whatever the content is.
+ *
+ *   <Dialog open={open} onOpenChange={setOpen}>
+ *     <DialogContent size="lg">
+ *       <DialogHeader icon={<Ship />}>
+ *         <DialogTitle>…</DialogTitle>
+ *         <DialogDescription>…</DialogDescription>
+ *       </DialogHeader>
+ *       <DialogBody>…</DialogBody>
+ *       <DialogFooter>…</DialogFooter>
+ *     </DialogContent>
+ *   </Dialog>
+ *
+ * The sizes and the paddings live in styles/dialogs.css.
+ */
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
-function DialogPortal({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
-}
-
-function DialogOverlay({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  return (
-    <DialogPrimitive.Overlay
-      data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-[oklch(0.23_0.028_235/0.34)] backdrop-blur-[3px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 function DialogContent({
   className,
   children,
-  footer,
+  size = "md",
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  size?: "sm" | "md" | "lg" | "xl";
   showCloseButton?: boolean;
-  // A row pinned under the scrolling body, so controls such as a wizard's
-  // Continue button stay in reach on a short landscape screen.
-  footer?: React.ReactNode;
 }) {
   const { locale } = useLocale();
   return (
-    <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+    <DialogPrimitive.Portal data-slot="dialog-portal">
+      <DialogPrimitive.Overlay
+        data-slot="dialog-overlay"
+        className="pm-dialog-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
+      />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-size={size}
+        // On a touch screen, focusing the first field would raise the
+        // keyboard over the window before anyone has read it.
+        onOpenAutoFocus={(e) => {
+          if (!window.matchMedia("(pointer: coarse)").matches) return;
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
         className={cn(
-          // The shell owns the height cap, while the inner wrapper scrolls.
-          // This keeps a tall child, for example the harbor guide or the
-          // administration log, fully readable on a short landscape screen
-          // and keeps the close control pinned within reach.
-          "pm-glass-strong pm-dialog-shell fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[1.4rem] border p-0 duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:w-full sm:max-w-lg",
+          "pm-dialog duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className,
         )}
         {...props}
       >
-        <div className="pm-scroll grid min-h-0 flex-1 content-start gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-6">
-          {children}
-        </div>
-        {footer && (
-          <div className="pm-dialog-footer shrink-0 border-t px-5 py-3 sm:px-6">
-            {footer}
-          </div>
-        )}
+        {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-foreground/12 bg-card/85 text-muted-foreground shadow-[0_1px_3px_oklch(0.3_0.04_80/0.08)] backdrop-blur transition-colors hover:bg-card hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:outline-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="pm-dialog-close"
           >
             <XIcon />
             <span className="sr-only">
@@ -83,18 +78,37 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
-    </DialogPortal>
+    </DialogPrimitive.Portal>
   );
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DialogHeader({
+  className,
+  icon,
+  children,
+  ...props
+}: React.ComponentProps<"div"> & { icon?: React.ReactNode }) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn(
-        "flex min-w-0 flex-col gap-2 pr-8 text-center sm:text-left",
-        className,
+      className={cn("pm-dialog-header", className)}
+      {...props}
+    >
+      {icon && (
+        <span className="pm-icon" aria-hidden>
+          {icon}
+        </span>
       )}
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn("pm-dialog-body pm-scroll", className)}
       {...props}
     />
   );
@@ -104,10 +118,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        className,
-      )}
+      className={cn("pm-dialog-footer", className)}
       {...props}
     />
   );
@@ -121,7 +132,7 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "pm-serif min-w-0 text-[1.22rem] leading-snug font-semibold tracking-tight text-foreground",
+        "pm-serif pm-wrap text-xl font-semibold text-foreground",
         className,
       )}
       {...props}
@@ -136,10 +147,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn(
-        "text-[13px] leading-relaxed text-muted-foreground pm-wrap",
-        className,
-      )}
+      className={cn("pm-wrap mt-0.5 text-sm text-muted-foreground", className)}
       {...props}
     />
   );
@@ -147,6 +155,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,

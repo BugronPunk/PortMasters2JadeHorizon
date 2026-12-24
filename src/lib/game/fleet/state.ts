@@ -69,8 +69,10 @@ import {
   hasFleetTalent,
   normalizeFleetTalents,
   normalizeFleetVotes,
+  talentCost,
   type FleetTalentId,
 } from "./talents";
+import { count, sailingCaptain, storedLeg } from "./shared";
 import { normalizeFleetTiding, type FleetTiding } from "./tidings";
 import {
   FLEET_MAX_CAPTAINS,
@@ -92,6 +94,10 @@ type FleetCaptain = {
   // [FLEET 11] True once this captain's deposits helped pay a fleetmate's
   // Rescue, which is what the Lifeline merit remembers.
   lifeline: boolean;
+  // [FLEET 12] The leg this captain left the harbor in, or null while they
+  // are aboard. Their ship stays laid up for good. It still owes its share of
+  // that leg's Tribute, which is fixed as the leg opens, and none after it.
+  departedLeg: number | null;
 };
 
 export type FleetState = {
@@ -284,6 +290,7 @@ export function createFleetState(
       rescuesThisLeg: 0,
       rescuesThisVoyage: 0,
       lifeline: false,
+      departedLeg: null,
     })),
     outcome: null,
     settled: [],
@@ -439,10 +446,9 @@ export function placeFleetOrder(
   // server passes what it can see; the rules stay pure.
   canPayStores = true,
 ): FleetResult<FleetOrderRecord> {
-  if (state.outcome) return refuse("voyage_over");
-  const captain = captainOf(state, userId);
-  if (!captain) return refuse("unknown_captain");
-  if (captain.status === "laid_up") return refuse("captain_laid_up");
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
+  const captain = found.value;
   if (!captain.role) return refuse("no_role");
   if (!Number.isInteger(round) || round < 1) return refuse("invalid_round");
   if (state.orders.some((o) => o.leg === state.leg && o.userId === userId))
@@ -482,10 +488,9 @@ export function huntRedSails(
   userId: string,
   round: number,
 ): FleetResult<FleetEvent> {
-  if (state.outcome) return refuse("voyage_over");
-  const captain = captainOf(state, userId);
-  if (!captain) return refuse("unknown_captain");
-  if (captain.status === "laid_up") return refuse("captain_laid_up");
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
+  const captain = found.value;
   if (captain.role !== "warship") return refuse("not_warship");
   if (!Number.isInteger(round) || round < 1) return refuse("invalid_round");
   if (state.redSails <= 0) return refuse("red_sails_calm");
@@ -505,7 +510,7 @@ export function huntRedSails(
 export function bountyRedSails(state: FleetState): FleetResult<FleetEvent> {
   if (state.outcome) return refuse("voyage_over");
   if (state.redSails <= 0) return refuse("red_sails_calm");
-  const cost = RED_SAILS_BOUNTY_PER_CAPTAIN * state.captains.length;
+  const cost = RED_SAILS_BOUNTY_PER_CAPTAIN * state.captainsAtLegStart;
   if (state.treasury < cost) return refuse("not_enough_treasury");
   state.treasury -= cost;
   const [event] = lowerRedSails(state, RED_SAILS_BOUNTY_CUT, "bounty");
@@ -522,10 +527,9 @@ export function reportEscortCover(
   round: number,
   port: string,
 ): FleetResult<FleetEvent> {
-  if (state.outcome) return refuse("voyage_over");
-  const captain = captainOf(state, userId);
-  if (!captain) return refuse("unknown_captain");
-  if (captain.status === "laid_up") return refuse("captain_laid_up");
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
+  const captain = found.value;
   if (captain.role !== "warship") return refuse("not_warship");
   if (!Number.isInteger(round) || round < 1) return refuse("invalid_round");
   if (!isChartPort(port)) return refuse("not_on_chart");
@@ -547,12 +551,13 @@ export function voteForTalent(
   userId: string,
   talent: FleetTalentId,
 ): FleetResult<FleetTalentId> {
-  if (state.outcome) return refuse("voyage_over");
-  const captain = captainOf(state, userId);
-  if (!captain) return refuse("unknown_captain");
-  if (captain.status !== "sailing") return refuse("captain_laid_up");
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   if (!availableTalents(state.talents).includes(talent))
     return refuse("unknown_talent");
+  // The Council sits before anything else can add Honor, so a vote for a
+  // Talent the fleet cannot pay for could only waste the whole ballot.
+  if (state.honor < talentCost(talent)) return refuse("not_enough_honor");
   state.votes[userId] = talent;
   return ok(talent);
 }
@@ -599,10 +604,9 @@ export function depositToTreasury(
   amount: number,
   purse: number,
 ): FleetResult<FleetEvent> {
-  if (state.outcome) return refuse("voyage_over");
-  const captain = captainOf(state, userId);
-  if (!captain) return refuse("unknown_captain");
-  if (captain.status === "laid_up") return refuse("captain_laid_up");
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
+  const captain = found.value;
   if (!Number.isInteger(amount) || amount <= 0) return refuse("invalid_amount");
   if (amount > purse) return refuse("not_enough_gold");
   state.treasury += amount;
@@ -698,10 +702,9 @@ export function rescueCaptain(
   userId: string,
   shortfall: number,
 ): FleetResult<FleetEvent[]> {
-  if (state.outcome) return refuse("voyage_over");
-  const captain = captainOf(state, userId);
-  if (!captain) return refuse("unknown_captain");
-  if (captain.status === "laid_up") return refuse("captain_laid_up");
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
+  const captain = found.value;
   if (!Number.isInteger(shortfall) || shortfall <= 0)
     return refuse("invalid_amount");
   const cost = rescueCost(state, shortfall);
@@ -739,21 +742,19 @@ export function rescueCaptain(
 }
 
 // [FLEET 12] A captain who leaves the harbor mid voyage goes on autopilot
-// as a laid up ship rather than vanishing from the fleet. The fleet keeps
-// its size and its fixed demand, the captain's stored save is still settled,
-// and every captain sees the same line a bankruptcy would show.
+// as a laid up ship rather than vanishing from the fleet. A started harbor
+// never takes them back, so the ship stays laid up for the rest of the voyage.
+// The leg's demand is already fixed and still counts them; from the next leg
+// on the fleet is one ship smaller.
 export function layUpCaptain(state: FleetState, userId: string): FleetEvent[] {
   if (state.outcome) return [];
   const captain = captainOf(state, userId);
-  if (!captain || captain.status === "laid_up") return [];
+  if (!captain || captain.departedLeg !== null) return [];
   captain.status = "laid_up";
-  const events: FleetEvent[] = [
-    {
-      kind: "laid_up",
-      userId,
-      rejoinLeg: isFinalLeg(state) ? null : state.leg + 1,
-    },
-  ];
+  captain.departedLeg = state.leg;
+  // Said again of a ship that was already laid up, because the fleet had been
+  // told it would be back.
+  const events: FleetEvent[] = [{ kind: "laid_up", userId, rejoinLeg: null }];
   if (state.captains.every((c) => c.status === "laid_up")) {
     state.outcome = "lost_at_sea";
     events.push({ kind: "lost_at_sea" });
@@ -761,7 +762,15 @@ export function layUpCaptain(state: FleetState, userId: string): FleetEvent[] {
   return events;
 }
 
-// Opens the next leg: laid up captains rejoin with LAID_UP_RETURN_GOLD (the
+// [FLEET 12] The captains whose shares make up this leg's demand: everyone
+// aboard as it opened, which leaves out any who left in an earlier leg.
+export function captainsThisLeg(state: FleetState): FleetCaptain[] {
+  return state.captains.filter(
+    (c) => c.departedLeg === null || c.departedLeg >= state.leg,
+  );
+}
+
+// Opens the next leg: laid up captains still aboard rejoin with LAID_UP_RETURN_GOLD (the
 // caller adds it to their own saves), each captain's Rescues for the leg are
 // restored, and the fleet's size for the new demand is fixed.
 export function beginNextLeg(state: FleetState): FleetEvent[] {
@@ -786,7 +795,7 @@ export function beginNextLeg(state: FleetState): FleetEvent[] {
   const events: FleetEvent[] = [];
   for (const captain of state.captains) {
     captain.rescuesThisLeg = 0;
-    if (captain.status === "laid_up") {
+    if (captain.status === "laid_up" && captain.departedLeg === null) {
       captain.status = "sailing";
       events.push({
         kind: "rejoined",
@@ -795,7 +804,7 @@ export function beginNextLeg(state: FleetState): FleetEvent[] {
       });
     }
   }
-  state.captainsAtLegStart = state.captains.length;
+  state.captainsAtLegStart = captainsThisLeg(state).length;
   if (interest > 0) {
     state.treasury += interest;
     events.push({
@@ -828,9 +837,6 @@ const OUTCOMES: readonly FleetOutcome[] = [
   "impounded",
   "lost_at_sea",
 ];
-const count = (v: unknown): number | null =>
-  typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
-
 // Reads a stored fleet state defensively. Anything malformed yields null,
 // so a damaged row can never put impossible numbers in front of the fleet.
 export function normalizeFleetState(raw: unknown): FleetState | null {
@@ -889,6 +895,8 @@ export function normalizeFleetState(raw: unknown): FleetState | null {
       rescuesThisLeg,
       rescuesThisVoyage,
       lifeline: x.lifeline === true,
+      // A row from before departures were kept has none.
+      departedLeg: count(x.departedLeg) || null,
     });
   }
   if (
@@ -1045,12 +1053,10 @@ function normalizeHunts(
   for (const v of raw) {
     if (!v || typeof v !== "object") continue;
     const x = v as Record<string, unknown>;
-    const leg = count(x.leg);
+    const leg = storedLeg(x.leg, legs);
     const round = count(x.round);
     if (
       leg === null ||
-      leg < 1 ||
-      leg > legs ||
       round === null ||
       round < 1 ||
       typeof x.userId !== "string" ||
@@ -1102,12 +1108,10 @@ function normalizeOrders(
   for (const v of raw) {
     if (!v || typeof v !== "object") continue;
     const x = v as Record<string, unknown>;
-    const leg = count(x.leg);
+    const leg = storedLeg(x.leg, legs);
     const round = count(x.round);
     if (
       leg === null ||
-      leg < 1 ||
-      leg > legs ||
       round === null ||
       round < 1 ||
       typeof x.userId !== "string" ||

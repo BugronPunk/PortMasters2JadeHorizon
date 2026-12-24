@@ -10,7 +10,7 @@ type BarterRefund = { item: string; amount: number };
 
 /**
  * The Barter phase's shared open offer board: a thin relay around the
- * barter:* socket events (see src/server/realtime.ts), kept separate from
+ * barter:* socket events (see src/server/realtime/barter.ts), kept separate from
  * GameState the same way usePlayerDetail is, since an open offer is real
  * room wide state no single client's deterministic engine can compute on
  * its own. This hook only tracks the board and tells the caller when a
@@ -75,7 +75,6 @@ export function useBarter(
       roomId: string;
       offer: BarterOffer;
       accepterId: string;
-      accepterName: string;
     }) => {
       if (data.roomId !== roomId) return;
       onFulfilledRef.current(data.offer, data.accepterId);

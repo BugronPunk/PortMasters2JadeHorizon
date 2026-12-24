@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import type { ChatMessage, PublicUser } from "@/lib/api";
 import type { Socket } from "socket.io-client";
 import { Avatar, EmptyState } from "./shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { SendHorizontal, Loader2, ArrowDown } from "lucide-react";
+import {
+  ArrowDown,
+  Loader2,
+  MessageCircle,
+  SendHorizontal,
+} from "lucide-react";
 import { clockTime, cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
+import { uiWords, type Notify } from "@/lib/notice";
+import { useStickToBottom } from "@/lib/useStickToBottom";
 
 /**
  * A self contained chat surface. Three modes: room, messages broadcast to a
@@ -31,6 +37,7 @@ export function ChatPanel({
   initialMessages,
   className,
   disabled,
+  notify,
 }: {
   socket: Socket | null;
   me: PublicUser;
@@ -45,6 +52,8 @@ export function ChatPanel({
   // voyage ends, which is enforced again server side regardless of this
   // prop, so a stale client can never actually post past the block.
   disabled?: boolean;
+  // Where a refused message is reported. Only the room mode has any.
+  notify?: Notify;
 }) {
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
@@ -53,13 +62,6 @@ export function ChatPanel({
   );
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [showJump, setShowJump] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  // Whether the reader is parked at the live edge. Only then does a new
-  // message pull the view down. Someone reading back through the log stays
-  // exactly where they were, and gets a quiet "New messages" control once
-  // there is something below to return to.
-  const stickRef = useRef(true);
 
   // Seed with initial messages if they change (e.g. switching DM target, or
   // the parent's history fetch resolving after this already mounted). Done as
@@ -75,17 +77,18 @@ export function ChatPanel({
   if (seed.key !== seedKey || seed.source !== initialMessages) {
     setSeed({ key: seedKey, source: initialMessages });
     setMessages(initialMessages ?? []);
-    setShowJump(false);
   }
 
-  // A fresh channel (a new DM target, or history arriving after mount)
-  // starts at its live edge. Declared before the autoscroll effect below so
-  // the stick flag is already true when that one runs in the same pass.
-  useLayoutEffect(() => {
-    stickRef.current = true;
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [seedKey]);
+  // Someone reading back through the log stays exactly where they were, and
+  // gets a quiet "New messages" control to return with.
+  const { ref, away, onScroll, toBottom } = useStickToBottom<HTMLDivElement>(
+    messages,
+    seedKey,
+  );
+  // How far they had read when they left the newest line, so the way back
+  // only speaks of new messages when there are some.
+  const [read, setRead] = useState(messages.length);
+  if (!away && read !== messages.length) setRead(messages.length);
 
   // Live socket listeners.
   useEffect(() => {
@@ -93,27 +96,19 @@ export function ChatPanel({
     // Dedupe against the list itself rather than a separate ref of seen ids.
     // Returning `prev` untouched for a message already present means React
     // bails out on the identical reference, so a duplicate costs no rerender.
+    const add = (message: ChatMessage) =>
+      setMessages((prev) =>
+        prev.some((m) => m.id === message.id)
+          ? prev
+          : [...prev, { ...message, mine: message.sender.id === me.id }],
+      );
     const onRoom = (data: { roomId: string; message: ChatMessage }) => {
       if (mode !== "room" || data.roomId !== roomId) return;
-      setMessages((prev) =>
-        prev.some((m) => m.id === data.message.id)
-          ? prev
-          : [
-              ...prev,
-              { ...data.message, mine: data.message.sender.id === me.id },
-            ],
-      );
+      add(data.message);
     };
     const onLobby = (data: { message: ChatMessage }) => {
       if (mode !== "lobby") return;
-      setMessages((prev) =>
-        prev.some((m) => m.id === data.message.id)
-          ? prev
-          : [
-              ...prev,
-              { ...data.message, mine: data.message.sender.id === me.id },
-            ],
-      );
+      add(data.message);
     };
     const onDm = (message: ChatMessage) => {
       if (mode !== "dm") return;
@@ -125,19 +120,17 @@ export function ChatPanel({
       const peerId =
         message.sender.id === me.id ? message.recipient?.id : message.sender.id;
       if (otherId && peerId !== otherId) return;
-      setMessages((prev) =>
-        prev.some((m) => m.id === message.id)
-          ? prev
-          : [...prev, { ...message, mine: message.sender.id === me.id }],
-      );
+      add(message);
     };
     // [MANIFEST 14: Harbor Watch] Defensive: the disabled prop already hides
     // the input the moment a mute takes effect, so this should be
     // unreachable in ordinary use. It only ever fires for a stale client.
     const onMuted = (data: { roomId: string }) => {
       if (mode !== "room" || data.roomId !== roomId) return;
-      toast.error(t("youre_muted"), {
-        description: t("muted_desc"),
+      notify?.({
+        tone: "bad",
+        title: uiWords("youre_muted"),
+        text: uiWords("muted_desc"),
       });
     };
     socket.on("chat:room", onRoom);
@@ -150,40 +143,14 @@ export function ChatPanel({
       socket.off("chat:dm", onDm);
       socket.off("chat:muted", onMuted);
     };
-  }, [socket, mode, roomId, other?.id, me.id, locale]);
-
-  // Follow the live edge only when the reader is already there. A layout
-  // effect rather than a passive one so the new bubble is placed before the
-  // browser paints, which avoids a visible one frame scroll.
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
-
-  function scrollToLatest(behavior: ScrollBehavior = "smooth") {
-    const el = scrollRef.current;
-    if (!el) return;
-    stickRef.current = true;
-    setShowJump(false);
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    el.scrollTo({ top: el.scrollHeight, behavior: reduce ? "auto" : behavior });
-  }
-
-  function onScroll(event: React.UIEvent<HTMLDivElement>) {
-    const el = event.currentTarget;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 28;
-    stickRef.current = atBottom;
-    setShowJump(!atBottom);
-  }
+  }, [socket, mode, roomId, other?.id, me.id, notify]);
 
   function send() {
     const content = input.trim();
-    if (!content || sending || !socket?.connected) return;
+    // With no line to carry it, the message stays in the field.
+    if (!content || sending || !socket?.connected || !navigator.onLine) return;
     setSending(true);
-    stickRef.current = true;
-    setShowJump(false);
+    toBottom();
     let sent = false;
     try {
       if (mode === "room" && roomId) {
@@ -207,94 +174,102 @@ export function ChatPanel({
   const emptyHint = mode === "dm" ? t("no_dm_yet") : t("say_hello");
 
   return (
-    <div className={cn("relative flex h-full min-h-0 flex-col", className)}>
-      <div
-        ref={scrollRef}
-        onScroll={onScroll}
-        role="log"
-        aria-label={mode === "dm" ? t("direct_messages") : t("harbor_chat")}
-        className="pm-scroll min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-3.5 py-3.5"
-      >
-        {messages.length === 0 ? (
-          <EmptyState title={emptyTitle} hint={emptyHint} className="h-full" />
-        ) : (
-          messages.map((m) => {
-            const mine = m.mine ?? m.sender.id === me.id;
-            return (
-              <motion.div
-                key={m.id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18 }}
-                className={cn(
-                  "flex min-w-0 gap-2",
-                  mine ? "flex-row-reverse" : "flex-row",
-                )}
-              >
-                <Avatar
-                  hue={m.sender.avatarHue}
-                  name={m.sender.displayName}
-                  size={26}
-                />
-                <div
+    <div className={cn("flex h-full min-h-0 flex-col", className)}>
+      <div className="pm-chat-log relative min-h-0 flex-1">
+        <div
+          ref={ref}
+          onScroll={onScroll}
+          role="log"
+          aria-label={mode === "dm" ? t("direct_messages") : t("harbor_chat")}
+          className="pm-scroll pm-fades h-full space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
+        >
+          {messages.length === 0 ? (
+            <EmptyState
+              icon={MessageCircle}
+              title={emptyTitle}
+              hint={emptyHint}
+              className="h-full"
+            />
+          ) : (
+            messages.map((m) => {
+              const mine = m.sender.id === me.id;
+              return (
+                <motion.div
+                  key={m.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.18 }}
                   className={cn(
-                    "flex min-w-0 max-w-[80%] flex-col",
-                    mine ? "items-end" : "items-start",
+                    "flex min-w-0 items-end gap-2",
+                    mine && "flex-row-reverse",
                   )}
                 >
                   {!mine && (
-                    <span className="mb-0.5 max-w-full px-1 text-[10px] font-semibold text-muted-foreground pm-wrap">
-                      {m.sender.displayName}
-                    </span>
+                    <Avatar
+                      hue={m.sender.avatarHue}
+                      name={m.sender.displayName}
+                      size={26}
+                    />
                   )}
                   <div
                     className={cn(
-                      "min-w-0 max-w-full rounded-2xl px-3 py-1.5 text-[13px] leading-snug pm-wrap",
-                      mine
-                        ? "pm-grad-primary rounded-br-md text-white shadow-[0_6px_14px_-10px_oklch(0.25_0.1_170)]"
-                        : "rounded-bl-md border border-foreground/[0.07] bg-card/75 text-foreground shadow-[0_1px_0_oklch(1_0_0/0.5)_inset]",
+                      "flex max-w-[82%] min-w-0 flex-col gap-0.5",
+                      mine ? "items-end" : "items-start",
                     )}
                   >
-                    {m.content}
+                    <span className="flex max-w-full min-w-0 items-baseline gap-1.5 px-1 text-2xs text-muted-foreground">
+                      {!mine && (
+                        <span className="min-w-0 truncate font-bold">
+                          {m.sender.displayName}
+                        </span>
+                      )}
+                      <span className="pm-num shrink-0">
+                        {clockTime(m.createdAt, locale)}
+                      </span>
+                    </span>
+                    <div
+                      className={cn(
+                        "pm-wrap max-w-full min-w-0 rounded-xl px-3 py-1.5 text-sm leading-snug",
+                        mine
+                          ? "pm-grad-primary rounded-br-md text-white"
+                          : "rounded-bl-md border border-[var(--brass-line)] bg-[var(--paper-solid)] text-foreground",
+                      )}
+                    >
+                      {m.content}
+                    </div>
                   </div>
-                  <span className="mt-0.5 px-1 text-[9px] text-muted-foreground/65">
-                    {clockTime(m.createdAt, locale)}
-                  </span>
-                </div>
-              </motion.div>
-            );
-          })
+                </motion.div>
+              );
+            })
+          )}
+        </div>
+        {away && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+            <Button
+              size="sm"
+              className="pointer-events-auto"
+              onClick={toBottom}
+            >
+              <ArrowDown />{" "}
+              {t(messages.length > read ? "new_messages" : "to_latest")}
+            </Button>
+          </div>
         )}
       </div>
 
-      {showJump && (
-        <div
-          className={cn(
-            "pointer-events-none absolute inset-x-0 z-10 flex justify-center",
-            disabled ? "bottom-16" : "bottom-[3.75rem]",
-          )}
-        >
-          <button
-            type="button"
-            onClick={() => scrollToLatest("smooth")}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground shadow-md transition-transform hover:-translate-y-0.5"
-          >
-            <ArrowDown className="h-3.5 w-3.5" />
-            {t("new_messages")}
-          </button>
-        </div>
-      )}
-
       {disabled ? (
-        <div className="border-t border-foreground/10 bg-foreground/[0.035] p-2.5 text-center text-xs leading-relaxed text-muted-foreground pm-wrap">
+        <p className="pm-wrap shrink-0 border-t border-border bg-inset px-3 py-2.5 text-center text-xs text-muted-foreground">
           {t("muted_desc")}
-        </div>
+        </p>
       ) : (
-        <div className="flex items-center gap-2 border-t border-foreground/10 bg-foreground/[0.025] p-2.5">
+        <div className="flex shrink-0 items-center gap-2 border-t border-border p-2">
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
+              // Enter also accepts a word from a Chinese or Japanese keyboard,
+              // which must not send the half written line around it.
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 send();
@@ -305,8 +280,8 @@ export function ChatPanel({
                 ? `${t("send")} ${other?.displayName ?? ""}…`
                 : t("message_harbor")
             }
-            className="h-9 min-w-0 rounded-full border-foreground/10 bg-card/80 px-3.5 text-[13px]"
             maxLength={1000}
+            enterKeyHint="send"
             aria-label={mode === "dm" ? t("send") : t("message_harbor")}
           />
           <Button
@@ -314,12 +289,11 @@ export function ChatPanel({
             onClick={send}
             disabled={!input.trim() || sending}
             aria-label={locale === "zh" ? "发送消息" : "Send message"}
-            className="h-9 w-9 shrink-0 rounded-full"
           >
             {sending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="animate-spin" />
             ) : (
-              <SendHorizontal className="h-4 w-4" />
+              <SendHorizontal />
             )}
           </Button>
         </div>

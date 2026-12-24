@@ -270,6 +270,24 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         .getByText(/The fleet sails under the Rising Gale Ensign/)
         .waitFor({ timeout: 5000 });
     });
+
+    await test("a captain who leaves mid voyage is shown as departed, and is not expected back", async () => {
+      await pageB.keyboard.press("Escape");
+      await pageB.getByRole("dialog").waitFor({ state: "hidden" });
+      await pageB
+        .getByRole("button", { name: "Leave the harbor" })
+        .first()
+        .click();
+      await pageA.getByRole("button", { name: "Fleet", exact: true }).click();
+      const dialog = pageA.getByRole("dialog");
+      await dialog
+        .getByText("Departed", { exact: true })
+        .waitFor({ timeout: 10_000 });
+      await dialog
+        .getByText(/Fleet Mate is laid up for the rest of the voyage/)
+        .first()
+        .waitFor({ timeout: 5000 });
+    });
   } finally {
     await ctxA.close();
     await ctxB.close();

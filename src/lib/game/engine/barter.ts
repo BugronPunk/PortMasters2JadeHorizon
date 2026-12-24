@@ -10,7 +10,7 @@
 // that: goods are always in exactly one place, never promised twice.
 //
 // The offer board itself is shared room state and lives on the server
-// (see the barter:* handlers in src/server/realtime.ts). These functions
+// (see the barter:* handlers in src/server/realtime/barter.ts). These functions
 // are only the local half, moving goods on whichever client they run on.
 // Covered by scripts/tests/unit.barter.ts, including the conservation
 // invariant across both sides of a completed trade.

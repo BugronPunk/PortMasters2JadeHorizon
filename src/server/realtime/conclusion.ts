@@ -27,6 +27,7 @@ import {
   levelForRenownXP,
   parseStatsByDifficulty,
   recordVoyageInStats,
+  renownPayout,
   renownTitleForLevel,
 } from "../../lib/game/legacy";
 import { meritById, qualifyingMerits } from "../../lib/game/merits";
@@ -50,7 +51,6 @@ type FinishedCaptain = {
   user: PublicUser;
   reputation: number;
   gold: number;
-  phase: string;
   outcome: VoyageOutcome;
 };
 
@@ -149,6 +149,255 @@ async function detectForgedCaptains(
   return forgedUsers;
 }
 
+// Every seated captain's final standing, or null while one is still sailing.
+function finishedCaptains(
+  memberIds: readonly string[],
+  statuses: NonNullable<ReturnType<StatusCache["get"]>>,
+): FinishedCaptain[] | null {
+  const finished: FinishedCaptain[] = [];
+  for (const id of memberIds) {
+    const st = statuses.get(id);
+    const phase = st ? String(st.phase) : "";
+    if (!st || (phase !== "endgame" && phase !== "bankruptcy")) return null;
+    finished.push({
+      userId: id,
+      user: st.user,
+      reputation: st.reputation ?? 0,
+      gold: st.gold ?? 0,
+      outcome: outcomeOf(st),
+    });
+  }
+  return finished;
+}
+
+// [FLEET 11] The fleet's own row, if this harbor sailed as one: the Ensign its
+// captains set, and its outcome for the merits and the triumph bonus. A
+// malformed row reads as no fleet and never blocks the conclusion.
+async function loadFleet(roomId: string, voyageEpoch: number) {
+  const row = await db.fleetVoyage.findUnique({
+    where: { roomId_voyageEpoch: { roomId, voyageEpoch } },
+    select: { state: true },
+  });
+  if (!row?.state) return null;
+  try {
+    return normalizeFleetState(JSON.parse(row.state));
+  } catch {
+    return null;
+  }
+}
+
+// Writes one captain's voyage down, all of it or none: Renown, crowns and
+// streaks, the logbook, the Daily board and any merits it earned. A forged
+// finish changes nothing except to close a Daily attempt.
+async function recordVoyage({
+  roomId,
+  dayKey,
+  captain: f,
+  snapshot: snap,
+  forged,
+  xpGained,
+  stats,
+  fleetMerits,
+}: {
+  roomId: string;
+  dayKey: string | null;
+  captain: FinishedCaptain;
+  snapshot: SnapshotData;
+  forged: boolean;
+  xpGained: number;
+  stats: {
+    difficulty: ReturnType<typeof normalizeDifficulty>;
+    mode: ReturnType<typeof normalizeVoyageMode>;
+    seal: number;
+    crowned: boolean;
+    completed: boolean;
+    fleetEnsign: number;
+    fleetTriumph: boolean;
+  };
+  fleetMerits: readonly string[];
+}) {
+  const bankrupt = !countsAsSolvent(f.outcome);
+  return db.$transaction(async (tx) => {
+    const prior = await tx.captainLegacy.findUnique({
+      where: { userId: f.userId },
+    });
+    const priorLevel = prior?.renownLevel ?? 1;
+    const newXP = (prior?.renownXP ?? 0) + xpGained;
+    const newLevel = levelForRenownXP(newXP);
+    const leveledUp = newLevel > priorLevel;
+    const brokersFavorUnlocked =
+      priorLevel < BROKERS_FAVOR_UNLOCK_LEVEL &&
+      newLevel >= BROKERS_FAVOR_UNLOCK_LEVEL;
+    const newBestScore = forged
+      ? (prior?.bestScore ?? 0)
+      : Math.max(prior?.bestScore ?? 0, f.reputation);
+    const newVoyagesCompleted =
+      (prior?.voyagesCompleted ?? 0) + (forged ? 0 : 1);
+    const newConsecutiveSolventVoyages = forged
+      ? (prior?.consecutiveSolventVoyages ?? 0)
+      : bankrupt
+        ? 0
+        : (prior?.consecutiveSolventVoyages ?? 0) + 1;
+    const priorStats = parseStatsByDifficulty(prior?.statsByDifficulty);
+    const newStatsByDifficulty = forged
+      ? priorStats
+      : recordVoyageInStats(priorStats, stats.difficulty, {
+          ...stats,
+          reputation: f.reputation,
+        });
+
+    await tx.captainLegacy.upsert({
+      where: { userId: f.userId },
+      create: {
+        userId: f.userId,
+        renownXP: newXP,
+        renownLevel: newLevel,
+        voyagesCompleted: newVoyagesCompleted,
+        seaMasterCrowns: stats.crowned ? 1 : 0,
+        bestScore: newBestScore,
+        consecutiveSolventVoyages: newConsecutiveSolventVoyages,
+        statsByDifficulty: JSON.stringify(newStatsByDifficulty),
+      },
+      update: {
+        renownXP: newXP,
+        renownLevel: newLevel,
+        ...(forged ? {} : { voyagesCompleted: { increment: 1 } }),
+        ...(stats.crowned ? { seaMasterCrowns: { increment: 1 } } : {}),
+        bestScore: newBestScore,
+        consecutiveSolventVoyages: newConsecutiveSolventVoyages,
+        statsByDifficulty: JSON.stringify(newStatsByDifficulty),
+      },
+    });
+
+    if (!forged) {
+      await tx.voyageRecord.create({
+        data: {
+          userId: f.userId,
+          roomId,
+          mode: stats.mode,
+          difficulty: stats.difficulty,
+          seal: stats.seal,
+          origin: snap.origin,
+          dayKey,
+          rounds: snap.rounds,
+          maxRounds: snap.maxRounds,
+          legsCleared: snap.legsCleared,
+          reputation: f.reputation,
+          gold: f.gold,
+          outcome: f.outcome,
+          route: snap.route,
+          build: snap.build,
+        },
+      });
+      const overflow = await tx.voyageRecord.findMany({
+        where: { userId: f.userId },
+        orderBy: { createdAt: "desc" },
+        skip: 50,
+        select: { id: true },
+      });
+      if (overflow.length > 0) {
+        await tx.voyageRecord.deleteMany({
+          where: { id: { in: overflow.map((r) => r.id) } },
+        });
+      }
+      if (dayKey) {
+        await tx.dailyResult.updateMany({
+          where: { userId: f.userId, dayKey },
+          data: {
+            legsCleared: snap.legsCleared,
+            reputation: f.reputation,
+            gold: f.gold,
+            outcome: f.outcome,
+            completed: true,
+          },
+        });
+      }
+    } else if (dayKey) {
+      // Close a forged Daily attempt without recording impossible figures.
+      await tx.dailyResult.updateMany({
+        where: { userId: f.userId, dayKey },
+        data: { outcome: f.outcome, completed: true },
+      });
+    }
+
+    const existingMerits = await tx.captainMerit.findMany({
+      where: { userId: f.userId },
+      select: { meritId: true },
+    });
+    const existingMeritIds = new Set(existingMerits.map((m) => m.meritId));
+    const qualifying = qualifyingMerits({
+      newVoyagesCompleted,
+      crowned: stats.crowned,
+      priorSeaMasterCrowns: prior?.seaMasterCrowns ?? 0,
+      reputation: f.reputation,
+      newRenownLevel: newLevel,
+      consecutiveSolventVoyages: newConsecutiveSolventVoyages,
+      difficulty: stats.difficulty,
+      bankrupt,
+    });
+    const newMerits = forged
+      ? []
+      : Array.from(new Set([...qualifying, ...fleetMerits])).filter(
+          (id) => !existingMeritIds.has(id),
+        );
+    for (const meritId of newMerits) {
+      await tx.captainMerit.upsert({
+        where: { userId_meritId: { userId: f.userId, meritId } },
+        create: { userId: f.userId, meritId },
+        update: {},
+      });
+    }
+
+    return { newLevel, leveledUp, brokersFavorUnlocked, newMerits };
+  });
+}
+
+// [MANIFEST 11: Captain's Rival] Record the head to head for every pair
+// of honest captains who finished this voyage together. Forged finishers
+// are left out entirely so a doctored save never writes a permanent
+// record against another captain, and a failure here never blocks the
+// rest of the conclusion.
+async function recordRivals(
+  roomId: string,
+  finished: readonly FinishedCaptain[],
+  isForged: (userId: string) => boolean,
+): Promise<void> {
+  try {
+    const meetings = rivalMeetingsFor(
+      finished.map((f) => ({
+        userId: f.userId,
+        reputation: f.reputation,
+        forged: isForged(f.userId),
+      })),
+    );
+    if (meetings.length > 0) {
+      await db.$transaction(async (tx) => {
+        for (const m of meetings) {
+          await tx.captainRival.upsert({
+            where: {
+              userAId_userBId: { userAId: m.userAId, userBId: m.userBId },
+            },
+            create: {
+              userAId: m.userAId,
+              userBId: m.userBId,
+              meetings: 1,
+              aWins: m.aWins,
+              bWins: m.bWins,
+            },
+            update: {
+              meetings: { increment: 1 },
+              ...(m.aWins > 0 ? { aWins: { increment: m.aWins } } : {}),
+              ...(m.bWins > 0 ? { bWins: { increment: m.bWins } } : {}),
+            },
+          });
+        }
+      });
+    }
+  } catch (err) {
+    console.warn(`[rival] failed to record meetings for room=${roomId}`, err);
+  }
+}
+
 export async function maybeConcludeVoyage(
   shared: RealtimeShared,
   roomId: string,
@@ -162,21 +411,14 @@ export async function maybeConcludeVoyage(
   const statuses = roomStatuses.get(roomId);
   if (!statuses) return;
 
-  const finished: FinishedCaptain[] = [];
-  for (const id of memberIds) {
-    const st = statuses.get(id);
-    const phase = st ? String(st.phase) : "";
-    if (!st || (phase !== "endgame" && phase !== "bankruptcy")) return;
-    finished.push({
-      userId: id,
-      user: st.user,
-      reputation: st.reputation ?? 0,
-      gold: st.gold ?? 0,
-      phase,
-      outcome: outcomeOf(st),
-    });
-  }
+  const finished = finishedCaptains(memberIds, statuses);
+  if (!finished) return;
 
+  // Every captain's last report asks for the conclusion, and they arrive
+  // together, so a call that waited on the roster above asks again before it
+  // claims the voyage. Nothing awaits between this check and the claim, which
+  // is what pays each captain exactly once.
+  if (concludedRooms.has(roomId)) return;
   concludedRooms.add(roomId);
 
   const room = await db.room.findUnique({
@@ -209,27 +451,8 @@ export async function maybeConcludeVoyage(
     renownMultiplierFor(roomDifficulty) *
     (roomMode === "horizon" ? sealRenownMultiplier(roomSeal) : 1);
 
-  // [FLEET 11] The fleet's own row, if this harbor sailed as one: the
-  // Ensign its captains set, and its outcome for the merits and the
-  // triumph bonus. A malformed row reads as no fleet and never blocks the
-  // conclusion.
-  const fleetRow =
-    roomMode === "horizon"
-      ? await db.fleetVoyage.findUnique({
-          where: {
-            roomId_voyageEpoch: { roomId, voyageEpoch: room.voyageEpoch },
-          },
-          select: { state: true },
-        })
-      : null;
-  let fleetState: ReturnType<typeof normalizeFleetState> = null;
-  if (fleetRow?.state) {
-    try {
-      fleetState = normalizeFleetState(JSON.parse(fleetRow.state));
-    } catch {
-      fleetState = null;
-    }
-  }
+  const fleetState =
+    roomMode === "horizon" ? await loadFleet(roomId, room.voyageEpoch) : null;
 
   await resolveExpiredVentures(shared, roomId, room.voyageEpoch, 0, true);
   await sweepDisconnectedLoans(shared, roomId, room.voyageEpoch);
@@ -297,162 +520,35 @@ export async function maybeConcludeVoyage(
       : clampAgeLenderRenown(snap.ageLenderRenown);
     const xpGained = forged
       ? 0
-      : Math.round(
-          Math.max(
-            0,
-            f.reputation + (fleetTriumph ? FLEET_TRIUMPH_REPUTATION : 0),
-          ) *
-            renownMultiplier *
+      : renownPayout(
+          f.reputation + (fleetTriumph ? FLEET_TRIUMPH_REPUTATION : 0),
+          renownMultiplier *
             ensignRenownMultiplier(fleetEnsign) *
             rallyMultiplier,
         ) + ageRenownBonus;
     const crowned = f.userId === winnerId;
     const bankrupt = !countsAsSolvent(f.outcome);
 
-    const record = await db.$transaction(async (tx) => {
-      const prior = await tx.captainLegacy.findUnique({
-        where: { userId: f.userId },
-      });
-      const priorLevel = prior?.renownLevel ?? 1;
-      const newXP = (prior?.renownXP ?? 0) + xpGained;
-      const newLevel = levelForRenownXP(newXP);
-      const leveledUp = newLevel > priorLevel;
-      const brokersFavorUnlocked =
-        priorLevel < BROKERS_FAVOR_UNLOCK_LEVEL &&
-        newLevel >= BROKERS_FAVOR_UNLOCK_LEVEL;
-      const newBestScore = forged
-        ? (prior?.bestScore ?? 0)
-        : Math.max(prior?.bestScore ?? 0, f.reputation);
-      const newVoyagesCompleted =
-        (prior?.voyagesCompleted ?? 0) + (forged ? 0 : 1);
-      const newConsecutiveSolventVoyages = forged
-        ? (prior?.consecutiveSolventVoyages ?? 0)
-        : bankrupt
-          ? 0
-          : (prior?.consecutiveSolventVoyages ?? 0) + 1;
-      const priorStats = parseStatsByDifficulty(prior?.statsByDifficulty);
-      const newStatsByDifficulty = forged
-        ? priorStats
-        : recordVoyageInStats(priorStats, roomDifficulty, {
-            crowned,
-            reputation: f.reputation,
-            mode: roomMode,
-            seal: roomSeal,
-            // A fleet wins or loses as one, so a Fleet Triumph counts as a
-            // completed voyage for the Ensign ladder even for a captain
-            // whose own ship ended the voyage laid up.
-            completed: f.outcome === "completed" || fleetTriumph,
-            fleetEnsign,
-            fleetTriumph,
-          });
-
-      await tx.captainLegacy.upsert({
-        where: { userId: f.userId },
-        create: {
-          userId: f.userId,
-          renownXP: newXP,
-          renownLevel: newLevel,
-          voyagesCompleted: newVoyagesCompleted,
-          seaMasterCrowns: crowned ? 1 : 0,
-          bestScore: newBestScore,
-          consecutiveSolventVoyages: newConsecutiveSolventVoyages,
-          statsByDifficulty: JSON.stringify(newStatsByDifficulty),
-        },
-        update: {
-          renownXP: newXP,
-          renownLevel: newLevel,
-          ...(forged ? {} : { voyagesCompleted: { increment: 1 } }),
-          ...(crowned ? { seaMasterCrowns: { increment: 1 } } : {}),
-          bestScore: newBestScore,
-          consecutiveSolventVoyages: newConsecutiveSolventVoyages,
-          statsByDifficulty: JSON.stringify(newStatsByDifficulty),
-        },
-      });
-
-      if (!forged) {
-        await tx.voyageRecord.create({
-          data: {
-            userId: f.userId,
-            roomId,
-            mode: roomMode,
-            difficulty: roomDifficulty,
-            seal: roomSeal,
-            origin: snap.origin,
-            dayKey: roomDayKey,
-            rounds: snap.rounds,
-            maxRounds: snap.maxRounds,
-            legsCleared: snap.legsCleared,
-            reputation: f.reputation,
-            gold: f.gold,
-            outcome: f.outcome,
-            route: snap.route,
-            build: snap.build,
-          },
-        });
-        const overflow = await tx.voyageRecord.findMany({
-          where: { userId: f.userId },
-          orderBy: { createdAt: "desc" },
-          skip: 50,
-          select: { id: true },
-        });
-        if (overflow.length > 0) {
-          await tx.voyageRecord.deleteMany({
-            where: { id: { in: overflow.map((r) => r.id) } },
-          });
-        }
-        if (roomDayKey) {
-          await tx.dailyResult.updateMany({
-            where: { userId: f.userId, dayKey: roomDayKey },
-            data: {
-              legsCleared: snap.legsCleared,
-              reputation: f.reputation,
-              gold: f.gold,
-              outcome: f.outcome,
-              completed: true,
-            },
-          });
-        }
-      } else if (roomDayKey) {
-        // Close a forged Daily attempt without recording impossible figures.
-        await tx.dailyResult.updateMany({
-          where: { userId: f.userId, dayKey: roomDayKey },
-          data: { outcome: f.outcome, completed: true },
-        });
-      }
-
-      const existingMerits = await tx.captainMerit.findMany({
-        where: { userId: f.userId },
-        select: { meritId: true },
-      });
-      const existingMeritIds = new Set(existingMerits.map((m) => m.meritId));
-      const qualifying = qualifyingMerits({
-        newVoyagesCompleted,
-        crowned,
-        priorSeaMasterCrowns: prior?.seaMasterCrowns ?? 0,
-        reputation: f.reputation,
-        newRenownLevel: newLevel,
-        consecutiveSolventVoyages: newConsecutiveSolventVoyages,
+    // A fleet wins or loses as one, so a Fleet Triumph counts as a completed
+    // voyage for the Ensign ladder even for a captain whose own ship ended the
+    // voyage laid up.
+    const record = await recordVoyage({
+      roomId,
+      dayKey: roomDayKey,
+      captain: f,
+      snapshot: snap,
+      forged,
+      xpGained,
+      stats: {
         difficulty: roomDifficulty,
-        bankrupt,
-      });
-      // [FLEET 11] The fleet's own merits are read from its state, and
-      // join the voyage's merits before anything is written.
-      const fleetMerits =
-        forged || !fleetState ? [] : fleetMeritsFor(fleetState, f.userId);
-      const newMerits = forged
-        ? []
-        : Array.from(new Set([...qualifying, ...fleetMerits])).filter(
-            (id) => !existingMeritIds.has(id),
-          );
-      for (const meritId of newMerits) {
-        await tx.captainMerit.upsert({
-          where: { userId_meritId: { userId: f.userId, meritId } },
-          create: { userId: f.userId, meritId },
-          update: {},
-        });
-      }
-
-      return { newLevel, leveledUp, brokersFavorUnlocked, newMerits };
+        mode: roomMode,
+        seal: roomSeal,
+        crowned,
+        completed: f.outcome === "completed" || fleetTriumph,
+        fleetEnsign,
+        fleetTriumph,
+      },
+      fleetMerits: fleetState ? fleetMeritsFor(fleetState, f.userId) : [],
     });
 
     standings.push({
@@ -464,7 +560,6 @@ export async function maybeConcludeVoyage(
       crowned,
       bankrupt,
       renownLevel: record.newLevel,
-      renownTitle: renownTitleForLevel(record.newLevel),
       xpGained,
       houseRally: !forged && rallyMultiplier > 1,
       ageRenownBonus: ageRenownBonus > 0 ? ageRenownBonus : undefined,
@@ -488,45 +583,7 @@ export async function maybeConcludeVoyage(
     }
   }
 
-  // [MANIFEST 11: Captain's Rival] Record the head to head for every pair
-  // of honest captains who finished this voyage together. Forged finishers
-  // are left out entirely so a doctored save never writes a permanent
-  // record against another captain, and a failure here never blocks the
-  // rest of the conclusion.
-  try {
-    const meetings = rivalMeetingsFor(
-      finished.map((f) => ({
-        userId: f.userId,
-        reputation: f.reputation,
-        forged: isForged(f.userId),
-      })),
-    );
-    if (meetings.length > 0) {
-      await db.$transaction(async (tx) => {
-        for (const m of meetings) {
-          await tx.captainRival.upsert({
-            where: {
-              userAId_userBId: { userAId: m.userAId, userBId: m.userBId },
-            },
-            create: {
-              userAId: m.userAId,
-              userBId: m.userBId,
-              meetings: 1,
-              aWins: m.aWins,
-              bWins: m.bWins,
-            },
-            update: {
-              meetings: { increment: 1 },
-              ...(m.aWins > 0 ? { aWins: { increment: m.aWins } } : {}),
-              ...(m.bWins > 0 ? { bWins: { increment: m.bWins } } : {}),
-            },
-          });
-        }
-      });
-    }
-  } catch (err) {
-    console.warn(`[rival] failed to record meetings for room=${roomId}`, err);
-  }
+  await recordRivals(roomId, finished, isForged);
 
   // Persist concluded phase so a server restart cannot award a second round of
   // Renown or merits for the same completed solo/Daily voyage.

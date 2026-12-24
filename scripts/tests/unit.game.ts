@@ -41,6 +41,7 @@ import {
   RESOURCES_TIER2,
   WAGES,
   MERCHANT_RATINGS,
+  MODULES,
   WORD_ON_THE_DOCKS_THRESHOLD,
   WORD_ON_THE_DOCKS_REWARD,
   TIDEWATCH_SURGE_THRESHOLD,
@@ -61,6 +62,7 @@ import {
   applyTidewatchSurge,
   claimWordOnTheDocksReward,
   completeOrder,
+  quoteOrder,
   receiveRepayment,
   clearRedirectedLoan,
 } from "../../src/lib/game/engine";
@@ -522,6 +524,32 @@ test("getHireCost: hire_discount and artisans_workshop surcharge apply to every 
   );
 });
 
+test("a Broker's Favor is charged on what the sale pays, so it never pays below nothing or past the cap", () => {
+  for (const good of ["Brocade", "Sachet", "Pearl String"])
+    for (const units of [1, 5, 20, 100]) {
+      const s = createInitialGameState(0, 5, 0, "monsoon");
+      const order = {
+        id: 0,
+        demandPort: "Quanzhou Port",
+        resources: [{ type: good, required: units }],
+        reward: 150 * units,
+        totalItems: units,
+        isProductOrder: true,
+        isBrokerFavor: true,
+      };
+      const plain = quoteOrder(s, order).payout;
+      assert(plain >= 0, `${units} ${good}: ${plain} Gold after VAT`);
+      s.equippedModules.push(
+        ...MODULES.filter((m) => m.id === "silk_monopoly"),
+      );
+      const boosted = quoteOrder(s, order).payout;
+      assert(
+        boosted >= plain && boosted <= 200,
+        `${units} ${good}: ${boosted} Gold with a bonus`,
+      );
+    }
+});
+
 test("brokersFavorCommission: zero reward has zero commission; net payout is bounded below the cap", () => {
   assertEqual(brokersFavorCommission(0), 0, "zero reward");
   const cap = 200;
@@ -815,12 +843,12 @@ test("every difficulty's tierUnlock rounds fall within its own voyage length", (
 // PR #12: The Harbor Pulse (price nudge), Word on the Docks (the race to
 // three orders), and Tidewatch Alerts (combined reputation surge). Each system's
 // authoritative "who won" or "did the room cross the line" arbitration
-// lives server side in src/server/realtime.ts (roomPulseTallies,
+// lives in src/server/realtime.ts and its phases.ts (roomPulseTallies,
 // roomDocksWinners, roomSurges), which needs a live socket connection to
 // exercise and is out of scope for this framework free script; what's
 // tested here is every piece of it that's a pure function reachable
 // without one: the pricing formula itself (computeHarborPulse, hoisted out
-// of realtime.ts into src/lib/game/harborPulse.ts for exactly this reason,
+// of the server into src/lib/game/harborPulse.ts for exactly this reason,
 // the same move pools.ts made for difficulty.ts) and every exported engine
 // function these systems added or touched.
 suite("harbor systems (Manifests 01 to 03)");

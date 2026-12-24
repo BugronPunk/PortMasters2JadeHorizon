@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import type { Socket } from "socket.io-client";
 import type { PublicUser } from "@/lib/api";
 import {
@@ -9,17 +8,10 @@ import {
   useRoomRoster,
   type RoomRosterState,
 } from "@/lib/useRoomRoster";
-import { Avatar, OnlineDot, Pill } from "./shared";
+import { Avatar, EmptyState, Pill, SectionLabel } from "./shared";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  Ship,
-  Coins,
-  Trophy,
-  Crown,
-  SkullIcon,
-  VolumeX,
-  Volume2,
-} from "lucide-react";
+import { Coins, Crown, Skull, Trophy, Volume2, VolumeX } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
@@ -94,22 +86,19 @@ export function MembersPanel({
     : undefined;
 
   return (
-    <div className="pm-paper flex h-full min-h-0 flex-col overflow-hidden rounded-2xl">
-      <div className="flex min-w-0 items-center justify-between gap-2 border-b border-foreground/[0.08] px-3.5 py-2.5">
-        <h3 className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-primary/15 bg-primary/[0.08] text-primary">
-            <Ship className="h-3.5 w-3.5" />
-          </span>
-          <span className="pm-wrap">
-            {locale === "zh" ? "港内船长" : "Harbor Roster"}
-          </span>
-        </h3>
-        <Pill tone="sea">
-          {members.length} {t(members.length === 1 ? "captain" : "captains")}
-        </Pill>
+    <>
+      <div className="pm-side-head">
+        <SectionLabel
+          className="w-full"
+          trailing={`${members.length} ${t(
+            members.length === 1 ? "captain" : "captains",
+          )}`}
+        >
+          {locale === "zh" ? "港内船长" : "Harbor Roster"}
+        </SectionLabel>
       </div>
 
-      <div className="pm-scroll min-h-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto p-2">
+      <ul className="pm-side-body pm-scroll space-y-1.5">
         {sorted.map((m) => {
           const st = statuses[m.id];
           const isMe = m.id === me.id;
@@ -117,144 +106,119 @@ export function MembersPanel({
           const isBankrupt = st?.phase === "bankruptcy";
           const isMuted = mutedUserIds.has(m.id);
           return (
-            <motion.div
+            <li
               key={m.id}
-              layout
-              role="button"
-              tabIndex={0}
-              whileHover={{ scale: 1.01, y: -1 }}
-              whileTap={{ scale: 0.98 }}
-              transition={{ duration: 0.12, ease: "easeOut" }}
-              onClick={() => onSelectPlayer(m.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelectPlayer(m.id);
-                }
-              }}
               className={cn(
-                "flex w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border p-2 text-left transition-colors",
-                isMe
-                  ? "border-primary/25 bg-primary/[0.07]"
-                  : "border-foreground/[0.07] bg-card/55 hover:bg-card/90",
+                "pm-crew-row",
+                isMe ? "border-jade/35 bg-jade/[0.08]" : "border-border",
               )}
             >
-              <div className="relative shrink-0">
-                <Avatar hue={m.avatarHue} name={m.displayName} size={30} ring />
-                <OnlineDot
-                  online
-                  size={9}
-                  className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-card"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <span className="min-w-0 text-[13px] leading-tight font-semibold pm-wrap">
+              <button
+                type="button"
+                onClick={() => onSelectPlayer(m.id)}
+                className="pm-pressable flex min-w-0 flex-1 items-center gap-2.5 rounded-[inherit] px-2 py-1.5 text-left hover:bg-primary/[0.06]"
+              >
+                <Avatar hue={m.avatarHue} name={m.displayName} size={32} />
+                <span className="min-w-0 flex-1">
+                  {/* The name is running text with its marks after it, so a
+                      long one takes a second line instead of losing its
+                      end. */}
+                  <span className="pm-wrap block text-sm leading-tight font-bold">
                     {m.displayName}
+                    {isHost && (
+                      <Crown
+                        className="ml-1 inline size-[1.1em] align-[-0.15em] text-gold-ink"
+                        aria-label={t("host_badge")}
+                      />
+                    )}
+                    {isMuted && (
+                      <Pill tone="rose" className="ml-1 align-middle">
+                        <VolumeX aria-hidden />
+                        {locale === "zh" ? "禁言" : "muted"}
+                      </Pill>
+                    )}
                   </span>
-                  {isHost && (
-                    <Crown
-                      className="h-3.5 w-3.5 shrink-0 text-amber-500"
-                      aria-label={t("host_badge")}
-                    />
-                  )}
-                  {isMe && (
-                    <Pill tone="sea" className="!py-0">
-                      {t("you")}
-                    </Pill>
-                  )}
-                  {isMuted && (
-                    <Pill tone="rose" className="!py-0">
-                      <VolumeX className="h-2.5 w-2.5" />{" "}
-                      {locale === "zh" ? "禁言" : "muted"}
-                    </Pill>
-                  )}
-                </div>
-                <div className="mt-0.5 text-[10px] leading-snug text-muted-foreground pm-wrap">
-                  {st
-                    ? phaseLabelFor(
-                        {
-                          phase: st.phase as GameState["phase"],
-                          currentRound: st.round,
-                        },
-                        locale,
-                      )
-                    : locale === "zh"
-                      ? "加载中…"
-                      : "loading…"}
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {isBankrupt ? (
-                    <Pill tone="rose">
-                      <SkullIcon className="h-3 w-3" /> {t("bankrupt_title")}
-                    </Pill>
-                  ) : (
-                    <>
-                      <Pill tone="emerald">
-                        <Coins className="h-3 w-3" /> {st ? st.gold : "…"}
-                      </Pill>
-                      <Pill tone="gold">
-                        <Trophy className="h-3 w-3" />{" "}
-                        {st ? st.reputation : "…"}
-                      </Pill>
-                    </>
-                  )}
-                  {/* [MANIFEST 14: Harbor Watch] Host only, never on my own
-                      row: the host can mute anyone else, never themselves. */}
-                  {viewerIsHost && !isMe && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        socket?.emit(isMuted ? "chat:unmute" : "chat:mute", {
-                          roomId,
-                          targetUserId: m.id,
-                        });
-                      }}
-                      title={isMuted ? t("unmute_captain") : t("mute_captain")}
-                      className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-                    >
-                      {isMuted ? (
-                        <Volume2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <VolumeX className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </motion.div>
+                  <span className="pm-wrap block text-xs text-muted-foreground">
+                    {isMe && (locale === "zh" ? "你 · " : "You · ")}
+                    {st
+                      ? phaseLabelFor(
+                          {
+                            phase: st.phase as GameState["phase"],
+                            currentRound: st.round,
+                          },
+                          locale,
+                        )
+                      : locale === "zh"
+                        ? "加载中…"
+                        : "loading…"}
+                  </span>
+                </span>
+                {isBankrupt ? (
+                  <Pill tone="rose" className="shrink-0">
+                    <Skull aria-hidden /> {t("bankrupt_title")}
+                  </Pill>
+                ) : (
+                  <span className="pm-crew-figures pm-num grid shrink-0 justify-items-end text-xs leading-snug font-bold">
+                    <span className="flex items-center gap-1 text-gold-ink">
+                      {st ? st.gold : "…"}
+                      <Coins className="size-[1em]" aria-label={t("gold")} />
+                    </span>
+                    <span className="flex items-center gap-1 text-jade-ink">
+                      {st ? st.reputation : "…"}
+                      <Trophy
+                        className="size-[1em]"
+                        aria-label={t("reputation")}
+                      />
+                    </span>
+                  </span>
+                )}
+              </button>
+              {/* [MANIFEST 14: Harbor Watch] Host only, never on my own row:
+                  the host can mute anyone else, never themselves. */}
+              {viewerIsHost && !isMe && (
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  className="pm-crew-mute"
+                  onClick={() =>
+                    socket?.emit(isMuted ? "chat:unmute" : "chat:mute", {
+                      roomId,
+                      targetUserId: m.id,
+                    })
+                  }
+                  title={isMuted ? t("unmute_captain") : t("mute_captain")}
+                  aria-label={`${isMuted ? t("unmute_captain") : t("mute_captain")}: ${m.displayName}`}
+                >
+                  {isMuted ? <Volume2 /> : <VolumeX />}
+                </Button>
+              )}
+            </li>
           );
         })}
         {members.length === 0 && (
-          <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-            {locale === "zh"
-              ? "港内尚无船长。"
-              : "No captains in this harbor yet."}
-          </div>
+          <li>
+            <EmptyState
+              title={
+                locale === "zh"
+                  ? "港内尚无船长"
+                  : "No captains in this harbor yet"
+              }
+            />
+          </li>
         )}
-      </div>
+      </ul>
 
-      {/* The footer keeps a minimum height so the roster does not jump when
-          the harbor falls quiet, but it grows to show the whole notice rather
-          than cutting a long system line off mid sentence. */}
-      <div className="flex min-h-9 shrink-0 items-center border-t border-foreground/[0.08] px-3.5 py-1.5">
-        <div className="min-w-0 flex-1">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.p
-              key={latestNote ? systemNotes.length : "quiet"}
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={{ duration: 0.14 }}
-              className="text-[10px] leading-snug text-muted-foreground italic pm-wrap"
-              title={latestNoteText}
-            >
-              {latestNoteText ?? t("all_quiet")}
-            </motion.p>
-          </AnimatePresence>
-        </div>
-      </div>
-    </div>
+      {/* The latest word from the harbor itself: who came, who left, what
+          changed. It holds its line even when there is nothing to say, so
+          the roster never jumps. */}
+      <p
+        role="status"
+        className="shrink-0 border-t border-border px-3 py-1.5 text-xs text-muted-foreground"
+      >
+        <span className="pm-wrap line-clamp-2" title={latestNoteText}>
+          {latestNoteText ?? t("all_quiet")}
+        </span>
+      </p>
+    </>
   );
 }

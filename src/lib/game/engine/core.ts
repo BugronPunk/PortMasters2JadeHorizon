@@ -116,6 +116,12 @@ export function fleetEscortCoversPort(state: GameState): boolean {
   return fleetRedSailsHook(state)?.escortCover === true;
 }
 
+// Whether the fleet's Warship is at this port and may still hire the escort
+// that would cover this ship too.
+export function fleetEscortNear(state: GameState): boolean {
+  return fleetRedSailsHook(state)?.escortNear === true;
+}
+
 // [FLEET 09] The Fleet Talents hook's readers. Only a Fleet Voyage sets
 // state.fleetTalents (see FleetTalentHook in ../types); everywhere else they
 // return the answers the engine gave before the Talents existed.

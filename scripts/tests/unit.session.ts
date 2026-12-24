@@ -17,12 +17,18 @@ import { createInitialGameState } from "../../src/lib/game/types";
 // exactly the kind of ordered sequence assertArrayEqual (which sorts
 // before comparing) shouldn't be trusted for either, so this is a plain
 // order sensitive equality check instead.
-function assertLinesEqual(actual: LogLine[], expected: string[], msg: string) {
+function assertLinesEqual(actual: LogLine[], expected: LogLine[], msg: string) {
   assert(
     JSON.stringify(actual) === JSON.stringify(expected),
     `${msg}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
   );
 }
+
+// Ledger lines told apart by a number. What they say does not matter here.
+const line = (n: number): LogLine => ({
+  key: "pirates.lostAll",
+  params: { gold: n },
+});
 
 function freshState(): SessionState {
   return {
@@ -42,7 +48,7 @@ test("INIT loads the given game and logs, and starts newLines empty", () => {
   const s = reducer(freshState(), {
     type: "INIT",
     game: g,
-    logs: ["a prior voyage's history", "line two"],
+    logs: [line(1), line(2)],
   });
   assertEqual(s.game, g, "INIT should install the given game as is");
   assertEqual(s.logs.length, 2, "INIT should install the given logs as is");
@@ -77,18 +83,18 @@ test("APPLY captures exactly the lines the action added, not the whole log", () 
   const s0 = reducer(freshState(), {
     type: "INIT",
     game: createInitialGameState(),
-    logs: ["existing entry one", "existing entry two"],
+    logs: [line(1), line(2)],
   });
   const s1 = reducer(s0, {
     type: "APPLY",
     fn: (_g, logs) => {
-      logs.push("brand new entry");
+      logs.push(line(3));
     },
   });
   assertEqual(s1.logs.length, 3, "expected the log to grow by one");
   assertLinesEqual(
     s1.newLines,
-    ["brand new entry"],
+    [line(3)],
     "newLines should hold exactly the one line this action added, not the existing history",
   );
 });
@@ -97,7 +103,7 @@ test("APPLY reports zero newLines when the action logs nothing", () => {
   const s0 = reducer(freshState(), {
     type: "INIT",
     game: createInitialGameState(),
-    logs: ["existing entry"],
+    logs: [line(1)],
   });
   const s1 = reducer(s0, { type: "APPLY", fn: () => {} });
   assertEqual(
@@ -117,14 +123,12 @@ test("APPLY captures every line a single action logs, in one batch", () => {
   const s1 = reducer(s0, {
     type: "APPLY",
     fn: (_g, logs) => {
-      logs.push("line one");
-      logs.push("line two");
-      logs.push("line three");
+      logs.push(line(1), line(2), line(3));
     },
   });
   assertLinesEqual(
     s1.newLines,
-    ["line one", "line two", "line three"],
+    [line(1), line(2), line(3)],
     "a single action's several log lines should all land in one newLines batch",
   );
 });
@@ -134,7 +138,7 @@ test("APPLY trims the ledger to 500 entries, but newLines still reports the true
   let s: SessionState = reducer(freshState(), {
     type: "INIT",
     game: createInitialGameState(),
-    logs: Array.from({ length: 500 }, (_, i) => `entry ${i}`),
+    logs: Array.from({ length: 500 }, (_, i) => line(i)),
   });
   assertEqual(
     s.logs.length,
@@ -145,7 +149,7 @@ test("APPLY trims the ledger to 500 entries, but newLines still reports the true
   // One more action, pushing the ledger to 501 lines pre trim.
   s = reducer(s, {
     type: "APPLY",
-    fn: (_g, logs) => logs.push("the 501st line"),
+    fn: (_g, logs) => logs.push(line(500)),
   });
 
   assertEqual(
@@ -158,18 +162,18 @@ test("APPLY trims the ledger to 500 entries, but newLines still reports the true
   // and concludes nothing happened. newLines sidesteps length entirely.
   assertLinesEqual(
     s.newLines,
-    ["the 501st line"],
+    [line(500)],
     "newLines must still report the one line just added, even though the ledger's own length didn't grow",
   );
-  assertEqual(
-    s.logs[s.logs.length - 1],
-    "the 501st line",
+  assertLinesEqual(
+    s.logs.slice(-1),
+    [line(500)],
     "the new line should be the last entry, with the oldest one trimmed off the front",
   );
-  assertEqual(
-    s.logs[0],
-    "entry 1",
-    "the single oldest entry (entry 0) should have been trimmed to make room",
+  assertLinesEqual(
+    s.logs.slice(0, 1),
+    [line(1)],
+    "the single oldest entry (line 0) should have been trimmed to make room",
   );
 });
 
@@ -177,16 +181,16 @@ test("APPLY continues reporting fresh newLines correctly for many consecutive ac
   let s: SessionState = reducer(freshState(), {
     type: "INIT",
     game: createInitialGameState(),
-    logs: Array.from({ length: 500 }, (_, i) => `entry ${i}`),
+    logs: Array.from({ length: 500 }, (_, i) => line(i)),
   });
   for (let i = 0; i < 20; i++) {
     s = reducer(s, {
       type: "APPLY",
-      fn: (_g, logs) => logs.push(`post cap line ${i}`),
+      fn: (_g, logs) => logs.push(line(500 + i)),
     });
     assertLinesEqual(
       s.newLines,
-      [`post cap line ${i}`],
+      [line(500 + i)],
       `iteration ${i}: newLines should report that iteration's line even though the ledger length never changes once saturated`,
     );
     assertEqual(
@@ -224,7 +228,7 @@ test("SET_SAVING updates only saving/lastSavedAt, leaving game/logs/newLines unt
   const s0 = reducer(freshState(), {
     type: "INIT",
     game: createInitialGameState(),
-    logs: ["one"],
+    logs: [line(1)],
   });
   const s1 = reducer(s0, { type: "SET_SAVING", saving: true, at: 12345 });
   assert(s1.saving, "expected saving to flip true");

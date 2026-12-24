@@ -45,7 +45,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **Why this fits.** A captain who wants to profit from the pulse has to pay attention to what the rest of the harbor is doing, not to a hidden die roll nobody could ever see coming. That is a genuinely different kind of attention, and it only makes sense in a game where a room of real people already share a table, which is exactly what this game already is.
 
-**System notes.** One new small object relayed by `src/server/realtime.ts` at the top of each round's Phase 1 transition, read by every client's `genResourceCard` call as one more multiplier, alongside the ones already applied there for Boons and modules.
+**System notes.** One new small object relayed by `src/server/realtime/phases.ts` at the top of each round's Phase 1 transition, read by every client's `genResourceCard` call as one more multiplier, alongside the ones already applied there for Boons and modules.
 
 **As built.** Each client reports what it bought over `harbor:pulse:report` as it leaves Phase 1 (see `usePhaseSync`); the server adds the reports up per room and round in `roomPulseTallies`, and hands the finished tally over on the `phase:advance` that opens the next round's Phase 1. The math is `computeHarborPulse` in `src/lib/game/harborPulse.ts`: a good's share of what the room bought, measured against an even split across every raw good that round's market offered, scaled by 0.6 and clamped to twelve percent either way, applied by `applyHarborPulse` before the client rolls its cards. Because the split covers the goods on sale rather than only the goods somebody bought, a good nobody touched softens, exactly as proposed. Nothing is persisted; a server restart costs one round of neutral prices.
 
@@ -55,7 +55,7 @@ _The room's biggest moment happens to whoever gets there first, not on a fixed r
 
 New mechanism. Effort: light to moderate. **Shipped.**
 
-**The situation today.** Open Waters and Monsoon Season already schedule Imperial Mandates, large guaranteed orders that appear on a fixed round every single voyage, defined per tier in `src/lib/game/difficulty.ts`. Those stay exactly as they are. This adds a second, different kind of peak moment alongside them, not instead of them.
+**The situation today.** Open Waters and Monsoon Season already schedule Emperor's Mandates, large guaranteed orders that appear on a fixed round every single voyage, defined per tier in `src/lib/game/difficulty.ts`. Those stay exactly as they are. This adds a second, different kind of peak moment alongside them, not instead of them.
 
 **What we add.** A milestone reached through ordinary play, being first in the room to complete a set number of trade orders in one voyage, say, or first to clear a chosen profit total. The check runs on every client alongside the order completion logic already in `src/lib/game/engine/orders.ts`. The first client to detect a crossing reports it to the server, which arbitrates exactly the way it already arbitrates who wins a race to accept the same barter offer, first report wins, every later report is quietly ignored. The winner is announced to the whole room over the same `room:system` channel already used for Merit and Renown announcements, and gets first pick of a small reward before the rest of the table can even react.
 
@@ -97,7 +97,7 @@ New mechanism. Effort: substantial. **Shipped.**
 
 **System notes.** A new record scoped to a room and voyage, contributions tracked the same way `loansGiven` already tracks lending in `src/lib/game/types.ts`, settlement resolved deterministically at the deadline round, announced over the existing `room:system` channel. This is the single largest addition on this entire list, and the first to introduce a genuinely new table to the schema.
 
-**As built.** Ventures live in the `ConvoyVenture` table, scoped by room and voyage epoch, and are settled by the server (`settleVenture` in `src/server/realtime.ts`) rather than by each client, because a venture spans rounds and outlives any one client's session. The pure money math is `src/lib/game/convoy.ts`. Three outcomes exist: filled pays 1.5 times each stake, failed refunds half, and destroyed refunds everything, which happens to every other open venture the instant one fills, since a harbor gets exactly one filled venture per voyage. Two exploit guards were added during the build: no captain may fund more than half of a target, so a venture always needs a second backer, and a deadline can never reach the voyage's final round.
+**As built.** Ventures live in the `ConvoyVenture` table, scoped by room and voyage epoch, and are settled by the server (`settleVenture` in `src/server/realtime/ventures.ts`) rather than by each client, because a venture spans rounds and outlives any one client's session. The pure money math is `src/lib/game/convoy.ts`. Three outcomes exist: filled pays 1.5 times each stake, failed refunds half, and destroyed refunds everything, which happens to every other open venture the instant one fills, since a harbor gets exactly one filled venture per voyage. Two exploit guards were added during the build: no captain may fund more than half of a target, so a venture always needs a second backer, and a deadline can never reach the voyage's final round.
 
 ### 05. Backing
 
@@ -111,7 +111,7 @@ New mechanism. Effort: moderate. **Shipped.**
 
 **Why this fits.** The sibling codebase this game gets compared against has no lending system at all, so there was never anything there to react to. This grows directly out of loan history this project already records and has not yet made socially meaningful.
 
-**System notes.** One additional small record splitting an existing debt entry between two lenders, built on top of the `aid:*` socket events already wired in `src/server/realtime.ts` and `src/lib/useAid.ts`.
+**System notes.** One additional small record splitting an existing debt entry between two lenders, built on top of the `aid:*` socket events already wired in `src/server/realtime/aid.ts` and `src/lib/useAid.ts`.
 
 **As built.** The "established lending history" gate was dropped: any third captain in the room may back an outstanding loan, one backer per loan, and the pledge leaves their purse the moment it is accepted. Outstanding loans moved from server memory into the `Loan` table so a restart cannot destroy escrowed Gold. Resolution is `computeBackingResolution` in `src/lib/game/backing.ts`: a full repayment returns the pledge with a small Reputation bonus, a shortfall calls the pledge up to its own size and returns the rest. Reputation from lending and backing together is capped per voyage by `helperReputationCapFor`, so two captains cannot farm it by passing one loan back and forth.
 
@@ -143,7 +143,7 @@ Extends a shipped feature. Effort: light. **Shipped.**
 
 **Why this fits.** It respects what already shipped instead of redoing it, and answers the one real gap the shipped version leaves open: Gold that currently has nowhere useful to go once its original owner is out of the voyage.
 
-**System notes.** Built as `redirectToUserId`/`redirectToName` on the persisted `Loan` row (see `prisma/schema.prisma`), set only by the lender through a new `loan:redirect` event, checked at the same `aid:repay` settlement point `src/server/realtime.ts` already runs when a debt is repaid. One nuance the original proposal did not anticipate: the original lender's own client still carries the loan in its local `loansGiven` list, and since `aid:repaid` now goes to the redirect target instead of them, they would never otherwise learn it closed. A second event that moves no Gold, `aid:redirected`, tells their client to stop tracking it (see `clearRedirectedLoan` in `src/lib/game/engine/aid.ts`) without crediting them a second time. The Bankruptcy screen itself gained a `members`/`backing` prop pair to render the picker, both optional so no other caller of that screen needs to change.
+**System notes.** Built as `redirectToUserId`/`redirectToName` on the persisted `Loan` row (see `prisma/schema.prisma`), set only by the lender through a new `loan:redirect` event, checked at the same `aid:repay` settlement point `src/server/realtime/loans.ts` already runs when a debt is repaid. One nuance the original proposal did not anticipate: the original lender's own client still carries the loan in its local `loansGiven` list, and since `aid:repaid` now goes to the redirect target instead of them, they would never otherwise learn it closed. A second event that moves no Gold, `aid:redirected`, tells their client to stop tracking it (see `clearRedirectedLoan` in `src/lib/game/engine/aid.ts`) without crediting them a second time. The Bankruptcy screen itself gained a `members`/`backing` prop pair to render the picker, both optional so no other caller of that screen needs to change.
 
 ## III. Identity and the long game
 
@@ -223,7 +223,7 @@ New mechanism. Effort: light to moderate.
 
 **Why this fits.** Daily Check In already gives a returning captain a reason to open the Lobby every day. This gives that same daily visit something to actually read once they are there, turning a habit built purely around a reward counter into one that also has something narrative behind it.
 
-**System notes.** A pure text template function, similar in spirit to the difficulty aware tutorial and guide text already generated in `src/lib/game/constants.ts`, fed by fields already computed at the voyage conclusion checkpoint, stored as one more field alongside the account's other persistent records.
+**System notes.** A pure text template function, similar in spirit to the difficulty aware tutorial and guide text already generated in `src/lib/game/manual.ts`, fed by fields already computed at the voyage conclusion checkpoint, stored as one more field alongside the account's other persistent records.
 
 ## IV. Trust and safety
 
@@ -255,7 +255,7 @@ New mechanism. Effort: light. **Shipped.**
 
 **Why this fits.** This is a plain gap in this project's own social surface, not a reaction to anything in the sibling codebase. A game whose entire pitch is a small group of real people talking to each other in real time needs some way to handle one disruptive person that costs less than resetting everyone else's progress, and today it has none.
 
-**System notes.** Built as a per room `Set<userId>` in memory (`roomMutedUsers`), not a schema column: a mute only ever lasts "for the remainder of the voyage," and every other flag that lasts only one voyage in this file (`roomSurges`, `roomDocksWinners`, and so on) already follows that same in memory convention of clearing on restart. Checked by `chat:room` in `src/server/realtime.ts` before a message is even persisted, host only, gated the same way `room:restart` already is. The muted set rides along on the existing `room:members` broadcast as `mutedUserIds` rather than a new event, so the roster, the host's own mute control, and the muted captain's own client all learn about a change from the one broadcast every client already listens to.
+**System notes.** Built as a per room `Set<userId>` in memory (`roomMutedUsers`), not a schema column: a mute only ever lasts "for the remainder of the voyage," and every other flag that lasts only one voyage in this file (`roomSurges`, `roomDocksWinners`, and so on) already follows that same in memory convention of clearing on restart. Checked by `chat:room` in `src/server/realtime/chat.ts` before a message is even persisted, host only, gated the same way `room:restart` already is. The muted set rides along on the existing `room:members` broadcast as `mutedUserIds` rather than a new event, so the roster, the host's own mute control, and the muted captain's own client all learn about a change from the one broadcast every client already listens to.
 
 ## V. Getting more captains to the table
 
@@ -293,7 +293,7 @@ _A solo captain gets dropped into an open harbor instead of having to go find on
 
 New mechanism. Effort: moderate. **Shipped.**
 
-**The situation today.** This project's own README spells out, under its own list of common issues, that starting a voyage requires at least two members and that a solo room simply is not allowed to set sail, calling that intentional. What it does not solve is the moment right before that: a single captain with no friend's room code has to browse a list of public rooms and guess which one might actually have someone else about to join, with no way to signal that they are ready to play right now.
+**The situation today.** This project's own README spells out, under its own list of common issues, that starting a voyage requires at least two members and that a solo room simply is not allowed to set sail, calling that intentional. What it does not solve is the moment right before that: a single captain with no friend's harbor code has to browse a list of public rooms and guess which one might actually have someone else about to join, with no way to signal that they are ready to play right now.
 
 **What we add.** An opt in queue button in the Lobby, sitting next to the existing public room list rather than replacing it, that automatically places a waiting solo captain into an existing open public room with space to grow, or opens a fresh one and waits, the moment a second solo captain queues up too.
 
@@ -313,11 +313,11 @@ New interface. Effort: light. **Shipped**, with a correction below to what "the 
 
 **The situation today, corrected.** By the time this entry was actually picked up, `MembersPanel.tsx` had already grown a live, always visible roster row per captain (round, phase, Gold, Reputation, no click required), built from the same `game:status` broadcast this entry's original proposal assumed was still locked behind a one captain, one click, one modal design. That earlier claim, checked directly against the source rather than assumed, did not hold up. What the roster panel does not solve is layout: it sits in the right column of the three column desktop grid, and on any screen under the `lg` breakpoint the harbor's panels become a four tab switch, with the roster on the Crew tab, so it is out of sight while a captain plays on the Voyage tab.
 
-**What we actually add.** A second, genuinely distinct component: a slim horizontal strip mounted directly under the header, full width, on every screen size, so the whole harbor's headline numbers are visible without scrolling past anything, on desktop and mobile alike. It does not replace the roster panel, which still owns the fuller view of each captain, the click through to the detail popup, and now the Harbor Watch mute control too; it exists specifically to close the gap the roster panel's own tab placement leaves open on a narrow screen.
+**What we actually add.** A second, genuinely distinct component: a slim horizontal strip of one chip per captain, on every screen size, so the whole harbor's headline numbers are visible without scrolling past anything, on desktop and mobile alike. It began as a full width strip directly under the header; since the layout rebuild it sits inside the voyage header's standing line, along with the Age and Rally chips and the Fleet dock, which is still on screen on every size without taking room from the play area. It does not replace the roster panel, which still owns the fuller view of each captain, the click through to the detail popup, and now the Harbor Watch mute control too; it exists specifically to close the gap the roster panel's own tab placement leaves open on a narrow screen.
 
 **Why this fits.** It still asks for no new server data. The server already computes and sends everything this needs over `game:status`, exactly as originally proposed; only the actual gap being closed changed, from "there is no glance view at all" to "the glance view that already exists is not always on screen."
 
-**System notes.** `src/components/portmasters/FleetTicker.tsx`, a new component with its own self contained `room:members`/`game:status` subscription, the same pattern `MembersPanel.tsx` already uses rather than threading a second copy of that state down from `GameRoom.tsx`. No server change required at all.
+**System notes.** `src/components/portmasters/FleetTicker.tsx`, a new component with its own self contained `room:members`/`game:status` subscription, the same pattern `MembersPanel.tsx` already uses rather than threading a second copy of that state down from `GameRoom.tsx`; `GameRoom.tsx` passes it the roster `MembersPanel` already holds. It scrolls sideways inside its line with a fade at the edge, so any number of captains fits. No server change required at all.
 
 ## Suggested order of work
 

@@ -24,7 +24,6 @@ import {
   type Bilingual,
   type FleetTalentBranchId,
 } from "./names";
-import { fleetTier } from "./tiers";
 
 export const FLEET_TALENT_IDS = [
   "commerce_1",
@@ -184,44 +183,52 @@ export function buyFleetTalent(
   };
 }
 
-// The Talent the Council's votes buy: the most votes wins, and a tie goes to
-// the Flagship's vote, then the host's, then the earliest captain in the
-// roster who voted for one of the tied Talents. Votes for a Talent the
-// branch cannot buy yet are ignored, so a stale or doctored vote can never
-// skip a step.
+// The choice a fleet's votes settle on: the most votes wins, and a tie goes
+// to the Flagship's vote, then the host's, then the earliest captain in the
+// roster who voted for one of the tied choices. Votes from outside the
+// roster, and for a choice that is not open, are ignored. Null when nobody
+// cast a vote that counts.
+export function fleetVoteWinner<T extends string>(
+  votes: Readonly<Record<string, T>>,
+  captains: readonly { userId: string; role: string | null }[],
+  hostId: string | null,
+  open: (choice: T) => boolean,
+): T | null {
+  const tally = new Map<T, number>();
+  for (const [userId, choice] of Object.entries(votes)) {
+    if (!captains.some((c) => c.userId === userId) || !open(choice)) continue;
+    tally.set(choice, (tally.get(choice) ?? 0) + 1);
+  }
+  const best = Math.max(...tally.values());
+  const tied = [...tally.keys()].filter((c) => tally.get(c) === best);
+  const tieBreakers = [
+    captains.find((c) => c.role === "flagship")?.userId,
+    hostId,
+    ...captains.map((c) => c.userId),
+  ];
+  for (const userId of tieBreakers) {
+    const vote = userId ? votes[userId] : undefined;
+    if (vote && tied.includes(vote)) return vote;
+  }
+  return tied[0] ?? null;
+}
+
+// The Talent the Council's votes buy. Votes for a Talent the branch cannot
+// buy yet, or that the fleet's Honor cannot pay for, are ignored, so a stale
+// or doctored vote can neither skip a step nor waste the ballot.
 export function councilWinner(
   votes: Readonly<Record<string, FleetTalentId>>,
   captains: readonly { userId: string; role: string | null }[],
   hostId: string | null,
   talents: readonly FleetTalentId[],
+  honor: number,
 ): FleetTalentId | null {
-  const tally = new Map<FleetTalentId, number>();
-  for (const [userId, id] of Object.entries(votes)) {
-    if (!captains.some((c) => c.userId === userId)) continue;
-    if (!talentPurchasable(talents, id)) continue;
-    tally.set(id, (tally.get(id) ?? 0) + 1);
-  }
-  if (tally.size === 0) return null;
-  const best = Math.max(...tally.values());
-  const tied = [...tally.entries()]
-    .filter(([, votes]) => votes === best)
-    .map(([id]) => id);
-  if (tied.length === 1) return tied[0];
-  const tiedVoteOf = (userId: string | undefined): FleetTalentId | null => {
-    if (!userId) return null;
-    const vote = votes[userId];
-    return vote && tied.includes(vote) ? vote : null;
-  };
-  const flagship = captains.find((c) => c.role === "flagship")?.userId;
-  const flagshipVote = tiedVoteOf(flagship);
-  if (flagshipVote) return flagshipVote;
-  const hostVote = tiedVoteOf(hostId ?? undefined);
-  if (hostVote) return hostVote;
-  for (const captain of captains) {
-    const vote = tiedVoteOf(captain.userId);
-    if (vote) return vote;
-  }
-  return tied[0];
+  return fleetVoteWinner(
+    votes,
+    captains,
+    hostId,
+    (id) => talentPurchasable(talents, id) && talentCost(id) <= honor,
+  );
 }
 
 // Counts the Council's votes, buys the winner, and clears the ballot. Only
@@ -248,6 +255,7 @@ export function resolveFleetCouncil(
     state.captains,
     hostId,
     state.talents,
+    state.honor,
   );
   state.votes = {};
   if (!winner) return [];
@@ -261,16 +269,6 @@ export function fleetLegStartRound(difficulty: unknown, leg: number): number {
   if (leg <= 1) return 1;
   const rounds = horizonAssessmentRounds(difficulty);
   return (rounds[leg - 2] ?? 0) + 1;
-}
-
-// Whether the Fleet Council sits this leg: the opening rounds of legs 2 and
-// 3, and never the first leg or after the final Assessment.
-export function councilLegFor(difficulty: unknown, leg: number): boolean {
-  return (
-    leg >= 2 &&
-    leg <= fleetTier(difficulty).legs.length &&
-    fleetLegStartRound(difficulty, leg) > 1
-  );
 }
 
 // What one captain's save needs from the Fleet Talents for a round. Null

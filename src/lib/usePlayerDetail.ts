@@ -19,11 +19,14 @@ export type PlayerDetailData = {
   inventory: GameState["inventory"];
   workers: GameState["workers"];
   equippedModules: Module[];
-  // The ledger tail as English sentences, which every build reads.
+  // The ledger tail in English, for a reader whose build cannot read an entry.
   logs: string[];
-  // The same lines as recorded. A build from before them sends none.
+  // The same lines as recorded.
   entries?: LogLine[];
 };
+
+// How long to wait for another captain's browser before saying so.
+const ANSWER_WITHIN_MS = 6000;
 
 /**
  * Fetches another captain's cargo/workers/log on demand instead of
@@ -87,6 +90,12 @@ export function usePlayerDetail(
       if (!socket) return;
       setLoading((prev) => ({ ...prev, [targetUserId]: true }));
       socket.emit("player:detail:request", { roomId, targetUserId });
+      // The answer comes from that captain's own browser, and a phone with
+      // its screen locked never sends one.
+      setTimeout(
+        () => setLoading((prev) => ({ ...prev, [targetUserId]: false })),
+        ANSWER_WITHIN_MS,
+      );
     },
     [socket, roomId],
   );

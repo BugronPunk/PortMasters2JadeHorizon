@@ -32,26 +32,23 @@ async function main() {
   console.log("=".repeat(48));
 
   const report = (what: string, count: number) =>
-    console.log(`  ${count} ${what} removed`);
+    console.log(`  ${what} removed: ${count}`);
 
   // Ventures and loans hang off rooms, so they go when the rooms do; the
   // moderation log has no relation to anything and is cleared on its own.
-  report("game state blob(s)", (await db.gameState.deleteMany()).count);
-  report("chat message(s)", (await db.message.deleteMany()).count);
-  report("membership(s)", (await db.roomMember.deleteMany()).count);
-  report("room(s)", (await db.room.deleteMany()).count);
-  report(
-    "moderation log entr(ies)",
-    (await db.moderationLog.deleteMany()).count,
-  );
+  report("Saved voyages", (await db.gameState.deleteMany()).count);
+  report("Chat messages", (await db.message.deleteMany()).count);
+  report("Memberships", (await db.roomMember.deleteMany()).count);
+  report("Rooms", (await db.room.deleteMany()).count);
+  report("Moderation log entries", (await db.moderationLog.deleteMany()).count);
 
   if (keepUsers) {
     console.log(
       "  Keeping accounts, sessions, Renown and merits (--keep-users)",
     );
   } else {
-    report("session(s)", (await db.session.deleteMany()).count);
-    report("account(s)", (await db.user.deleteMany()).count);
+    report("Sessions", (await db.session.deleteMany()).count);
+    report("Accounts", (await db.user.deleteMany()).count);
   }
 
   console.log("=".repeat(48));

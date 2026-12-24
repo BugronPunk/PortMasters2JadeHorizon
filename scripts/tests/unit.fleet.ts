@@ -35,6 +35,7 @@ import {
   RENOWN_TITLES,
   parseStatsByDifficulty,
   recordVoyageInStats,
+  renownPayout,
 } from "../../src/lib/game/legacy";
 import { MERITS } from "../../src/lib/game/merits";
 import { localizeServerText } from "../../src/lib/i18n/serverText";
@@ -43,8 +44,6 @@ import {
   FLEET_ENDINGS,
   FLEET_ENSIGNS,
   FLEET_FORMATIONS,
-  FLEET_MERITS,
-  isFleetMeritId,
   FLEET_MODE_NAME,
   FLEET_ROLES,
   FLEET_TALENT_BRANCHES,
@@ -70,7 +69,6 @@ import {
   fleetFlagOn,
   savedPurse,
   FLEET_GUIDE,
-  FLEET_REFUSAL_CODES,
   FLEET_UI,
   applyFleetDeposit,
   captainCountText,
@@ -145,6 +143,7 @@ import {
   applyFleetTheft,
   blockadePortFor,
   bountyRedSails,
+  captainsThisLeg,
   fleetRedSailsEffects,
   fleetRedSailsNeeded,
   huntRedSails,
@@ -166,7 +165,6 @@ import {
   applyFleetVerdictBefore,
   commissionBasePrice,
   commissionDelivered,
-  commissionDeliveredBy,
   commissionLinesForLeg,
   commissionRemaining,
   commissionReward,
@@ -194,7 +192,6 @@ import {
   applyFleetTalentEffects,
   availableTalents,
   buyFleetTalent,
-  councilLegFor,
   councilWinner,
   fleetLegStartRound,
   fleetTalentEffects,
@@ -225,8 +222,6 @@ import {
   resolveFleetTiding,
   startFleetTidings,
   tidingAsksVolunteer,
-  tidingName,
-  tidingOptionName,
   tidingWinner,
   voteForTiding,
   volunteerForTiding,
@@ -742,7 +737,10 @@ test("Fleet names keep the Chinese standard and never repeat a name already in t
     ...Object.values(FLEET_TALENT_BRANCHES).flatMap((b) => b.talents),
     ...FLEET_ENSIGNS,
     ...Object.values(FLEET_ENDINGS),
-    ...Object.values(FLEET_MERITS),
+    ...FLEET_MERIT_IDS.map((id) => {
+      const merit = MERITS.find((m) => m.id === id)!;
+      return { en: merit.name, zh: merit.nameZh };
+    }),
   ];
   for (const n of items)
     assert(len(n.zh) === 4, `named item ${n.en} is four characters: ${n.zh}`);
@@ -769,7 +767,9 @@ test("Fleet names keep the Chinese standard and never repeat a name already in t
     ...RENOWN_TITLES.map((t) => t.titleZh),
     // The Fleet merits are deliberately named in MERITS too, so they are
     // not names that predate the mode.
-    ...MERITS.filter((m) => !isFleetMeritId(m.id)).map((m) => m.nameZh),
+    ...MERITS.filter(
+      (m) => !(FLEET_MERIT_IDS as readonly string[]).includes(m.id),
+    ).map((m) => m.nameZh),
     ...WORKER_TYPES.map((w) => (w as { labelZh?: string }).labelZh ?? ""),
   ]);
   for (const zh of fleetZh)
@@ -1657,7 +1657,7 @@ test("a missed Formation is applied when the fleet state arrives, and no Formati
   s.phase = 5;
   const transition = (g: GameState, logs: LogLine[]) => {
     g.money += 5;
-    logs.push("sailed");
+    logs.push({ key: "pirates.clear" });
   };
   assert(
     withFleetFormation(transition, undefined, "a") === transition,
@@ -1667,7 +1667,7 @@ test("a missed Formation is applied when the fleet state arrives, and no Formati
   const logs: LogLine[] = [];
   withFleetFormation(transition, f, "a")(s, logs);
   assertSame(s.money, before + 5, "the transition still runs");
-  assertSame(logs, ["sailed"], "and keeps its log");
+  assertSame(logs, [{ key: "pirates.clear" }], "and keeps its log");
   assertSame(
     fleetFormationMissing(s, f, "a"),
     false,
@@ -2856,6 +2856,26 @@ test("the Warship's hunt costs 15 Gold once a round; a bounty costs 10 Gold a ca
   );
 });
 
+test("a fleetmate at the Warship's port is told to wait while it may still hire", () => {
+  const s = roled("warship", null);
+  const near = (id: string) => fleetRedSailsEffects(s, id, 4)?.escortNear;
+  s.formation = formationAt(4, { c1: "Quanzhou Port", c2: "Quanzhou Port" });
+  assertSame([near("c1"), near("c2")], [false, true], "only the fleetmate");
+  s.captains[0].status = "laid_up";
+  assertSame(near("c2"), false, "a laid up Warship will not hire");
+  s.captains[0].status = "sailing";
+  assert(reportEscortCover(s, "c1", 4, "Quanzhou Port").ok, "it hires");
+  const covered = fleetRedSailsEffects(s, "c2", 4);
+  assertSame(
+    [covered?.escortNear, covered?.escortCover],
+    [false, true],
+    "then the ship is covered, with nothing left to wait for",
+  );
+  s.formation = formationAt(4, { c1: "Quanzhou Port", c2: "Goryeo Port" });
+  s.covered = null;
+  assertSame(near("c2"), false, "another port hears nothing");
+});
+
 test("the Warship's escort covers its own port for the round, and no other", () => {
   const s = roled("warship", null);
   s.formation = formationAt(4, {
@@ -2955,11 +2975,11 @@ test("the Lord strikes in the fleet settlement, and the theft rides with the ver
   if (!plan) return;
   assertSame(
     plan.verdict.thefts,
-    [{ userId: "c1", amount: 50 }],
-    "half of the richer purse",
+    [{ userId: "c1", amount: 41 }],
+    "half of the 82 Gold the richer purse holds after 18 Gold of maintenance",
   );
   assert(
-    plan.events.some((e) => e.kind === "red_sails_lord" && e.amount === 50),
+    plan.events.some((e) => e.kind === "red_sails_lord" && e.amount === 41),
     "the log says so",
   );
   const save = captainSave("TH", "me");
@@ -2967,7 +2987,7 @@ test("the Lord strikes in the fleet settlement, and the theft rides with the ver
   applyFleetTheft(save, plan.verdict, "me");
   assertSame(save.money, 80, "another captain is untouched");
   applyFleetTheft(save, plan.verdict, "c1");
-  assertSame(save.money, 30, "the struck captain loses the share");
+  assertSame(save.money, 39, "the struck captain loses the share");
   const poor = captainSave("TH", "me");
   poor.money = 20;
   applyFleetTheft(
@@ -2976,6 +2996,129 @@ test("the Lord strikes in the fleet settlement, and the theft rides with the ver
     "c1",
   );
   assertSame(poor.money, 0, "never below zero");
+});
+
+test("the Lord leaves half of what a captain has once the bills are paid, and judges the richest by it", () => {
+  for (const purse of [19, 20, 36, 60, 100, 333]) {
+    const { s, saves } = fleetWithSaves("open_waters", [purse, 18]);
+    s.redSails = RED_SAILS_LORD_FROM;
+    s.formation = formationAt(2, { c1: "Quanzhou Port", c2: "Goryeo Port" });
+    const plan = planFleetSettlement(s, 2, saves, new Map());
+    assert(plan !== null, "the fleet acted");
+    const save = saves.get("c1")!;
+    withFleetVerdict(
+      (g, l) => finishSettlement(g, l),
+      plan.verdict,
+      "c1",
+    )(save, []);
+    const kept = purse - 18;
+    assertSame(
+      save.money,
+      kept - Math.max(1, Math.floor(kept / 2)),
+      `a purse of ${purse} loses half of the ${kept} it ends the round with`,
+    );
+  }
+  // The larger purse with the larger payroll is not the richest ship.
+  const { s, saves } = fleetWithSaves("open_waters", [100, 90]);
+  const crew = saves.get("c1")!;
+  for (let i = 0; i < 6; i++)
+    crew.workers.weaver.push({
+      task: null,
+      producedCount: 0,
+      isSkilled: false,
+    });
+  s.redSails = RED_SAILS_LORD_FROM;
+  const plan = planFleetSettlement(s, 2, saves, new Map());
+  assertSame(
+    plan?.verdict.thefts,
+    [{ userId: "c2", amount: 36 }],
+    "the ship with the most left after its bills",
+  );
+});
+
+test("a Rescue covers a purse already in debt, so the captain it pays for sails on", () => {
+  for (const purse of [-20, -1, 0, 5]) {
+    const { s, saves } = fleetWithSaves("open_waters", [purse, 100]);
+    fund(s, 100);
+    const save = saves.get("c1")!;
+    assertSame(settlementShortfall(save), 18 - purse, "the debt counts");
+    const plan = planFleetSettlement(
+      s,
+      2,
+      saves,
+      new Map([["c1", settlementShortfall(save)]]),
+    );
+    assert(plan !== null, "the fleet acted");
+    assertSame(plan.verdict.rescues, { c1: 18 - purse }, "paid in full");
+    withFleetVerdict(
+      (g, l) => finishSettlement(g, l),
+      plan.verdict,
+      "c1",
+    )(save, []);
+    assertSame(
+      [save.money, save.phase, save.gameOver],
+      [0, 4, false],
+      `a purse of ${purse} pays its bills and sails on`,
+    );
+  }
+});
+
+test("Sound the Shoals always changes a port the captain can choose, when there is one to change", () => {
+  let tried = 0;
+  for (const difficulty of TIERS)
+    for (let n = 0; n < 120; n++) {
+      const save = captainSave(`SH${n}`, "a", difficulty);
+      const first = chartOptions(save);
+      save.route = [{ round: 1, port: first[n % first.length].port }];
+      save.portOfCall = null;
+      save.currentRound = 2;
+      const before = chartOptions(save).map((c) => c.port);
+      applyFleetRoleEffects(save, {
+        round: 2,
+        role: "scout",
+        extraCargoLots: 0,
+        freeReroll: false,
+        escortScale: 1,
+        shoalsRound: 2,
+      });
+      const after = chartOptions(save).map((c) => c.port);
+      tried += 1;
+      assertSame(after.length, before.length, "as many ports to choose from");
+      assertSame(
+        after.filter((p) => !before.includes(p)).length,
+        1,
+        `${difficulty} ${n}: exactly one offered port is new`,
+      );
+    }
+  assert(tried === 360, "every chart was tried");
+});
+
+test("rewards that are exactly whole are never a coin or a point short", () => {
+  const s = roled(null, null, null);
+  s.talents = ["commerce_1", "commerce_2"];
+  // 600 base value times 1.3 times 1.15 is exactly 897.
+  const price = commissionBasePrice("Hemp");
+  const units = 600 / price;
+  assert(Number.isInteger(units), "a whole count of Hemp worth 600");
+  assertSame(
+    commissionReward(s, {
+      id: "L1C1",
+      leg: 1,
+      items: [{ item: "Hemp", line: "loom", units }],
+      deliveries: {},
+      completed: false,
+      expired: false,
+    }),
+    897,
+    "the commission",
+  );
+  // 18 Reputation on Open Waters under Ensign IV is exactly 31.5.
+  assertSame(
+    renownPayout(18, 1.25 * ensignRenownMultiplier(4)),
+    32,
+    "the Renown",
+  );
+  assertSame(renownPayout(-5, 1.25), 0, "never below nothing");
 });
 
 test("the Red Sails fall by three at a leg's end, and a Broadside lifts a Blockade", () => {
@@ -3224,11 +3367,7 @@ test("deliveries are capped by the hold, complete the commission, and pay the Tr
     c.items.map((g) => g.units),
     "every good is fully delivered",
   );
-  assertSame(
-    commissionDeliveredBy(c, "c1"),
-    c.items.reduce((sum, g) => sum + g.units, 0),
-    "all of it by one captain",
-  );
+  assertSame(Object.keys(c.deliveries), ["c1"], "all of it by one captain");
   assertSame(
     rest.value.events.map((e) => e.kind),
     ["commission_delivered", "commission_completed"],
@@ -3520,7 +3659,11 @@ test("every Grand Commission event reads in both languages", () => {
     "第1航段第1份订单",
     "Chinese names the commission without Latin letters",
   );
-  assertSame(fleetCommissionName("L1C1", "en"), "L1C1", "English keeps its id");
+  assertSame(
+    fleetCommissionName("L1C1", "en"),
+    "Leg 1, Commission 1",
+    "English names it in words rather than showing its id",
+  );
   assertSame(
     fleetItemName("Brocade", "zh"),
     ITEM_NAMES_ZH.Brocade,
@@ -3716,6 +3859,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       null,
       [],
+      9,
     ),
     "commerce_1",
     "the majority wins",
@@ -3726,6 +3870,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       null,
       [],
+      9,
     ),
     "commerce_1",
     "a tie with no Flagship or host vote goes to the earliest captain",
@@ -3737,6 +3882,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       null,
       [],
+      9,
     ),
     "seamanship_1",
     "the Flagship breaks the tie",
@@ -3748,6 +3894,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       "c2",
       [],
+      9,
     ),
     "seamanship_1",
     "then the host",
@@ -3758,27 +3905,34 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       "c3",
       [],
+      9,
     ),
     "commerce_1",
     "a host who did not vote leaves it to the earliest captain",
   );
   assertSame(
-    councilWinner({ c1: "commerce_2" }, s.captains, null, []),
+    councilWinner({ c1: "commerce_2" }, s.captains, null, [], 9),
     null,
     "a vote for a locked step buys nothing",
   );
   assertSame(
-    councilWinner({ c1: "commerce_1", c2: "commerce_2" }, s.captains, null, []),
+    councilWinner(
+      { c1: "commerce_1", c2: "commerce_2" },
+      s.captains,
+      null,
+      [],
+      9,
+    ),
     "commerce_1",
     "and is ignored in the tally",
   );
   assertSame(
-    councilWinner({ ghost: "commerce_1" }, s.captains, null, []),
+    councilWinner({ ghost: "commerce_1" }, s.captains, null, [], 9),
     null,
     "a stranger's vote does not count",
   );
   assertSame(
-    councilWinner({}, s.captains, null, []),
+    councilWinner({}, s.captains, null, [], 9),
     null,
     "no votes, nothing",
   );
@@ -3799,6 +3953,17 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
     "the ballot clears and the Honor is spent",
   );
   assertSame(resolveFleetCouncil(r, null), [], "the ballot buys once");
+  // Two captains ask for a step the fleet cannot pay for, one for a step it
+  // can. The ballot is not wasted on the first.
+  r.leg = 3;
+  r.councilLeg = 3;
+  r.honor = 1;
+  r.votes = { c1: "commerce_2", c2: "seamanship_1" };
+  assertSame(
+    resolveFleetCouncil(r, "c1"),
+    [{ kind: "talent_purchased", talent: "seamanship_1", cost: 1, honor: 0 }],
+    "a Talent beyond the fleet's Honor never spoils the vote",
+  );
   const ended = fleet("open_waters", 2);
   ended.outcome = "completed";
   ended.councilLeg = 2;
@@ -3830,6 +3995,13 @@ test("votes are cast by sailing captains on the next step, and reset with the le
     { ok: false, reason: "unknown_talent" },
     "a locked step cannot be voted for",
   );
+  s.honor = 0;
+  assertSame(
+    voteForTalent(s, "c1", "commerce_1"),
+    { ok: false, reason: "not_enough_honor" },
+    "nor one the fleet cannot pay for",
+  );
+  s.honor = 1;
   assertSame(
     voteForTalent(s, "c1", "commerce_1"),
     { ok: true, value: "commerce_1" },
@@ -3856,6 +4028,7 @@ test("votes are cast by sailing captains on the next step, and reset with the le
   );
 
   const t = fleet("open_waters", 2);
+  t.honor = 1;
   assert(voteForTalent(t, "c1", "commerce_1").ok, "a first vote");
   beginNextLeg(t);
   assertSame(
@@ -3875,16 +4048,6 @@ test("the Council sits on the opening round of every leg after the first", () =>
     [1, 2, 3].map((leg) => fleetLegStartRound("monsoon", leg)),
     [1, 7, 13],
     "Monsoon on its own rounds",
-  );
-  assertSame(
-    [1, 2, 3, 4].map((leg) => councilLegFor("open_waters", leg)),
-    [false, true, true, false],
-    "legs 2 and 3, never the first or past the last",
-  );
-  assertSame(
-    [1, 2, 3].map((leg) => councilLegFor("fair_winds", leg)),
-    [false, true, false],
-    "a two leg voyage has one Council",
   );
 });
 
@@ -4371,7 +4534,6 @@ test("six tidings sail on Open Waters and Monsoon, and every name is four charac
   assertSame(FLEET_TIDING_IDS.length, 6, "six tidings");
   for (const id of FLEET_TIDING_IDS) {
     const def = FLEET_TIDINGS[id];
-    assertSame(tidingName(id), def.name, `${id} names itself`);
     assertSame(
       Array.from(def.name.zh).length,
       4,
@@ -4387,9 +4549,8 @@ test("six tidings sail on Open Waters and Monsoon, and every name is four charac
       `${id} Chinese story has no English`,
     );
     for (const optionId of ["a", "b"] as const) {
-      const name = tidingOptionName(id, optionId);
       const option = def.options[optionId];
-      assertSame(name, option.name, `${id}.${optionId} names itself`);
+      const { name } = option;
       assertSame(
         Array.from(name.zh).length,
         4,
@@ -5657,12 +5818,12 @@ test("the Almanac carries a page for every named part of Fleet", () => {
   );
 });
 
-test("a captain who leaves the harbor is laid up on autopilot", () => {
+test("a captain who leaves the harbor is laid up for good", () => {
   const s = fleet("open_waters", 3);
   assertSame(
     layUpCaptain(s, "c2"),
-    [{ kind: "laid_up", userId: "c2", rejoinLeg: 2 }],
-    "the leaving ship sits out this leg",
+    [{ kind: "laid_up", userId: "c2", rejoinLeg: null }],
+    "the leaving ship sits out the rest of the voyage",
   );
   assertSame(
     [s.captains[1].status, s.captainsAtLegStart],
@@ -5686,7 +5847,7 @@ test("a captain who leaves the harbor is laid up on autopilot", () => {
       empty.outcome,
     ],
     [
-      [{ kind: "laid_up", userId: "c1", rejoinLeg: 2 }],
+      [{ kind: "laid_up", userId: "c1", rejoinLeg: null }],
       "lost_at_sea",
       "lost_at_sea",
     ],
@@ -5695,6 +5856,61 @@ test("a captain who leaves the harbor is laid up on autopilot", () => {
   const over = fleet("open_waters", 2);
   over.outcome = "triumph";
   assertSame(layUpCaptain(over, "c1"), [], "an ended voyage takes no one else");
+});
+
+test("a departed ship owes this leg's share, then is counted no more", () => {
+  const s = fleet("monsoon", 4);
+  s.treasury = 5000;
+  // c1 is laid up by its bills and still aboard; c2 is laid up, then leaves;
+  // c3 leaves while sailing.
+  s.captains[0].status = "laid_up";
+  s.captains[1].status = "laid_up";
+  assertSame(
+    layUpCaptain(s, "c2"),
+    [{ kind: "laid_up", userId: "c2", rejoinLeg: null }],
+    "the fleet is told a laid up ship will not be back after all",
+  );
+  layUpCaptain(s, "c3");
+  assertSame(
+    [captainsThisLeg(s).length, fleetTributeDue(s)],
+    [4, 4 * 90],
+    "leg 1 still asks for four shares",
+  );
+  const kept = normalizeFleetState(JSON.parse(JSON.stringify(s)));
+  assertSame(
+    kept?.captains.map((c) => c.departedLeg),
+    [null, 1, 1, null],
+    "and a reload remembers who left",
+  );
+  for (const [leg, share] of [
+    [2, 210],
+    [3, 360],
+  ]) {
+    const rejoined = beginNextLeg(s).flatMap((e) =>
+      e.kind === "rejoined" ? [e.userId] : [],
+    );
+    assertSame(rejoined, leg === 2 ? ["c1"] : [], "only c1 comes back");
+    assertSame(
+      s.captains.map((c) => c.status),
+      ["sailing", "laid_up", "laid_up", "sailing"],
+      "the departed ships stay laid up",
+    );
+    assertSame(fleetTributeDue(s), 2 * share, "two shares are owed");
+    startFleetCommissions(s, "room", 0);
+    assertSame(
+      s.commissions
+        .filter((c) => c.leg === leg)
+        .map((c) => c.items.reduce((n, g) => n + g.units, 0)),
+      [6, 6],
+      "commissions ask three units from each of two captains",
+    );
+  }
+  startFleetAudience(s, "room", 0);
+  assertSame(s.audience?.feat, 2 * AUDIENCE_FEAT_PER_CAPTAIN, "the Feat");
+  s.redSails = 4;
+  const before = s.treasury;
+  bountyRedSails(s);
+  assertSame(before - s.treasury, 20, "a bounty costs 10 Gold for each of two");
 });
 
 test("the Fleet log is stored with the voyage, capped and read defensively", () => {
@@ -5843,7 +6059,10 @@ test("every refusal the rules or the server can send reads in both languages", (
   ].map((m) => m[1]);
   assert(serverCodes.length > 0, "the server's own refusal codes are found");
   for (const code of new Set([...coreCodes, ...serverCodes])) {
-    assert(FLEET_REFUSAL_CODES.includes(code), `${code} has text`);
+    assert(
+      fleetRefusalText(code, "en") !== fleetRefusalText("", "en"),
+      `${code} has text`,
+    );
     assert(
       !/[A-Za-z]/.test(fleetRefusalText(code, "zh")),
       `${code} Chinese has no English`,
@@ -5888,7 +6107,7 @@ test("a confirmed deposit leaves the captain's purse, never below zero", () => {
 
 suite("Isolation");
 
-test("only Fleet's own files import Fleet, plus its guarded entry points in the server, the room screen, the phase sync, the book and the conclusion", () => {
+test("only Fleet's own files import Fleet, plus its guarded entry points in the server's coordinator and phase sync, the room screen, the phase sync, the book and the conclusion", () => {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -5909,18 +6128,18 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
     {
       file: join("src", "server", "realtime.ts"),
       from: "./realtime/fleet",
-      names: [
-        "fleetAdvance",
-        "fleetDeparture",
-        "fleetStartRefusal",
-        "registerFleetHandlers",
-      ],
+      names: ["fleetDeparture", "fleetStartRefusal", "registerFleetHandlers"],
       uses: [
         [/registerFleetHandlers\(/g, 1],
-        [/fleetAdvance\(/g, 1],
         [/fleetDeparture\(/g, 1],
         [/fleetStartRefusal\(/g, 1],
       ] as [RegExp, number][],
+    },
+    {
+      file: join("src", "server", "realtime", "phases.ts"),
+      from: "./fleet",
+      names: ["fleetAdvance"],
+      uses: [[/fleetAdvance\(/g, 1]] as [RegExp, number][],
     },
     {
       file: join("src", "components", "portmasters", "GameRoom.tsx"),
@@ -5968,7 +6187,7 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
   assertSame(
     importers.sort(),
     entryPoints.map((e) => e.file).sort(),
-    "the only existing files that import Fleet are its five entry points",
+    "the only existing files that import Fleet are its entry points",
   );
   for (const entry of entryPoints) {
     const text = readFileSync(entry.file, "utf8");

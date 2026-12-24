@@ -51,7 +51,7 @@ export const FLEET_ENSIGN_RULES: Record<number, Bilingual> = {
   },
   8: {
     en: "The Red Sails cap rises to 10, and the Lord strikes twice.",
-    zh: "赤帆上限提高到 10 级，赤帆首领劫掠两次。",
+    zh: "赤帆上限提高到 10 级，赤帆首领会出手两次。",
   },
 };
 

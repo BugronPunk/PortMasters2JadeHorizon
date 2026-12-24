@@ -3,7 +3,7 @@
 //
 // Why this exists. Room membership is durable (the RoomMember table) and is
 // already the authority the realtime layer trusts: activeRosterSet in
-// src/server/realtime.ts builds each checkpoint's required roster straight
+// src/server/realtime/phases.ts builds each checkpoint's required roster straight
 // from it. The client, however, held the active room in React state only
 // (see src/app/page.tsx), so any reload dropped a captain into the Lobby
 // while the server still counted them as seated and still waited on their
@@ -50,5 +50,5 @@ export async function GET() {
   // caller's only real question is whether to restore or show the Lobby.
   if (!room) return NextResponse.json({ room: null });
 
-  return NextResponse.json({ room: { ...roomSummary(room), isMember: true } });
+  return NextResponse.json({ room: roomSummary(room) });
 }

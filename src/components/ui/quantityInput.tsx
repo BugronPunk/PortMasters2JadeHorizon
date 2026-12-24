@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+// Room for a million of anything, and none for a number too long to show.
+const MAX_DIGITS = 7;
+
 /**
  * A numeric field that can actually be typed into.
  *
@@ -19,11 +22,11 @@ import { cn } from "@/lib/utils";
  * Together those left select all and overwrite as the only workable gesture.
  *
  * So this holds a raw string draft while focused, permitting the empty field
- * and any intermediate value, and only parses, floors and clamps on commit
- * (blur, or Enter). Callers still receive a valid number and never see the
- * draft. Submission paths validate independently anyway (callBrokersFavor
- * rejects an out of range ask), so committing late is safe rather than the
- * only guard.
+ * and any intermediate value, and only rewrites what is on screen on commit
+ * (blur, or Enter). Callers always receive a valid number and never see the
+ * draft, and they receive it as it is typed: an iPhone keeps the focus in the
+ * field while its captain taps the button beside it, so a number handed over
+ * on blur alone would arrive after the offer had gone out with the old one.
  *
  * type="text" with inputMode="numeric" rather than type="number": it keeps the
  * value fully under our control, avoids the browser spinner reintroducing its
@@ -54,12 +57,16 @@ export function QuantityInput({
     if (!editing.current) setDraft(String(value));
   }, [value]);
 
+  // The number a draft stands for: within bounds, and unchanged while empty.
+  function read(raw: string) {
+    const parsed = Number.parseInt(raw, 10);
+    const next = Math.max(min, Number.isFinite(parsed) ? parsed : value);
+    return max === undefined ? next : Math.min(max, next);
+  }
+
   function commit(raw: string) {
     editing.current = false;
-    const parsed = Number.parseInt(raw, 10);
-    let next = Number.isFinite(parsed) ? parsed : value;
-    if (next < min) next = min;
-    if (max !== undefined && next > max) next = max;
+    const next = read(raw);
     setDraft(String(next));
     if (next !== value) onCommit(next);
   }
@@ -78,7 +85,10 @@ export function QuantityInput({
         editing.current = true;
         // Digits only, but the empty string is explicitly allowed so the
         // field can be cleared and retyped.
-        setDraft(e.target.value.replace(/[^0-9]/g, ""));
+        const raw = e.target.value.replace(/[^0-9]/g, "").slice(0, MAX_DIGITS);
+        setDraft(raw);
+        const next = read(raw);
+        if (raw && next !== value) onCommit(next);
       }}
       onBlur={(e) => commit(e.target.value)}
       onKeyDown={(e) => {
@@ -88,7 +98,7 @@ export function QuantityInput({
           (e.target as HTMLInputElement).blur();
         }
       }}
-      className={cn(className)}
+      className={cn("pm-num text-center font-bold", className)}
     />
   );
 }

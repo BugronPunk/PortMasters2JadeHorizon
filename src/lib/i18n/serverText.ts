@@ -69,8 +69,8 @@ const RULES: Rule[] = [
   { re: /^Invalid JSON body$/, zh: () => "请求格式有误。" },
   { re: /^Invalid input$/, zh: () => "输入内容有误。" },
   { re: /^Unauthorized$/, zh: () => "请先登录。" },
-  { re: /^Not a member of that room$/, zh: () => "你不是这座港口的成员。" },
-  { re: /^Room not found$/, zh: () => "未找到这座港口。" },
+  { re: /^Not a member of that harbor$/, zh: () => "你不是这座港口的成员。" },
+  { re: /^Harbor not found$/, zh: () => "未找到这座港口。" },
   { re: /^User not found$/, zh: () => "未找到这位船长。" },
   { re: /^Captain not found$/, zh: () => "未找到这位船长。" },
   { re: /^Sign in first\.$/, zh: () => "请先登录。" },
@@ -148,16 +148,16 @@ const RULES: Rule[] = [
     zh: (m) => `${gameName(m[1])}需达到名望等级 ${m[2]} 才能解锁。`,
   },
   {
-    re: /^A (\d+) character room code is required$/,
-    zh: (m) => `请输入 ${m[1]} 位港口码。`,
+    re: /^A (\d+) character harbor code is required$/,
+    zh: (m) => `请输入 ${m[1]} 位港口代码。`,
   },
   {
-    re: /^No room exists with that code$/,
-    zh: () => "没有这个港口码对应的港口。",
+    re: /^No harbor exists with that code$/,
+    zh: () => "没有这个港口代码对应的港口。",
   },
   {
-    re: /^This voyage has already set sail\. Ask the host to open a new room\.$/,
-    zh: () => "这段航程已经起航。请让房主另开一座港口。",
+    re: /^This voyage has already set sail\. Ask the host to open a new harbor\.$/,
+    zh: () => "这段航程已经启航。请让房主另开一座港口。",
   },
   { re: /^roomId is required$/, zh: () => "缺少港口编号。" },
   {
@@ -186,7 +186,7 @@ const RULES: Rule[] = [
   },
   {
     re: /^Today's Daily Voyage could not set sail\. Try again\.$/,
-    zh: () => "今日的每日航程未能起航，请再试一次。",
+    zh: () => "今日的每日航程未能启航，请再试一次。",
   },
 
   // ----- Socket: barters, aid, backing, ventures -----
@@ -279,19 +279,19 @@ const RULES: Rule[] = [
   },
   {
     re: /^This voyage has already set sail\.$/,
-    zh: () => "这段航程已经起航。",
+    zh: () => "这段航程已经启航。",
   },
   {
     re: /^Only the host can start the voyage\.$/,
-    zh: () => "只有房主可以起航。",
+    zh: () => "只有房主可以启航。",
   },
   {
     re: /^Need at least (\d+) captains in the harbor to set sail\.$/,
-    zh: (m) => `起航至少需要 ${m[1]} 位船长。`,
+    zh: (m) => `启航至少需要 ${m[1]} 位船长。`,
   },
   {
     re: /^A fleet can hold at most four captains\. The extra captains must leave the harbor before the fleet sets sail\.$/,
-    zh: () => "船队最多只能有四位船长：多出的船长须先离开本港，船队才能起航。",
+    zh: () => "船队最多只能有四位船长：多出的船长须先离开本港，船队才能启航。",
   },
   {
     re: /^A Daily Voyage is one attempt\. It can be resumed, but not restarted\.$/,
@@ -353,7 +353,7 @@ const RULES: Rule[] = [
       `⚓ ${m[1]} 发起了一项同舟投资：需在第 ${m[3]} 回合前筹得 ${m[2]} 金币。`,
   },
   {
-    re: /^⚓ A Convoy Venture filled! Every contributor is paid their share, times ([\d.]+)x\. This harbor's one Convoy Venture chance for this voyage has now been used\.$/,
+    re: /^⚓ A Convoy Venture filled! Every contributor is paid ([\d.]+) times their share\. This harbor's one Convoy Venture chance for this voyage has now been used\.$/,
     zh: (m) =>
       `⚓ 同舟投资已筹足！每位出资者都按出资份额获得 ${m[1]} 倍回报。本港这段航程的唯一一次同舟投资机会已经用掉。`,
   },
@@ -362,7 +362,7 @@ const RULES: Rule[] = [
     zh: () => "⚓ 同舟投资未能在期限内筹足。每位出资者都会收回部分本金。",
   },
   {
-    re: /^⚓ A Convoy Venture was cancelled: another venture in the harbor already claimed this voyage's one chance\. Every contributor gets back their full stake\.$/,
+    re: /^⚓ A Convoy Venture was canceled: another venture in the harbor already claimed this voyage's one chance\. Every contributor gets back their full stake\.$/,
     zh: () =>
       "⚓ 同舟投资已取消：本港另一项同舟投资已经占用了这段航程的唯一机会。每位出资者都会收回全部本金。",
   },
@@ -407,8 +407,8 @@ const RULES: Rule[] = [
       `请为封禁填写一条原因，最多 ${m[1]} 个字符。每位被封禁的船长都会看到。`,
   },
   {
-    re: /^Role must be moderator or player\.$/,
-    zh: () => "身份只能是版主或玩家。",
+    re: /^Role must be moderator or captain\.$/,
+    zh: () => "身份只能是版主或船长。",
   },
   {
     re: /^Only moderators and the admin can do that\.$/,
@@ -443,6 +443,10 @@ const RULES: Rule[] = [
   {
     re: /^That captain is already banned\.$/,
     zh: () => "这位船长已被封禁。",
+  },
+  {
+    re: /^That captain is banned\. Lift the ban before making them a moderator\.$/,
+    zh: () => "这位船长已被封禁。请先解除封禁，再任命为版主。",
   },
   {
     re: /^That captain is not banned\.$/,
@@ -484,14 +488,13 @@ const RULES: Rule[] = [
 
   // ----- Names the server embeds in otherwise localized payloads -----
   { re: /^Imperial Edict$/, zh: () => "朝廷敕令" },
-  { re: /^another captain$/, zh: () => "另一位船长" },
   { re: /^none given$/, zh: () => "未说明" },
   {
     re: /^Daily Voyage (\d{4}-\d{2}-\d{2})$/,
     zh: (m) => `每日航程 ${m[1]}`,
   },
   { re: /^Daily Voyage$/, zh: () => "每日航程" },
-  { re: /^Quick Start Harbor$/, zh: () => "快速港湾" },
+  { re: /^Quick Start Harbor$/, zh: () => "快速匹配港口" },
 ];
 
 export function localizeServerText(text: string, locale: Locale): string {

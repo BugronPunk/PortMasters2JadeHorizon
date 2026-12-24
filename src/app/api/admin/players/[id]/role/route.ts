@@ -21,7 +21,7 @@ export async function POST(
   const parsed = await parseJsonBody(
     req,
     Schema,
-    "Role must be moderator or player.",
+    "Role must be moderator or captain.",
   );
   if (!parsed.ok) return parsed.response;
 

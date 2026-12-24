@@ -8,42 +8,39 @@ import {
   type RoomRosterState,
 } from "@/lib/useRoomRoster";
 import { Avatar } from "./shared";
-import { cn } from "@/lib/utils";
-import { Coins, Trophy, SkullIcon } from "lucide-react";
+import { Coins, Skull, Trophy } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { phaseLabelFor } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
 
 /**
  * [MANIFEST 18: Fleet Ticker] A glance at the whole harbor without opening
- * anyone's detail popup. MembersPanel already shows the same round, phase,
- * gold, and reputation for every captain, but it sits in the right column
- * of the desktop layout and, on any screen under the lg breakpoint, it
- * lives on the Crew tab, out of sight while the Voyage tab is open. This
- * strip sits directly under the header instead, full width, on every
- * screen size, so the room's state is visible without opening a tab. The
- * live roster comes from useRoomRoster, the same hook MembersPanel uses,
+ * anyone's detail popup. MembersPanel shows the same round, phase, gold and
+ * reputation for every captain, but on any screen smaller than a laptop it
+ * lives behind the Crew tab. This line sits in the voyage header instead, on
+ * every screen size, so the room's state is visible whichever tab is open.
+ * The live roster comes from useRoomRoster, the same hook MembersPanel uses,
  * rather than threading a second copy of that state down from GameRoom.
  *
- * It renders even with a single captain. The old early return made the
- * whole layout jump down the moment a second player joined.
+ * It renders even while one captain waits alone, so the arrival of a second
+ * never moves the page. Only a solo voyage, where nobody else can ever come
+ * aboard, leaves it out (see GameRoom).
  */
 export function FleetTicker({
   socket,
   roomId,
   me,
   initialMembers,
-  solo,
   roster,
 }: {
   socket: Socket | null;
   roomId: string;
   me: PublicUser;
   initialMembers: (PublicUser & { joinedAt?: string })[];
-  solo?: boolean;
   roster?: RoomRosterState;
 }) {
   const { locale } = useLocale();
+  const zh = locale === "zh";
   const fallback = useRoomRoster(
     roster ? null : socket,
     roomId,
@@ -53,72 +50,69 @@ export function FleetTicker({
   const sorted = sortRosterByStanding(members, statuses, me.id);
 
   return (
-    <div className="pm-paper flex h-11 shrink-0 items-center overflow-hidden rounded-2xl px-2.5 [@media(max-height:520px)]:h-9">
-      <span className="mr-2 hidden shrink-0 text-[9px] font-bold tracking-[0.14em] text-muted-foreground/70 uppercase sm:inline">
-        {locale === "zh" ? "船队" : "Fleet"}
-      </span>
-      <div className="pm-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden py-1">
-        {sorted.map((m) => {
-          const st = statuses[m.id];
-          const isMe = m.id === me.id;
-          const isBankrupt = st?.phase === "bankruptcy";
-          return (
-            <div
-              key={m.id}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 whitespace-nowrap",
-                isMe
-                  ? "border-primary/25 bg-primary/[0.07]"
-                  : "border-foreground/[0.07] bg-card/55",
-              )}
-            >
-              <Avatar hue={m.avatarHue} name={m.displayName} size={20} />
-              <span className="text-[11px] font-semibold">
-                {isMe ? (locale === "zh" ? "你" : "You") : m.displayName}
+    <ul
+      className="pm-ticker pm-scroll-x"
+      aria-label={zh ? "各船长近况" : "Every captain's standing"}
+      // A keyboard needs a way to reach the captains past the edge.
+      tabIndex={0}
+    >
+      {sorted.map((m) => {
+        const st = statuses[m.id];
+        const isMe = m.id === me.id;
+        return (
+          <li key={m.id} className="pm-ticker-item" data-me={isMe || undefined}>
+            <Avatar hue={m.avatarHue} name={m.displayName} size={19} />
+            <span className="font-bold text-foreground">
+              {isMe ? (zh ? "你" : "You") : m.displayName}
+            </span>
+            {st?.phase === "bankruptcy" ? (
+              <span
+                className="flex items-center gap-1 text-vermilion-ink"
+                data-tone="rose"
+              >
+                <Skull aria-hidden /> {zh ? "破产" : "Bankrupt"}
               </span>
-              {isBankrupt ? (
-                <span className="flex items-center gap-1 text-[10px] text-rose-600 dark:text-rose-400">
-                  <SkullIcon className="h-3 w-3" />{" "}
-                  {locale === "zh" ? "破产" : "Bankrupt"}
+            ) : (
+              <>
+                <span className="pm-ticker-phase">
+                  {st
+                    ? phaseLabelFor(
+                        {
+                          phase: st.phase as GameState["phase"],
+                          currentRound: st.round,
+                        },
+                        locale,
+                      )
+                    : zh
+                      ? "正在观潮…"
+                      : "Reading the tide…"}
                 </span>
-              ) : (
-                <>
-                  <span className="text-[10px] text-muted-foreground">
-                    {st
-                      ? phaseLabelFor(
-                          {
-                            phase: st.phase as GameState["phase"],
-                            currentRound: st.round,
-                          },
-                          locale,
-                        )
-                      : locale === "zh"
-                        ? "正在观潮…"
-                        : "Reading the tide…"}
-                  </span>
-                  <span className="flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    <Coins className="h-3 w-3" /> {st ? st.gold : "…"}
-                  </span>
-                  <span className="flex items-center gap-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                    <Trophy className="h-3 w-3" /> {st ? st.reputation : "…"}
-                  </span>
-                </>
-              )}
-            </div>
-          );
-        })}
-        {sorted.length <= 1 && (
-          <span className="shrink-0 pl-1 text-[10px] whitespace-nowrap text-muted-foreground/70 italic">
-            {solo
-              ? locale === "zh"
-                ? "今日独自远航"
-                : "Sailing alone today"
-              : locale === "zh"
-                ? "等待下一位船长登船"
-                : "Waiting for the next captain to come aboard"}
-          </span>
-        )}
-      </div>
-    </div>
+                <span
+                  className="flex items-center gap-1 text-gold-ink"
+                  title={zh ? "金币" : "Gold"}
+                >
+                  <Coins aria-hidden />
+                  <b>{st ? st.gold : "…"}</b>
+                </span>
+                <span
+                  className="flex items-center gap-1 text-jade-ink"
+                  title={zh ? "声望" : "Reputation"}
+                >
+                  <Trophy aria-hidden />
+                  <b>{st ? st.reputation : "…"}</b>
+                </span>
+              </>
+            )}
+          </li>
+        );
+      })}
+      {sorted.length <= 1 && (
+        <li className="shrink-0 px-1 text-xs whitespace-nowrap text-muted-foreground">
+          {zh
+            ? "等待下一位船长登船"
+            : "Waiting for the next captain to come aboard"}
+        </li>
+      )}
+    </ul>
   );
 }

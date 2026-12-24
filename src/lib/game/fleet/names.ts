@@ -6,8 +6,7 @@
 // four characters, and every named item is exactly four. New names use
 // everyday words and common idioms rather than rare characters, and
 // unit.fleet.ts checks the lengths and that no name repeats one already in
-// the game. Only names live here; each rule's description arrives with the
-// wave that implements it.
+// the game. Only names live here.
 // =====================================================================
 
 export type Bilingual = { en: string; zh: string };
@@ -20,12 +19,10 @@ export const FLEET_MODE_NAME: Bilingual = {
 // Systems: two or four characters, like 海图, 玉印, 朝廷考核.
 export const FLEET_TERMS = {
   treasury: { en: "Fleet Treasury", zh: "船队金库" },
-  pardon: { en: "Pardon", zh: "宽限" },
   rescue: { en: "Rescue", zh: "救援" },
   laidUp: { en: "Laid Up", zh: "靠港休整" },
   formation: { en: "Formation", zh: "编队" },
   roles: { en: "Fleet Roles", zh: "船队分工" },
-  fleetOrder: { en: "Fleet Order", zh: "号令" },
   redSails: { en: "Red Sails", zh: "赤帆" },
   talents: { en: "Fleet Talents", zh: "船队天赋" },
   honor: { en: "Fleet Honor", zh: "船队荣誉" },
@@ -34,7 +31,6 @@ export const FLEET_TERMS = {
   tidings: { en: "Fleet Tidings", zh: "船队见闻" },
   audience: { en: "Imperial Audience", zh: "进宫面圣" },
   ensigns: { en: "Fleet Ensigns", zh: "船旗" },
-  gift: { en: "Gift", zh: "赠送" },
 } as const satisfies Record<string, Bilingual>;
 
 // Named items: exactly four characters, like every boon, curio and seal.
@@ -141,12 +137,4 @@ export const FLEET_ENDINGS: Record<FleetOutcome, Bilingual> = {
   completed: { en: "Voyage Complete", zh: "航程结束" },
   impounded: { en: "Impounded", zh: "船队扣押" },
   lost_at_sea: { en: "Lost at Sea", zh: "全船覆没" },
-};
-
-export const FLEET_MERITS: Record<string, Bilingual> = {
-  one_boat: { en: "One Boat", zh: "同舟共济" },
-  pillar_of_the_coffers: { en: "Pillar of the Coffers", zh: "慷慨解囊" },
-  four_seas_trader: { en: "Four Seas Trader", zh: "四海通商" },
-  red_sails_struck: { en: "Red Sails Struck", zh: "击退赤帆" },
-  lifeline: { en: "Lifeline", zh: "雪中送炭" },
 };

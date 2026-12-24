@@ -56,9 +56,6 @@ import {
 import { FINAL_ASSESSMENT_REPUTATION } from "../../src/lib/game/engine";
 import { difficultyConfig } from "../../src/lib/game/difficulty";
 import { MODULES } from "../../src/lib/game/constants";
-import { translateLogEntry } from "../../src/lib/game/logText";
-import { TIDINGS } from "../../src/lib/game/tidings";
-import { TIDINGS_ZH } from "../../src/lib/game/tidings.zh";
 import {
   createInitialGameState,
   normalizeHorizonFields,
@@ -241,7 +238,7 @@ test("the voyage rolled two Assessments, on rounds 4 and 8", () => {
   );
 });
 
-test("the solo voyage never saw an Imperial Mandate", () => {
+test("the solo voyage never saw an Emperor's Mandate", () => {
   assertEqual(scripted.sawMandate, false, "no classic mandates on Horizon");
 });
 
@@ -384,10 +381,8 @@ test("the ending flags agree with each other", () => {
   }
 });
 
-// [BILINGUAL] The ledger is written in English and translated line by line
-// when a Chinese reader opens it. A line the translator does not know falls
-// back to English, so a whole voyage is the cheapest net for a new log line
-// that shipped without its Chinese.
+// [BILINGUAL] A whole voyage is the cheapest net for a ledger message whose
+// Chinese still holds English.
 test("every ledger line the voyage wrote reads fully in Chinese", () => {
   const leaks = bot.logs
     .flatMap((entry) => renderLog(entry, "zh").split("\n"))
@@ -398,32 +393,6 @@ test("every ledger line the voyage wrote reads fully in Chinese", () => {
     leaks.length,
     0,
     `lines left in English: ${JSON.stringify(leaks.slice(0, 3))}`,
-  );
-});
-
-test("a tiding label shared by two stories keeps each story's own Chinese", () => {
-  // "Leave it" appears in more than one story. A map keyed by the label
-  // alone handed the second story the first story's Chinese line, so the
-  // full resolved line is what the translator must key on.
-  const fisher = TIDINGS.find((s) => s.id === "fishers_chest")!;
-  const scholar = TIDINGS.find((s) => s.id === "drowned_scholar")!;
-  const fisherChoice = fisher.choices.find((c) => c.label === "Leave it")!;
-  const scholarChoice = scholar.choices.find((c) => c.label === "Leave it")!;
-  const fisherLine = `📜 ${fisherChoice.label}. ${fisherChoice.outcomes[0].text}`;
-  const scholarLine = `📜 ${scholarChoice.label}. ${scholarChoice.outcomes[0].text}`;
-  const fisherZh =
-    TIDINGS_ZH.fishers_chest.choices[fisherChoice.id].outcomes[0];
-  const scholarZh =
-    TIDINGS_ZH.drowned_scholar.choices[scholarChoice.id].outcomes[0];
-  assertEqual(
-    translateLogEntry(fisherLine, "zh"),
-    `📜 ${TIDINGS_ZH.fishers_chest.choices[fisherChoice.id].label}。${fisherZh}`,
-    "the fisher's line reads with the fisher's Chinese",
-  );
-  assertEqual(
-    translateLogEntry(scholarLine, "zh"),
-    `📜 ${TIDINGS_ZH.drowned_scholar.choices[scholarChoice.id].label}。${scholarZh}`,
-    "the scholar's line reads with the scholar's Chinese",
   );
 });
 

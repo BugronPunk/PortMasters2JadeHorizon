@@ -169,7 +169,7 @@ test("what a captain buys in round 1 shapes round 2's prices through the exact s
     "round 1 produced a nonempty purchase tally",
   );
 
-  // This is the exact function src/server/realtime.ts calls (computeHarborPulse,
+  // This is the exact function src/server/realtime/phases.ts calls (computeHarborPulse,
   // now shared from src/lib/game/harborPulse.ts), not a reimplementation of
   // its formula, so this test breaks if the two ever drift apart.
   const pulse = computeHarborPulse(tally, unlockedResources("fair_winds", 1));

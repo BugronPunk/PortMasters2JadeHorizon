@@ -5,12 +5,13 @@
 // own Horizon save, which only their own client changes. When the server
 // confirms a deposit, the client applies it here, the same way a Convoy
 // Venture contribution is applied by contributeToVenture. No ledger line is
-// written, so Fleet adds nothing to the log translator Classic and Horizon
+// written, so Fleet adds nothing to the ledger catalog Classic and Horizon
 // rely on; the deposit appears in the Fleet log instead.
 // =====================================================================
 import type { LogLine } from "../logEntry";
 import { WORKER_TYPES } from "../constants";
 import { hasCurio } from "../engine/core";
+import { clearRoundBoards, clearRoundLedger } from "../engine/lifecycle";
 import { getHireCost, maintenanceDue } from "../engine/pricing";
 import type { GameState } from "../types";
 import type { FleetAdvance } from "./assessment";
@@ -60,10 +61,12 @@ export function settlementBills(state: GameState): number {
 }
 
 // [FLEET 04b] How far the purse falls short of those bills; 0 when it covers
-// them. A captain's client reports this while in Settlement, and it is the
-// Gold a Rescue would pay.
+// them. A purse a fine or a tax bill left in debt falls short by the debt as
+// well, or the Rescue would be spent and the captain still go bankrupt. A
+// captain's client reports this while in Settlement, and it is the Gold a
+// Rescue would pay.
 export function settlementShortfall(state: GameState): number {
-  return Math.max(0, settlementBills(state) - Math.max(0, state.money));
+  return Math.max(0, settlementBills(state) - state.money);
 }
 
 // [FLEET 04b] Whether the captain's own Jade Cicada will see them through a
@@ -92,6 +95,14 @@ export function applyFleetRejoin(
   state.currentRound = round;
   state.phase = 4;
   state.money = gold;
+  // The round the ship went down in was never closed, so its ledger, Boon and
+  // port would otherwise follow it here, and the coming income tax would be
+  // charged on trade from rounds ago out of the rejoining Gold.
+  if (round > downRound) {
+    clearRoundLedger(state);
+    clearRoundBoards(state);
+    state.portOfCall = null;
+  }
   for (const a of state.assessments) {
     if (a.result || a.round > round) continue;
     const verdict = settled.find((v) => v.round === a.round)?.assessment;

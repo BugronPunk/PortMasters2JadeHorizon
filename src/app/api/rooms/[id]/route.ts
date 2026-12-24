@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { jsonError, requireAuth } from "@/lib/apiAuth";
-import { PUBLIC_USER_SELECT, publicUser } from "@/lib/publicUser";
+import { PUBLIC_USER_SELECT, chatMessage } from "@/lib/publicUser";
 import { ROOM_SUMMARY_INCLUDE, roomSummary } from "@/lib/rooms";
 
 export async function GET(
@@ -25,21 +25,13 @@ export async function GET(
       },
     },
   });
-  if (!room) return jsonError("Room not found", 404);
+  if (!room) return jsonError("Harbor not found", 404);
   if (!room.members.some((m) => m.userId === user.id)) {
-    return jsonError("Not a member of that room", 403);
+    return jsonError("Not a member of that harbor", 403);
   }
 
   return NextResponse.json({
-    room: {
-      ...roomSummary(room),
-      isMember: true,
-    },
-    messages: room.messages.reverse().map((m) => ({
-      id: m.id,
-      content: m.content,
-      createdAt: m.createdAt,
-      sender: publicUser(m.sender),
-    })),
+    room: roomSummary(room),
+    messages: room.messages.reverse().map(chatMessage),
   });
 }

@@ -109,7 +109,7 @@ export function escortCost(state: GameState): number {
 }
 
 // [HORIZON 03] Whether an escort can be hired at all this round. The
-// Admiralty Envoy's edict forbids it; the Settlement screen reads this to
+// Admiralty Envoy's Edict forbids it; the Settlement screen reads this to
 // leave the escort button out rather than offer one the engine would refuse.
 export function escortAvailable(state: GameState): boolean {
   return activeEdict(state) !== "admiralty_envoy";

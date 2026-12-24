@@ -26,7 +26,7 @@ export const FLEET_UI = {
   setupFleet: { en: "Set up the Fleet", zh: "安排船队" },
   charterHostOnly: {
     en: "The host can charter this harbor as a fleet before the voyage begins.",
-    zh: "开航之前，房主可以把本港组建成船队。",
+    zh: "启航之前，房主可以把本港组建成船队。",
   },
   // [FLEET 12] The dock's short notes; each keeps its full sentence above
   // as a tooltip.
@@ -55,6 +55,7 @@ export const FLEET_UI = {
   captains: { en: "Captains", zh: "船长" },
   sailing: { en: "Sailing", zh: "航行中" },
   laidUp: FLEET_TERMS.laidUp,
+  departed: { en: "Departed", zh: "已离队" },
   feed: { en: "Fleet log", zh: "船队日志" },
   noEvents: { en: "Nothing has happened yet.", zh: "暂时还没有记录。" },
   result: { en: "Result", zh: "结果" },
@@ -67,13 +68,13 @@ export const FLEET_UI = {
   rescues: { en: "Rescues", zh: "救援" },
   waitingToStart: {
     en: "The fleet forms when the voyage begins.",
-    zh: "开航之后，船队正式成形。",
+    zh: "启航之后，船队正式成形。",
   },
   // [FLEET 06] Roles and Fleet Orders.
   roles: FLEET_TERMS.roles,
   rolePitch: {
     en: "Each captain may claim one role before the voyage. Roles are unique, and a ship without one sails as an ordinary member.",
-    zh: "开航之前，每位船长可以认领一项分工。分工不能重复，不认领的船就做普通的一员。",
+    zh: "启航之前，每位船长可以认领一项分工。分工不能重复，不认领的船就做普通的一员。",
   },
   noRole: { en: "No role", zh: "不担分工" },
   noRoleNote: {
@@ -94,7 +95,7 @@ export const FLEET_UI = {
     en: "No order has been given this leg.",
     zh: "本航段还没有号令。",
   },
-  nextEdict: { en: "Next leg's edict", zh: "下个航段敕令" },
+  nextEdict: { en: "Next leg's Edict", zh: "下个航段敕令" },
   scoutSight: { en: "Scout's sight", zh: "探路所见" },
   // [FLEET 07] The Red Sails.
   redSails: { en: "Red Sails", zh: "赤帆" },
@@ -300,7 +301,7 @@ export const FLEET_TALENT_HELP: Record<FleetTalentId, Bilingual> = {
 // [FLEET 06] What each role does for its holder, apart from its Fleet Order.
 export const FLEET_ROLE_PASSIVE: Record<FleetRoleId, Bilingual> = {
   flagship: {
-    en: "Breaks tied Council and Tiding votes; sees the next leg's edict.",
+    en: "Breaks tied Council and Tiding votes; sees the next leg's Edict.",
     zh: "定夺船队会议与船队见闻的平票；提前看到下个航段的敕令。",
   },
   merchantman: {
@@ -330,8 +331,8 @@ export function fleetText(entry: Bilingual, locale: FleetLocale): string {
 // ./events, because a log line names the captain and the target.
 export const FLEET_ORDER_HELP: Record<FleetOrderId, Bilingual> = {
   signal_flags: {
-    en: "This round every captain may reroll their boon draft once, free.",
-    zh: "本回合每位船长都能免费重抽一次福缘。",
+    en: "This round every captain may swap their boon choices once, free.",
+    zh: "本回合每位船长都能免费换一批福缘。",
   },
   open_market: {
     en: "Three extra cargo lots at this round's market.",
@@ -481,7 +482,7 @@ const REFUSALS: Record<string, Bilingual> = {
   },
   already_started: {
     en: "A fleet must be chartered before the voyage begins.",
-    zh: "船队必须在开航之前组建。",
+    zh: "船队必须在启航之前组建。",
   },
   not_horizon: {
     en: "Only a Horizon Voyage harbor can sail as a fleet.",
@@ -631,8 +632,6 @@ const REFUSALS: Record<string, Bilingual> = {
   },
 };
 
-export const FLEET_REFUSAL_CODES = Object.keys(REFUSALS);
-
 export function fleetRefusalText(code: string, locale: FleetLocale): string {
   const entry = REFUSALS[code];
   if (entry) return fleetText(entry, locale);
@@ -641,8 +640,7 @@ export function fleetRefusalText(code: string, locale: FleetLocale): string {
     : "Something went wrong with the fleet. Please try again.";
 }
 
-// The guide behind the "How a fleet sails" button. It describes the rules
-// Fleet has today; each later wave adds its own section when it lands.
+// The guide behind the "How a fleet sails" button.
 export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "One fleet, one fate", zh: "同舟共济" },
@@ -661,8 +659,8 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "The Fleet Tribute", zh: "船队贡金" },
     body: {
-      en: "At the end of each leg the Treasury pays the Fleet Tribute, the fleet's one Imperial Assessment. Each captain's Assessment card shows their own share: the Horizon Tribute through their own modifiers, such as the Imperial Clerk, the Imperial Writ, Owed a Favor or a Jade Seal. The Fleet Tribute is every share added together, and it is paid in full or not at all. Pass, and each captain is offered a Jade Curio as usual.",
-      zh: "每个航段结束时，由船队金库缴纳船队贡金，这就是船队唯一的朝廷考核。每位船长的考核卡片上显示自己那一份：远洋航程里的贡金，再算上自己的各项加减，比如朝廷书吏、皇命恩诏、欠下人情或玉印。船队贡金就是各人份额相加，要么全数缴清，要么一文不交。过关之后，每位船长照常可以挑一件玉制珍玩。",
+      en: "At the end of each leg the Treasury pays the Fleet Tribute, the fleet's one Imperial Assessment. Each captain's Assessment card shows their own share: the Horizon Tribute through their own modifiers, such as the Imperial Clerk, the Imperial Writ, Owed a Favor or a Jade Seal. The Fleet Tribute is every share added together, and it is paid in full or not at all. A captain who leaves the harbor still counts until the leg ends, and no longer after that. Pass, and each captain is offered a Jade Curio as usual.",
+      zh: "每个航段结束时，由船队金库缴纳船队贡金，这就是船队唯一的朝廷考核。每位船长的考核卡片上显示自己那一份：远洋航程里的贡金，再算上自己的各项加减，比如朝廷书吏、皇命恩诏、欠下人情或玉印。船队贡金就是各人份额相加，要么全数缴清，要么一文不交。中途离开港口的船长，到本航段结束前仍算一份，之后便不再计入。过关之后，每位船长照常可以挑一件玉制珍玩。",
     },
   },
   {
@@ -675,8 +673,8 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "Roles and orders", zh: "船队分工与号令" },
     body: {
-      en: "Before the voyage, each captain may claim one of five roles, and no role is held twice: Flagship, Merchantman, Warship, Scout or Quartermaster. A role works for the whole voyage: the Flagship breaks tied votes and sees the next leg's edict; the Merchantman takes one extra cargo lot each round and earns a tenth more on Grand Commissions while sailing; the Warship hires escorts at half price, its escort covers every ship at its port and its guard drives off the Red Sails Lord there; the Scout sees the next round's chart ports and traits; the Quartermaster cuts Rescue costs by a quarter and earns the Treasury a tenth at each leg's end. Each role also brings one Fleet Order, usable once per leg from the Sea Chart. Signal Flags makes everyone's boon reroll free that round; Open the Market adds three cargo lots; Broadside lowers the Red Sails; Sound the Shoals rerolls one chart port; Open the Stores has the Treasury pay one captain's wages, as far as the Treasury can.",
-      zh: "开航之前，每位船长可以认领五项分工之一，同一项分工只能有一位船长：领航旗舰、贸易商船、护航战船、探路快船、补给粮船。分工整段航程都有效：领航旗舰定夺平票，并提前看到下个航段的敕令；贸易商船每回合多一批货物，在航时大宗订单报酬多一成；护航战船雇用护航只要半价，护航护住同港所有船只，同港的赤帆首领会由其护航击退；探路快船提前看到下回合海图上的港口与特质；补给粮船在航时让救援费用少四分之一，并让金库在每个航段结束时多生一成利息。每项分工还各有一手号令，每个航段能在海图阶段发一次。旗语传令让本回合所有人的福缘重抽免费；大开集市多三批货物；火炮齐发让赤帆降低；另寻航路重抽一个海图港口；开仓放粮由船队金库以所有为限，替一位船长支付工钱。",
+      en: "Before the voyage, each captain may claim one of five roles, and no role is held twice: Flagship, Merchantman, Warship, Scout or Quartermaster. A role works for the whole voyage: the Flagship breaks tied votes and sees the next leg's Edict; the Merchantman takes one extra cargo lot each round and earns a tenth more on Grand Commissions while sailing; the Warship hires escorts at half price, its escort covers every ship at its port and its guard drives off the Red Sails Lord there; the Scout sees the next round's chart ports and traits; the Quartermaster cuts Rescue costs by a quarter and earns the Treasury a tenth at each leg's end. Each role also brings one Fleet Order, usable once per leg from the Sea Chart. Signal Flags makes everyone's boon swap free that round; Open the Market adds three cargo lots; Broadside lowers the Red Sails; Sound the Shoals rerolls one chart port; Open the Stores has the Treasury pay one captain's wages, as far as the Treasury can.",
+      zh: "启航之前，每位船长可以认领五项分工之一，同一项分工只能有一位船长：领航旗舰、贸易商船、护航战船、探路快船、补给粮船。分工整段航程都有效：领航旗舰定夺平票，并提前看到下个航段的敕令；贸易商船每回合多一批货物，在航时大宗订单报酬多一成；护航战船雇用护航只要半价，护航护住同港所有船只，同港的赤帆首领会由其护航击退；探路快船提前看到下回合海图上的港口与特质；补给粮船在航时让救援费用少四分之一，并让金库在每个航段结束时多生一成利息。每项分工还各有一手号令，每个航段能在海图阶段发一次。旗语传令让本回合所有人的福缘重抽免费；大开集市多三批货物；火炮齐发让赤帆降低；另寻航路重抽一个海图港口；开仓放粮由船队金库以所有为限，替一位船长支付工钱。",
     },
   },
   {
@@ -696,7 +694,7 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "Fleet Talents and the Council", zh: "船队天赋与船队会议" },
     body: {
-      en: "Passing an Assessment before the last earns the fleet two Fleet Honor, and each completed Grand Commission earns one more. The Fleet Council sits on the opening round of legs 2 and 3: every captain votes for the next Talent of one of three branches, the majority buys it as the fleet sets sail, and the Flagship, or the host, breaks a tie. A branch is bought in order, at 1, 2, 3 and 4 Honor. Commerce enriches markets, commissions and the Treasury; Seamanship calms the Red Sails, deepens the convoy's cover and lowers freight; Diplomacy reads Tidings exactly, halves edicts, grants a Pardon and lowers the Tribute.",
+      en: "Passing an Assessment before the last earns the fleet two Fleet Honor, and each completed Grand Commission earns one more. The Fleet Council sits on the opening round of legs 2 and 3: every captain votes for the next Talent of one of three branches, the majority buys it as the fleet sets sail, and the Flagship, or the host, breaks a tie. A branch is bought in order, at 1, 2, 3 and 4 Honor. Commerce enriches markets, commissions and the Treasury; Seamanship calms the Red Sails, deepens the convoy's cover and lowers freight; Diplomacy reads Tidings exactly, halves Edicts, grants a Pardon and lowers the Tribute.",
       zh: "除最后一个航段外，每通过一次考核，船队得到两点船队荣誉；每完成一份大宗订单，再加一点。船队会议在第 2、3 航段的第一回合召开：每位船长给三个分支里下一项天赋投票，启航时由多数票买下，票数相同时由领航旗舰，没有旗舰则由房主决定。每个分支按顺序买，依次花 1、2、3、4 点荣誉。经商让市场、订单和金库更丰厚；航海安抚赤帆、加深结伴护航、压低运费；外交让船队见闻显示准确概率、让敕令减半、多一次宽限，并压低贡金。",
     },
   },
@@ -714,7 +712,7 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
     title: { en: "Fleet Ensigns", zh: "船旗" },
     body: {
       en: "Before the voyage the host may set one Ensign, a hardship for the whole fleet. Ensigns stack: every lower one still applies, and each adds 10% to the Renown every captain earns. Winning a Fleet Triumph under an Ensign opens the next one on that difficulty tier. Rising Gale starts the Red Sails at 2; Pressing Decree raises fleet demands by fifteen percent; Scarce Mercy takes a Pardon away and leaves Fair Winds with 2; Empty Coffers stops Treasury interest and makes Rescues cost twenty percent more; Red Sky brings every Red Sails stage one level earlier; Thin Purses starts every captain 20 Gold lighter; Dimmed Honor takes 1 Fleet Honor off every pass; and Wrath of the Red Sails raises the cap to 10 and lets the Lord strike twice.",
-      zh: "开航之前，房主可以为整支船队设定一面船旗，作为额外的难处。船旗逐级叠加：下面的船旗一并生效，每面都让每位船长多得一成名望。在某一面船旗下赢得同舟凯旋，就能在同一海域挂上下一面。风急浪高让赤帆开局就是 2 级；朝廷加码让船队贡金提高一成半；宽限难求少一次宽限，风平浪静也只剩 2 次；金库空虚让金库不再生息，救援费用提高两成；赤帆压境让赤帆的每个阶段提前一级；盘缠不足让每位船长起始少 20 金币；荣誉难得让每次通过考核少得 1 点船队荣誉；赤帆震怒把赤帆上限提到 10 级，首领劫掠两次。",
+      zh: "启航之前，房主可以为整支船队设定一面船旗，作为额外的难处。船旗逐级叠加：下面的船旗一并生效，每面都让每位船长多得一成名望。在某一面船旗下赢得同舟凯旋，就能在同一海域挂上下一面。风急浪高让赤帆开局就是 2 级；朝廷加码让船队贡金提高一成半；宽限难求少一次宽限，风平浪静也只剩 2 次；金库空虚让金库不再生息，救援费用提高两成；赤帆压境让赤帆的每个阶段提前一级；盘缠不足让每位船长起始少 20 金币；荣誉难得让每次通过考核少得 1 点船队荣誉；赤帆震怒把赤帆上限提到 10 级，首领会出手两次。",
     },
   },
   {
@@ -727,7 +725,7 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "Rescue and Laid Up", zh: "救援与靠港休整" },
     body: {
-      en: "When a captain's purse cannot meet the round's wages and maintenance, the Treasury rescues them by paying the difference, as long as their tier still allows a Rescue: on Fair Winds whenever the Treasury can pay, on Open Waters once per captain each leg, on Monsoon Season once per captain for the whole voyage. A captain holding an unspent Jade Cicada is left to it. Otherwise the captain is laid up: their ship sits out until the next leg, then rejoins at the Shipyard with 30 Gold, keeping its modules, curios, cargo and artisans. A ship laid up on the final leg sits out the rest of the voyage, and if every ship is laid up at once, the fleet is lost.",
+      en: "When a captain's purse cannot meet the round's wages and maintenance, the Treasury rescues them by paying the difference, as long as their tier still allows a Rescue: on Fair Winds whenever the Treasury can pay, on Open Waters once per captain each leg, on Monsoon Season once per captain for the whole voyage. A captain holding an unspent Jade Cicada is left to it. Otherwise the captain is laid up: their ship sits out until the next leg, then rejoins at the Shipyard with 30 Gold, keeping its modules, curios, cargo and artisans. A ship laid up on the final leg, or whose captain has left the harbor, sits out the rest of the voyage, and if every ship is laid up at once, the fleet is lost.",
       zh: "船长的钱袋付不起本回合的工钱和维护费时，只要所在海域还允许救援，船队金库就会补上差额：风平浪静只要金库付得起就能救，碧波远航每位船长每航段一次，惊涛骇浪每位船长整段航程一次。身上还有没用过的翠玉金蝉的船长，先靠金蝉渡过难关。否则这位船长就要靠港休整：船停到下一航段，在船坞环节带着 30 金币归队，船只模块、珍玩、货物和匠人都还在。最后一个航段靠港休整的船，就停到航程结束；如果所有船同时靠港休整，船队就全船覆没了。",
     },
   },

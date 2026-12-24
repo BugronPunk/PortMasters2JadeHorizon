@@ -38,20 +38,19 @@ export function TradeLineBadge({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
+        {/* An unlit line stays in plain ink. It takes its own hue once the
+            first bonus applies, and fills in at the capstone. */}
         <span
           data-trade-line={line}
           data-trade-line-count={count ?? ""}
-          className={cn(
-            "inline-flex cursor-help items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide",
-            lit ? info.tone : "border-white/10 text-muted-foreground/70",
-            capped && "shadow-[0_0_12px_rgba(250,240,210,0.18)]",
-            className,
-          )}
+          data-tone={lit ? info.tone : "ink"}
+          data-solid={capped || undefined}
+          className={cn("pm-chip cursor-help", className)}
         >
           <span aria-hidden>{info.icon}</span>
-          <span>{lineName}</span>
+          <span className="pm-chip-text">{lineName}</span>
           {count !== null && (
-            <span className="tabular-nums opacity-80">
+            <span className="pm-num">
               {count}/{thresholds.capstone}
             </span>
           )}
@@ -59,7 +58,7 @@ export function TradeLineBadge({
       </TooltipTrigger>
       <TooltipContent>
         <div className="space-y-1">
-          <div className="font-semibold">
+          <div className="font-bold">
             {info.icon} {lineName}
             {horizon
               ? zh
@@ -69,20 +68,14 @@ export function TradeLineBadge({
           </div>
           {horizon ? (
             <>
-              <div
-                className={
-                  lit ? "text-emerald-600 dark:text-emerald-300" : "opacity-80"
-                }
-              >
+              <div className={lit ? "text-jade-ink" : "text-muted-foreground"}>
                 {zh
                   ? `${thresholds.first} 件：`
                   : `${thresholds.first} ${thresholds.first === 1 ? "piece" : "pieces"}: `}
                 {tn(info, "light", locale)}
               </div>
               <div
-                className={
-                  capped ? "text-amber-600 dark:text-amber-300" : "opacity-80"
-                }
+                className={capped ? "text-gold-ink" : "text-muted-foreground"}
               >
                 {zh
                   ? `${thresholds.capstone} 件：`
@@ -91,7 +84,7 @@ export function TradeLineBadge({
               </div>
             </>
           ) : (
-            <div className="opacity-80">
+            <div className="text-muted-foreground">
               {zh
                 ? "商路仅在远洋航程中生效。"
                 : "Trade Lines only light on a Horizon Voyage."}

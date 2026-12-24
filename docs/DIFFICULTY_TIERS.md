@@ -133,7 +133,7 @@ Difficulty is a room property. The host picks it when creating the room, it is s
 | Renown multiplier and difficulty merits at the end | `maybeConcludeVoyage` in `src/server/realtime/conclusion.ts`, with the per tier crown and best score split written to `CaptainLegacy.statsByDifficulty`                              |
 | Picking a tier                                     | The three way toggle in the create room form in `src/components/portmasters/Lobby.tsx`, plus the tier chip on every room card                                                        |
 | Seeing the tier in play                            | The chip beside the round counter in `GameStatusPanel`, the tier aware Settlement copy, and the per tier row on the Captain's Legacy card                                            |
-| Tier aware player copy                             | `tutorialSteps`, `guideText` and `tipsText` in `src/lib/game/constants.ts`, generated from the tier so voyage length, raid odds and mandate rounds never drift from the engine       |
+| Tier aware player copy                             | `tutorialSteps`, `guideText` and `tipsText` in `src/lib/game/manual.ts`, generated from the tier so voyage length, raid odds and mandate rounds never drift from the engine          |
 
 Loading a saved voyage refreshes `state.difficulty` from the room, the same way `renownLevel` is refreshed, so a save can never carry a tier the room does not have.
 
@@ -153,9 +153,9 @@ Determinism holds because everything the tier decides (card counts, raid odds, t
 
 ## 6. How it shipped, and what is still open
 
-The work went out in slices, each one shippable on its own: the framework with Fair Winds alone under its new name (no gameplay change, verified against the old constants), then Open Waters with the lobby toggle, then Monsoon Season with the corrupt broker and the three merits, then the tier aware copy and the charter banner. The flat constants the tiers replaced (`MAX_ROUNDS`, `PIRATE_ATTACK_CHANCE`, `ESCORT_COST_RATE`, `PURCHASE_CARD_COUNT`, `ORDER_CARD_COUNT`) are gone; the tier table is their only source now.
+The work went out in slices, each one shippable on its own: the framework with Fair Winds alone under its new name (no gameplay change, verified against the old constants), then Open Waters with the Lobby toggle, then Monsoon Season with the corrupt broker and the three merits, then the tier aware copy and the charter banner. The flat constants the tiers replaced (`MAX_ROUNDS`, `PIRATE_ATTACK_CHANCE`, `ESCORT_COST_RATE`, `PURCHASE_CARD_COUNT`, `ORDER_CARD_COUNT`) are gone; the tier table is their only source now.
 
-Two things from the proposal were not built. The lobby was meant to show a soft nudge on the harder tiers recommending a fuller harbor; it does not, and the start gate stays at two captains for every tier; a solo voyage needs only its captain. Telemetry for a data informed balance pass (bankruptcy rate, average final Reputation, escort uptake, mandate fill rate per tier) was never added.
+Two things from the proposal were not built. The Lobby was meant to show a soft nudge on the harder tiers recommending a fuller harbor; it does not, and the start gate stays at two captains for every tier; a solo voyage needs only its captain. Telemetry for a data informed balance pass (bankruptcy rate, average final Reputation, escort uptake, mandate fill rate per tier) was never added.
 
 Still open: the balance itself. Open Waters and Monsoon have been played but not tuned against real data, and the mandate rewards and second half raid odds are the values most likely to move once they are.
 
@@ -178,4 +178,4 @@ Still open: the balance itself. Open Waters and Monsoon have been played but not
 | Monsoon becomes brutally swingy (38 percent wipe plus corruption) | Midpoint gating keeps the first half calmer; escort and financial aid are the release valves; a partial loss knob stays in reserve if playtests demand it. |
 | Multiplayer desync if the tier is not uniform                     | Room sourced tier, refreshed on load, saves wiped on restart (section 5).                                                                                  |
 | Balance drift between the config and the UI copy                  | One source of truth in `difficulty.ts`; every chip, banner and tutorial line reads the same record, so numbers and prose cannot diverge.                   |
-| Players not understanding what a tier changes                     | A tagline and summary on the create room toggle, a tier chip in the lobby and in play, and tutorial text generated from the tier itself.                   |
+| Players not understanding what a tier changes                     | A tagline and summary on the create room toggle, a tier chip in the Lobby and in play, and tutorial text generated from the tier itself.                   |

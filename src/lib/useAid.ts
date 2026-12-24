@@ -18,7 +18,7 @@ export type {
 
 /**
  * Phase 3's shared "I'm short, can someone help" board: a thin relay
- * around the aid:* socket events (see src/server/realtime.ts), kept
+ * around the aid:* socket events (see src/server/realtime/aid.ts), kept
  * separate from GameState the same way useBarter is, since an open
  * request is real room wide state no single client's deterministic
  * engine can compute on its own. This hook only tracks the board and

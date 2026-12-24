@@ -17,8 +17,9 @@
 // other Fleet hooks.
 // =====================================================================
 import { createRng, pick, type Rng } from "../rng";
-import { fleetLegStartRound } from "./talents";
+import { fleetLegStartRound, fleetVoteWinner } from "./talents";
 import type { FleetEvent } from "./events";
+import { sailingCaptain, storedLeg } from "./shared";
 import type { GameState } from "../types";
 import type { Bilingual } from "./names";
 import { lowerRedSails } from "./redsails";
@@ -116,7 +117,7 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
   gathering_storm: {
     name: { en: "A Gathering Storm", zh: "海上风浪" },
     story: {
-      en: "Grey clouds gather off the bow, and the harbor pilots argue over the safest course.",
+      en: "Gray clouds gather off the bow, and the harbor pilots argue over the safest course.",
       zh: "船头前乌云聚集，港里的引水人争论着哪条航路最稳当。",
     },
     options: {
@@ -258,17 +259,6 @@ export function isFleetTidingOptionId(
   return raw === "a" || raw === "b";
 }
 
-export function tidingName(id: FleetTidingId): Bilingual {
-  return FLEET_TIDINGS[id].name;
-}
-
-export function tidingOptionName(
-  id: FleetTidingId,
-  option: FleetTidingOptionId,
-): Bilingual {
-  return FLEET_TIDINGS[id].options[option].name;
-}
-
 // Whether an answer on this tiding asks for a volunteer.
 export function tidingAsksVolunteer(id: FleetTidingId): boolean {
   const options = FLEET_TIDINGS[id].options;
@@ -348,11 +338,8 @@ export function voteForTiding(
   userId: string,
   option: FleetTidingOptionId,
 ): FleetTidingResult<FleetTidingOptionId> {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg)
     return { ok: false, reason: "no_tiding" };
@@ -375,11 +362,8 @@ export function volunteerForTiding(
   },
   userId: string,
 ): FleetTidingResult<string> {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg)
     return { ok: false, reason: "no_tiding" };
@@ -392,41 +376,14 @@ export function volunteerForTiding(
   return { ok: true, value: userId };
 }
 
-// The answer the fleet chose: the most votes wins, and a tie goes to the
-// Flagship's vote, then the host's, then the earliest captain in the roster
-// who voted for one of the tied answers. Null when nobody voted.
+// The answer the fleet chose, by the same count as a Council. Null when
+// nobody voted.
 export function tidingWinner(
   votes: Readonly<Record<string, FleetTidingOptionId>>,
   captains: readonly { userId: string; role: string | null }[],
   hostId: string | null,
 ): FleetTidingOptionId | null {
-  const tally = new Map<FleetTidingOptionId, number>();
-  for (const [userId, option] of Object.entries(votes)) {
-    if (!captains.some((c) => c.userId === userId)) continue;
-    if (!isFleetTidingOptionId(option)) continue;
-    tally.set(option, (tally.get(option) ?? 0) + 1);
-  }
-  if (tally.size === 0) return null;
-  const best = Math.max(...tally.values());
-  const tied = [...tally.entries()]
-    .filter(([, votes]) => votes === best)
-    .map(([option]) => option);
-  if (tied.length === 1) return tied[0];
-  const tiedVoteOf = (userId: string | undefined | null) => {
-    if (!userId) return null;
-    const vote = votes[userId];
-    return vote && tied.includes(vote) ? vote : null;
-  };
-  const flagship = captains.find((c) => c.role === "flagship")?.userId;
-  const flagshipVote = tiedVoteOf(flagship);
-  if (flagshipVote) return flagshipVote;
-  const hostVote = tiedVoteOf(hostId);
-  if (hostVote) return hostVote;
-  for (const captain of captains) {
-    const vote = tiedVoteOf(captain.userId);
-    if (vote) return vote;
-  }
-  return tied[0];
+  return fleetVoteWinner(votes, captains, hostId, isFleetTidingOptionId);
 }
 
 type FleetTidingOutcome = {
@@ -514,7 +471,7 @@ export function resolveFleetTiding(
 // What one captain's save needs from the tiding for a round: the volunteer
 // sits out Port Purchase on the leg's opening round. Null for every other
 // captain, every other round, and outside a Fleet Voyage.
-export type FleetTidingEffects = {
+type FleetTidingEffects = {
   round: number;
   skipPurchase: boolean;
 };
@@ -586,13 +543,7 @@ export function normalizeFleetTiding(
 ): FleetTiding | null {
   if (!raw || typeof raw !== "object") return null;
   const x = raw as Record<string, unknown>;
-  const leg =
-    typeof x.leg === "number" &&
-    Number.isInteger(x.leg) &&
-    x.leg >= 1 &&
-    x.leg <= legs
-      ? x.leg
-      : null;
+  const leg = storedLeg(x.leg, legs);
   if (leg === null) return null;
   if (!isFleetTidingId(x.id)) return null;
   const roll =

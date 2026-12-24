@@ -17,7 +17,7 @@
 //   fleet:state    {roomId}                 any captain; starts the fleet
 //                                           state once the voyage has begun
 //   fleet:deposit  {roomId, amount, purse}  a sailing captain
-//   fleet:bills    {roomId, round, shortfall}  a captain in Settlement
+//   fleet:bills    {roomId, round, epoch, shortfall}  a captain in Settlement
 //                                           reporting their own shortfall
 //   fleet:courses  {roomId, round, epoch, port}  a captain on the Sea Chart
 //                                           reporting their course
@@ -55,7 +55,7 @@
 // item, units} to the deliverer, fleet:levied {roomId, item, units} to the
 // Levy's deliverer, and fleet:error {roomId, code} to the asking socket.
 //
-// [FLEET 04, 04b, 05] fleetAdvance, called from maybeAdvance in realtime.ts,
+// [FLEET 04, 04b, 05] fleetAdvance, called from maybeAdvance in phases.ts,
 // settles Rescues, lay ups and, on a leg's last round, the shared Assessment
 // as the room leaves Settlement, and the round's Formation as it leaves the
 // Sea Chart. It returns the payload that travels with that phase advance.
@@ -65,13 +65,13 @@
 // room's checkpoint, so one can only be given while the room is on the Sea
 // Chart, and are recorded in the fleet state for every client to apply.
 // =====================================================================
-import type { Socket } from "socket.io";
 import { db } from "../../lib/db";
 import { normalizeDifficulty } from "../../lib/game/difficulty";
 import { parseStatsByDifficulty } from "../../lib/game/legacy";
 import type { GameState } from "../../lib/game/types";
 import {
   bountyRedSails,
+  captainsThisLeg,
   charterRefusal,
   chartedStartRefusal,
   claimFleetRole,
@@ -122,15 +122,11 @@ import {
   type FleetRoleMap,
   type FleetState,
 } from "../../lib/game/fleet";
-import type { Checkpoint, RealtimeShared, SocketState } from "./context";
+import type { Checkpoint, RealtimeShared, RoomSocketTools } from "./context";
 
-export function fleetEnabled(): boolean {
+function fleetEnabled(): boolean {
   return fleetFlagOn(process.env.FLEET_ENABLED);
 }
-
-type RequireRoomSocket = (payload?: {
-  roomId?: string;
-}) => Promise<{ s: SocketState; roomId: string } | null>;
 
 type FleetPayload = {
   roomId?: string;
@@ -150,30 +146,62 @@ type FleetPayload = {
   ensign?: unknown;
 };
 
-// [FLEET 04b] Each captain's own shortfall for this round's bills, as their
-// client last reported it while in Settlement. Kept in memory: a server that
-// restarts mid round falls back on each captain's stored save.
-const billReports = new Map<
-  string,
-  Map<string, { round: number; shortfall: number }>
->();
+// What a captain's move came to: a refusal code, nothing at all, or events.
+type FleetMove =
+  | string
+  | null
+  | {
+      events: FleetEvent[];
+      confirm?: { event: string; body: Record<string, unknown> };
+    };
 
-function billReportsFor(roomId: string, round: number): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const [userId, report] of billReports.get(roomId) ?? [])
-    if (report.round === round) out.set(userId, report.shortfall);
-  return out;
+// The refusal a move gets outside its own phase.
+const WRONG_PHASE = {
+  chart: "not_on_chart",
+  "2": "not_trading",
+  "3": "invalid_round",
+} as const;
+
+function isCount(value: unknown, min = 0): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min;
 }
 
-// [FLEET 05] Each captain's course for the round, as their client last
-// reported it while on the Sea Chart. Kept in memory like the bill reports:
-// a server that restarts mid round falls back on each captain's stored save.
-// The voyage epoch rides along, so a restarted voyage never inherits the
-// previous one's course for the same round.
-const courseReports = new Map<
-  string,
-  Map<string, { epoch: number; round: number; port: string }>
->();
+// What each captain's client last reported for the round: their shortfall in
+// Settlement [FLEET 04b] and their course on the Sea Chart [FLEET 05]. Kept
+// in memory: a server that restarts mid round falls back on each captain's
+// stored save. The voyage epoch rides along, so a restarted voyage never
+// inherits the previous one's report for the same round.
+type Report<T> = { epoch: number; round: number; value: T };
+type Reports<T> = Map<string, Map<string, Report<T>>>;
+
+const billReports: Reports<number> = new Map();
+const courseReports: Reports<string> = new Map();
+
+// Files one report, dropping any the room has moved past.
+function fileReport<T>(
+  reports: Reports<T>,
+  roomId: string,
+  userId: string,
+  report: Report<T>,
+): void {
+  const current = [...(reports.get(roomId) ?? [])].filter(
+    ([, r]) => r.epoch === report.epoch && r.round === report.round,
+  );
+  reports.set(roomId, new Map([...current, [userId, report]]));
+}
+
+function reportsFor<T>(
+  reports: Reports<T>,
+  roomId: string,
+  epoch: number,
+  round: number,
+): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const [userId, report] of reports.get(roomId) ?? [])
+    if (report.epoch === epoch && report.round === round)
+      out.set(userId, report.value);
+  return out;
+}
 
 // Every leg's content (Grand Commissions, Fleet Tidings and the final leg's
 // Imperial Audience) is drawn together from the room's shared seed.
@@ -189,30 +217,18 @@ function startLegContent(
   ];
 }
 
-function coursesFor(
-  roomId: string,
-  epoch: number,
-  round: number,
-): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const [userId, report] of courseReports.get(roomId) ?? [])
-    if (report.epoch === epoch && report.round === round)
-      out.set(userId, report.port);
-  return out;
-}
-
-// Every fleet captain's stored save, or null where it cannot be read.
+// Every named captain's stored save, or null where it cannot be read.
 async function loadSaves(
   roomId: string,
-  state: FleetState,
+  captains: readonly { userId: string }[],
 ): Promise<Map<string, GameState | null>> {
   const rows = await db.gameState.findMany({
-    where: { roomId, userId: { in: state.captains.map((c) => c.userId) } },
+    where: { roomId, userId: { in: captains.map((c) => c.userId) } },
     select: { userId: true, data: true },
   });
   const byUser = new Map(rows.map((r) => [r.userId, r.data]));
   return new Map(
-    state.captains.map((c) => {
+    captains.map((c) => {
       const save = parseJson(byUser.get(c.userId) ?? null);
       return [
         c.userId,
@@ -220,6 +236,14 @@ async function loadSaves(
       ];
     }),
   );
+}
+
+async function loadSave(roomId: string, userId: string) {
+  const row = await db.gameState.findUnique({
+    where: { userId_roomId: { userId, roomId } },
+    select: { data: true },
+  });
+  return row?.data;
 }
 
 function loadRoom(roomId: string) {
@@ -253,7 +277,9 @@ function parseJson(raw: string | null): unknown {
   }
 }
 
-async function saveState(rowId: string, state: FleetState) {
+// The row's state column holds the roster before the voyage and the fleet
+// state once it has begun.
+async function saveRow(rowId: string, state: FleetState | FleetRoster) {
   await db.fleetVoyage.update({
     where: { id: rowId },
     data: { state: JSON.stringify(state) },
@@ -270,17 +296,14 @@ async function captainShares(
 ): Promise<number[]> {
   const round = fleetLegRound(state.difficulty, state.leg);
   const fallback = fleetFallbackShare(state);
-  if (round === null) return state.captains.map(() => fallback);
-  const saves = await db.gameState.findMany({
-    where: { roomId, userId: { in: state.captains.map((c) => c.userId) } },
-    select: { userId: true, data: true },
-  });
-  const byUser = new Map(saves.map((s) => [s.userId, s.data]));
-  return state.captains.map((c) => {
-    const save = parseJson(byUser.get(c.userId) ?? null);
-    if (!save || typeof save !== "object") return fallback;
+  const captains = captainsThisLeg(state);
+  if (round === null) return captains.map(() => fallback);
+  const saves = await loadSaves(roomId, captains);
+  return captains.map((c) => {
+    const save = saves.get(c.userId);
+    if (!save) return fallback;
     try {
-      return fleetShare(save as GameState, round) ?? fallback;
+      return fleetShare(save, round) ?? fallback;
     } catch {
       return fallback;
     }
@@ -310,13 +333,6 @@ function rolesFromState(state: FleetState): FleetRoleMap {
 // holds the roster instead.
 function loadRoster(raw: string | null): FleetRoster | null {
   return normalizeFleetRoster(parseJson(raw));
-}
-
-async function saveRoster(rowId: string, roster: FleetRoster) {
-  await db.fleetVoyage.update({
-    where: { id: rowId },
-    data: { state: JSON.stringify(roster) },
-  });
 }
 
 // [FLEET 11] The highest Ensign the host has unlocked on this room's tier,
@@ -376,7 +392,7 @@ async function broadcast(
 //            (see planFleetFormation), saved in the fleet state.
 //   "3"      Rescues and lay ups for captains whose purse cannot meet this
 //            round's bills, and on a leg's last round the shared Assessment.
-// realtime.ts sends what this returns with that phase advance, so every
+// maybeAdvance sends what this returns with that phase advance, so every
 // captain applies the same decision at the same moment (see
 // withFleetVerdict and withFleetFormation). Returns nothing, and changes
 // nothing, unless Fleet is switched on, this harbor sails as a fleet, and the
@@ -397,11 +413,11 @@ export async function fleetAdvance(
       const state = row ? normalizeFleetState(parseJson(row.state)) : null;
       if (!row || !state || state.outcome) return undefined;
       if (phase === "chart") {
-        const saves = await loadSaves(roomId, state);
+        const saves = await loadSaves(roomId, state.captains);
         const plan = planFleetFormation(
           state,
           round,
-          coursesFor(roomId, room.voyageEpoch, round),
+          reportsFor(courseReports, roomId, room.voyageEpoch, round),
           saves,
           fleetFormationSeed(roomId, room.voyageEpoch, round),
         );
@@ -434,7 +450,7 @@ export async function fleetAdvance(
         );
         const events = [...council, ...tiding, ...plan.events, ...redSails];
         rememberFleetEvents(state, events);
-        await saveState(row.id, state);
+        await saveRow(row.id, state);
         await broadcast(shared, roomId, state, events);
         return { fleetFormation: plan.formation };
       }
@@ -442,8 +458,8 @@ export async function fleetAdvance(
       const plan = planFleetSettlement(
         state,
         round,
-        await loadSaves(roomId, state),
-        billReportsFor(roomId, round),
+        await loadSaves(roomId, state.captains),
+        reportsFor(billReports, roomId, room.voyageEpoch, round),
       );
       if (!plan) return undefined;
       // [FLEET 08] A new leg brings its Grand Commissions with it, drawn from
@@ -456,7 +472,7 @@ export async function fleetAdvance(
         events.push(...startLegContent(state, seed, room.voyageEpoch));
       }
       rememberFleetEvents(state, events);
-      await saveState(row.id, state);
+      await saveRow(row.id, state);
       await broadcast(shared, roomId, state, events);
       return { fleet: plan.verdict };
     });
@@ -481,7 +497,7 @@ export async function fleetStartRefusal(
 }
 
 // [FLEET 12] A captain who leaves the harbor during a fleet voyage stays on
-// the roster as a laid up ship, on autopilot to the next leg. Called from the
+// the roster as a ship laid up for the rest of the voyage. Called from the
 // room's own departure sync, after the membership row is gone and before the
 // ready gate is read again, so a fleet never waits on a seat that left.
 // Returns without touching anything unless Fleet is switched on and this
@@ -502,7 +518,7 @@ export async function fleetDeparture(
       const events = layUpCaptain(state, userId);
       if (events.length === 0) return;
       rememberFleetEvents(state, events);
-      await saveState(row.id, state);
+      await saveRow(row.id, state);
       await broadcast(shared, roomId, state, events);
     });
   } catch (err) {
@@ -511,9 +527,8 @@ export async function fleetDeparture(
 }
 
 export function registerFleetHandlers(
-  socket: Socket,
   shared: RealtimeShared,
-  requireRoomSocket: RequireRoomSocket,
+  { socket, safeOn, requireRoomSocket }: RoomSocketTools,
   getCheckpoint: (roomId: string) => Promise<Checkpoint>,
 ): void {
   if (!fleetEnabled()) return;
@@ -522,19 +537,7 @@ export function registerFleetHandlers(
     socket.emit("fleet:error", { roomId, code });
   };
 
-  // The same guard realtime.ts gives its own events: a failure inside an
-  // async handler is logged, never left as an unhandled rejection that could
-  // take the whole server down.
-  const on = (
-    event: string,
-    handler: (payload?: FleetPayload) => Promise<void>,
-  ) => {
-    socket.on(event, (payload?: FleetPayload) => {
-      handler(payload).catch((err) => {
-        console.error(`[realtime:${event}]`, err);
-      });
-    });
-  };
+  const on = safeOn<FleetPayload | undefined>;
 
   on("fleet:charter", async (payload) => {
     const ctx = await requireRoomSocket(payload);
@@ -587,7 +590,7 @@ export function registerFleetHandlers(
           events = startLegContent(stored, seed, room.voyageEpoch);
           if (events.length) {
             rememberFleetEvents(stored, events);
-            await saveState(row.id, stored);
+            await saveRow(row.id, stored);
           }
         }
         socket.emit("fleet:state", {
@@ -640,312 +643,222 @@ export function registerFleetHandlers(
         ...startLegContent(made.value, seed, room.voyageEpoch),
       ];
       rememberFleetEvents(made.value, openingEvents);
-      await saveState(row.id, made.value);
+      await saveRow(row.id, made.value);
       await broadcast(shared, roomId, made.value, openingEvents);
     });
   });
 
+  // Changes to the roster, before the voyage begins.
+  const onRoster = (
+    event: string,
+    change: (move: {
+      payload: FleetPayload | undefined;
+      userId: string;
+      room: NonNullable<Awaited<ReturnType<typeof loadRoom>>>;
+      roster: FleetRoster;
+    }) => string | null | Promise<string | null>,
+  ) =>
+    on(event, async (payload) => {
+      const ctx = await requireRoomSocket(payload);
+      if (!ctx) return;
+      const { s, roomId } = ctx;
+      await shared.withRoomLock(roomId, async () => {
+        const room = await loadRoom(roomId);
+        if (!room) return refuse(roomId, "unknown_room");
+        if (room.started) return refuse(roomId, "already_started");
+        const row = await loadRow(roomId, room.voyageEpoch);
+        if (!row) return refuse(roomId, "no_fleet");
+        const roster = loadRoster(row.state) ?? {
+          version: 0,
+          roles: {},
+          ensign: 0,
+        };
+        const refusal = await change({
+          payload,
+          userId: s.userId,
+          room,
+          roster,
+        });
+        if (refusal) return refuse(roomId, refusal);
+        await saveRow(row.id, roster);
+        await broadcast(shared, roomId, null, [], roster);
+      });
+    });
+
+  // Changes to the fleet state, once the voyage has begun. A move names the
+  // phase it belongs to, and answers with a refusal code, with null to ignore
+  // a payload no client of ours sends, or with what happened. `confirm` tells
+  // the captain's own client to take what it gave from its save.
+  const onVoyage = (
+    event: string,
+    phase: keyof typeof WRONG_PHASE | null,
+    play: (move: {
+      payload: FleetPayload;
+      roomId: string;
+      userId: string;
+      state: FleetState;
+      round: number;
+    }) => FleetMove | Promise<FleetMove>,
+  ) =>
+    on(event, async (payload) => {
+      const ctx = await requireRoomSocket(payload);
+      if (!ctx) return;
+      const { s, roomId } = ctx;
+      await shared.withRoomLock(roomId, async () => {
+        const room = await loadRoom(roomId);
+        if (!room) return refuse(roomId, "unknown_room");
+        const row = await loadRow(roomId, room.voyageEpoch);
+        const state = row ? normalizeFleetState(parseJson(row.state)) : null;
+        if (!row || !state) return refuse(roomId, "no_fleet");
+        const cp = await getCheckpoint(roomId);
+        if (phase && cp.phase !== phase)
+          return refuse(roomId, WRONG_PHASE[phase]);
+        const move = await play({
+          payload: payload ?? {},
+          roomId,
+          userId: s.userId,
+          state,
+          round: cp.round,
+        });
+        if (move === null) return;
+        if (typeof move === "string") return refuse(roomId, move);
+        rememberFleetEvents(state, move.events);
+        await saveRow(row.id, state);
+        if (move.confirm)
+          shared.emitToUser(s.userId, move.confirm.event, {
+            roomId,
+            ...move.confirm.body,
+          });
+        await broadcast(shared, roomId, state, move.events);
+      });
+    });
+
   // [FLEET 06] A captain claims or releases a role before the voyage. Roles
   // are unique; the first claim wins and the roster is broadcast to the
   // room, so every captain's picker shows the same fleet.
-  on("fleet:role", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
+  onRoster("fleet:role", ({ payload, userId, roster }) => {
     const role = payload?.role;
-    if (role !== null && !isFleetRole(role))
-      return refuse(roomId, "invalid_role");
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      if (room.started) return refuse(roomId, "already_started");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      if (!row) return refuse(roomId, "no_fleet");
-      const roster = loadRoster(row.state) ?? {
-        version: 0,
-        roles: {},
-        ensign: 0,
-      };
-      const refusal = claimFleetRole(roster, s.userId, role);
-      if (refusal) return refuse(roomId, refusal);
-      await saveRoster(row.id, roster);
-      await broadcast(shared, roomId, null, [], roster);
-    });
+    if (role !== null && !isFleetRole(role)) return "invalid_role";
+    return claimFleetRole(roster, userId, role);
   });
 
   // [FLEET 11] The host sets the fleet's Ensign before the voyage, from the
   // levels their own record has opened. Everyone sees the choice; only the
   // host may change it, and only before the fleet sails.
-  on("fleet:ensign", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
+  onRoster("fleet:ensign", async ({ payload, userId, room, roster }) => {
     const ensign = payload?.ensign;
-    if (!isFleetEnsignLevel(ensign)) return refuse(roomId, "unknown_ensign");
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      if (room.hostId !== s.userId) return refuse(roomId, "not_host");
-      if (room.started) return refuse(roomId, "already_started");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      if (!row) return refuse(roomId, "no_fleet");
-      const unlocked = await ensignsUnlockedFor(room.hostId, room.difficulty);
-      if (ensign > unlocked) return refuse(roomId, "ensign_locked");
-      const roster = loadRoster(row.state) ?? {
-        version: 0,
-        roles: {},
-        ensign: 0,
-      };
-      setFleetEnsign(roster, ensign);
-      await saveRoster(row.id, roster);
-      await broadcast(shared, roomId, null, [], roster);
-    });
+    if (!isFleetEnsignLevel(ensign)) return "unknown_ensign";
+    if (room.hostId !== userId) return "not_host";
+    const unlocked = await ensignsUnlockedFor(room.hostId, room.difficulty);
+    if (ensign > unlocked) return "ensign_locked";
+    setFleetEnsign(roster, ensign);
+    return null;
   });
 
   // [FLEET 06] A role holder gives this leg's Fleet Order. Only while the
   // room is on the Sea Chart, only once per leg, and an Open the Stores only
   // while the Treasury holds something. The order is recorded in the fleet
   // state, which every captain's client reads and applies.
-  on("fleet:order", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
+  onVoyage("fleet:order", "chart", ({ payload, userId, state, round }) => {
     const target =
-      typeof payload?.target === "string" ? payload.target : undefined;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "chart") return refuse(roomId, "not_on_chart");
-      const result = placeFleetOrder(
-        state,
-        s.userId,
-        cp.round,
-        target,
-        state.treasury > 0,
-      );
-      if (!result.ok) return refuse(roomId, result.reason);
-      const event: FleetEvent = {
-        kind: "order_used",
-        userId: result.value.userId,
-        role: result.value.role,
-        order: result.value.order,
-        ...(result.value.targetUserId
-          ? { targetUserId: result.value.targetUserId }
-          : {}),
-      };
-      rememberFleetEvents(state, [event]);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, [event]);
-    });
+      typeof payload.target === "string" ? payload.target : undefined;
+    const result = placeFleetOrder(
+      state,
+      userId,
+      round,
+      target,
+      state.treasury > 0,
+    );
+    if (!result.ok) return result.reason;
+    const { role, order, targetUserId } = result.value;
+    return {
+      events: [
+        {
+          kind: "order_used",
+          userId: result.value.userId,
+          role,
+          order,
+          ...(targetUserId ? { targetUserId } : {}),
+        },
+      ],
+    };
   });
+
+  const councilRound = (state: FleetState) =>
+    fleetLegStartRound(state.difficulty, state.leg);
 
   // [FLEET 09] A captain votes at the Fleet Council, on the Sea Chart of the
   // leg's opening round. The ballot is counted as the room sets sail, so a
   // captain may change their vote until then. Any captain may abstain by
   // never voting; the server never needs a second event for it.
-  on("fleet:vote", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    const talent = payload?.talent;
-    if (!isFleetTalentId(talent)) return refuse(roomId, "unknown_talent");
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "chart") return refuse(roomId, "not_on_chart");
-      if (
-        state.councilLeg !== state.leg ||
-        cp.round !== fleetLegStartRound(state.difficulty, state.leg)
-      )
-        return refuse(roomId, "no_council");
-      const result = voteForTalent(state, s.userId, talent);
-      if (!result.ok) return refuse(roomId, result.reason);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, []);
-    });
+  onVoyage("fleet:vote", "chart", ({ payload, userId, state, round }) => {
+    const { talent } = payload;
+    if (!isFleetTalentId(talent)) return "unknown_talent";
+    if (state.councilLeg !== state.leg || round !== councilRound(state))
+      return "no_council";
+    const result = voteForTalent(state, userId, talent);
+    return result.ok ? { events: [] } : result.reason;
   });
 
   // [FLEET 10] A captain answers this leg's Fleet Tiding, on the Sea Chart
   // of the leg's opening round, or claims the volunteer's place. The ballot
   // is counted as the room sets sail, so a captain may change their answer
   // until then; the first volunteer claim wins.
-  on("fleet:tiding", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    const option = payload?.option;
-    if (!isFleetTidingOptionId(option)) return refuse(roomId, "unknown_tiding");
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "chart") return refuse(roomId, "not_on_chart");
-      if (
-        !state.tiding ||
-        state.tiding.leg !== state.leg ||
-        cp.round !== fleetLegStartRound(state.difficulty, state.leg)
-      )
-        return refuse(roomId, "no_tiding");
-      const result = voteForTiding(state, s.userId, option);
-      if (!result.ok) return refuse(roomId, result.reason);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, []);
-    });
+  const tidingOpen = (state: FleetState, round: number) =>
+    state.tiding?.leg === state.leg && round === councilRound(state);
+
+  onVoyage("fleet:tiding", "chart", ({ payload, userId, state, round }) => {
+    const { option } = payload;
+    if (!isFleetTidingOptionId(option)) return "unknown_tiding";
+    if (!tidingOpen(state, round)) return "no_tiding";
+    const result = voteForTiding(state, userId, option);
+    return result.ok ? { events: [] } : result.reason;
   });
 
-  on("fleet:volunteer", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "chart") return refuse(roomId, "not_on_chart");
-      if (
-        !state.tiding ||
-        state.tiding.leg !== state.leg ||
-        cp.round !== fleetLegStartRound(state.difficulty, state.leg)
-      )
-        return refuse(roomId, "no_tiding");
-      const result = volunteerForTiding(state, s.userId);
-      if (!result.ok) return refuse(roomId, result.reason);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, []);
-    });
+  onVoyage("fleet:volunteer", "chart", ({ userId, state, round }) => {
+    if (!tidingOpen(state, round)) return "no_tiding";
+    const result = volunteerForTiding(state, userId);
+    return result.ok ? { events: [] } : result.reason;
   });
 
   // [FLEET 10] A captain delivers goods to the Imperial Audience's Levy,
   // while the room is in Trade Transaction. The units are capped by the
   // captain's stored save, as a commission's are, and the delivering client
   // takes them from its own save when it hears fleet:levied.
-  on("fleet:levy", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    const item = payload?.item;
-    const units = payload?.units;
-    if (
-      typeof item !== "string" ||
-      typeof units !== "number" ||
-      !Number.isInteger(units) ||
-      units <= 0
-    )
-      return;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "2") return refuse(roomId, "not_trading");
-      const save = await db.gameState.findUnique({
-        where: { userId_roomId: { userId: s.userId, roomId } },
-        select: { data: true },
-      });
-      const held = savedItemCount(save?.data, item) ?? 0;
-      const result = deliverLevy(state, s.userId, item, units, held);
-      if (!result.ok) return refuse(roomId, result.reason);
-      rememberFleetEvents(state, result.value.events);
-      await saveState(row.id, state);
-      shared.emitToUser(s.userId, "fleet:levied", {
-        roomId,
-        item,
-        units,
-      });
-      await broadcast(shared, roomId, state, result.value.events);
-    });
+  onVoyage("fleet:levy", "2", async ({ payload, roomId, userId, state }) => {
+    const { item, units } = payload;
+    if (typeof item !== "string" || !isCount(units, 1)) return null;
+    const held = savedItemCount(await loadSave(roomId, userId), item) ?? 0;
+    const result = deliverLevy(state, userId, item, units, held);
+    if (!result.ok) return result.reason;
+    return {
+      events: result.value.events,
+      confirm: { event: "fleet:levied", body: { item, units } },
+    };
   });
 
   // [FLEET 07] The Warship's hunt, once per round for 15 Gold from the
   // Treasury, and a bounty any captain may pay. Both are given while the
   // room is on the Sea Chart, like a Fleet Order, and lower the Red Sails
   // for every client at once.
-  on("fleet:hunt", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "chart") return refuse(roomId, "not_on_chart");
-      const result = huntRedSails(state, s.userId, cp.round);
-      if (!result.ok) return refuse(roomId, result.reason);
-      rememberFleetEvents(state, [result.value]);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, [result.value]);
-    });
+  onVoyage("fleet:hunt", "chart", ({ userId, state, round }) => {
+    const result = huntRedSails(state, userId, round);
+    return result.ok ? { events: [result.value] } : result.reason;
   });
 
-  on("fleet:bounty", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { roomId } = ctx;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "chart") return refuse(roomId, "not_on_chart");
-      const result = bountyRedSails(state);
-      if (!result.ok) return refuse(roomId, result.reason);
-      rememberFleetEvents(state, [result.value]);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, [result.value]);
-    });
+  onVoyage("fleet:bounty", "chart", ({ state }) => {
+    const result = bountyRedSails(state);
+    return result.ok ? { events: [result.value] } : result.reason;
   });
 
   // [FLEET 07] The Warship reports the escort it hired this round. The
   // cover lasts for that round only, over the port its Formation holds.
-  on("fleet:escort", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    const round = payload?.round;
-    const port = payload?.port;
-    if (
-      typeof round !== "number" ||
-      !Number.isInteger(round) ||
-      round < 1 ||
-      !isChartPort(port)
-    )
-      return;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "3" || cp.round !== round)
-        return refuse(roomId, "invalid_round");
-      const result = reportEscortCover(state, s.userId, round, port);
-      if (!result.ok) return refuse(roomId, result.reason);
-      rememberFleetEvents(state, [result.value]);
-      await saveState(row.id, state);
-      await broadcast(shared, roomId, state, [result.value]);
-    });
+  onVoyage("fleet:escort", "3", ({ payload, userId, state, round }) => {
+    const { port } = payload;
+    if (!isCount(payload.round, 1) || !isChartPort(port)) return null;
+    if (payload.round !== round) return "invalid_round";
+    const result = reportEscortCover(state, userId, round, port);
+    return result.ok ? { events: [result.value] } : result.reason;
   });
 
   // [FLEET 08] A captain delivers goods to this leg's open Grand Commission,
@@ -953,54 +866,48 @@ export function registerFleetHandlers(
   // captain's stored save, so a doctored client cannot deliver goods it does
   // not have; the delivering client takes them from its own save when it
   // hears fleet:delivered.
-  on("fleet:deliver", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    const commissionId = payload?.commissionId;
-    const item = payload?.item;
-    const units = payload?.units;
+  onVoyage("fleet:deliver", "2", async ({ payload, roomId, userId, state }) => {
+    const { commissionId, item, units } = payload;
     if (
       typeof commissionId !== "string" ||
       typeof item !== "string" ||
-      typeof units !== "number" ||
-      !Number.isInteger(units) ||
-      units <= 0
+      !isCount(units, 1)
     )
-      return;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const cp = await getCheckpoint(roomId);
-      if (cp.phase !== "2") return refuse(roomId, "not_trading");
-      const save = await db.gameState.findUnique({
-        where: { userId_roomId: { userId: s.userId, roomId } },
-        select: { data: true },
-      });
-      const held = savedItemCount(save?.data, item) ?? 0;
-      const result = deliverCommission(
-        state,
-        s.userId,
-        commissionId,
-        item,
-        units,
-        held,
-      );
-      if (!result.ok) return refuse(roomId, result.reason);
-      rememberFleetEvents(state, result.value.events);
-      await saveState(row.id, state);
-      shared.emitToUser(s.userId, "fleet:delivered", {
-        roomId,
-        commissionId,
-        item,
-        units,
-      });
-      await broadcast(shared, roomId, state, result.value.events);
-    });
+      return null;
+    const held = savedItemCount(await loadSave(roomId, userId), item) ?? 0;
+    const result = deliverCommission(
+      state,
+      userId,
+      commissionId,
+      item,
+      units,
+      held,
+    );
+    if (!result.ok) return result.reason;
+    return {
+      events: result.value.events,
+      confirm: {
+        event: "fleet:delivered",
+        body: { commissionId, item, units },
+      },
+    };
   });
+
+  onVoyage(
+    "fleet:deposit",
+    null,
+    async ({ payload, roomId, userId, state }) => {
+      const amount = typeof payload.amount === "number" ? payload.amount : NaN;
+      const saved = savedPurse(await loadSave(roomId, userId));
+      const cap = depositCap(payload.purse, saved);
+      const result = depositToTreasury(state, userId, amount, cap);
+      if (!result.ok) return result.reason;
+      return {
+        events: [result.value],
+        confirm: { event: "fleet:deposited", body: { amount } },
+      };
+    },
+  );
 
   // [FLEET 04b] A captain's own shortfall for this round's bills, reported by
   // their client while in Settlement and ahead of their ready vote, so the
@@ -1008,21 +915,13 @@ export function registerFleetHandlers(
   on("fleet:bills", async (payload) => {
     const ctx = await requireRoomSocket(payload);
     if (!ctx) return;
-    const round = payload?.round;
-    const shortfall = payload?.shortfall;
-    if (
-      typeof round !== "number" ||
-      !Number.isInteger(round) ||
-      typeof shortfall !== "number" ||
-      !Number.isInteger(shortfall) ||
-      shortfall < 0
-    )
-      return;
-    const byUser = billReports.get(ctx.roomId) ?? new Map();
-    for (const [userId, report] of byUser)
-      if (report.round !== round) byUser.delete(userId);
-    byUser.set(ctx.s.userId, { round, shortfall });
-    billReports.set(ctx.roomId, byUser);
+    const { epoch, round, shortfall } = payload ?? {};
+    if (!isCount(epoch) || !isCount(round) || !isCount(shortfall)) return;
+    fileReport(billReports, ctx.roomId, ctx.s.userId, {
+      epoch,
+      round,
+      value: shortfall,
+    });
   });
 
   // [FLEET 05] A captain's course for the round, reported from the Sea Chart
@@ -1031,48 +930,12 @@ export function registerFleetHandlers(
   on("fleet:courses", async (payload) => {
     const ctx = await requireRoomSocket(payload);
     if (!ctx) return;
-    const epoch = payload?.epoch;
-    const round = payload?.round;
-    const port = payload?.port;
-    if (
-      typeof epoch !== "number" ||
-      !Number.isInteger(epoch) ||
-      typeof round !== "number" ||
-      !Number.isInteger(round) ||
-      round < 1 ||
-      !isChartPort(port)
-    )
-      return;
-    const byUser = courseReports.get(ctx.roomId) ?? new Map();
-    for (const [userId, report] of byUser)
-      if (report.epoch !== epoch || report.round !== round)
-        byUser.delete(userId);
-    byUser.set(ctx.s.userId, { epoch, round, port });
-    courseReports.set(ctx.roomId, byUser);
-  });
-
-  on("fleet:deposit", async (payload) => {
-    const ctx = await requireRoomSocket(payload);
-    if (!ctx) return;
-    const { s, roomId } = ctx;
-    const amount = typeof payload?.amount === "number" ? payload.amount : NaN;
-    await shared.withRoomLock(roomId, async () => {
-      const room = await loadRoom(roomId);
-      if (!room) return refuse(roomId, "unknown_room");
-      const row = await loadRow(roomId, room.voyageEpoch);
-      const state = row ? normalizeFleetState(parseJson(row.state)) : null;
-      if (!row || !state) return refuse(roomId, "no_fleet");
-      const save = await db.gameState.findUnique({
-        where: { userId_roomId: { userId: s.userId, roomId } },
-        select: { data: true },
-      });
-      const cap = depositCap(payload?.purse, savedPurse(save?.data));
-      const result = depositToTreasury(state, s.userId, amount, cap);
-      if (!result.ok) return refuse(roomId, result.reason);
-      rememberFleetEvents(state, [result.value]);
-      await saveState(row.id, state);
-      shared.emitToUser(s.userId, "fleet:deposited", { roomId, amount });
-      await broadcast(shared, roomId, state, [result.value]);
+    const { epoch, round, port } = payload ?? {};
+    if (!isCount(epoch) || !isCount(round, 1) || !isChartPort(port)) return;
+    fileReport(courseReports, ctx.roomId, ctx.s.userId, {
+      epoch,
+      round,
+      value: port,
     });
   });
 }

@@ -337,7 +337,7 @@ test("sign up, harbor and Daily Voyage refusals all read in Chinese", () => {
     ],
     [
       "Today's Daily Voyage could not set sail. Try again.",
-      "今日的每日航程未能起航，请再试一次。",
+      "今日的每日航程未能启航，请再试一次。",
     ],
     // Any other default validation message falls back to one plain line.
     ["Too big: expected number to be <=8", "输入内容有误。"],

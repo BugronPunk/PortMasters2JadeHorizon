@@ -183,8 +183,8 @@ export function explainTransportCost(
     steps.push({
       label:
         scale < 1
-          ? "The Salt Commissioner's edict (halved by Friends Everywhere)"
-          : "The Salt Commissioner's edict (freight doubled)",
+          ? "The Salt Commissioner's Edict (halved by Friends Everywhere)"
+          : "The Salt Commissioner's Edict (freight doubled)",
       delta: next - cost,
     });
     cost = next;
@@ -265,8 +265,8 @@ export function explainVAT(
     steps.push({
       label:
         scale < 1
-          ? "The Customs Censor's edict (halved by Friends Everywhere)"
-          : "The Customs Censor's edict (VAT doubled)",
+          ? "The Customs Censor's Edict (halved by Friends Everywhere)"
+          : "The Customs Censor's Edict (VAT doubled)",
       delta: next - vat,
     });
     vat = next;
@@ -305,6 +305,7 @@ export function calcIncomeTax(state: GameState, preTax: number): number {
   // [HORIZON 04] The Lacquer Ledger waives the whole bill on a busy round.
   // orderCount still holds the round's tally when endRound asks for the tax.
   if (lacquerLedgerWaives(state)) return 0;
+  if (cicadaWaives(state)) return 0;
   const rate = incomeTaxRate(state);
   let tax = Math.floor(preTax * rate);
   if (hasModule(state, "smugglers_hold"))
@@ -312,6 +313,13 @@ export function calcIncomeTax(state: GameState, preTax: number): number {
   if (hasModule(state, "tax_evasion"))
     tax = Math.floor(tax * TAX_EVASION_TAX_SCALE);
   return tax;
+}
+
+// Whether the Jade Cicada saved the captain this round, which waives the rest
+// of the round's bills. Without this a captain it had just left at 0 Gold was
+// charged income tax on the round and sailed on in debt.
+export function cicadaWaives(state: GameState): boolean {
+  return Boolean(state.modifierFlags.bills_waived);
 }
 
 // Whether the Lacquer Ledger curio waives this round's income tax: held, and

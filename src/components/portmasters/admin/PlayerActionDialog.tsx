@@ -4,34 +4,18 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { AdminPlayer } from "@/lib/admin/actions";
-import {
-  BAN_REASON_MAX_LENGTH,
-  type ModerationAction,
-} from "@/lib/admin/rules";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { type ModerationAction } from "@/lib/admin/rules";
 import { useLocale } from "@/lib/i18n";
+import { Avatar } from "../shared";
 import {
-  AdminDialogFooter,
-  AdminErrorNotice,
+  AdminActionDialog,
   AdminReasonField,
   AdminTypedConfirmField,
-  isAdminForbiddenError,
+  banReasonGiven,
+  type ActionCopy,
 } from "./AdminActionParts";
 
 export type PendingAction = { kind: ModerationAction; player: AdminPlayer };
-
-type ActionCopy = {
-  title: string;
-  description: string;
-  confirm: string;
-  destructive: boolean;
-};
 
 const COPY: Record<ModerationAction, ActionCopy> = {
   ban: {
@@ -125,8 +109,6 @@ export function PlayerActionDialog({
 }) {
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
   const { locale } = useLocale();
   const zh = locale === "zh";
 
@@ -134,116 +116,88 @@ export function PlayerActionDialog({
   const copy = (zh ? COPY_ZH : COPY)[kind];
   const needsReason = kind === "ban";
   const needsTypedName = kind === "delete";
-  const reasonOk =
-    reason.trim().length > 0 && reason.length <= BAN_REASON_MAX_LENGTH;
-  const canConfirm =
-    !busy &&
-    (!needsReason || reasonOk) &&
+  const ready =
+    (!needsReason || banReasonGiven(reason)) &&
     (!needsTypedName || typed.trim() === player.username);
 
-  async function confirm() {
-    setBusy(true);
-    setError(null);
-    try {
-      if (kind === "ban") await api.admin.ban(player.id, reason.trim());
-      else if (kind === "unban") await api.admin.unban(player.id);
-      else if (kind === "promote")
-        await api.admin.setRole(player.id, "moderator");
-      else if (kind === "demote") await api.admin.setRole(player.id, "player");
-      else await api.admin.remove(player.id);
-      toast.success(
-        kind === "ban"
+  async function perform() {
+    if (kind === "ban") await api.admin.ban(player.id, reason.trim());
+    else if (kind === "unban") await api.admin.unban(player.id);
+    else if (kind === "promote")
+      await api.admin.setRole(player.id, "moderator");
+    else if (kind === "demote") await api.admin.setRole(player.id, "player");
+    else await api.admin.remove(player.id);
+    toast.success(
+      kind === "ban"
+        ? zh
+          ? `已封禁 ${player.displayName}`
+          : `${player.displayName} has been banned`
+        : kind === "unban"
           ? zh
-            ? `已封禁 ${player.displayName}`
-            : `${player.displayName} has been banned`
-          : kind === "unban"
+            ? `已解除 ${player.displayName} 的封禁`
+            : `${player.displayName}'s ban was lifted`
+          : kind === "promote"
             ? zh
-              ? `已解除 ${player.displayName} 的封禁`
-              : `${player.displayName}'s ban was lifted`
-            : kind === "promote"
+              ? `${player.displayName} 已成为版主`
+              : `${player.displayName} is now a moderator`
+            : kind === "demote"
               ? zh
-                ? `${player.displayName} 已成为版主`
-                : `${player.displayName} is now a moderator`
-              : kind === "demote"
-                ? zh
-                  ? `${player.displayName} 已恢复为船长`
-                  : `${player.displayName} is a captain again`
-                : zh
-                  ? `${player.displayName} 的账号已删除`
-                  : `${player.displayName}'s account was deleted`,
-      );
-      onDone();
-    } catch (err) {
-      setError(err);
-      if (isAdminForbiddenError(err)) onForbidden();
-    } finally {
-      setBusy(false);
-    }
+                ? `${player.displayName} 已恢复为船长`
+                : `${player.displayName} is a captain again`
+              : zh
+                ? `${player.displayName} 的账号已删除`
+                : `${player.displayName}'s account was deleted`,
+    );
+    onDone();
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>
-            <span className="font-medium text-foreground">
-              {player.displayName}
-            </span>{" "}
-            <span className="text-muted-foreground">@{player.username}</span>
-            <br />
-            {copy.description}
-          </DialogDescription>
-        </DialogHeader>
+    <AdminActionDialog
+      action={kind}
+      copy={copy}
+      subject={`${player.displayName} @${player.username}`}
+      ready={ready}
+      perform={perform}
+      onClose={onClose}
+      onForbidden={onForbidden}
+    >
+      <div className="pm-inset flex items-center gap-3 p-3">
+        <Avatar hue={player.avatarHue} name={player.displayName} size={40} />
+        <p className="pm-wrap min-w-0 flex-1 text-sm">{copy.description}</p>
+      </div>
 
-        {needsReason && (
-          <AdminReasonField
-            label={zh ? "理由" : "Reason"}
-            value={reason}
-            onChange={setReason}
-            placeholder={
-              zh
-                ? "例如：在港口聊天中骚扰其他船长"
-                : "e.g. Harassing other captains in harbor chat"
-            }
-            onEnter={() => canConfirm && confirm()}
-          />
-        )}
-
-        {needsTypedName && (
-          <AdminTypedConfirmField
-            label={
-              zh ? (
-                <>
-                  输入 <span className="font-mono">{player.username}</span>{" "}
-                  以确认
-                </>
-              ) : (
-                <>
-                  Type <span className="font-mono">{player.username}</span> to
-                  confirm
-                </>
-              )
-            }
-            value={typed}
-            onChange={setTyped}
-            placeholder={player.username}
-            onEnter={() => canConfirm && confirm()}
-          />
-        )}
-
-        <AdminErrorNotice error={error} locale={locale} />
-
-        <AdminDialogFooter
-          busy={busy}
-          zh={zh}
-          destructive={copy.destructive}
-          confirmLabel={copy.confirm}
-          canConfirm={canConfirm}
-          onCancel={onClose}
-          onConfirm={confirm}
+      {needsReason && (
+        <AdminReasonField
+          label={zh ? "理由" : "Reason"}
+          value={reason}
+          onChange={setReason}
+          placeholder={
+            zh
+              ? "例如：在港口聊天中骚扰其他船长"
+              : "e.g. Harassing other captains in harbor chat"
+          }
         />
-      </DialogContent>
-    </Dialog>
+      )}
+
+      {needsTypedName && (
+        <AdminTypedConfirmField
+          label={
+            zh ? (
+              <>
+                输入 <span className="font-mono">{player.username}</span> 以确认
+              </>
+            ) : (
+              <>
+                Type <span className="font-mono">{player.username}</span> to
+                confirm
+              </>
+            )
+          }
+          value={typed}
+          onChange={setTyped}
+          placeholder={player.username}
+        />
+      )}
+    </AdminActionDialog>
   );
 }

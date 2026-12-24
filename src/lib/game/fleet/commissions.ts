@@ -17,6 +17,7 @@
 import { COMMODITIES, PRODUCT_PRICES } from "../constants";
 import { createRng, shuffle } from "../rng";
 import type { FleetEvent } from "./events";
+import { readDeliveries, sailingCaptain } from "./shared";
 import {
   FLEET_TALENT_COMMISSION_SCALE,
   hasFleetTalent,
@@ -149,7 +150,7 @@ export function startFleetCommissions(
   state: {
     difficulty: unknown;
     leg: number;
-    captains: unknown[];
+    captainsAtLegStart: number;
     commissions: FleetCommission[];
     outcome: unknown;
   },
@@ -162,7 +163,7 @@ export function startFleetCommissions(
   const made = makeFleetCommissions(
     state.difficulty,
     state.leg,
-    state.captains.length,
+    state.captainsAtLegStart,
     seedBase,
     voyageEpoch,
   );
@@ -195,17 +196,6 @@ export function commissionRemaining(
   return Math.max(0, wanted.units - commissionDelivered(commission, item));
 }
 
-// How many units one captain has delivered to the commission, all goods.
-export function commissionDeliveredBy(
-  commission: FleetCommission,
-  userId: string,
-): number {
-  return Object.values(commission.deliveries[userId] ?? {}).reduce(
-    (sum, n) => sum + n,
-    0,
-  );
-}
-
 // What completing this commission pays the Treasury: about 1.3 times the
 // goods' base value, plus the Merchantman's tenth while that ship sails,
 // plus the Commerce II Talent's share of fifteen percent [FLEET 09].
@@ -228,7 +218,9 @@ export function commissionReward(
     COMMISSION_REWARD_SCALE *
     (merchant ? 1 + COMMISSION_MERCHANT_BONUS : 1) *
     (talent ? 1 + FLEET_TALENT_COMMISSION_SCALE : 1);
-  return Math.floor(value * scale);
+  // The float noise is cleared first: 600 * 1.3 * 1.15 is exactly 897 but
+  // comes out a hair below it, and a bare floor paid 896.
+  return Math.floor(Number((value * scale).toFixed(6)));
 }
 
 // Records one captain's delivery. The caller has checked the room is in
@@ -265,11 +257,8 @@ export function deliverToCommission(
 ):
   | { ok: true; value: CommissionDelivery }
   | { ok: false; reason: CommissionRefusal } {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   if (commission.completed || commission.expired)
     return { ok: false, reason: "commission_closed" };
   const remaining = commissionRemaining(commission, item);
@@ -398,35 +387,8 @@ export function normalizeFleetCommission(
       return null;
     items.push({ item: g.item, line: g.line, units: g.units });
   }
-  if (
-    !x.deliveries ||
-    typeof x.deliveries !== "object" ||
-    Array.isArray(x.deliveries)
-  )
-    return null;
-  const deliveries: Record<string, Record<string, number>> = {};
-  for (const [userId, rawByItem] of Object.entries(
-    x.deliveries as Record<string, unknown>,
-  )) {
-    if (!rawByItem || typeof rawByItem !== "object" || Array.isArray(rawByItem))
-      return null;
-    const byItem: Record<string, number> = {};
-    for (const [item, rawUnits] of Object.entries(
-      rawByItem as Record<string, unknown>,
-    )) {
-      const wanted = items.find((g) => g.item === item);
-      if (
-        !wanted ||
-        typeof rawUnits !== "number" ||
-        !Number.isInteger(rawUnits) ||
-        rawUnits < 1 ||
-        rawUnits > wanted.units
-      )
-        return null;
-      byItem[item] = rawUnits;
-    }
-    deliveries[userId] = byItem;
-  }
+  const deliveries = readDeliveries(x.deliveries, items);
+  if (deliveries === null) return null;
   const complete = items.every((g) => {
     let units = 0;
     for (const byItem of Object.values(deliveries))

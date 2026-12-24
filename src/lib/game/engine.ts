@@ -65,6 +65,8 @@
 export {
   activeEdict,
   canPay,
+  fleetEscortCoversPort,
+  fleetEscortNear,
   getOwnedAmount,
   hasCurio,
   hasModule,

@@ -1,8 +1,12 @@
-import type { Metadata } from "next";
-import "@fontsource-variable/nunito";
-import "@fontsource-variable/noto-serif-sc";
-import "@fontsource-variable/caveat";
+import type { Metadata, Viewport } from "next";
+import "@fontsource/alegreya-sans/400.css";
+import "@fontsource/alegreya-sans/500.css";
+import "@fontsource/alegreya-sans/700.css";
+import "@fontsource/alegreya-sans/800.css";
+import "@fontsource-variable/alegreya";
+import "@fontsource/fondamento";
 import "@fontsource/ma-shan-zheng";
+import "@fontsource-variable/noto-serif-sc";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { APP_EDITION, APP_NAME, APP_TAGLINE } from "@/lib/game/constants";
@@ -22,6 +26,18 @@ export const metadata: Metadata = {
   authors: [{ name: "Joe Zhou" }, { name: "Aaron Zhu" }],
 };
 
+// viewportFit lets the header color run under a phone's notch, with the
+// controls kept clear of it by the --safe variables in globals.css.
+// interactiveWidget shrinks the page when the keyboard opens, so the chat
+// box stays above it.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#f4f7f2",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -29,7 +45,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-full bg-background text-foreground antialiased">
+      <body>
         <Providers>{children}</Providers>
       </body>
     </html>

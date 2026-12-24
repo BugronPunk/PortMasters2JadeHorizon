@@ -11,7 +11,6 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- App identity -----
   app_name: { en: "PortMasters 2", zh: "海上丝路 2" },
   app_edition: { en: "Jade Horizon", zh: "翡翠天际" },
-  app_tagline: { en: "Lords of the Silk Road", zh: "丝路霸业" },
   document_title: {
     en: "PortMasters 2: Lords of the Silk Road (Jade Horizon)",
     zh: "海上丝路 2：丝路霸业（翡翠天际）",
@@ -70,7 +69,7 @@ const S: Record<string, Record<Locale, string>> = {
   leave: { en: "Leave the harbor", zh: "离开港口" },
   online: { en: "Online", zh: "在线" },
   in_harbor: { en: "In a harbor", zh: "港内" },
-  in_lobby: { en: "In the lobby", zh: "大厅中" },
+  in_lobby: { en: "In the Lobby", zh: "大厅中" },
   sail_alone: { en: "Sail Alone", zh: "独自启航" },
   classic_name: { en: "Classic Voyage", zh: "经典航程" },
   classic_desc: {
@@ -154,10 +153,6 @@ const S: Record<string, Record<Locale, string>> = {
   assessments_info: { en: "Imperial Assessments", zh: "朝廷考核" },
   phases_per_round: { en: "Round Flow", zh: "每回合流程" },
   need_captains: { en: "Need at least 2 captains", zh: "至少需要2位船长" },
-  waiting_for_host: {
-    en: "Waiting for the host to start the voyage",
-    zh: "等待房主启航",
-  },
   rounds_await: { en: "rounds await", zh: "回合等待你" },
   become_sea_master: { en: "Become the Sea Master!", zh: "成为海上霸主！" },
   clear_assessments: {
@@ -240,18 +235,24 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Settlement -----
   hire_escort: { en: "Hire Escort", zh: "雇佣护航" },
   escorts_forbidden: { en: "Escorts Forbidden", zh: "禁止护航" },
+  fleet_escort_covers: {
+    en: "Your fleet's Warship hired an escort at this port. It covers your ship too: no pirate can find you this round.",
+    zh: "船队的护航战船已在此港雇下护航，你的船也一并受护：本回合海盗找不到你。",
+  },
+  fleet_escort_near: {
+    en: "Your fleet's Warship is at this port. If it hires an escort before you set sail, your ship is covered too, for free.",
+    zh: "船队的护航战船与你同港。若它在你出航之前雇下护航，你的船也一并受护，不另收费。",
+  },
   admiralty_forbids: {
     en: "The Admiralty Envoy forbids hiring an escort this round. You sail on your own luck.",
     zh: "水师钦差禁止本回合雇佣护航。全凭天命。",
   },
 
   // ----- Boon draft -----
-  pick_boon: { en: "Boon Draft", zh: "福缘抽取" },
 
   // ----- Shipyard -----
   upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
   draft_module: { en: "Module Draft", zh: "船只模块抽取" },
-  upgrade_cost: { en: "Upgrade Cost", zh: "升级费用" },
 
   // ----- Barter -----
   captains_exchange: { en: "Barter", zh: "易物" },
@@ -261,7 +262,6 @@ const S: Record<string, Record<Locale, string>> = {
   just_for_you: { en: "Just for you", zh: "仅你可见" },
 
   // ----- Worker management -----
-  hire_artisan: { en: "Hire Artisan", zh: "雇佣匠人" },
 
   // ----- Curio draft -----
   curio_stays: {
@@ -320,7 +320,7 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Chat -----
   harbor_chat: { en: "Harbor chat", zh: "港内聊天" },
   direct_messages: { en: "Direct messages", zh: "私信" },
-  message_harbor: { en: "Message the harbor…", zh: "发消息给港内..." },
+  message_harbor: { en: "Message the harbor…", zh: "发消息给港内…" },
   harbor_quiet_chat: { en: "The harbor is quiet", zh: "港内风平浪静" },
   private_channel: { en: "A private channel", zh: "私信频道" },
   say_hello: {
@@ -347,7 +347,7 @@ const S: Record<string, Record<Locale, string>> = {
   restart: { en: "Restart", zh: "重新开始" },
   no_boon: { en: "No boon this round", zh: "本回合没有福缘" },
   select_origin: { en: "Select your Origin", zh: "选择你的出身" },
-  view_almanac: { en: "Open the Almanac", zh: "打开航海宝鉴" },
+  view_almanac: { en: "Open the Almanac", zh: "打启航海宝鉴" },
   already_checked_in: { en: "Already checked in today", zh: "今日已签到" },
   come_back_tomorrow: {
     en: "Come back tomorrow for the next reward.",
@@ -383,7 +383,7 @@ const S: Record<string, Record<Locale, string>> = {
   failed_join: { en: "Failed to join the harbor", zh: "加入港口失败" },
   open_browser_hint: {
     en: "Open the harbor in another browser to sail together.",
-    zh: "在另一个浏览器中打开港口，一起航行。",
+    zh: "在另一个浏览器中打开港口，一启航行。",
   },
   harbor_master_checking: {
     en: "The harbor master is checking the tide.",
@@ -396,24 +396,13 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Auth decorative -----
   auth_bottom: {
-    en: "Sail with another captain, or chart a course alone. Open this page in another browser to share the voyage.",
-    zh: "与同伴共航，或独自远征。在另一个浏览器中打开此页即可共享航程。",
+    en: "Sail with a crew of friends, or chart a course alone.",
+    zh: "与同伴共航，或独自远征。",
   },
-  captains_registry: { en: "The Harbor Registry", zh: "港务登记处" },
-  auth_tide_fair: { en: "The tide is fair.", zh: "潮起风平。" },
   auth_hero: {
     en: "Every voyage begins at one harbor.",
     zh: "千帆万里，始于一港。",
   },
-  auth_desc: {
-    en: "Trade the Silk Road with a crew of real captains, all sailing the same tide in one shared voyage.",
-    zh: "与真实船长共航丝路，同潮同行，共赴远洋。",
-  },
-  auth_quote: {
-    en: "Sign the ledger, Captain. There is a berth here for every hand.",
-    zh: "签名入册吧，船长。此港从不拒来客。",
-  },
-  auth_quote_by: { en: "The Harbor Master", zh: "港务官" },
   captain_name_hint: {
     en: "3 to 20 chars, letters, numbers, _",
     zh: "3到20个字符，字母、数字或下划线",
@@ -421,7 +410,9 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Notifications -----
   new_messages: { en: "New messages", zh: "新消息" },
+  to_latest: { en: "Back to the latest", zh: "回到最新" },
   notifications: { en: "Notifications", zh: "通知" },
+  dismiss_notification: { en: "Dismiss notification", zh: "关闭通知" },
 
   // ----- Purchase phase -----
   broker_whisper_panel: { en: "Broker's Whisper", zh: "牙行密语" },
@@ -434,7 +425,6 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- GameRoom header -----
   solo_horizon: { en: "Solo Voyage", zh: "独自航程" },
-  horizon_voyage: { en: "Horizon Voyage", zh: "远洋航程" },
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
   linking: { en: "Linking…", zh: "连接中…" },

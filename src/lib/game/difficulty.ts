@@ -155,7 +155,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
     tagline: "A long, adversarial haul for seasoned captains.",
     taglineZh: "历练老手的漫长苦航。",
     summary:
-      "Sixteen rounds, back loaded and unforgiving. The market swells to eleven cards, the largest imperial mandates fall late, and a corrupt broker may leak your position to the pirates.",
+      "Sixteen rounds, back loaded and unforgiving. The market swells to eleven cards, the largest Emperor's Mandates fall late, and a corrupt broker may leak your position to the pirates.",
     summaryZh:
       "十六回合，后程艰险，不留余地。市场扩至十一张牌，最大的朝廷旨意落在末段，且腐败牙行可能将你的行踪泄露给海盗。",
     rounds: 16,
@@ -282,7 +282,7 @@ function horizonTierUnlock(legs: HorizonLegs): Record<number, number> {
 // bare tier, read as a classic voyage (which is how the server's tier only
 // lookups and every existing test keep working unchanged), or anything that
 // carries both fields, a GameState included.
-export type VoyageKey = { difficulty: unknown; mode?: unknown };
+type VoyageKey = { difficulty: unknown; mode?: unknown };
 
 type Schedule = {
   cfg: DifficultyConfig;

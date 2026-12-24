@@ -4,8 +4,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -17,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 // One book for every manual: the tutorial, the Navigation Guide, the Trade
 // Strategy Advice and the Fleet guide. The frame has one fixed size per
-// screen class (see .pm-manual-dialog in globals.css) rather than growing
+// screen class (see .pm-manual-dialog in styles/dialogs.css) rather than growing
 // with each page, so moving between pages never shifts the header, the
 // contents or the footer. Only the page itself scrolls.
 
@@ -133,7 +135,7 @@ export function ManualDialog({
   nextLabel?: string;
   // The last page's forward button. Closes the book.
   finishLabel?: React.ReactNode;
-  // Under the footer row, handed the book's own close so the page resets.
+  // Beside the page count, handed the book's own close so the page resets.
   footerNote?: (close: () => void) => React.ReactNode;
 }) {
   const { locale } = useLocale();
@@ -169,64 +171,27 @@ export function ManualDialog({
 
   if (!page) return null;
 
-  const footer = (
-    <>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <Button
-          variant="outline"
-          size="sm"
-          className="justify-self-start"
-          disabled={at === 0}
-          onClick={() => setIndex(at - 1)}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" /> {uiString("back", locale)}
-        </Button>
-        <span className="justify-self-center text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
-          {zh ? `${at + 1} / ${total}` : `${at + 1} of ${total}`}
-        </span>
-        {isLast ? (
-          <Button
-            size="sm"
-            className="justify-self-end"
-            onClick={() => setOpen(false)}
-          >
-            {finishLabel ?? uiString("close", locale)}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            className="justify-self-end"
-            onClick={() => setIndex(at + 1)}
-          >
-            {nextLabel ?? uiString("next_page", locale)}
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
-      {footerNote?.(() => setOpen(false))}
-    </>
-  );
-
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="pm-manual-dialog sm:max-w-none" footer={footer}>
-        <DialogHeader className="pm-manual-header">
-          <DialogTitle className="flex items-center gap-2">
-            {icon}
-            {title}
-          </DialogTitle>
+      <DialogContent className="pm-manual-dialog">
+        <DialogHeader icon={icon}>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription className={cn(!lead && "sr-only")}>
             {lead ?? srDescription}
           </DialogDescription>
           {progress && (
-            <Progress value={((at + 1) / total) * 100} className="h-1.5" />
+            <Progress
+              value={((at + 1) / total) * 100}
+              data-tone="gold"
+              className="mt-2 h-1"
+            />
           )}
         </DialogHeader>
-        <div className="pm-manual-body">
+        <DialogBody>
           <nav
             ref={railRef}
             aria-label={uiString("manual_contents", locale)}
-            className="pm-manual-rail"
+            className="pm-manual-rail pm-scroll"
           >
             {pages.map((p, i) => (
               <button
@@ -247,7 +212,7 @@ export function ManualDialog({
           </nav>
           <article
             ref={pageRef}
-            className="pm-manual-page"
+            className="pm-manual-page pm-scroll"
             aria-labelledby={`pm-manual-page-${at}`}
           >
             <h3 id={`pm-manual-page-${at}`} className="pm-manual-heading">
@@ -256,7 +221,33 @@ export function ManualDialog({
             </h3>
             {page.body}
           </article>
-        </div>
+        </DialogBody>
+        <DialogFooter className="justify-between">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={at === 0}
+            onClick={() => setIndex(at - 1)}
+          >
+            <ChevronLeft /> {uiString("back", locale)}
+          </Button>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-4">
+            <span className="pm-num text-xs font-semibold whitespace-nowrap text-muted-foreground">
+              {zh ? `${at + 1} / ${total}` : `${at + 1} of ${total}`}
+            </span>
+            {footerNote?.(() => setOpen(false))}
+          </div>
+          {isLast ? (
+            <Button size="sm" onClick={() => setOpen(false)}>
+              {finishLabel ?? uiString("close", locale)}
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setIndex(at + 1)}>
+              {nextLabel ?? uiString("next_page", locale)}
+              <ChevronRight />
+            </Button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -1,23 +1,20 @@
 // =====================================================================
 // [LEDGER] A ledger line, and how to read one. The engine records a line as
 // a key and its values, written out from logCatalog.ts in the reader's
-// language. A line can also still be a finished English sentence, from an
-// older build, which logText.ts turns into Chinese. See docs/LEDGER_PLAN.md.
+// language. See docs/LEDGER_PLAN.md.
 // =====================================================================
 import type { Locale } from "@/lib/i18n";
 import { LOG_CATALOG, type LogKey, type LogMessage } from "./logCatalog";
 import type { Values } from "./logKinds";
-import { translateLogEntry } from "./logText";
 
 type ParamsOf<K extends LogKey> = Values<(typeof LOG_CATALOG)[K]["params"]>;
 
 // Each key with exactly the values its message asks for.
-export type LogEntry = {
+export type LogLine = {
   [K in LogKey]: keyof ParamsOf<K> extends never
     ? { key: K; params?: undefined }
     : { key: K; params: ParamsOf<K> };
 }[LogKey];
-export type LogLine = string | LogEntry;
 
 // The words for a keyed line, or null when this build cannot write it: not
 // an object, an unknown key, or a value of the wrong kind. Lines from
@@ -44,17 +41,16 @@ export function renderEntry(
 }
 
 export function renderLog(line: LogLine, locale: Locale): string {
-  if (typeof line === "string") return translateLogEntry(line, locale);
   return renderEntry(line, locale) ?? line.key;
 }
 
-// One line of another captain's ledger. `text` is their English sentence,
-// which every build sends. `entry` is the same line as they recorded it,
-// which an older build leaves out.
+// One line of another captain's ledger. `entry` is the line as they recorded
+// it. `text` is the same line in English, for when they are on another build
+// and this one cannot read the entry.
 export function renderShared(
   text: string,
   entry: unknown,
   locale: Locale,
 ): string {
-  return renderEntry(entry, locale) ?? translateLogEntry(text, locale);
+  return renderEntry(entry, locale) ?? text;
 }

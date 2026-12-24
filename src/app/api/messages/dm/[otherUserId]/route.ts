@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { jsonError, requireAuth } from "@/lib/apiAuth";
-import { PUBLIC_USER_SELECT, publicUser } from "@/lib/publicUser";
+import { PUBLIC_USER_SELECT, chatMessage, publicUser } from "@/lib/publicUser";
 
 export async function GET(
   _req: NextRequest,
@@ -36,12 +36,6 @@ export async function GET(
 
   return NextResponse.json({
     other,
-    messages: msgs.reverse().map((m) => ({
-      id: m.id,
-      content: m.content,
-      createdAt: m.createdAt,
-      sender: publicUser(m.sender),
-      mine: m.senderId === user.id,
-    })),
+    messages: msgs.reverse().map(chatMessage),
   });
 }

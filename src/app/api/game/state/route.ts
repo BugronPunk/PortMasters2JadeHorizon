@@ -33,9 +33,9 @@ export async function GET(req: NextRequest) {
       members: { where: { userId: user.id }, select: { id: true } },
     },
   });
-  if (!room) return jsonError("Room not found", 404);
+  if (!room) return jsonError("Harbor not found", 404);
   if (room.members.length === 0) {
-    return jsonError("Not a member of that room", 403);
+    return jsonError("Not a member of that harbor", 403);
   }
 
   const state = await db.gameState.findUnique({
@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest) {
   const member = await db.roomMember.findUnique({
     where: { userId_roomId: { userId: user.id, roomId } },
   });
-  if (!member) return jsonError("Not a member of that room", 403);
+  if (!member) return jsonError("Not a member of that harbor", 403);
 
   const room = await db.room.findUnique({
     where: { id: roomId },

@@ -136,7 +136,7 @@ export const LOG_CATALOG = {
   ),
   "convoy.destroyed": gold(
     (n) =>
-      `⚓ Convoy Venture cancelled: another venture in the harbor already claimed this voyage's one chance. Full refund: ${n} Gold`,
+      `⚓ Convoy Venture canceled: another venture in the harbor already claimed this voyage's one chance. Full refund: ${n} Gold`,
     (n) =>
       `⚓ 同舟投资已取消：本港另一项同舟投资已经占用了这段航程的唯一机会。本金全部退回：${n} 金币`,
   ),
@@ -223,7 +223,7 @@ export const LOG_CATALOG = {
   ),
   "origin.locked": fixed(
     "⚓ That origin is still locked. You sail as the Free Trader this voyage.",
-    "⚓ 这位出身尚未解锁。本段航程你以自由商人身份起航。",
+    "⚓ 这位出身尚未解锁。本段航程你以自由商人身份启航。",
   ),
   "origin.chosen": msg(
     { origin },
@@ -242,11 +242,11 @@ export const LOG_CATALOG = {
   ),
   "origin.yard": fixed(
     "🛠️ The yard remembers its own: you start at ship level 1, 25 Gold lighter.",
-    "🛠️ 船坞不忘旧人：你以 1 级船起航，少 25 金币。",
+    "🛠️ 船坞不忘旧人：你以 1 级船启航，少 25 金币。",
   ),
   "origin.clerk": fixed(
     "📜 A clerk's purse is a light purse: 20 Gold less to start.",
-    "📜 书吏的钱袋轻：起航资金少 20 金币。",
+    "📜 书吏的钱袋轻：启航资金少 20 金币。",
   ),
   "origin.temple": fixed(
     "🏺 30 Gold goes to the temple before the first tide.",
@@ -393,7 +393,7 @@ export const LOG_CATALOG = {
       `🛒 在${portZh(p.port)}买入货物：${iconedZh(p.good)}×${p.n}（每件 ${p.price} 金币，材料成本 ${p.materials} 金币），合计 ${p.total} 金币`,
   ),
   "market.vatTip": fixed(
-    "   💡 Tip: VAT applies when selling finished products",
+    "   💡 Tip: VAT applies when selling finished goods",
     "   💡 提示：出售成品时需缴增值税",
   ),
   "market.bought": msg(
@@ -451,11 +451,11 @@ export const LOG_CATALOG = {
       `🗺️ 丝路特许开启！港口愈发繁忙：自本回合起有 ${p.lots} 批货物与同样多的买家。`,
   ),
   "market.inspectorTwo": fixed(
-    "🌾 The Grain Inspector's edict: two fewer cargo lots at market this round.",
+    "🌾 The Grain Inspector's Edict: two fewer cargo lots at market this round.",
     "🌾 粮道巡检的敕令：本回合市场少两批货物。",
   ),
   "market.inspectorOne": fixed(
-    "🌾 The Grain Inspector's edict: one fewer cargo lot, halved by Friends Everywhere.",
+    "🌾 The Grain Inspector's Edict: one fewer cargo lot, halved by Friends Everywhere.",
     "🌾 粮道巡检的敕令：本回合市场少一批货物，左右逢源减半。",
   ),
   "market.marketDay": msg(
@@ -607,7 +607,7 @@ export const LOG_CATALOG = {
     (p) => `⚠️ 资金不足！应付 ${p.need} 金币，现有 ${p.have} 金币`,
   ),
   "workers.strike": fixed(
-    "💥 Could not pay wages, artisans strike...",
+    "💥 Could not pay wages, artisans strike…",
     "💥 付不出工钱，匠人罢工……",
   ),
   "maintenance.paid": gold(
@@ -680,10 +680,10 @@ export const LOG_CATALOG = {
   ),
   "boons.forbiddenNotice": fixed(
     "The Ministry of Rites forbids boons this round. Sail on without one.",
-    "礼部本回合禁止抽取福缘。收起心思，照常起航。",
+    "礼部本回合禁止抽取福缘。收起心思，照常启航。",
   ),
   "boons.choose": fixed(
-    "Choose a Boon to bend the rules of the upcoming round...",
+    "Choose a Boon to bend the rules of the upcoming round…",
     "抽取一份福缘，为即将到来的回合暗中添力……",
   ),
   "boons.noneByOrder": fixed(
@@ -813,11 +813,11 @@ export const LOG_CATALOG = {
     "🏴‍☠️ 海盗水域：报酬 +20%！这段航路有人盯着。",
   ),
   "bonus.silkCensor": fixed(
-    "👘 The Silk Censor's edict: this order pays 20% less.",
+    "👘 The Silk Censor's Edict: this order pays 20% less.",
     "👘 丝绸御史的敕令：这笔订单少付两成。",
   ),
   "bonus.silkCensorHalved": fixed(
-    "👘 The Silk Censor's edict: this order pays 10% less, halved by Friends Everywhere.",
+    "👘 The Silk Censor's Edict: this order pays 10% less, halved by Friends Everywhere.",
     "👘 丝绸御史的敕令：这笔订单少付一成，左右逢源减半。",
   ),
   "bonus.illRepute": fixed(
@@ -912,7 +912,7 @@ export const LOG_CATALOG = {
       `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合袭扰概率高出 ${p.points} 个百分点。`,
   ),
   "broker.silent": fixed(
-    "🔮 The Broker has no more whispers...",
+    "🔮 The Broker has no more whispers…",
     "🔮 牙行再没有密语可说了……",
   ),
   "broker.cantAffordFirst": gold(
@@ -947,7 +947,7 @@ export const LOG_CATALOG = {
   "trade.mandate": msg(
     { port, items: list(quantity), reward: num },
     (p) =>
-      `📜 Imperial Mandate at ${p.port}: ${goodsEn(p.items)} for ${p.reward} Gold. The Emperor's commission is exempt from VAT.`,
+      `📜 Emperor's Mandate at ${p.port}: ${goodsEn(p.items)} for ${p.reward} Gold. The Emperor's commission is exempt from VAT.`,
     (p) =>
       `📜 ${portZh(p.port)}的朝廷旨意：${goodsZh(p.items)}，报酬 ${p.reward} 金币。朝廷差事免缴增值税。`,
   ),
@@ -1272,6 +1272,10 @@ export const LOG_CATALOG = {
     "📒 Lacquer Ledger: three or more orders this round, so no income tax is due",
     "📒 漆面账册：本回合完成三笔以上订单，无需缴纳所得税",
   ),
+  "tax.cicada": fixed(
+    "🪲 The Jade Cicada's creditors waive this round's income tax as well",
+    "🪲 翠玉金蝉的债主也免去了本回合的所得税",
+  ),
   "tax.noProfit": fixed(
     "🏛️ No profit, no income tax due",
     "🏛️ 没有利润，无需缴纳所得税",
@@ -1305,7 +1309,7 @@ export const LOG_CATALOG = {
     "💥 声望崩塌，被迫破产！",
   ),
   "bankrupt.funds": fixed(
-    "⚠️ Funds depleted! Cannot continue sailing...",
+    "⚠️ Funds depleted! Cannot continue sailing…",
     "⚠️ 资金耗尽，无法继续航行……",
   ),
   "settlement.header": msg(
