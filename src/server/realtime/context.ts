@@ -62,6 +62,10 @@ type PendingDelivery = {
 
 const MAX_PENDING_PER_USER = 64;
 
+// Long enough for a payment to reach a captain on a slow link, and for their
+// new figures to come back.
+const SETTLEMENT_REPORT_MS = 1500;
+
 export type RealtimeShared = {
   io: Server;
   sockets: Map<string, SocketState>;
@@ -77,6 +81,10 @@ export type RealtimeShared = {
   roomMembers: (roomId: string) => PublicUser[];
   latestSocketIdForUser: (userId: string) => string | undefined;
   withRoomLock: <T>(roomId: string, work: () => Promise<T>) => Promise<T>;
+  // A loan or a backing just paid somebody, whose own client has yet to add
+  // it up and report back. settlingFor is how long to give them, or 0.
+  noteSettlement: (roomId: string) => void;
+  settlingFor: (roomId: string) => number;
   clearPendingForRoom: (roomId: string) => void;
 };
 
@@ -85,6 +93,7 @@ export function createRealtimeShared(io: Server): RealtimeShared {
   const userSockets = new Map<string, Set<string>>();
   const pendingDeliveries = new Map<string, PendingDelivery[]>();
   const roomLocks = new Map<string, Promise<unknown>>();
+  const lastSettlement = new Map<string, number>();
 
   function emitToUser(userId: string, event: string, payload: unknown) {
     for (const sid of userSockets.get(userId) ?? []) {
@@ -128,7 +137,21 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     else pendingDeliveries.delete(userId);
   }
 
+  function noteSettlement(roomId: string) {
+    lastSettlement.set(roomId, Date.now());
+  }
+
+  function settlingFor(roomId: string): number {
+    const at = lastSettlement.get(roomId);
+    if (at === undefined) return 0;
+    const left = at + SETTLEMENT_REPORT_MS - Date.now();
+    if (left > 0) return left;
+    lastSettlement.delete(roomId);
+    return 0;
+  }
+
   function clearPendingForRoom(roomId: string) {
+    lastSettlement.delete(roomId);
     for (const [uid, queue] of pendingDeliveries) {
       const rest = queue.filter((item) => item.roomId !== roomId);
       if (rest.length) pendingDeliveries.set(uid, rest);
@@ -188,6 +211,8 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     roomMembers,
     latestSocketIdForUser,
     withRoomLock,
+    noteSettlement,
+    settlingFor,
     clearPendingForRoom,
   };
 }

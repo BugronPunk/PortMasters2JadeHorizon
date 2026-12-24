@@ -651,7 +651,7 @@ A single captain can confirm all of this alone. For the shared chart, you need a
 
 ### What it actually does, in plain words
 
-Every player facing word in the game can be read in English or in Simplified Chinese: the sign in screen and Lobby, the Harbor Office, the tutorial and both help guides, every phase panel, dialog, tooltip, notification, glossary entry, error message, and every content table (waters, goods, artisans, boons, ship modules, Jade Curios, Edicts, Burdens, origins, seals, ports, port traits, and Tidings). The choice is personal. It does not change the rules, the seed, the market, or anything another captain sees, and switching mid voyage never touches your Gold, cargo, ship, or progress.
+Every word in the game can be read in English or in Simplified Chinese: the sign in screen and Lobby, the Harbor Office, the tutorial and both help guides, every phase panel, dialog, tooltip, notification, glossary entry, error message, and every content table (waters, goods, artisans, boons, ship modules, Jade Curios, Edicts, Burdens, origins, seals, ports, port traits, and Tidings). The choice is personal. It does not change the rules, the seed, the market, or anything another captain sees, and switching mid voyage never touches your Gold, cargo, ship, or progress.
 
 ### Where to find it and how to use it
 
@@ -837,13 +837,13 @@ You need at least two honest captains who can finish a voyage together.
 
 Quick Start Match is an opt in queue in the Lobby for a captain who wants to play now without a friend's harbor code. Pressing Quick Start asks the server for a place to sail. The server first looks for an open public harbor that still has seats to fill: it must be public, not yet started, not a solo voyage, not a Daily Voyage, and hold at least one and fewer than four captains. Among eligible harbors it prefers the one closest to full so seated captains sail sooner, and breaks ties by the oldest harbor.
 
-If an eligible harbor exists, the queued captain joins it immediately through the ordinary join flow and enters it. If none exists, the captain waits in the queue and the Lobby checks back every 1.5 seconds. When a second solo captain also waits, the longest waiting captain becomes host of a fresh public Classic Fair Winds harbor named Quick Start Harbor (localized as 快速港湾 in Chinese), and the newer captain joins through the same ordinary join flow. Both are matched and enter automatically. A captain who cancels, leaves the Lobby, or stops polling for 30 seconds is dropped from the queue. A matched harbor is remembered for 120 seconds so a slow tab still catches it.
+If an eligible harbor exists, the queued captain joins it immediately through the ordinary join flow and enters it. If none exists, the captain waits in the queue and the Lobby checks back every 1.5 seconds. When a second solo captain also waits, the longest waiting captain becomes host of a fresh public Classic Fair Winds harbor named Quick Start Harbor (localized as 快速匹配港口 in Chinese), and the newer captain joins through the same ordinary join flow. Both are matched and enter automatically. A captain who cancels, leaves the Lobby, or stops polling for 30 seconds is dropped from the queue. A matched harbor is remembered for 120 seconds so a slow tab still catches it.
 
 Nothing about harbors joined by code, private harbors, solo voyages, Daily Voyages, or any existing harbor flow changes. Quick Start sits beside the public harbor list rather than replacing it, and matched captains enter through the same Lobby flow as everyone else.
 
 ### Where to find it and how to use it
 
-Open the Lobby. Quick Start Match is the first of the ways to set out, above Chart a Harbor, Join a Harbor and Sail Alone, with the hint "Take a seat in the next open harbor, or pair up with a waiting captain." On a phone they are all on the Sail tab. Press it once and wait.
+Open the Lobby. Quick Start Match is the first of the ways to set out, above Chart a Harbor, Join a Harbor and Sail Alone, with the hint "Seat yourself in the next open public harbor with room, or pair with another waiting captain." On a phone they are all on the Sail tab. Press it once and wait.
 
 While searching, the button gives way to "Searching for an open harbor or another waiting captain…" and a Cancel button. If a harbor has room, or another captain queues with you, you are taken into the harbor automatically. Pressing Cancel before that removes you from the queue.
 
@@ -861,7 +861,7 @@ While searching, the button gives way to "Searching for an open harbor or anothe
 You need two accounts, and for some checks at least one existing public harbor you control.
 
 1. With no open public harbor holding room, sign in as the first captain, open the Lobby and press Quick Start Match. Confirm the searching message and a Cancel button take the place of the normal button.
-2. In a second browser or device, sign in as the second captain and press Quick Start Match. Confirm both captains are taken into a new public harbor named Quick Start Harbor (or 快速港湾 in Chinese) with both seated, the first captain as host.
+2. In a second browser or device, sign in as the second captain and press Quick Start Match. Confirm both captains are taken into a new public harbor named Quick Start Harbor (or 快速匹配港口 in Chinese) with both seated, the first captain as host.
 3. To test joining an existing harbor, create a public, not started, non solo harbor with one member and sign in as another captain. Press Quick Start Match. Confirm that captain joins the existing harbor rather than a new one being created, and is taken straight into it.
 4. To test the four captain cap, fill a public harbor to four members, then have a fifth captain press Quick Start Match. Confirm that full harbor is skipped and the captain either joins another eligible harbor or waits.
 5. To test that a started harbor, a private harbor, a solo voyage, and a Daily Voyage are never joined, make each one available and press Quick Start Match from another account. Confirm none of them receives the queued captain, and the Lobby keeps searching.
@@ -954,7 +954,7 @@ You need two to four accounts, for example a second browser or a private window.
 
 ## Status: what exists in the game right now versus what is not coming
 
-This document covers the sixteen manifest systems that exist in the game as of this writing, plus direct barter offers and the Harbor Office, which sit outside the manifest, the ten Horizon Plan features described above, and Fleet Voyage, which is built outside both plans. Two manifest entries are not coming, so please do not go looking for those two; if you do not see something described here, it almost certainly just has not been built yet rather than being broken.
+This document covers the sixteen manifest systems that exist in the game as of this writing, plus direct barter offers and the Harbor Office, which sit outside the manifest, the ten Horizon Plan features described above, and Fleet Voyage, which is built outside both plans. Two manifest entries are not coming, so please do not go looking for those two. Everything else described here is built, so if you cannot find it, treat that as a bug worth reporting. The one exception is Fleet Voyage, which stays hidden on a server that has not switched it on.
 
 The design source for all eighteen, with what each one does and why, now lives in [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) alongside this file. Where the two disagree, that file is right about intent and this one is right about what is actually playable.
 

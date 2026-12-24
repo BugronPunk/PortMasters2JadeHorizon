@@ -60,7 +60,10 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("min-w-0 flex-1 outline-none", className)}
+      className={cn(
+        "min-w-0 flex-1 rounded-[calc(var(--radius)-0.25rem)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        className,
+      )}
       {...props}
     />
   );

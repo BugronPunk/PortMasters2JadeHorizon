@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { tutorialSteps } from "@/lib/game/constants";
+import { tutorialSteps } from "@/lib/game/manual";
 import type { Difficulty, VoyageMode } from "@/lib/game/difficulty";
 import {
   unlockedProducts,
@@ -19,7 +19,12 @@ import {
   unlockedWorkerTypes,
 } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
-import { phaseLabelFor, rumorQuote } from "@/lib/game/engine";
+import {
+  canPay,
+  phaseLabelFor,
+  rumorQuote,
+  rumorUnitCost,
+} from "@/lib/game/engine";
 import { renderShared } from "@/lib/game/logEntry";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
@@ -204,6 +209,22 @@ export function RumorBoardModal({
   const zh = locale === "zh";
   const rumor = rumorQuote(game);
   const rumorCount = rumor.paid + rumor.free;
+  const unit = rumorUnitCost(game);
+  // The Celadon Lantern's free rumor shows as a price below the full one, and
+  // needs no Gold at all.
+  const broke = !canPay(game, unit) && rumor.cost === rumor.paid * unit;
+  // This window covers the slot where the voyage reports a refusal, so the
+  // reason stands here, before the press rather than after it.
+  const refusal =
+    game.phase2DemandTags.length === 0
+      ? zh
+        ? "牙行本回合已无更多密语。"
+        : "The Broker has nothing more to tell this round."
+      : broke
+        ? zh
+          ? "金币不足，买不起密语。"
+          : "You do not have the Gold for a rumor."
+        : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -256,10 +277,18 @@ export function RumorBoardModal({
           )}
         </DialogBody>
         <DialogFooter>
+          {refusal && (
+            <p
+              role="status"
+              className="min-w-0 flex-[1_1_12rem] text-xs text-muted-foreground"
+            >
+              {refusal}
+            </p>
+          )}
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {uiString("close", locale)}
           </Button>
-          <Button variant="gold" onClick={onBuy}>
+          <Button variant="gold" disabled={refusal !== null} onClick={onBuy}>
             🔮{" "}
             {zh
               ? `购得${rumorCount}条密语`

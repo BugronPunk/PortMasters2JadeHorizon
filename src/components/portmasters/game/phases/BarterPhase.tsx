@@ -129,7 +129,7 @@ export function BarterPhase({
       {age === "trader" && (
         <Notice tone="gold" icon="📜" data-age-trader-hint>
           {zh
-            ? `交易时代：每完成一笔易物交易，双方各得 ${AGE_TRADER_REPUTATION_PER_TRADE} 声望，每段航程至多 ${AGE_TRADER_MAX_TRADES} 次。`
+            ? `交易时代：每完成一笔易物交易，双方各得 ${AGE_TRADER_REPUTATION_PER_TRADE} 声望，每次航程至多 ${AGE_TRADER_MAX_TRADES} 次。`
             : `Age of the Trader: each completed barter trade grants both captains +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation, up to ${AGE_TRADER_MAX_TRADES} a voyage.`}
         </Notice>
       )}

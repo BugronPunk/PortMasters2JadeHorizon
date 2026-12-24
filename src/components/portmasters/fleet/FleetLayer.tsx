@@ -43,7 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { RoomDetail } from "@/lib/api";
+import type { RoomSummary } from "@/lib/api";
 import type { Notify } from "@/lib/notice";
 import { type GameState } from "@/lib/game/types";
 import {
@@ -105,7 +105,7 @@ import { ensignLabel, FleetDetails } from "./FleetDetails";
 
 type Props = {
   socket: Socket | null;
-  room: RoomDetail;
+  room: RoomSummary;
   isHost: boolean;
   memberCount: number;
   game: GameState;

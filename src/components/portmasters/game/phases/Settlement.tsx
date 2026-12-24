@@ -18,6 +18,8 @@ import {
   escortAvailable,
   escortCost as escortCostFor,
   finishSettlement,
+  fleetEscortCoversPort,
+  fleetEscortNear,
   getHireCost,
   hireEscort,
   maintenanceDue,
@@ -52,6 +54,13 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
   const leak = game.brokerTippedPirates;
   // [HORIZON 03] The Admiralty Envoy closes the harbor to escorts this round.
   const canEscort = escortAvailable(game);
+  // [FLEET 07] A Warship's escort covers the ships still in port when it is
+  // hired, so a fleetmate beside it is told to wait for it, or that it is done.
+  const fleetCover = fleetEscortCoversPort(game)
+    ? uiString("fleet_escort_covers", locale)
+    : canEscort && fleetEscortNear(game)
+      ? uiString("fleet_escort_near", locale)
+      : null;
   // [HORIZON 03] The escort is paid from the same purse the Assessment checks
   // once wages and maintenance are paid. Say so when the fee would decide the
   // result, or when the captain is short of it either way.
@@ -88,8 +97,13 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
             : "Before this round's bills come due, your ship has to clear open water. Hire an escort to sail through safely, or risk it and save the Gold."
         }
       />
-      {(leak || assessmentNote) && (
+      {(leak || assessmentNote || fleetCover) && (
         <div className="grid w-full max-w-[44rem] gap-2 text-left">
+          {fleetCover && (
+            <Notice tone="jade" icon="🛡️" data-fleet-escort>
+              {fleetCover}
+            </Notice>
+          )}
           {leak && (
             <Notice tone="amber" icon="🕵️">
               {zh

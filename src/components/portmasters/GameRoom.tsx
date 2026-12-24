@@ -6,27 +6,23 @@ import {
   api,
   type ChatMessage,
   type PublicUser,
-  type RoomDetail,
+  type RoomSummary,
 } from "@/lib/api";
-import type { VoyageCompleteEvent } from "@/lib/realtime";
-import type { CaptainLegacySummary } from "@/lib/game/legacy";
-import type { RivalStanding } from "@/lib/game/rivalry";
-import {
-  BROKERS_FAVOR_UNLOCK_LEVEL,
-  guideText,
-  tipsText,
-} from "@/lib/game/constants";
-import { meritById } from "@/lib/game/merits";
+import { guideText, tipsText } from "@/lib/game/manual";
 import { useRealtime } from "@/lib/useRealtime";
 import { useAlmanacDiscoveries } from "@/lib/useAlmanacDiscoveries";
 import { useGameSession } from "@/lib/useGameSession";
 import { useHarborTrade } from "@/lib/useHarborTrade";
 import { usePhaseSync } from "@/lib/usePhaseSync";
-import { usePlayerDetail, type PlayerDetailData } from "@/lib/usePlayerDetail";
+import type { PlayerDetailData } from "@/lib/usePlayerDetail";
+import { useCaptainCard } from "@/lib/useCaptainCard";
+import { useDirectMessages } from "@/lib/useDirectMessages";
+import { useSoloDeparture } from "@/lib/useSoloDeparture";
+import { useVoyageResult } from "@/lib/useVoyageResult";
+import { useVoyageShortcuts } from "@/lib/useVoyageShortcuts";
 import { useRoomRoster } from "@/lib/useRoomRoster";
 import { useNotificationCenter } from "@/lib/useNotifications";
 import { serverWords, useVoyageNotify } from "@/lib/notice";
-import type { Words } from "@/lib/i18n/notificationText";
 import { PlayerDetailModal } from "./game/GameModals";
 import { GameStatusPanel } from "./game/GameStatusPanel";
 import { GamePhasePanel } from "./game/GamePhasePanel";
@@ -40,6 +36,7 @@ import {
   NotificationHistoryModal,
 } from "./game/GameModals";
 import { MembersPanel } from "./MembersPanel";
+import { PanelNav, type PanelTab } from "./PanelNav";
 import { FleetTicker } from "./FleetTicker";
 import { HouseRallyBanner } from "./HouseRallyBanner";
 import { AgeBanner } from "./AgeBanner";
@@ -59,11 +56,10 @@ import {
   ScrollText,
   Ship,
   Compass,
-  type LucideIcon,
 } from "lucide-react";
 import { useColorPreference } from "@/lib/useColorPreference";
 import { useLayoutMode, useLowScreen } from "@/lib/useLayoutMode";
-import { useLocale, tn } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { FleetLayer } from "./fleet/FleetLayer";
 import {
@@ -87,7 +83,7 @@ export function GameRoom({
   onLeave,
 }: {
   me: PublicUser;
-  room: RoomDetail;
+  room: RoomSummary;
   onLeave: () => void;
 }) {
   const { locale } = useLocale();
@@ -139,6 +135,7 @@ export function GameRoom({
     ctx,
     startingGoldBonus,
     room.solo,
+    room.mode === "horizon" && !room.solo ? flush : undefined,
   );
 
   useAlmanacDiscoveries(state.game, state.loaded);
@@ -178,118 +175,30 @@ export function GameRoom({
     socket.emit("room:join", { roomId: room.id });
   }, [socket, authed, room.id]);
 
-  // [HORIZON 01] A solo voyage has no harbor to wait for: its one captain is
-  // the whole crew, so the room sets sail as soon as the state is loaded. The
-  // first room:start can arrive before the socket has actually joined the
-  // channel (the server drops a start from a socket it does not yet see as a
-  // member, with no error), so this retries a few times, a second apart,
-  // until the phase leaves the lobby. A restart bumps voyageEpoch, which arms
-  // it again for the fresh run; once the voyage is under way the effect does
-  // nothing.
-  const soloStartEpoch = useRef<number | null>(null);
-  const awaitingSail =
-    state.game.solo === true &&
-    !state.game.gameOver &&
-    state.game.currentRound === 1 &&
-    String(state.game.phase) === "0";
-  const { voyageEpoch } = state.game;
-  useEffect(() => {
-    if (!room.solo || !socket || !authed || !state.loaded) return;
-    if (!awaitingSail || soloStartEpoch.current === voyageEpoch) return;
-    soloStartEpoch.current = voyageEpoch;
-
-    let cancelled = false;
-    let tries = 0;
-    let timer: ReturnType<typeof setTimeout>;
-    const attempt = () => {
-      if (cancelled || tries >= 8) return;
-      tries += 1;
-      socket.emit("room:start", { roomId: room.id });
-      timer = setTimeout(attempt, 1200);
-    };
-    timer = setTimeout(attempt, 0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [
-    room.solo,
-    room.id,
+  useSoloDeparture(
     socket,
-    authed,
-    state.loaded,
-    awaitingSail,
-    voyageEpoch,
-  ]);
-
-  // Fires once, the moment every captain still seated in the room has
-  // reached either the endgame screen or bankruptcy (see
-  // maybeConcludeVoyage in src/server/realtime/conclusion.ts): who was crowned Sea
-  // Master, and everyone's final standing. Refetches my own Captain's
-  // Legacy right after, since that's the one place its Renown XP,
-  // level, and Sea Master crown count actually change. Cleared on
-  // "room:restarted" so a fresh voyage's Endgame screen doesn't show the
-  // previous one's standings while waiting on the new one to conclude.
-  const [voyageResult, setVoyageResult] = useState<VoyageCompleteEvent | null>(
-    null,
+    room.id,
+    room.solo && authed && state.loaded,
+    state.game,
   );
-  const [myLegacy, setMyLegacy] = useState<CaptainLegacySummary | null>(null);
-  useEffect(() => {
-    if (!socket) return;
-    const onVoyageComplete = (data: VoyageCompleteEvent) => {
-      if (data.roomId !== room.id) return;
-      setVoyageResult(data);
-      api
-        .getLegacy()
-        .then(({ legacy }) => setMyLegacy(legacy))
-        .catch(() => {});
-      // Everything this voyage earned, as one message. The closing screen
-      // shows the same with a banner each, so a captain already looking at
-      // it only finds this in the history.
-      const mine = data.standings.find((s) => s.userId === me.id);
-      const honors: Words[] = [];
-      if (mine?.crowned) {
-        honors.push({
-          en: `👑 Crowned Sea Master! Highest Reputation in the harbor this voyage: ${mine.reputation}.`,
-          zh: `👑 获封海上霸主！本港航程中声望最高：${mine.reputation}。`,
-        });
-      }
-      if (mine?.brokersFavorUnlocked) {
-        honors.push({
-          en: `🤝 Broker's Favor unlocked at Renown Level ${BROKERS_FAVOR_UNLOCK_LEVEL}. The Broker owes you one, starting next voyage.`,
-          zh: `🤝 名望达到 ${BROKERS_FAVOR_UNLOCK_LEVEL} 级，牙行恩惠已解锁。从下一段航程起，牙行欠你一个人情。`,
-        });
-      }
-      for (const meritId of mine?.newMerits ?? []) {
-        const merit = meritById(meritId);
-        if (!merit) continue;
-        honors.push({
-          en: `🏅 Captain's Merit earned: ${merit.name}. ${merit.desc}`,
-          zh: `🏅 获得船长功绩：${tn(merit, "name", "zh")}。${tn(merit, "desc", "zh")}`,
-        });
-      }
-      if (honors.length > 0) {
-        pushNews(
-          {
-            icon: "🏆",
-            title: { en: "Voyage honors", zh: "航程荣誉" },
-            lines: honors,
-          },
-          onScreen.current.endingShown,
-        );
-      }
-    };
-    const onRestarted = (data: { roomId: string }) => {
-      if (data.roomId !== room.id) return;
-      setVoyageResult(null);
-    };
-    socket.on("room:voyage_complete", onVoyageComplete);
-    socket.on("room:restarted", onRestarted);
-    return () => {
-      socket.off("room:voyage_complete", onVoyageComplete);
-      socket.off("room:restarted", onRestarted);
-    };
-  }, [socket, room.id, me.id, pushNews]);
+
+  // Everything this voyage earned, as one message. The closing screen shows
+  // the same with a banner each, so a captain already looking at it only finds
+  // this in the history.
+  const { voyageResult, myLegacy } = useVoyageResult(
+    socket,
+    room.id,
+    me.id,
+    (honors) =>
+      pushNews(
+        {
+          icon: "🏆",
+          title: { en: "Voyage honors", zh: "航程荣誉" },
+          lines: honors,
+        },
+        onScreen.current.endingShown,
+      ),
+  );
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
@@ -314,8 +223,7 @@ export function GameRoom({
     }),
     [state.game, state.logs],
   );
-  const playerDetail = usePlayerDetail(socket, room.id, myDetail);
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const captainCard = useCaptainCard(socket, room.id, me.id, myDetail);
 
   const [guideOpen, setGuideOpen] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -333,9 +241,8 @@ export function GameRoom({
   const isHost = hostId === me.id;
   const amIMuted = roster.mutedUserIds.has(me.id);
 
-  // DM state
-  const [dmTarget, setDmTarget] = useState<PublicUser | null>(null);
-  const [dmHistory, setDmHistory] = useState<ChatMessage[]>([]);
+  const dm = useDirectMessages(me.id);
+  const openDm = dm.open;
   // Nobody shares a solo captain's harbor, so its chat opens on the direct
   // messages, which still reach every captain online.
   const [chatTab, setChatTab] = useState<"room" | "dm">(
@@ -380,7 +287,7 @@ export function GameRoom({
   // closing screen.
   const ledgerShown = Boolean(room.solo) && shows("crew");
   const harborShown = chatShown && chatTab === "room";
-  const dmShownWith = chatShown && chatTab === "dm" ? dmTarget?.id : undefined;
+  const dmShownWith = chatShown && chatTab === "dm" ? dm.target?.id : undefined;
   const endingShown = state.game.phase === "endgame" && shows("voyage");
   useEffect(() => {
     onScreen.current = { ledgerShown, harborShown, dmShownWith, endingShown };
@@ -400,20 +307,6 @@ export function GameRoom({
     setTab(name);
     if (name === "chat") setChatUnread(false);
   }, []);
-
-  const openDm = useCallback(
-    async (user: PublicUser) => {
-      if (user.id === me.id) return;
-      setDmTarget(user);
-      try {
-        const { messages } = await api.getDmHistory(user.id);
-        setDmHistory(messages);
-      } catch {
-        setDmHistory([]);
-      }
-    },
-    [me.id],
-  );
 
   // Load room detail (members + chat history) on mount.
   useEffect(() => {
@@ -627,36 +520,13 @@ export function GameRoom({
     phaseSync.restartVoyage();
   }, [phaseSync]);
 
-  // Keyboard shortcuts. Ctrl+Enter is the documented way to move on, because
-  // most browsers on Windows and Linux keep Ctrl+N for a new window and never
-  // hand it to the page; Ctrl+N still works wherever the browser allows it.
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      )
-        return;
-      // Caps Lock turns "s" into "S".
-      const key = e.key.toLowerCase();
-      if (e.ctrlKey && key === "s") {
-        e.preventDefault();
-        handleSave();
-      } else if (e.ctrlKey && (key === "enter" || key === "n")) {
-        e.preventDefault();
-        // Holding the keys down must not run through several phases.
-        if (!e.repeat) handleNext();
-      } else if (e.ctrlKey && key === "r") {
-        e.preventDefault();
-        handleRestart();
-      } else if (key === "f1") {
-        e.preventDefault();
-        setGuideOpen(true);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [handleSave, handleNext, handleRestart]);
+  const openGuide = useCallback(() => setGuideOpen(true), []);
+  useVoyageShortcuts({
+    onSave: handleSave,
+    onNext: handleNext,
+    onRestart: handleRestart,
+    onGuide: openGuide,
+  });
 
   async function handleLeave() {
     try {
@@ -683,54 +553,25 @@ export function GameRoom({
     onLeave();
   }
 
-  // Renown (Captain's Legacy) is server side, account wide data, unlike
-  // the rest of the detail popup (cargo, workers, log), which is relayed
-  // peer to peer and only available while that captain's own client is
-  // connected and responsive. Fetched fresh on every click rather than
-  // cached indefinitely, same as playerDetail.requestDetail below, so a
-  // captain who just finished another voyage elsewhere shows their
-  // current standing.
-  const [otherLegacy, setOtherLegacy] = useState<
-    Record<string, CaptainLegacySummary>
-  >({});
-  // [MANIFEST 11: Captain's Rival] Fetched only when a captain opens another
-  // member's card while both are seated in this harbor, and only rendered
-  // when the pair has finished at least one voyage together.
-  const [otherRival, setOtherRival] = useState<
-    Record<string, RivalStanding | null>
-  >({});
-  const handleSelectPlayer = useCallback(
-    (userId: string) => {
-      setSelectedPlayerId(userId);
-      playerDetail.requestDetail(userId);
-      api
-        .getLegacyFor(userId)
-        .then(({ legacy }) =>
-          setOtherLegacy((prev) => ({ ...prev, [userId]: legacy })),
-        )
-        .catch(() => {});
-      if (userId !== me.id) {
-        api
-          .getRival(room.id, userId)
-          .then(({ rival }) =>
-            setOtherRival((prev) => ({ ...prev, [userId]: rival })),
-          )
-          .catch(() => {});
-      }
-    },
-    [playerDetail, room.id, me.id],
-  );
-
-  function copyCode() {
-    navigator.clipboard?.writeText(room.code).then(
-      () =>
-        notify({
-          tone: "good",
-          title: { en: "Harbor code copied", zh: "港口代码已复制" },
-          text: { en: room.code, zh: room.code },
-        }),
-      () => {},
-    );
+  // A browser only offers the clipboard over https, and may refuse even then.
+  // The code is on the notice either way, ready to be read out or typed.
+  async function copyCode() {
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(room.code);
+    } catch {
+      copied = false;
+    }
+    notify({
+      tone: copied ? "good" : "bad",
+      title: copied
+        ? { en: "Harbor code copied", zh: "港口代码已复制" }
+        : {
+            en: "This browser would not copy the code",
+            zh: "浏览器未能复制代码",
+          },
+      text: { en: room.code, zh: room.code },
+    });
   }
 
   const onlineInLobby = onlineUsers.filter((u) => u.id !== me.id && !u.roomId);
@@ -770,53 +611,53 @@ export function GameRoom({
     );
   }
 
-  const tabs: { id: DeckTab; label: string; icon: LucideIcon; dot: boolean }[] =
-    [
-      {
-        id: "voyage",
-        label: locale === "zh" ? "航程" : "Voyage",
-        icon: Compass,
-        dot: !shows("voyage") && seenPhase !== phaseKey,
-      },
-      {
-        id: "ship",
-        label: locale === "zh" ? "船只" : "Ship",
-        icon: Ship,
-        dot: false,
-      },
-      room.solo
-        ? {
-            id: "crew",
-            label: locale === "zh" ? "日志" : "Ledger",
-            icon: ScrollText,
-            dot: false,
-          }
-        : {
-            id: "crew",
-            label: locale === "zh" ? "船员" : "Crew",
-            icon: Users,
-            dot: false,
-          },
-      {
-        id: "chat",
-        label: locale === "zh" ? "聊天" : "Chat",
-        icon: MessageCircle,
-        dot: !chatShown && chatUnread,
-      },
-    ];
+  const tabs: PanelTab<DeckTab>[] = [
+    {
+      id: "voyage",
+      label: locale === "zh" ? "航程" : "Voyage",
+      icon: Compass,
+      dot: !shows("voyage") && seenPhase !== phaseKey,
+    },
+    {
+      id: "ship",
+      label: locale === "zh" ? "船只" : "Ship",
+      icon: Ship,
+      dot: false,
+    },
+    room.solo
+      ? {
+          id: "crew",
+          label: locale === "zh" ? "日志" : "Ledger",
+          icon: ScrollText,
+          dot: false,
+        }
+      : {
+          id: "crew",
+          label: locale === "zh" ? "船员" : "Crew",
+          icon: Users,
+          dot: false,
+        },
+    {
+      id: "chat",
+      label: locale === "zh" ? "聊天" : "Chat",
+      icon: MessageCircle,
+      dot: !chatShown && chatUnread,
+    },
+  ];
 
   const dmTab = (
     <DirectMessages
       socket={socket}
       me={me}
-      target={dmTarget}
-      history={dmHistory}
+      target={dm.target}
+      history={dm.history}
+      loading={dm.loading}
       candidates={[
         ...members.map((m) => ({ ...m, roomId: room.id })),
         ...onlineInLobby,
       ]}
       onPick={openDm}
-      onClear={() => setDmTarget(null)}
+      onClear={dm.close}
     />
   );
 
@@ -845,7 +686,7 @@ export function GameRoom({
           setNotificationsOpen((v) => !v);
           notifications.markAllRead();
         }}
-        onGuide={() => setGuideOpen(true)}
+        onGuide={openGuide}
         onSave={handleSave}
         onRestart={handleRestart}
         onLeave={handleLeave}
@@ -894,32 +735,12 @@ export function GameRoom({
           tablet; the ones not on screen are only hidden. */}
       <main className="pm-deck" data-open={openPanel}>
         {turns.length > 0 && (
-          <nav
-            className="pm-nav"
-            aria-label={locale === "zh" ? "航程面板" : "Voyage panels"}
-          >
-            {tabs
-              .filter((item) => turns.includes(item.id))
-              .map(({ id, label, icon: Icon, dot }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="pm-nav-item"
-                  aria-current={openPanel === id ? "page" : undefined}
-                  onClick={() => openTab(id)}
-                >
-                  <Icon aria-hidden />
-                  <span>{label}</span>
-                  {dot && (
-                    <span
-                      className="pm-nav-dot"
-                      role="status"
-                      aria-label={locale === "zh" ? "有新动静" : "New"}
-                    />
-                  )}
-                </button>
-              ))}
-          </nav>
+          <PanelNav
+            label={locale === "zh" ? "航程面板" : "Voyage panels"}
+            tabs={tabs.filter((item) => turns.includes(item.id))}
+            open={openPanel}
+            onOpen={openTab}
+          />
         )}
 
         <section
@@ -989,7 +810,7 @@ export function GameRoom({
               me={me}
               initialMembers={members}
               hostId={hostId}
-              onSelectPlayer={handleSelectPlayer}
+              onSelectPlayer={captainCard.show}
               roster={roster}
             />
           )}
@@ -1055,6 +876,7 @@ export function GameRoom({
         <NotificationCenter
           current={newsAnswered ? null : news}
           dismiss={notifications.dismissCurrent}
+          hold={notifications.hold}
         />
       </main>
 
@@ -1106,29 +928,17 @@ export function GameRoom({
         items={notifications.items}
       />
       <PlayerDetailModal
-        open={selectedPlayerId !== null}
-        onOpenChange={(v) => {
-          if (!v) setSelectedPlayerId(null);
-        }}
-        player={
-          selectedPlayerId
-            ? (members.find((m) => m.id === selectedPlayerId) ?? null)
-            : null
-        }
-        isMe={selectedPlayerId === me.id}
+        open={captainCard.open}
+        onOpenChange={captainCard.setOpen}
+        player={members.find((m) => m.id === captainCard.captainId) ?? null}
+        isMe={captainCard.captainId === me.id}
         difficulty={state.game.difficulty}
         mode={state.game.mode}
         colorFor={colorFor}
-        detail={
-          selectedPlayerId ? playerDetail.detail[selectedPlayerId] : undefined
-        }
-        loading={
-          selectedPlayerId
-            ? Boolean(playerDetail.loading[selectedPlayerId])
-            : false
-        }
-        legacy={selectedPlayerId ? otherLegacy[selectedPlayerId] : undefined}
-        rival={selectedPlayerId ? otherRival[selectedPlayerId] : undefined}
+        detail={captainCard.detail}
+        loading={captainCard.loading}
+        legacy={captainCard.legacy}
+        rival={captainCard.rival}
       />
     </div>
   );

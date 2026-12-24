@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type RoomDetail, type SelfUser } from "@/lib/api";
+import { CloudOff } from "lucide-react";
+import { api, type RoomSummary, type SelfUser } from "@/lib/api";
 import { disconnectSocket, onSessionRevoked } from "@/lib/realtime";
+import { useLocale } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { Lobby } from "@/components/portmasters/Lobby";
 import { GameRoom } from "@/components/portmasters/GameRoom";
 import { StatusScreen } from "@/components/portmasters/StatusScreen";
 
-type Status = "loading" | "auth" | "lobby" | "game";
+type Status = "loading" | "offline" | "auth" | "lobby" | "game";
 
 export default function Home() {
+  const zh = useLocale().locale === "zh";
   const [user, setUser] = useState<SelfUser | null>(null);
   const [status, setStatus] = useState<Status>("loading");
-  const [room, setRoom] = useState<RoomDetail | null>(null);
+  const [room, setRoom] = useState<RoomSummary | null>(null);
   // Shown on the sign in screen when the server ended the session from
   // its side (a ban, a deleted account), so the captain is told why
   // instead of just finding themselves signed out.
@@ -36,6 +40,10 @@ export default function Home() {
   // the other's result, so they go out together and page load stays as fast
   // as it was. A captain who genuinely left has no membership row and still
   // lands in the Lobby, exactly as before.
+  //
+  // `asked` counts the tries: the captain can ask again when the server could
+  // not be reached.
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -60,13 +68,16 @@ export default function Home() {
           setStatus("lobby");
         }
       } catch {
-        if (alive) setStatus("auth");
+        // A captain who is not signed in gets a plain answer, so this can only
+        // be a server out of reach. Showing the sign in form instead would
+        // tell someone still signed in that they had been put ashore.
+        if (alive) setStatus("offline");
       }
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [asked]);
 
   useEffect(
     () =>
@@ -99,6 +110,31 @@ export default function Home() {
   // is only known in the browser, so a localized line here would disagree
   // with the server rendered markup during hydration.
   if (status === "loading") return <StatusScreen busy />;
+
+  if (status === "offline") {
+    return (
+      <StatusScreen
+        icon={CloudOff}
+        tone="amber"
+        title={zh ? "暂时无法联络港口" : "The harbor cannot be reached"}
+        detail={
+          zh
+            ? "请检查网络，然后再试一次。"
+            : "Check your connection and try again."
+        }
+        actions={
+          <Button
+            onClick={() => {
+              setStatus("loading");
+              setAsked((n) => n + 1);
+            }}
+          >
+            {zh ? "再试一次" : "Try again"}
+          </Button>
+        }
+      />
+    );
+  }
 
   if (status === "auth" || !user) {
     return (
@@ -145,7 +181,7 @@ export default function Home() {
       onEnterRoom={(r) => {
         // GameRoom loads full room detail and recent chat itself on mount,
         // so pass the freshly joined summary directly.
-        setRoom({ ...r, isMember: true });
+        setRoom(r);
         setStatus("game");
       }}
       onLogout={handleLogout}

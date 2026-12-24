@@ -20,7 +20,7 @@ import {
   Users,
   Waves,
 } from "lucide-react";
-import type { PublicUser, RoomDetail } from "@/lib/api";
+import type { PublicUser, RoomSummary } from "@/lib/api";
 import type { GameState } from "@/lib/game/types";
 import type { LayoutMode } from "@/lib/useLayoutMode";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import { trackHudHeight } from "@/lib/hudHeight";
 import { clockTime, cn, normalizeRoomName } from "@/lib/utils";
 import { LocaleToggle } from "../LocaleToggle";
 import { Avatar, HarborCrest, OnlineDot, Pill, type Tone } from "../shared";
-import { Term } from "../Term";
+import { Term, TERM_LINE } from "../Term";
 import { roundDues } from "./roundDues";
 
 /**
@@ -68,7 +68,7 @@ export function VoyageHud({
   children,
 }: {
   layout: LayoutMode;
-  room: RoomDetail;
+  room: RoomSummary;
   me: PublicUser;
   game: GameState;
   memberCount: number;
@@ -354,13 +354,15 @@ function Vitals({ game }: { game: GameState }) {
       <Vital
         tone="gold"
         icon={<Coins aria-hidden />}
-        label={<Term term="Gold">{uiString("gold", locale)}</Term>}
+        term="Gold"
+        label={uiString("gold", locale)}
         value={game.money}
       />
       <Vital
         tone="jade"
         icon={<Trophy aria-hidden />}
-        label={<Term term="Reputation">{uiString("reputation", locale)}</Term>}
+        term="Reputation"
+        label={uiString("reputation", locale)}
         value={game.score}
       />
       {dues.owed ? (
@@ -381,24 +383,39 @@ function Vitals({ game }: { game: GameState }) {
   );
 }
 
+// With a `term` the whole figure opens its explanation: a sideways phone
+// shows no label, and on any phone the label alone is a small target.
 function Vital({
+  term,
   icon,
   label,
   value,
   tone,
 }: {
+  term?: string;
   icon: React.ReactNode;
-  label: React.ReactNode;
+  label: string;
   value: React.ReactNode;
   tone?: Tone;
 }) {
-  return (
-    <div className="pm-vital" data-tone={tone}>
+  const figure = (
+    <div className={cn("pm-vital", term && "cursor-help")} data-tone={tone}>
       <span className="pm-vital-label">
         {icon}
-        <span>{label}</span>
+        <span className={cn(term && TERM_LINE)}>{label}</span>
       </span>
-      <span className="pm-vital-value">{value}</span>
+      <span
+        className="pm-vital-value"
+        data-long={String(value).length > 5 || undefined}
+      >
+        {value}
+      </span>
     </div>
+  );
+  if (!term) return figure;
+  return (
+    <Term term={term} whole>
+      {figure}
+    </Term>
   );
 }

@@ -50,5 +50,5 @@ export async function GET() {
   // caller's only real question is whether to restore or show the Lobby.
   if (!room) return NextResponse.json({ room: null });
 
-  return NextResponse.json({ room: { ...roomSummary(room), isMember: true } });
+  return NextResponse.json({ room: roomSummary(room) });
 }

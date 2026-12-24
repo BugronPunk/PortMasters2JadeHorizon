@@ -223,7 +223,7 @@ New mechanism. Effort: light to moderate.
 
 **Why this fits.** Daily Check In already gives a returning captain a reason to open the Lobby every day. This gives that same daily visit something to actually read once they are there, turning a habit built purely around a reward counter into one that also has something narrative behind it.
 
-**System notes.** A pure text template function, similar in spirit to the difficulty aware tutorial and guide text already generated in `src/lib/game/constants.ts`, fed by fields already computed at the voyage conclusion checkpoint, stored as one more field alongside the account's other persistent records.
+**System notes.** A pure text template function, similar in spirit to the difficulty aware tutorial and guide text already generated in `src/lib/game/manual.ts`, fed by fields already computed at the voyage conclusion checkpoint, stored as one more field alongside the account's other persistent records.
 
 ## IV. Trust and safety
 

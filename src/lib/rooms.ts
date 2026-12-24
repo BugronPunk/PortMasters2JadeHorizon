@@ -120,8 +120,7 @@ export async function joinRoom(
 // ========== Leaving ==========
 // Drop their seat, hand off the host crown if they were holding it, and
 // remove the room entirely once nobody is left in it.
-export type LeaveRoomResult =
-  { roomDeleted: true } | { roomDeleted: false; newHostId: string | null };
+export type LeaveRoomResult = { roomDeleted: boolean };
 
 export async function leaveRoomForUser(
   userId: string,
@@ -141,15 +140,12 @@ export async function leaveRoomForUser(
   }
 
   if (room.hostId === userId) {
-    const newHostId = room.members[0].userId;
     await db.room.update({
       where: { id: roomId },
-      data: { hostId: newHostId },
+      data: { hostId: room.members[0].userId },
     });
-    return { roomDeleted: false, newHostId };
   }
-
-  return { roomDeleted: false, newHostId: null };
+  return { roomDeleted: false };
 }
 
 // Every room a user currently sits in, for cleaning up on logout, on a

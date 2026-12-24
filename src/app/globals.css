@@ -9,7 +9,7 @@
 @custom-variant dark (&:is(.dark *));
 /* A landscape phone, or any window too short to stack bars above the page.
    The same height decides the game shell's layout in useLayoutMode.ts. */
-@custom-variant short (@media (max-height: 519.98px));
+@custom-variant short (@media (max-height: 32.498em));
 @custom-variant coarse (@media (pointer: coarse));
 
 @theme inline {
@@ -202,7 +202,7 @@
     --control-h-lg: max(2.95rem, 48px);
   }
 }
-@media (pointer: coarse) and (max-height: 519.98px) {
+@media (pointer: coarse) and (max-height: 32.498em) {
   :root {
     --control-h: max(2.5rem, 40px);
     --control-h-sm: max(2.1rem, 36px);

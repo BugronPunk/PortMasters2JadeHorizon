@@ -47,8 +47,6 @@ export type RoomSummary = {
   members: Array<PublicUser & { joinedAt: string }>;
 };
 
-export type RoomDetail = RoomSummary & { isMember: boolean };
-
 // [MANIFEST 17: Quick Start Match] The status returned by the quick start
 // queue endpoints. "waiting" while queued, "matched" with the harbor to enter.
 type QuickStartStatus =
@@ -165,20 +163,27 @@ export type ChatMessage = {
   content: string;
   createdAt: string;
   sender: PublicUser;
-  mine?: boolean;
   recipient?: PublicUser;
 };
 
 // An API failure carries both tongues. The message field is localized once,
 // for a toast that fires and fades, but a form that stays on screen when the
 // locale changes redraws the same error through apiErrorText instead.
-type ApiError = Error & { en: string; zh: string };
+// status is the HTTP status the server refused with, absent when it never
+// answered or answered with something unreadable.
+type ApiError = Error & { en: string; zh: string; status?: number };
 
-function apiError(en: string, zh: string): ApiError {
+function apiError(en: string, zh: string, status?: number): ApiError {
   return Object.assign(new Error(currentLocale() === "zh" ? zh : en), {
     en,
     zh,
+    status,
   });
+}
+
+// The server refused on grounds of authority.
+export function isForbidden(err: unknown): boolean {
+  return err instanceof Error && (err as Partial<ApiError>).status === 403;
 }
 
 export function apiErrorText(
@@ -229,7 +234,7 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
     const zh = data?.error
       ? localizeServerText(data.error, "zh")
       : `服务器出错了（${res.status}），请稍后再试。`;
-    throw apiError(en, zh);
+    throw apiError(en, zh, res.status);
   }
   return data as T;
 }
@@ -268,13 +273,14 @@ export const api = {
     sharedChart?: boolean;
   }) => post<{ room: RoomSummary }>("/api/rooms", body),
   getRoom: (id: string) =>
-    jfetch<{ room: RoomDetail; messages: ChatMessage[] }>(`/api/rooms/${id}`),
+    jfetch<{ room: RoomSummary; messages: ChatMessage[] }>(`/api/rooms/${id}`),
   // The room this captain is still seated in, or null. Used on page load to
   // put a captain who merely reloaded back aboard instead of stranding them
   // in the Lobby while the harbor waits on their ready vote; see
   // src/app/api/rooms/active/route.ts for why membership, not client state,
   // is the thing asked.
-  getActiveRoom: () => jfetch<{ room: RoomDetail | null }>("/api/rooms/active"),
+  getActiveRoom: () =>
+    jfetch<{ room: RoomSummary | null }>("/api/rooms/active"),
   joinRoomById: (id: string) =>
     post<{ room: RoomSummary }>(`/api/rooms/${id}/join`),
   joinRoomByCode: (code: string) =>

@@ -17,6 +17,7 @@
 import { COMMODITIES, PRODUCT_PRICES } from "../constants";
 import { createRng, shuffle } from "../rng";
 import type { FleetEvent } from "./events";
+import { readDeliveries, sailingCaptain } from "./shared";
 import {
   FLEET_TALENT_COMMISSION_SCALE,
   hasFleetTalent,
@@ -256,11 +257,8 @@ export function deliverToCommission(
 ):
   | { ok: true; value: CommissionDelivery }
   | { ok: false; reason: CommissionRefusal } {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   if (commission.completed || commission.expired)
     return { ok: false, reason: "commission_closed" };
   const remaining = commissionRemaining(commission, item);
@@ -389,35 +387,8 @@ export function normalizeFleetCommission(
       return null;
     items.push({ item: g.item, line: g.line, units: g.units });
   }
-  if (
-    !x.deliveries ||
-    typeof x.deliveries !== "object" ||
-    Array.isArray(x.deliveries)
-  )
-    return null;
-  const deliveries: Record<string, Record<string, number>> = {};
-  for (const [userId, rawByItem] of Object.entries(
-    x.deliveries as Record<string, unknown>,
-  )) {
-    if (!rawByItem || typeof rawByItem !== "object" || Array.isArray(rawByItem))
-      return null;
-    const byItem: Record<string, number> = {};
-    for (const [item, rawUnits] of Object.entries(
-      rawByItem as Record<string, unknown>,
-    )) {
-      const wanted = items.find((g) => g.item === item);
-      if (
-        !wanted ||
-        typeof rawUnits !== "number" ||
-        !Number.isInteger(rawUnits) ||
-        rawUnits < 1 ||
-        rawUnits > wanted.units
-      )
-        return null;
-      byItem[item] = rawUnits;
-    }
-    deliveries[userId] = byItem;
-  }
+  const deliveries = readDeliveries(x.deliveries, items);
+  if (deliveries === null) return null;
   const complete = items.every((g) => {
     let units = 0;
     for (const byItem of Object.values(deliveries))

@@ -12,7 +12,7 @@
 
 export type AgeId = "lender" | "trader" | "broker";
 
-export type Age = {
+type Age = {
   id: AgeId;
   name: string;
   nameZh: string;
@@ -38,7 +38,7 @@ export const AGES: readonly Age[] = [
     icon: "🤝",
     summary:
       "Each completed barter trade grants both captains +1 Reputation, up to 5 a voyage.",
-    summaryZh: "每完成一笔易物交易，双方各得 1 声望，每段航程至多 5 次。",
+    summaryZh: "每完成一笔易物交易，双方各得 1 声望，每次航程至多 5 次。",
   },
   {
     id: "broker",

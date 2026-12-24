@@ -40,6 +40,7 @@ export function useNotificationCenter() {
   const [current, setCurrent] = useState<NotificationItem | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showing = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -54,8 +55,18 @@ export function useNotificationCenter() {
 
   const show = useCallback((item: NotificationItem, forMs: number) => {
     setCurrent(item);
+    showing.current = forMs;
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
     dismissTimer.current = setTimeout(() => setCurrent(null), forMs);
+  }, []);
+
+  // A bubble under the pointer or holding the focus is being read, so it
+  // waits, and starts its time over once it is let go.
+  const hold = useCallback((held: boolean) => {
+    if (dismissTimer.current) clearTimeout(dismissTimer.current);
+    dismissTimer.current = held
+      ? null
+      : setTimeout(() => setCurrent(null), showing.current);
   }, []);
 
   const push = useCallback(
@@ -88,6 +99,7 @@ export function useNotificationCenter() {
     unreadCount,
     push,
     flash,
+    hold,
     dismissCurrent,
     markAllRead,
   };

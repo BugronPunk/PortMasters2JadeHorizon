@@ -175,7 +175,7 @@ export async function pruneStaleLoansOnBoot(): Promise<void> {
   if (staleIds.length > 0) {
     await db.loan.deleteMany({ where: { id: { in: staleIds } } });
     console.log(
-      `[loans] pruned ${staleIds.length} stale loan(s) from prior voyages`,
+      `[loans] pruned from prior voyages, stale loans: ${staleIds.length}`,
     );
   }
 }
@@ -223,6 +223,7 @@ export function registerLoanHandlers(
       }
       await db.loan.delete({ where: { id: debtId } });
       const loan = toLoanSummary(row);
+      shared.noteSettlement(roomId);
 
       if ((amount as number) > 0) {
         emitOrQueueToUser(

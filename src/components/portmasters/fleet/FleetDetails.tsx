@@ -722,7 +722,10 @@ export function FleetDetails({
                                     <Button
                                       size="sm"
                                       variant={mine ? "default" : "outline"}
-                                      disabled={!councilOpen}
+                                      disabled={
+                                        !councilOpen ||
+                                        talentCost(id) > state.honor
+                                      }
                                       aria-pressed={mine}
                                       data-fleet-vote={id}
                                       onClick={() => onVote(id)}

@@ -15,7 +15,7 @@ export function trackHudHeight(header: HTMLElement | null) {
   const measure = () => {
     root.style.setProperty("--hud-h", `${header.offsetHeight}px`);
     // The header floats clear of the screen edge, so its top edge is not the
-    // safe-area line; a toast centred inside it starts from here.
+    // safe-area line; a toast centered inside it starts from here.
     root.style.setProperty(
       "--hud-top",
       `${header.getBoundingClientRect().top}px`,

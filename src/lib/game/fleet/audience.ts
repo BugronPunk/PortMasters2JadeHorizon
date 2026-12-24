@@ -17,6 +17,7 @@
 import { createRng, shuffle } from "../rng";
 import { COMMISSION_LINE_GOODS, commissionLinesForLeg } from "./commissions";
 import type { FleetEvent } from "./events";
+import { count, readDeliveries, sailingCaptain, storedLeg } from "./shared";
 import type { FleetState } from "./state";
 import { fleetTier } from "./tiers";
 
@@ -149,7 +150,7 @@ type LevyRefusal =
   | "not_enough_goods";
 
 type LevyResult =
-  | { ok: true; value: { events: FleetEvent[]; complete: boolean } }
+  | { ok: true; value: { events: FleetEvent[] } }
   | { ok: false; reason: LevyRefusal };
 
 // Records one captain's delivery to the Levy. The server checks the room is
@@ -162,11 +163,8 @@ export function deliverLevy(
   units: number,
   held: number,
 ): LevyResult {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   const audience = state.audience;
   if (!audience || audience.leg !== state.leg || audience.passed !== null)
     return { ok: false, reason: "no_audience" };
@@ -190,9 +188,8 @@ export function deliverLevy(
       wanted: audience.levy.find((g) => g.item === item)?.units ?? 0,
     },
   ];
-  const complete = audienceLevyDone(audience);
-  if (complete) events.push({ kind: "levy_complete" });
-  return { ok: true, value: { events, complete } };
+  if (audienceLevyDone(audience)) events.push({ kind: "levy_complete" });
+  return { ok: true, value: { events } };
 }
 
 // Settles the Audience once the Tribute has been paid: the Levy must be
@@ -243,13 +240,7 @@ export function normalizeFleetAudience(
 ): FleetAudience | null {
   if (!raw || typeof raw !== "object") return null;
   const x = raw as Record<string, unknown>;
-  const leg =
-    typeof x.leg === "number" &&
-    Number.isInteger(x.leg) &&
-    x.leg >= 1 &&
-    x.leg <= legs
-      ? x.leg
-      : null;
+  const leg = storedLeg(x.leg, legs);
   if (leg === null) return null;
   if (!Array.isArray(x.levy) || x.levy.length === 0 || x.levy.length > 2)
     return null;
@@ -273,41 +264,10 @@ export function normalizeFleetAudience(
       return null;
     levy.push({ item: g.item, units: g.units });
   }
-  if (
-    !x.deliveries ||
-    typeof x.deliveries !== "object" ||
-    Array.isArray(x.deliveries)
-  )
-    return null;
   const members = new Set(captains.map((c) => c.userId));
-  const deliveries: Record<string, Record<string, number>> = {};
-  for (const [userId, rawByItem] of Object.entries(
-    x.deliveries as Record<string, unknown>,
-  )) {
-    if (!members.has(userId)) continue;
-    if (!rawByItem || typeof rawByItem !== "object" || Array.isArray(rawByItem))
-      return null;
-    const byItem: Record<string, number> = {};
-    for (const [item, rawUnits] of Object.entries(
-      rawByItem as Record<string, unknown>,
-    )) {
-      const wanted = levy.find((g) => g.item === item);
-      if (
-        !wanted ||
-        typeof rawUnits !== "number" ||
-        !Number.isInteger(rawUnits) ||
-        rawUnits < 1 ||
-        rawUnits > wanted.units
-      )
-        return null;
-      byItem[item] = rawUnits;
-    }
-    deliveries[userId] = byItem;
-  }
-  const feat =
-    typeof x.feat === "number" && Number.isInteger(x.feat) && x.feat >= 0
-      ? x.feat
-      : null;
+  const deliveries = readDeliveries(x.deliveries, levy, members);
+  if (deliveries === null) return null;
+  const feat = count(x.feat);
   if (feat === null) return null;
   const passed = x.passed === true ? true : x.passed === false ? false : null;
   return { leg, levy, deliveries, feat, passed };

@@ -156,7 +156,7 @@
   }
 
   /* On a small landscape screen the boat keeps clear of the card. */
-  @media (min-aspect-ratio: 1 / 1) and (max-width: 1180px) and (min-height: 600px) {
+  @media (min-aspect-ratio: 1 / 1) and (max-width: 73.75em) and (min-height: 37.5em) {
     .pm-scene {
       background-position-x: 100%;
     }
@@ -168,7 +168,7 @@
   }
 
   /* A low window takes the air out of the card before anything else. */
-  @media (max-height: 699.98px) {
+  @media (max-height: 43.748em) {
     .pm-auth {
       --head: 4.2rem;
       padding-bottom: 1.6rem;
@@ -197,25 +197,25 @@
 
   /* Upright, or too narrow for two: the painting hangs from the top, and the
      card rises over its water. --view is the side of the square picture. */
-  @media (orientation: portrait), (max-width: 779.98px) {
+  @media (orientation: portrait), (max-width: 48.748em) {
     .pm-auth {
       --view: clamp(100vw, (100dvh - 32rem) * 1.1, 114vw);
     }
     /* A shorter phone has no water left above the card, so the view closes in
        and the whole boat passes behind it. */
-    @media (max-width: 479.98px) and (min-aspect-ratio: 47 / 100) {
+    @media (max-width: 29.998em) and (min-aspect-ratio: 47 / 100) {
       .pm-auth {
         --view: max(134vw, (100dvh - 29.5rem) * 1.49);
         --view-x: 97%;
       }
     }
-    @media (min-width: 480px) and (max-width: 699.98px) and (min-aspect-ratio: 66 / 100) {
+    @media (min-width: 30em) and (max-width: 43.748em) and (min-aspect-ratio: 66 / 100) {
       .pm-auth {
         --view: 134vw;
         --view-x: 98%;
       }
     }
-    @media (max-width: 359.98px) and (min-aspect-ratio: 47 / 100) {
+    @media (max-width: 22.498em) and (min-aspect-ratio: 47 / 100) {
       .pm-auth {
         --view: 160vw;
       }
@@ -232,7 +232,7 @@
       mask-image: linear-gradient(#000 82%, transparent);
     }
     /* An upright tablet has water beside the card, and the boat lies there. */
-    @media (min-width: 700px) {
+    @media (min-width: 43.75em) {
       .pm-auth {
         --view: 114vw;
         --view-x: 30%;
@@ -281,12 +281,12 @@
 
   /* A sideways phone: tighter lines, and two fields abreast. It is too low for
      the whole view, so it keeps the mountain and leaves the boat below. */
-  @media (max-height: 519.98px) and (orientation: landscape) {
+  @media (max-height: 32.498em) and (orientation: landscape) {
     .pm-scene {
       background: var(--art-wide) 0 0 / max(100vw, 230dvh) auto no-repeat
         var(--background);
     }
-    @media (max-width: 700px) {
+    @media (max-width: 43.75em) {
       .pm-scene {
         background-position-x: -6.4rem;
       }
@@ -342,7 +342,7 @@
     .pm-auth-single .pm-status-mark {
       display: none;
     }
-    @media (max-height: 349.98px) {
+    @media (max-height: 21.873em) {
       .pm-auth-single {
         padding-block: max(0.2rem, var(--safe-t)) max(0.2rem, var(--safe-b));
       }
@@ -361,7 +361,7 @@
     .pm-auth-fields {
       gap: 0.6rem;
     }
-    @media (max-width: 739.98px) {
+    @media (max-width: 46.248em) {
       .pm-auth-top {
         top: max(0.6rem, var(--safe-t));
         bottom: auto;
@@ -505,7 +505,7 @@
       --view: var(--art-tall) 100% 100% / 138% auto no-repeat;
     }
   }
-  @media (max-width: 40rem) and (max-height: 899.98px) {
+  @media (max-width: 40rem) and (max-height: 56.248em) {
     .pm-welcome {
       --view: var(--art-tall) 100% 100% / 138% auto no-repeat;
     }
@@ -518,7 +518,7 @@
       display: none;
     }
   }
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-welcome-line {
       display: none;
     }
@@ -550,9 +550,15 @@
       inset 0 1px 0 rgb(255 255 255 / 0.14),
       0 14px 26px -18px rgb(14 52 48 / 0.8);
   }
-  button.pm-card.pm-play-option:not(:disabled):hover {
-    border-color: transparent;
-    filter: brightness(1.12);
+  @media (hover: hover) {
+    button.pm-card.pm-play-option:not(:disabled):hover {
+      border-color: transparent;
+      background: var(--grad-jade);
+      filter: brightness(1.12);
+    }
+    button.pm-play-option:not(:disabled):hover .pm-play-go {
+      transform: translateX(0.2rem);
+    }
   }
   button.pm-play-option .pm-icon {
     color: #f3dda6;
@@ -577,9 +583,6 @@
     flex: none;
     color: #f3dda6;
     transition: transform 160ms ease-out;
-  }
-  .pm-play-option:hover .pm-play-go {
-    transform: translateX(0.2rem);
   }
   .pm-play-way {
     display: grid;
@@ -625,7 +628,7 @@
       grid-column: 1 / -1;
     }
   }
-  @media (max-width: 40rem) and (max-height: 640px) {
+  @media (max-width: 40rem) and (max-height: 40em) {
     .pm-welcome {
       --view: var(--art-wide) 0% 66% / cover no-repeat;
     }
@@ -645,7 +648,7 @@
       padding-block: 0.35rem;
     }
   }
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-sail-flow {
       grid-template-rows: auto;
       align-content: start;
@@ -841,7 +844,7 @@
       justify-content: flex-start;
     }
   }
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-side-head.pm-office-head {
       grid-template-columns: auto minmax(6rem, 1fr) auto;
       grid-template-areas: "title search tools";
@@ -904,7 +907,7 @@
     .pm-office-bar .pm-office-word {
       @apply sr-only;
     }
-    @media (max-height: 519.98px) {
+    @media (max-height: 32.498em) {
       .pm-office-tools .pm-office-word {
         @apply sr-only;
       }

@@ -14,7 +14,7 @@
 
 export const MAX_SEAL = 8;
 
-export type Seal = {
+type Seal = {
   level: number;
   name: string;
   nameZh?: string; // [BILINGUAL]

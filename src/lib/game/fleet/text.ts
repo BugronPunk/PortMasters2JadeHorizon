@@ -712,7 +712,7 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
     title: { en: "Fleet Ensigns", zh: "船旗" },
     body: {
       en: "Before the voyage the host may set one Ensign, a hardship for the whole fleet. Ensigns stack: every lower one still applies, and each adds 10% to the Renown every captain earns. Winning a Fleet Triumph under an Ensign opens the next one on that difficulty tier. Rising Gale starts the Red Sails at 2; Pressing Decree raises fleet demands by fifteen percent; Scarce Mercy takes a Pardon away and leaves Fair Winds with 2; Empty Coffers stops Treasury interest and makes Rescues cost twenty percent more; Red Sky brings every Red Sails stage one level earlier; Thin Purses starts every captain 20 Gold lighter; Dimmed Honor takes 1 Fleet Honor off every pass; and Wrath of the Red Sails raises the cap to 10 and lets the Lord strike twice.",
-      zh: "启航之前，房主可以为整支船队设定一面船旗，作为额外的难处。船旗逐级叠加：下面的船旗一并生效，每面都让每位船长多得一成名望。在某一面船旗下赢得同舟凯旋，就能在同一海域挂上下一面。风急浪高让赤帆开局就是 2 级；朝廷加码让船队贡金提高一成半；宽限难求少一次宽限，风平浪静也只剩 2 次；金库空虚让金库不再生息，救援费用提高两成；赤帆压境让赤帆的每个阶段提前一级；盘缠不足让每位船长起始少 20 金币；荣誉难得让每次通过考核少得 1 点船队荣誉；赤帆震怒把赤帆上限提到 10 级，首领劫掠两次。",
+      zh: "启航之前，房主可以为整支船队设定一面船旗，作为额外的难处。船旗逐级叠加：下面的船旗一并生效，每面都让每位船长多得一成名望。在某一面船旗下赢得同舟凯旋，就能在同一海域挂上下一面。风急浪高让赤帆开局就是 2 级；朝廷加码让船队贡金提高一成半；宽限难求少一次宽限，风平浪静也只剩 2 次；金库空虚让金库不再生息，救援费用提高两成；赤帆压境让赤帆的每个阶段提前一级；盘缠不足让每位船长起始少 20 金币；荣誉难得让每次通过考核少得 1 点船队荣誉；赤帆震怒把赤帆上限提到 10 级，首领会出手两次。",
     },
   },
   {

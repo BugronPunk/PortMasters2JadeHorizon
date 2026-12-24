@@ -445,6 +445,10 @@ const RULES: Rule[] = [
     zh: () => "这位船长已被封禁。",
   },
   {
+    re: /^That captain is banned\. Lift the ban before making them a moderator\.$/,
+    zh: () => "这位船长已被封禁。请先解除封禁，再任命为版主。",
+  },
+  {
     re: /^That captain is not banned\.$/,
     zh: () => "这位船长未被封禁。",
   },
@@ -490,7 +494,7 @@ const RULES: Rule[] = [
     zh: (m) => `每日航程 ${m[1]}`,
   },
   { re: /^Daily Voyage$/, zh: () => "每日航程" },
-  { re: /^Quick Start Harbor$/, zh: () => "快速港湾" },
+  { re: /^Quick Start Harbor$/, zh: () => "快速匹配港口" },
 ];
 
 export function localizeServerText(text: string, locale: Locale): string {

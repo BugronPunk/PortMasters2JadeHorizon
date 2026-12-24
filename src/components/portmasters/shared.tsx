@@ -231,6 +231,15 @@ export function Notice({
   );
 }
 
+// The ref of a form's error notice. On a short screen the notice opens below
+// the edge, and the captain would see nothing happen. The margin brings the
+// button under it along.
+export function showNotice(el: HTMLElement | null) {
+  if (!el) return;
+  el.style.scrollMarginBlock = "1rem 5.5rem";
+  el.scrollIntoView({ block: "nearest" });
+}
+
 // Columns that decide their own number from the room they are given, never
 // from the size of the screen. `min` is the narrowest a child may become
 // before the row breaks.

@@ -5,7 +5,7 @@
 // own Horizon save, which only their own client changes. When the server
 // confirms a deposit, the client applies it here, the same way a Convoy
 // Venture contribution is applied by contributeToVenture. No ledger line is
-// written, so Fleet adds nothing to the log translator Classic and Horizon
+// written, so Fleet adds nothing to the ledger catalog Classic and Horizon
 // rely on; the deposit appears in the Fleet log instead.
 // =====================================================================
 import type { LogLine } from "../logEntry";

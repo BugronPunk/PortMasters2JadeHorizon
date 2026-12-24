@@ -734,6 +734,9 @@ function ConvoyVenturesSection({
     const raw = contributions[ventureId];
     const amount = Math.floor(Number(raw));
     if (!Number.isFinite(amount) || amount <= 0) return;
+    // The server records a contribution without seeing the purse, so one this
+    // captain cannot pay must never leave here.
+    if (amount > game.money) return;
     convoy.clearError();
     convoy.contribute(ventureId, amount);
     setContributions((c) => ({ ...c, [ventureId]: "" }));
@@ -832,6 +835,8 @@ function ConvoyVenturesSection({
           );
           const myRemainingShare = myShareCap - (mine?.amount ?? 0);
           const atMyShareCap = myRemainingShare <= 0;
+          const short =
+            Math.floor(Number(contributions[v.id] ?? 0)) > game.money;
           return (
             <div key={v.id} className="pm-inset grid gap-1.5 p-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
@@ -872,7 +877,7 @@ function ConvoyVenturesSection({
                   <Input
                     type="number"
                     min={1}
-                    max={myRemainingShare}
+                    max={Math.min(myRemainingShare, Math.max(1, game.money))}
                     value={contributions[v.id] ?? ""}
                     onChange={(e) =>
                       setContributions((c) => ({
@@ -885,11 +890,19 @@ function ConvoyVenturesSection({
                   />
                   <Button
                     variant="secondary"
+                    disabled={short}
                     onClick={() => submitContribute(v.id)}
                   >
                     {zh ? "出资" : "Back it"}
                   </Button>
                 </div>
+              )}
+              {short && !atMyShareCap && (
+                <p className="text-xs font-semibold text-vermilion-ink">
+                  {zh
+                    ? `你只有 ${game.money} 金币。`
+                    : `You only have ${game.money} Gold.`}
+                </p>
               )}
             </div>
           );

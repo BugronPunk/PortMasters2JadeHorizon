@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
+import { uiString } from "@/lib/i18n/strings";
 import {
   notificationLine,
   notificationTitle,
@@ -66,7 +67,7 @@ export function NotificationToast({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={locale === "zh" ? "关闭通知" : "Dismiss notification"}
+        aria-label={uiString("dismiss_notification", locale)}
         onClick={dismiss}
       >
         <X />

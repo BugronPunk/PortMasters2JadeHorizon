@@ -275,6 +275,7 @@ type FleetRedSailsEffects = {
   raids: boolean;
   closedPort: string | null;
   escortCover: boolean;
+  escortNear: boolean;
 };
 
 export function fleetRedSailsEffects(
@@ -307,6 +308,18 @@ export function fleetRedSailsEffects(
       covered.port === port &&
       coverer?.status === "sailing" &&
       formation?.ports[covered.userId] === covered.port,
+    // An escort covers only the ships that have not yet risked the crossing,
+    // so a fleetmate at the port is told while the Warship may still hire.
+    escortNear:
+      covered?.round !== round &&
+      !!port &&
+      state.captains.some(
+        (c) =>
+          c.userId !== userId &&
+          c.role === "warship" &&
+          c.status === "sailing" &&
+          formation?.ports[c.userId] === port,
+      ),
   };
 }
 
@@ -324,7 +337,8 @@ export function fleetRedSailsNeeded(
     h.round !== effects.round ||
     h.raids !== effects.raids ||
     h.closedPort !== effects.closedPort ||
-    h.escortCover !== effects.escortCover
+    h.escortCover !== effects.escortCover ||
+    (h.escortNear ?? false) !== effects.escortNear
   );
 }
 
@@ -344,7 +358,8 @@ export function applyFleetRedSailsEffects(
     before.round === effects.round &&
     before.raids === effects.raids &&
     before.closedPort === effects.closedPort &&
-    before.escortCover === effects.escortCover;
+    before.escortCover === effects.escortCover &&
+    (before.escortNear ?? false) === effects.escortNear;
   if (!same)
     state.redSails = {
       epoch: state.voyageEpoch,
@@ -352,6 +367,7 @@ export function applyFleetRedSailsEffects(
       raids: effects.raids,
       closedPort: effects.closedPort,
       escortCover: effects.escortCover,
+      escortNear: effects.escortNear,
     };
   // Only a course not yet sailed is cleared: a captain catching up during
   // Settlement keeps the course their ship already took this round.

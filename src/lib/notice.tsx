@@ -11,7 +11,7 @@ import type { useNotificationCenter } from "@/lib/useNotifications";
 // saved, copied, refused. The lobby and the harbor office use a toast for
 // this. A voyage keeps a slot of its own for messages, so there it goes to
 // that slot and nothing floats over the table while a captain is reading it.
-export type Notice = {
+type Notice = {
   tone: "good" | "bad";
   title?: Words;
   text: Words;

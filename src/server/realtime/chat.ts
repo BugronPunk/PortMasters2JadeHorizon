@@ -4,7 +4,11 @@
 // voyage.
 // =====================================================================
 import { db } from "../../lib/db";
-import { PUBLIC_USER_SELECT, publicUser } from "../../lib/publicUser";
+import {
+  PUBLIC_USER_SELECT,
+  chatMessage,
+  publicUser,
+} from "../../lib/publicUser";
 import type { RealtimeShared, RoomSocketTools } from "./context";
 
 export function registerChatHandlers(
@@ -45,12 +49,7 @@ export function registerChatHandlers(
       });
       io.to(`room:${roomId}`).emit("chat:room", {
         roomId,
-        message: {
-          id: msg.id,
-          content: msg.content,
-          createdAt: msg.createdAt,
-          sender: publicUser(msg.sender),
-        },
+        message: chatMessage(msg),
       });
     },
   );
@@ -65,12 +64,7 @@ export function registerChatHandlers(
       include: { sender: { select: PUBLIC_USER_SELECT } },
     });
     io.to("lobby").emit("chat:lobby", {
-      message: {
-        id: msg.id,
-        content: msg.content,
-        createdAt: msg.createdAt,
-        sender: publicUser(msg.sender),
-      },
+      message: chatMessage(msg),
     });
   });
 
@@ -103,14 +97,10 @@ export function registerChatHandlers(
         },
       });
       const messagePayload = {
-        id: msg.id,
-        content: msg.content,
-        createdAt: msg.createdAt,
-        sender: publicUser(msg.sender),
+        ...chatMessage(msg),
         recipient: publicUser(msg.recipient!),
-        mine: false,
       };
-      socket.emit("chat:dm", { ...messagePayload, mine: true });
+      socket.emit("chat:dm", messagePayload);
       emitToUser(recipientId, "chat:dm", messagePayload);
     },
   );

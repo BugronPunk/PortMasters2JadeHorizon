@@ -35,7 +35,6 @@ import {
   PORTS_TIER0,
   PORTS_TIER1,
   TRADE_LINES,
-  guideText,
   ITEMS,
   normalizeOrigin,
   originById,
@@ -47,6 +46,7 @@ import {
   type OriginId,
   type TradeLineId,
 } from "../../src/lib/game/constants";
+import { guideText } from "../../src/lib/game/manual";
 import {
   HORIZON_LEGS,
   MANDATE_TEMPLATES,
@@ -437,8 +437,8 @@ test("Under Watch raises the demand, the Imperial Writ lowers it, and together t
     UNDER_WATCH_SCALE * IMPERIAL_WRIT_SCALE,
     "both apply",
   );
-  const cancelled = scaledDemand(plain, a) as { gold: number };
-  assertEqual(cancelled.gold, 100, "the two adjustments cancel out");
+  const canceled = scaledDemand(plain, a) as { gold: number };
+  assertEqual(canceled.gold, 100, "the two adjustments cancel out");
 
   const writOnly = horizonState("fair_winds", 4, false);
   writOnly.curios = ["imperial_writ"];

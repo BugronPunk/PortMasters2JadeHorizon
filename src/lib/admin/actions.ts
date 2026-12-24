@@ -315,6 +315,14 @@ export async function setModerator(
 ): Promise<Subject> {
   const action: ModerationAction = moderator ? "promote" : "demote";
   const target = await subjectFor(actor, action, targetId);
+  // A ban strips a moderator's badge so that they have no authority to come
+  // back to; handing one out during the ban would undo that.
+  if (moderator && target.bannedAt) {
+    throw new ModerationError(
+      409,
+      "That captain is banned. Lift the ban before making them a moderator.",
+    );
+  }
   const role: Role = moderator ? "moderator" : "player";
   await db.user.update({ where: { id: target.id }, data: { role } });
   await record(actor, action, target);

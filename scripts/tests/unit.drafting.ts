@@ -42,7 +42,8 @@ import {
   startBoonDrafting,
   startModuleDrafting,
 } from "../../src/lib/game/engine";
-import { guideText, MODULES_TIER0 } from "../../src/lib/game/constants";
+import { MODULES_TIER0 } from "../../src/lib/game/constants";
+import { guideText } from "../../src/lib/game/manual";
 import {
   boonPoolLines,
   modulePoolLines,

@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 import { useMediaQuery } from "@/lib/useLayoutMode";
-import { Avatar, Notice } from "../shared";
+import { Avatar, Notice, showNotice } from "../shared";
 
 // What an ordinary player sees at /admin. While nobody holds the seat, it
 // is the form for presenting the admin key; once someone does, it is a
@@ -128,7 +128,7 @@ export function ClaimSeatCard({
               : "The first account to present the key becomes the game's one admin, for good. The seat never moves afterwards, so present it from the account you mean to keep."}
           </p>
           {error != null && (
-            <Notice tone="rose">
+            <Notice ref={showNotice} tone="rose">
               {apiErrorText(
                 error,
                 locale,

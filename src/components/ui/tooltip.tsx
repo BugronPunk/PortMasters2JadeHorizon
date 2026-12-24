@@ -42,6 +42,19 @@ function Tooltip({
     [onOpenChange],
   );
   const tap = React.useMemo(() => ({ open, setOpen }), [open, setOpen]);
+  // Radix closes a tooltip on the next move of the mouse, and a mouse that
+  // has left the window makes none, so the card would stay up behind it.
+  React.useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const page = document.documentElement;
+    page.addEventListener("mouseleave", close);
+    window.addEventListener("blur", close);
+    return () => {
+      page.removeEventListener("mouseleave", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [open, setOpen]);
   return (
     <TapContext.Provider value={tap}>
       <TooltipPrimitive.Root

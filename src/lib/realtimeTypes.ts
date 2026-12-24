@@ -135,7 +135,7 @@ export type BackingCovered = {
   borrowerName: string;
 };
 
-export type VentureContributor = {
+type VentureContributor = {
   userId: string;
   name: string;
   amount: number;

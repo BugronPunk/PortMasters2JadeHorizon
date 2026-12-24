@@ -111,9 +111,11 @@
       border-color 150ms,
       background-color 150ms;
   }
-  .pm-dialog-close:hover {
-    color: var(--foreground);
-    background: var(--secondary);
+  @media (hover: hover) {
+    .pm-dialog-close:hover {
+      color: var(--foreground);
+      background: var(--secondary);
+    }
   }
   .pm-dialog-close:focus-visible {
     outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
@@ -124,7 +126,7 @@
   }
   /* A short screen keeps the title and its lead on one line and gives the
      height back to the content. */
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-dialog-header {
       align-items: center;
       padding-block: 0.4rem;
@@ -214,9 +216,11 @@
       min-height: var(--control-h-sm);
     }
   }
-  .pm-manual-tab:hover {
-    color: var(--foreground);
-    background: color-mix(in oklab, var(--jade) 7%, transparent);
+  @media (hover: hover) {
+    .pm-manual-tab:hover {
+      color: var(--foreground);
+      background: color-mix(in oklab, var(--jade) 7%, transparent);
+    }
   }
   .pm-manual-tab:focus-visible {
     outline: 3px solid color-mix(in oklab, var(--ring) 45%, transparent);
@@ -238,7 +242,7 @@
     overscroll-behavior: contain;
     padding-right: 0.5rem;
   }
-  @media (min-width: 620px), (max-height: 519.98px) {
+  @media (min-width: 38.75em), (max-height: 32.498em) {
     .pm-manual-dialog .pm-dialog-body {
       grid-template-columns: clamp(9.5rem, 24%, 14rem) minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr);

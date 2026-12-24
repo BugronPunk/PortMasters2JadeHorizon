@@ -162,10 +162,32 @@
     padding-inline: 0.15rem;
   }
   /* The narrowest phones keep the words and let go of the pictures. */
-  @media (max-width: 374.98px) {
+  @media (max-width: 23.436em) {
     [data-layout="stack"] .pm-vital-label svg,
     [data-layout="stack"] .pm-hud-plain .pm-hud-id > svg {
       display: none;
+    }
+    /* A fortune of six figures or more draws in to stay between its lines. */
+    [data-layout="stack"] .pm-vital-value[data-long] {
+      font-size: var(--text-base);
+      line-height: 1.5;
+    }
+  }
+  /* The name of the game and of the Harbor Office are never cut short. */
+  @media (max-width: 22.498em) {
+    [data-layout="stack"] .pm-hud-plain h1 {
+      font-size: var(--text-base);
+    }
+  }
+  /* The front of a folding phone: the name needs the room more than the
+     crest does. */
+  @media (max-width: 19.998em) {
+    [data-layout="stack"] .pm-hud-id > :is(.pm-crest, .pm-icon) {
+      display: none;
+    }
+    [data-layout="stack"] .pm-vital-value[data-long] {
+      font-size: var(--text-xs);
+      line-height: 2;
     }
   }
   /* A sideways phone has one line for all of it: a figure keeps its icon and
@@ -482,8 +504,10 @@
     flex-shrink: 0;
     stroke-width: 1.6;
   }
-  .pm-nav-item:hover {
-    color: var(--foreground);
+  @media (hover: hover) {
+    .pm-nav-item:hover {
+      color: var(--foreground);
+    }
   }
   .pm-nav-item[aria-current] {
     color: var(--jade-ink);
@@ -592,7 +616,7 @@
   /* Whatever height a phase leaves over belongs to the far range, which
      stands at the foot of the stage. It takes only that room, so it never
      runs behind a card or a line of text, and a full stage has none. */
-  @media (min-height: 520px) {
+  @media (min-height: 32.5em) {
     .pm-phase:not(.pm-phase-center)::after {
       content: "";
       order: 1;
@@ -663,7 +687,7 @@
   }
   /* The end of a voyage: the heading takes the middle of the stage and
      shares the room to spare with the action bar under it. */
-  @media (min-height: 520px) {
+  @media (min-height: 32.5em) {
     .pm-phase-head[data-hero] {
       flex-direction: column;
       margin-top: auto;
@@ -685,7 +709,7 @@
       font-size: 2.2rem;
     }
   }
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-phase {
       gap: 0.55rem;
     }
@@ -729,7 +753,7 @@
     font-family: var(--font-sans);
     font-size: 2.2rem;
   }
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-phase-mark {
       display: flex;
       align-items: center;
@@ -798,7 +822,7 @@
     align-items: center;
     gap: 0.35rem 0.45rem;
   }
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-strip {
       flex-wrap: nowrap;
       overflow-x: auto;
@@ -862,7 +886,7 @@
      holds still while everything else scrolls under it. Advice longer than
      that line scrolls with the cards, and so do the heading's own buttons
      where the stage is too narrow to seat them between the two. */
-  @media (max-height: 519.98px) {
+  @media (max-height: 32.498em) {
     .pm-action {
       padding-block: 0.35rem;
     }
@@ -1044,6 +1068,14 @@
     }
     .pm-crew-row:is(:hover, :focus-within) > .pm-crew-mute {
       opacity: 1;
+    }
+    /* It takes the place of the figures rather than lying across them. */
+    .pm-crew-figures {
+      transition: opacity 160ms ease-out;
+    }
+    .pm-crew-row:has(> .pm-crew-mute):is(:hover, :focus-within)
+      .pm-crew-figures {
+      opacity: 0;
     }
   }
 
@@ -1255,7 +1287,7 @@
     :is(.pm-age-left, .pm-chip-text) {
     @apply sr-only;
   }
-  @media (max-width: 1099.98px) {
+  @media (max-width: 68.748em) {
     [data-solo] .pm-hud-strip .pm-age-left {
       @apply sr-only;
     }

@@ -213,6 +213,20 @@ function SwitchRow({
   );
 }
 
+// The waters and the Jade Seal a new voyage sails under. A seal is opened tier
+// by tier, so choosing other waters brings it down to what they have open.
+function useWaters(legacy: CaptainLegacySummary) {
+  const [difficulty, setDifficulty] = useState<Difficulty>("fair_winds");
+  const [seal, setSeal] = useState(0);
+  const chooseWaters = (key: Difficulty) => {
+    setDifficulty(key);
+    setSeal((s) =>
+      Math.min(s, sealsUnlockedFor(legacy.statsByDifficulty, key)),
+    );
+  };
+  return { difficulty, chooseWaters, seal, setSeal };
+}
+
 export function ChartHarborDialog({
   open,
   onOpenChange,
@@ -229,14 +243,11 @@ export function ChartHarborDialog({
   const [isPublic, setIsPublic] = useState(true);
   // The host picks one tier for the whole harbor (see src/lib/game/difficulty.ts).
   // It is fixed for the life of the room; a different tier means a new room.
-  const [difficulty, setDifficulty] = useState<Difficulty>("fair_winds");
+  const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
   // [HORIZON 01] A harbor can be charted as a Horizon Voyage, which keeps the
   // multiplayer rules but adds Imperial Assessments and Jade Curios. The mode
   // is fixed for the life of the room, exactly like the waters.
   const [mode, setMode] = useState<VoyageMode>("classic");
-  // [HORIZON 08] Only a Horizon Voyage carries a Jade Seal, and the host's
-  // own record on the chosen tier is the ceiling.
-  const [seal, setSeal] = useState(0);
   // [HORIZON 10] A multiplayer Horizon room may share one Sea Chart.
   const [sharedChart, setSharedChart] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -341,18 +352,7 @@ export function ChartHarborDialog({
                 />
               </div>
               <div className="grid min-w-0 gap-4">
-                <Waters
-                  difficulty={difficulty}
-                  onSelect={(key) => {
-                    setDifficulty(key);
-                    setSeal((s) =>
-                      Math.min(
-                        s,
-                        sealsUnlockedFor(legacy.statsByDifficulty, key),
-                      ),
-                    );
-                  }}
-                />
+                <Waters difficulty={difficulty} onSelect={chooseWaters} />
                 {/* [HORIZON 08] A Jade Seal is a Horizon Voyage setting, so
                     it appears only once that voyage is chosen. */}
                 {mode === "horizon" ? (
@@ -435,11 +435,10 @@ export function SailAloneDialog({
       0,
       40,
     );
-  const [difficulty, setDifficulty] = useState<Difficulty>("fair_winds");
+  const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
   // [HORIZON 07] The Free Trader is the one origin that changes nothing, so
   // it is the safe default and the guided first voyage's fixed choice.
   const [origin, setOrigin] = useState<OriginId>("free_trader");
-  const [seal, setSeal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -511,18 +510,7 @@ export function SailAloneDialog({
                     maxLength={40}
                   />
                 </Field>
-                <Waters
-                  difficulty={difficulty}
-                  onSelect={(key) => {
-                    setDifficulty(key);
-                    setSeal((s) =>
-                      Math.min(
-                        s,
-                        sealsUnlockedFor(legacy.statsByDifficulty, key),
-                      ),
-                    );
-                  }}
-                />
+                <Waters difficulty={difficulty} onSelect={chooseWaters} />
                 {/* [HORIZON 08] A solo captain can add a Jade Seal to the
                     chosen tier. Seal VI's lighter purse is already reflected
                     in the origin preview beside it. */}
@@ -540,7 +528,7 @@ export function SailAloneDialog({
                 <Notice tone="gold" icon="⚖️">
                   {zh ? (
                     <>
-                      <strong>朝廷考核</strong>在每段航程末结算。
+                      <strong>朝廷考核</strong>在每个航段末结算。
                       <strong>玉制珍玩</strong>
                       持续整段航程。独行船长无借贷、资助或同舟投资。
                     </>
@@ -649,11 +637,11 @@ export function JoinHarborDialog({
             >
               <Input
                 value={code}
-                // A code pasted with spaces around or inside it still works.
+                // A code pasted with spaces, a dash or a full stop still works.
                 onChange={(e) =>
                   setCode(
                     e.target.value
-                      .replace(/\s+/g, "")
+                      .replace(/[^a-z0-9]/gi, "")
                       .toUpperCase()
                       .slice(0, CODE_LENGTH),
                   )
@@ -771,15 +759,25 @@ export function LegacyDialog({
   );
 }
 
+// How the claim went. It is told inside the window rather than as a toast,
+// which on a phone would lie across the window it was speaking about.
+export type CheckInResult = {
+  tone: "gold" | "rose";
+  title: string;
+  text: string;
+};
+
 export function CheckInDialog({
   open,
   onOpenChange,
   checkIn,
   claiming,
+  result,
   onClaim,
 }: WindowProps & {
   checkIn: CheckInStatus;
   claiming: boolean;
+  result: CheckInResult | null;
   onClaim: () => void;
 }) {
   const { locale } = useLocale();
@@ -845,11 +843,19 @@ export function CheckInDialog({
               );
             })}
           </ol>
-          <p className="pm-serif text-center text-base text-muted-foreground short:hidden">
-            {zh
-              ? "港口记得每一位归来的船长。"
-              : "The harbor remembers every captain who returns."}
-          </p>
+          <div aria-live="polite">
+            {result ? (
+              <Notice tone={result.tone} title={result.title}>
+                {result.text}
+              </Notice>
+            ) : (
+              <p className="pm-serif text-center text-base text-muted-foreground short:hidden">
+                {zh
+                  ? "港口记得每一位归来的船长。"
+                  : "The harbor remembers every captain who returns."}
+              </p>
+            )}
+          </div>
         </DialogBody>
         <DialogFooter>
           <Button

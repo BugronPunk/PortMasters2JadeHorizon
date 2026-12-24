@@ -116,7 +116,7 @@ Wave One. Effort: moderate.
 - A solo room must outlive its captain closing the tab. Today `scheduleDeparture` removes a member who stays away for 30 seconds and deletes a room left empty, which would delete the voyage with it. Solo rooms skip that timer and end only when the voyage ends or the captain abandons it. The Lobby's active room lookup (`/api/rooms/active`) offers the way back in.
 - `ReadyBar` and the waiting states in `usePhaseSync` stay hidden in a solo room.
 - `maybeConcludeVoyage` crowns no one in a solo room and evaluates merits with `crowned: false`.
-- Manifest entry 17, Quick Start Match, was written for the same lone captain. Whether matchmaking is still wanted once this exists is an open question below.
+- Manifest entry 17, Quick Start Match, was written for the same lone captain. It shipped all the same, as the way to find company rather than to sail without it.
 
 **Tests.** A solo room starts with one member, completes a round, skips barter, survives its captain disconnecting, and concludes without a crown. A new end to end scenario sails alone into round two.
 
@@ -451,7 +451,7 @@ Wave Three. Effort: moderate, and substantial once server replay is added. Built
 2. **Wave Two, every voyage different:** 02 The Sea Chart (built), 05 Trade Lines (built), 06 Tidings (built) and 07 Captain Origins (built). Done when two voyages on the same tier play visibly differently by route, origin and build.
 3. **Wave Three, reasons to come back:** 09 The Almanac (built), 08 Jade Seals (built) and 10 Daily Voyage (built). The Almanac came first, since the daily board reads its voyage records. Done when a returning captain has content to unlock, a harder seal to attempt, and a voyage of the day.
 
-Every wave ships with the player guide, the glossary (`src/lib/game/glossary.ts`), the in game guide and the tutorial (`guideText` and `tutorialSteps` in `src/lib/game/constants.ts`) brought up to date, and with a balance pass on its first numbers.
+Every wave ships with the player guide, the glossary (`src/lib/game/glossary.ts`), the in game guide and the tutorial (`guideText` and `tutorialSteps` in `src/lib/game/manual.ts`) brought up to date, and with a balance pass on its first numbers.
 
 ## Risks
 
@@ -487,9 +487,9 @@ A review of the Assessments, the Sea Chart, the swaps and the port names led to 
 
 - **Fair Winds' second leg.** Opening Fuzhou and Goryeo there is new for that tier. Playtests should confirm it is not too much for a first voyage.
 - **Pooled tribute.** In a Horizon room, should captains be able to put Gold toward each other's Assessments through the Convoy Venture contribution flow?
-- **House Rally.** Manifest entry 09 depended on Trading Houses. Drop it, or rework it around shared origins?
-- **Quick Start Match.** Is matchmaking (manifest entry 17) still wanted once Solo Voyages exist?
 - **A public daily board.** When is server replay worth building?
+
+Two questions from the original plan are settled. House Rally (manifest entry 09) was reworked around shared Captain Origins and shipped, and so did Quick Start Match (entry 17), which seats captains who want company while Solo Voyages serve those who do not.
 
 ## Glossary of new terms
 

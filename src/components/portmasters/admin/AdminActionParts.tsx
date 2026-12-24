@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Ban,
   Download,
@@ -14,19 +14,26 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react";
-import { apiErrorText } from "@/lib/api";
+import { apiErrorText, isForbidden } from "@/lib/api";
 import { BAN_REASON_MAX_LENGTH, type LoggedAction } from "@/lib/admin/rules";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { DialogFooter } from "@/components/ui/dialog";
-import type { Locale } from "@/lib/i18n";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useLocale, type Locale } from "@/lib/i18n";
 import { Notice, type Tone } from "../shared";
 
 // The shared pieces of the office's dialogs: the look of each action, the
-// error handling that notices an authority refusal, the reason and typed
-// confirmation fields, and the footer. Every dialog keeps its own copy,
-// validation and action calls.
+// dialog an action on a captain opens, and the fields one may ask for. Every
+// dialog keeps its own copy, validation and action calls.
 
 // One icon and one tone per action, the same on its button, at the head of
 // its dialog and beside its line in the log.
@@ -45,23 +52,104 @@ export const ACTION_LOOK: Record<
   import: { icon: Upload, tone: "violet" },
 };
 
-function errorMessage(err: unknown): string {
-  return err &&
-    typeof err === "object" &&
-    "en" in err &&
-    typeof err.en === "string"
-    ? err.en
-    : err instanceof Error
-      ? err.message
-      : "";
+export type ActionCopy = {
+  title: string;
+  description: string;
+  confirm: string;
+  destructive: boolean;
+};
+
+// The dialog every action on a captain opens: its title, what will happen,
+// whatever it asks for, and what the server said if it refused.
+export function AdminActionDialog({
+  action,
+  copy,
+  subject,
+  ready,
+  confirmLabel = copy.confirm,
+  perform,
+  onClose,
+  onForbidden,
+  children,
+}: {
+  action: LoggedAction;
+  copy: ActionCopy;
+  // Whom it concerns, under the title.
+  subject: ReactNode;
+  // Whether everything it asks for has been given.
+  ready: boolean;
+  confirmLabel?: string;
+  // Carries the action out. A refusal is thrown and shown in the footer.
+  perform: () => Promise<void>;
+  onClose: () => void;
+  // The server refused on grounds of authority, which usually means this
+  // account's own role changed while the console was open.
+  onForbidden: () => void;
+  children: ReactNode;
+}) {
+  const { locale } = useLocale();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const { icon: Icon, tone } = ACTION_LOOK[action];
+  const canConfirm = ready && !busy;
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await perform();
+    } catch (err) {
+      setError(err);
+      if (isForbidden(err)) onForbidden();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The confirming button submits the form, so pressing Enter in a field does
+  // the same thing as pressing the button.
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canConfirm) void confirm();
+          }}
+        >
+          <DialogHeader icon={<Icon />} data-tone={tone}>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>{subject}</DialogDescription>
+          </DialogHeader>
+          <DialogBody>{children}</DialogBody>
+          <DialogFooter>
+            <AdminErrorNotice error={error} locale={locale} />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onClose}
+              disabled={busy}
+            >
+              {locale === "zh" ? "取消" : "Cancel"}
+            </Button>
+            <Button
+              type="submit"
+              variant={copy.destructive ? "destructive" : "default"}
+              disabled={!canConfirm}
+            >
+              {busy && <Loader2 className="animate-spin" />}
+              {confirmLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-// The server refused on grounds of authority, which usually means this
-// account's own role changed while the console was open.
-export function isAdminForbiddenError(err: unknown): boolean {
-  return /only the admin|moderators and the admin|this door/i.test(
-    errorMessage(err),
-  );
+export function banReasonGiven(reason: string): boolean {
+  return reason.trim().length > 0 && reason.length <= BAN_REASON_MAX_LENGTH;
 }
 
 export function AdminReasonField({
@@ -135,47 +223,5 @@ export function AdminErrorNotice({
     <Notice tone="rose" className="w-full">
       {apiErrorText(error, locale, "Something went wrong", "出了点问题")}
     </Notice>
-  );
-}
-
-// The confirming button submits the form around the dialog, so pressing Enter
-// in a field does the same thing as pressing the button.
-export function AdminDialogFooter({
-  busy,
-  destructive,
-  confirmLabel,
-  canConfirm,
-  onCancel,
-  error,
-  locale,
-}: {
-  busy: boolean;
-  destructive: boolean;
-  confirmLabel: string;
-  canConfirm: boolean;
-  onCancel: () => void;
-  error: unknown;
-  locale: Locale;
-}) {
-  return (
-    <DialogFooter>
-      <AdminErrorNotice error={error} locale={locale} />
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={onCancel}
-        disabled={busy}
-      >
-        {locale === "zh" ? "取消" : "Cancel"}
-      </Button>
-      <Button
-        type="submit"
-        variant={destructive ? "destructive" : "default"}
-        disabled={!canConfirm}
-      >
-        {busy && <Loader2 className="animate-spin" />}
-        {confirmLabel}
-      </Button>
-    </DialogFooter>
   );
 }

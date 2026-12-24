@@ -150,7 +150,7 @@ export async function run(baseUrl: string): Promise<void> {
       );
     });
 
-    await test("cancelling an offer clears it from every captain's board", async () => {
+    await test("canceling an offer clears it from every captain's board", async () => {
       await pageA.getByRole("button", { name: /Post Offer/i }).click();
       await pageB
         .getByRole("button", { name: /Trade/i })

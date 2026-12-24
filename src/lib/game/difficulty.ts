@@ -282,7 +282,7 @@ function horizonTierUnlock(legs: HorizonLegs): Record<number, number> {
 // bare tier, read as a classic voyage (which is how the server's tier only
 // lookups and every existing test keep working unchanged), or anything that
 // carries both fields, a GameState included.
-export type VoyageKey = { difficulty: unknown; mode?: unknown };
+type VoyageKey = { difficulty: unknown; mode?: unknown };
 
 type Schedule = {
   cfg: DifficultyConfig;

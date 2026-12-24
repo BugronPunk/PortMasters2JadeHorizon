@@ -2856,6 +2856,26 @@ test("the Warship's hunt costs 15 Gold once a round; a bounty costs 10 Gold a ca
   );
 });
 
+test("a fleetmate at the Warship's port is told to wait while it may still hire", () => {
+  const s = roled("warship", null);
+  const near = (id: string) => fleetRedSailsEffects(s, id, 4)?.escortNear;
+  s.formation = formationAt(4, { c1: "Quanzhou Port", c2: "Quanzhou Port" });
+  assertSame([near("c1"), near("c2")], [false, true], "only the fleetmate");
+  s.captains[0].status = "laid_up";
+  assertSame(near("c2"), false, "a laid up Warship will not hire");
+  s.captains[0].status = "sailing";
+  assert(reportEscortCover(s, "c1", 4, "Quanzhou Port").ok, "it hires");
+  const covered = fleetRedSailsEffects(s, "c2", 4);
+  assertSame(
+    [covered?.escortNear, covered?.escortCover],
+    [false, true],
+    "then the ship is covered, with nothing left to wait for",
+  );
+  s.formation = formationAt(4, { c1: "Quanzhou Port", c2: "Goryeo Port" });
+  s.covered = null;
+  assertSame(near("c2"), false, "another port hears nothing");
+});
+
 test("the Warship's escort covers its own port for the round, and no other", () => {
   const s = roled("warship", null);
   s.formation = formationAt(4, {
@@ -3639,7 +3659,11 @@ test("every Grand Commission event reads in both languages", () => {
     "第1航段第1份订单",
     "Chinese names the commission without Latin letters",
   );
-  assertSame(fleetCommissionName("L1C1", "en"), "L1C1", "English keeps its id");
+  assertSame(
+    fleetCommissionName("L1C1", "en"),
+    "Leg 1, Commission 1",
+    "English names it in words rather than showing its id",
+  );
   assertSame(
     fleetItemName("Brocade", "zh"),
     ITEM_NAMES_ZH.Brocade,
@@ -3835,6 +3859,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       null,
       [],
+      9,
     ),
     "commerce_1",
     "the majority wins",
@@ -3845,6 +3870,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       null,
       [],
+      9,
     ),
     "commerce_1",
     "a tie with no Flagship or host vote goes to the earliest captain",
@@ -3856,6 +3882,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       null,
       [],
+      9,
     ),
     "seamanship_1",
     "the Flagship breaks the tie",
@@ -3867,6 +3894,7 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       "c2",
       [],
+      9,
     ),
     "seamanship_1",
     "then the host",
@@ -3877,27 +3905,34 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
       s.captains,
       "c3",
       [],
+      9,
     ),
     "commerce_1",
     "a host who did not vote leaves it to the earliest captain",
   );
   assertSame(
-    councilWinner({ c1: "commerce_2" }, s.captains, null, []),
+    councilWinner({ c1: "commerce_2" }, s.captains, null, [], 9),
     null,
     "a vote for a locked step buys nothing",
   );
   assertSame(
-    councilWinner({ c1: "commerce_1", c2: "commerce_2" }, s.captains, null, []),
+    councilWinner(
+      { c1: "commerce_1", c2: "commerce_2" },
+      s.captains,
+      null,
+      [],
+      9,
+    ),
     "commerce_1",
     "and is ignored in the tally",
   );
   assertSame(
-    councilWinner({ ghost: "commerce_1" }, s.captains, null, []),
+    councilWinner({ ghost: "commerce_1" }, s.captains, null, [], 9),
     null,
     "a stranger's vote does not count",
   );
   assertSame(
-    councilWinner({}, s.captains, null, []),
+    councilWinner({}, s.captains, null, [], 9),
     null,
     "no votes, nothing",
   );
@@ -3918,6 +3953,17 @@ test("the Council's majority buys, and the Flagship, host or earliest captain br
     "the ballot clears and the Honor is spent",
   );
   assertSame(resolveFleetCouncil(r, null), [], "the ballot buys once");
+  // Two captains ask for a step the fleet cannot pay for, one for a step it
+  // can. The ballot is not wasted on the first.
+  r.leg = 3;
+  r.councilLeg = 3;
+  r.honor = 1;
+  r.votes = { c1: "commerce_2", c2: "seamanship_1" };
+  assertSame(
+    resolveFleetCouncil(r, "c1"),
+    [{ kind: "talent_purchased", talent: "seamanship_1", cost: 1, honor: 0 }],
+    "a Talent beyond the fleet's Honor never spoils the vote",
+  );
   const ended = fleet("open_waters", 2);
   ended.outcome = "completed";
   ended.councilLeg = 2;
@@ -3949,6 +3995,13 @@ test("votes are cast by sailing captains on the next step, and reset with the le
     { ok: false, reason: "unknown_talent" },
     "a locked step cannot be voted for",
   );
+  s.honor = 0;
+  assertSame(
+    voteForTalent(s, "c1", "commerce_1"),
+    { ok: false, reason: "not_enough_honor" },
+    "nor one the fleet cannot pay for",
+  );
+  s.honor = 1;
   assertSame(
     voteForTalent(s, "c1", "commerce_1"),
     { ok: true, value: "commerce_1" },
@@ -3975,6 +4028,7 @@ test("votes are cast by sailing captains on the next step, and reset with the le
   );
 
   const t = fleet("open_waters", 2);
+  t.honor = 1;
   assert(voteForTalent(t, "c1", "commerce_1").ok, "a first vote");
   beginNextLeg(t);
   assertSame(

@@ -3,8 +3,8 @@
 //
 // Every Fleet rule returns structured events, a kind plus its values, rather
 // than English log lines. The text is written here once in each language
-// and chosen at display time, so Fleet never adds rules to the log
-// translator that Classic and Horizon rely on.
+// and chosen at display time, so Fleet never adds messages to the
+// ledger catalog that Classic and Horizon rely on.
 // =====================================================================
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "../constants";
 import { fleetEnsignName, fleetEnsignRule } from "./ensigns";
@@ -215,11 +215,13 @@ export function fleetItemName(item: string, locale: "en" | "zh"): string {
 }
 
 // A commission's name in the reader's language. Its id is L<leg>C<number>,
-// which Chinese reads as 第1航段第1份订单 rather than carrying Latin letters.
+// which nobody aboard should ever have to read.
 export function fleetCommissionName(id: string, locale: "en" | "zh"): string {
-  if (locale !== "zh") return id;
   const m = /^L(\d+)C(\d+)$/.exec(id);
-  return m ? `第${m[1]}航段第${m[2]}份订单` : id;
+  if (!m) return id;
+  return locale === "zh"
+    ? `第${m[1]}航段第${m[2]}份订单`
+    : `Leg ${m[1]}, Commission ${m[2]}`;
 }
 
 // Captains' names joined the way each language lists them.

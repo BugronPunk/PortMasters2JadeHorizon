@@ -453,9 +453,11 @@ export function useGameSession(
     });
     const delay = state.game.gameOver ? 0 : 700;
     saveTimer.current = setTimeout(async () => {
+      const saving = latestGameRef.current;
       try {
-        await api.saveGameState(roomId, latestGameRef.current);
-        dirtyRef.current = false;
+        await api.saveGameState(roomId, saving);
+        // Anything done while this save was on its way still needs its own.
+        if (latestGameRef.current === saving) dirtyRef.current = false;
         const now = Date.now();
         lastSavedAtRef.current = now;
         dispatch({ type: "SET_SAVING", saving: false, at: now });
@@ -475,9 +477,10 @@ export function useGameSession(
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     if (!dirtyRef.current) return;
+    const saving = latestGameRef.current;
     try {
-      await api.saveGameState(roomId, latestGameRef.current);
-      dirtyRef.current = false;
+      await api.saveGameState(roomId, saving);
+      if (latestGameRef.current === saving) dirtyRef.current = false;
       const now = Date.now();
       lastSavedAtRef.current = now;
       dispatch({ type: "SET_SAVING", saving: false, at: now });

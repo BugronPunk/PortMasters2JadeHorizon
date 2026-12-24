@@ -214,15 +214,20 @@ export function fleetVoteWinner<T extends string>(
 }
 
 // The Talent the Council's votes buy. Votes for a Talent the branch cannot
-// buy yet are ignored, so a stale or doctored vote can never skip a step.
+// buy yet, or that the fleet's Honor cannot pay for, are ignored, so a stale
+// or doctored vote can neither skip a step nor waste the ballot.
 export function councilWinner(
   votes: Readonly<Record<string, FleetTalentId>>,
   captains: readonly { userId: string; role: string | null }[],
   hostId: string | null,
   talents: readonly FleetTalentId[],
+  honor: number,
 ): FleetTalentId | null {
-  return fleetVoteWinner(votes, captains, hostId, (id) =>
-    talentPurchasable(talents, id),
+  return fleetVoteWinner(
+    votes,
+    captains,
+    hostId,
+    (id) => talentPurchasable(talents, id) && talentCost(id) <= honor,
   );
 }
 
@@ -250,6 +255,7 @@ export function resolveFleetCouncil(
     state.captains,
     hostId,
     state.talents,
+    state.honor,
   );
   state.votes = {};
   if (!winner) return [];

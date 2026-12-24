@@ -217,7 +217,22 @@ export function attachRealtime(httpServer: HttpServer): Server {
     return true;
   }
 
+  // The last round's loans are settled as the voyage ends, so a lender or a
+  // backer may still be adding up what they were just paid. The conclusion
+  // waits for that report, or their Renown would be reckoned without it.
+  const waitingToConclude = new Set<string>();
+
   async function concludeVoyageSafely(roomId: string) {
+    const wait = shared.settlingFor(roomId);
+    if (wait > 0) {
+      if (waitingToConclude.has(roomId)) return;
+      waitingToConclude.add(roomId);
+      setTimeout(() => {
+        waitingToConclude.delete(roomId);
+        void concludeVoyageSafely(roomId);
+      }, wait);
+      return;
+    }
     try {
       await maybeConcludeVoyage(
         shared,

@@ -36,6 +36,9 @@ export type ReadyState = {
 // client to detect when we've fallen behind the room's synchronized
 // checkpoint so we can catch up.
 
+// The longest a fleet captain's vote waits for their save to land.
+const SAVE_BEFORE_VOTE_MS = 2000;
+
 /**
  * Gates the six recurring "everyone advances together" phase transitions
  * (locking in a boon, finishing buying/trading/maintenance/shipyard)
@@ -76,6 +79,9 @@ export function usePhaseSync(
   ctx: GameContext,
   startingGoldBonus: number = 0,
   solo: boolean = false,
+  // [FLEET 04] Saves this captain's last action now. Given only for a fleet
+  // voyage, whose settlement reads the stored saves of every captain.
+  saveBeforeVote?: () => Promise<void>,
 ) {
   const [waiting, setWaiting] = useState(false);
   const [ready, setReady] = useState<ReadyState | null>(null);
@@ -83,6 +89,9 @@ export function usePhaseSync(
   const pendingFn = useRef<((g: GameState, logs: LogLine[]) => void) | null>(
     null,
   );
+  // The vote still waiting for its save, which the self heal below must not
+  // send early.
+  const heldVote = useRef<typeof pendingFn.current>(null);
   // [HORIZON 01] Guards the voyage opening against running twice for the same
   // epoch: room:started and the desync catch up below can both see the client
   // still in the lobby on the same tick.
@@ -202,6 +211,7 @@ export function usePhaseSync(
       // so resending when we're already counted is harmless.
       if (
         pendingFn.current &&
+        heldVote.current !== pendingFn.current &&
         myUserId &&
         data.round === g.currentRound &&
         data.phase === String(g.phase) &&
@@ -386,13 +396,29 @@ export function usePhaseSync(
       if (!socket) return;
       pendingFn.current = fn;
       setWaiting(true);
-      socket.emit("phase:ready", {
-        roomId,
-        round: game.currentRound,
-        phase: game.phase,
+      const vote = () =>
+        socket.emit("phase:ready", {
+          roomId,
+          round: game.currentRound,
+          phase: game.phase,
+        });
+      if (!saveBeforeVote) {
+        vote();
+        return;
+      }
+      // The vote may be the one that settles the round, and autosave runs a
+      // moment behind the last click. A slow save only delays the vote, and a
+      // vote taken back in the meantime is never sent.
+      const limit = new Promise<void>((resolve) =>
+        setTimeout(resolve, SAVE_BEFORE_VOTE_MS),
+      );
+      heldVote.current = fn;
+      void Promise.race([saveBeforeVote(), limit]).then(() => {
+        if (heldVote.current === fn) heldVote.current = null;
+        if (pendingFn.current === fn) vote();
       });
     },
-    [socket, roomId, game.currentRound, game.phase, solo, act],
+    [socket, roomId, game.currentRound, game.phase, solo, act, saveBeforeVote],
   );
 
   const cancelReady = useCallback(() => {

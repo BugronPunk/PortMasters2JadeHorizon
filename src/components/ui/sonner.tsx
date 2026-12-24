@@ -27,8 +27,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position="top-center"
       offset={{ top: below }}
       mobileOffset={{ top: below }}
-      // Sonner's screen reader region is English by default; keep it in
-      // step with the captain's chosen language like the visual toasts.
+      // Sonner names its region and its close button in English by default;
+      // keep both in step with the captain's chosen language.
       containerAriaLabel={uiString("notifications", locale)}
       closeButton
       icons={{
@@ -46,6 +46,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       {...props}
       toastOptions={{
         className: "pm-lacquer pm-toast",
+        closeButtonAriaLabel: uiString("dismiss_notification", locale),
         ...props.toastOptions,
       }}
     />

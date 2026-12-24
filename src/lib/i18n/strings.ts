@@ -235,6 +235,14 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Settlement -----
   hire_escort: { en: "Hire Escort", zh: "雇佣护航" },
   escorts_forbidden: { en: "Escorts Forbidden", zh: "禁止护航" },
+  fleet_escort_covers: {
+    en: "Your fleet's Warship hired an escort at this port. It covers your ship too: no pirate can find you this round.",
+    zh: "船队的护航战船已在此港雇下护航，你的船也一并受护：本回合海盗找不到你。",
+  },
+  fleet_escort_near: {
+    en: "Your fleet's Warship is at this port. If it hires an escort before you set sail, your ship is covered too, for free.",
+    zh: "船队的护航战船与你同港。若它在你出航之前雇下护航，你的船也一并受护，不另收费。",
+  },
   admiralty_forbids: {
     en: "The Admiralty Envoy forbids hiring an escort this round. You sail on your own luck.",
     zh: "水师钦差禁止本回合雇佣护航。全凭天命。",
@@ -402,7 +410,9 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Notifications -----
   new_messages: { en: "New messages", zh: "新消息" },
+  to_latest: { en: "Back to the latest", zh: "回到最新" },
   notifications: { en: "Notifications", zh: "通知" },
+  dismiss_notification: { en: "Dismiss notification", zh: "关闭通知" },
 
   // ----- Purchase phase -----
   broker_whisper_panel: { en: "Broker's Whisper", zh: "牙行密语" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -8,10 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  EllipsisVertical,
-  Languages,
   Loader2,
-  LogOut,
   RefreshCw,
   ScrollText,
   Search,
@@ -35,13 +32,13 @@ import {
 } from "@/lib/admin/rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Menu, MenuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
 import { trackHudHeight } from "@/lib/hudHeight";
 import { useLayoutMode } from "@/lib/useLayoutMode";
-import { Avatar, EmptyState, PanelHeading, Pill } from "../shared";
-import { LocaleToggle } from "../LocaleToggle";
+import { EmptyState, PanelHeading, Pill } from "../shared";
+import { AccountControls } from "../AccountControls";
+import { PanelNav } from "../PanelNav";
 import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
 import { PlayerActionDialog, type PendingAction } from "./PlayerActionDialog";
@@ -74,7 +71,7 @@ export function AdminConsole({
   // for the admin.
   onRoleChanged: (role: Role) => void;
 }) {
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const zh = locale === "zh";
   const layout = useLayoutMode();
   const rail = layout === "rail";
@@ -114,10 +111,21 @@ export function AdminConsole({
     }
   }, [onRoleChanged]);
 
+  // Only the newest question counts: the answer to an earlier search can come
+  // back after the answer to a later one, and must not replace it.
+  const asked = useRef(0);
   const loadPlayers = useCallback(async () => {
+    const ticket = ++asked.current;
     setLoadingPlayers(true);
     try {
       const res = await api.admin.players(search, page);
+      if (ticket !== asked.current) return;
+      // Deleting everyone on the last page leaves this one past the end.
+      const last = Math.max(1, Math.ceil(res.total / PLAYER_PAGE_SIZE));
+      if (page > last) {
+        setPage(last);
+        return;
+      }
       setPlayers(res.players);
       setTotal(res.total);
       // Refresh matching captains and drop anyone deleted from this page.
@@ -138,6 +146,7 @@ export function AdminConsole({
         return next;
       });
     } catch (err) {
+      if (ticket !== asked.current) return;
       toast.error(zh ? "无法载入船长名册" : "Could not load the roster", {
         description: apiErrorText(
           err,
@@ -148,7 +157,7 @@ export function AdminConsole({
       });
       void recheckRole();
     } finally {
-      setLoadingPlayers(false);
+      if (ticket === asked.current) setLoadingPlayers(false);
     }
   }, [search, page, recheckRole, locale, zh]);
 
@@ -323,80 +332,24 @@ export function AdminConsole({
                   : "Lobby"}
             </Link>
           </Button>
-          {paired ? (
-            <>
-              <LocaleToggle />
-              <span className="mx-1.5 flex min-w-0 items-center gap-2 border-l border-border pl-3">
-                <Avatar hue={me.avatarHue} name={me.displayName} size={32} />
-                <span className="min-w-0 leading-tight">
-                  <span className="block max-w-36 truncate text-sm font-bold">
-                    {me.displayName}
-                  </span>
-                  <span className="block max-w-36 truncate text-xs text-muted-foreground">
-                    {roleLabel(me.role, locale)}
-                  </span>
-                </span>
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onSignOut}
-                title={zh ? "登出" : "Sign out"}
-                aria-label={zh ? "登出" : "Sign out"}
-              >
-                <LogOut />
-              </Button>
-            </>
-          ) : (
-            <Menu
-              label={zh ? "更多" : "More"}
-              icon={<EllipsisVertical />}
-              className="shrink-0"
-            >
-              <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-                <Avatar hue={me.avatarHue} name={me.displayName} size={30} />
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">
-                    {me.displayName}
-                  </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {roleLabel(me.role, locale)}
-                  </div>
-                </div>
-              </div>
-              <MenuItem
-                icon={<Languages />}
-                onClick={() => setLocale(zh ? "en" : "zh")}
-              >
-                {zh ? "Switch to English" : "切换到中文"}
-              </MenuItem>
-              <MenuItem icon={<LogOut />} onClick={onSignOut}>
-                {zh ? "登出" : "Sign out"}
-              </MenuItem>
-            </Menu>
-          )}
+          <AccountControls
+            me={me}
+            caption={roleLabel(me.role, locale)}
+            spread={paired}
+            named
+            onSignOut={onSignOut}
+          />
         </div>
       </header>
 
       <main className="pm-office">
         {!paired && (
-          <nav
-            className="pm-nav"
-            aria-label={zh ? "衙门面板" : "Office panels"}
-          >
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className="pm-nav-item"
-                aria-current={panel === id ? "page" : undefined}
-                onClick={() => setPanel(id)}
-              >
-                <Icon aria-hidden />
-                <span>{label}</span>
-              </button>
-            ))}
-          </nav>
+          <PanelNav
+            label={zh ? "衙门面板" : "Office panels"}
+            tabs={tabs}
+            open={panel}
+            onOpen={setPanel}
+          />
         )}
 
         <section

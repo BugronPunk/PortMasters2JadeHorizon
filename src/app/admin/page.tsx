@@ -94,12 +94,7 @@ export default function AdminPage() {
   }
 
   if (view.kind === "loading") {
-    return (
-      <StatusScreen
-        busy
-        title={zh ? "正在开启港务衙门…" : "Unlocking the office…"}
-      />
-    );
+    return <StatusScreen busy />;
   }
 
   if (view.kind === "signedOut") {

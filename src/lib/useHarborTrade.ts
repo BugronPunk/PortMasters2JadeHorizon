@@ -6,7 +6,7 @@
 // server settles who did what, and each captain's own client applies the
 // result to its own save, which is the only place that captain's Gold lives.
 // =====================================================================
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { Socket } from "socket.io-client";
 import { currentAgeId } from "@/lib/game/ages";
 import { WORD_ON_THE_DOCKS_THRESHOLD } from "@/lib/game/constants";
@@ -16,6 +16,7 @@ import {
   claimWordOnTheDocksReward,
   clearRedirectedLoan,
   contributeToVenture,
+  getOwnedAmount,
   grantLoan,
   pledgeBacking,
   postBarterOffer,
@@ -49,6 +50,65 @@ import {
 } from "@/lib/useConvoy";
 import type { Act } from "@/lib/useGameSession";
 import type { useNotificationCenter } from "@/lib/useNotifications";
+
+// Every answer the server gives to a captain who has just committed goods or
+// Gold, whether it took them or refused.
+const COMMITMENT_ANSWERS = [
+  "barter:posted",
+  "barter:error",
+  "barter:fulfilled",
+  "barter:accept:fail",
+  "aid:granted",
+  "aid:help:fail",
+  "backing:accepted",
+  "backing:fail",
+  "venture:contributed",
+  "venture:error",
+] as const;
+
+// How long an unanswered commitment holds up the next one, for the few the
+// server drops without a word (an offer posted as the phase closed, say).
+const COMMITMENT_TIMEOUT_MS = 3000;
+
+// One commitment at a time. The server cannot see a purse or a hold: it
+// records what a captain offers, and their own client pays once it hears
+// back. A second offer sent before the first was paid for could therefore
+// promise the same Gold twice, and somebody would be paid from nothing.
+function useCommitment(
+  socket: Socket | null,
+  roomId: string,
+  myUserId: string,
+  game: GameState,
+) {
+  const sentAt = useRef(0);
+  useEffect(() => {
+    if (!socket) return;
+    const onAnswer = (data?: {
+      roomId?: string;
+      accepterId?: string;
+      helperId?: string;
+    }) => {
+      if (data?.roomId !== roomId) return;
+      // News of somebody else's side of a trade is not this one's answer.
+      if (data.accepterId && data.accepterId !== myUserId) return;
+      if (data.helperId && data.helperId !== myUserId) return;
+      sentAt.current = 0;
+    };
+    for (const event of COMMITMENT_ANSWERS) socket.on(event, onAnswer);
+    return () => {
+      for (const event of COMMITMENT_ANSWERS) socket.off(event, onAnswer);
+    };
+  }, [socket, roomId, myUserId]);
+  return useCallback(
+    (item: string, amount: number, send: () => void) => {
+      if (getOwnedAmount(game, item) < amount) return;
+      if (Date.now() - sentAt.current < COMMITMENT_TIMEOUT_MS) return;
+      sentAt.current = Date.now();
+      send();
+    },
+    [game],
+  );
+}
 
 export function useHarborTrade({
   socket,
@@ -359,12 +419,45 @@ export function useHarborTrade({
   const handleRepayLoan = useCallback(
     (debtId: string) => {
       const debt = game.debts.find((d) => d.id === debtId);
-      if (!debt) return;
+      // repayLoan pays nothing from a purse too small, so nothing may be sent.
+      if (!debt || game.money < debt.amount) return;
       act((g, l) => repayLoan(g, debtId, l));
       sendRepayment(debt.counterpartyId, debt.amount, debtId);
     },
-    [act, sendRepayment, game.debts],
+    [act, sendRepayment, game.debts, game.money],
   );
 
-  return { barter, aid, backing, convoy, handleRepayLoan };
+  const commit = useCommitment(socket, roomId, myUserId, game);
+  return {
+    barter: {
+      ...barter,
+      post: (...offer: Parameters<typeof barter.post>) =>
+        commit(offer[0], offer[1], () => barter.post(...offer)),
+      accept: (offerId: string) => {
+        const offer = barter.offers.find((o) => o.id === offerId);
+        if (offer)
+          commit(offer.requestItem, offer.requestAmount, () =>
+            barter.accept(offerId),
+          );
+      },
+    },
+    aid: {
+      ...aid,
+      help: (requestId: string) => {
+        const request = aid.requests.find((r) => r.id === requestId);
+        if (request) commit("Gold", request.amount, () => aid.help(requestId));
+      },
+    },
+    backing: {
+      ...backing,
+      offer: (debtId: string, amount: number) =>
+        commit("Gold", amount, () => backing.offer(debtId, amount)),
+    },
+    convoy: {
+      ...convoy,
+      contribute: (ventureId: string, amount: number) =>
+        commit("Gold", amount, () => convoy.contribute(ventureId, amount)),
+    },
+    handleRepayLoan,
+  };
 }

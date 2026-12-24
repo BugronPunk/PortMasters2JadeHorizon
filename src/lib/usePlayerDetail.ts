@@ -25,6 +25,9 @@ export type PlayerDetailData = {
   entries?: LogLine[];
 };
 
+// How long to wait for another captain's browser before saying so.
+const ANSWER_WITHIN_MS = 6000;
+
 /**
  * Fetches another captain's cargo/workers/log on demand instead of
  * broadcasting it to the whole room constantly. Most of a room never
@@ -87,6 +90,12 @@ export function usePlayerDetail(
       if (!socket) return;
       setLoading((prev) => ({ ...prev, [targetUserId]: true }));
       socket.emit("player:detail:request", { roomId, targetUserId });
+      // The answer comes from that captain's own browser, and a phone with
+      // its screen locked never sends one.
+      setTimeout(
+        () => setLoading((prev) => ({ ...prev, [targetUserId]: false })),
+        ANSWER_WITHIN_MS,
+      );
     },
     [socket, roomId],
   );

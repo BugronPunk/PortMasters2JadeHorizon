@@ -322,7 +322,7 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
         {zh ? (
           <>
             <strong>牙行恩惠</strong>在名望等级 {BROKERS_FAVOR_UNLOCK_LEVEL}{" "}
-            级解锁：每段航程可调用一次，为你舱中已有的货物找来一位保证收购的买家。你目前是名望等级{" "}
+            级解锁：每次航程可调用一次，为你舱中已有的货物找来一位保证收购的买家。你目前是名望等级{" "}
             {game.renownLevel} 级，还差 {toGo} 级。
           </>
         ) : (
@@ -358,7 +358,7 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <p className="pm-wrap flex-[1_1_16rem] text-sm text-muted-foreground">
             {zh
-              ? "每段航程一次：从舱中任选一种货物与数量，牙行会为你找来保证收购的买家。要价越高，牙行的抽成也越多。"
+              ? "每次航程一次：从舱中任选一种货物与数量，牙行会为你找来保证收购的买家。要价越高，牙行的抽成也越多。"
               : "Once per voyage: summon a guaranteed buyer for as much of a good as you choose from your hold. The bigger the ask, the bigger the Broker's cut."}
           </p>
           <Button className="pm-grad-violet" onClick={() => setOpen(true)}>

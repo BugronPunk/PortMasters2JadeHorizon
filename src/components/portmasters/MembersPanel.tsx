@@ -158,7 +158,7 @@ export function MembersPanel({
                     <Skull aria-hidden /> {t("bankrupt_title")}
                   </Pill>
                 ) : (
-                  <span className="pm-num grid shrink-0 justify-items-end text-xs leading-snug font-bold">
+                  <span className="pm-crew-figures pm-num grid shrink-0 justify-items-end text-xs leading-snug font-bold">
                     <span className="flex items-center gap-1 text-gold-ink">
                       {st ? st.gold : "…"}
                       <Coins className="size-[1em]" aria-label={t("gold")} />

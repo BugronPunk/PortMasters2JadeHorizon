@@ -119,6 +119,17 @@ export async function run(baseUrl: string): Promise<void> {
       await expectFits(solo.page, /Set Sail/);
     });
 
+    // Set in the browser's own settings rather than by zooming. The whole app
+    // is sized from it, so the breakpoints have to follow it too.
+    await test("a voyage read with larger text", async () => {
+      const settings = await solo.context.newCDPSession(solo.page);
+      const readAt = (standard: number) =>
+        settings.send("Page.setFontSizes", { fontSizes: { standard } });
+      await readAt(24);
+      await expectFits(solo.page, /Set Sail/);
+      await readAt(16);
+    });
+
     await test("the lobby", async () => {
       await loner.post(`/api/rooms/${alone.id}/leave`);
       await solo.page.goto(baseUrl, { waitUntil: "networkidle" });
@@ -131,8 +142,13 @@ export async function run(baseUrl: string): Promise<void> {
     await test("a toast keeps to the header's empty gap on a tablet and a phone", async () => {
       const { page } = solo;
       await page.setViewportSize(LAPTOP);
-      await page.getByRole("button", { name: "Daily Check In" }).click();
-      await page.getByRole("button", { name: /Claim Day 1/ }).click();
+      // A harbor that will not open is one of the few things the lobby still
+      // says in a toast.
+      const enter = "**/api/quickstart";
+      await page.route(enter, (route) =>
+        route.fulfill({ status: 503, json: { error: "The tide is out" } }),
+      );
+      await page.getByRole("button", { name: /Quick Start Match/ }).click();
       await page.locator("[data-sonner-toast]").first().waitFor({
         timeout: 8000,
       });
@@ -177,6 +193,7 @@ export async function run(baseUrl: string): Promise<void> {
         });
         wrong.push(...found.map((fault) => `${fault} at ${width}x${height}`));
       }
+      await page.unroute(enter);
       assertEqual(wrong.join("; "), "", "toast faults");
     });
 

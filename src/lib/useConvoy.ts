@@ -5,10 +5,7 @@ import type { Socket } from "socket.io-client";
 import type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
 import type { ConvoyVentureSummary as ConvoyVenture } from "./realtimeTypes";
 
-export type {
-  ConvoyVentureSummary as ConvoyVenture,
-  VentureContributor,
-} from "./realtimeTypes";
+export type { ConvoyVentureSummary as ConvoyVenture } from "./realtimeTypes";
 
 // The settlement and outcome types live with the pure venture logic in
 // src/lib/game/convoy.ts so the server and this hook cannot drift apart.

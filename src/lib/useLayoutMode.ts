@@ -32,15 +32,17 @@ export function useMediaQuery(query: string): boolean {
  *   stack  anything held upright: one panel, with the tabs along the bottom
  *
  * The screens write the mode to data-layout, and styles/game.css draws each
- * shape from it, so the breakpoints exist only here.
+ * shape from it, so the breakpoints exist only here. Like every breakpoint
+ * in the styles they are in em, which follows the text size set in the
+ * browser: larger text needs the shape of a smaller screen.
  */
 export type LayoutMode = "wide" | "split" | "rail" | "stack";
 
 export function useLayoutMode(): LayoutMode {
-  const wide = useMediaQuery("(min-width: 1220px)");
-  const roomy = useMediaQuery("(min-width: 900px)");
+  const wide = useMediaQuery("(min-width: 76.25em)");
+  const roomy = useMediaQuery("(min-width: 56.25em)");
   const short = useMediaQuery(
-    "(max-height: 519.98px) and (orientation: landscape)",
+    "(max-height: 32.498em) and (orientation: landscape)",
   );
   if (wide) return "wide";
   if (short) return "rail";
@@ -53,5 +55,5 @@ export function useLayoutMode(): LayoutMode {
  * lets the crew and the chat take turns in theirs.
  */
 export function useLowScreen(): boolean {
-  return useMediaQuery("(max-height: 799.98px)");
+  return useMediaQuery("(max-height: 49.998em)");
 }

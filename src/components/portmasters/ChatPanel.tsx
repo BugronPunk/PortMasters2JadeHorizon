@@ -85,6 +85,10 @@ export function ChatPanel({
     messages,
     seedKey,
   );
+  // How far they had read when they left the newest line, so the way back
+  // only speaks of new messages when there are some.
+  const [read, setRead] = useState(messages.length);
+  if (!away && read !== messages.length) setRead(messages.length);
 
   // Live socket listeners.
   useEffect(() => {
@@ -143,7 +147,8 @@ export function ChatPanel({
 
   function send() {
     const content = input.trim();
-    if (!content || sending || !socket?.connected) return;
+    // With no line to carry it, the message stays in the field.
+    if (!content || sending || !socket?.connected || !navigator.onLine) return;
     setSending(true);
     toBottom();
     let sent = false;
@@ -187,7 +192,7 @@ export function ChatPanel({
             />
           ) : (
             messages.map((m) => {
-              const mine = m.mine ?? m.sender.id === me.id;
+              const mine = m.sender.id === me.id;
               return (
                 <motion.div
                   key={m.id}
@@ -245,7 +250,8 @@ export function ChatPanel({
               className="pointer-events-auto"
               onClick={toBottom}
             >
-              <ArrowDown /> {t("new_messages")}
+              <ArrowDown />{" "}
+              {t(messages.length > read ? "new_messages" : "to_latest")}
             </Button>
           </div>
         )}
@@ -261,6 +267,9 @@ export function ChatPanel({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
+              // Enter also accepts a word from a Chinese or Japanese keyboard,
+              // which must not send the half written line around it.
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 send();

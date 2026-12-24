@@ -32,7 +32,7 @@ import {
   sealStartingGoldPenalty,
 } from "./seals";
 
-export type Phase =
+type Phase =
   | 0 // welcome
   | 1 // port purchase
   | 2 // trade orders
@@ -269,6 +269,10 @@ export type FleetRedSailsHook = {
   // Whether a Warship's hired escort covers every ship at this captain's
   // port this round.
   escortCover: boolean;
+  // Whether that Warship is at this port and has yet to hire one, so the
+  // captain can wait for it before risking the crossing. Missing from saves
+  // written before the hook carried it.
+  escortNear?: boolean;
 };
 
 // [FLEET 09] The Fleet Talents hook (docs/FLEET_PLAN.md, section 9). Only a
@@ -468,7 +472,7 @@ export type Worker = {
 // of these per outstanding loan, kept in sync through the aid:* socket
 // events (see src/lib/useAid.ts) rather than any shared server record,
 // the same trust model bartering already uses for cross player state.
-export type Loan = {
+type Loan = {
   id: string;
   counterpartyId: string;
   counterpartyName: string;

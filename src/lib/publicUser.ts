@@ -36,6 +36,22 @@ export function publicUser(u: PublicUser): PublicUser {
   };
 }
 
+// A stored message as every chat sends it, from the page load and the socket
+// alike.
+export function chatMessage(m: {
+  id: string;
+  content: string;
+  createdAt: Date;
+  sender: PublicUser;
+}) {
+  return {
+    id: m.id,
+    content: m.content,
+    createdAt: m.createdAt,
+    sender: publicUser(m.sender),
+  };
+}
+
 // A stable avatar hue for a brand new account, derived from the username
 // so the same name always gets the same color.
 export function hueFromString(s: string): number {

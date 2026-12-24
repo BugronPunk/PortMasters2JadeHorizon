@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 /**
  * A button that opens a small panel of further actions, for the controls a
  * narrow header has no room to show. The panel holds ordinary buttons and
- * closes on a choice, on Escape, or on a press anywhere else.
+ * closes on a choice, on Escape, on a press anywhere else, or once the
+ * keyboard has moved on past it. The first two hand the focus back to the
+ * button, so it is never lost with the panel that held it.
  */
 function Menu({
   label,
@@ -25,13 +27,21 @@ function Menu({
   const root = React.useRef<HTMLDivElement>(null);
   const panelId = React.useId();
 
+  function closeToButton() {
+    root.current?.querySelector("button")?.focus();
+    setOpen(false);
+  }
+
   React.useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      if (root.current?.contains(document.activeElement))
+        root.current.querySelector("button")?.focus();
+      setOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -42,7 +52,14 @@ function Menu({
   }, [open]);
 
   return (
-    <div ref={root} className={cn("relative", className)}>
+    <div
+      ref={root}
+      className={cn("relative", className)}
+      onBlur={(e) => {
+        const next = e.relatedTarget;
+        if (next && !e.currentTarget.contains(next)) setOpen(false);
+      }}
+    >
       <Button
         variant="ghost"
         size="icon"
@@ -59,7 +76,7 @@ function Menu({
           id={panelId}
           className="pm-menu pm-scroll"
           onClick={(e) => {
-            if ((e.target as Element).closest("button, a")) setOpen(false);
+            if ((e.target as Element).closest("button, a")) closeToButton();
           }}
         >
           {children}

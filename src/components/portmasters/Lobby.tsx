@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -15,12 +8,9 @@ import {
   ArrowRight,
   CalendarDays,
   Compass,
-  EllipsisVertical,
   Gift,
   KeyRound,
-  Languages,
   Loader2,
-  LogOut,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -30,7 +20,6 @@ import {
   Telescope,
   Trophy,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -43,6 +32,8 @@ import {
   type SelfUser,
 } from "@/lib/api";
 import { isStaff } from "@/lib/admin/rules";
+import { useDirectMessages } from "@/lib/useDirectMessages";
+import { useQuickStart } from "@/lib/useQuickStart";
 import { useRealtime } from "@/lib/useRealtime";
 import { useLayoutMode, useMediaQuery } from "@/lib/useLayoutMode";
 import { trackHudHeight } from "@/lib/hudHeight";
@@ -53,15 +44,16 @@ import {
   type CaptainLegacySummary,
 } from "@/lib/game/legacy";
 import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
+import { useUtcDay } from "@/lib/useUtcDay";
 import { dailyDateLabel } from "@/lib/game/daily";
 import { sealRoman } from "@/lib/game/seals";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { cn, normalizeRoomName } from "@/lib/utils";
+import { AccountControls } from "./AccountControls";
 import { AgeBanner } from "./AgeBanner";
 import { AlmanacBook } from "./AlmanacBook";
 import { ChatPanel } from "./ChatPanel";
@@ -69,12 +61,13 @@ import { DirectMessages } from "./DirectMessages";
 import {
   ChartHarborDialog,
   CheckInDialog,
+  type CheckInResult,
   DailyBoardDialog,
   JoinHarborDialog,
   LegacyDialog,
   SailAloneDialog,
 } from "./LobbyDialogs";
-import { LocaleToggle } from "./LocaleToggle";
+import { PanelNav, type PanelTab } from "./PanelNav";
 import {
   Avatar,
   EmptyState,
@@ -98,7 +91,7 @@ export function Lobby({
   onEnterRoom: (room: RoomSummary) => void;
   onLogout: () => void;
 }) {
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const zh = locale === "zh";
   const t = (k: string) => uiString(k, locale);
   const { socket, connected, authed, onlineUsers } = useRealtime(me);
@@ -106,16 +99,14 @@ export function Lobby({
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [roomsError, setRoomsError] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
-  // [MANIFEST 17: Quick Start Match] Whether this captain is idle, waiting in
-  // the queue, or sending the join request.
-  const [quickStart, setQuickStart] = useState<"idle" | "waiting" | "busy">(
-    "idle",
-  );
   const [legacy, setLegacy] = useState(DEFAULT_LEGACY_SUMMARY);
   const [checkIn, setCheckIn] = useState<CheckInStatus>(() =>
     checkInStatus({ checkInCount: 0, lastCheckInDate: null }),
   );
   const [claiming, setClaiming] = useState(false);
+  const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(
+    null,
+  );
   // [HORIZON 10] Today's Daily Voyage and this captain's attempt at it.
   const [daily, setDaily] = useState<DailyResponse | null>(null);
   const [dailyBusy, setDailyBusy] = useState(false);
@@ -140,17 +131,14 @@ export function Lobby({
   // ways to set out stay put while there is width for them, and the tabs
   // switch the panel beside them; on a small phone they are a tab as well.
   const layout = useLayoutMode();
-  const roomy = useMediaQuery("(min-width: 700px)");
+  const roomy = useMediaQuery("(min-width: 43.75em)");
   const pinned = layout !== "wide" && roomy;
   const [tab, setTab] = useState<LobbyTab>("sail");
   const openPanel = pinned && tab === "sail" ? "harbors" : tab;
   const shows = (name: LobbyTab) =>
     layout === "wide" || name === openPanel || (pinned && name === "sail");
 
-  // DM state
-  const [dmTarget, setDmTarget] = useState<PublicUser | null>(null);
-  const [dmHistory, setDmHistory] = useState<ChatMessage[]>([]);
-  const [dmLoading, setDmLoading] = useState(false);
+  const dm = useDirectMessages(me.id);
 
   // Harbor wide lobby chat, alongside the direct messages above.
   const [chatTab, setChatTab] = useState<"harbor" | "direct">("harbor");
@@ -162,7 +150,8 @@ export function Lobby({
   const [chatUnread, setChatUnread] = useState(false);
   const [dmUnread, setDmUnread] = useState<ReadonlySet<string>>(new Set());
   const chatShown = shows("chat");
-  const openDmId = chatShown && chatTab === "direct" ? dmTarget?.id : undefined;
+  const openDmId =
+    chatShown && chatTab === "direct" ? dm.target?.id : undefined;
   const viewing = useRef({ chatShown, openDmId });
   useEffect(() => {
     viewing.current = { chatShown, openDmId };
@@ -201,16 +190,22 @@ export function Lobby({
     setTab(name);
     if (name !== "chat") return;
     setChatUnread(false);
-    if (chatTab === "direct") markRead(dmTarget?.id);
+    if (chatTab === "direct") markRead(dm.target?.id);
   }
 
   function openChatTab(name: "harbor" | "direct") {
     setChatTab(name);
-    if (name === "direct") markRead(dmTarget?.id);
+    if (name === "direct") markRead(dm.target?.id);
   }
 
-  const refreshRooms = useCallback(async () => {
-    setLoadingRooms(true);
+  // The list reads itself again every few seconds without a word. Only a
+  // captain who asked for it sees the button turn, or a failed list go back to
+  // looking.
+  const refreshRooms = useCallback(async (asked = false) => {
+    if (asked) {
+      setLoadingRooms(true);
+      setRoomsError(false);
+    }
     try {
       const { rooms } = await api.listRooms();
       setRooms(rooms);
@@ -224,12 +219,10 @@ export function Lobby({
 
   useEffect(() => {
     // Kicked off on a timer rather than called straight from the effect body,
-    // so the first refresh's setLoadingRooms(true) isn't a synchronous setState
-    // inside an effect (react-hooks/set-state-in-effect). Nothing changes
-    // visually: loadingRooms already starts true, so that first set changed nothing
-    // anyway, and the interval's later calls were never inside an effect body.
-    const kickoff = setTimeout(refreshRooms, 0);
-    const t = setInterval(refreshRooms, 8000);
+    // which would count as a setState inside an effect
+    // (react-hooks/set-state-in-effect). loadingRooms already starts true.
+    const kickoff = setTimeout(() => void refreshRooms(), 0);
+    const t = setInterval(() => void refreshRooms(), 8000);
     return () => {
       clearTimeout(kickoff);
       clearInterval(t);
@@ -238,8 +231,10 @@ export function Lobby({
 
   // A captain's Renown only ever changes when a voyage concludes (see
   // maybeConcludeVoyage in src/server/realtime/conclusion.ts), which never happens
-  // while sitting in the lobby, so a plain fetch on mount is enough; no
-  // polling needed like the room list above.
+  // while sitting in the lobby, so one fetch is enough, with no polling like
+  // the room list above. The check in opens again with each UTC day, so a
+  // lobby left open past midnight asks once more.
+  const day = useUtcDay();
   useEffect(() => {
     let alive = true;
     api
@@ -254,10 +249,10 @@ export function Lobby({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [day]);
 
   // [HORIZON 10] Today's Daily Voyage card. The day is fixed by the server's
-  // UTC clock, so one fetch on mount is the whole truth until tomorrow; a
+  // UTC clock, so one fetch a day is the whole truth until tomorrow; a
   // failed fetch simply leaves the card out rather than blocking the Lobby.
   useEffect(() => {
     let alive = true;
@@ -270,7 +265,7 @@ export function Lobby({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [day]);
 
   // Seed the lobby wide harbor chat with its recent history. Live messages
   // arrive over the socket from here on.
@@ -292,32 +287,34 @@ export function Lobby({
 
   // Claim today's Daily Check In. The server is the source of truth for the
   // day math and the guard against a second claim, so we just render whatever
-  // state it returns, claimed or not, and surface the reward as a toast.
+  // state it returns, claimed or not, and say so in the window itself.
   async function claimCheckIn() {
     setClaiming(true);
+    setCheckInResult(null);
     try {
       const res = await api.checkIn();
       setLegacy(res.legacy);
       setCheckIn(res.checkIn);
       if (res.claimed) {
-        toast.success(
-          zh
+        setCheckInResult({
+          tone: "gold",
+          title: zh
             ? `第 ${res.day} 天已领取：名望经验 +${res.xpGained}`
             : `Day ${res.day} claimed: +${res.xpGained} Renown XP`,
-          {
-            description: res.leveledUp
-              ? t("level_up")
-              : t("fair_winds_greeting"),
-          },
-        );
+          text: res.leveledUp ? t("level_up") : t("fair_winds_greeting"),
+        });
       } else {
-        toast(t("already_checked_in"), {
-          description: t("come_back_tomorrow"),
+        setCheckInResult({
+          tone: "gold",
+          title: t("already_checked_in"),
+          text: t("come_back_tomorrow"),
         });
       }
     } catch {
-      toast.error(t("check_in_failed"), {
-        description: t("check_in_failed_desc"),
+      setCheckInResult({
+        tone: "rose",
+        title: t("check_in_failed"),
+        text: t("check_in_failed_desc"),
       });
     } finally {
       setClaiming(false);
@@ -357,6 +354,14 @@ export function Lobby({
     };
   }, [onlineIdsKey]);
 
+  const noAnswer = (e: unknown) =>
+    apiErrorText(
+      e,
+      locale,
+      uiString("harbor_master_silent", "en"),
+      uiString("harbor_master_silent", "zh"),
+    );
+
   // [HORIZON 10] Sailing the day's voyage starts its one attempt. A refusal
   // refreshes the card so the reason (already sailed, already under way)
   // lands with the current truth rather than a stale button.
@@ -368,10 +373,7 @@ export function Lobby({
       onEnterRoom(room);
     } catch (e) {
       toast.error(t("today_failed"), {
-        description:
-          e instanceof Error
-            ? localizeServerText(e.message, locale)
-            : t("harbor_master_silent"),
+        description: noAnswer(e),
       });
       const fresh = await api.getDaily().catch(() => null);
       if (fresh) setDaily(fresh);
@@ -388,10 +390,7 @@ export function Lobby({
       onEnterRoom(room);
     } catch (e) {
       toast.error(t("resume_failed"), {
-        description:
-          e instanceof Error
-            ? localizeServerText(e.message, locale)
-            : t("harbor_master_silent"),
+        description: noAnswer(e),
       });
     } finally {
       setDailyBusy(false);
@@ -399,6 +398,9 @@ export function Lobby({
   }
 
   async function enterRoom(room: RoomSummary) {
+    // A second harbor pressed while the first is still answering would leave
+    // the captain seated in both.
+    if (joining !== null) return;
     setJoining(room.id);
     try {
       // Ensure membership (idempotent) then enter.
@@ -406,151 +408,33 @@ export function Lobby({
       onEnterRoom(joined);
     } catch (e) {
       toast.error(zh ? "无法进入那座港口" : "Could not enter that harbor", {
-        description: apiErrorText(
-          e,
-          locale,
-          "The harbor master did not answer.",
-          "港务官没有回应。",
-        ),
+        description: noAnswer(e),
       });
     } finally {
       setJoining(null);
     }
   }
 
-  // [MANIFEST 17: Quick Start Match] Queue for the next open public harbor.
-  // A match comes back at once when an eligible harbor has room; otherwise
-  // the captain waits and the polling effect below checks back until paired
-  // or cancelled.
-  async function startQuickStart() {
-    if (quickStart !== "idle") return;
-    setQuickStart("busy");
-    try {
-      const res = await api.quickStartJoin();
-      if (res.status === "matched") {
-        setQuickStart("idle");
-        await enterRoom(res.room);
-      } else if (res.status === "waiting") {
-        setQuickStart("waiting");
-      } else {
-        setQuickStart("idle");
-      }
-    } catch (e) {
-      setQuickStart("idle");
-      toast.error(t("quick_start_failed"), {
-        description: apiErrorText(
-          e,
-          locale,
-          "The harbor master did not answer.",
-          "港务官没有回应。",
-        ),
-      });
-    }
-  }
+  const quickStart = useQuickStart(enterRoom, (e) =>
+    toast.error(t("quick_start_failed"), {
+      description: noAnswer(e),
+    }),
+  );
 
-  function cancelQuickStart() {
-    // The cleanup below drops this captain from the queue when the status
-    // leaves "waiting", so cancelling only has to change the status.
-    setQuickStart("idle");
-  }
-
-  const enterMatchedRoom = useEffectEvent(enterRoom);
-
-  // Poll while waiting. A matched result enters the harbor through the same
-  // join by id route every other harbor entry uses.
-  useEffect(() => {
-    if (quickStart !== "waiting") return;
-    let alive = true;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const enterMatched = async (room: RoomSummary) => {
-      if (!alive) return;
-      alive = false;
-      if (timer) clearInterval(timer);
-      setQuickStart("idle");
-      await enterMatchedRoom(room);
-    };
-    const poll = async () => {
-      try {
-        const res = await api.quickStartStatus();
-        if (!alive) return;
-        if (res.status === "matched") {
-          await enterMatched(res.room);
-        } else if (res.status === "idle") {
-          alive = false;
-          if (timer) clearInterval(timer);
-          setQuickStart("idle");
-        }
-      } catch {
-        // A brief network error should not drop the queue spot; keep polling.
-      }
-    };
-    timer = setInterval(() => void poll(), 1500);
-    void poll();
-    return () => {
-      alive = false;
-      if (timer) clearInterval(timer);
-    };
-  }, [quickStart]);
-
-  // Leaving the Lobby or cancelling drops this captain from the queue so a
-  // closed tab never holds a spot someone else could take.
-  useEffect(() => {
-    if (quickStart !== "waiting") return;
-    return () => {
-      void api.quickStartLeave().catch(() => {});
-    };
-  }, [quickStart]);
-
-  // Picking a captain only switches the conversation; the effect below
-  // fetches its history. Fetching here as well sent every request twice,
-  // and this copy had no guard against a slow answer arriving after the
-  // captain had already moved on to someone else, which could leave one
-  // captain's messages showing under another's name.
   function openDm(user: PublicUser) {
     if (user.id === me.id) return;
     openTab("chat");
     setChatTab("direct");
     markRead(user.id);
-    if (user.id === dmTarget?.id) return;
-    setDmTarget(user);
-    setDmLoading(true);
-    setDmHistory([]);
+    void dm.open(user);
   }
-
-  // Fetch DM history when switching targets (initial seed for ChatPanel).
-  const dmTargetId = dmTarget?.id;
-  useEffect(() => {
-    if (!dmTargetId) return;
-    let alive = true;
-    // No setDmLoading(true) here: the only thing that ever sets a target is
-    // openDm, which raises the flag before this effect can run. Setting it
-    // again synchronously in the effect body only cost a cascading render
-    // (react-hooks/set-state-in-effect).
-    api
-      .getDmHistory(dmTargetId)
-      .then(({ messages }) => {
-        if (alive) {
-          setDmHistory(messages);
-          setDmLoading(false);
-        }
-      })
-      .catch(() => alive && setDmLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, [dmTargetId]);
 
   const online = connected && authed;
   const wide = layout === "wide";
   const rail = layout === "rail";
   const renown = renownProgress(legacy.renownXP).level;
 
-  const tabs: {
-    id: LobbyTab;
-    label: string;
-    icon: LucideIcon;
-    dot?: boolean;
-  }[] = [
+  const tabs: PanelTab<LobbyTab>[] = [
     { id: "sail", label: zh ? "启航" : "Sail", icon: Compass },
     { id: "harbors", label: zh ? "港口" : "Harbors", icon: Ship },
     { id: "crew", label: t("captains"), icon: Users },
@@ -599,7 +483,10 @@ export function Lobby({
             variant="ghost"
             size={wide ? "default" : rail ? "icon-sm" : "icon"}
             className={cn("relative", wide && "px-3")}
-            onClick={() => setDialog("checkin")}
+            onClick={() => {
+              setCheckInResult(null);
+              setDialog("checkin");
+            }}
             title={t("daily_check_in")}
             aria-label={t("daily_check_in")}
           >
@@ -638,60 +525,13 @@ export function Lobby({
               </Link>
             </Button>
           )}
-          {wide || layout === "split" ? (
-            <>
-              <LocaleToggle />
-              <span className="mx-1.5 flex min-w-0 items-center gap-2 border-l border-border pl-3">
-                <Avatar hue={me.avatarHue} name={me.displayName} size={32} />
-                {wide && (
-                  <span className="min-w-0 leading-tight">
-                    <span className="block max-w-36 truncate text-sm font-bold">
-                      {me.displayName}
-                    </span>
-                    <span className="block max-w-36 truncate text-xs text-muted-foreground">
-                      @{me.username}
-                    </span>
-                  </span>
-                )}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onLogout}
-                title={t("sign_out")}
-                aria-label={t("sign_out")}
-              >
-                <LogOut />
-              </Button>
-            </>
-          ) : (
-            <Menu
-              label={zh ? "更多" : "More"}
-              icon={<EllipsisVertical />}
-              className="shrink-0"
-            >
-              <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-                <Avatar hue={me.avatarHue} name={me.displayName} size={30} />
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">
-                    {me.displayName}
-                  </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    @{me.username}
-                  </div>
-                </div>
-              </div>
-              <MenuItem
-                icon={<Languages />}
-                onClick={() => setLocale(zh ? "en" : "zh")}
-              >
-                {zh ? "Switch to English" : "切换到中文"}
-              </MenuItem>
-              <MenuItem icon={<LogOut />} onClick={onLogout}>
-                {t("sign_out")}
-              </MenuItem>
-            </Menu>
-          )}
+          <AccountControls
+            me={me}
+            caption={`@${me.username}`}
+            spread={wide || layout === "split"}
+            named={wide}
+            onSignOut={onLogout}
+          />
         </div>
       </header>
 
@@ -700,29 +540,12 @@ export function Lobby({
           the chat never loses a message to a tab switch. */}
       <main className="pm-lobby">
         {!wide && (
-          <nav className="pm-nav" aria-label={zh ? "大厅面板" : "Lobby panels"}>
-            {tabs
-              .filter((item) => !pinned || item.id !== "sail")
-              .map(({ id, label, icon: Icon, dot }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="pm-nav-item"
-                  aria-current={openPanel === id ? "page" : undefined}
-                  onClick={() => openTab(id)}
-                >
-                  <Icon aria-hidden />
-                  <span>{label}</span>
-                  {dot && (
-                    <span
-                      className="pm-nav-dot"
-                      role="status"
-                      aria-label={zh ? "有新动静" : "New"}
-                    />
-                  )}
-                </button>
-              ))}
-          </nav>
+          <PanelNav
+            label={zh ? "大厅面板" : "Lobby panels"}
+            tabs={tabs.filter((item) => !pinned || item.id !== "sail")}
+            open={openPanel}
+            onOpen={openTab}
+          />
         )}
 
         <section
@@ -750,10 +573,10 @@ export function Lobby({
 
             <div className="pm-play">
               <QuickStartOption
-                status={quickStart}
+                status={quickStart.status}
                 disabled={joining !== null}
-                onStart={() => void startQuickStart()}
-                onCancel={cancelQuickStart}
+                onStart={() => void quickStart.start()}
+                onCancel={quickStart.cancel}
               />
               <button
                 type="button"
@@ -810,7 +633,7 @@ export function Lobby({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={refreshRooms}
+                onClick={() => void refreshRooms(true)}
                 disabled={loadingRooms}
                 title={t("refresh_harbors")}
                 aria-label={t("refresh_harbors")}
@@ -828,6 +651,7 @@ export function Lobby({
                     room={room}
                     me={me}
                     joining={joining === room.id}
+                    busy={joining !== null}
                     onEnter={() => void enterRoom(room)}
                   />
                 ))}
@@ -837,7 +661,7 @@ export function Lobby({
                 state={
                   roomsError ? "error" : loadingRooms ? "loading" : "empty"
                 }
-                onRetry={() => void refreshRooms()}
+                onRetry={() => void refreshRooms(true)}
                 onChart={() => setDialog("chart")}
               />
             )}
@@ -945,13 +769,13 @@ export function Lobby({
               <DirectMessages
                 socket={socket}
                 me={me}
-                target={dmTarget}
-                history={dmHistory}
-                loading={dmLoading}
+                target={dm.target}
+                history={dm.history}
+                loading={dm.loading}
                 candidates={onlineUsers}
                 unread={dmUnread}
                 onPick={openDm}
-                onClear={() => setDmTarget(null)}
+                onClear={dm.close}
               />
             </TabsContent>
           </Tabs>
@@ -982,6 +806,7 @@ export function Lobby({
         {...windowProps("checkin")}
         checkIn={checkIn}
         claiming={claiming}
+        result={checkInResult}
         onClaim={() => void claimCheckIn()}
       />
     </div>
@@ -1152,11 +977,14 @@ function HarborCard({
   room,
   me,
   joining,
+  busy,
   onEnter,
 }: {
   room: RoomSummary;
   me: PublicUser;
   joining: boolean;
+  // Some harbor, this one or another, is already being entered.
+  busy: boolean;
   onEnter: () => void;
 }) {
   const { locale } = useLocale();
@@ -1198,7 +1026,7 @@ function HarborCard({
           size="sm"
           variant="secondary"
           onClick={onEnter}
-          disabled={joining || locked}
+          disabled={busy || locked}
           title={locked ? t("already_sailed") : t("enter_harbor")}
           aria-label={
             locked ? t("already_sailed") : `${t("enter_harbor")}: ${name}`

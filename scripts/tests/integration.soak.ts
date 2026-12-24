@@ -717,6 +717,14 @@ function playFleet(n: number) {
       )
         F.applyFleetFormation(s, fleet.formation, sh.userId);
     });
+    // Everything a fleet writes on a save survives a reload, or its one time
+    // effects (a purse, a reroll) would be applied again.
+    checkReload(s, fleetProblems, where(sh.userId), {
+      mode: "horizon",
+      solo: false,
+      seal: 0,
+      seedBase: `${roomId}:${sh.userId}`,
+    });
   };
   const curio = (sh: Ship) => {
     if (String(sh.s.phase) === "curio_draft")

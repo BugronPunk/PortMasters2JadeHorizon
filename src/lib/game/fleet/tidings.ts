@@ -19,6 +19,7 @@
 import { createRng, pick, type Rng } from "../rng";
 import { fleetLegStartRound, fleetVoteWinner } from "./talents";
 import type { FleetEvent } from "./events";
+import { sailingCaptain, storedLeg } from "./shared";
 import type { GameState } from "../types";
 import type { Bilingual } from "./names";
 import { lowerRedSails } from "./redsails";
@@ -116,7 +117,7 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
   gathering_storm: {
     name: { en: "A Gathering Storm", zh: "海上风浪" },
     story: {
-      en: "Grey clouds gather off the bow, and the harbor pilots argue over the safest course.",
+      en: "Gray clouds gather off the bow, and the harbor pilots argue over the safest course.",
       zh: "船头前乌云聚集，港里的引水人争论着哪条航路最稳当。",
     },
     options: {
@@ -337,11 +338,8 @@ export function voteForTiding(
   userId: string,
   option: FleetTidingOptionId,
 ): FleetTidingResult<FleetTidingOptionId> {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg)
     return { ok: false, reason: "no_tiding" };
@@ -364,11 +362,8 @@ export function volunteerForTiding(
   },
   userId: string,
 ): FleetTidingResult<string> {
-  if (state.outcome) return { ok: false, reason: "voyage_over" };
-  const captain = state.captains.find((c) => c.userId === userId);
-  if (!captain) return { ok: false, reason: "unknown_captain" };
-  if (captain.status !== "sailing")
-    return { ok: false, reason: "captain_laid_up" };
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg)
     return { ok: false, reason: "no_tiding" };
@@ -548,13 +543,7 @@ export function normalizeFleetTiding(
 ): FleetTiding | null {
   if (!raw || typeof raw !== "object") return null;
   const x = raw as Record<string, unknown>;
-  const leg =
-    typeof x.leg === "number" &&
-    Number.isInteger(x.leg) &&
-    x.leg >= 1 &&
-    x.leg <= legs
-      ? x.leg
-      : null;
+  const leg = storedLeg(x.leg, legs);
   if (leg === null) return null;
   if (!isFleetTidingId(x.id)) return null;
   const roll =

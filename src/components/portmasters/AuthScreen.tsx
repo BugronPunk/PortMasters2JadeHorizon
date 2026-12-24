@@ -14,7 +14,7 @@ import { uiString } from "@/lib/i18n/strings";
 import { useMediaQuery } from "@/lib/useLayoutMode";
 import { HarborScene } from "./HarborScene";
 import { LocaleToggle } from "./LocaleToggle";
-import { HarborCrest, Notice } from "./shared";
+import { HarborCrest, Notice, showNotice } from "./shared";
 
 export function AuthScreen({
   onAuthed,
@@ -183,7 +183,7 @@ export function AuthScreen({
               </TabsContent>
 
               {error != null && (
-                <Notice tone="rose">
+                <Notice ref={showNotice} tone="rose">
                   {apiErrorText(
                     error,
                     locale,

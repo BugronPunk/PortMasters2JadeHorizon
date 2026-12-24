@@ -54,6 +54,9 @@ type Props = {
   colorFor?: (item: string) => string | undefined;
 };
 
+// The old screen's fade, the new one's, and a moment to see it.
+const SETTLE_MS = 400;
+
 export function GamePhasePanel({
   game,
   ctx,
@@ -82,6 +85,26 @@ export function GamePhasePanel({
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [phaseKey]);
+
+  // The button that moves on sits in the same corner of every phase, so the
+  // tail of a double click would land on the next screen's and skip a phase
+  // unread, or take back the ready vote it just cast. A changed screen takes
+  // no press until it has finished coming in.
+  const settledOn = `${phaseKey}:${phaseSync.waiting}`;
+  const firstScreen = useRef(settledOn);
+  useLayoutEffect(() => {
+    const stage = scrollRef.current;
+    if (!stage || firstScreen.current === settledOn) return;
+    firstScreen.current = "";
+    stage.style.pointerEvents = "none";
+    const timer = setTimeout(() => {
+      stage.style.pointerEvents = "";
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+      stage.style.pointerEvents = "";
+    };
+  }, [settledOn]);
 
   return (
     <div className="pm-panel pm-game-stage">

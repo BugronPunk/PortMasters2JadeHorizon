@@ -20,9 +20,9 @@ generator client {
 // push, studio) reads DATABASE_URL from prisma.config.ts at the repo
 // root instead, and the app itself connects through the driver adapter
 // in src/lib/db.ts. Both ultimately point at the same DATABASE_URL value,
-// which (per prisma.config.ts) resolves to prisma/dev.db locally. For
-// production, point it at an absolute path on a persistent volume (see
-// docs/deployment.md).
+// which resolves against the repo root (db/custom.db in the README's
+// sample .env). For production, point it at an absolute path on a
+// persistent volume (see docs/deployment.md).
 datasource db {
   provider = "sqlite"
 }

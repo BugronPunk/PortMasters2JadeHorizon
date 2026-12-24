@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { jsonError, requireAuth } from "@/lib/apiAuth";
-import { PUBLIC_USER_SELECT, publicUser } from "@/lib/publicUser";
+import { PUBLIC_USER_SELECT, chatMessage } from "@/lib/publicUser";
 import { ROOM_SUMMARY_INCLUDE, roomSummary } from "@/lib/rooms";
 
 export async function GET(
@@ -31,15 +31,7 @@ export async function GET(
   }
 
   return NextResponse.json({
-    room: {
-      ...roomSummary(room),
-      isMember: true,
-    },
-    messages: room.messages.reverse().map((m) => ({
-      id: m.id,
-      content: m.content,
-      createdAt: m.createdAt,
-      sender: publicUser(m.sender),
-    })),
+    room: roomSummary(room),
+    messages: room.messages.reverse().map(chatMessage),
   });
 }

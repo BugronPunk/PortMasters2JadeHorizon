@@ -294,7 +294,7 @@
     height: 1.15em;
     flex-shrink: 0;
   }
-  /* A long name inside a chip gives way before the chip's neighbours do. */
+  /* A long name inside a chip gives way before the chip's neighbors do. */
   .pm-chip > .pm-chip-text {
     min-width: 0;
     overflow: hidden;
@@ -490,7 +490,7 @@
     content: "";
   }
 
-  /* A chat log squeezed by its neighbours says that it is empty in one line,
+  /* A chat log squeezed by its neighbors says that it is empty in one line,
      without the picture and the advice. */
   .pm-chat-log {
     container: chatlog / size;
