@@ -797,7 +797,7 @@ export function CheckInDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <ol className="pm-grid gap-1.5 [--min:3.9rem]">
+          <ol className="pm-week">
             {checkIn.rewards.map((xp, i) => {
               const day = i + 1;
               const claimed = day <= checkIn.claimedThisCycle;
@@ -845,7 +845,7 @@ export function CheckInDialog({
               );
             })}
           </ol>
-          <p className="pm-hand text-center text-lg text-muted-foreground short:hidden">
+          <p className="pm-serif text-center text-base text-muted-foreground short:hidden">
             {zh
               ? "港口记得每一位归来的船长。"
               : "The harbor remembers every captain who returns."}

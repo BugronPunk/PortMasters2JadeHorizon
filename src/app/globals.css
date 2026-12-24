@@ -17,19 +17,21 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  /* Nunito for everything to read, a warm serif for names and titles, and
-     Caveat for the harbor master's own hand. Chinese falls through to the
-     matching system face, or to a brush script for the hand. Harbor Glyphs
-     comes first and only claims pictographs (see fonts/harbor-glyphs.css). */
+  /* Three voices from one hand. Fondamento, written with a broad pen, is only
+     for the name of the game, and a brush writes it in Chinese. Alegreya
+     carries names and titles, and Alegreya Sans everything to read. Harbor
+     Glyphs comes first and only claims pictographs (see
+     fonts/harbor-glyphs.css). */
   --font-sans:
-    "Harbor Glyphs", "Nunito Variable", "Nunito", ui-rounded, "PingFang SC",
-    "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    "Harbor Glyphs", "Alegreya Sans", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-display:
-    "Harbor Glyphs", "Noto Serif SC Variable", "Noto Serif SC", "Songti SC",
-    Georgia, "Times New Roman", serif;
-  --font-hand:
-    "Harbor Glyphs", "Caveat Variable", "Bradley Hand", "Segoe Print",
-    "Ma Shan Zheng", "Noto Serif SC Variable", serif;
+    "Harbor Glyphs", "Alegreya Variable", "Noto Serif SC Variable",
+    "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-name:
+    "Fondamento", "Ma Shan Zheng", "Alegreya Variable", Georgia, serif;
+  /* Figures that change in play stand in columns, all one width. */
+  --font-figure: var(--font-sans);
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -62,7 +64,7 @@
   --color-teal: var(--teal);
   --color-teal-ink: var(--teal-ink);
   --color-inset: var(--inset);
-  --radius-sm: calc(var(--radius) - 6px);
+  --radius-sm: calc(var(--radius) - 7px);
   --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
@@ -94,84 +96,86 @@
 }
 
 :root {
-  --radius: 1.05rem;
+  /* Two corners: this one for panels and cards, and a tighter one for
+     anything a captain presses or types in. Only the moon gate and a
+     captain's portrait are round. */
+  --radius: 0.8rem;
+  --radius-control: 0.55rem;
 
-  /* First light over the harbor: a warm sky that cools into pale jade water,
-     white paper cards floating on it, and ink dark enough to read at a
-     glance. Jade moves the trade forward, gold is memory and reward, coral
-     is the sun, the stamp and anything that needs a captain now. */
-  --background: #f6f8f1;
-  --foreground: #1f3a45;
-  --card: #fffefa;
-  --card-foreground: #1f3a45;
-  --popover: #fffefa;
-  --popover-foreground: #1f3a45;
-  --primary: #177058;
-  --primary-foreground: #fffdf6;
-  --secondary: #eaf1ea;
-  --secondary-foreground: #24505a;
-  --muted: #eef3ec;
-  --muted-foreground: #55707a;
-  --accent: #fbd079;
-  --accent-foreground: #4a3413;
-  --destructive: #c14a34;
-  --border: rgb(36 84 88 / 0.14);
-  --input: rgb(36 84 88 / 0.22);
-  --ring: #2f9f80;
+  /* The palette of a blue and green landscape on celadon. The ground is the
+     glaze: cool, pale and a little green, never cream. Malachite moves a
+     captain forward, azurite informs, gold marks what is earned or owed,
+     and cinnabar is kept for a seal, a warning and the sail of a junk. */
+  --background: #f1f5f0;
+  --foreground: #16302f;
+  --card: #fcfdfa;
+  --card-foreground: #16302f;
+  --popover: #fcfdfa;
+  --popover-foreground: #16302f;
+  --primary: #14604f;
+  --primary-foreground: #fbfdf8;
+  --secondary: #e6eee9;
+  --secondary-foreground: #1a4a43;
+  --muted: #edf2ed;
+  --muted-foreground: #526a67;
+  --accent: #ecd9ab;
+  --accent-foreground: #46340f;
+  --destructive: #a93c29;
+  --border: rgb(22 72 66 / 0.13);
+  --input: rgb(22 72 66 / 0.24);
+  --ring: #2c8b74;
 
-  --jade: #2f9f80;
-  --jade-ink: #14634e;
-  --gold: #e3a63e;
-  --gold-ink: #80570f;
-  --amber: #e58a44;
-  --amber-ink: #95490f;
-  --vermilion: #e2604a;
-  --vermilion-ink: #a93a26;
-  --tide: #3d8dbd;
-  --tide-ink: #1f5f88;
-  --violet: #8668c2;
-  --violet-ink: #5d439a;
-  --teal: #2f98a0;
-  --teal-ink: #1a6670;
+  --jade: #2c8b74;
+  --jade-ink: #125546;
+  --gold: #c1963f;
+  --gold-ink: #74530f;
+  --amber: #c67a3c;
+  --amber-ink: #85450f;
+  --vermilion: #c14d37;
+  --vermilion-ink: #96321f;
+  --tide: #34789f;
+  --tide-ink: #1d5273;
+  --violet: #75619f;
+  --violet-ink: #53407d;
+  --teal: #2b8790;
+  --teal-ink: #185c63;
 
-  --paper-solid: #fffefa;
-  --tab-on: #fffefa;
-  --sea-foot: #cee8e5;
-  --pigment: 88%;
+  --paper-solid: #fcfdfa;
   --paper-hi: #ffffff;
-  --brass-line: rgb(36 84 88 / 0.13);
-  --cinnabar: #dd5b45;
+  --brass-line: rgb(22 72 66 / 0.12);
+  --cinnabar: #b8432e;
+  --gilt-line: rgb(181 138 56 / 0.42);
 
-  /* The sky behind every screen, and the drawing that stands in it
+  /* The sky, the water below it, and the paintings that stand between them
      (scripts/drawings/drawHarbor.ts). */
   --sky:
-    radial-gradient(60rem 34rem at 84% -8%, #ffe9c4, transparent 70%),
-    linear-gradient(#fdf8ea, #f3f8f1 46%, #dff0ea);
-  --art: url("/art/harbor-day.svg");
-  --sheet-veil: rgb(255 254 250 / 0.66);
+    radial-gradient(70rem 40rem at 50% -14%, #fffdf4, transparent 70%),
+    linear-gradient(#f7f9f4, #e9f1ec);
+  --water: linear-gradient(#d8e8e1, #bfd9d0 60%, #b3d1c8);
+  --art-wide: url("/art/harbor-wide-day.webp");
+  --art-tall: url("/art/harbor-tall-day.webp");
 
   /* The actions, each a single clear color. */
-  --grad-jade: linear-gradient(#1a7a60, #166c55);
-  --grad-gilt: linear-gradient(#ffd98a, #f9c765);
-  --grad-amber: linear-gradient(#cf7430, #c06726);
-  --grad-tide: linear-gradient(#35799f, #2d6c90);
-  --grad-violet: linear-gradient(#7a5cb6, #6d50a6);
-  --grad-cinnabar: linear-gradient(#d35640, #c24a35);
+  --grad-jade: linear-gradient(#1b6f5c, #125645);
+  --grad-gilt: linear-gradient(#e6c87f, #d6b05c);
+  --grad-violet: linear-gradient(#6f5c9a, #5f4d88);
+  --grad-cinnabar: linear-gradient(#b8432e, #a23926);
+  --gilt-ink: #3a2a08;
 
   /* Night ink, for the few things that float over the page. */
-  --lacquer-deep: #1d4048;
+  --lacquer-deep: #17393a;
   --lacquer-line: rgb(255 255 255 / 0.12);
-  --lacquer-fill: #1d4048;
+  --lacquer-fill: #17393a;
 
-  --inset: rgb(36 100 92 / 0.055);
-  --line: rgb(36 84 88 / 0.11);
-  --line-strong: rgb(36 84 88 / 0.2);
+  --inset: rgb(22 84 74 / 0.045);
+  --line: rgb(22 72 66 / 0.1);
+  --line-strong: rgb(22 72 66 / 0.2);
 
-  --shadow-1: 0 1px 2px rgb(24 70 66 / 0.06);
+  --shadow-1: 0 1px 2px rgb(18 58 54 / 0.05);
   --shadow-2:
-    0 1px 2px rgb(24 70 66 / 0.05), 0 14px 34px -22px rgb(24 78 72 / 0.42);
+    0 1px 1px rgb(18 58 54 / 0.04), 0 12px 32px -20px rgb(18 62 58 / 0.32);
   --shadow-3:
-    0 2px 6px rgb(24 70 66 / 0.06), 0 34px 70px -30px rgb(20 66 62 / 0.5);
+    0 2px 4px rgb(18 58 54 / 0.05), 0 36px 72px -32px rgb(14 52 52 / 0.46);
 
   /* Control heights. Every button, field and tab takes its height from
      here, so a touch screen can raise all of them at once. */
@@ -206,68 +210,67 @@
   }
 }
 
-/* The same harbor after dark: deep water, lamps in the windows, a moon. */
+/* The same harbor after dark: ink water, lamps on the shore, a moon. */
 .dark {
-  --background: #10222b;
-  --foreground: #e9f0ea;
-  --card: #183039;
-  --card-foreground: #e9f0ea;
-  --popover: #1b3640;
-  --popover-foreground: #e9f0ea;
-  --primary: #7fd3b7;
-  --primary-foreground: #0c2a24;
-  --secondary: #213f48;
-  --secondary-foreground: #dfeae4;
-  --muted: #1d3841;
-  --muted-foreground: #a3b9b9;
-  --accent: #fbd079;
-  --accent-foreground: #3a2a0d;
-  --destructive: #ee8a74;
-  --border: rgb(214 236 228 / 0.14);
-  --input: rgb(214 236 228 / 0.24);
-  --ring: #7fd3b7;
+  --background: #0c1d20;
+  --foreground: #e5eee8;
+  --card: #13292c;
+  --card-foreground: #e5eee8;
+  --popover: #162f32;
+  --popover-foreground: #e5eee8;
+  --primary: #86cdb6;
+  --primary-foreground: #08231e;
+  --secondary: #1c3638;
+  --secondary-foreground: #d9e7e0;
+  --muted: #183032;
+  --muted-foreground: #9cb3ae;
+  --accent: #ecd9ab;
+  --accent-foreground: #33260a;
+  --destructive: #ea8a74;
+  --border: rgb(206 232 222 / 0.13);
+  --input: rgb(206 232 222 / 0.24);
+  --ring: #7fc9b1;
 
-  --jade: #5bc5a3;
-  --jade-ink: #a3e4cd;
-  --gold: #eebb5c;
-  --gold-ink: #fbdc9a;
-  --amber: #ee9e60;
-  --amber-ink: #fac79d;
-  --vermilion: #f08b73;
-  --vermilion-ink: #ffb9a6;
-  --tide: #72bae0;
-  --tide-ink: #b4def4;
-  --violet: #ad94de;
-  --violet-ink: #d7c8f5;
-  --teal: #6cc4cb;
-  --teal-ink: #aee4e8;
+  --jade: #5dbca0;
+  --jade-ink: #a3dcc8;
+  --gold: #d9b264;
+  --gold-ink: #eed49a;
+  --amber: #dd9a63;
+  --amber-ink: #f2c29a;
+  --vermilion: #e58069;
+  --vermilion-ink: #f9b5a3;
+  --tide: #6fb0d3;
+  --tide-ink: #b0d7ec;
+  --violet: #a793d2;
+  --violet-ink: #d2c6ee;
+  --teal: #69bac0;
+  --teal-ink: #abdde1;
 
-  --paper-solid: #183039;
-  --tab-on: #28565a;
-  --sea-foot: #14323c;
-  --pigment: 48%;
-  --paper-hi: #1f3a44;
-  --brass-line: rgb(214 236 228 / 0.13);
-  --cinnabar: #d9604a;
+  --paper-solid: #13292c;
+  --paper-hi: #193336;
+  --brass-line: rgb(206 232 222 / 0.12);
+  --cinnabar: #d0604a;
+  --gilt-line: rgb(217 178 100 / 0.34);
 
   --sky:
-    radial-gradient(54rem 30rem at 84% -8%, #28454a, transparent 70%),
-    linear-gradient(#0f2029, #12272f 50%, #153038);
-  --art: url("/art/harbor-night.svg");
-  --sheet-veil: rgb(24 48 57 / 0.68);
+    radial-gradient(70rem 40rem at 50% -14%, #183a3e, transparent 70%),
+    linear-gradient(#0a181b, #10262a);
+  --water: linear-gradient(#143034, #0d2125 60%, #0a1a1d);
+  --art-wide: url("/art/harbor-wide-night.webp");
+  --art-tall: url("/art/harbor-tall-night.webp");
 
-  --grad-jade: linear-gradient(#2f8b70, #297d64);
-  --grad-gilt: linear-gradient(#f5cc78, #e8b858);
-  --lacquer-deep: #274b54;
-  --lacquer-fill: #274b54;
+  --grad-jade: linear-gradient(#26715e, #1d5e4e);
+  --grad-gilt: linear-gradient(#e3c47c, #d0aa58);
+  --lacquer-deep: #234648;
+  --lacquer-fill: #234648;
 
-  --inset: rgb(214 236 228 / 0.055);
-  --line: rgb(214 236 228 / 0.11);
-  --line-strong: rgb(214 236 228 / 0.2);
+  --inset: rgb(206 232 222 / 0.05);
+  --line: rgb(206 232 222 / 0.1);
+  --line-strong: rgb(206 232 222 / 0.2);
 
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.2);
   --shadow-2: 0 1px 2px rgb(0 0 0 / 0.18), 0 16px 36px -22px rgb(0 0 0 / 0.7);
-  --shadow-3: 0 2px 6px rgb(0 0 0 / 0.2), 0 34px 70px -28px rgb(0 0 0 / 0.8);
+  --shadow-3: 0 2px 6px rgb(0 0 0 / 0.2), 0 36px 72px -28px rgb(0 0 0 / 0.8);
 
   font-palette: --harbor-night;
 }
@@ -299,12 +302,19 @@
     --text-xs: max(0.82rem, 12.5px);
     --text-sm: max(0.9rem, 13.5px);
   }
+  /* Alegreya Sans has small lowercase letters, so Latin text is set by their
+     height and reads as large as its size says. */
+  html:not(:lang(zh)) body {
+    font-size-adjust: 0.485;
+  }
   body {
     @apply bg-background text-foreground;
     min-height: 100%;
     background: var(--sky) fixed;
     font-family: var(--font-sans);
     font-size: var(--text-base);
+    /* Figures as tall as capitals, also where a class asks for even widths. */
+    font-feature-settings: "lnum";
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;

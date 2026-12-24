@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 // The look every field shares, so a text input, a text area and a select in
 // the same form line up and take focus the same way.
 const fieldClass =
-  "w-full min-w-0 rounded-[min(1.4rem,calc(var(--control-h)/2))] border border-input bg-[var(--paper-solid)] px-4 text-sm text-ellipsis text-foreground caret-primary outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/22 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
+  "w-full min-w-0 rounded-(--radius-control) border border-input bg-[var(--paper-hi)] px-3.5 text-sm text-ellipsis text-foreground caret-primary outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (

@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import {
   Anchor,
   CircleAlert,
@@ -54,7 +53,7 @@ export function Avatar({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-extrabold text-[#fffdf6] select-none",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-[#fbfdf8] select-none",
         ring && "ring-2 ring-card",
         className,
       )}
@@ -62,7 +61,7 @@ export function Avatar({
         width: `${rem}rem`,
         height: `${rem}rem`,
         fontSize: `max(${rem * 0.43}rem, 11px)`,
-        backgroundColor: `oklch(0.58 0.1 ${hue}deg)`,
+        backgroundColor: `oklch(0.52 0.075 ${hue}deg)`,
       }}
       aria-hidden
     >
@@ -164,7 +163,7 @@ export function PanelHeading({
     >
       {Icon && (
         <span className="pm-icon" data-tone={tone} aria-hidden>
-          <Icon strokeWidth={2.1} />
+          <Icon />
         </span>
       )}
       <div className="min-w-0 flex-1 basis-32">
@@ -294,7 +293,7 @@ export function EmptyState({
         className,
       )}
     >
-      <span className="pm-icon mb-1 rounded-full" data-tone="ink" aria-hidden>
+      <span className="pm-icon mb-1.5" data-tone="ink" aria-hidden>
         <Icon strokeWidth={1.9} />
       </span>
       <p className="pm-wrap pm-balance text-sm font-bold text-foreground/85">
@@ -309,61 +308,10 @@ export function EmptyState({
   );
 }
 
-// The harbor mark: the drawing behind the whole game in one round badge. A
-// sun, two ranges, and a junk on the water.
+// The mark of the game: a medallion of carved jade in a gold setting, with a
+// junk under sail inlaid before the peaks (see scripts/drawings).
 export function HarborCrest({ className }: { className?: string }) {
-  const clip = useId();
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      className={cn("size-9 shrink-0", className)}
-      aria-hidden
-    >
-      <clipPath id={clip}>
-        <circle cx="24" cy="24" r="22" />
-      </clipPath>
-      <g clipPath={`url(#${clip})`}>
-        <path fill="#fbe6c3" d="M0 0H48V48H0Z" />
-        <circle cx="33.5" cy="14.5" r="5.6" fill="#e8745a" />
-        <path
-          fill="#9fcfc0"
-          d="M0 27C5 26 8 17 13 17S20 24 25 25.5C31 27 33 21 38 21S45 26 48 27V34H0Z"
-        />
-        <path fill="#4fa08d" d="M0 32C4 31 6 27 10 27S16 31 21 32H48V36H0Z" />
-        <path
-          fill="#1b7564"
-          d="M0 33.5Q6 31.5 12 33.5T24 33.5T36 33.5T48 33.5V48H0Z"
-        />
-        <path
-          stroke="#8fd0bd"
-          strokeWidth="1.3"
-          strokeLinecap="round"
-          d="M6 40Q9 38.5 12 40T18 40M28 42.5Q31 41 34 42.5T40 42.5"
-        />
-        <path
-          fill="#fffaf0"
-          d="M23 12C30 15 33 21 32.5 29Q27 31 22.5 29.5Q24.5 20 23 12Z"
-        />
-        <path
-          fill="#f6d690"
-          d="M20.5 17.5Q21.5 24 20.5 29.5Q17 30 14.5 28.5Q18.5 24 20.5 17.5Z"
-        />
-        <path
-          stroke="#c98f3f"
-          strokeWidth=".9"
-          strokeLinecap="round"
-          d="M24.3 19.5Q27.5 20.3 30 19.2M24.2 24.5Q28.5 25.6 32 24.2"
-        />
-        <path
-          fill="#7a3b2a"
-          d="M12.5 31.5Q24 34.5 36 30.5Q34.5 37 29 37.5H19.5Q14.5 37 12.5 31.5Z"
-        />
-      </g>
-      <circle cx="24" cy="24" r="22" stroke="#fffaf0" strokeWidth="2.4" />
-      <circle cx="24" cy="24" r="23.3" stroke="#1b7564" strokeWidth="1.3" />
-    </svg>
-  );
+  return <span className={cn("pm-crest size-9", className)} aria-hidden />;
 }
 
 // Which lucide-react icon represents each Captain's Merit (see

@@ -3,55 +3,40 @@
    lobby, the Harbor Office, and the loading and error screens.
    ===================================================================== */
 @layer components {
-  /* ---------- The drawing ----------
-     The harbor from public/art, pinned behind a screen, with a junk that
-     rides the swell. It keeps its sun and its summit in view at every shape
-     of window, from a sideways phone to an ultrawide. */
+  /* ---------- The harbor painting ----------
+     One picture behind a whole page. It covers a wide window, and on an
+     upright one it hangs from the top and fades into open water. */
   .pm-scene {
     position: absolute;
     inset: 0;
+    z-index: -1;
     overflow: hidden;
     pointer-events: none;
-    background: var(--sky);
-  }
-  .pm-scene-art {
-    position: absolute;
-    inset: 0;
-    background: var(--art) 100% 42% / cover no-repeat;
-  }
-  .pm-scene-junk {
-    position: absolute;
-    left: 55%;
-    top: 70%;
-    width: clamp(3.4rem, 8vw, 9rem);
-    height: auto;
-    transform-origin: 50% 90%;
-    animation: pm-swell 9s ease-in-out infinite;
+    background: var(--art-wide) 30% 82% / cover no-repeat var(--background);
   }
 
   /* ---------- Sign in and register ----------
-     The harbor fills the page. The harbor master's welcome and the registry
-     card stand together on the open side of it, and their note is pinned to
-     the far corner where there is room for one. */
+     The name of the game stands in the painting's sky, and the card on the
+     open water beside the mountain. */
   .pm-auth {
-    --auth-x: clamp(1.1rem, 7vw, 9rem);
+    --auth-x: max(clamp(1.1rem, 5.4vw, 6.4rem), 50vw - 50rem);
     position: relative;
     isolation: isolate;
     display: grid;
     min-height: 100dvh;
-    grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    padding: max(clamp(0.8rem, 2.6vh, 1.8rem), var(--safe-t))
-      max(var(--auth-x), var(--safe-r)) max(1rem, var(--safe-b))
-      max(var(--auth-x), var(--safe-l));
-  }
-  .pm-auth > .pm-scene {
-    position: fixed;
-    z-index: -1;
+    align-items: center;
+    --head: 5.4rem;
+    padding: max(var(--head), var(--safe-t)) max(var(--auth-x), var(--safe-r))
+      max(2.4rem, var(--safe-b)) max(var(--auth-x), var(--safe-l));
   }
   .pm-auth-top {
+    position: absolute;
+    top: max(clamp(0.8rem, 2.6vh, 1.7rem), var(--safe-t));
+    right: max(var(--auth-x), var(--safe-r));
+    left: max(var(--auth-x), var(--safe-l));
+    z-index: 2;
     display: flex;
-    min-width: 0;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
@@ -60,204 +45,339 @@
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.7rem;
   }
   .pm-auth-name {
-    display: flex;
-    min-width: 0;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.1rem 0.65rem;
-    font-size: var(--text-xl);
-    font-weight: 600;
+    font-size: var(--text-lg);
     line-height: 1.2;
+    white-space: nowrap;
   }
   .pm-auth-page {
+    display: flex;
+    width: 100%;
+    min-height: calc(100dvh - var(--head) - 2.4rem);
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(1.6rem, 4vw, 5rem);
+    margin-inline: auto;
+  }
+  .pm-auth-words {
     display: grid;
-    width: min(100%, 27rem);
-    align-content: center;
-    gap: clamp(0.8rem, 2.4vh, 1.4rem);
-    padding-block: clamp(0.6rem, 2vh, 1.4rem);
+    min-width: 0;
+    align-self: start;
+    gap: 0.5rem;
+    padding-top: clamp(0rem, 1.6vh, 1.6rem);
   }
-  .pm-auth-hero {
-    width: max-content;
-    max-width: calc(100vw - 2 * var(--auth-x));
+  .pm-auth-edition {
+    font-size: clamp(2.8rem, min(5.7vw, 10.6vh), 6rem);
+    line-height: 1.05;
+    white-space: nowrap;
   }
-  .pm-auth-tide {
-    font-size: var(--text-2xl);
-    line-height: 1.1;
-    color: var(--amber-ink);
+  :lang(zh) .pm-auth-edition {
+    letter-spacing: 0.04em;
   }
-  .pm-auth-hero-title {
-    margin-top: 0.15rem;
-    font-size: clamp(1.5rem, min(2.7vw, 4.6vh), 2.7rem);
-    line-height: 1.18;
-    font-weight: 600;
+  /* A painter signs with a seal, pressed small at the end of the title. */
+  .pm-seal {
+    display: inline-block;
+    padding: 0.24em 0.16em;
+    margin-left: 1em;
+    border-radius: 0.24em;
+    background: var(--cinnabar);
+    color: #fdf3e2;
+    font-size: 0.24em;
+    line-height: 1.02;
+    letter-spacing: 0;
+    writing-mode: vertical-rl;
+    vertical-align: 0.55em;
+  }
+  .pm-auth-line {
+    font-size: clamp(0.95rem, 1.25vw, 1.25rem);
+    line-height: 1.5;
+    color: color-mix(in oklab, var(--foreground) 82%, transparent);
   }
   .pm-auth-card {
-    display: grid;
-    gap: clamp(0.7rem, 1.9vh, 1.05rem);
-    padding: clamp(1rem, 2.9vh, 1.75rem) clamp(1.1rem, 2vw, 1.75rem);
+    position: relative;
+    display: flex;
+    width: min(100%, 26.6rem);
+    min-width: 0;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 2rem 2.1rem 1.9rem;
     border: 1px solid var(--border);
-    border-radius: 1.7rem;
+    border-radius: 1.15rem;
     background: var(--paper-solid);
     box-shadow: var(--shadow-3);
   }
+  /* Both forms share the height of the longer one, so nothing moves when a
+     captain changes their mind. */
+  .pm-auth-page > .pm-auth-card {
+    min-height: 33rem;
+  }
   .pm-auth-title {
-    font-size: var(--text-2xl);
-    font-weight: 600;
+    font-size: 1.75rem;
     line-height: 1.2;
   }
   .pm-auth-hint {
-    margin-top: 0.2rem;
+    margin-top: 0.35rem;
     font-size: var(--text-sm);
-    line-height: 1.45;
+    line-height: 1.5;
     color: var(--muted-foreground);
   }
   .pm-auth-form {
     display: grid;
     min-width: 0;
-    gap: clamp(0.7rem, 1.9vh, 1.05rem);
-    margin-top: clamp(0.7rem, 1.9vh, 1.05rem);
+    gap: 1.3rem;
+    margin-top: 1.4rem;
   }
   .pm-auth-fields {
     display: grid;
     align-content: start;
-    gap: clamp(0.55rem, 1.5vh, 0.85rem);
+    gap: 1.05rem;
+  }
+  .pm-auth-fields [data-slot="input"] {
+    height: max(2.9rem, var(--control-h));
   }
   .pm-auth-quiet {
-    display: flex;
-    gap: 0.6rem;
-    padding-top: clamp(0.6rem, 1.6vh, 0.9rem);
-    border-top: 1px dashed var(--line-strong);
-    font-size: var(--text-lg);
-    line-height: 1.2;
+    margin-top: auto;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    text-align: center;
     color: var(--muted-foreground);
   }
-  .pm-auth-quiet svg {
-    width: 1.1rem;
-    height: 1.1rem;
-    flex: none;
-    margin-top: 0.1rem;
-    color: var(--jade);
-  }
-  /* The harbor master's note, pinned a little crooked over the water. */
-  .pm-auth-note {
-    position: absolute;
-    right: max(var(--auth-x), var(--safe-r));
-    bottom: clamp(1.4rem, 5vh, 3.4rem);
-    width: 19rem;
-    padding: 1.05rem 1.2rem 0.8rem;
-    transform: rotate(1.6deg);
-  }
-  .pm-auth-note::before {
-    content: "📌";
-    position: absolute;
-    top: -1rem;
-    left: 50%;
-    font-family: var(--font-sans);
-    font-size: 1.7rem;
-    line-height: 1;
-    transform: translateX(-50%) rotate(9deg);
-  }
-  .pm-auth-quote {
-    font-size: 1.45rem;
-    line-height: 1.16;
-  }
-  :lang(zh) .pm-auth-quote {
-    font-size: 1.2rem;
-    line-height: 1.4;
-  }
-  .pm-auth-note > .pm-kicker {
-    margin-top: 0.45rem;
-    text-align: end;
-    color: var(--gold-ink);
-  }
-  @media (max-width: 1099.98px), (max-height: 599.98px) {
-    .pm-auth-note {
-      display: none;
+
+  /* A very wide window shows less of the sky, so the view moves up in it. */
+  @media (min-aspect-ratio: 2 / 1) {
+    .pm-scene {
+      background-position: 30% 77%;
     }
   }
-  /* A window with less height gives up the asides first, never a field. */
-  @media (max-height: 759.98px) {
-    .pm-auth-quiet {
-      display: none;
+
+  /* On a small landscape screen the boat keeps clear of the card. */
+  @media (min-aspect-ratio: 1 / 1) and (max-width: 1180px) and (min-height: 600px) {
+    .pm-scene {
+      background-position-x: 100%;
     }
   }
-  @media (max-height: 639.98px) {
-    .pm-auth-hero {
-      display: none;
-    }
+
+  /* A message or a claim is one card in the middle of the same view. */
+  .pm-auth-single {
+    justify-items: center;
   }
-  /* A message or a claim is a card in the same place. */
-  .pm-auth-single > .pm-auth-card {
-    grid-row: 1 / -1;
-    width: min(100%, 27rem);
-    align-self: center;
-  }
-  @media (orientation: portrait) {
-    /* Upright, the view stands above and the card under it. */
-    .pm-scene-art {
-      background-position: 68% 1.4rem;
-      background-size: auto 61dvh;
-      background-color: transparent;
-      mask-image: linear-gradient(#000 52dvh, transparent 62dvh);
-    }
-    .pm-auth > .pm-scene::after {
-      content: "";
-      position: absolute;
-      inset: 45dvh 0 0;
-      z-index: -1;
-      background: var(--sea-foot);
-    }
-    .pm-auth > .pm-scene > .pm-scene-junk {
-      left: 9%;
-      top: 37%;
-    }
-    .pm-auth-page {
-      width: min(100%, 30rem);
-      align-content: end;
-      margin-inline: auto;
-    }
-    .pm-auth-hero {
-      display: none;
-    }
-  }
-  /* A sideways phone: tighter lines, and two fields abreast. */
-  @media (max-height: 519.98px) {
+
+  /* A low window takes the air out of the card before anything else. */
+  @media (max-height: 699.98px) {
     .pm-auth {
-      --auth-x: clamp(0.8rem, 4vw, 2.6rem);
-      padding-block: max(0.4rem, var(--safe-t)) max(0.4rem, var(--safe-b));
+      --head: 4.2rem;
+      padding-bottom: 1.6rem;
     }
     .pm-auth-page {
-      width: min(100%, 27rem);
-      padding-block: 0.4rem;
+      min-height: calc(100dvh - var(--head) - 1.6rem);
     }
     .pm-auth-card {
-      gap: 0.5rem;
-      padding: 0.7rem 0.85rem 0.8rem;
-      border-radius: 1.3rem;
+      gap: 0.85rem;
+      padding-block: 1.4rem 1.3rem;
     }
-    .pm-auth-page .pm-auth-heading {
-      @apply sr-only;
+    .pm-auth-page > .pm-auth-card {
+      min-height: 30.5rem;
     }
     .pm-auth-form {
-      gap: 0.6rem;
-      margin-top: 0.5rem;
+      gap: 1rem;
+      margin-top: 1rem;
     }
     .pm-auth-fields {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.4rem 0.8rem;
+      gap: 0.75rem;
     }
-    .pm-auth-fields[data-mode="register"] > :last-child {
-      grid-column: 1 / -1;
+    .pm-auth-fields [data-slot="input"] {
+      height: var(--control-h);
     }
+  }
+
+  /* Upright, or too narrow for two: the painting hangs from the top, and the
+     card rises over its water. --view is the side of the square picture. */
+  @media (orientation: portrait), (max-width: 779.98px) {
+    .pm-auth {
+      --view: clamp(100vw, (100dvh - 32rem) * 1.1, 114vw);
+    }
+    /* A shorter phone has no water left above the card, so the view closes in
+       and the whole boat passes behind it. */
+    @media (max-width: 479.98px) and (min-aspect-ratio: 47 / 100) {
+      .pm-auth {
+        --view: max(134vw, (100dvh - 29.5rem) * 1.49);
+        --view-x: 97%;
+      }
+    }
+    @media (min-width: 480px) and (max-width: 699.98px) and (min-aspect-ratio: 66 / 100) {
+      .pm-auth {
+        --view: 134vw;
+        --view-x: 98%;
+      }
+    }
+    @media (max-width: 359.98px) and (min-aspect-ratio: 47 / 100) {
+      .pm-auth {
+        --view: 160vw;
+      }
+    }
+    .pm-scene {
+      background: var(--water);
+    }
+    .pm-scene::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: var(--view);
+      background: var(--art-tall) var(--view-x, 60%) 0 / cover no-repeat;
+      mask-image: linear-gradient(#000 82%, transparent);
+    }
+    /* An upright tablet has water beside the card, and the boat lies there. */
+    @media (min-width: 700px) {
+      .pm-auth {
+        --view: 114vw;
+        --view-x: 30%;
+      }
+    }
+    .pm-auth:not(.pm-auth-single) {
+      align-items: start;
+      padding-top: max(4.4rem, var(--safe-t));
+      padding-bottom: max(1.2rem, var(--safe-b));
+    }
+    .pm-auth-page {
+      min-height: calc(100dvh - 5.6rem - var(--safe-b));
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 1.4rem;
+    }
+    .pm-auth-words {
+      align-self: center;
+      justify-items: center;
+      gap: 0.35rem;
+      padding-top: clamp(0rem, 1.4vh, 1.6rem);
+      text-align: center;
+    }
+    .pm-auth-edition {
+      font-size: clamp(2rem, 9.4vw, 4.4rem);
+    }
+    /* The card takes the foot of the page, and the view all that is left. */
+    .pm-auth-page > .pm-auth-card {
+      width: min(100%, 30rem);
+      min-height: 0;
+      margin-block: auto 0;
+      gap: 1rem;
+      padding: 1.5rem 1.4rem 1.4rem;
+    }
+    .pm-auth-title {
+      font-size: clamp(1.4rem, 6.4vw, 1.75rem);
+    }
+    .pm-auth-form {
+      gap: 1.1rem;
+      margin-top: 1.1rem;
+    }
+    .pm-auth-fields {
+      gap: 0.85rem;
+    }
+  }
+
+  /* A sideways phone: tighter lines, and two fields abreast. It is too low for
+     the whole view, so it keeps the mountain and leaves the boat below. */
+  @media (max-height: 519.98px) and (orientation: landscape) {
+    .pm-scene {
+      background: var(--art-wide) 0 0 / max(100vw, 230dvh) auto no-repeat
+        var(--background);
+    }
+    @media (max-width: 700px) {
+      .pm-scene {
+        background-position-x: -6.4rem;
+      }
+    }
+    .pm-scene::before {
+      content: none;
+    }
+    .pm-auth:not(.pm-auth-single) {
+      --auth-x: 1.4rem;
+      --head: 0.6rem;
+      align-items: center;
+      padding-block: max(0.6rem, var(--safe-t)) max(0.6rem, var(--safe-b));
+    }
+    .pm-auth-top {
+      top: auto;
+      right: auto;
+      bottom: max(0.8rem, var(--safe-b));
+    }
+    .pm-auth-house,
+    .pm-auth-line,
+    .pm-auth-page .pm-auth-heading,
+    .pm-auth-quiet,
     .pm-auth-fields [data-slot="field-hint"] {
       @apply sr-only;
     }
-    .pm-scene-junk {
-      left: 50%;
-      top: 76%;
+    .pm-auth-page {
+      min-height: calc(100dvh - 1.2rem);
+      flex-direction: row;
+      justify-content: space-between;
+      gap: 1.4rem;
+    }
+    .pm-auth-words {
+      align-self: start;
+      padding-top: 0.5rem;
+    }
+    .pm-auth-edition {
+      font-size: clamp(1.8rem, 5.2vw, 2.7rem);
+    }
+    .pm-auth-page > .pm-auth-card {
+      width: min(100%, 27rem);
+      min-height: 0;
+      margin: 0;
+      padding: 0.8rem 1rem 1rem;
+    }
+    .pm-auth-single {
+      padding-block: max(0.8rem, var(--safe-t)) max(0.8rem, var(--safe-b));
+    }
+    .pm-auth-single > .pm-auth-card {
+      width: min(100%, 38rem);
+      gap: 0.55rem;
+      padding: 1rem 1.3rem 1.1rem;
+    }
+    .pm-auth-single .pm-status-mark {
+      display: none;
+    }
+    @media (max-height: 349.98px) {
+      .pm-auth-single {
+        padding-block: max(0.2rem, var(--safe-t)) max(0.2rem, var(--safe-b));
+      }
+      .pm-auth-single > .pm-auth-card {
+        gap: 0.35rem;
+        padding-block: 0.5rem 0.6rem;
+      }
+      .pm-auth-single > .pm-auth-card > :first-child {
+        margin-bottom: 0;
+      }
+    }
+    .pm-auth-form {
+      gap: 0.7rem;
+      margin-top: 0.7rem;
+    }
+    .pm-auth-fields {
+      gap: 0.6rem;
+    }
+    @media (max-width: 739.98px) {
+      .pm-auth-top {
+        top: max(0.6rem, var(--safe-t));
+        bottom: auto;
+      }
+      .pm-auth-words {
+        display: none;
+      }
+      .pm-auth-page {
+        justify-content: center;
+      }
+      .pm-auth-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .pm-auth-fields[data-mode="register"] > :last-child {
+        grid-column: 1 / -1;
+      }
     }
   }
 
@@ -342,63 +462,61 @@
     grid-auto-rows: auto;
     gap: var(--gap);
   }
-  /* The welcome: a card with the harbor in it, and the captain's name in
-     its sky. */
+  /* The welcome: the painting, with the captain's name in its sky. */
   .pm-welcome {
     position: relative;
-    isolation: isolate;
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 0.35rem;
+    align-items: flex-start;
+    gap: 0.7rem;
     overflow: hidden;
-    padding: 0.95rem 1.1rem;
+    padding: 1.15rem 1.25rem;
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 0.25rem);
+    border-radius: calc(var(--radius) + 0.15rem);
+    /* A breath of mist behind the words keeps any summit clear of them. The
+       picture is sized so that the pavilion and the boat are both whole. */
+    background:
+      linear-gradient(
+        color-mix(in oklab, var(--paper-solid) 96%, transparent)
+          var(--mist, 7rem),
+        transparent calc(var(--mist, 7rem) + 3.6rem)
+      ),
+      var(--view, var(--art-tall) 62% 100% / 122% auto no-repeat)
+        var(--paper-solid);
+    background-origin: border-box;
     box-shadow: var(--shadow-2);
   }
-  .pm-welcome > .pm-scene {
-    z-index: -1;
-  }
-  /* The whole view stands at the foot of the card, as wide as the card
-     itself. */
-  .pm-welcome > .pm-scene > .pm-scene-art {
-    background-position: 50% 100%;
-    background-size: max(104%, 21rem) auto;
-  }
-  .pm-welcome-words {
-    position: relative;
-  }
-  /* Paper laid under the words, however many lines they take. */
-  .pm-welcome-words::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: -6rem -2rem -2.4rem;
-    background: linear-gradient(
-      var(--paper-solid) calc(100% - 4.6rem),
-      color-mix(in oklab, var(--paper-solid) 80%, transparent)
-        calc(100% - 2.4rem),
-      transparent
-    );
-  }
-  .pm-welcome > .pm-scene > .pm-scene-junk {
-    left: 9%;
-    top: auto;
-    bottom: 4%;
-    width: 3.6rem;
-  }
-
-  @media (max-height: 719.98px) and (min-width: 1000px) {
-    .pm-welcome > .pm-scene > .pm-scene-junk {
-      display: none;
-    }
+  .pm-welcome-title {
+    font-size: var(--text-2xl);
+    line-height: 1.2;
   }
   .pm-welcome-line {
-    max-width: 22rem;
+    max-width: 21rem;
+    margin-top: 0.3rem;
     font-size: var(--text-sm);
-    line-height: 1.4;
+    line-height: 1.45;
     color: var(--muted-foreground);
+  }
+  /* On a shorter card the words would stand over the pavilion, so the view
+     closes in on the headland and the boat. */
+  @container sail (max-height: 50rem) and (max-width: 39.99rem) {
+    .pm-welcome {
+      --view: var(--art-tall) 100% 100% / 138% auto no-repeat;
+    }
+  }
+  @media (max-width: 40rem) and (max-height: 899.98px) {
+    .pm-welcome {
+      --view: var(--art-tall) 100% 100% / 138% auto no-repeat;
+    }
+  }
+  @container sail (max-height: 46rem) and (max-width: 39.99rem) {
+    .pm-welcome {
+      --mist: 5.4rem;
+    }
+    .pm-welcome-line {
+      display: none;
+    }
   }
   @media (max-height: 519.98px) {
     .pm-welcome-line {
@@ -406,43 +524,98 @@
     }
   }
 
-  /* The ways to set out: one card that finds a crew, and three buttons. */
+  /* The ways to set out: the one that finds a crew stands first, and the
+     three a captain steers alone share a row. */
   .pm-play {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.55rem;
   }
-  .pm-play > :is([data-quick-start], [data-wide]) {
+  .pm-play > [data-quick-start] {
     grid-column: 1 / -1;
   }
   .pm-card.pm-play-option {
     flex-direction: row;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.85rem;
     width: 100%;
-    padding: 0.7rem 0.95rem 0.7rem 0.75rem;
-    border-color: color-mix(in oklab, var(--tone) 34%, transparent);
-    border-radius: calc(var(--radius) + 0.25rem);
-    background: color-mix(in oklab, var(--tone) 13%, var(--paper-solid));
+    padding: 0.85rem 1.1rem 0.85rem 0.9rem;
+    border-radius: calc(var(--radius) + 0.15rem);
+  }
+  button.pm-card.pm-play-option {
+    border-color: transparent;
+    color: #fbfdf8;
+    background: var(--grad-jade);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 14px 26px -18px rgb(14 52 48 / 0.8);
+  }
+  button.pm-card.pm-play-option:not(:disabled):hover {
+    border-color: transparent;
+    filter: brightness(1.12);
+  }
+  button.pm-play-option .pm-icon {
+    color: #f3dda6;
+    background: rgb(255 255 255 / 0.1);
+  }
+  .pm-play-name {
+    display: block;
+    font-size: var(--text-base);
+    line-height: 1.25;
+    font-weight: 600;
   }
   .pm-play-hint {
     display: block;
-    margin-top: 0.1rem;
+    margin-top: 0.2rem;
     font-size: var(--text-xs);
-    line-height: 1.35;
-    color: var(--muted-foreground);
+    line-height: 1.4;
+    color: rgb(251 253 248 / 0.88);
   }
   .pm-play-go {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 1.15rem;
+    height: 1.15rem;
     flex: none;
-    color: var(--tone-ink);
+    color: #f3dda6;
     transition: transform 160ms ease-out;
   }
   .pm-play-option:hover .pm-play-go {
     transform: translateX(0.2rem);
   }
+  .pm-play-way {
+    display: grid;
+    min-width: 0;
+    min-height: 4.6rem;
+    align-content: center;
+    justify-items: center;
+    gap: 0.45rem;
+    padding: 0.6rem 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--paper-solid);
+    box-shadow: var(--shadow-1);
+    font-size: var(--text-xs);
+    line-height: 1.25;
+    font-weight: 600;
+    text-align: center;
+  }
+  .pm-play-way > svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    stroke-width: 1.6;
+    color: var(--jade-ink);
+  }
+  @media (hover: hover) {
+    .pm-play-way:hover {
+      border-color: color-mix(in oklab, var(--jade) 55%, transparent);
+      background: var(--paper-hi);
+    }
+  }
+  /* A low card has no room for the boat and the words, so it keeps only the
+     range along its foot. */
   @container sail (min-width: 40rem) {
+    .pm-welcome {
+      --view: var(--art-wide) 0% 66% / cover no-repeat;
+    }
     .pm-sail-flow {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       grid-template-rows: auto;
@@ -450,20 +623,26 @@
     .pm-play {
       grid-row: 2;
       grid-column: 1 / -1;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .pm-play > [data-wide] {
-      grid-column: auto;
+  }
+  @media (max-width: 40rem) and (max-height: 640px) {
+    .pm-welcome {
+      --view: var(--art-wide) 0% 66% / cover no-repeat;
     }
   }
   /* Short of height, the card that finds a crew keeps its name and lets go
-     of the line under it. */
+     of the line under it, and the other three lie down. */
   @container sail (max-height: 42rem) and (max-width: 39.99rem) {
     .pm-play-hint {
       display: none;
     }
     .pm-card.pm-play-option {
-      padding-block: 0.45rem;
+      padding-block: 0.5rem;
+    }
+    .pm-play-way {
+      min-height: 3.7rem;
+      gap: 0.25rem;
+      padding-block: 0.35rem;
     }
   }
   @media (max-height: 519.98px) {
@@ -471,12 +650,17 @@
       grid-template-rows: auto;
       align-content: start;
     }
-    .pm-welcome > .pm-scene > .pm-scene-junk {
-      display: none;
-    }
     .pm-welcome {
       min-height: 5rem;
+      gap: 0.4rem;
       padding: 0.6rem 0.8rem;
+      background:
+        linear-gradient(
+          90deg,
+          color-mix(in oklab, var(--paper-solid) 90%, transparent) 45%,
+          transparent
+        ),
+        var(--art-wide) 0% 62% / cover no-repeat;
     }
     .pm-play {
       gap: 0.4rem;
@@ -485,25 +669,72 @@
       display: none;
     }
     .pm-card.pm-play-option {
-      gap: 0.5rem;
-      padding: 0.35rem 0.7rem 0.35rem 0.45rem;
+      gap: 0.6rem;
+      padding: 0.35rem 0.8rem 0.35rem 0.45rem;
     }
     .pm-play-option .pm-icon {
       width: 1.75rem;
       height: 1.75rem;
     }
+    .pm-play-way {
+      min-height: var(--control-h);
+      gap: 0.15rem;
+      padding-block: 0.25rem;
+    }
+    .pm-play-way > svg {
+      width: 1.05rem;
+      height: 1.05rem;
+    }
   }
 
-  /* The day's voyage, on paper the color of its own seal. */
+  /* The day's voyage, under a line of gold. */
   .pm-card[data-daily-card] {
-    border-color: color-mix(in oklab, var(--gold) 45%, transparent);
-    border-radius: calc(var(--radius) + 0.25rem);
-    background: color-mix(in oklab, var(--gold) 15%, var(--paper-solid));
+    border-color: var(--gilt-line);
+    border-radius: calc(var(--radius) + 0.15rem);
+    background: linear-gradient(
+      color-mix(in oklab, var(--gold) 9%, var(--paper-solid)),
+      var(--paper-solid) 60%
+    );
   }
 
   /* A harbor on the tide, as one row with its door at the end. */
   .pm-harbor {
     container: harbor / inline-size;
+  }
+  .pm-berth-row {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "mark who go"
+      "tags tags tags";
+    align-items: center;
+    gap: 0.6rem 0.8rem;
+  }
+  .pm-berth-who {
+    grid-area: who;
+    min-width: 0;
+  }
+  .pm-berth-tags {
+    display: flex;
+    grid-area: tags;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .pm-berth-row > [data-slot="button"] {
+    grid-area: go;
+  }
+  /* With room for it, everything about a harbor reads along one line. */
+  @container harbor (min-width: 36rem) {
+    .pm-berth-row {
+      grid-template-columns: auto minmax(12rem, 1fr) fit-content(45%) auto;
+      grid-template-areas: "mark who tags go";
+      column-gap: 1rem;
+    }
+    .pm-berth-tags {
+      justify-content: flex-end;
+    }
   }
   .pm-harbor-short {
     display: none;
@@ -762,21 +993,15 @@
    Tailwind v4 puts utilities in their own cascade layer, above the
    components layer. These rules restyle a primitive for one screen, so they
    sit outside the layer to win over the primitive's utility classes. */
+/* Waiting for a name and a password, the way in is softer, not faint. */
+.pm-auth-form > [type="submit"]:disabled {
+  opacity: 0.72;
+}
 .pm-auth-top [data-slot="button"] {
   border-color: var(--border);
-  background: var(--paper-solid);
-  box-shadow: var(--shadow-1);
+  background: color-mix(in oklab, var(--paper-solid) 80%, transparent);
 }
 
-@keyframes pm-swell {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(-1.2deg);
-  }
-  50% {
-    transform: translate(0.5rem, 0.22rem) rotate(1.4deg);
-  }
-}
 @keyframes pm-ripple {
   from {
     opacity: 0.7;
@@ -788,7 +1013,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pm-scene-junk,
   .pm-status-busy .pm-status-mark::after {
     animation: none;
   }

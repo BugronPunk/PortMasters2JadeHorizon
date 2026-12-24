@@ -86,14 +86,11 @@ export function CaptainLegacyCard({
 
   return (
     <div
-      className={cn(
-        "pm-note flex min-w-0 flex-col gap-2.5 rounded-2xl p-3.5",
-        className,
-      )}
+      className={cn("pm-note flex min-w-0 flex-col gap-2.5 p-3.5", className)}
     >
       <div className="grid gap-1.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="pm-grad-gold grid size-10 shrink-0 place-items-center rounded-xl text-[oklch(0.27_0.055_70)] shadow-[inset_0_1px_0_oklch(1_0_0/0.5)]">
+          <span className="pm-grad-gold grid size-10 shrink-0 place-items-center rounded-[0.65rem] text-(--gilt-ink)">
             <Star aria-hidden className="size-[1.3rem]" />
           </span>
           <div className="min-w-0">

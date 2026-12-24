@@ -388,20 +388,13 @@ const S: Record<string, Record<Locale, string>> = {
 
   // ----- Auth decorative -----
   auth_bottom: {
-    en: "Sail with another captain, or chart a course alone. Open this page in another browser to share the voyage.",
-    zh: "与同伴共航，或独自远征。在另一个浏览器中打开此页即可共享航程。",
+    en: "Sail with a crew of friends, or chart a course alone.",
+    zh: "与同伴共航，或独自远征。",
   },
-  captains_registry: { en: "The Harbor Registry", zh: "港务登记处" },
-  auth_tide_fair: { en: "The tide is fair.", zh: "潮起风平。" },
   auth_hero: {
     en: "Every voyage begins at one harbor.",
     zh: "千帆万里，始于一港。",
   },
-  auth_quote: {
-    en: "Sign the ledger, Captain. There is a berth here for every hand.",
-    zh: "签名入册吧，船长。此港从不拒来客。",
-  },
-  auth_quote_by: { en: "The Harbor Master", zh: "港务官" },
   captain_name_hint: {
     en: "3 to 20 chars, letters, numbers, _",
     zh: "3到20个字符，字母、数字或下划线",

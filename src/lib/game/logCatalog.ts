@@ -607,7 +607,7 @@ export const LOG_CATALOG = {
     (p) => `⚠️ 资金不足！应付 ${p.need} 金币，现有 ${p.have} 金币`,
   ),
   "workers.strike": fixed(
-    "💥 Could not pay wages, $1…",
+    "💥 Could not pay wages, artisans strike…",
     "💥 付不出工钱，匠人罢工……",
   ),
   "maintenance.paid": gold(
@@ -683,7 +683,7 @@ export const LOG_CATALOG = {
     "礼部本回合禁止抽取福缘。收起心思，照常启航。",
   ),
   "boons.choose": fixed(
-    "Choose a Boon to bend the rules of the $1…",
+    "Choose a Boon to bend the rules of the upcoming round…",
     "抽取一份福缘，为即将到来的回合暗中添力……",
   ),
   "boons.noneByOrder": fixed(
@@ -911,7 +911,10 @@ export const LOG_CATALOG = {
     (p) =>
       `🕵️ 那牙行暗通海盗。消息不假，你的底细却泄露了：本回合袭扰概率高出 ${p.points} 个百分点。`,
   ),
-  "broker.silent": fixed("🔮 The Broker has $1…", "🔮 牙行再没有密语可说了……"),
+  "broker.silent": fixed(
+    "🔮 The Broker has no more whispers…",
+    "🔮 牙行再没有密语可说了……",
+  ),
   "broker.cantAffordFirst": gold(
     (n) => `❌ Need ${n} Gold for a rumor`,
     (n) => `❌ 买一条密语需要 ${n} 金币`,
@@ -1306,7 +1309,7 @@ export const LOG_CATALOG = {
     "💥 声望崩塌，被迫破产！",
   ),
   "bankrupt.funds": fixed(
-    "⚠️ Funds depleted! $1…",
+    "⚠️ Funds depleted! Cannot continue sailing…",
     "⚠️ 资金耗尽，无法继续航行……",
   ),
   "settlement.header": msg(

@@ -35,7 +35,7 @@ export function AgeBanner({ className }: { className?: string }) {
         >
           <span aria-hidden>{age.icon}</span>
           <span className="pm-chip-text">{name}</span>
-          <span className="pm-age-left font-medium opacity-80">· {left}</span>
+          <span className="pm-age-left font-medium">· {left}</span>
         </Pill>
       </TooltipTrigger>
       <TooltipContent>

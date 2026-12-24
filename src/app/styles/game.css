@@ -37,8 +37,8 @@
     z-index: -1;
     inset: max(0.5rem, var(--safe-t)) var(--edge-r) 0 var(--edge-l);
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 0.25rem);
-    background: color-mix(in oklab, var(--paper-solid) 92%, transparent);
+    border-radius: calc(var(--radius) + 0.15rem);
+    background: color-mix(in oklab, var(--paper-solid) 94%, transparent);
     box-shadow: var(--shadow-2);
   }
   [data-layout="rail"] .pm-hud {
@@ -67,39 +67,43 @@
     display: flex;
     min-width: 0;
     align-items: stretch;
-    gap: 0.4rem;
   }
   .pm-vital {
     display: flex;
     min-width: 0;
     flex-direction: column;
     justify-content: center;
-    padding: 0.2rem clamp(0.6rem, 1.1vw, 1.1rem);
-    border-radius: calc(var(--radius) - 0.25rem);
-    background: color-mix(in oklab, var(--tone, var(--jade)) 11%, transparent);
+    padding: 0.1rem clamp(0.7rem, 1.25vw, 1.35rem);
     text-align: center;
+  }
+  /* A hairline between one figure and the next. */
+  .pm-vital + .pm-vital {
+    border-inline-start: 1px solid var(--line-strong);
   }
   .pm-vital-label {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.32em;
+    gap: 0.35em;
     font-size: var(--text-2xs);
     line-height: 1.3;
-    font-weight: 700;
+    font-weight: 500;
     white-space: nowrap;
     color: var(--muted-foreground);
   }
   .pm-vital-label svg {
+    flex: none;
     width: 1.1em;
     height: 1.1em;
     stroke-width: 1.6;
+    color: var(--tone-ink, var(--muted-foreground));
   }
   .pm-vital-value {
-    font-family: var(--font-display);
+    font-family: var(--font-figure);
     font-size: var(--text-xl);
     line-height: 1.2;
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     color: var(--tone-ink, var(--foreground));
@@ -155,6 +159,14 @@
   }
   [data-layout="stack"] .pm-vital {
     flex: 1 1 0;
+    padding-inline: 0.15rem;
+  }
+  /* The narrowest phones keep the words and let go of the pictures. */
+  @media (max-width: 374.98px) {
+    [data-layout="stack"] .pm-vital-label svg,
+    [data-layout="stack"] .pm-hud-plain .pm-hud-id > svg {
+      display: none;
+    }
   }
   /* A sideways phone has one line for all of it: a figure keeps its icon and
      gives up its label, which a screen reader still hears. */
@@ -433,15 +445,16 @@
   }
 
   /* ---------- The tabs, in the three shapes that need them ----------
-     A rounded tray, with the open one raised on paper. */
+     One quiet bar. The open one takes a wash of jade. */
   .pm-nav {
     display: flex;
     min-width: 0;
     gap: 0.2rem;
     padding: 0.25rem;
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 0.25rem);
-    background: color-mix(in oklab, var(--jade) 9%, var(--paper-solid));
+    border-radius: calc(var(--radius) + 0.15rem);
+    background: color-mix(in oklab, var(--paper-solid) 94%, transparent);
+    box-shadow: var(--shadow-1);
   }
   .pm-nav-item {
     position: relative;
@@ -456,8 +469,8 @@
     color: var(--muted-foreground);
     font-size: var(--text-xs);
     line-height: 1.2;
-    font-weight: 700;
-    border-radius: calc(var(--radius) - 0.05rem);
+    font-weight: 600;
+    border-radius: calc(var(--radius) - 0.1rem);
     cursor: pointer;
     transition:
       color 180ms,
@@ -474,8 +487,7 @@
   }
   .pm-nav-item[aria-current] {
     color: var(--jade-ink);
-    background: var(--tab-on);
-    box-shadow: var(--shadow-1);
+    background: color-mix(in oklab, var(--jade) 12%, transparent);
   }
   .pm-nav-item:focus-visible {
     outline: 3px solid color-mix(in oklab, var(--ring) 55%, transparent);
@@ -486,8 +498,8 @@
     position: absolute;
     top: 0.35rem;
     right: 0.35rem;
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 0.5rem;
+    height: 0.5rem;
     border: 2px solid var(--paper-solid);
     box-sizing: content-box;
     border-radius: 999px;
@@ -570,11 +582,35 @@
     min-width: 0;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: clamp(0.65rem, 1.7vh, 1.05rem);
+    --phase-gap: clamp(0.65rem, 1.7vh, 1.05rem);
+    gap: var(--phase-gap);
     padding-bottom: var(--pad);
   }
   .pm-phase:has(> .pm-action) {
     padding-bottom: 0;
+  }
+  /* Whatever height a phase leaves over belongs to the far range, which
+     stands at the foot of the stage. It takes only that room, so it never
+     runs behind a card or a line of text, and a full stage has none. */
+  @media (min-height: 520px) {
+    .pm-phase:not(.pm-phase-center)::after {
+      content: "";
+      order: 1;
+      flex: 1 1 0;
+      min-height: 0;
+      max-height: 13rem;
+      margin: auto calc(var(--pad) * -1) calc(var(--pad) * -1);
+      background: var(--art-wide) 64% 56% / max(190%, 84rem) auto no-repeat;
+      opacity: 0.3;
+      mask-image: linear-gradient(transparent, #000 4rem);
+    }
+    .pm-phase:has(> .pm-action)::after {
+      margin-bottom: calc(var(--phase-gap) * -1);
+    }
+    .pm-phase:not(.pm-phase-center) > .pm-action {
+      order: 2;
+      margin-top: 0;
+    }
   }
   .pm-phase:not(.pm-phase-center) > :not(.pm-action) {
     width: 100%;
@@ -1165,11 +1201,19 @@
       @apply sr-only;
     }
   }
-  @container strip (max-width: 42rem) {
-    .pm-age-left {
+  @container strip (max-width: 45rem) {
+    .pm-age-left,
+    .pm-chip:has(~ .pm-dock) .pm-chip-text {
       @apply sr-only;
     }
     .pm-ticker-phase {
+      display: none;
+    }
+  }
+  /* A standing with room for half a name says nothing, so beside the dock
+     it goes as a whole. */
+  @container strip (max-width: 33rem) {
+    .pm-ticker:has(~ .pm-dock) {
       display: none;
     }
   }
@@ -1181,10 +1225,7 @@
       display: none;
     }
   }
-  @container strip (max-width: 24rem) {
-    .pm-ticker:has(~ .pm-dock) {
-      display: none;
-    }
+  @container strip (max-width: 27.5rem) {
     .pm-dock-note > :first-child,
     .pm-dock-text {
       @apply sr-only;
@@ -1194,7 +1235,7 @@
       justify-content: center;
     }
   }
-  @container strip (max-width: 17rem) {
+  @container strip (max-width: 23rem) {
     .pm-chip:has(~ .pm-dock),
     .pm-dock-name,
     .pm-dock-aside {
@@ -1221,16 +1262,22 @@
   }
 }
 
-/* ---------- The drawing under the work ----------
-   The widest panel of the lobby and of a voyage has the harbor along its
-   foot, pale enough to write on, so a quiet screen is never just blank. */
+/* ---------- The horizon under an open list ----------
+   The lobby's list of harbors ends on the same range as a phase does (see
+   .pm-phase above): only in the room its last harbor leaves over. */
 @layer components {
-  [data-slot-name="stage"] > .pm-panel,
-  [data-slot-name="harbors"] {
-    background:
-      linear-gradient(var(--paper-solid) 48%, transparent),
-      linear-gradient(var(--sheet-veil), var(--sheet-veil)),
-      var(--art) 100% 100% / max(100%, 46rem) auto no-repeat,
-      var(--paper-solid);
+  [data-slot-name="harbors"] > .pm-side-body {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-slot-name="harbors"] > .pm-side-body::after {
+    content: "";
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 13rem;
+    margin: auto -0.8rem -0.85rem;
+    background: var(--art-wide) 64% 56% / max(190%, 84rem) auto no-repeat;
+    opacity: 0.3;
+    mask-image: linear-gradient(transparent, #000 4rem);
   }
 }

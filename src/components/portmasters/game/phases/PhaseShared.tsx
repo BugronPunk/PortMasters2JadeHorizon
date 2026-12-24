@@ -302,7 +302,7 @@ export function ReadyFooter({
   members: PublicUser[];
   idleLabel: React.ReactNode;
   onConfirm: () => void;
-  idleVariant?: "default" | "amber";
+  idleVariant?: "default" | "gold";
   note?: React.ReactNode;
 }) {
   const { locale } = useLocale();

@@ -207,11 +207,12 @@ function HoldStrip({
               key={r}
               className={cn(
                 "border-border bg-inset text-xs",
-                held === 0 && "opacity-60",
+                held === 0 &&
+                  "text-muted-foreground [&>:first-child]:opacity-55",
               )}
             >
               <ItemIcon item={r} />
-              <span style={{ color: colorFor(r) }}>
+              <span style={held > 0 ? { color: colorFor(r) } : undefined}>
                 <Term term={r}>{localeName(r, ITEM_NAMES_ZH, locale)}</Term>
               </span>
               <b className="pm-num">{held}</b>
@@ -325,20 +326,29 @@ export function WorkerMgmt({
         />
       </Grid>
 
+      {/* Two columns that each keep their own height, so a busy workshop
+          never leaves a hole beside it and a hire never moves a card from one
+          column to the other. */}
       <Grid min="16.5rem" className="items-start">
-        {roster.map((r) => (
-          <TradeCard
-            key={r.id}
-            type={r.id}
-            icon={r.icon}
-            name={tn(r, "label", locale)}
-            label={r.label}
-            cost={r.cost}
-            list={r.list}
-            tasks={r.tasks}
-            inventory={game.inventory}
-            act={act}
-          />
+        {[0, 1].map((side) => (
+          <div key={side} className="grid min-w-0 gap-[inherit]">
+            {roster
+              .filter((_, i) => i % 2 === side)
+              .map((r) => (
+                <TradeCard
+                  key={r.id}
+                  type={r.id}
+                  icon={r.icon}
+                  name={tn(r, "label", locale)}
+                  label={r.label}
+                  cost={r.cost}
+                  list={r.list}
+                  tasks={r.tasks}
+                  inventory={game.inventory}
+                  act={act}
+                />
+              ))}
+          </div>
         ))}
       </Grid>
 

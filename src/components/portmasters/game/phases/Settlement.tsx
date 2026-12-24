@@ -545,7 +545,7 @@ function SettlementBills({
             ? `💸 ${zh ? "结算费用：" : "Settle Bills: "}${totalDue} ${uiString("gold", locale)}`
             : `⚠️ ${zh ? "强制支付" : "Force Pay"} (${game.money}/${totalDue} ${uiString("gold", locale)})`
         }
-        idleVariant="amber"
+        idleVariant="gold"
         onConfirm={() => phaseSync.markReady((g, l) => finishSettlement(g, l))}
       />
     </div>

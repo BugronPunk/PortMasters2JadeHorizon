@@ -66,7 +66,6 @@ import { AgeBanner } from "./AgeBanner";
 import { AlmanacBook } from "./AlmanacBook";
 import { ChatPanel } from "./ChatPanel";
 import { DirectMessages } from "./DirectMessages";
-import { HarborScene } from "./HarborScene";
 import {
   ChartHarborDialog,
   CheckInDialog,
@@ -573,13 +572,13 @@ export function Lobby({
         <div className="pm-hud-id">
           <HarborCrest className={cn(rail && "size-7")} />
           <div className="min-w-0">
-            <h1 className="pm-serif truncate text-xl leading-tight font-semibold">
+            <h1 className="pm-name truncate text-xl leading-tight">
               {t("app_name")}
             </h1>
             {!rail && <p className="pm-kicker truncate">{t("lobby_title")}</p>}
           </div>
           {(wide || layout === "split") && (
-            <span className="pm-seal ml-1">{t("app_edition")}</span>
+            <span className="pm-edition ml-1.5">{t("app_edition")}</span>
           )}
         </div>
 
@@ -734,15 +733,14 @@ export function Lobby({
         >
           <div className="pm-sail-flow">
             <div className="pm-welcome">
-              <HarborScene />
-              <AgeBanner className="self-start" />
-              <div className="pm-welcome-words">
-                <h2 className="pm-serif pm-wrap pm-balance text-2xl leading-tight font-semibold short:text-lg">
+              <AgeBanner />
+              <div className="min-w-0">
+                <h2 className="pm-serif pm-wrap pm-balance pm-welcome-title">
                   {zh
                     ? `一帆风顺，${me.displayName}。`
                     : `Fair winds, ${me.displayName}.`}
                 </h2>
-                <p className="pm-wrap pm-welcome-line mt-1">
+                <p className="pm-wrap pm-welcome-line">
                   {zh
                     ? "选一座开放的港口，或自己开设一座，邀请船队同行。"
                     : "Pick an open harbor, or chart one of your own and invite the crew."}
@@ -757,15 +755,27 @@ export function Lobby({
                 onStart={() => void startQuickStart()}
                 onCancel={cancelQuickStart}
               />
-              <Button data-wide size="lg" onClick={() => setDialog("chart")}>
-                <Plus /> {t("chart_harbor")}
-              </Button>
-              <Button variant="outline" onClick={() => setDialog("join")}>
-                <KeyRound /> {t("join_harbor")}
-              </Button>
-              <Button variant="outline" onClick={() => setDialog("solo")}>
-                <Compass /> {t("sail_alone")}
-              </Button>
+              <button
+                type="button"
+                className="pm-play-way pm-pressable"
+                onClick={() => setDialog("chart")}
+              >
+                <Plus aria-hidden /> {t("chart_harbor")}
+              </button>
+              <button
+                type="button"
+                className="pm-play-way pm-pressable"
+                onClick={() => setDialog("join")}
+              >
+                <KeyRound aria-hidden /> {t("join_harbor")}
+              </button>
+              <button
+                type="button"
+                className="pm-play-way pm-pressable"
+                onClick={() => setDialog("solo")}
+              >
+                <Compass aria-hidden /> {t("sail_alone")}
+              </button>
             </div>
 
             {daily && (
@@ -997,7 +1007,7 @@ function QuickStartOption({
   return (
     <div data-quick-start={status} className="grid" aria-live="polite">
       {status === "waiting" ? (
-        <div className="pm-card pm-play-option" data-tone="tide">
+        <div className="pm-card pm-play-option" data-tone="jade">
           <span className="pm-icon" aria-hidden>
             <Loader2 className="animate-spin" />
           </span>
@@ -1011,7 +1021,7 @@ function QuickStartOption({
       ) : (
         <button
           type="button"
-          data-tone="tide"
+          data-tone="jade"
           disabled={disabled || status === "busy"}
           onClick={onStart}
           className="pm-card pm-play-option"
@@ -1024,9 +1034,7 @@ function QuickStartOption({
             )}
           </span>
           <span className="min-w-0 flex-1">
-            <strong className="block text-sm leading-tight">
-              {t("quick_start")}
-            </strong>
+            <strong className="pm-play-name">{t("quick_start")}</strong>
             <span className="pm-play-hint">{t("quick_start_hint")}</span>
           </span>
           <ArrowRight className="pm-play-go" aria-hidden />
@@ -1099,7 +1107,7 @@ function DailyCard({
         {daily.canStart ? (
           <Button
             size="sm"
-            variant="amber"
+            variant="gold"
             onClick={onStart}
             disabled={busy}
             className="flex-1"
@@ -1110,7 +1118,7 @@ function DailyCard({
         ) : daily.canResume ? (
           <Button
             size="sm"
-            variant="amber"
+            variant="gold"
             onClick={onResume}
             disabled={busy}
             className="flex-1"
@@ -1159,13 +1167,13 @@ function HarborCard({
   const name = localizeServerText(normalizeRoomName(room.name), locale);
   return (
     <motion.div layout="position" className="pm-card pm-harbor">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="pm-berth-row">
         <Avatar
           hue={room.host.avatarHue}
           name={room.host.displayName}
           size={38}
         />
-        <div className="min-w-0 flex-1">
+        <div className="pm-berth-who">
           <h3 className="pm-serif pm-wrap text-base leading-tight font-semibold">
             {name}
           </h3>
@@ -1188,6 +1196,7 @@ function HarborCard({
         </div>
         <Button
           size="sm"
+          variant="secondary"
           onClick={onEnter}
           disabled={joining || locked}
           title={locked ? t("already_sailed") : t("enter_harbor")}
@@ -1205,36 +1214,38 @@ function HarborCard({
             </>
           )}
         </Button>
-      </div>
-      <div className="flex min-w-0 flex-wrap gap-1.5">
-        <Pill tone="tide">
-          {waters.icon} {tn(waters, "badge", locale)}
-        </Pill>
-        {room.started && (
-          <Pill tone="tide" data-solid>
-            <Ship aria-hidden /> {zh ? "航行中" : "Sailing"}
+        <div className="pm-berth-tags">
+          <Pill tone="tide">
+            {waters.icon} {tn(waters, "badge", locale)}
           </Pill>
-        )}
-        {room.host.id === me.id && <Pill tone="gold">{t("host_badge")}</Pill>}
-        {!room.isPublic && <Pill tone="amber">{zh ? "私密" : "Private"}</Pill>}
-        {room.mode === "horizon" && (
-          <Pill tone="gold">
-            <Compass aria-hidden /> {zh ? "远洋" : "Horizon"}
-          </Pill>
-        )}
-        {room.seal > 0 && (
-          <Pill tone="amber">
-            {zh ? "玉印" : "Seal"} {sealRoman(room.seal)}
-          </Pill>
-        )}
-        {room.sharedChart && (
-          <Pill tone="teal">{zh ? "共享海图" : "Shared Sea Chart"}</Pill>
-        )}
-        {room.dailyKey && (
-          <Pill tone="gold">
-            <CalendarDays aria-hidden /> {zh ? "每日" : "Daily"}
-          </Pill>
-        )}
+          {room.started && (
+            <Pill tone="tide" data-solid>
+              <Ship aria-hidden /> {zh ? "航行中" : "Sailing"}
+            </Pill>
+          )}
+          {room.host.id === me.id && <Pill tone="gold">{t("host_badge")}</Pill>}
+          {!room.isPublic && (
+            <Pill tone="amber">{zh ? "私密" : "Private"}</Pill>
+          )}
+          {room.mode === "horizon" && (
+            <Pill tone="gold">
+              <Compass aria-hidden /> {zh ? "远洋" : "Horizon"}
+            </Pill>
+          )}
+          {room.seal > 0 && (
+            <Pill tone="amber">
+              {zh ? "玉印" : "Seal"} {sealRoman(room.seal)}
+            </Pill>
+          )}
+          {room.sharedChart && (
+            <Pill tone="teal">{zh ? "共享海图" : "Shared Sea Chart"}</Pill>
+          )}
+          {room.dailyKey && (
+            <Pill tone="gold">
+              <CalendarDays aria-hidden /> {zh ? "每日" : "Daily"}
+            </Pill>
+          )}
+        </div>
       </div>
     </motion.div>
   );

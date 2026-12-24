@@ -205,7 +205,7 @@ export function BarterPhase({
           )}
           <Button
             className="w-full"
-            variant={canPost ? "tide" : "secondary"}
+            variant={canPost ? "gold" : "secondary"}
             disabled={!canPost}
             onClick={submitOffer}
           >

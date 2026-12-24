@@ -649,8 +649,11 @@ function Fitting({
   faded?: boolean;
 }) {
   return (
-    <div className={cn("flex gap-2 py-1", faded && "opacity-60")}>
-      <span className="w-[1.4em] shrink-0 text-center" aria-hidden>
+    <div className={cn("flex gap-2 py-1", faded && "text-muted-foreground")}>
+      <span
+        className={cn("w-[1.4em] shrink-0 text-center", faded && "opacity-60")}
+        aria-hidden
+      >
         {icon}
       </span>
       <div className="min-w-0">
@@ -921,11 +924,15 @@ function InvItem({
     <div
       data-item={name}
       data-count={count}
-      className={cn("pm-kv", count === 0 && "opacity-60")}
+      className={cn("pm-kv", count === 0 && "text-muted-foreground")}
     >
       <span className="flex min-w-0 items-center gap-2 font-semibold">
+        {/* An empty berth fades its picture and never its words. */}
         <span
-          className="w-[1.4em] shrink-0 text-center text-[1.15em]"
+          className={cn(
+            "w-[1.4em] shrink-0 text-center text-[1.15em]",
+            count === 0 && "opacity-55",
+          )}
           style={{ color }}
         >
           {icon}

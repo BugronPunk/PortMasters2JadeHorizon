@@ -18,8 +18,9 @@ function Tabs({
   );
 }
 
-// Names in a rounded tray. The open one is raised on paper. A list too long
-// for a narrow panel scrolls sideways.
+// Names along a horizon line. The open one has the sun coming up over it
+// (.pm-tab in styles/surfaces.css). A list too long for a narrow panel
+// scrolls sideways.
 function TabsList({
   className,
   ...props
@@ -28,7 +29,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "pm-scroll-x relative flex min-h-(--control-h) w-full shrink-0 items-stretch gap-1 rounded-full bg-[color-mix(in_oklab,var(--jade)_12%,transparent)] p-1 text-muted-foreground",
+        "pm-tabs pm-scroll-x relative flex min-h-(--control-h) w-full shrink-0 items-stretch text-muted-foreground",
         className,
       )}
       {...props}
@@ -44,7 +45,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold whitespace-nowrap text-muted-foreground transition-[color,background-color,box-shadow] duration-200 outline-none before:pointer-events-none before:absolute before:-inset-y-1 before:inset-x-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--tab-on)] data-[state=active]:text-jade-ink data-[state=active]:shadow-[0_1px_3px_rgb(24_70_66/0.16)] motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[2] [&_svg:not([class*='size-'])]:size-[1.1em]",
+        "pm-tab relative inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 px-2.5 pt-1 pb-1.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-200 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-jade-ink motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[1.8] [&_svg:not([class*='size-'])]:size-[1.1em]",
         className,
       )}
       {...props}

@@ -250,7 +250,7 @@ test("an empty purse still says why the voyage ends", () => {
   const ledger: LogLine[] = [];
   finishSettlement(settled, ledger);
   assert(
-    english(ledger).includes("⚠️ Funds depleted! $1…"),
+    english(ledger).includes("⚠️ Funds depleted! Cannot continue sailing…"),
     "the settlement then closes the voyage with its reason",
   );
 });

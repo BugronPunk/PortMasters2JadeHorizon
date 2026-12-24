@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/nunito";
-import "@fontsource-variable/noto-serif-sc";
-import "@fontsource-variable/caveat";
+import "@fontsource/alegreya-sans/400.css";
+import "@fontsource/alegreya-sans/500.css";
+import "@fontsource/alegreya-sans/700.css";
+import "@fontsource/alegreya-sans/800.css";
+import "@fontsource-variable/alegreya";
+import "@fontsource/fondamento";
 import "@fontsource/ma-shan-zheng";
+import "@fontsource-variable/noto-serif-sc";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { APP_EDITION, APP_NAME, APP_TAGLINE } from "@/lib/game/constants";
@@ -31,7 +35,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#fdf8ea",
+  themeColor: "#f4f7f2",
 };
 
 export default function RootLayout({

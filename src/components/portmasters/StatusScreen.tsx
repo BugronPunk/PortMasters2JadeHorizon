@@ -4,7 +4,7 @@ import { HarborScene } from "./HarborScene";
 
 // One message on a card over the harbor: a slow start, a voyage that could
 // not be fetched, a page that does not exist, or a crash. While `busy` there
-// is only the anchor in its ring, sending out a slow ripple, and the page
+// is only the anchor over the horizon, sending out a slow ripple, and the page
 // is announced as busy. It shares its view with the sign in screen, so the
 // one gives way to the other without a flash.
 export function StatusScreen({
@@ -32,7 +32,7 @@ export function StatusScreen({
           className="pm-status-mark"
           data-tone={tone === "amber" ? "amber" : undefined}
         >
-          <Icon strokeWidth={2} aria-hidden />
+          <Icon strokeWidth={1.7} aria-hidden />
         </div>
         {title && (
           <h1 className="pm-serif pm-balance text-2xl font-semibold">

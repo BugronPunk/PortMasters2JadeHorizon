@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, EyeOff, Loader2, Ship, Sparkles, Waves } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
@@ -70,29 +70,26 @@ export function AuthScreen({
 
       <div className="pm-auth-top">
         <div className="pm-auth-house">
-          <HarborCrest className="size-11 short:size-8" />
-          <div className="min-w-0">
-            <p className="pm-kicker max-sm:hidden short:hidden">
-              {t("captains_registry")}
-            </p>
-            <p className="pm-serif pm-auth-name">
-              {t("app_name")}
-              <span className="pm-seal">{t("app_edition")}</span>
-            </p>
-          </div>
+          <HarborCrest className="size-9" />
+          <p className="pm-name pm-auth-name">{t("app_name")}</p>
         </div>
         <LocaleToggle />
       </div>
 
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
         className="pm-auth-page"
       >
-        <div className="pm-auth-hero">
-          <p className="pm-hand pm-auth-tide">{t("auth_tide_fair")}</p>
-          <p className="pm-serif pm-auth-hero-title">{t("auth_hero")}</p>
+        <div className="pm-auth-words">
+          <p className="pm-name pm-auth-edition">
+            {t("app_edition")}
+            <span className="pm-seal" lang="zh" aria-hidden>
+              翡翠
+            </span>
+          </p>
+          <p className="pm-auth-line">{t("auth_hero")}</p>
         </div>
 
         <section className="pm-auth-card">
@@ -204,32 +201,18 @@ export function AuthScreen({
               >
                 {loading ? (
                   <Loader2 className="animate-spin" />
-                ) : isRegister ? (
-                  <>
-                    <Sparkles /> {t("register")}
-                  </>
                 ) : (
                   <>
-                    <Ship /> {t("sign_in")}
+                    {isRegister ? t("register") : t("sign_in")} <ArrowRight />
                   </>
                 )}
               </Button>
             </form>
           </Tabs>
 
-          <div className="pm-auth-quiet">
-            <Waves aria-hidden />
-            <p className="pm-hand">{t("auth_bottom")}</p>
-          </div>
+          {!isRegister && <p className="pm-auth-quiet">{t("auth_bottom")}</p>}
         </section>
       </motion.div>
-
-      <aside className="pm-note pm-auth-note">
-        <p className="pm-hand pm-auth-quote">
-          {zh ? `「${t("auth_quote")}」` : `“${t("auth_quote")}”`}
-        </p>
-        <p className="pm-kicker">{t("auth_quote_by")}</p>
-      </aside>
     </main>
   );
 }
@@ -273,7 +256,7 @@ function PasswordInput({
         aria-label={label}
         aria-pressed={shown}
         title={label}
-        className="pm-pressable absolute inset-y-0 right-0 grid w-(--control-h) place-items-center rounded-full text-muted-foreground hover:text-foreground"
+        className="pm-pressable absolute inset-y-0 right-0 grid w-(--control-h) place-items-center rounded-(--radius-control) text-muted-foreground hover:text-foreground"
       >
         {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
