@@ -1,4 +1,3 @@
-// =====================================================================
 // A small async aware sibling to ../harness.ts, for the E2E scenario
 // suite specifically. The original harness's test() is fire and forget
 // synchronous (`fn: () => void`, never awaited by its callers), and every
@@ -11,7 +10,6 @@
 // suite, this is its own module: same shape, `test()` awaited by design.
 // The pure assertion helpers have no state to duplicate, so they're
 // reexported straight from the original.
-// =====================================================================
 import { reportResults } from "../harness";
 export { assert, assertEqual } from "../harness";
 

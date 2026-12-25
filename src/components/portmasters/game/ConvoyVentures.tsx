@@ -22,7 +22,7 @@ import { BoardError } from "./phases/PhaseShared";
 
 export type ConvoyBoard = {
   ventures: ConvoyVenture[];
-  // [MANIFEST 04 fix] True once this room has already used its one
+  // True once this room has already used its one
   // Convoy Venture chance for the current voyage; posting is disabled
   // until a fresh voyage, since a second fill is never allowed.
   locked: boolean;
@@ -32,7 +32,7 @@ export type ConvoyBoard = {
   contribute: (ventureId: string, amount: number) => void;
 };
 
-// [MANIFEST 04: Convoy Ventures] Lives in the Dues tab, right beside
+// Lives in the Dues tab, right beside
 // Outstanding Loans, since both are peer to peer Gold commitments a captain
 // is tracking against the rest of the harbor. Deliberately compact: a two
 // field post form, then one card per open venture with its own progress bar
@@ -57,7 +57,7 @@ export function ConvoyVenturesSection({
     {},
   );
 
-  // [MANIFEST 04 fix] Mirrors the server's own cap (see venture:post in
+  // Mirrors the server's own cap (see venture:post in
   // src/server/realtime/ventures.ts): the deadline can never land on, or past, this
   // voyage's actual final round, so whoever contributes always has at
   // least one full round left to spend whatever they're paid. Computed
@@ -112,7 +112,7 @@ export function ConvoyVenturesSection({
       )}
 
       {convoy.locked ? (
-        // [MANIFEST 04 fix] This harbor's one Convoy Venture chance for
+        // This harbor's one Convoy Venture chance for
         // this voyage is already spent (a venture somewhere in this room
         // has already filled). Explaining why, rather than just hiding the
         // form, is what actually stops a captain from wondering why
@@ -123,7 +123,7 @@ export function ConvoyVenturesSection({
             : "This harbor has already used its one Convoy Venture for this voyage. It opens again on a fresh voyage or a restart."}
         </p>
       ) : tooLateToPost ? (
-        // [MANIFEST 04 fix] Too close to the voyage's own final round for
+        // Too close to the voyage's own final round for
         // any deadline to leave a full round free to spend the reward in.
         <p className="text-xs text-muted-foreground">
           {zh
@@ -181,7 +181,7 @@ export function ConvoyVenturesSection({
         convoy.ventures.map((v) => {
           const pct = Math.min(100, Math.round((v.total / v.targetGold) * 100));
           const mine = v.contributions.find((c) => c.userId === myUserId);
-          // [MANIFEST 04 fix] Mirrors the server's own per contributor cap
+          // Mirrors the server's own per contributor cap
           // (see computeAcceptedContribution in src/lib/game/convoy.ts):
           // no single captain may ever hold more than
           // CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE of a venture's target, so

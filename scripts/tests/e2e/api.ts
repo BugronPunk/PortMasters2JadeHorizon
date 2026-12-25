@@ -1,10 +1,8 @@
-// =====================================================================
 // A minimal authenticated REST client for the E2E scenario suite. Mirrors
 // src/lib/api.ts's shape but stays a standalone Node script (no Next.js
 // runtime, no browser fetch cookie jar) so it can register captains, seed
 // rooms, and write crafted GameState saves directly over HTTP against a
 // live instance of the app, the same endpoints the real client uses.
-// =====================================================================
 import type { GameState } from "../../../src/lib/game/types";
 import type { Difficulty, VoyageMode } from "../../../src/lib/game/difficulty";
 import type { AlmanacResponse, DailyResponse } from "../../../src/lib/api";
@@ -20,9 +18,9 @@ export type RoomSummary = {
   difficulty: Difficulty;
   mode: VoyageMode;
   solo: boolean;
-  // [HORIZON 07] A solo room's Captain Origin, null everywhere else.
+  // A solo room's Captain Origin, null everywhere else.
   origin: string | null;
-  // [HORIZON 08, 10] The room's Jade Seal, shared chart setting, and the day
+  // The room's Jade Seal, shared chart setting, and the day
   // key when it is a Daily Voyage.
   seal: number;
   sharedChart: boolean;
@@ -115,7 +113,7 @@ export class TestClient {
     });
   }
 
-  // [HORIZON 10] The day's voyage card, the attempt row, and the board.
+  // The day's voyage card, the attempt row, and the board.
   getDaily(): Promise<DailyResponse> {
     return this.request("/api/daily");
   }
@@ -124,7 +122,7 @@ export class TestClient {
     return this.request("/api/daily", { method: "POST" });
   }
 
-  // [HORIZON 09] The captain's book: every page, its lock, and its marks.
+  // The captain's book: every page, its lock, and its marks.
   getAlmanac(): Promise<AlmanacResponse> {
     return this.request("/api/almanac");
   }

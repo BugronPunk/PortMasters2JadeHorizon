@@ -1,4 +1,3 @@
-// =====================================================================
 // Integration test: drives a full voyage end to end through the real
 // phase transition functions (startBoonDrafting -> selectBoon ->
 // startPhase1 -> ... -> endRound -> ...) on each of the three difficulty
@@ -10,7 +9,6 @@
 // start to finish (or fails honestly, bankrupt, without crashing).
 //
 // Run with: npx tsx scripts/tests/integration.voyage.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -489,12 +487,10 @@ test("restartGame resets state and stamps the new difficulty's rounds/gold", () 
   assertEqual(s.money, 90, "monsoon's starting gold, not the old 9999");
 });
 
-// =====================================================================
 // Broker's Whisper: one revealed rumor owns exactly one Phase 2 card.
 // These drive the real purchaseIntel -> startPhase2 path rather than
 // hand writing an intel list, so the port, the card id, and the board
 // count all come from the engine the player actually runs.
-// =====================================================================
 suite("Broker's Whisper one to one");
 
 function whisperState(round = 1): GameState {

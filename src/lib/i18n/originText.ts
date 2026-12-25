@@ -1,8 +1,6 @@
-// =====================================================================
-// [HORIZON 07, BILINGUAL] Rules whose wording depends on who the captain is.
+// Rules whose wording depends on who the captain is.
 // The tables in constants.ts describe a Burden and an origin as most
 // captains meet them; these say what is true for the one looking.
-// =====================================================================
 import { tn, type Locale } from "./index";
 import type { Burden, Origin } from "@/lib/game/constants";
 import { hasOrigin, sailsInFleet } from "@/lib/game/engine";

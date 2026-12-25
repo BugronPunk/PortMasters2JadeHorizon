@@ -1,21 +1,17 @@
-// =====================================================================
-// [FLEET 10] Fleet Tidings 船队见闻 (docs/FLEET_PLAN.md, section 10).
+// Fleet Tidings 船队见闻.
 //
 // One tiding reaches the fleet on every leg of Open Waters and Monsoon
-// Season, drawn when the leg opens from the room seed every captain shares.
-// The fleet votes on how to answer while the Sea Chart of the leg's opening
-// round is open, and the ballot is counted as the room sets sail. The
-// majority wins; a tie goes to the Flagship, then the host, then the
-// earliest captain who voted for a tied answer. Some answers ask one ship to
-// volunteer: that ship sits out Port Purchase for the round, for a reward to
-// the Treasury or to Fleet Honor.
+// Season, drawn when the leg opens from the shared room seed. The fleet
+// votes while the Sea Chart of the leg's opening round is open; the majority
+// wins, a tie goes to the Flagship, then the host, then the earliest captain
+// who voted for a tied answer. Some answers ask one ship to volunteer: that
+// ship sits out Port Purchase for the round, for a reward to the Treasury or
+// to Fleet Honor.
 //
-// A tiding is a shared decision, so the effects that touch the Treasury, the
-// Honor and the Red Sails are applied here, in the server's own copy. The
-// volunteer's skipped Port Purchase reaches that captain's save through the
-// optional `fleetTidings` hook, guarded by voyage epoch and round like the
-// other Fleet hooks.
-// =====================================================================
+// Effects on the Treasury, Honor and Red Sails are applied here in the
+// server's own copy. The volunteer's skipped Port Purchase reaches that
+// captain's save through the optional `fleetTidings` hook, guarded by voyage
+// epoch and round like the other Fleet hooks.
 import { createRng, pick, type Rng } from "../rng";
 import { fleetLegStartRound, fleetVoteWinner } from "./talents";
 import type { FleetEvent } from "./events";

@@ -10,8 +10,7 @@ import { usePlayerDetail, type PlayerDetailData } from "@/lib/usePlayerDetail";
 /**
  * The card that opens on a captain in this harbor. Their cargo, artisans and
  * ledger are relayed from their own browser (see usePlayerDetail); their
- * Renown, and the head to head with this captain [MANIFEST 11: Captain's
- * Rival], come from the server. All of it is asked for fresh on every click,
+ * Renown, and the head to head with this captain , come from the server. All of it is asked for fresh on every click,
  * so a captain who just finished another voyage shows their current standing.
  */
 export function useCaptainCard(

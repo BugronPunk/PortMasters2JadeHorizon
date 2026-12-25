@@ -1,6 +1,4 @@
-// =====================================================================
-// [FLEET 04b] What the fleet does as the room leaves Settlement, decided in
-// one pure function so it can be tested without a server.
+// What the fleet does as the room leaves Settlement.
 //
 // Rescues come first, in the order the captains joined, as a captain's own
 // bills come before their Assessment: a sailing captain whose purse cannot
@@ -15,7 +13,6 @@
 // Then, on a leg's last round, the shared Assessment: the Fleet Tribute is
 // every captain's share (see fleetShare), paid from what the Treasury holds
 // after the rescues, and the fleet moves to its next leg.
-// =====================================================================
 import type { GameState } from "../types";
 import {
   fleetShare,
@@ -57,7 +54,7 @@ export function planFleetSettlement(
   const laidUp: string[] = [];
   const credits: Record<string, number> = {};
 
-  // [FLEET 06] Open the Stores, given for this round: the Treasury pays up
+  // Open the Stores, given for this round: the Treasury pays up
   // to the target's wages, and the credit rides with the verdict so the
   // target's own settlement can pay the rest. Paid before Rescues, because
   // it lowers what the target is short.
@@ -102,7 +99,7 @@ export function planFleetSettlement(
         Math.max(0, Math.floor(claimed)),
         settlementBills(save) + Math.max(0, -save.money),
       );
-      // [FLEET 06] The wage credit already covers part of those bills.
+      // The wage credit already covers part of those bills.
       shortfall = Math.max(0, shortfall - (credits[captain.userId] ?? 0));
     } catch {
       continue;
@@ -117,8 +114,8 @@ export function planFleetSettlement(
     }
   }
 
-  // [FLEET 07] At the round's end the Lord of the Red Sails strikes the
-  // richest ship, unless a Warship shares its port. [FLEET 11] Under the
+  // At the round's end the Lord of the Red Sails strikes the
+  // richest ship, unless a Warship shares its port. Under the
   // Wrath of the Red Sails he strikes the next richest too. Resolved before
   // the Assessment, so the round he appears in is the round the fleet saw.
   let thefts: FleetAdvance["thefts"];
@@ -164,7 +161,7 @@ export function planFleetSettlement(
     });
     const tribute = settleFleetTribute(state, shares);
     events.push(...tribute);
-    // [FLEET 10] On Monsoon Season the last Tribute is only the first part
+    // On Monsoon Season the last Tribute is only the first part
     // of the Imperial Audience: the Levy must be complete and the Feat must
     // still stand in the Treasury after the Tribute is paid. Any part
     // failing fails the Audience. A Tribute that failed has already ended
@@ -176,7 +173,7 @@ export function planFleetSettlement(
       if (!state.outcome) events.push(...evaluateFleetAudience(state));
       else if (state.audience) state.audience.passed = false;
     }
-    // [FLEET 08] The leg's open Grand Commissions expire as it ends, after
+    // The leg's open Grand Commissions expire as it ends, after
     // the Tribute, so the Emperor is paid first. Every delivered unit is
     // refunded at base price from what the Treasury still holds; each
     // captain's own save receives their share with the verdict.

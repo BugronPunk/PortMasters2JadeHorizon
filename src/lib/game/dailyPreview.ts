@@ -1,12 +1,10 @@
-// =====================================================================
-// [HORIZON 10] What the Lobby's Daily Voyage card says of the first
+// What the Lobby's Daily Voyage card says of the first
 // Assessment.
 //
 // It opens the day's voyage with the engine's own functions and reads the
 // demand from there, so an origin that asks for less, asks for more or
 // offers a choice shows the figure the assessor will hold the captain to.
 // Kept apart from ./daily, which the Lobby loads without the engine.
-// =====================================================================
 import type { DailyVoyage } from "./daily";
 import { edictById, type Edict } from "./constants";
 import { normalizeDifficulty } from "./difficulty";

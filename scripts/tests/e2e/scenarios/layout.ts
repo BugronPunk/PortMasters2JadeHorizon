@@ -1,4 +1,3 @@
-// =====================================================================
 // What every screen promises at every size: the page itself never
 // scrolls, no control hangs off the edge of the screen or lies under
 // something else, and the button that moves the captain forward is in
@@ -8,7 +7,6 @@
 // desktop size, and Playwright scrolls a button into view before it clicks
 // it, so a phone's Set Sail could sit a whole screen below the fold with
 // the rest of the suite still green.
-// =====================================================================
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

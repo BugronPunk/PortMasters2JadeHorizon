@@ -1,4 +1,3 @@
-// =====================================================================
 // Records: what the server writes once a voyage is over, and what the
 // staff tools write, against a real database.
 //
@@ -12,7 +11,6 @@
 // It builds a throwaway SQLite file from the migrations and removes it.
 //
 // Run with: npx tsx scripts/tests/integration.records.ts
-// =====================================================================
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

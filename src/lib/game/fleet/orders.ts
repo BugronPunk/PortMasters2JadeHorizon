@@ -1,6 +1,4 @@
-// =====================================================================
-// [FLEET 06] What a Fleet Role and the fleet's orders do to one captain's
-// own save (docs/FLEET_PLAN.md, section 7).
+// What a Fleet Role and the fleet's orders do to a captain's own save.
 //
 // The fleet state lives on the server. Each client reads the round's roles
 // and orders from it and writes them onto its own Horizon save as the
@@ -11,7 +9,6 @@
 // Sound the Shoals is the one order whose effect is a one time change to the
 // save, so the hook keeps the keys of the orders already applied and a
 // reload can never reroll the same chart card twice.
-// =====================================================================
 import { chartOptions, chartPortsForLeg } from "../engine/horizon";
 import { fleetClosedPort, streamRng } from "../engine/core";
 import { pick } from "../rng";
@@ -173,9 +170,20 @@ function rerollFleetChartCard(state: GameState): boolean {
   if (previous) blocked.add(previous);
   const closed = fleetClosedPort(state);
   if (closed) blocked.add(closed);
-  const candidates = chartPortsForLeg(chart.leg).filter(
-    (port) => !blocked.has(port),
+  const open = chartPortsForLeg(chart.leg).filter(
+    // A Tiding always waits at the Mirage, so the port cannot take the place of
+    // a card that has none.
+    (port) =>
+      !blocked.has(port) && (!!card.tiding || chart.traits[port] !== "mirage"),
   );
+  // Nor a port the next round already offers, so the ship is never dealt the
+  // same port two rounds running. A leg with nothing else left to deal lets
+  // one back in, first one this card has no route to.
+  const ahead = (chart.columns[offset + 1] ?? []).map((c) => c.port);
+  const candidates =
+    [ahead, card.leads, []]
+      .map((avoid) => open.filter((port) => !avoid.includes(port)))
+      .find((ports) => ports.length > 0) ?? [];
   if (candidates.length === 0) return false;
   const replacement = pick(
     streamRng(state, `fleet:shoals:${chart.leg}`),

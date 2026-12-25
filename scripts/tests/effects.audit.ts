@@ -1,4 +1,3 @@
-// =====================================================================
 // Effect audit: every Boon and every Ship Module, every distinct modifier
 // each one carries, verified against the live BOONS/MODULES data (not a
 // hand copied assumption of what they do) and driven through the real
@@ -16,7 +15,6 @@
 // distinct effects audited below.
 //
 // Run with: npx tsx scripts/tests/effects.audit.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -72,6 +70,8 @@ import {
   quoteOrder,
   raidChance,
   raidOutcome,
+  hireQuote,
+  hireWorker,
   rumorQuote,
   skipUpgrade,
   startBoonDrafting,
@@ -153,9 +153,7 @@ function expectedProductOrderDelta(
   return r - transport;
 }
 
-// =====================================================================
 // Tier 0 boons (8 effects)
-// =====================================================================
 suite("tier0 boons");
 
 test("silk_wind: halves transport cost only for orders carrying Silk", () => {
@@ -250,9 +248,7 @@ test("master_apprentice: halves worker wages for the round", () => {
   assertEqual(getHireCost(s, "weaver"), Math.floor(8 * 0.5), "floor(8*0.5)=4");
 });
 
-// =====================================================================
 // Tier 0 modules (15 effects across 8 modules)
-// =====================================================================
 suite("tier0 modules");
 
 test("smugglers_hold: -15% purchase cost, +20% income tax", () => {
@@ -477,6 +473,30 @@ test("salvage_crane: 30% chance to refund an order's freight on completion", () 
     before2 - transport2 + 50,
     "salvage roll at or above 0.3: no refund",
   );
+
+  // Freight that cost nothing has nothing to refund, so nothing is announced.
+  const free = freshState();
+  free.shipLevel = 2;
+  equipModule(free, mod("salvage_crane"), null, []);
+  equipModule(free, mod("silk_monopoly"), null, []);
+  free.inventory["Silk"] = 2;
+  free.customerCards = [
+    order({
+      id: 0,
+      resources: [{ type: "Silk", required: 2 }],
+      reward: 50,
+      isProductOrder: false,
+    }),
+  ];
+  free.seedBase = seedBaseForRoll(free, "order:0:salvage", (r) => r < 0.3);
+  const logs: LogLine[] = [];
+  const gold = free.money;
+  completeOrder(free, 0, logs);
+  assertEqual(free.money - gold, 60, "the order pays its 20% more");
+  assert(
+    !logs.some((l) => l.key === "orders.salvage"),
+    "and no refund of 0 Gold is announced",
+  );
 });
 
 test("ledger counts use the singular after one order", () => {
@@ -521,9 +541,7 @@ test("overdrive_engine: -5 Gold transport, +10 Gold maintenance", () => {
   );
 });
 
-// =====================================================================
 // Tier 1 boons (3 effects) and modules (3 effects)
-// =====================================================================
 suite("tier1 boons and modules");
 
 test("farsight: reveals one Broker's rumor for free at the start of Phase 1", () => {
@@ -723,9 +741,7 @@ test("ocean_relay: one extra Broker's Whisper rumor, at no extra cost", () => {
   );
 });
 
-// =====================================================================
 // Tier 2 boons (4 effects) and modules (3 effects)
-// =====================================================================
 suite("tier2 boons and modules");
 
 test("exotic_treasures: Foreign Balm and Pearl String orders pay +15%", () => {
@@ -921,9 +937,7 @@ test("fleet_of_treasures: Foreign Balm / Pearl String freight is 3 Gold cheaper 
   );
 });
 
-// =====================================================================
 // The boons and modules that came with the higher Renown levels
-// =====================================================================
 suite("boons and modules of the higher Renown levels");
 
 const linen = (id: number, required: number, reward: number) =>
@@ -1090,6 +1104,24 @@ test("family_quarters: wages fall 1 Gold for each different trade, 4 at most", (
   });
 });
 
+test("family_quarters: the wage quoted for a new trade is the wage it draws", () => {
+  // The quote used to leave out the trade being hired, 1 Gold too high.
+  const s = freshState("open_waters", 8);
+  s.shipLevel = 1;
+  s.money = 500;
+  equipModule(s, mod("family_quarters"), null, []);
+  for (const { id } of WORKER_TYPES) {
+    for (const hand of ["first", "second"]) {
+      const quoted = hireQuote(s, id);
+      const logs: LogLine[] = [];
+      hireWorker(s, id, logs);
+      const line = logs.find((l) => l.key === "workers.hired");
+      assertEqual(getHireCost(s, id), quoted, `${hand} ${id}: drawn as quoted`);
+      assertEqual(line?.params?.wage, quoted, `${hand} ${id}: and logged`);
+    }
+  }
+});
+
 test("watertight_bulkheads: a raid takes half the purse, rounded down", () => {
   for (const [purse, left] of [
     [100, 50],
@@ -1109,13 +1141,11 @@ test("watertight_bulkheads: a raid takes half the purse, rounded down", () => {
   }
 });
 
-// =====================================================================
 // What the screens quote is what the engine settles. Every figure a captain
 // reads before committing (a freight breakdown, an order's net, the odds and
 // fee on the pirate screen, the rumor button's price) comes from an engine
 // function, and each is held here to the exact amount the matching action
 // then charges or pays.
-// =====================================================================
 suite("quoted figures match what the engine settles");
 
 test("explainTransportCost always lands on calcTransportCost, every step accounted for", () => {
@@ -1418,6 +1448,39 @@ test("rumorQuote names exactly what one press of the rumor button buys", () => {
   }
 });
 
+test("rumorQuote never sells or prices more rumors than the Broker has left", () => {
+  // It used to ask 4 Gold for two rumors with one left, then charge 2.
+  for (const [left, paid, free, cost] of [
+    [1, 1, 0, 2],
+    [2, 2, 0, 4],
+    [3, 2, 1, 4],
+  ]) {
+    const s = freshState("open_waters", 5);
+    s.shipLevel = 3;
+    equipModule(s, mod("brokers_network"), null, []);
+    equipModule(s, mod("ocean_relay"), null, []);
+    s.money = 50;
+    s.phase2DemandTags = ["Hemp", "Silk", "Tea"].slice(0, left);
+    const quote = rumorQuote(s);
+    assertEqual(quote.paid, paid, `${left} left: paid rumors`);
+    assertEqual(quote.free, free, `${left} left: free rumors`);
+    assertEqual(quote.cost, cost, `${left} left: price`);
+    purchaseIntel(s, []);
+    assertEqual(50 - s.money, cost, `${left} left: charged`);
+    assertEqual(s.revealedIntel.length, paid + free, `${left} left: heard`);
+  }
+  // A purse that stops after one paid rumor still hears the interpreter's.
+  const thin = freshState("open_waters", 5);
+  thin.shipLevel = 3;
+  equipModule(thin, mod("brokers_network"), null, []);
+  equipModule(thin, mod("ocean_relay"), null, []);
+  thin.money = 3;
+  thin.phase2DemandTags = ["Hemp", "Silk"];
+  purchaseIntel(thin, []);
+  assertEqual(thin.money, 1, "one rumor is paid for");
+  assertEqual(thin.revealedIntel.length, 2, "and the free one still arrives");
+});
+
 test("the round end income tax counts each cost once", () => {
   // roundCosts already holds the wages and maintenance it breaks out below.
   // Adding them again, as the original build did, would tax 111 instead of
@@ -1496,6 +1559,23 @@ test("the income tax line reports the rate actually charged", () => {
   );
 });
 
+test("a profit too small to tax is never called no profit", () => {
+  const taxLine = (revenue: number) => {
+    const s = freshState();
+    s.phase = 4;
+    s.roundRevenue = revenue;
+    s.roundCosts = 100;
+    const before = s.money;
+    const logs: LogLine[] = [];
+    skipUpgrade(s, logs);
+    assertEqual(s.money, before, `${revenue - 100} Gold of profit: no tax`);
+    return logs.map((l) => l.key).filter((key) => key.startsWith("tax."));
+  };
+  assertEqual(taxLine(109).join(), "tax.tooSmall", "9 Gold of profit");
+  assertEqual(taxLine(100).join(), "tax.noProfit", "none at all");
+  assertEqual(taxLine(60).join(), "tax.noProfit", "a loss");
+});
+
 test("a crew of only charter artisans can still be offered Artisan's Inspiration", () => {
   // Weight zero removes a boon from the draft outright, and the weight used
   // to count only the three founding artisans.
@@ -1515,11 +1595,9 @@ test("a crew of only charter artisans can still be offered Artisan's Inspiration
   assert(offered, "offered at least once in 300 drafts");
 });
 
-// =====================================================================
 // Cross check: every Boon and Module in the game data appears in the audit
 // checklist below. The list is kept by hand, so it catches a new entry added
 // without a matching audit, but it cannot prove that a test still exists.
-// =====================================================================
 suite("coverage cross check");
 
 test("every BOONS id appears in the audit checklist", () => {

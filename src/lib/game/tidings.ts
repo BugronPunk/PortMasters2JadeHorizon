@@ -1,19 +1,13 @@
-// =====================================================================
-// [HORIZON 06] Tidings: short stories at sea, each with a choice.
+// Tidings: short stories at sea, each with a choice.
 //
-// Some chart stops carry a Tiding marker. Choosing the port opens a
-// parchment card on the Sea Chart screen, before the round's Boon draft,
-// and the captain picks one of two or three answers. Every outcome is
-// written here as data: a weight, the line the ledger records, and the
-// effects the engine applies (see resolveTiding in ./engine/horizon).
-// The odds word on screen is derived from the weights, so a captain is
-// never shown a chance the roll does not use.
+// Choosing a chart port with a Tiding marker opens a parchment card on the
+// Sea Chart screen, before the round's Boon draft, and the captain picks one
+// of two or three answers. Outcomes are data here: weight, ledger line, and
+// effects applied by resolveTiding in ./engine/horizon. The odds word on
+// screen is derived from the weights.
 //
-// A story is authored for one leg, and its tier gates the goods it may
-// name: a Fair Winds voyage never meets a story about pearls. The table
-// is plain data with no engine imports, so both the engine and the screen
-// can read it without a cycle.
-// =====================================================================
+// A story is authored for one leg and its tier gates the goods it may name.
+// Plain data with no engine imports so engine and screen can both read it.
 import {
   ITEM_NAMES_ZH,
   burdenById,
@@ -21,7 +15,7 @@ import {
   workerType,
   type OriginId,
 } from "./constants";
-// [BILINGUAL] The Chinese story text, keyed by the same ids.
+// The Chinese story text, keyed by the same ids.
 import { TIDINGS_ZH } from "./tidings.zh";
 import type {
   Tiding,
@@ -31,9 +25,8 @@ import type {
   TidingOutcome,
 } from "./types";
 
-// The odds words the card shows. Thresholds match the plan's plain
-// language rule: a likely outcome is better than even, a possible one is
-// a real chance, and a rare one is a long shot. [HORIZON 07] The Pilgrim
+// The odds words the card shows: a likely outcome is better than even, a
+// possible one is a real chance, and a rare one is a long shot. The Pilgrim
 // has read these waters before and sees the exact share instead.
 export function oddsWord(
   weight: number,
@@ -77,7 +70,7 @@ function evenShare(count: number): string {
 
 // One plain phrase per effect, built from the same data the engine applies,
 // so a card can never promise a stake the resolution does not pay.
-// [HORIZON 07] With exact set (the Pilgrim) the phrase also gives the odds of
+// With exact set (the Pilgrim) the phrase also gives the odds of
 // any draw inside the effect: which good a haul lands on, which goods a loss
 // can take, which curio is won, and which Burden a rite lifts. The last
 // three depend on the captain's own state, read from draws when given.
@@ -285,7 +278,7 @@ function paysBack(o: TidingOutcome): boolean {
   );
 }
 
-// [BILINGUAL] Story text, choice labels and resolved outcome lines in the
+// Story text, choice labels and resolved outcome lines in the
 // chosen tongue, falling back to English when a translation is missing.
 export function tidingTitle(story: Tiding, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
@@ -341,7 +334,7 @@ const choice = (
   ...outcomes: TidingOutcome[]
 ): TidingChoice => ({ id, label, outcomes });
 
-// [HORIZON 07] An answer only one origin has.
+// An answer only one origin has.
 const answerOf = (
   origin: OriginId,
   id: string,
@@ -364,7 +357,7 @@ const tiding = (
 // single Captain Origin. Every story has an answer that costs nothing, since
 // Set Sail waits until it is given.
 export const TIDINGS: Tiding[] = [
-  // ========== Leg one: the home coast ==========
+  // Leg one: the home coast
   tiding(
     "drifted_junk",
     "The Drifted Junk",
@@ -674,7 +667,7 @@ export const TIDINGS: Tiding[] = [
       ),
     ),
   ),
-  // ========== Leg two: the kiln coast ==========
+  // Leg two: the kiln coast
   tiding(
     "kiln_barge",
     "The Kiln Barge",
@@ -999,7 +992,7 @@ export const TIDINGS: Tiding[] = [
       ),
     ),
   ),
-  // ========== Leg three: the far waters ==========
+  // Leg three: the far waters
   tiding(
     "pearl_wreck",
     "The Pearl Diver's Wreck",

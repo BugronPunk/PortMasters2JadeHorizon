@@ -333,7 +333,7 @@ export function TutorialModal({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   difficulty: Difficulty;
-  // [HORIZON 01] A Horizon Voyage (and especially a solo one) explains
+  // A Horizon Voyage (and especially a solo one) explains
   // different systems: Assessments, curios, and no harbor to trade with.
   mode?: VoyageMode;
   solo?: boolean;
@@ -391,7 +391,7 @@ function CargoColumn({
   title: string;
   items: string[];
   inventory: Record<string, number>;
-  // [MANIFEST 06: Partial Sight] Renders each count as a banded label when
+  // Renders each count as a banded label when
   // showing another captain's hold during an ongoing voyage.
   valueFor?: (count: number) => string;
 }) {
@@ -442,12 +442,12 @@ export function PlayerDetailModal({
   detail: PlayerDetailData | null | undefined;
   loading: boolean;
   legacy: CaptainLegacySummary | null | undefined;
-  // [MANIFEST 11: Captain's Rival] Viewer's head to head line with this
+  // Viewer's head to head line with this
   // captain, only present while both share this harbor.
   rival?: RivalStanding | null;
   // The viewer's own tier and voyage mode. Both are room wide, so they
   // correctly describe any captain in the harbor without adding either to
-  // the payload; [HORIZON 01] the mode is what opens a Horizon Voyage's
+  // the payload; the mode is what opens a Horizon Voyage's
   // pools on its own leg schedule rather than the classic one.
   difficulty: Difficulty;
   mode: VoyageMode;
@@ -471,7 +471,7 @@ export function PlayerDetailModal({
       })
     : [];
 
-  // [MANIFEST 06: Partial Sight] The request already only reaches a captain
+  // The request already only reaches a captain
   // in the same room. While their voyage is ongoing another member sees
   // banded cargo instead of exact counts, and the artisan, module and log
   // detail stays private until the voyage ends or they go bankrupt.

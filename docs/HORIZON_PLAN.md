@@ -2,7 +2,7 @@
 
 Status: approved on 29 November 2026. All ten features are built: Wave One (01 Solo Voyages, 03 Imperial Assessments, 04 Jade Curios), Wave Two (02 The Sea Chart, 05 Trade Lines, 06 Tidings, 07 Captain Origins), and Wave Three (08 Jade Seals, 09 The Almanac, 10 Daily Voyage).
 
-This is the design source for the Horizon Voyage, a roguelike way to play Jade Horizon that sits beside the classic voyage. For each of the ten features it records what the player sees, the rules with first numbers, the existing code it builds on, and what its tests must pin. [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) stays the design source for the harbor systems, and [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) stays the player guide: a feature from this plan joins the guide only once it is playable. Code written for an entry carries a `[HORIZON nn]` comment tag, the way harbor systems carry `[MANIFEST nn]`.
+This is the design source for the Horizon Voyage, a roguelike way to play Jade Horizon that sits beside the classic voyage. For each of the ten features it records what the player sees, the rules with first numbers, the existing code it builds on, and what its tests must pin. [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) stays the design source for the harbor systems, and [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) stays the player guide: a feature from this plan joins the guide only once it is playable.
 
 Every number here is a first draft, there to make the design concrete. Each wave gets a balance pass before it ships.
 
@@ -163,7 +163,7 @@ Wave Two. Effort: substantial.
 - Trait effects go through `modifierFlags` and the quote functions, the way boons already do.
 - The crowded port rule was not built: the pulse tally (`addPulseReport`) still counts goods, not ports.
 
-**Tests.** A chart is identical for the same seed, and every port in it is reachable. Every trait's quote matches its settlement. The market tilt at a port of call is not yet covered by a test.
+**Tests.** A chart is identical for the same seed, and every port in it is reachable. Every trait's quote matches its settlement. `scripts/tests/unit.horizon.ts` covers the market at the port of call, including Market Day's extra lots.
 
 ### 03. Imperial Assessments
 
@@ -456,7 +456,7 @@ Wave Three. Effort: moderate. Built.
 
 **As built.** `src/lib/game/almanac.ts` builds the catalogue from the same content tables the engine reads, so a page cannot describe content that no longer exists. The book holds 23 curios, every boon, every module, every port, 30 Tidings, and 12 origins. `CaptainLegacy.almanac` stores the seen and used sets as one JSON column, and `POST /api/almanac` merges a delta and drops unknown keys. `VoyageRecord` is written from `maybeConcludeVoyage` and read back as the last fifty voyages. In a Horizon Voyage the Renown starting Gold bonus is zero, while the classic voyage keeps it. `CaptainLegacyCard` opens the book.
 
-**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, and `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog. The voyage record write is not yet covered by a test.
+**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog, and `scripts/tests/integration.records.ts` checks the voyage records kept per captain.
 
 ### 10. Daily Voyage
 

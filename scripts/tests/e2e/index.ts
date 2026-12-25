@@ -1,4 +1,3 @@
-// =====================================================================
 // Orchestrates the E2E scenario suite: spins up one isolated instance of
 // the app (see server.ts), runs every scenario against it with a real
 // Chromium browser, then tears both down. Slower and heavier than the
@@ -8,7 +7,6 @@
 // Fleet needs a second instance with the switch on. Next's dev server
 // allows only one per working directory, so the first instance is stopped
 // before the second starts, rather than run alongside it.
-// =====================================================================
 import { startTestServer, type TestServer } from "./server";
 import { closeBrowser } from "./browser";
 import { summary } from "./harness";

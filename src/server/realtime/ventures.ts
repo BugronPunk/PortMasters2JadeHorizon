@@ -1,8 +1,6 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: Convoy Ventures persistence & settlement
 // All state transitions run through withRoomLock so concurrent
 // contributions cannot overwrite one another or claim a voyage twice.
-// =====================================================================
 import { db } from "../../lib/db";
 import {
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,

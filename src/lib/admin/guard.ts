@@ -1,11 +1,9 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: admin route guards
 // The two questions every console route asks first, answered once here:
 // is anyone signed in, and do they hold enough authority for this door.
 // Returns either the captain or the response to send instead, so a route
 // reads as a straight line. Route handlers only (this reaches for
 // next/headers through apiAuth).
-// =====================================================================
 import { NextResponse } from "next/server";
 import { getCurrentUser, type AuthUser } from "../apiAuth";
 import { ModerationError } from "./actions";

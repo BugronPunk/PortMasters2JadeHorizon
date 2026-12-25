@@ -1,10 +1,10 @@
-// [MANIFEST 17: Quick Start Match] The quick start queue endpoints.
+// The quick start queue endpoints.
 //
-// GET    /api/quickstart: poll this captain's queue status (idle, waiting,
-//        or matched with the harbor summary to enter).
-// POST   /api/quickstart: join the queue. Immediately seats the captain in
-//        an open public harbor when one has room, or pairs them with
-//        another waiting captain in a fresh public harbor.
+// GET /api/quickstart: poll this captain's queue status (idle, waiting,
+// or matched with the harbor summary to enter).
+// POST /api/quickstart: join the queue. Immediately seats the captain in
+// an open public harbor when one has room, or pairs them with
+// another waiting captain in a fresh public harbor.
 // DELETE /api/quickstart: leave the queue.
 //
 // None of these touch shared code rooms or any existing harbor flow: a

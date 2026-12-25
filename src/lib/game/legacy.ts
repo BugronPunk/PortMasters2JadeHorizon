@@ -1,16 +1,9 @@
-// =====================================================================
-// PortMasters 2: Jade Horizon: Captain's Legacy
-// Persistent, cross voyage progression tied to a captain's account
-// rather than any single room. A voyage's Gold, cargo, and ship level
-// always reset (see the restart flow in src/server/realtime.ts), but the
-// Reputation banked on the way to the final round is now worth something once
-// the voyage ends too: it becomes Renown XP, carried across every harbor
-// that captain ever sails in. Pure functions only, so both the client
-// (the Captain's Legacy card) and the server (src/server/realtime/conclusion.ts, where a voyage pays
-// out its Renown, alongside the check in route and the admin's roster
-// import) can import this
-// without pulling in anything React or Prisma specific.
-// =====================================================================
+// Captain's Legacy: persistent, account wide progression. A voyage's Gold,
+// cargo and ship level reset at restart, but the Reputation banked by the
+// final round becomes Renown XP, carried across every harbor that captain
+// sails in. Pure functions, used by the client (Captain's Legacy card) and
+// the server (src/server/realtime/conclusion.ts, the check in route and the
+// admin roster import).
 import { MAX_SEAL, highestSealUnlocked, normalizeSeal } from "./seals";
 
 // Triangular growth: level 2 needs 100 XP, level 3 needs 300, level 4
@@ -67,7 +60,7 @@ export const RENOWN_TITLES: RenownTitle[] = [
   { minLevel: 21, title: "Silk Road Sovereign", titleZh: "丝路宗主" },
 ];
 
-// [BILINGUAL] The caller picks the tongue. Server callers keep the English
+// The caller picks the tongue. Server callers keep the English
 // default; client screens pass their own locale.
 export function renownTitleForLevel(
   level: number,
@@ -89,7 +82,7 @@ export function renownTitleForLevel(
 // order seed shared across the room, so it can't desync one captain's view of
 // the harbor from anyone else's.
 //
-// [HORIZON 09] A Horizon Voyage deliberately does NOT pay this bonus: in that
+// A Horizon Voyage deliberately does NOT pay this bonus: in that
 // mode Renown unlocks content instead, through the Almanac and the origins and
 // seals it opens. The classic voyage keeps the Gold it has always paid.
 const RENOWN_GOLD_PER_LEVEL = 3;
@@ -102,7 +95,7 @@ export function renownStartingGoldBonus(level: number): number {
   );
 }
 
-// ========== Per difficulty breakdown ==========
+// Per difficulty breakdown
 // Sea Master crowns and best score split by the tier they were earned on (see
 // Room.difficulty and src/lib/game/difficulty.ts). The account level
 // seaMasterCrowns and bestScore stay the all tier totals; this is the breakdown
@@ -114,12 +107,12 @@ export function renownStartingGoldBonus(level: number): number {
 type DifficultyStats = {
   crowns: number;
   bestScore: number;
-  // [HORIZON 08] The highest Jade Seal this captain has completed on this
+  // The highest Jade Seal this captain has completed on this
   // tier. A Horizon Voyage stores its record under `horizon:<difficulty>`, so
   // a sealed run never rewrites the classic tier's crown tally. 0 means no
   // seal has been completed, which still leaves Seal I open.
   highestSeal: number;
-  // [FLEET 11] The highest Fleet Ensign this captain has won a Fleet Triumph
+  // The highest Fleet Ensign this captain has won a Fleet Triumph
   // under on this tier. Kept apart from highestSeal, so a fleet voyage never
   // opens a Jade Seal and a sealed voyage never opens an Ensign. 0 leaves
   // Ensign I open, exactly as no completed seal leaves Seal I open.
@@ -127,7 +120,7 @@ type DifficultyStats = {
 };
 export type StatsByDifficulty = Record<string, DifficultyStats>;
 
-// [HORIZON 08] The stats key a voyage writes to. Horizon runs get their own
+// The stats key a voyage writes to. Horizon runs get their own
 // key per tier, leaving every classic record and every existing reader
 // untouched.
 export function statsKeyFor(
@@ -189,7 +182,7 @@ export function parseStatsByDifficulty(
           typeof v.highestSeal === "number" && Number.isFinite(v.highestSeal)
             ? Math.min(MAX_SEAL, normalizeSeal(v.highestSeal))
             : 0,
-        // [FLEET 11] Eight Ensigns, the same cap as the seals. Read here as
+        // Eight Ensigns, the same cap as the seals. Read here as
         // a plain number rather than through the Fleet module, so a classic
         // legacy row never depends on Fleet content.
         highestFleetEnsign:
@@ -213,13 +206,13 @@ export function recordVoyageInStats(
   voyage: {
     crowned: boolean;
     reputation: number;
-    // [HORIZON 08] The voyage's mode and seal. A Horizon record lives under
+    // The voyage's mode and seal. A Horizon record lives under
     // its own `horizon:` key, and only a completed sealed voyage advances
     // the unlock ladder. Existing classic callers can omit all three.
     mode?: string;
     seal?: number;
     completed?: boolean;
-    // [FLEET 11] The Fleet Ensign a fleet voyage sailed under, and whether
+    // The Fleet Ensign a fleet voyage sailed under, and whether
     // the fleet won its triumph. Only a triumph advances the Ensign ladder,
     // and only on a Horizon record. Existing callers omit both.
     fleetEnsign?: number;

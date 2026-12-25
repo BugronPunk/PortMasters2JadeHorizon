@@ -41,10 +41,8 @@ type Standings = Readonly<
 >;
 
 /**
- * Where the ship is bound and everything that is working for it or against it.
- * Boons, modules, curios, Burdens, the Age and a House Rally used to be spread
- * over the header, two tabs and a notice; a captain who wonders why a price is
- * what it is now has one list to read.
+ * Where the ship is bound and everything that is working for it or against it:
+ * Boons, modules, curios, Burdens, the Age and a House Rally in one list.
  */
 export function ShipPanel({
   game,
@@ -258,7 +256,7 @@ function InEffect({
             />
           );
         })}
-        {/* [HORIZON 07] Who this captain is, and the one rule the voyage is
+        {/* Who this captain is, and the one rule the voyage is
             under because of it. */}
         {origin && game.origin && (
           <Effect
@@ -272,7 +270,7 @@ function InEffect({
             desc={originRuleText(game, origin, locale)}
           />
         )}
-        {/* [MANIFEST 09: House Rally] A strict majority of the captains
+        {/* A strict majority of the captains
             seated share one origin. The bonus is applied at conclusion. */}
         {rally && (
           <Effect
@@ -293,7 +291,7 @@ function InEffect({
   );
 }
 
-// [MANIFEST 10: Ages of the Ledger] The current Age, the small bias it puts on
+// The current Age, the small bias it puts on
 // the tools captains share, and how long it has left. It reads the UTC clock
 // through the same helper the server uses, so no stored state is needed.
 function Age() {
@@ -436,7 +434,7 @@ function ShipFacts({ game }: { game: GameState }) {
   );
 }
 
-// [HORIZON 05] Every Trade Line, lit at two pieces and again at three, with
+// Every Trade Line, lit at two pieces and again at three, with
 // the bonus each threshold is actually applying named underneath.
 function TradeLines({ game }: { game: GameState }) {
   const { locale } = useLocale();

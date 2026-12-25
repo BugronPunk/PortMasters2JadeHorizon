@@ -27,8 +27,9 @@ import {
   hireEscort,
   maintenanceDue,
   maintenanceExtras,
-  raidChance,
   raidOutcome,
+  raidRisk,
+  raidsTwice,
   resolvePirateAttack,
   scaledDemand,
 } from "@/lib/game/engine";
@@ -55,22 +56,25 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const escortCost = escortCostFor(game);
-  const raidPct = Math.round(raidChance(game) * 100);
+  const risk = raidRisk(game);
+  const raidPct = Math.round(risk * 100);
   // With no raid to fear, sailing on is the plain choice and says so.
-  const safe = raidChance(game) === 0;
+  const safe = risk === 0;
+  // Under Twice Woken the pirates look a second time.
+  const twice = !safe && raidsTwice(game);
   const raid = raidOutcome(game);
   const windGuards = activeChartTrait(game) === "divine_wind";
   const leak = game.brokerTippedPirates;
-  // [HORIZON 03] The Admiralty Envoy closes the harbor to escorts this round.
+  // The Admiralty Envoy closes the harbor to escorts this round.
   const canEscort = escortAvailable(game);
-  // [FLEET 07] A Warship's escort covers the ships still in port when it is
+  // A Warship's escort covers the ships still in port when it is
   // hired, so a fleetmate beside it is told to wait for it, or that it is done.
   const fleetCover = fleetEscortCoversPort(game)
     ? uiString("fleet_escort_covers", locale)
     : canEscort && fleetEscortNear(game)
       ? uiString("fleet_escort_near", locale)
       : null;
-  // [HORIZON 03] The escort is paid from the same purse the Assessment checks
+  // The escort is paid from the same purse the Assessment checks
   // once wages and maintenance are paid. Say so when the fee would decide the
   // result, or when the captain is short of it either way.
   const goldNeeded = assessmentGoldNeeded(game);
@@ -188,6 +192,10 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
             value={`${raidPct}%`}
           />
           <p className="pm-wrap flex-1 text-xs text-muted-foreground">
+            {twice &&
+              (zh
+                ? "海寇再袭：海盗会搜寻两次，两次均已计入。"
+                : "Twice Woken: they look twice, and both looks are counted. ")}
             {safe
               ? zh
                 ? "本回合没有海盗能找到你，金币分文无忧。"
@@ -240,14 +248,9 @@ function SettlementBills({
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
-  // One pass over the whole roster, deliberately mirroring payWages in
-  // engine.ts rather than listing artisans by hand. This screen used to total
-  // only the three founding types, so once a charter opened a Coppersmith,
-  // Potter, Perfumer or Jeweler, the bill shown here was lower than the bill
-  // actually charged a moment later. That also silently gated the aid request
-  // below, since canAfford decides whether it appears at all: a captain who
-  // genuinely could not pay was told they could, never got the chance to ask
-  // the harbor for help, and went bankrupt anyway.
+  // One pass over the whole roster, mirroring payWages in engine.ts rather
+  // than listing artisans by hand. canAfford below decides whether the aid
+  // request appears, so the total must include every artisan type.
   const { locale } = useLocale();
   const zh = locale === "zh";
   const roster = WORKER_TYPES.map((w) => (game.workers[w.id] ?? []).length);
@@ -256,7 +259,7 @@ function SettlementBills({
     0,
   );
   const nWorkers = roster.reduce((sum, n) => sum + n, 0);
-  // [HORIZON 04] The figure the round actually charges: the Lacquered Hull
+  // The figure the round actually charges: the Lacquered Hull
   // curio lowers maintenance, and the bill shown has to match the bill paid.
   const maintCost = maintenanceDue(game);
   const extras = maintenanceExtras(game);
@@ -264,7 +267,7 @@ function SettlementBills({
   const canAfford = game.money >= totalDue;
   const balanceAfter = game.money - totalDue;
 
-  // [HORIZON 03] The Imperial Assessment falls due after these bills, so the
+  // The Imperial Assessment falls due after these bills, so the
   // demand is shown here, where the captain can still do something about it.
   const assessment = currentAssessment(game);
   const assessmentDemand = assessment ? scaledDemand(game, assessment) : null;
@@ -275,7 +278,7 @@ function SettlementBills({
   const shortfall = Math.max(1, totalDue - game.money);
   const [requestAmount, setRequestAmount] = useState(shortfall);
 
-  // [MANIFEST 05: Backing] Only a loan neither side of, and not already
+  // Only a loan neither side of, and not already
   // backed by someone else, is actually mine to back.
   const backableLoans = backing.loans.filter(
     (l) => l.borrowerId !== myUserId && l.lenderId !== myUserId && !l.backerId,
@@ -431,7 +434,7 @@ function SettlementBills({
           </section>
         )}
 
-        {/* [HORIZON 01] A solo voyage has no harbor to ask for aid, and
+        {/* A solo voyage has no harbor to ask for aid, and
             nobody to back or be backed by, so none of these boards exist
             there. */}
         {!game.solo && !canAfford && (

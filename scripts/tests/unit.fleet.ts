@@ -1,12 +1,10 @@
-// =====================================================================
-// [FLEET 01] Unit tests for the Fleet Voyage core rules
+// Unit tests for the Fleet Voyage core rules
 // (docs/FLEET_PLAN.md): tiers, the Fleet Treasury and Tribute, Pardons,
 // Rescue and Laid Up, stored state, bilingual text, the Chinese naming
 // standard, and the isolation rule that nothing outside the fleet folder
 // imports it.
 //
 // Run with: npx tsx scripts/tests/unit.fleet.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -2470,6 +2468,42 @@ test("Sound the Shoals rerolls one chart card, connects it, and never runs twice
     [],
     "nothing is spent before the chart exists",
   );
+});
+
+test("Sound the Shoals never deals a Mirage without its Tiding, or a port that leads back to itself", () => {
+  let moved = 0;
+  for (let n = 0; n < 1500; n++) {
+    const save = createInitialGameState(
+      0,
+      20,
+      1,
+      (["fair_winds", "open_waters", "monsoon"] as const)[n % 3],
+      { mode: "horizon", seedBase: `shoals:${n}` },
+    );
+    beginVoyage(save, { seedBase: `shoals:${n}` }, []);
+    const chart = save.chart!;
+    const before = new Set(chart.columns[0].map((c) => c.port));
+    applyFleetRoleEffects(save, {
+      round: 1,
+      role: "scout",
+      extraCargoLots: 0,
+      freeReroll: false,
+      escortScale: 1,
+      shoalsRound: 1,
+    });
+    const card = chart.columns[0].find((c) => !before.has(c.port));
+    if (!card) continue;
+    moved++;
+    assert(
+      chart.traits[card.port] !== "mirage" || !!card.tiding,
+      `voyage ${n}: ${card.port} promises a Tiding it does not have`,
+    );
+    assert(
+      !card.leads.includes(card.port),
+      `voyage ${n}: ${card.port} leads back to itself`,
+    );
+  }
+  assert(moved > 1400, `only ${moved} cards moved`);
 });
 
 test("the Merchantman's lot and Open the Market add cargo lots at the quay", () => {

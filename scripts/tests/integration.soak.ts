@@ -1,4 +1,3 @@
-// =====================================================================
 // Soak sweep: random but legal play across every mode.
 //
 // The other suites pin each rule with a hand built case. This one plays
@@ -9,22 +8,21 @@
 // stepped the way the server steps it. After every action it checks what
 // must hold for any honest voyage:
 //
-//   no rule throws, and every voyage reaches an ending
-//   Gold and Reputation stay whole numbers, the hold never goes negative,
-//     and no number anywhere in a save becomes NaN or Infinity
-//   a save reloads unchanged
-//   every ledger line, Fleet event and refusal reads in both languages,
-//     with no gap, no English left in Chinese and no Chinese in English
-//   every price label a tooltip can show has its Chinese wording
-//   a trade order pays exactly what its quote promised
-//   what the screens forecast for marked lots and orders is what the
-//     purse, the hold and the Reputation come to once they are paid
-//   the Ledger Integrity Pass never flags an honest voyage
-//   barter and loans between captains create and destroy nothing
+// no rule throws, and every voyage reaches an ending
+// Gold and Reputation stay whole numbers, the hold never goes negative,
+// and no number anywhere in a save becomes NaN or Infinity
+// a save reloads unchanged
+// every ledger line, Fleet event and refusal reads in both languages,
+// with no gap, no English left in Chinese and no Chinese in English
+// every price label a tooltip can show has its Chinese wording
+// a trade order pays exactly what its quote promised
+// what the screens forecast for marked lots and orders is what the
+// purse, the hold and the Reputation come to once they are paid
+// the Ledger Integrity Pass never flags an honest voyage
+// barter and loans between captains create and destroy nothing
 //
 // Every seed is fixed, so a failure reproduces exactly.
 // Run with: npx tsx scripts/tests/integration.soak.ts
-// =====================================================================
 import { suite, test, assert, summary } from "./harness";
 import { renderEntry, type LogLine } from "../../src/lib/game/logEntry";
 import { createRng } from "../../src/lib/game/rng";
@@ -57,7 +55,7 @@ import {
 import * as E from "../../src/lib/game/engine";
 import * as F from "../../src/lib/game/fleet";
 
-// ----- Shared checks -----
+// Shared checks
 
 type Problems = Map<string, string>;
 const record = (problems: Problems, kind: string, detail: string) => {
@@ -272,7 +270,7 @@ function checkPrices(s: GameState, problems: Problems, where: string) {
       label(m, priceModifier(m, "zh"));
 }
 
-// ----- Classic and Horizon voyages -----
+// Classic and Horizon voyages
 
 const DIFFICULTIES: Difficulty[] = ["fair_winds", "open_waters", "monsoon"];
 const RANDOM_MODULES = new Set(["salvage_crane", "tax_evasion"]);
@@ -597,7 +595,7 @@ test("the sweep reaches every ending in both modes", () => {
     assert(seen.ending.has(ending), `no voyage ended ${ending}`);
 });
 
-// ----- Fleet Voyages -----
+// Fleet Voyages
 
 const fleetProblems: Problems = new Map();
 const fleetSeen = { event: new Set<string>(), outcome: new Set<string>() };
@@ -1210,7 +1208,7 @@ test("every fleet ending happens", () => {
     assert(fleetSeen.outcome.has(outcome), `no fleet ended ${outcome}`);
 });
 
-// ----- Barter and loans between captains -----
+// Barter and loans between captains
 
 suite("soak: barter and loans create and destroy nothing");
 const GOODS = ["Hemp", "Silk", "Tea", "Linen Clothes", "Brocade"];

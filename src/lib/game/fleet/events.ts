@@ -1,11 +1,9 @@
-// =====================================================================
-// [FLEET 01] Fleet events and their text (docs/FLEET_PLAN.md, section 12).
+// Fleet events and their text (docs/FLEET_PLAN.md, section 12).
 //
 // Every Fleet rule returns structured events, a kind plus its values, rather
 // than English log lines. The text is written here once in each language
 // and chosen at display time, so Fleet never adds messages to the
 // ledger catalog that Classic and Horizon rely on.
-// =====================================================================
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "../constants";
 import { fleetEnsignName, fleetEnsignRule } from "./ensigns";
 import { FLEET_ROLES, type FleetRoleId } from "./names";
@@ -23,7 +21,7 @@ export type FleetEvent =
       kind: "tribute_paid";
       amount: number;
       treasury: number;
-      // [FLEET 08] The Fleet Honor after a pass, when it earns any.
+      // The Fleet Honor after a pass, when it earns any.
       honor?: number;
     }
   | {
@@ -35,13 +33,13 @@ export type FleetEvent =
   | { kind: "impounded"; due: number; treasury: number }
   | { kind: "voyage_complete"; due: number; treasury: number }
   | { kind: "triumph" }
-  // [FLEET 11] The Ensign the host set, announced as the fleet forms.
+  // The Ensign the host set, announced as the fleet forms.
   | { kind: "ensign_chosen"; ensign: number }
   | {
       kind: "rescued";
       userId: string;
       amount: number;
-      // [FLEET 06] What the Treasury actually paid, after the Quartermaster's
+      // What the Treasury actually paid, after the Quartermaster's
       // quarter off. Never more than the amount the captain received.
       cost: number;
       treasury: number;
@@ -49,7 +47,7 @@ export type FleetEvent =
   | { kind: "laid_up"; userId: string; rejoinLeg: number | null }
   | { kind: "rejoined"; userId: string; gold: number }
   | { kind: "lost_at_sea" }
-  // [FLEET 06] Roles and Fleet Orders.
+  // Roles and Fleet Orders.
   | {
       kind: "order_used";
       userId: string;
@@ -62,19 +60,19 @@ export type FleetEvent =
       kind: "treasury_interest";
       amount: number;
       treasury: number;
-      // [FLEET 09] Which ledger earned it: the Quartermaster's, or the
+      // Which ledger earned it: the Quartermaster's, or the
       // Commerce IV Talent. Absent reads as the Quartermaster, as every row
       // from before the Talents does.
       source?: "quartermaster" | "wealth";
     }
-  // [FLEET 09] The Fleet Council buys a Talent.
+  // The Fleet Council buys a Talent.
   | {
       kind: "talent_purchased";
       talent: FleetTalentId;
       cost: number;
       honor: number;
     }
-  // [FLEET 07] The Red Sails.
+  // The Red Sails.
   | { kind: "red_sails_rise"; amount: number; level: number }
   | {
       kind: "red_sails_fall";
@@ -86,7 +84,7 @@ export type FleetEvent =
   // The Lord strikes: the Gold he takes, or 0 when a Warship drives him off.
   | { kind: "red_sails_lord"; userId: string; amount: number; level: number }
   | { kind: "escort_cover"; userId: string; port: string }
-  // [FLEET 08] Grand Commissions.
+  // Grand Commissions.
   | {
       kind: "commission_new";
       commissionId: string;
@@ -114,7 +112,7 @@ export type FleetEvent =
       refunds: Record<string, number>;
       treasury: number;
     }
-  // [FLEET 10] Fleet Tidings.
+  // Fleet Tidings.
   | { kind: "tiding_new"; tiding: FleetTidingId; leg: number }
   | {
       kind: "tiding_chosen";
@@ -127,7 +125,7 @@ export type FleetEvent =
       honor?: number;
       redSails?: number;
     }
-  // [FLEET 10] The Imperial Audience.
+  // The Imperial Audience.
   | {
       kind: "audience_new";
       items: { item: string; units: number }[];
@@ -150,7 +148,7 @@ export type FleetEvent =
       featWanted: number;
       treasury: number;
     }
-  // [FLEET 05] The round's Formation, as the fleet sets sail.
+  // The round's Formation, as the fleet sets sail.
   | { kind: "sail_together"; userIds: string[]; port: string }
   | { kind: "rendezvous"; port: string; ships: number }
   | { kind: "spread_wide"; ports: number }
@@ -254,7 +252,7 @@ function pardonsLeftText(left: number | "unlimited", zh: boolean): string {
   return left === 1 ? "1 Pardon is left." : `${left} Pardons are left.`;
 }
 
-// [FLEET 06] What a Fleet Order does, in the reader's language, for the one
+// What a Fleet Order does, in the reader's language, for the one
 // line the Fleet log keeps.
 function orderEffectText(
   order: FleetOrderId,

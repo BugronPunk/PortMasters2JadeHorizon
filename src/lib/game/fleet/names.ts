@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 01] Every Fleet Voyage name, in English and Chinese
+// Every Fleet Voyage name, in English and Chinese
 // (docs/FLEET_PLAN.md, section 2).
 //
 // Chinese names follow the game's existing standard: systems are two or
@@ -7,7 +6,6 @@
 // everyday words and common idioms rather than rare characters, and
 // unit.fleet.ts checks the lengths and that no name repeats one already in
 // the game. Only names live here.
-// =====================================================================
 
 export type Bilingual = { en: string; zh: string };
 

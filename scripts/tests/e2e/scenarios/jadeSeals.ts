@@ -1,5 +1,4 @@
-// =====================================================================
-// [HORIZON 08] Jade Seals: the server's ladder, the classic voyage's zero,
+// Jade Seals: the server's ladder, the classic voyage's zero,
 // the shared chart setting, and the picker the captain actually touches.
 //
 // The pure suite proves each seal's stacking effect. This scenario proves
@@ -7,7 +6,6 @@
 // never carries a seal or a shared chart, a solo voyage never carries a
 // shared chart, and the picker locks everything above the captain's record
 // while its choice reaches the room it creates.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage } from "../browser";

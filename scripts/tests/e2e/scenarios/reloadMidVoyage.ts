@@ -1,4 +1,3 @@
-// =====================================================================
 // The load path in src/lib/useGameSession.ts runs a long chain of `??`
 // compatibility repairs (normalizeInventory, normalizeWorkerRoster,
 // defaulting a dozen optional arrays/flags) every time a saved GameState
@@ -8,7 +7,6 @@
 // directly with hand picked inputs. This scenario saves a mid voyage
 // state, loads it in a real browser, then reloads the tab outright and
 // checks the same round/funds come back instead of a fresh voyage.
-// =====================================================================
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

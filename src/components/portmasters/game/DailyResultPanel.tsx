@@ -1,6 +1,6 @@
 "use client";
 
-// [HORIZON 10] The Daily Voyage's ending card. It reads the day's board
+// The Daily Voyage's ending card. It reads the day's board
 // from the API, so it shows how the captains this account has sailed with
 // did on the same waters. The conclusion writes the final row a moment
 // after the endgame screen appears, so the panel refreshes while it stays

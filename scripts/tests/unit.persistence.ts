@@ -1,4 +1,3 @@
-// =====================================================================
 // Unit tests for the defensive "repair whatever a save actually holds"
 // functions in src/lib/game/types.ts (normalizeInventory,
 // normalizeWorkerRoster), and for restartGame's Object.assign based reset
@@ -10,7 +9,6 @@
 // captain's save rather than crashing loudly, the same failure shape as
 // the notification toast bug this whole scenario suite exists because of.
 // Run with: npx tsx scripts/tests/unit.persistence.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {

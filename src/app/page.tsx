@@ -26,15 +26,10 @@ export default function Home() {
   // Restore session on mount, and with it whichever room this captain is
   // still seated in.
   //
-  // The room used to live purely in the React state below, so a reload always
-  // landed in the Lobby even mid voyage. That was not merely inconvenient:
-  // membership is durable, and the realtime layer builds each checkpoint's
-  // required roster from it (activeRosterSet in src/server/realtime/phases.ts), so
-  // the harbor went on waiting for a ready vote the reloaded captain had no
-  // way to cast from the Lobby, freezing every other captain at that
-  // checkpoint until the reloaded one found and rejoined their own room by
-  // hand. Restoring from server side membership makes the client agree with
-  // what the server already believes.
+  // Membership is durable and the realtime layer builds each checkpoint's
+  // required roster from it (activeRosterSet in src/server/realtime/phases.ts),
+  // so a reloaded captain must land back in their room; otherwise the harbor
+  // waits on a ready vote they cannot cast from the Lobby.
   //
   // Both requests authenticate off the same session cookie and neither needs
   // the other's result, so they go out together and page load stays as fast

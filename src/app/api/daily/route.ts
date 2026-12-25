@@ -1,4 +1,4 @@
-// [HORIZON 10] GET /api/daily: today's Daily Voyage, this captain's attempt,
+// GET /api/daily: today's Daily Voyage, this captain's attempt,
 // and the day's board among captains they have sailed with.
 // POST /api/daily: start the day's attempt, once.
 import { NextResponse } from "next/server";
@@ -51,7 +51,7 @@ export async function GET() {
 
   // At launch the board only names captains this account has actually sailed
   // with, read from the Almanac's voyage records. A public board waits for
-  // server replay, which is the trust boundary the plan records.
+  // server replay.
   const sharedRooms = await db.voyageRecord.findMany({
     where: { userId: user.id },
     select: { roomId: true },

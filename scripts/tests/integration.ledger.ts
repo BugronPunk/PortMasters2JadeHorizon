@@ -1,4 +1,3 @@
-// =====================================================================
 // Ledger sweep: every line of the captain's ledger reads cleanly in both
 // languages (docs/LEDGER_PLAN.md).
 //
@@ -10,10 +9,9 @@
 // It keeps no recorded fixture, so a balance change never breaks it. To
 // prove a change leaves the ledger's words alone, record a transcript in
 // both languages before and after, then compare the two files:
-//   npm run test:ledger -- --record before.txt
+// npm run test:ledger -- --record before.txt
 //
 // Run with: npx tsx scripts/tests/integration.ledger.ts
-// =====================================================================
 import {
   renderEntry,
   renderLog,
@@ -723,7 +721,7 @@ test("English counts agree with their nouns", () => {
   );
 });
 
-// ----- The message catalog -----
+// The message catalog
 // The sweep only meets the values its voyages happen to use, so each message
 // is also written with every good, port, boon and so on that it can name.
 const GOODS = Object.keys(ITEM_NAMES_ZH);

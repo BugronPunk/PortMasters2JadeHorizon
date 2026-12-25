@@ -1,16 +1,11 @@
-// =====================================================================
-// PortMasters 2: Jade Horizon: Captain's Merits
-// One time, account wide achievement badges, a third strand of persistent
-// progression alongside Renown (see legacy.ts) and Daily Check In (see
-// checkin.ts). Pure functions only (no React, no Prisma), so both the
-// client (the trophy row in CaptainLegacyCard) and the server (the voyage
-// conclusion check in src/server/realtime/conclusion.ts, the only place a merit is
-// ever granted) share the exact same rules for what counts.
+// Captain's Merits: one time, account wide achievement badges alongside
+// Renown (see legacy.ts) and Daily Check In (see checkin.ts). Pure
+// functions, shared by the client (the trophy row in CaptainLegacyCard) and
+// the server (src/server/realtime/conclusion.ts, the only place a merit is
+// granted).
 //
-// Unlike Renown XP and Check In rewards, a merit carries no gameplay
-// power of its own, purely bragging rights, so this list can grow freely
-// without ever touching the voyage economy.
-// =====================================================================
+// A merit carries no gameplay power, so the list can grow without touching
+// the voyage economy.
 import { MERCHANT_RATINGS } from "./constants";
 import { RENOWN_TITLES } from "./legacy";
 import { DIFFICULTIES, type Difficulty } from "./difficulty";
@@ -36,7 +31,7 @@ export type MeritId =
   | "open_water_captain"
   | "storm_sovereign"
   | "eye_of_the_storm"
-  // [FLEET 11] Merits won in a Fleet Voyage. They are evaluated by the
+  // Merits won in a Fleet Voyage. They are evaluated by the
   // Fleet's own rules at the voyage's conclusion and ride in the same
   // CaptainMerit table as the rest, so the trophy case shows them without
   // a second list.
@@ -53,7 +48,7 @@ type MeritDef = {
   id: MeritId;
   name: string;
   desc: string;
-  // [BILINGUAL] The same badge in Chinese, read by the client screens.
+  // The same badge in Chinese, read by the client screens.
   nameZh: string;
   descZh: string;
 };
@@ -128,7 +123,7 @@ export const MERITS: MeritDef[] = [
     nameZh: "风暴之眼",
     descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程。`,
   },
-  // [FLEET 11] The Fleet's five merits. The Fleet rules decide who earns
+  // The Fleet's five merits. The Fleet rules decide who earns
   // them (src/lib/game/fleet/merits.ts).
   {
     id: "one_boat",

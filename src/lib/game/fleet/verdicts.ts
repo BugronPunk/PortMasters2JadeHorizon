@@ -1,6 +1,5 @@
-// =====================================================================
-// [FLEET 04] The shared Assessment verdicts this page knows of, per harbor.
-// [FLEET 05] And the latest round's Formation, kept the same way.
+// The shared Assessment verdicts this page knows of, per harbor.
+// And the latest round's Formation, kept the same way.
 //
 // A verdict normally arrives with the phase advance that settles a leg. A
 // captain whose connection dropped at that moment catches up later through
@@ -9,7 +8,6 @@
 // fleet state carries the full list (FleetState.settled) and replaces this
 // page's copy each time it arrives, so a restarted voyage, whose list starts
 // empty, never inherits an old verdict.
-// =====================================================================
 import type { FleetAdvance } from "./assessment";
 import type { FleetFormation } from "./formation";
 
@@ -41,7 +39,7 @@ export function fleetVerdictFor(
   return known.get(roomId)?.get(round);
 }
 
-// [FLEET 05] Keeps a harbor's latest Formation, from a phase advance or the
+// Keeps a harbor's latest Formation, from a phase advance or the
 // fleet state. A null from the fleet state (a fresh voyage) forgets it.
 export function rememberFleetFormation(
   roomId: string,

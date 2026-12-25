@@ -1,5 +1,4 @@
-// =====================================================================
-// [MANIFEST 05: Backing] The client side Gold effects of backing another
+// The client side Gold effects of backing another
 // captain's loan. The resolution math itself (how much of a pledge is
 // actually called on versus returned) is pure and already lives in
 // ../backing.ts; this file is only the part that moves money on whichever
@@ -7,7 +6,6 @@
 //
 // grantHelperReputation is imported from ./aid rather than duplicated,
 // because lending and backing share one per voyage Reputation ceiling.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import { BACKING_REPUTATION_PER_GOLD } from "../constants";
 import {
@@ -18,7 +16,7 @@ import {
 import type { GameState } from "../types";
 import { grantHelperReputation } from "./aid";
 
-// [MANIFEST 05: Backing] Escrows a pledge immediately, the same escrow on
+// Escrows a pledge immediately, the same escrow on
 // commitment timing every other cross player commitment in this game
 // already uses. The server (see backing:offer in src/server/realtime/loans.ts)
 // is what actually decided how much of the requested pledge a loan still
@@ -42,7 +40,7 @@ export function pledgeBacking(
   logs.push({ key: "backing.pledged", params: { gold: amount } });
 }
 
-// [MANIFEST 05: Backing] The backer's own side of however the loan they
+// The backer's own side of however the loan they
 // backed actually resolved. refundAmount is whatever was never called on
 // and comes back untouched; calledAmount is whatever genuinely went to
 // cover the lender's shortfall and is gone for good. The Reputation bonus
@@ -79,7 +77,7 @@ export function receiveBackingOutcome(
   } else {
     logs.push({ key: "backing.full", params: { gold: calledAmount } });
   }
-  // [MANIFEST 10: Ages of the Ledger] A backing that returned untouched
+  // A backing that returned untouched
   // earns direct Renown on top, banked on the save for the conclusion.
   if (age === "lender") {
     const already = clampAgeLenderRenown(state.ageLenderRenown);
@@ -91,7 +89,7 @@ export function receiveBackingOutcome(
   }
 }
 
-// [MANIFEST 05: Backing] The lender's side of a called backing pledge,
+// The lender's side of a called backing pledge,
 // arriving separately from, and in addition to, whatever the borrower
 // themselves managed to pay through the ordinary receiveRepayment above.
 // From the lender's perspective these are two distinct, unrelated

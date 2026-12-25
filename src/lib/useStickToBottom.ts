@@ -12,7 +12,8 @@ const shapeOf = (el: HTMLElement) =>
  *
  * It also holds the bottom through a change of size. A panel behind a tab
  * has no height at all and comes back at its top, and a phone keyboard takes
- * half of the panel away; both used to leave the newest lines out of view.
+ * half of the panel away; both would otherwise leave the newest lines out of
+ * view.
  */
 export function useStickToBottom<T extends HTMLElement>(
   // Changes whenever a line is added.

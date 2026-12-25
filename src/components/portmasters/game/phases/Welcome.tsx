@@ -114,12 +114,12 @@ export function Welcome({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const harborIds = phaseSync.ready?.requiredUserIds ?? [];
-  // [HORIZON 01] A solo voyage needs only its one captain; the two captain
+  // A solo voyage needs only its one captain; the two captain
   // floor is a harbor rule. The room also starts itself, so this button is
   // mostly the fallback if that automatic start ever fails.
   const canStart = game.solo || harborIds.length >= 2;
   // Read from the room's own tier rather than written in, so Open Waters and
-  // Monsoon Season no longer greet captains with Fair Winds numbers.
+  // Monsoon Season show their own numbers.
   const cfg = difficultyConfig(game.difficulty);
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const [firstRaid, laterRaid] = cfg.pirateChance;
@@ -133,7 +133,7 @@ export function Welcome({
       : laterRaid === undefined || laterRaid === firstRaid
         ? `Base chance: ${pct(firstRaid)} of losing all Gold each round`
         : `Base chance: ${pct(firstRaid)} of losing all Gold each round, ${pct(laterRaid)} past the midpoint`;
-  // [HORIZON 07] The card previews the purse and the hold the voyage will
+  // The card previews the purse and the hold the voyage will
   // actually open with, so a selected origin's Gold cost and its extra Silk
   // are never a surprise after the first round. A solo voyage picks its
   // origin in the Sail Alone dialog, so the stored origin is previewed here
@@ -188,7 +188,7 @@ export function Welcome({
           {uiString("new_player_tutorial", locale)}
         </Button>
       </PhaseHeader>
-      {/* [HORIZON 07] Every captain in a Horizon room picks their own
+      {/* Every captain in a Horizon room picks their own
           origin before the host weighs anchor. The choice is theirs alone,
           stored in their game state and applied once the voyage begins. */}
       {game.mode === "horizon" && !game.solo && (

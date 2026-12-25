@@ -1,6 +1,4 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: shared realtime server state & helpers
-// =====================================================================
 import type { Server, Socket } from "socket.io";
 import type { PublicUser } from "../../lib/publicUser";
 import type { CaptainStatus } from "../../lib/realtimeTypes";

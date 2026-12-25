@@ -1,4 +1,3 @@
-// =====================================================================
 // Leaving, and coming back.
 //
 // Leave sits beside Guide, News and Settings, a finger's width from any of
@@ -9,7 +8,6 @@
 //
 // A reload is the other way off a voyage, and one that has to lose nothing:
 // the save is the server's, but the ledger lives in the browser alone.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage, sailToFirstPort } from "../browser";

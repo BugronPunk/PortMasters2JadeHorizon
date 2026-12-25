@@ -1,4 +1,4 @@
-// [BILINGUAL] Price breakdown labels at render time. The explain functions
+// Price breakdown labels at render time. The explain functions
 // in engine/pricing.ts stay locale free; the tooltips translate the labels
 // they return.
 import type { Locale } from "./index";

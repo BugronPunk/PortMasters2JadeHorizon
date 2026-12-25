@@ -1,4 +1,3 @@
-// =====================================================================
 // Integration test: the three room wide harbor systems merged via PR #12
 // The Harbor Pulse, Word on the Docks, and Tidewatch Alerts, driven
 // through the real phase transition functions the way a live voyage
@@ -7,7 +6,7 @@
 //
 // A key simplification this file leans on: startPhase1's market and intel
 // rng are seeded purely from (ctx.seedBase, voyageEpoch, currentRound),
-// see the "[ONLINE] Deterministic port market per (room, round)" comment on
+// see the " Deterministic port market per (room, round)" comment on
 // startPhase1 in engine.ts, so a freshly created state with currentRound
 // set directly reproduces bit for bit the same Phase 1 a state that
 // actually played every prior round would see. That makes the Harbor Pulse
@@ -18,7 +17,6 @@
 // invariants across trials instead of exact per round totals.
 //
 // Run with: npx tsx scripts/tests/integration.harbor.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import type { Difficulty } from "../../src/lib/game/difficulty";
@@ -62,7 +60,7 @@ function rawEntries(card: ResourceCard) {
   return card.isProductCard ? [] : card.resources;
 }
 
-// ========== The Harbor Pulse ==========
+// The Harbor Pulse
 suite("Harbor Pulse: price nudge is item surgical and direction correct");
 
 test("a positive Hemp pulse never lowers Hemp's price and never touches any other item's price, across every round of a Fair Winds voyage", () => {
@@ -216,7 +214,7 @@ test("what a captain buys in round 1 shapes round 2's prices through the exact s
   );
 });
 
-// ========== Tidewatch Alerts ==========
+// Tidewatch Alerts
 suite(
   "Tidewatch Alerts: the +1 cargo lot applies on top of the tier's own schedule",
 );
@@ -267,7 +265,7 @@ test("tidewatchSurge never touches voyage length or difficulty identity", () => 
   );
 });
 
-// ========== Word on the Docks ==========
+// Word on the Docks
 // Unlike the two suites above, a real multi round voyage is unavoidable here,
 // the threshold is about genuinely completed trade orders, which depends on
 // what the boon draft and order board hand a captain. Each trial therefore

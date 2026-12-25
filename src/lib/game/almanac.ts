@@ -1,17 +1,11 @@
-// =====================================================================
-// [HORIZON 09] The Almanac: the captain's account wide book of everything
-// the voyage can show (see docs/HORIZON_PLAN.md). Renown does not only gate
-// what a captain may choose; it also reveals the book's pages. Each entry
-// has an unlock level, is marked seen the first time it is offered, and used
-// the first time it is actually chosen. The catalogue is built from the same
-// content tables the engine reads, so a page can never describe something
-// that no longer exists.
+// The Almanac: the captain's account wide book of everything the voyage can
+// show. Renown also reveals the book's pages. Each entry has an unlock level,
+// is marked seen the first time it is offered, and used the first time it is
+// chosen. The catalogue is built from the same content tables the engine
+// reads.
 //
-// This module is pure. Both the engine (content gating) and the server
-// (merging discoveries) import it, and it imports nothing React or Prisma
-// specific. The unlock schedule lives here alone, so rebalancing the ladder
-// is one file.
-// =====================================================================
+// Pure: both the engine (content gating) and the server (merging
+// discoveries) import it.
 import {
   BOONS,
   CURIOS,
@@ -35,14 +29,14 @@ export type AlmanacEntry = {
   name: string;
   icon: string;
   summary: string;
-  // [BILINGUAL] The same page in Chinese, for ports whose summary is
+  // The same page in Chinese, for ports whose summary is
   // written here rather than lifted from a content table.
   summaryZh?: string;
   // The Renown level this page opens at.
   unlockLevel: number;
 };
 
-// ========== The unlock ladder ==========
+// The unlock ladder
 // Renown 1 opens eight curios, twelve Tidings, every boon, and every module
 // except those held back below. The rest of the book opens a little at a time
 // all the way up: an origin at each even level to 20, a curio at each odd level
@@ -89,7 +83,7 @@ export function tidingUnlockLevel(id: string): number {
   return idx < 9 ? 10 : 14;
 }
 
-// ========== The catalogue ==========
+// The catalogue
 const PORT_TIER_LABELS = ["Home waters", "Outer islands", "Far waters"];
 const PORT_TIER_LABELS_ZH = ["近海", "外岛", "远海"];
 
@@ -182,7 +176,7 @@ export const ALMANAC_TYPE_LABEL: Record<AlmanacType, string> = {
   origin: "Captain Origins",
 };
 
-// [BILINGUAL] The same labels in Chinese, for the harbor's other tongue.
+// The same labels in Chinese, for the harbor's other tongue.
 export const ALMANAC_TYPE_LABEL_ZH: Record<AlmanacType, string> = {
   curio: "玉制珍玩",
   boon: "福缘",
@@ -203,7 +197,7 @@ export const ALMANAC_HINT: Record<AlmanacType, string> = {
   origin: "Pick a Captain Origin before setting sail.",
 };
 
-// [BILINGUAL] The same hints in Chinese.
+// The same hints in Chinese.
 export const ALMANAC_HINT_ZH: Record<AlmanacType, string> = {
   curio: "通过一次朝廷考核，即可获赠一件玉制珍玩。",
   boon: "每回合开始时抽取一份福缘。",
@@ -223,7 +217,7 @@ export function isKnownAlmanacKey(key: unknown): key is string {
   return typeof key === "string" && ALMANAC_KEY_SET.has(key);
 }
 
-// ========== Stored progress ==========
+// Stored progress
 type AlmanacState = { seen: string[]; used: string[] };
 
 const asKeyList = (value: unknown): string[] =>
@@ -270,7 +264,7 @@ export function mergeAlmanac(
   });
 }
 
-// ========== Discoveries from a game state ==========
+// Discoveries from a game state
 // Everything offered (seen) and everything actually chosen (used) that can
 // be read from one save. The client posts this after each change and the
 // server merges it, which is what lets an offer that vanished from the
@@ -323,7 +317,7 @@ export function discoveriesFromGameState(state: GameState): {
   return { seen: [...seen].sort(), used: [...used].sort() };
 }
 
-// ========== Reading the book ==========
+// Reading the book
 type AlmanacProgress = {
   seen: Set<string>;
   used: Set<string>;
@@ -336,7 +330,7 @@ export function almanacProgress(
   return { seen: new Set(parsed.seen), used: new Set(parsed.used) };
 }
 
-// The plain schedule shown at the foot of the book, in the plan's words.
+// The plain schedule shown at the foot of the book.
 export const ALMANAC_UNLOCK_SCHEDULE: readonly string[] = [
   "Renown 1: The Free Trader and the Silk Heiress, eight curios, twelve Tidings, and every boon.",
   "Renown 2: The Shipwright's Daughter and the Salvage Crane module.",
@@ -360,7 +354,7 @@ export const ALMANAC_UNLOCK_SCHEDULE: readonly string[] = [
   "Renown 20: The Uncrowned Emperor.",
 ];
 
-// [BILINGUAL] The same schedule in Chinese.
+// The same schedule in Chinese.
 export const ALMANAC_UNLOCK_SCHEDULE_ZH: readonly string[] = [
   "名望 1：自由商人与丝绸世家、八件玉制珍玩、十二则见闻，以及全部福缘。",
   "名望 2：船匠之后与沧海沉钩。",

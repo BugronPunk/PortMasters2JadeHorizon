@@ -3,12 +3,12 @@
 // Every icon is a short list of shapes on a 64 by 64 grid, painted from back
 // to front. A shape is written "tone:path":
 //
-//     s:M4 40Q...Z        a sky blue shape with an ink outline
-//     s!:c 32 32 9        the same in the deep shade of its tone
-//     s.:e 20 20 4 6      a fill with no outline, for a detail
-//     |2:M4 4H20          an ink line, 2 wide (3 when no width is given)
-//     |3c:M4 4H20         a line in the deep shade of a tone, with no outline
-//     =7w:M10 60Q...      a tube 7 wide along a line, filled and outlined
+// s:M4 40Q...Z a sky blue shape with an ink outline
+// s!:c 32 32 9 the same in the deep shade of its tone
+// s.:e 20 20 4 6 a fill with no outline, for a detail
+// |2:M4 4H20 an ink line, 2 wide (3 when no width is given)
+// |3c:M4 4H20 a line in the deep shade of a tone, with no outline
+// =7w:M10 60Q... a tube 7 wide along a line, filled and outlined
 //
 // A path is SVG path data, or one of the short forms c (circle: x y r),
 // e (ellipse: x y rx ry), r (rounded box: x y w h radius) and o (a rounded
@@ -104,7 +104,7 @@ const POLE = "w:r 9 3 6 58 3";
 const CHECK = "M20 33L29 42L45 23";
 
 export const ICONS: Record<string, Shape[]> = {
-  // ---- Signs ----
+  // Signs
   "❌": [
     "c:M16 7L32 23L48 7L57 16L41 32L57 48L48 57L32 41L16 57L7 48L23 32L7 16Z",
   ],
@@ -185,7 +185,7 @@ export const ICONS: Record<string, Shape[]> = {
     "r:o 4 4 56 56 28 16",
     ...around("c:M22 5.6Q32 2 42 5.6L37.4 20.6Q32 18.6 26.6 20.6Z", 4),
   ],
-  // ---- Money ----
+  // Money
   "💰": [
     "w:M22 5Q27 10 32 5Q37 10 42 5L41 20H23Z",
     "w:M23 19H41Q60 33 58 47Q56 60 32 60Q8 60 6 47Q4 33 23 19Z",
@@ -256,7 +256,7 @@ export const ICONS: Record<string, Shape[]> = {
     "|2.4:r 28.5 23.5 7 7 1",
     "|2.4g:M20 46H44M24 52H40",
   ],
-  // ---- Trade and paper ----
+  // Trade and paper
   "🤝": [
     "g:M12 21L28 17L36 20L52 21L50 38L39 49Q34 53 29 49L14 37Z",
     "|2.4:M36 20L26 29Q30 36 38 29L50 39",
@@ -455,7 +455,7 @@ export const ICONS: Record<string, Shape[]> = {
     "|2.6r:M25 27V24M35 27V24",
     "=3.5r:M42 34Q50 34 48 40Q46 44 40 44",
   ],
-  // ---- Ships and the sea ----
+  // Ships and the sea
   "⚓": [
     "s:o 24 3 16 16 8 5",
     "s:M29 17H35V50Q46 48 49 40L43 41L53 28L60 43L55 41Q50 57 32 61Q14 57 9 41L4 43L11 28L21 41L15 40Q18 48 29 50Z",
@@ -588,7 +588,7 @@ export const ICONS: Record<string, Shape[]> = {
     "s!:M32 47L27.5 32H36.5Z",
     ...around("r.:c 32 7.6 1.8", 8, 22.5),
   ],
-  // ---- Weather and nature ----
+  // Weather and nature
   "🌤": [
     ...times(8, (i) => turn("|3.4g:M25 2V7", 45 * i, 25, 25)),
     "g:c 25 25 14",
@@ -689,7 +689,7 @@ export const ICONS: Record<string, Shape[]> = {
     "j:c 11 51 8",
     "p:c 53 51 8",
   ],
-  // ---- Places ----
+  // Places
   "⛩": [
     "c:r 12 20 9 40 2",
     "c:r 43 20 9 40 2",
@@ -758,7 +758,7 @@ export const ICONS: Record<string, Shape[]> = {
     "g:o 24 31 7 9 3.5 2.5",
     "g:o 33 31 7 9 3.5 2.5",
   ],
-  // ---- Honors ----
+  // Honors
   "👑": [
     "g:M8 52L3 18L19 31L32 8L45 31L61 18L56 52Z",
     "g!:r 7 47 50 12 4",
@@ -802,7 +802,7 @@ export const ICONS: Record<string, Shape[]> = {
     "j:" + star(32, 25, 24, 12, 0.86),
     "|5r:M22 26L29 33L42 18",
   ],
-  // ---- Captains and hands at work ----
+  // Captains and hands at work
   "👥": [
     "s:M6 30Q0 10 32 7Q64 10 58 30L52 40H12Z",
     "|2.4:M14 27Q32 17 50 27",
@@ -1024,7 +1024,7 @@ export const ICONS: Record<string, Shape[]> = {
     "c:r 27 17 13 27 3",
     "g:c 33.5 30.5 5.5",
   ],
-  // ---- Tools and the shipyard ----
+  // Tools and the shipyard
   "🔧": [
     "t:M43 4Q35 13 42 22Q51 29 60 21Q63 37 47 40L25 59Q16 65 8 57Q0 48 6 40L26 18Q26 3 43 4Z",
     "r:c 15.5 49.5 4.2",
@@ -1157,7 +1157,7 @@ export const ICONS: Record<string, Shape[]> = {
     "j:r 18 3 28 10 4",
     "g:r 15 52 34 9 3",
   ],
-  // ---- Goods ----
+  // Goods
   "🧶": [
     "=6w:M50 48Q63 51 59 61",
     "w:e 32 47 26 13",
@@ -1350,7 +1350,7 @@ export const ICONS: Record<string, Shape[]> = {
     "|2.2:M32 56L10 17M32 56L22 9M32 56V6M32 56L42 9M32 56L54 17",
     "c:c 32 56 5",
   ],
-  // ---- The standing traits and the higher Renown pages ----
+  // The standing traits and the higher Renown pages
   "🌁": [
     "g:c 45 15 9",
     "p:M22 24Q30 21 32 12Q34 21 42 24Z",

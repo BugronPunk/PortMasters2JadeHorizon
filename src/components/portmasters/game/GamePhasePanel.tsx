@@ -22,15 +22,10 @@ import { Bankruptcy } from "./phases/Bankruptcy";
 import { Endgame } from "./phases/Endgame";
 import type { Marks } from "@/lib/useMarks";
 
-// The dispatcher for every phase screen. Each phase used to be a nested
-// function component declared directly in this file (a 2500+ line single
-// file holding all twenty of them); they're now one module per phase under
-// ./phases, each still a module level export for the same reason they were
-// pulled out of GamePhasePanel's own body in the first place: a stable
-// component identity across renders, so React rerenders a phase in place
-// on every game state update instead of unmounting and remounting the whole
-// subtree (which used to reset local useState mid interaction, see
-// PhaseShared.tsx's ReadyFooter comment for the original incident).
+// The dispatcher for every phase screen. Each phase is a module level export
+// under ./phases: a stable component identity across renders lets React
+// rerender a phase in place instead of unmounting it and resetting its local
+// state.
 type Props = {
   game: GameState;
   ctx: GameContext;
@@ -247,9 +242,9 @@ export function GamePhasePanel({
       );
     if (p === "module_draft") return <ModuleDraft game={game} act={act} />;
     if (p === "module_swap") return <ModuleSwap game={game} act={act} />;
-    // [HORIZON 04] Personal like the module draft above, and likewise not a
+    // Personal like the module draft above, and likewise not a
     // room checkpoint: each captain draws from their own seeded curio deck.
-    // [HORIZON 07] The Pilgrim's opening draft hands off to the chart, which
+    // The Pilgrim's opening draft hands off to the chart, which
     // needs the room context to seed it.
     if (p === "curio_draft")
       return <CurioDraft game={game} act={act} ctx={ctx} />;

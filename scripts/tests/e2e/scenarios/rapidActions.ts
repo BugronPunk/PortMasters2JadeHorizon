@@ -1,4 +1,3 @@
-// =====================================================================
 // The reducer in src/lib/useGameSession.ts dispatches every action as
 // `{ type: "APPLY", fn }`, and each dispatch's fn always runs against
 // React's current committed state, not a stale closure captured when the
@@ -12,7 +11,6 @@
 // landed (no lost update collapsing two clicks into one worker, no
 // material double deducted or under deducted) by reading the state back
 // from the server after the autosave debounce settles.
-// =====================================================================
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

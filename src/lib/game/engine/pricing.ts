@@ -1,4 +1,3 @@
-// =====================================================================
 // Every "what does this cost" question the game asks: freight, VAT,
 // income tax, the price of a market card, the wage of an artisan, and the
 // Broker's cut on a favor.
@@ -11,7 +10,6 @@
 // Each price is worked out once, by its explain* function, as a list of named
 // steps. The calc* function beside it returns that list's final figure, so a
 // tooltip and the charge it explains are always the same sum.
-// =====================================================================
 import {
   BOONS,
   BROKERS_FAVOR_PAYOUT_CAP,
@@ -24,6 +22,7 @@ import {
   WAGES,
   WORKER_TYPES,
   workerType,
+  type WorkerTypeId,
 } from "../constants";
 import { brokersFavorCommissionForAge, type AgeId } from "../ages";
 import type { GameState, ResourceCard } from "../types";
@@ -61,7 +60,7 @@ function boonNameForModifierKey(key: string): string {
   return BOONS.find((b) => key in b.modifiers)?.name ?? "Active boon";
 }
 
-// ========== Transport ==========
+// Transport
 // The goods Silk Winds and the Silk Road Monopoly count as Silk cargo: raw
 // Silk and the three founding goods made with it. An order carrying any of
 // them counts in full. The charter goods that also take a Silk thread (Foreign
@@ -74,7 +73,7 @@ export function carriesSilk(resources: readonly { type: string }[]): boolean {
 }
 
 // The floor every freight discount stops at: 5 Gold, or 3 with the Tide Table
-// curio aboard [HORIZON 04], and 3 with the Seamanship III Talent [FLEET 09].
+// curio aboard , and 3 with the Seamanship III Talent .
 export function minFreight(state: GameState): number {
   const base = hasCurio(state, "tide_table") ? 3 : 5;
   const talent = fleetFreightFloor(state);
@@ -100,8 +99,8 @@ export function explainTransportCost(
   const floor = minFreight(state);
 
   // An order of one or two items starts below the floor and is raised to it
-  // first. The ship's discount used to be applied before this, which listed
-  // the raise under "Ship Level 1 discount" as if a better ship cost more.
+  // first, before the ship's discount, so the raise is not listed under the
+  // ship discount.
   if (cost < floor) {
     steps.push({
       label:
@@ -145,7 +144,7 @@ export function explainTransportCost(
     });
     cost = next;
   }
-  // [HORIZON 05] The Freight line's first bonus, then its capstone.
+  // The Freight line's first bonus, then its capstone.
   if (lineLit(state, "freight", 2)) {
     const next = Math.max(floor, cost - 2);
     if (next !== cost) {
@@ -190,7 +189,7 @@ export function explainTransportCost(
     cost = 0;
   }
   if (activeEdict(state) === "salt_commissioner" && cost > 0) {
-    // [FLEET 09] Friends Everywhere halves an edict's price effect, so the
+    // Friends Everywhere halves an edict's price effect, so the
     // Salt Commissioner's doubling becomes a rise of half.
     const scale = fleetEdictScale(state);
     const next = Math.floor(cost * (1 + scale));
@@ -206,7 +205,7 @@ export function explainTransportCost(
   return { base, steps, final: Math.max(0, cost) };
 }
 
-// ========== Taxes ==========
+// Taxes
 export function calcVAT(
   state: GameState,
   product: string,
@@ -257,13 +256,13 @@ export function explainVAT(
     });
     vat = next;
   }
-  // [HORIZON 05] The Ledger line's capstone.
+  // The Ledger line's capstone.
   if (lineLit(state, "ledger", 3)) {
     const next = Math.floor(vat * 0.5);
     steps.push({ label: "Ledger line capstone (halved)", delta: next - vat });
     vat = next;
   }
-  // [FLEET 09] The Commerce III Talent halves what is left, after every
+  // The Commerce III Talent halves what is left, after every
   // other discount, the same place the Ledger line halves.
   const talentScale = fleetVatScale(state);
   if (talentScale < 1 && vat > 0) {
@@ -299,14 +298,14 @@ export function incomeTaxModuleFactor(state: GameState): number {
   return factor;
 }
 
-// [HORIZON 02] The nominal income tax rate, before the module scales. The
+// The nominal income tax rate, before the module scales. The
 // Customs House trait adds 5 points for its round. calcIncomeTax charges this
 // rate scaled by incomeTaxModuleFactor, and the round's closing log prints the
 // same scaled rate.
 export function incomeTaxRate(state: GameState): number {
   let rate = state.modifierFlags.income_tax_override || 0.1;
   if (activeChartTrait(state) === "customs_house") rate += 0.05;
-  // [HORIZON 05] The Ledger line cuts two points off the final rate, after the
+  // The Ledger line cuts two points off the final rate, after the
   // port trait has had its say, and never sends it below zero.
   if (lineLit(state, "ledger", 2)) rate = Math.max(0, rate - 0.02);
   return rate;
@@ -314,7 +313,7 @@ export function incomeTaxRate(state: GameState): number {
 
 export function calcIncomeTax(state: GameState, preTax: number): number {
   if (preTax <= 0) return 0;
-  // [HORIZON 04] The Lacquer Ledger waives the whole bill on a busy round.
+  // The Lacquer Ledger waives the whole bill on a busy round.
   // orderCount still holds the round's tally when endRound asks for the tax.
   if (lacquerLedgerWaives(state)) return 0;
   if (cicadaWaives(state)) return 0;
@@ -341,7 +340,7 @@ export function lacquerLedgerWaives(state: GameState): boolean {
   return hasCurio(state, "lacquer_ledger") && state.orderCount >= 3;
 }
 
-// ========== Market card pricing ==========
+// Market card pricing
 // The flat cuts on named raw goods: how much Gold comes off each unit, and
 // who takes it off. The price of a market card and the expected price of a
 // good both read this one list, in this order, so a new cut is added once and
@@ -364,7 +363,6 @@ function unitCuts(state: GameState): UnitCut[] {
       source: boonNameForModifierKey("hemp_price_reduction"),
       per: "Hemp",
     });
-  // [HORIZON 04]
   if (hasCurio(state, "silkworm_basket"))
     cuts.push({
       goods: ["Silk"],
@@ -372,7 +370,6 @@ function unitCuts(state: GameState): UnitCut[] {
       source: "Silkworm Basket curio",
       per: "Silk",
     });
-  // [HORIZON 05]
   if (lineLit(state, "loom", 2))
     cuts.push({
       goods: ["Hemp", "Silk"],
@@ -387,7 +384,6 @@ function unitCuts(state: GameState): UnitCut[] {
       source: "Kiln Cellar module",
       per: "unit",
     });
-  // [HORIZON 05]
   if (lineLit(state, "kiln", 2))
     cuts.push({
       goods: RESOURCES_TIER1,
@@ -472,8 +468,7 @@ export function explainExpectedPrice(
   const modifiers: string[] = [];
 
   // Merchant's Charm says every port purchase, and explainCardPrice charges it
-  // on finished goods as well as raw ones. The preview used to skip products,
-  // quoting an undiscounted range for exactly the cards the boon cheapens.
+  // on finished goods as well as raw ones, so the preview applies it to both.
   if (state.modifierFlags.purchase_discount) {
     const factor = 1 - state.modifierFlags.purchase_discount;
     min = Math.floor(min * factor);
@@ -499,7 +494,7 @@ export function explainExpectedPrice(
   return { min, max, isProduct: !isResource, modifiers };
 }
 
-// ========== Wages ==========
+// Wages
 // The canonical per worker, per round wage for a given type, given every
 // currently active modifier. There is no separate one time "hiring fee"
 // in this game (see hireWorker, which never touches state.money);
@@ -509,18 +504,31 @@ export function explainExpectedPrice(
 // sum, and the Master's Apprentice boon lowered the price on the hiring screen
 // but never the wage that was paid.
 export function getHireCost(state: GameState, type: string): number {
+  return wageFor(state, type, tradesAboard(state));
+}
+
+// The wage a new hand of this trade would draw once aboard. Family Quarters
+// counts the trade they bring, so the first of a new trade costs less than the
+// crew before them would suggest. The hiring screen quotes this and hireWorker
+// names it, which keeps both level with the wage Settlement charges.
+export function hireQuote(state: GameState, type: string): number {
+  const joins = (state.workers[type as WorkerTypeId] ?? []).length === 0;
+  return wageFor(state, type, tradesAboard(state) + (joins ? 1 : 0));
+}
+
+function wageFor(state: GameState, type: string, trades: number): number {
   let wage = WAGES[type];
   if (state.modifierFlags.hire_discount)
     wage = Math.floor(wage * (1 - state.modifierFlags.hire_discount));
   if (hasModule(state, "artisans_workshop")) wage = Math.floor(wage * 1.2);
-  // [HORIZON 05] The Crew line cuts wages by a tenth, after the workshop's
+  // The Crew line cuts wages by a tenth, after the workshop's
   // surcharge has been folded in, so the quote matches the pay.
   if (lineLit(state, "crew", 2)) wage = Math.floor(wage * 0.9);
-  // [HORIZON 04] Rice Wine Cask: a flat cut after every percentage.
+  // Rice Wine Cask: a flat cut after every percentage.
   if (hasCurio(state, "rice_wine_cask")) wage = Math.max(0, wage - 2);
   // Family Quarters: 1 Gold for each different trade aboard, a flat cut too.
   if (hasModule(state, "family_quarters"))
-    wage = Math.max(0, wage - Math.min(FAMILY_CUT_MAX, tradesAboard(state)));
+    wage = Math.max(0, wage - Math.min(FAMILY_CUT_MAX, trades));
   return wage;
 }
 
@@ -532,9 +540,9 @@ function tradesAboard(state: GameState): number {
     .length;
 }
 
-// ========== Maintenance ==========
+// Maintenance
 // What this round's ship maintenance comes to: the tier's fee, plus every
-// surcharge below, less the Lacquered Hull curio's cut [HORIZON 04]. The
+// surcharge below, less the Lacquered Hull curio's cut . The
 // Settlement screen lists the surcharges by name. payMaintenance charges
 // exactly this and every screen that shows the bill reads it, the same single
 // source getHireCost is for wages.
@@ -561,7 +569,7 @@ export function maintenanceExtras(
   return extras;
 }
 
-// ========== Broker's Favor ==========
+// Broker's Favor
 // The Broker's cut on a Broker's Favor order, a saturating curve rather
 // than a flat rate. Net payout climbs almost one for one with reward at
 // first (a small order keeps the feel of a low flat rate) but bends hard as

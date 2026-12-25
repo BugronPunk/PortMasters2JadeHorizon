@@ -1,5 +1,4 @@
-// =====================================================================
-// [HORIZON 03, 04] Unit tests for the Horizon Voyage: seeded Assessment
+// Unit tests for the Horizon Voyage: seeded Assessment
 // rolls, demand scaling, settlement verdicts, Jade Curio effects, every
 // Edict, and the outcome rules that decide who may be crowned.
 //
@@ -10,7 +9,7 @@
 // without a matching audit.
 //
 // Run with: npx tsx scripts/tests/unit.horizon.ts
-// =====================================================================
+import { modulePoolLines } from "../../src/lib/i18n/draftPoolText";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -49,7 +48,7 @@ import {
   type OriginId,
   type TradeLineId,
 } from "../../src/lib/game/constants";
-import { guideText } from "../../src/lib/game/manual";
+import { guideText, tutorialSteps } from "../../src/lib/game/manual";
 import {
   HORIZON_LEGS,
   MANDATE_TEMPLATES,
@@ -186,6 +185,8 @@ import {
   purchaseIntel,
   quoteOrder,
   raidChance,
+  raidRisk,
+  raidsTwice,
   resolvePirateAttack,
   resolveTiding,
   restartGame,
@@ -203,6 +204,7 @@ import {
   skipBoon,
   startBoonDrafting,
   startCharting,
+  moduleDraftPool,
   startModuleDrafting,
   startPhase1,
   startPhase2,
@@ -232,6 +234,7 @@ import {
 import { PULSE_CAP } from "../../src/lib/game/harborPulse";
 import { MAX_PLAUSIBLE_GOLD_PER_ROUND } from "../../src/lib/game/integrity";
 import {
+  CHART_TRAIT_INFO,
   CHART_TRAITS,
   STANDING_TRAITS,
   WANDERING_TRAITS,
@@ -312,9 +315,7 @@ function order(
   };
 }
 
-// =====================================================================
 // Seeded rolls
-// =====================================================================
 suite("voyage rolls are seeded and idempotent");
 
 test("the same seed and epoch roll the same Assessments and curio deck", () => {
@@ -417,9 +418,7 @@ test("a Fair Winds deck only offers curios its two legs can use", () => {
   }
 });
 
-// =====================================================================
 // Assessments
-// =====================================================================
 suite("assessment demand and settlement");
 
 test("nextAssessment skips an earlier unresolved demand a late joiner never saw", () => {
@@ -901,9 +900,7 @@ test("describeDemand names each demand plainly", () => {
   );
 });
 
-// =====================================================================
 // Jade Curio offers
-// =====================================================================
 suite("curio offers");
 
 test("passing an Assessment on an earlier leg offers three curios, and choosing one moves to the Shipyard", () => {
@@ -955,10 +952,8 @@ test("an empty deck simply skips the offer and goes to the Shipyard", () => {
   assertEqual(s.phase, 4, "no offer to make");
 });
 
-// =====================================================================
 // Curio effects, each pinned to the function that quotes and the one
 // that charges or pays.
-// =====================================================================
 suite("curio effects");
 
 test("weavers_thimble: new Weavers and Master Weavers arrive skilled", () => {
@@ -1451,9 +1446,7 @@ test("imperial_writ: the next Assessment asks 20% less, then the Writ is spent",
   assert(s.curiosSpent.includes("imperial_writ"), "Writ spent");
 });
 
-// =====================================================================
 // Edicts, each held to the function it changes.
-// =====================================================================
 suite("edicts");
 
 test("salt_commissioner: freight doubles, quoted and charged", () => {
@@ -1539,12 +1532,8 @@ test("ministry_of_rites: no boons are offered, and skipBoon sails on", () => {
   assertEqual(s.phase, 1, "sails on to Phase 1");
 });
 
-// =====================================================================
 // Coverage
-// =====================================================================
-// =====================================================================
-// [HORIZON 02] The Sea Chart
-// =====================================================================
+// The Sea Chart
 suite("the Sea Chart");
 
 function charted(round = 1, epoch = 0): GameState {
@@ -2761,9 +2750,7 @@ test("every EDICTS id has a dedicated audit test above", () => {
   );
 });
 
-// =====================================================================
 // Trade Lines
-// =====================================================================
 suite("Trade Lines");
 
 function pieceModule(id: string) {
@@ -3377,9 +3364,7 @@ test("restartGame keeps a voyage's mode and solo setting when no override is giv
   );
 });
 
-// =====================================================================
 // The Harbor Pulse on a solo voyage
-// =====================================================================
 suite("a solo voyage keeps the Harbor Pulse");
 
 function phaseOneWithTea(solo: boolean): GameState {
@@ -3420,9 +3405,7 @@ test("a shared room leaves the pulse to the server when Phase 1 ends", () => {
   );
 });
 
-// =====================================================================
 // Save normalization and voyage copy
-// =====================================================================
 suite("a damaged save cannot break the Assessment screens");
 
 test("a damaged save keeps every complete Assessment and drops the rest", () => {
@@ -3504,6 +3487,35 @@ test("a solo guide leaves out every harbor only system", () => {
   assert(solo.includes("Round 5:"), "the second leg's goods are announced");
 });
 
+test("the manual draws every trait, boon, module, curio and Edict with its own icon", () => {
+  // The Guild Hall once wore the icon of the Ministry of Rites here.
+  const icons = new Map<string, string>();
+  for (const x of [
+    ...BOONS,
+    ...MODULES,
+    ...CURIOS,
+    ...EDICTS,
+    ...ORIGINS,
+    ...Object.values(CHART_TRAIT_INFO),
+  ]) {
+    icons.set(x.name, x.icon);
+    if (x.nameZh) icons.set(x.nameZh, x.icon);
+  }
+  let checked = 0;
+  for (const locale of ["en", "zh"] as const)
+    for (const mode of ["classic", "horizon"] as const)
+      for (const step of tutorialSteps("open_waters", mode, false, locale))
+        for (const [, icon, name] of step.content.matchAll(
+          /<li>(\S+) <strong>([^<]+)<\/strong>/g,
+        )) {
+          const own = icons.get(name);
+          if (!own) continue;
+          checked++;
+          assertEqual(icon, own, `${name} in the manual`);
+        }
+  assert(checked >= 12, `only ${checked} icons were compared`);
+});
+
 test("a shared Horizon room still documents the harbor systems", () => {
   const shared = guideText("open_waters", "horizon", false);
   assert(shared.includes("Word on the Docks"), "Docks race stays in a harbor");
@@ -3514,9 +3526,7 @@ test("a shared Horizon room still documents the harbor systems", () => {
   assert(shared.includes("Barter"), "bartering stays");
 });
 
-// =====================================================================
-// [HORIZON 07] Captain Origins
-// =====================================================================
+// Captain Origins
 suite("Captain Origins");
 
 function originState(
@@ -3887,7 +3897,7 @@ test("the Pilgrim opens on two curios, reads exact odds, and sheds Burdens free"
   );
 });
 
-// ----- The origins past Renown 8 -----
+// The origins past Renown 8
 
 // Sets sail and plays to the chart of the first round, answering whatever an
 // origin asks on the way.
@@ -4679,6 +4689,40 @@ test("a Tiding's fine on an empty purse says there was nothing to lose", () => {
   );
 });
 
+test("a Tiding's Reputation adds what it says, even to a captain below zero", () => {
+  const story = tidingById("squall_line")!;
+  const saved = story.choices;
+  const told = (score: number, amount: number) => {
+    const s = forcedTiding("squall_line", "fair_winds");
+    s.score = score;
+    story.choices = [
+      {
+        id: "talk",
+        label: "Talk",
+        outcomes: [
+          {
+            weight: 1,
+            text: "Talk.",
+            effects: [{ kind: "reputation", amount }],
+          },
+        ],
+      },
+    ];
+    try {
+      assert(resolveTiding(s, ctx, "talk", []), "the story resolves");
+    } finally {
+      story.choices = saved;
+    }
+    return s.score;
+  };
+  assertEqual(told(-30, 10), -20, "a gain below zero adds 10, not 30");
+  assertEqual(told(-3, 10), 7, "and carries on past zero");
+  assertEqual(told(20, 10), 30, "a plain gain");
+  assertEqual(told(20, -5), 15, "a plain loss");
+  assertEqual(told(3, -5), 0, "a loss stops at zero");
+  assertEqual(told(-10, -5), -10, "and never lifts a captain below it");
+});
+
 test("a Pilgrim who joins a voyage under way still makes the opening choice", () => {
   const cases: [number, string, GameState["phase"]][] = [
     [1, "chart", "chart"],
@@ -4867,10 +4911,8 @@ test("a classic voyage ignores every origin rule", () => {
   assertEqual(lineLit(forced, "loom", 2), false, "no early Loom threshold");
 });
 
-// =====================================================================
-// [HORIZON 08] Jade Seals
-// =====================================================================
-suite("[HORIZON 08] Jade Seals stack their rules");
+// Jade Seals
+suite("Jade Seals stack their rules");
 
 test("every seal in force stacks the rules below it", () => {
   const expectedFor = (level: number) => ({
@@ -5185,6 +5227,52 @@ test("Twice Woken only rerolls in the final leg", () => {
   );
 });
 
+test("Twice Woken shows the odds of both looks, and only in the final leg", () => {
+  const at = (round: number, seal: number) => {
+    const s = horizonState("open_waters", round);
+    s.seal = seal;
+    return s;
+  };
+  for (let round = 1; round <= 12; round++) {
+    const final = round > 8;
+    const s = at(round, 8);
+    const once = raidChance(s);
+    assertEqual(raidsTwice(s), final, `round ${round}: a second look`);
+    assertEqual(
+      Math.round(raidRisk(s) * 1e6),
+      Math.round((final ? once + (1 - once) * once : once) * 1e6),
+      `round ${round}: the risk shown`,
+    );
+    assertEqual(
+      raidRisk(at(round, 7)),
+      raidChance(at(round, 7)),
+      `round ${round}: one look under Seal VII`,
+    );
+  }
+  const safe = at(12, 8);
+  safe.portOfCall = "Quanzhou Port";
+  safe.chart = {
+    leg: 3,
+    rounds: [12],
+    columns: [[{ port: "Quanzhou Port", leads: [] }]],
+    traits: { "Quanzhou Port": "divine_wind" },
+  };
+  assertEqual(raidRisk(safe), 0, "two looks at no odds are still no odds");
+  let raids = 0;
+  const tries = 4000;
+  for (let i = 0; i < tries; i++) {
+    const s = at(12, 8);
+    s.seedBase = `both-looks:${i}`;
+    s.money = 100;
+    resolvePirateAttack(s, []);
+    if (s.money < 100) raids++;
+  }
+  assert(
+    Math.abs(raids / tries - raidRisk(at(12, 8))) < 0.04,
+    `raids come as often as shown: ${raids} of ${tries}`,
+  );
+});
+
 test("the seal ladder is kept per tier and apart from classic records", () => {
   assertEqual(
     statsKeyFor("open_waters", "horizon"),
@@ -5279,10 +5367,8 @@ test("the seal ladder is kept per tier and apart from classic records", () => {
   );
 });
 
-// =====================================================================
-// [HORIZON 09] The Almanac
-// =====================================================================
-suite("[HORIZON 09] The Almanac opens by Renown");
+// The Almanac
+suite("The Almanac opens by Renown");
 
 test("the unlock schedule matches the plan", () => {
   const count = (type: string, level: number) =>
@@ -5595,10 +5681,8 @@ test("the curio deck and the Sea Chart follow the same schedule", () => {
   assert(laterStory, "Renown 6 reveals later stories on the chart");
 });
 
-// =====================================================================
-// [HORIZON 10] The Daily Voyage
-// =====================================================================
-suite("[HORIZON 10] The Daily Voyage is one day, one seed");
+// The Daily Voyage
+suite("The Daily Voyage is one day, one seed");
 
 test("the day picks the waters and the origin", () => {
   const tiers: Record<string, number> = {};
@@ -5668,6 +5752,86 @@ test("a day key names itself in the card", () => {
     "nonsense",
     "a damaged day key reads as itself",
   );
+});
+
+test("a Daily Voyage deals the same pages at every Renown", () => {
+  for (let day = 0; day < 60; day++) {
+    const voyage = dailyVoyageFor(
+      new Date(Date.UTC(2026, 10, 29 + day)).toISOString().slice(0, 10),
+    );
+    const ctx = { seedBase: voyage.seedBase };
+    const seen = [1, 5, 9, 20].map((renown) => {
+      const s = createInitialGameState(0, renown, 0, voyage.difficulty, {
+        mode: "horizon",
+        solo: true,
+        origin: voyage.origin,
+        seedBase: voyage.seedBase,
+        dailyKey: voyage.dayKey,
+      });
+      beginVoyage(s, ctx, []);
+      const start = JSON.stringify([
+        s.curioDeck,
+        s.curios,
+        s.curioChoices,
+        s.equippedModules.map((m) => m.id),
+      ]);
+      const legs: string[] = [];
+      for (let round = 1; round <= s.maxRounds; round++) {
+        s.currentRound = round;
+        const chart = ensureChart(s, ctx);
+        startModuleDrafting(s);
+        legs.push(
+          JSON.stringify([
+            chart,
+            (s._draftChoices ?? []).map((m) => m.id),
+            moduleDraftPool(s).offerable,
+            tidingDraws(s).curios,
+          ]),
+        );
+      }
+      const note = modulePoolLines(moduleDraftPool(s), "en").join(" ");
+      assert(!/opens? at Renown/.test(note), `no Renown reason: ${note}`);
+      return [start, ...legs].join("\n");
+    });
+    assertEqual(new Set(seen).size, 1, `${voyage.dayKey} differs by Renown`);
+  }
+});
+
+test("a shared chart gives equal ports to all and equal Tidings to equals", () => {
+  let richer = 0;
+  for (let n = 0; n < 120; n++) {
+    const chartOf = (renown: number, who: string) => {
+      const s = createInitialGameState(0, renown, 0, "open_waters", {
+        mode: "horizon",
+        seedBase: `shared:${n}:${who}`,
+      });
+      s.currentRound = [1, 5, 9][n % 3];
+      return ensureChart(s, {
+        seedBase: `shared:${n}:${who}`,
+        chartSeedBase: `shared:${n}`,
+      })!;
+    };
+    const a = chartOf(1, "a");
+    assertEqual(
+      JSON.stringify(a),
+      JSON.stringify(chartOf(1, "b")),
+      "equal Renown, equal chart",
+    );
+    const high = chartOf(20, "c");
+    const ports = (c: typeof a) =>
+      JSON.stringify([
+        c.traits,
+        c.columns.map((col) => col.map((p) => [p.port, p.leads])),
+      ]);
+    assertEqual(ports(a), ports(high), "the ports never follow Renown");
+    // Renown only ever adds a story stop; it never moves or removes one.
+    a.columns.flat().forEach((card, i) => {
+      const other = high.columns.flat()[i];
+      if (card.tiding) assert(Boolean(other.tiding), "a stop was lost");
+      else if (other.tiding) richer++;
+    });
+  }
+  assert(richer > 0, "a higher Renown opens more stories");
 });
 
 test("the same day draws the same voyage for equal captains", () => {
@@ -5887,9 +6051,7 @@ test("a Daily Voyage keeps its day and grants its origin", () => {
   assertEqual(classic.dailyKey, null, "a classic voyage carries no day");
 });
 
-// =====================================================================
 // A purse in debt, and counts
-// =====================================================================
 suite("a purse in debt, and counts");
 
 test("a raid on a purse in debt takes nothing and keeps the debt", () => {
@@ -5938,8 +6100,6 @@ test("goods that are counted read as one or many", () => {
   assertEqual(countedGood("Silk", 2), "Silk", "a mass noun never changes");
 });
 
-// =====================================================================
 // Final report
-// =====================================================================
 const ok = summary();
 process.exit(ok ? 0 : 1);

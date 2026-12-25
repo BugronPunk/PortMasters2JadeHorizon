@@ -1,10 +1,9 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: reset the development database.
 //
 // Usage:
-//   npx tsx scripts/resetDb.ts                wipe everything
-//   npx tsx scripts/resetDb.ts --keep-users   keep accounts, sessions,
-//                                             Renown and merits
+// npx tsx scripts/resetDb.ts wipe everything
+// npx tsx scripts/resetDb.ts --keep-users keep accounts, sessions,
+// Renown and merits
 //
 // Rooms, memberships, saved voyages, chat, ventures, loans and the
 // moderation log go either way. Without the flag, every account goes too,
@@ -12,7 +11,6 @@
 // Legacy row and merit. After running this, the next `npm run dev` starts
 // with an empty lobby: no old test rooms, no orphaned memberships, no
 // saved states pointing at rooms that no longer exist.
-// =====================================================================
 
 // Must load .env before importing anything that reads DATABASE_URL.
 try {

@@ -1,24 +1,21 @@
-// =====================================================================
-// [FLEET 05] Formation 编队 (docs/FLEET_PLAN.md, section 6): where the
-// fleet's ships sail relative to each other, settled once a round as the
-// room leaves the Sea Chart.
+// Formation 编队: where the fleet's ships sail relative to each other,
+// settled once a round as the room leaves the Sea Chart.
 //
-//   Sail Together 结伴同行  Two or more ships at one port draw one raid roll
-//                          between them, 10 points lower for each other ship
-//                          (never below 5%), and each has one fewer cargo lot.
-//   Spread Out    分头出航  A ship alone at its port keeps its full market.
-//                          When the fleet stands at three or more ports, every
-//                          ship sees one extra card on next round's chart.
-//   Rendezvous    港口会合  A leg's last round: the shared chart sends every
-//                          ship to the assessor's port, so the whole fleet
-//                          sails together.
+// Sail Together 结伴同行 Two or more ships at one port draw one raid roll
+// between them, 10 points lower for each other ship
+// (never below 5%), and each has one fewer cargo lot.
+// Spread Out 分头出航 A ship alone at its port keeps its full market.
+// When the fleet stands at three or more ports, every
+// ship sees one extra card on next round's chart.
+// Rendezvous 港口会合 A leg's last round: the shared chart sends every
+// ship to the assessor's port, so the whole fleet
+// sails together.
 //
 // The server decides it (planFleetFormation) from the ports the captains
-// chose, and sends it with the advance out of the Sea Chart. Each client
-// then sets its own save's Formation hook (applyFleetFormation), which the
-// engine reads for the raid roll, the cargo lots and the chart. Escorts stay
-// each ship's own; a shared escort belongs to the Warship (FLEET 06).
-// =====================================================================
+// chose and sends it with the advance out of the Sea Chart. Each client sets
+// its own save's Formation hook (applyFleetFormation), which the engine reads
+// for the raid roll, the cargo lots and the chart. Escorts stay each ship's
+// own; a shared escort belongs to the Warship.
 import type { LogLine } from "../logEntry";
 import { PORTS_TIER0, PORTS_TIER1, PORTS_TIER2 } from "../constants";
 import { horizonAssessmentRounds } from "../difficulty";

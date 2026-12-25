@@ -1,34 +1,16 @@
-# Ledger Messages: Plan
+# Ledger Messages
 
-Status: built. Stages 0 to 2 shipped in v0.3.0, and stage 3 removed the old translator after it.
+Status: built.
 
 ## The problem
 
-The engine used to write each ledger line as an English sentence, which a separate translator turned into Chinese at display time by matching it against 226 patterns. Reword a line, or add one without a pattern, and a Chinese player silently got English. Negative Gold balances did exactly this.
+The engine originally wrote each ledger line as an English sentence, and a separate translator turned it into Chinese at display time by matching 226 patterns. Rewording a line, or adding one without a matching pattern, silently left Chinese players with English. Negative Gold balances did exactly this.
 
-The fix was to record what happened (a message key plus its values) and write the sentence at display time. Fleet already works this way: `fleet/events.ts` and `fleet/text.ts`.
-
-## Saves
-
-**No save holds a ledger line, so this needs no migration.** The ledger lives only in the running page, capped at 500 lines. Loading a voyage starts it empty (`useGameSession.ts`), `GameState` has never had a field for it in any committed version, and no database table stores it.
-
-Two things still need care.
-
-**1. Tiding records are saved text.** `TidingRecord.result` and `resultZh` are finished sentences inside the save. They are built in `applyTidingEffects`, not from ledger lines. Leave both fields exactly as they are.
-
-**2. Captains can run different versions at once.** Opening another captain's details asks that captain's browser for its last 30 ledger lines. After a deploy, one tab may be old and the other new.
-
-| Sender | Receiver | What must happen                                                         |
-| ------ | -------- | ------------------------------------------------------------------------ |
-| New    | Old      | `logs` still arrives as English strings for the old tab's own translator |
-| Old    | New      | No `entries`, so the new tab shows the English `logs` as they are        |
-| New    | New      | The receiver reads `entries`, and uses `logs[i]` for any it cannot read  |
-
-So `logs: string[]` stays on the wire and `entries` is added beside it. An old tab given objects in `logs` would crash. Entries come from another player's browser, so an unknown key or a bad value must fall back to the English string, never throw.
+The fix records what happened as a message key plus its values, then writes the sentence at display time.
 
 ## Design
 
-The engine records a line as a key and its values:
+The engine pushes a key and its values:
 
 ```ts
 logs.push({
@@ -37,7 +19,7 @@ logs.push({
 });
 ```
 
-One catalog (`logCatalog.ts`) holds every message: the kind of each value and a writer for each language.
+`src/lib/game/logCatalog.ts` holds every message, the kind of each value, and a writer for English and Chinese:
 
 ```ts
 "convoy.needGold": msg(
@@ -47,65 +29,38 @@ One catalog (`logCatalog.ts`) holds every message: the kind of each value and a 
 ),
 ```
 
-The kinds (`logKinds.ts`) do two jobs. They type each key's values, so a wrong or missing value is a type error, and they check the values on a line that arrives from another captain. Goods, ports, artisans and other game names are passed as identifiers and named from the game's content tables, so nothing in the catalog depends on the old translator. Captain names are passed as plain text and never translated.
+The kinds in `logKinds.ts` type every key's values so a missing or wrong value is a type error, and validate values on a line that arrives from another captain. Goods, ports, artisans, and other game names are passed as identifiers and named from the content tables, so the catalog does not depend on copied display text. Captain names are plain text.
 
-## Stages
+`logEntry.ts` renders lines: `renderLog` for your own ledger, `renderShared` for another captain's.
 
-Each stage leaves the game working and can be the last one for a while.
+## Across clients
 
-### Stage 0: safety net (built)
+Opening another captain's details asks their browser for its last 30 ledger lines. A tab on an older build may not match the current catalog, so the reply carries both forms:
 
-`scripts/tests/integration.ledger.ts`, part of `npm test`. It plays 3000 erratic voyages from fixed seeds, adds direct cases for the lines random play misses, and fails on English left in Chinese, Chinese in English, missing values and wrong plurals. When it was built it reached all 232 places that wrote a line, and 225 of the 226 patterns. The other pattern is for losing Reputation in a Tiding, which no Tiding does today.
+| Sender | Receiver | Result                                                                      |
+| ------ | -------- | --------------------------------------------------------------------------- |
+| New    | Old      | `logs` carries English strings for the old tab                              |
+| Old    | New      | No `entries`; the new tab shows the English `logs`                          |
+| New    | New      | The receiver reads `entries` and uses `logs[i]` for any line it cannot read |
 
-It keeps no recorded fixture, so a balance change never breaks it. To prove a change leaves the wording alone, record every line in both languages before and after, then compare the two files:
+Line and value checks on received entries keep an unknown key or a bad value from throwing; it falls back to the English line.
 
-```bash
-npm run test:ledger -- --record before.txt
-```
+## Saves and related text
 
-Each file is about 60 MB, so keep them outside the repository.
+- **No save holds the ledger.** It lives in the running page, capped at 500 lines, and starts empty when a voyage loads.
+- **Tiding records are saved sentences.** `TidingRecord.result` and `resultZh` in `src/lib/game/types.ts` are finished sentences built by the Tiding code, not ledger lines, and are stored in the save as before.
+- **Fleet's event log and screen text** are separate from the ledger catalog.
 
-### Stage 1: plumbing, no line converted (built)
+## Adding a line
 
-- `logEntry.ts` holds `LogLine` and the readers: `renderLog` for your own ledger, `renderShared` for another captain's. `logCatalog.ts` is empty.
-- Every ledger array is typed `LogLine[]`.
-- The captain detail reply sends `logs` and `entries`.
-- The notification filter and Fleet's Shipyard header check read the rendered English. Compare the header by key once `lifecycle.ts` is converted.
-- Tests read words through `english(logs)`, and cover an old reply, an unknown key and a bad value.
+Add the message to `logCatalog.ts`, recording the kind of each value and both language writers, then push its key from the engine. A tab on an older build shows a new or reworded line in English until it reloads.
 
-A transcript recorded before this stage matched one recorded after it, byte for byte.
+## Verification
 
-TypeScript accepts a `string[]` where a `LogLine[]` is expected, so declare new ledger arrays as `LogLine[]`.
+`npm run test:ledger` (`scripts/tests/integration.ledger.ts`) plays 3000 erratic seeded voyages and runs direct cases for the lines random play misses. It checks that:
 
-### Stage 2: convert the lines (built)
+- every catalog message, given every good, port, boon, and other named entity, is complete: no missing values, no Chinese in its English, no English in its Chinese, and correct plurals;
+- every message in the catalog is written by some voyage or direct case, except `tiding.lostReputation`, which exists for a future Reputation penalty Tiding that no current content produces;
+- no ledger line is still written as a plain sentence.
 
-All 14 files now write keys. Transcripts were compared after each file and matched, apart from the three `announce` lines in `workers.ts`. That switch was always off in the game, so only tests could produce those lines, and it is gone.
-
-The ledger suite now also checks that:
-
-- every message, given every good, port, boon and so on, is worded completely: no missing values, no Chinese in its English and no English in its Chinese;
-- every message in the catalog is written by some voyage or direct case, except `tiding.lostReputation`, since no Tiding takes Reputation today;
-- no line is still written as a sentence.
-
-While converting, each message's Chinese was also checked against what the old translator made of its English.
-
-To add a line, add its message to `logCatalog.ts` and write its key. A tab on an older build shows a new or reworded line in English until it reloads.
-
-### Stage 3: remove the old translator (built)
-
-- The translator, the tests that called it, and the string form of `LogLine` are gone. A ledger line is now only ever a key with its values.
-- Chat notification bubbles are plain text, so `NotificationItem.lines` still allows a string.
-- A tab left open since before stage 2 sends only sentences, so a Chinese reader on the new build sees that captain's details in English until the old tab reloads.
-
-A transcript recorded before this stage matched one recorded after it, byte for byte, in both languages.
-
-## Done when
-
-1. `npm run verify` and `npm run test:e2e` pass.
-2. A transcript recorded before each stage still matches, in both languages.
-3. Every catalog key that current content can produce is produced by the ledger sweep.
-4. Tests cover an old reply, an unknown key and a bad value in the captain detail popup.
-
-## Not included
-
-Saved Tiding records, Fleet's event log, and screen text outside the ledger.
+It keeps no recorded fixture, so balance changes do not break it. To prove a wording change leaves existing output alone, record a transcript before and after with `npm run test:ledger -- --record before.txt` and compare the files. Each is about 60 MB, so keep them outside the repository.

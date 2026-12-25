@@ -1,12 +1,10 @@
-// =====================================================================
-// [FLEET 03] The text Fleet's screens show, in English and Chinese.
+// The text Fleet's screens show, in English and Chinese.
 //
 // Kept here rather than in the shared UI dictionary, so Fleet adds nothing
 // to the strings Classic and Horizon read. Chinese follows the game's own
 // words (贡金 for Tribute, 房主 for host, 航段 for leg, 金币 for Gold), and
 // unit.fleet.ts checks that every entry has both languages and that no
 // Chinese line carries English.
-// =====================================================================
 import { FLEET_TERMS, type Bilingual, type FleetRoleId } from "./names";
 import { fleetNameList, fleetPortName } from "./events";
 import type { FormationView } from "./formation";
@@ -28,7 +26,7 @@ export const FLEET_UI = {
     en: "The host can charter this harbor as a fleet before the voyage begins.",
     zh: "启航之前，房主可以把本港组建成船队。",
   },
-  // [FLEET 12] The dock's short notes; each keeps its full sentence above
+  // The dock's short notes; each keeps its full sentence above
   // as a tooltip.
   charterWaitShort: { en: "The host can charter", zh: "房主可组建船队" },
   charterClosedShort: { en: "Needs the Shared Sea Chart", zh: "需要共享海图" },
@@ -50,7 +48,7 @@ export const FLEET_UI = {
   gold: { en: "Gold", zh: "金币" },
   openFleet: { en: "Fleet", zh: "船队" },
   guide: { en: "How a fleet sails", zh: "船队怎么玩" },
-  // [FLEET 13] The pages of the Fleet window, and the mark on the ones with
+  // The pages of the Fleet window, and the mark on the ones with
   // something this captain can do now.
   ordersPage: { en: "Orders", zh: "号令" },
   tradePage: { en: "Trade", zh: "订单" },
@@ -75,7 +73,7 @@ export const FLEET_UI = {
     en: "The fleet forms when the voyage begins.",
     zh: "启航之后，船队正式成形。",
   },
-  // [FLEET 06] Roles and Fleet Orders.
+  // Roles and Fleet Orders.
   roles: FLEET_TERMS.roles,
   rolePitch: {
     en: "Each captain may claim one role before the voyage. Roles are unique, and a ship without one sails as an ordinary member.",
@@ -103,7 +101,7 @@ export const FLEET_UI = {
   },
   nextEdict: { en: "Next leg's Edict", zh: "下个航段敕令" },
   scoutSight: { en: "Scout's sight", zh: "探路所见" },
-  // [FLEET 07] The Red Sails.
+  // The Red Sails.
   redSails: { en: "Red Sails", zh: "赤帆" },
   redSailsHunt: { en: "Hunt", zh: "出海猎杀" },
   redSailsHuntNote: {
@@ -125,7 +123,7 @@ export const FLEET_UI = {
     en: "A Warship's escort covers your port.",
     zh: "战船的护航覆盖了你的港口。",
   },
-  // [FLEET 08] Grand Commissions and Fleet Honor.
+  // Grand Commissions and Fleet Honor.
   commissions: FLEET_TERMS.commissions,
   honor: FLEET_TERMS.honor,
   commissionNoOpen: {
@@ -148,7 +146,7 @@ export const FLEET_UI = {
     zh: "贸易商船在航时，报酬多加一成。",
   },
   commissionHistory: { en: "Past commissions", zh: "以往的订单" },
-  // [FLEET 09] Fleet Talents and the Fleet Council.
+  // Fleet Talents and the Fleet Council.
   talents: FLEET_TERMS.talents,
   councilOpen: {
     en: "The Council sits on the opening round of a leg: vote for a Talent before the fleet sets sail.",
@@ -168,7 +166,7 @@ export const FLEET_UI = {
     en: "The majority buys it as the fleet sets sail; the Flagship, or the host, breaks a tie.",
     zh: "启航时由多数票买下；票数相同时由领航旗舰，没有旗舰则由房主决定。",
   },
-  // [FLEET 10] Fleet Tidings and the Imperial Audience.
+  // Fleet Tidings and the Imperial Audience.
   tidings: FLEET_TERMS.tidings,
   tidingNoTiding: {
     en: "No Tiding has reached the fleet on these waters.",
@@ -226,7 +224,7 @@ export const FLEET_UI = {
     zh: "进宫面圣在最后一次考核时进行。",
   },
   audienceDeliver: { en: "Deliver", zh: "交付" },
-  // [FLEET 11] Fleet Ensigns.
+  // Fleet Ensigns.
   ensigns: FLEET_TERMS.ensigns,
   ensignPitch: {
     en: "The host may set one Ensign for the voyage. Every lower Ensign still applies, and each one adds 10% Renown.",
@@ -245,7 +243,7 @@ export const FLEET_UI = {
   ensignCurrent: { en: "This voyage's Ensign", zh: "本航程船旗" },
 } as const satisfies Record<string, Bilingual>;
 
-// [FLEET 09] What each Talent does, for the Council panel. The Fleet log has
+// What each Talent does, for the Council panel. The Fleet log has
 // its own wording for a purchase, in ./events.
 export const FLEET_TALENT_HELP: Record<FleetTalentId, Bilingual> = {
   commerce_1: {
@@ -298,7 +296,7 @@ export const FLEET_TALENT_HELP: Record<FleetTalentId, Bilingual> = {
   },
 };
 
-// [FLEET 06] What each role does for its holder, apart from its Fleet Order.
+// What each role does for its holder, apart from its Fleet Order.
 export const FLEET_ROLE_PASSIVE: Record<FleetRoleId, Bilingual> = {
   flagship: {
     en: "Breaks tied Council and Tiding votes; sees the next leg's Edict.",
@@ -326,7 +324,7 @@ export function fleetText(entry: Bilingual, locale: FleetLocale): string {
   return locale === "zh" ? entry.zh : entry.en;
 }
 
-// [FLEET 06] What each Fleet Order does, for the order section of the Fleet
+// What each Fleet Order does, for the order section of the Fleet
 // dialog. The Fleet log has its own wording for the same effects, in
 // ./events, because a log line names the captain and the target.
 export const FLEET_ORDER_HELP: Record<FleetOrderId, Bilingual> = {
@@ -352,7 +350,7 @@ export const FLEET_ORDER_HELP: Record<FleetOrderId, Bilingual> = {
   },
 };
 
-// [FLEET 07] What each stage of the Red Sails means, for the Fleet dialog.
+// What each stage of the Red Sails means, for the Fleet dialog.
 export const RED_SAILS_STAGE_HELP: Record<RedSailsStageId, Bilingual> = {
   quiet: {
     en: "No pirates raid while the Red Sails fly this low.",
@@ -396,7 +394,7 @@ export function rescuePolicyText(
     : `${policy.count} per captain, whole voyage`;
 }
 
-// [FLEET 13] Where the voyage stands, for the top of the Fleet window.
+// Where the voyage stands, for the top of the Fleet window.
 export function fleetLegText(
   leg: number,
   legs: number,
@@ -432,7 +430,7 @@ export function arrearsText(gold: number, locale: FleetLocale): string {
 
 // "A fleet sails with two to four captains" with this harbor's count, for
 // the charter card when the harbor holds too few or too many.
-// [FLEET 04b] What a laid up captain is told: the leg their ship rejoins at,
+// What a laid up captain is told: the leg their ship rejoins at,
 // or that it sits out the rest of the voyage on the final leg.
 export function laidUpNoticeText(
   rejoinLeg: number | null,
@@ -453,7 +451,7 @@ export function captainCountText(count: number, locale: FleetLocale): string {
   return `A fleet sails with two to four captains. This harbor has ${count} ${count === 1 ? "captain" : "captains"}.`;
 }
 
-// [FLEET 05] Where this captain sails this round, in plain words: one line
+// Where this captain sails this round, in plain words: one line
 // for the Fleet dialog. The port and the fleetmates' names are the game's own.
 export function formationText(
   view: FormationView,
@@ -542,7 +540,7 @@ const REFUSALS: Record<string, Bilingual> = {
     en: "This harbor is not sailing as a fleet.",
     zh: "本港没有组建船队。",
   },
-  // [FLEET 06] Roles and Fleet Orders.
+  // Roles and Fleet Orders.
   role_taken: {
     en: "Another captain already holds that role.",
     zh: "这个分工已经有船长担任了。",
@@ -575,7 +573,7 @@ const REFUSALS: Record<string, Bilingual> = {
     en: "That is not a Fleet Role.",
     zh: "没有这项船队分工。",
   },
-  // [FLEET 07] The Red Sails.
+  // The Red Sails.
   not_warship: {
     en: "Only the Warship can hunt the Red Sails.",
     zh: "只有护航战船才能出海猎杀赤帆。",
@@ -588,7 +586,7 @@ const REFUSALS: Record<string, Bilingual> = {
     en: "The Red Sails are calm, with nothing to hunt.",
     zh: "赤帆已经平息，没什么可打的。",
   },
-  // [FLEET 08] Grand Commissions.
+  // Grand Commissions.
   unknown_commission: {
     en: "That commission is not open this leg.",
     zh: "本航段没有这份订单。",
@@ -605,7 +603,7 @@ const REFUSALS: Record<string, Bilingual> = {
     en: "Goods are delivered during the Trade Transaction.",
     zh: "货物要在交易阶段交付。",
   },
-  // [FLEET 09] Fleet Talents and the Fleet Council.
+  // Fleet Talents and the Fleet Council.
   unknown_talent: {
     en: "That Talent cannot be bought now.",
     zh: "现在买不了这项天赋。",
@@ -626,7 +624,7 @@ const REFUSALS: Record<string, Bilingual> = {
     en: "The Fleet Council is not sitting this round.",
     zh: "本回合船队会议没有召开。",
   },
-  // [FLEET 10] Fleet Tidings and the Imperial Audience.
+  // Fleet Tidings and the Imperial Audience.
   no_tiding: {
     en: "No Tiding is before the fleet this round.",
     zh: "本回合船队面前没有见闻。",
@@ -655,7 +653,7 @@ const REFUSALS: Record<string, Bilingual> = {
     en: "The Levy does not need any more of that good.",
     zh: "征课不再需要这种货物了。",
   },
-  // [FLEET 11] Fleet Ensigns.
+  // Fleet Ensigns.
   unknown_ensign: {
     en: "That is not a Fleet Ensign.",
     zh: "没有这面船旗。",

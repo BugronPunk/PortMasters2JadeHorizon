@@ -1,4 +1,3 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: realtime client (Socket.IO singleton)
 //
 // The realtime layer is attached to the same Next.js server, so this
@@ -6,7 +5,6 @@
 // separate URL or port to configure. The session cookie rides on the
 // handshake like on any other request, which is how the server knows
 // who is connecting (see authenticate in src/server/realtime.ts).
-// =====================================================================
 "use client";
 
 import { io, type Socket } from "socket.io-client";

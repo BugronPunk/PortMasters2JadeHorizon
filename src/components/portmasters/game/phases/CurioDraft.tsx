@@ -18,12 +18,12 @@ import {
   PhaseMark,
 } from "./PhaseShared";
 
-// [HORIZON 04] The curios an Imperial Assessment pass leaves on the
+// The curios an Imperial Assessment pass leaves on the
 // assessor's tray, three or two under Seal VII. One is kept for the rest of
 // the voyage; every curio in the offer leaves the deck with the choice, so a
 // voyage never repeats an offer. Personal like ModuleDraft, not a room
 // checkpoint: each captain draws from their own seeded deck.
-// [HORIZON 07] The Pilgrim opens the voyage on the same screen with two
+// The Pilgrim opens the voyage on the same screen with two
 // pieces instead of three, and the choice leads to the Sea Chart rather
 // than the Shipyard, since nothing has been sailed yet. The Fallen Prince
 // sees the pieces already aboard and hands one of them over.
@@ -112,7 +112,7 @@ export function CurioDraft({
         )}
       />
       {/* The tray holds two or three pieces, and a nearly empty deck can
-          leave one. The row centers whatever is on it. */}
+ leave one. The row centers whatever is on it. */}
       <ChoiceRow>
         {picks.map((c) => (
           <ChoiceCard

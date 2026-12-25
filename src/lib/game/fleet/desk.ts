@@ -1,10 +1,8 @@
-// =====================================================================
-// [FLEET 13] The captain's desk: what one captain may do for the fleet at
+// The captain's desk: what one captain may do for the fleet at
 // this moment, read from the fleet, their own save and where the room
 // stands. The Fleet window draws its buttons from it and the Fleet button
 // its mark, so the two never disagree. The server has the last word on
 // every action; this only decides what is offered.
-// =====================================================================
 import type { GameState } from "../types";
 import { audienceLevyDelivered, type FleetAudience } from "./audience";
 import { commissionDelivered, type FleetCommission } from "./commissions";

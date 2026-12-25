@@ -1,12 +1,10 @@
-// =====================================================================
-// [FLEET 05] What a phase advance carries for a fleet, and how each client
+// What a phase advance carries for a fleet, and how each client
 // applies it. The server adds at most one field to an advance
 // (fleetAdvance in src/server/realtime/fleet.ts): the Formation as the room
 // leaves the Sea Chart, and the Settlement verdict as it leaves Settlement.
 // usePhaseSync hands every advance to rememberFleetAdvance, and wraps the
 // transition it runs with withFleetAdvance, which returns the transition
 // itself in every harbor that is not a fleet.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import type { GameState } from "../types";
 import { withFleetVerdict, type FleetAdvance } from "./assessment";
@@ -23,9 +21,9 @@ import {
 } from "./verdicts";
 
 export type FleetAdvanceFields = {
-  // [FLEET 04] On the advance out of Settlement.
+  // On the advance out of Settlement.
   fleet?: FleetAdvance;
-  // [FLEET 05] On the advance out of the Sea Chart.
+  // On the advance out of the Sea Chart.
   fleetFormation?: FleetFormation;
 };
 

@@ -1,10 +1,9 @@
-// =====================================================================
 // Paints the harbor and strikes the mark of the game, into public/art, after
 // the blue and green landscapes of the Song court: ink at the crests, malachite
 // and azurite below them, mist at the foot of every fold, and gold where a
 // ridge turns.
 //
-//   npm run art:harbor
+// npm run art:harbor
 //
 // The mountains are a real place (harbor/world.ts), carved by water
 // (harbor/land.ts) and painted by shaders (harbor/shaders.ts), so both views
@@ -13,7 +12,6 @@
 // rock that stands nearer, and one brush goes over it all (harbor/hand.ts). The work happens in the
 // browser that the end to end tests already use, and is seeded, so a picture
 // comes out the same every time.
-// =====================================================================
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";

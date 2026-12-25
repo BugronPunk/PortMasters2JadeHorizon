@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { AgeBanner } from "./AgeBanner";
 import { Term } from "./Term";
 
-// [HORIZON 10] The day's voyage: one attempt, the same waters for everyone.
+// The day's voyage: one attempt, the same waters for everyone.
 // Under it stands the Age of the week, which holds for every voyage.
 export function DailyCard({
   daily,

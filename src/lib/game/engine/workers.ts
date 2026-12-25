@@ -1,20 +1,12 @@
-// =====================================================================
 // Artisans: hiring, dismissal, task assignment, production, and the two
-// round end bills (wages, then ship maintenance) that can bankrupt a
-// captain who overextended their crew.
+// round end bills (wages, then ship maintenance).
 //
-// The roster is driven off WORKER_TYPES rather than a hardcoded branch per
-// artisan, so a charter that opens a new artisan type is hirable, payable
-// and assignable without touching this file.
+// The roster is driven off WORKER_TYPES rather than a branch per artisan.
 //
-// Wages price through getHireCost in ./pricing, which is the single source
-// of truth for what an artisan actually costs per round. fireWorker's
-// severance does NOT: it reads the raw WAGES table, so with
-// the Artisan's Workshop module equipped, hiring and payroll cost more
-// while severance does not. That inconsistency predates this split and is
-// pinned by a test in scripts/tests/unit.workers.ts so it cannot change
-// silently, but it is a balance question rather than a bug to fix here.
-// =====================================================================
+// Wages price through getHireCost in ./pricing. fireWorker's severance adds
+// one raw wage (WAGES table) rather than the module adjusted hire cost, so
+// the Artisan's Workshop module makes hiring and payroll cost more while
+// severance does not; pinned by scripts/tests/unit.workers.ts.
 import type { LogLine } from "../logEntry";
 import {
   PRODUCTS_TIER1,
@@ -27,12 +19,12 @@ import {
 import type { GameState } from "../types";
 import { canPay, hasCurio, hasModule, lineLit, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
-import { getHireCost, maintenanceDue } from "./pricing";
+import { getHireCost, hireQuote, maintenanceDue } from "./pricing";
 
 // The goods that come out of a kiln or a forge.
 const KILN_GOODS = new Set<string>(PRODUCTS_TIER1);
 
-// [HORIZON 04] The curios that make a new hire arrive already skilled, and
+// The curios that make a new hire arrive already skilled, and
 // which artisans each one covers.
 const SKILLED_HIRE_CURIOS: Record<string, readonly WorkerTypeId[]> = {
   weavers_thimble: ["weaver", "master"],
@@ -55,7 +47,7 @@ function hireSkillSource(
 }
 
 export function hireWorker(state: GameState, type: string, logs: LogLine[]) {
-  const wage = getHireCost(state, type);
+  const wage = hireQuote(state, type);
   if (!canPay(state, wage)) {
     logs.push({ key: "workers.cantHire" });
     return;
@@ -153,7 +145,7 @@ export function assignTask(
 
 export function processProduction(state: GameState, logs: LogLine[]) {
   const bonus = state.modifierFlags.worker_bonus_production || 0;
-  // [HORIZON 04] The Foreman's Whistle promotes after the first item.
+  // The Foreman's Whistle promotes after the first item.
   const promoteAt = hasCurio(state, "foremans_whistle") ? 1 : 2;
   // Every artisan type, whether or not this tier has unlocked it: a captain
   // can only ever have hired an unlocked one, and an empty list costs nothing.
@@ -168,7 +160,7 @@ export function processProduction(state: GameState, logs: LogLine[]) {
         const base = w.isSkilled ? 2 : 1;
         let amt = base + bonus;
         if (hasModule(state, "artisans_workshop")) amt += 1;
-        // [HORIZON 05] The Crew line capstone: every working artisan makes one
+        // The Crew line capstone: every working artisan makes one
         // extra item, the same flat shape as the workshop module above.
         if (lineLit(state, "crew", 3)) amt += 1;
         // Kiln Transmutation: the whole batch, extras and all, may come out
@@ -222,7 +214,7 @@ export function processProduction(state: GameState, logs: LogLine[]) {
 
 // The Silk a Mulberry Deck spins at Settlement: 1, and 1 more for every 4
 // already aboard, up to 3.
-export function mulberrySilk(state: GameState): number {
+function mulberrySilk(state: GameState): number {
   return Math.min(3, 1 + Math.floor((state.inventory["Silk"] || 0) / 4));
 }
 

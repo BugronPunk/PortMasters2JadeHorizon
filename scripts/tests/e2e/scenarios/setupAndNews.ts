@@ -1,4 +1,3 @@
-// =====================================================================
 // The setup windows and the News window in a real browser.
 //
 // Both setup windows open ready to go: a name already filled in, the first
@@ -6,7 +5,6 @@
 // The News window keeps what came up during the session under its round,
 // marks what is new, and can show the ledger or the messages alone. The last
 // test answers a Tiding with the answer only one origin has.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage } from "../browser";

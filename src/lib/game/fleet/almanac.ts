@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 11] The Fleet pages of the Almanac (docs/FLEET_PLAN.md, section
+// The Fleet pages of the Almanac (docs/FLEET_PLAN.md, section
 // 11). Every named part of the mode in one place, in both tongues: the
 // roles and their orders, the twelve Talents, the Fleet Tidings, the eight
 // Ensigns and the five Fleet Merits.
@@ -8,7 +7,6 @@
 // belongs to the harbor and to the fleet, not to one captain's luck, so a
 // captain who has never sailed does not have to find them first. The
 // Almanac shows this tab only while Fleet is switched on.
-// =====================================================================
 import { MERITS } from "../merits";
 import { FLEET_ENSIGN_RULES, fleetEnsignRoman } from "./ensigns";
 import {

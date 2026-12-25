@@ -1,9 +1,7 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: shared realtime event & board payload types
 // Imported by both the Socket.IO server (src/server/realtime.ts) and the
 // client realtime layer / React hooks (without pulling socket.io-client
 // into Node server code).
-// =====================================================================
 import type { PublicUser } from "./publicUser";
 import type { VoyageOutcome } from "./game/types";
 
@@ -23,7 +21,7 @@ export type GameStatusUpdate = {
   gameOver: boolean;
   // Null while sailing or from older clients; outcomeOf() derives fallback when absent.
   outcome?: VoyageOutcome | null;
-  // [MANIFEST 09: House Rally] Effective Captain Origin for a Horizon
+  // Effective Captain Origin for a Horizon
   // voyage (the Free Trader when not chosen yet), null outside Horizon.
   origin?: string | null;
   at: number;
@@ -46,10 +44,10 @@ export type VoyageStanding = {
   bankrupt: boolean;
   renownLevel: number;
   xpGained: number;
-  // [MANIFEST 09: House Rally] Whether this captain's Renown included the
+  // Whether this captain's Renown included the
   // shared origin rally bonus.
   houseRally?: boolean;
-  // [MANIFEST 10: Ages of the Ledger] Flat bonus Renown included from Age
+  // Flat bonus Renown included from Age
   // of the Lender backings, if any.
   ageRenownBonus?: number;
   leveledUp: boolean;

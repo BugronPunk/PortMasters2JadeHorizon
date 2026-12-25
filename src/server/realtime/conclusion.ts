@@ -1,6 +1,4 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: voyage conclusion, standings, & Renown
-// =====================================================================
 import { db } from "../../lib/db";
 import { BROKERS_FAVOR_UNLOCK_LEVEL } from "../../lib/game/constants";
 import {
@@ -15,7 +13,7 @@ import {
   roundsFor,
 } from "../../lib/game/difficulty";
 import { checkSave, describeFindings } from "../../lib/game/integrity";
-// [FLEET 11] A chartered fleet's voyage carries an Ensign and its own
+// A chartered fleet's voyage carries an Ensign and its own
 // merits. The row only exists when the harbor sailed as a fleet.
 import {
   FLEET_TRIUMPH_REPUTATION,
@@ -59,7 +57,7 @@ type SnapshotData = {
   maxRounds: number;
   legsCleared: number;
   origin: string | null;
-  // [MANIFEST 10: Ages of the Ledger] Bonus Renown banked from Age of the
+  // Bonus Renown banked from Age of the
   // Lender backings during the voyage, clamped to its own cap.
   ageLenderRenown: number;
   route: string;
@@ -170,7 +168,7 @@ function finishedCaptains(
   return finished;
 }
 
-// [FLEET 11] The fleet's own row, if this harbor sailed as one: the Ensign its
+// The fleet's own row, if this harbor sailed as one: the Ensign its
 // captains set, and its outcome for the merits and the triumph bonus. A
 // malformed row reads as no fleet and never blocks the conclusion.
 async function loadFleet(roomId: string, voyageEpoch: number) {
@@ -352,7 +350,7 @@ async function recordVoyage({
   });
 }
 
-// [MANIFEST 11: Captain's Rival] Record the head to head for every pair
+// Record the head to head for every pair
 // of honest captains who finished this voyage together. Forged finishers
 // are left out entirely so a doctored save never writes a permanent
 // record against another captain, and a failure here never blocks the
@@ -481,7 +479,7 @@ export async function maybeConcludeVoyage(
       ),
     );
   }
-  // [MANIFEST 09: House Rally] Once, from the final saved origins of every
+  // Once, from the final saved origins of every
   // captain seated in a multiplayer Horizon harbor. A solo or Classic
   // voyage never rallies.
   const houseRally =
@@ -498,7 +496,7 @@ export async function maybeConcludeVoyage(
   for (const f of finished) {
     const forged = isForged(f.userId);
     const snap = snapshots.get(f.userId)!;
-    // [FLEET 11] A captain in a chartered fleet earns Renown at the
+    // A captain in a chartered fleet earns Renown at the
     // Ensign's rate, and a Fleet Triumph adds its Reputation before the
     // multipliers.
     const inFleet =
@@ -506,14 +504,14 @@ export async function maybeConcludeVoyage(
       fleetState.captains.some((c) => c.userId === f.userId);
     const fleetEnsign = inFleet ? (fleetState?.ensign ?? 0) : 0;
     const fleetTriumph = inFleet && fleetState?.outcome === "triumph";
-    // [MANIFEST 09: House Rally] Captains in the shared origin majority
+    // Captains in the shared origin majority
     // multiply their Renown alongside the difficulty, seal, and fleet
     // multipliers.
     const rallyMultiplier = houseRallyBonusMultiplier(
       snap.origin,
       houseRallyOrigin,
     );
-    // [MANIFEST 10: Ages of the Ledger] Age of the Lender's bonus is direct
+    // Age of the Lender's bonus is direct
     // Renown banked during the voyage, added flat after the multipliers.
     const ageRenownBonus = forged ? 0 : snap.ageLenderRenown;
     const xpGained = forged

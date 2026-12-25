@@ -1,5 +1,4 @@
-// =====================================================================
-// [MANIFEST 17: Quick Start Match] Pure rules for matching solo captains
+// Pure rules for matching solo captains
 // into open public harbors.
 //
 // The matching itself lives on the server (src/server/quickStartQueue.ts),
@@ -7,7 +6,6 @@
 // function with no database or framework imports, so it can be checked
 // directly in the unit suite. Only open public rooms that are not solo or
 // daily, and still have space below the four captain cap, are eligible.
-// =====================================================================
 
 // A public harbor is full at four captains. Rooms at one, two or three
 // members may receive a queued captain; a room at four may not.

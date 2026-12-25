@@ -19,7 +19,7 @@ import { Term } from "../Term";
 import { roundDues } from "./roundDues";
 
 /**
- * [HORIZON 03] What the assessor will ask for next, and how the captain stands
+ * What the assessor will ask for next, and how the captain stands
  * against it. The demand is scaledDemand's, every adjustment already applied,
  * so the figure here is the one the captain is held to.
  *

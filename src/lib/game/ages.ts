@@ -1,5 +1,4 @@
-// =====================================================================
-// [MANIFEST 10: Ages of the Ledger] The rotating schedule and the three
+// The rotating schedule and the three
 // small emphases on the peer economy tools.
 //
 // The schedule is a pure function of the UTC clock: a fixed anchor and a
@@ -8,7 +7,6 @@
 // current age from the same instant. Each effect is opt in through an
 // explicit optional age argument on the engine function that applies it,
 // so existing callers that omit the age keep their exact old behavior.
-// =====================================================================
 
 export type AgeId = "lender" | "trader" | "broker";
 
@@ -99,7 +97,7 @@ export function ageDaysRemaining(
   );
 }
 
-// ----- Age of the Lender -----
+// Age of the Lender
 // One extra Renown per ten Gold of a pledge that came back untouched, at
 // least one, capped per voyage so two captains cannot farm each other.
 const AGE_LENDER_GOLD_PER_RENOWN = 10;
@@ -127,7 +125,7 @@ export function ageLenderRenownBonusFor(
   return Math.max(0, Math.min(raw, AGE_LENDER_RENOWN_CAP - already));
 }
 
-// ----- Age of the Trader -----
+// Age of the Trader
 export const AGE_TRADER_REPUTATION_PER_TRADE = 1;
 export const AGE_TRADER_MAX_TRADES = 5;
 
@@ -136,7 +134,7 @@ export function clampAgeTraderTrades(value: unknown): number {
   return Math.max(0, Math.min(AGE_TRADER_MAX_TRADES, Math.floor(n)));
 }
 
-// ----- Age of the Broker -----
+// Age of the Broker
 export const AGE_BROKER_COMMISSION_MULTIPLIER = 0.75;
 
 export function brokersFavorCommissionForAge(

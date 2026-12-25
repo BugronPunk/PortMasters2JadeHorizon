@@ -1,8 +1,6 @@
-// =====================================================================
-// [BILINGUAL] Locale infrastructure for English / Chinese bilingual UI.
+// Locale infrastructure for English / Chinese bilingual UI.
 // Per player, stored in localStorage, so two captains in the same harbor
 // can each read the game in their own language.
-// =====================================================================
 "use client";
 
 import {
@@ -47,7 +45,7 @@ function readStoredLocale(): Locale {
   return "en";
 }
 
-// ----- Context -----
+// Context
 
 interface LocaleCtx {
   locale: Locale;
@@ -115,7 +113,7 @@ export function useLocale() {
   return useContext(Ctx);
 }
 
-// ----- Game data helpers -----
+// Game data helpers
 
 // Pick the right field from a game item that carries both name/nameZh,
 // desc/descZh, etc. Falls back to the English field when Chinese is

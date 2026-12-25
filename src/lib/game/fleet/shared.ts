@@ -1,7 +1,5 @@
-// =====================================================================
 // What the Fleet rule files share: who may act, and how a stored row is
 // read back without trusting it.
-// =====================================================================
 
 // The captain behind a move, or why they may not make one: the voyage is
 // over, they are not of this fleet, or their ship is laid up.

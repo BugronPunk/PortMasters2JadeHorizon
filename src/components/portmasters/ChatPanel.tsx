@@ -46,7 +46,7 @@ export function ChatPanel({
   other?: PublicUser;
   initialMessages?: ChatMessage[];
   className?: string;
-  // [MANIFEST 14: Harbor Watch] Set only for the room mode instance, only
+  // Set only for the room mode instance, only
   // while the host has muted this captain. A muted captain keeps reading
   // room chat live same as anyone; they just can't post to it until the
   // voyage ends, which is enforced again server side regardless of this
@@ -122,7 +122,7 @@ export function ChatPanel({
       if (otherId && peerId !== otherId) return;
       add(message);
     };
-    // [MANIFEST 14: Harbor Watch] Defensive: the disabled prop already hides
+    // Defensive: the disabled prop already hides
     // the input the moment a mute takes effect, so this should be
     // unreachable in ordinary use. It only ever fires for a stale client.
     const onMuted = (data: { roomId: string }) => {

@@ -1,6 +1,6 @@
 "use client";
 
-// [HORIZON 10] The day's board. Ranked by legs cleared, then Reputation,
+// The day's board. Ranked by legs cleared, then Reputation,
 // then Gold (see compareDailyResults in src/lib/game/daily.ts). At launch
 // it only names captains this account has sailed with, so the Lobby card,
 // the board dialog and the endgame all read the same rows the API ranks.

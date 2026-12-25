@@ -1,9 +1,7 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: persistent Loan, Backing, and Redirect state
 // Reads and writes directly against the Loan table inside the room lock
 // (scoped by roomId + voyageEpoch) so server restarts and concurrent
 // repayments or backing pledges cannot drift out of sync.
-// =====================================================================
 import { db } from "../../lib/db";
 import { computeBackingResolution } from "../../lib/game/backing";
 import type { OutstandingLoan } from "../../lib/realtimeTypes";

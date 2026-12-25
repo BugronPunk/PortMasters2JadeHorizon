@@ -1,4 +1,3 @@
-// =====================================================================
 // The moderation rules behind the admin console (src/lib/admin/rules.ts):
 // the permission matrix every console route enforces, the ban reason
 // normalizer, and the throttle that slows down guesses at the admin key.
@@ -9,7 +8,6 @@
 // scripts/tests/e2e/scenarios/adminConsole.ts.
 //
 // Run with: npm run test:admin
-// =====================================================================
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   buildCaptainFile,
@@ -292,7 +290,7 @@ test("accounts are throttled independently and a success clears the slate", () =
   assert(t.check("a").allowed, "a is clear after a correct key");
 });
 
-// [BILINGUAL] The moderation log stores the server's own English note on a
+// The moderation log stores the server's own English note on a
 // clear ("removed 1 entry", "removed 3 entries"), and the console translates
 // it for a Chinese reader. The singular once slipped past a plural pattern.
 suite("moderation log notes in Chinese");
@@ -348,7 +346,7 @@ test("sign up, harbor and Daily Voyage refusals all read in Chinese", () => {
   }
 });
 
-// ========== The captain roster file ==========
+// The captain roster file
 // A real hashPassword output has this shape: 32 hex characters of salt and
 // 128 of hash. Two different ones stand in for two different passwords.
 const HASH = "0123456789abcdef".repeat(2) + ":" + "fedcba9876543210".repeat(8);

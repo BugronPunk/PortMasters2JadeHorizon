@@ -1,11 +1,9 @@
-// =====================================================================
 // Spins up a real, isolated instance of the app (its own SQLite file, its
 // own port) for the E2E scenario suite to drive with an actual browser.
 // Isolated rather than pointed at the developer's own database so a test
 // run can never collide with, or leave debris in, whatever that database is
 // being used for by hand, and so scenarios that need a saturated 500 entry
 // ledger or dozens of rounds don't pollute a real save.
-// =====================================================================
 import { spawn, type ChildProcess } from "child_process";
 import { existsSync, unlinkSync } from "fs";
 import { join } from "path";
@@ -19,7 +17,7 @@ export type TestServer = {
 
 export const E2E_ADMIN_KEY = "e2e harbor master key";
 
-export type TestServerOptions = {
+type TestServerOptions = {
   // Whether Fleet Voyage is switched on for this instance. Always set
   // explicitly (never inherited) so a developer's own .env cannot change
   // which build the scenarios run against.

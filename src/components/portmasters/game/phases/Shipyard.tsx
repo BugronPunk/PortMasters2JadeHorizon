@@ -53,7 +53,7 @@ export function Shipyard({
   const zh = locale === "zh";
   const topLevel = maxShipLevel(game);
   const canUpgrade = game.shipLevel < topLevel;
-  // [HORIZON 02] The same helper upgradeShip charges through, so the
+  // The same helper upgradeShip charges through, so the
   // Shipyard trait's discount shows on the button and in the charge alike.
   const upgCost = canUpgrade ? shipUpgradePrice(game) : 0;
   const affordable = canPay(game, upgCost);

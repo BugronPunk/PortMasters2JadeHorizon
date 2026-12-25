@@ -1,4 +1,4 @@
-// [BILINGUAL] A small toggle that switches between English and Chinese.
+// A small toggle that switches between English and Chinese.
 // Placed on the sign in card and in every screen's header, so a captain can
 // switch at any time without leaving the current screen. It shows only the
 // language it will switch to, in that language, so whoever needs it can

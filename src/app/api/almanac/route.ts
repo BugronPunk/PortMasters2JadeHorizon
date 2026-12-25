@@ -1,4 +1,4 @@
-// [HORIZON 09] GET /api/almanac: the captain's book, every catalogue entry
+// GET /api/almanac: the captain's book, every catalogue entry
 // with its unlock level and whether it has been seen and used, plus the last
 // fifty voyages. POST /api/almanac: merge the discoveries one game state
 // produced into the account's stored book.

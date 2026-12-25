@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 03] Fleet's effects on a captain's own save.
+// Fleet's effects on a captain's own save.
 //
 // The fleet state lives on the server; each captain's purse lives in their
 // own Horizon save, which only their own client changes. When the server
@@ -7,7 +6,6 @@
 // Venture contribution is applied by contributeToVenture. No ledger line is
 // written, so Fleet adds nothing to the ledger catalog Classic and Horizon
 // rely on; the deposit appears in the Fleet log instead.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import { WORKER_TYPES } from "../constants";
 import { hasCurio } from "../engine/core";
@@ -27,7 +25,7 @@ export function applyFleetDeposit(state: GameState, amount: number): number {
   return taken;
 }
 
-// [FLEET 08] Takes goods the server has recorded as delivered to a Grand
+// Takes goods the server has recorded as delivered to a Grand
 // Commission from the captain's hold, and returns what was taken. The server
 // has already checked the units against the save it last stored; if the hold
 // has shrunk since, it is emptied rather than pushed below zero.
@@ -43,8 +41,8 @@ export function applyFleetDelivery(
   return taken;
 }
 
-// [FLEET 04b] What this round's Settlement will charge in wages, reckoned
-// exactly as payWages reckons them. [FLEET 06] Open the Stores pays this part
+// What this round's Settlement will charge in wages, reckoned
+// exactly as payWages reckons them. Open the Stores pays this part
 // of a captain's bills from the Treasury.
 export function settlementWages(state: GameState): number {
   return WORKER_TYPES.reduce(
@@ -54,14 +52,14 @@ export function settlementWages(state: GameState): number {
   );
 }
 
-// [FLEET 04b] What this round's Settlement will charge: every artisan's wage
+// What this round's Settlement will charge: every artisan's wage
 // and the ship's maintenance, reckoned exactly as payWages and
 // payMaintenance reckon them.
 export function settlementBills(state: GameState): number {
   return settlementWages(state) + maintenanceDue(state);
 }
 
-// [FLEET 04b] How far the purse falls short of those bills; 0 when it covers
+// How far the purse falls short of those bills; 0 when it covers
 // them. A purse a fine or a tax bill left in debt falls short by the debt as
 // well, or the Rescue would be spent and the captain still go bankrupt. A
 // captain's client reports this while in Settlement, and it is the Gold a
@@ -70,13 +68,13 @@ export function settlementShortfall(state: GameState): number {
   return Math.max(0, settlementBills(state) - state.money);
 }
 
-// [FLEET 04b] Whether the captain's own Jade Cicada will see them through a
+// Whether the captain's own Jade Cicada will see them through a
 // bankruptcy first, in which case the fleet does not spend a Rescue on them.
 export function holdsJadeCicada(state: GameState): boolean {
   return hasCurio(state, "jade_cicada");
 }
 
-// [FLEET 04b] Brings a laid up ship back into the fleet at the Shipyard of
+// Brings a laid up ship back into the fleet at the Shipyard of
 // the round the fleet has reached, with the rejoining Gold. Modules, curios,
 // cargo and artisans stay aboard. The Assessments the fleet settled while it
 // was laid up take the fleet's own results, so the captain's card moves on to

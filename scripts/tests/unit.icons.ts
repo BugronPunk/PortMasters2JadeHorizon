@@ -1,4 +1,3 @@
-// =====================================================================
 // Every pictograph the game shows is one of the harbor's own icons, and
 // every named thing has an icon that nothing else shares.
 //
@@ -8,7 +7,6 @@
 // scripts/drawings/harborIcons.ts.
 //
 // Run with: npx tsx scripts/tests/unit.icons.ts
-// =====================================================================
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";

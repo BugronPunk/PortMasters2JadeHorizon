@@ -1,4 +1,3 @@
-// =====================================================================
 // Mode isolation sweep for Classic and Horizon Voyages.
 //
 // Fleet Voyage is built beside Classic and Horizon, never through them.
@@ -11,7 +10,6 @@
 // hook is set none ever appears on the state.
 //
 // Run with: npx tsx scripts/tests/integration.isolation.ts
-// =====================================================================
 import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { createHash } from "node:crypto";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
@@ -392,7 +390,7 @@ function play(spec: Spec): Voyage {
   const badLogs = text.filter(
     (line) => !line.trim() || /undefined|NaN|\[object Object\]/.test(line),
   );
-  // [BILINGUAL] Each ledger line is a key with its values, worded in either
+  // Each ledger line is a key with its values, worded in either
   // language when it is shown. Every tier, origin and seal writes its own lines, so the sweep
   // is the widest net for one that shipped without its Chinese. Roman
   // numerals (seal and Ensign levels) are not English words.

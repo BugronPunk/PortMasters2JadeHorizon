@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 10] Imperial Audience 进宫面圣 (docs/FLEET_PLAN.md, section 10).
+// Imperial Audience 进宫面圣.
 //
 // On Monsoon Season the final Assessment is not the Tribute alone: the
 // Emperor asks for three things at once, a Tribute, a Levy and a Feat. The
@@ -13,7 +12,6 @@
 // The goods live in each captain's own save, so the server records a Levy
 // delivery against the captain's stored hold and the delivering client then
 // takes the goods from its own save, the same shape as a commission.
-// =====================================================================
 import { createRng, shuffle } from "../rng";
 import { COMMISSION_LINE_GOODS, commissionLinesForLeg } from "./commissions";
 import type { FleetEvent } from "./events";
@@ -195,7 +193,7 @@ export function deliverLevy(
 // Settles the Audience once the Tribute has been paid: the Levy must be
 // complete and the Treasury must still hold the Feat. All three passing
 // earns the fleet's triumph; anything else impounds it. Without an Audience
-// row (a voyage from before this wave, or a fleet that never drew one) the
+// row (a voyage from an older build, or a fleet that never drew one) the
 // final Assessment stands as a plain triumph, as on every other tier.
 export function evaluateFleetAudience(state: FleetState): FleetEvent[] {
   if (state.outcome) return [];

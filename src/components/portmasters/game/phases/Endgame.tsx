@@ -51,7 +51,7 @@ export function Endgame({
   const { locale } = useLocale();
   const zh = locale === "zh";
   // Mirrors the same rank shown in the Captain's Ledger (see
-  // merchantRatingForScore in engine.ts). [HORIZON 03] An impounded ship has
+  // merchantRatingForScore in engine.ts). An impounded ship has
   // no rank at all, and a default is checked next since it is the one case a
   // plain score lookup cannot capture on its own.
   let rating: string;

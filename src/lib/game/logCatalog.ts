@@ -1,8 +1,6 @@
-// =====================================================================
-// [LEDGER] The message catalog: every ledger line the engine writes, as a
+// The message catalog: every ledger line the engine writes, as a
 // key and its values, worded here in both languages. Grouped by the file
 // that writes it. See docs/LEDGER_PLAN.md.
-// =====================================================================
 import {
   APP_NAME,
   APP_NAME_ZH,
@@ -55,7 +53,7 @@ export type LogMessage = {
   zh: (p: never) => string;
 };
 
-// ----- Names -----
+// Names
 // The validators in logKinds only let known identifiers through.
 function byId<T extends { id: string }>(table: readonly T[], id: string): T {
   return table.find((entry) => entry.id === id) as T;
@@ -93,7 +91,7 @@ const gold = (en: (n: number) => string, zh: (n: number) => string) =>
   );
 
 export const LOG_CATALOG = {
-  // ===== Shared by more than one file =====
+  // Shared by more than one file
   "writ.spent": fixed("📜 The Imperial Writ is spent.", "📜 皇命恩诏已用去。"),
   "assessment.commends": fixed(
     `🏆 The Emperor commends your voyage: +${FINAL_ASSESSMENT_REPUTATION} Reputation.`,
@@ -126,13 +124,13 @@ export const LOG_CATALOG = {
     },
   ),
 
-  // ===== fleet =====
+  // fleet
   "fleet.theft": gold(
     (n) => `👑 The Lord of the Red Sails takes ${n} Gold from your hold.`,
     (n) => `👑 赤帆首领从你的货舱夺走 ${n} 金币。`,
   ),
 
-  // ===== convoyState =====
+  // convoyState
   "convoy.needGold": msg(
     { need: num, have: num },
     (p) => `❌ Need ${p.need} Gold to back that Convoy Venture, have ${p.have}`,
@@ -157,7 +155,7 @@ export const LOG_CATALOG = {
       `⚓ 同舟投资已取消：本港另一项同舟投资已经占用了这段航程的唯一机会。本金全部退回：${n} 金币`,
   ),
 
-  // ===== pirates =====
+  // pirates
   "pirates.secondSail": fixed(
     "🏴‍☠️ A second sail appeared in the final leg, and this one found you.",
     "🏴‍☠️ 终局航段又出现一叶帆影，这一艘盯上了你。",
@@ -194,7 +192,7 @@ export const LOG_CATALOG = {
     (n) => `🛡️ 花 ${n} 金币雇下护航。本回合确保平安通过。`,
   ),
 
-  // ===== backingState =====
+  // backingState
   "backing.needGold": msg(
     { need: num, have: num },
     (p) => `❌ Need ${p.need} Gold to back that loan, have ${p.have}`,
@@ -242,7 +240,7 @@ export const LOG_CATALOG = {
       `🛡️ 担保人 ${p.backer} 为 ${p.borrower} 补上了 ${p.gold} 金币的亏空。`,
   ),
 
-  // ===== origins =====
+  // origins
   "origin.pilgrimCurios": fixed(
     "🏺 The Pilgrim's road begins with jade: choose one of two curios to carry from the first day.",
     "🏺 朝圣香客之路自玉而起：从两件玉制珍玩中择一件，自第一日起随身。",
@@ -311,7 +309,7 @@ export const LOG_CATALOG = {
     "🪑 虽无冠冕，旧臣仍奉上 30 金币，考核使也要先问你愿应何种要求。每个航段开始时，请在海图上作出选择。",
   ),
 
-  // ===== barter =====
+  // barter
   "barter.ageTrader": msg(
     { reputation: num },
     (p) =>
@@ -372,7 +370,7 @@ export const LOG_CATALOG = {
   ),
   "barter.ended": fixed("⏭️ Barter ended", "⏭️ 易物已结束"),
 
-  // ===== aid =====
+  // aid
   "aid.lentToYou": msg(
     { name: text, gold: num },
     (p) =>
@@ -435,7 +433,7 @@ export const LOG_CATALOG = {
     (p) => `💰 已结清对 ${p.name} 的借款：${p.gold} 金币`,
   ),
 
-  // ===== market =====
+  // market
   "market.tidewatch": fixed(
     "🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins the Port Purchase board, every round, for the rest of this voyage.",
     "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的每个回合，港口采购板都会多出一批货物。",
@@ -540,7 +538,7 @@ export const LOG_CATALOG = {
     (p) => `✅ 港口采购结束，共购入 ${p.n} 批`,
   ),
 
-  // ===== workers =====
+  // workers
   "workers.cantHire": fixed(
     "❌ Insufficient funds to hire artisans!",
     "❌ 资金不足，雇不起匠人！",
@@ -690,7 +688,7 @@ export const LOG_CATALOG = {
     (n) => `⚠️ 已无金币支付 ${n} 金币的船只维护费`,
   ),
 
-  // ===== boons =====
+  // boons
   "boons.gold": gold(
     (n) => `💰 Boon applied: Gained ${n} Gold!`,
     (n) => `💰 福缘生效：获得 ${n} 金币！`,
@@ -830,7 +828,7 @@ export const LOG_CATALOG = {
     (p) => `🔄 已更换船只模块选项：新增 ${p.fresh} 个，保留上一批 ${p.kept} 个`,
   ),
 
-  // ===== orders =====
+  // orders
   "orders.short": msg(
     { good, n: num },
     (p) => `❌ Inventory short! Need ${p.good}×${p.n}`,
@@ -1065,7 +1063,7 @@ export const LOG_CATALOG = {
       `⚖️ 朝廷征课在${portZh(p.port)}等候：${goodsZh(p.items)}，报酬 ${p.reward} 金币。请在结算前送达，否则考核失败。`,
   ),
 
-  // ===== horizon: the temple, the chart and Tidings =====
+  // horizon: the temple, the chart and Tidings
   "temple.offer": fixed(
     "⛩️ The temple keeper sets a tray of jade before you, for a price that rises with each leg.",
     "⛩️ 庙祝在你面前摆出一盘玉制珍玩，价钱随航段递增。",
@@ -1267,7 +1265,7 @@ export const LOG_CATALOG = {
     (p) => `⚖️ 朝廷考核使本回合在${portZh(p.port)}等候。`,
   ),
 
-  // ===== horizon: the Assessment =====
+  // horizon: the Assessment
   "assessment.header": msg(
     { leg: num },
     (p) => `\n⚖️=== Imperial Assessment · Leg ${p.leg} ===`,
@@ -1388,7 +1386,7 @@ export const LOG_CATALOG = {
     "🪲 翠玉金蝉轻鸣：债主取走你手中的一切，航程以 0 金币继续。",
   ),
 
-  // ===== lifecycle =====
+  // lifecycle
   "round.header": msg(
     { round: num },
     (p) => `\n📊=== Round ${p.round} Summary ===`,
@@ -1442,6 +1440,10 @@ export const LOG_CATALOG = {
   "tax.noProfit": fixed(
     "🏛️ No profit, no income tax due",
     "🏛️ 没有利润，无需缴纳所得税",
+  ),
+  "tax.tooSmall": fixed(
+    "🏛️ Profit too small to tax, no income tax due",
+    "🏛️ 利润微薄，不足以计税，无需缴纳所得税",
   ),
   "tax.vatSoFar": gold(
     (n) => `🧾 VAT paid so far this voyage: ${n} Gold`,

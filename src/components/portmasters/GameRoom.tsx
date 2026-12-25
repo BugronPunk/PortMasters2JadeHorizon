@@ -104,10 +104,10 @@ export function GameRoom({
       room.id,
       socket,
       me.id,
-      // [HORIZON 01] The room's own mode and solo flag, so a fresh state is
+      // The room's own mode and solo flag, so a fresh state is
       // born in the right voyage even before the state endpoint answers.
-      // [HORIZON 07] A solo room's origin rides along for the same reason.
-      // [HORIZON 08, 10] So do the seal, the daily day key (which replaces the
+      // A solo room's origin rides along for the same reason.
+      // So do the seal, the daily day key (which replaces the
       // personal seed with the shared day seed), and the shared chart override.
       {
         mode: room.mode,
@@ -513,7 +513,7 @@ export function GameRoom({
       });
       return;
     }
-    // [HORIZON 10] The server refuses to restart a Daily Voyage. Catch it here
+    // The server refuses to restart a Daily Voyage. Catch it here
     // too, so the shortcut and every restart entry point answer immediately
     // instead of opening a confirm that can only fail.
     if (room.dailyKey) {
@@ -732,7 +732,7 @@ export function GameRoom({
           underWay ? setLeaveConfirmOpen(true) : void handleLeave()
         }
       >
-        {/* [FLEET 12] The Fleet dock has the header's second line to itself.
+        {/* The Fleet dock has the header's second line to itself.
             FleetLayer renders nothing outside a fleet harbor, and the line
             then takes no room. */}
         <FleetLayer

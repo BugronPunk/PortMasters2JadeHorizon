@@ -1,4 +1,3 @@
-// =====================================================================
 // What captains promise one another, over real sockets.
 //
 // The server never sees a purse or a hold: it records what a captain
@@ -8,7 +7,6 @@
 // could happen, typing in more Gold than the purse holds and pressing
 // twice before the first press is answered, then checks that a voyage's
 // end pays each captain once, with every late settlement counted.
-// =====================================================================
 import { io, type Socket } from "socket.io-client";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

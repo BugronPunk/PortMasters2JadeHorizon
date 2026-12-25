@@ -1,10 +1,8 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon
 // Game constants. Balance, descriptions, and overall wording come from the
 // original PortMasters build this project branches from, with the fixes and
 // small clarity edits made since. The project's own name is updated wherever
 // it appears in the text (see README.md).
-// =====================================================================
 
 import { difficultyConfig } from "./difficulty";
 
@@ -56,7 +54,7 @@ export const COLORS: Record<string, string> = {
   "Pearl String": "#7F6FA3",
 };
 
-// [MANIFEST 16: Colorblind Safe Palette] The set above puts Silk (a
+// The set above puts Silk (a
 // crimson red) and Tea (a forest green) close enough on the color wheel
 // that a red green colorblind captain, the most common form by far, would
 // struggle to tell them apart at a glance in the same list. This is a
@@ -92,7 +90,6 @@ export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
   "Pearl String": "#7B6FA6",
 };
 
-// =====================================================================
 // Content tiers. The founding trade (tier 0) is what every voyage starts
 // with; each charter a difficulty schedules opens the next tier of goods,
 // ports, and artisans (see tierUnlock in ./difficulty). Fair Winds never
@@ -103,7 +100,6 @@ export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
 // ports, artisans, boons, and modules. Every tier is authored and priced, so
 // a difficulty that unlocks it gains a complete slice of the trade rather
 // than an empty label.
-// =====================================================================
 export const RESOURCES_TIER0 = ["Hemp", "Silk", "Tea"] as const;
 export const RESOURCES_TIER1 = ["Porcelain Clay", "Copper Ore"] as const;
 export const RESOURCES_TIER2 = ["Spices", "Pearls"] as const;
@@ -162,7 +158,7 @@ export const PORTS_TIER2 = [
   "Hormuz Port",
 ] as const;
 
-// [BILINGUAL] Lookup maps for item and port display names. Used by
+// Lookup maps for item and port display names. Used by
 // localeName() so components can resolve a name without touching the
 // data type of every inventory key.
 export const ITEM_NAMES_ZH: Record<string, string> = {
@@ -337,9 +333,9 @@ export type WorkerTypeId =
 export type WorkerType = {
   id: WorkerTypeId;
   label: string;
-  labelZh?: string; // [BILINGUAL]
+  labelZh?: string;
   plural: string;
-  pluralZh?: string; // [BILINGUAL]
+  pluralZh?: string;
   icon: string;
   wage: number;
   tier: number;
@@ -475,7 +471,7 @@ export function helperReputationCapFor(difficulty: unknown): number {
   );
 }
 
-// [HORIZON 05] Trade Lines: seven families of boons, modules, and curios. A
+// Trade Lines: seven families of boons, modules, and curios. A
 // Horizon Voyage counts every equipped module and held curio for the whole
 // voyage, plus the boon drafted this round. Two pieces light a line and three
 // light its capstone. A classic voyage never counts or reads any of it, so
@@ -486,12 +482,12 @@ export type TradeLineId =
 type TradeLine = {
   id: TradeLineId;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   light: string;
-  lightZh?: string; // [BILINGUAL]
+  lightZh?: string;
   capstone: string;
-  capstoneZh?: string; // [BILINGUAL]
+  capstoneZh?: string;
   // The accent a lit badge wears, one per line (see styles/surfaces.css).
   tone: "rose" | "amber" | "tide" | "violet" | "teal" | "gold" | "jade";
 };
@@ -581,7 +577,7 @@ export function tradeLineById(id: TradeLineId): TradeLine {
   return TRADE_LINES.find((l) => l.id === id)!;
 }
 
-// [HORIZON 07] Captain Origins: who a captain is before the voyage begins.
+// Captain Origins: who a captain is before the voyage begins.
 // An origin is a starting loadout plus one lasting rule, chosen per captain
 // and per voyage. Every origin here is Open unless its unlock level says
 // otherwise; the Almanac (09) later turns Renown into a content ladder, but
@@ -603,16 +599,16 @@ export type OriginId =
 export type Origin = {
   id: OriginId;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   loadout: string;
-  loadoutZh?: string; // [BILINGUAL]
+  loadoutZh?: string;
   rule: string;
-  ruleZh?: string; // [BILINGUAL]
+  ruleZh?: string;
   // The rule in a Fleet Voyage, where the Assessment is the whole fleet's,
   // for the origins it reads differently for.
   fleetRule?: string;
-  fleetRuleZh?: string; // [BILINGUAL]
+  fleetRuleZh?: string;
   unlockLevel: number;
 };
 
@@ -790,10 +786,10 @@ export function originUnlocked(id: OriginId, renownLevel: number): boolean {
 export type Boon = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
   line?: TradeLineId | null;
   modifiers: Record<string, number>;
 };
@@ -987,8 +983,8 @@ export const BOONS_TIER2: Boon[] = [
     name: "Moonlit Auction",
     nameZh: "月下竞宝",
     icon: "🌕",
-    desc: "The highest priced order on this round's board pays 20% more.",
-    descZh: "本回合交易板上标价最高的订单报酬提高20%。",
+    desc: "The highest priced order on this round's board pays 20% more. A Broker's Favor does not count.",
+    descZh: "本回合交易板上标价最高的订单报酬提高20%，牙行恩惠不计在内。",
     line: "broker",
     modifiers: { top_order_bonus: 0.2 },
   },
@@ -1004,10 +1000,10 @@ export const EMERGENCY_LOAN_PURSE = 30;
 export type Module = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
   line?: TradeLineId | null;
 };
 
@@ -1182,7 +1178,7 @@ export const MODULES: Module[] = [
   ...MODULES_TIER2,
 ];
 
-// [HORIZON 04, 05] Jade Curios: treasures kept for a whole Horizon Voyage, won
+// Jade Curios: treasures kept for a whole Horizon Voyage, won
 // by passing an Imperial Assessment (see docs/HORIZON_PLAN.md). Shaped like
 // MODULES, plus the Trade Line each belongs to (counted by Feature 05) and the
 // content tier whose goods it needs, so a voyage that never opens that tier is
@@ -1194,10 +1190,10 @@ type CurioLine = TradeLineId;
 export type Curio = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
   line: CurioLine | null;
   tier: number;
 };
@@ -1442,7 +1438,7 @@ export function curioById(id: string): Curio | undefined {
   return CURIOS.find((c) => c.id === id);
 }
 
-// [HORIZON 03] The edicts an Imperial Assessment can bring. Each one holds for
+// The edicts an Imperial Assessment can bring. Each one holds for
 // the whole of the Assessment's round, from the boon draft to the settlement,
 // and is read in the same functions that price what it touches (see
 // activeEdict in ./engine/core).
@@ -1457,10 +1453,10 @@ export type EdictId =
 export type Edict = {
   id: EdictId;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
 };
 
 export const EDICTS: Edict[] = [
@@ -1518,16 +1514,14 @@ export function edictById(id: string | null | undefined): Edict | undefined {
   return EDICTS.find((e) => e.id === id);
 }
 
-// [HORIZON 03] Burdens: lasting drawbacks carried until something sheds them.
-// Under Watch was the only one in Wave One; Tidings added the other two in
-// Wave Two.
+// Burdens: lasting drawbacks carried until something sheds them.
 export type Burden = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
 };
 
 export const BURDENS: Burden[] = [
@@ -1561,11 +1555,9 @@ export function burdenById(id: string): Burden | undefined {
   return BURDENS.find((b) => b.id === id);
 }
 
-// Voyage length, raid odds, the escort fee, and how many cards each board
-// rolls all used to be flat constants in this file. They vary by difficulty
-// tier now, so they live in ./difficulty instead; the fair_winds tier carries
-// the exact values this file used to hold. The starting fixed cost, ship
-// upgrade cost ladder, and intel cost still live directly on the initial
+// Voyage length, raid odds, the escort fee and the number of cards each board
+// rolls vary by difficulty tier, so they live in ./difficulty. The starting
+// fixed cost, ship upgrade cost ladder and intel cost live on the initial
 // GameState (see createInitialGameState in ./types.ts).
 
 // How a single voyage's final Reputation reads on the Endgame screen (see
@@ -1578,7 +1570,7 @@ export type MerchantRating = {
   minScore: number;
   icon: string;
   label: string;
-  labelZh?: string; // [BILINGUAL]
+  labelZh?: string;
 };
 export const MERCHANT_RATINGS: MerchantRating[] = [
   {
@@ -1609,7 +1601,7 @@ export const MERCHANT_RATINGS: MerchantRating[] = [
 export const BROKERS_FAVOR_UNLOCK_LEVEL = 5;
 export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 
-// [MANIFEST 02: Word on the Docks] A room wide race, layered alongside the
+// A room wide race, layered alongside the
 // scheduled Emperor's Mandates (see difficulty.ts) rather than replacing them:
 // whichever captain is first in the harbor to complete this many trade orders
 // across the whole voyage (cumulative, not per round, see GameState.
@@ -1620,7 +1612,7 @@ export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 export const WORD_ON_THE_DOCKS_THRESHOLD = 5;
 export const WORD_ON_THE_DOCKS_REWARD = 25;
 
-// [MANIFEST 03: Tidewatch Alerts] Deliberately not a difficulty dial: this
+// Deliberately not a difficulty dial: this
 // never changes voyage length, card count baseline, or which tier's content
 // is visible, all of which stay entirely the host's choice (see
 // difficulty.ts). Once every active captain's own reported Reputation
@@ -1632,7 +1624,7 @@ export const WORD_ON_THE_DOCKS_REWARD = 25;
 // in src/server/realtime.ts for where the combined total is actually read.
 export const TIDEWATCH_SURGE_THRESHOLD = 500;
 
-// [MANIFEST 04: Convoy Ventures] A pooled, multi captain investment: gold
+// A pooled, multi captain investment: gold
 // only (see the ConvoyVenture Prisma model), too large a target for one
 // captain to fund comfortably alone, open to contributions from anyone in
 // the room until its deadline round. Fills the instant contributions reach
@@ -1648,18 +1640,15 @@ export const CONVOY_VENTURE_MIN_ROUNDS_AHEAD = 1;
 export const CONVOY_VENTURE_MAX_ROUNDS_AHEAD = 6;
 export const CONVOY_VENTURE_PAYOUT_MULTIPLIER = 1.5;
 export const CONVOY_VENTURE_FAILURE_REFUND_RATE = 0.5;
-// [MANIFEST 04 fix] No single captain may ever fund more than this share of
-// a venture's own target, on their own. Without this, a captain could post
-// a venture and instantly fill it entirely with their own Gold, alone,
-// which is worse than the original repeat fill exploit: it still prints a
-// bounded amount of free Gold, and it burns the whole room's one shared
-// chance for the voyage in the process, locking every other captain out
-// for personal gain instead of the room's. Capping each contributor's own
-// share below half is what actually forces at least one other captain to
-// genuinely take part before a venture can ever fill.
+// No single captain may ever fund more than this share of a venture's own
+// target, on their own. Otherwise a captain could post a venture and instantly
+// fill it entirely with their own Gold, earning a bounded amount of free Gold
+// while burning the room's one shared venture for the voyage. Capping each
+// contributor's share below half forces at least one other captain to take
+// part before a venture can fill.
 export const CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE = 0.5;
 
-// [MANIFEST 05: Backing] A third captain can cosign part of an existing
+// A third captain can cosign part of an existing
 // loan between two others, pledging their own Gold as a safety net for the
 // lender. The pledge is escrowed immediately, the same moment every other
 // commitment in this game is (a barter offer, an aid loan, a Convoy

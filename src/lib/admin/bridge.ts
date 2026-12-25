@@ -1,4 +1,3 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: the API's one handle on the socket server
 // A ban or a deletion has to reach a captain who is connected right now,
 // not just the next time they sign in. The realtime layer is the only
@@ -11,7 +10,6 @@
 // every module, so a module level variable set on one side is invisible
 // to the other. globalThis is the one object both graphs share, the same
 // trick src/lib/db.ts already uses to keep a single Prisma client.
-// =====================================================================
 
 import type { LeaveRoomResult } from "../rooms";
 

@@ -20,7 +20,7 @@ export type { ConvoyVentureSummary as ConvoyVenture } from "./realtimeTypes";
 export type { VentureOutcome, VentureSettlement } from "@/lib/game/convoy";
 
 /**
- * [MANIFEST 04: Convoy Ventures] The shared, multi round board of open
+ * The shared, multi round board of open
  * ventures: a thin relay around the venture:* socket events (see
  * src/server/realtime/ventures.ts), kept separate from GameState the same way
  * useBarter and useAid are, since an open venture is real room wide state

@@ -1,4 +1,3 @@
-// =====================================================================
 // What the captain's marked lots and orders would do, worked out on a copy
 // of the voyage before anything is paid.
 //
@@ -8,7 +7,6 @@
 // order they will be charged, and the screens read the voyage that comes
 // out. That is the only way a forecast can keep up with every boon, curio
 // and module, the ones that depend on what was bought just before included.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import type { AgeId } from "../ages";
 import type { GameState } from "../types";

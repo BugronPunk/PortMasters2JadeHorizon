@@ -118,7 +118,7 @@ function WatersAhead({
   );
 }
 
-// [HORIZON 02] The Sea Chart: the first screen of every Horizon round. The
+// The Sea Chart: the first screen of every Horizon round. The
 // leg is drawn on the harbor painting, one stop to a round, with a card under
 // it for each port on offer, and the captain picks the round's port of call
 // before the Boon draft opens. The
@@ -146,10 +146,10 @@ export function SeaChart({
   const traitInfo = trait ? CHART_TRAIT_INFO[trait] : null;
   const preview = chartPreview(game);
   const assessment = isAssessmentChartRound(game);
-  // [HORIZON 06] The stop's story. Pending means the card is still open;
+  // The stop's story. Pending means the card is still open;
   // resolved means this round has its record and the course is locked.
   const story = pendingTiding(game);
-  // [HORIZON 07] The Pilgrim reads every share exactly, including the draws
+  // The Pilgrim reads every share exactly, including the draws
   // inside an outcome, which depend on this captain's hold, Burdens and
   // curios.
   const pilgrimOdds = hasOrigin(game, "pilgrim");
@@ -158,7 +158,7 @@ export function SeaChart({
     (r) => r.round === game.currentRound,
   );
   const courseLocked = courseLockedThisRound(game);
-  // [HORIZON 07] The Uncrowned Emperor settles the leg's demand before
+  // The Uncrowned Emperor settles the leg's demand before
   // anything else on it, so its card stands above the chart.
   const terms = pendingTerms(game);
 
@@ -582,7 +582,7 @@ function bringIntoView(el: HTMLElement | null) {
   el?.scrollIntoView({ block: "nearest" });
 }
 
-// [HORIZON 02] The Temple port's two services: buy one of the two jade
+// The Temple port's two services: buy one of the two jade
 // pieces the keeper sets out, or pay a rite to lift a Burden. Both prices
 // come from the engine, so the button never quotes one figure and charges
 // another, and both are personal like the rest of the chart screen.

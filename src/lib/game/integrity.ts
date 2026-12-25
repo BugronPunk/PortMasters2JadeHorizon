@@ -1,23 +1,11 @@
-// =====================================================================
-// [MANIFEST 13: Ledger Integrity Pass] The one narrow guard on the save
-// endpoint that currently trusts a client completely.
+// Validation for the save endpoint. PUT /api/game/state trusts a client to
+// compute its own state; this guard flags numbers that could not have come
+// from a real voyage, logging the finding and marking the stored row
+// "suspect" or "impossible" without rejecting the save. The voyage
+// conclusion reads those marks to withhold permanent rewards.
 //
-// This project chose, deliberately, to let every client compute its own
-// state rather than run an authoritative server, and nothing here reverses
-// that. PUT /api/game/state still writes whatever a captain's browser
-// reports. What it no longer does is write it without ever asking whether
-// the numbers could have come from a real voyage.
-//
-// The check exists now, before Trading Houses, Ages of the Ledger and
-// Captain's Rival, because those three all read account level numbers that
-// a doctored save can inflate. A local score was one voyage's problem; a
-// permanent house standing built on a forged one is everybody's.
-//
-// Pure functions only, no Prisma and no Next request handling, for the same
-// reason convoy.ts and backing.ts were pulled out of the socket closures:
-// so the rule can be exercised by a fast deterministic test instead of only
-// against a live server.
-// =====================================================================
+// Pure functions only, no Prisma and no Next request handling, so the rule
+// can be exercised by a fast deterministic test.
 import {
   BROKERS_FAVOR_PAYOUT_CAP,
   PRODUCT_PRICES,
@@ -25,7 +13,7 @@ import {
 } from "./constants";
 import { DIFFICULTIES, DIFFICULTY_ORDER, HORIZON_LEGS } from "./difficulty";
 
-// ========== Deriving the ceiling ==========
+// Deriving the ceiling
 // Every number below is read from the live game data rather than written
 // out by hand, the same reasoning merits.ts follows when it reads its own
 // thresholds from MERCHANT_RATINGS: a charter that adds a richer good or a
@@ -92,15 +80,8 @@ const STARTING_ALLOWANCE = 500;
 // round. It catches a save claiming millions, not one quietly padded by
 // fifty. Tighten by lowering MODIFIER_STACK_CEILING and WIDEST_ORDER_BOARD
 // once there is real data on what a genuine high scoring round reaches.
-//
-// This comment used to claim the ceiling therefore "cannot produce a false
-// positive". It could, and it did. Being loose at the top says nothing about
-// the other end: the guard also treated any negative figure as impossible,
-// and the game produces those honestly (see the note on checkSave below), so
-// unlucky captains were losing their Renown. The claim is what stopped
-// anyone looking. A high ceiling makes a false positive unlikely from above
-// and says nothing about every other assumption in here, so treat the rules
-// below as the thing to reexamine, not this paragraph.
+// Being loose at the top says nothing about the other end: the rules below
+// are the assumptions to reexamine.
 export function plausibleCeiling(perRound: number, roundsElapsed: number) {
   const rounds = Math.max(1, Math.floor(roundsElapsed));
   return perRound * (rounds + 1) + STARTING_ALLOWANCE;
@@ -124,7 +105,7 @@ const SUSPECT_FRACTION = 10;
 
 type IntegritySeverity = "ok" | "suspect" | "impossible";
 
-// ========== Reading a save ==========
+// Reading a save
 // Both fields are optional, and that is the point. An earlier version
 // required both and returned null if either was missing or the wrong type,
 // which meant a save could skip the guard entirely simply by leaving one of
@@ -174,13 +155,10 @@ type IntegrityVerdict = {
 // silently, and NaN is exactly what a missing field produces once it reaches
 // arithmetic.
 //
-// Negative values are deliberately NOT flagged. An earlier version treated
-// them as impossible, on the assumption the game never goes below zero. It
-// does: the Tax Evasion Ledger's audit deducts a flat 20 Gold with no
+// Negative values are deliberately NOT flagged. The game can go below zero:
+// the Tax Evasion Ledger's audit deducts a flat 20 Gold with no
 // affordability check, and an order whose transport exceeded its reward
-// would move Reputation down by the difference. An unlucky honest captain
-// can finish a round in the red, and flagging that cost them their Renown
-// for playing badly. Nothing is gained by forging a negative number anyway.
+// moves Reputation down by the difference.
 export function checkSave(
   snapshot: SaveSnapshot,
   roundsElapsed: number,

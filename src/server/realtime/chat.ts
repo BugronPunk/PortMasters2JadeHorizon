@@ -1,8 +1,6 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: harbor, lobby and direct chat
-// Also the host's mutes [MANIFEST 14: Harbor Watch], which last for one
+// Also the host's mutes , which last for one
 // voyage.
-// =====================================================================
 import { db } from "../../lib/db";
 import {
   PUBLIC_USER_SELECT,

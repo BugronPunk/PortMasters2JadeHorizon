@@ -5,7 +5,7 @@ import { api, type RoomSummary } from "@/lib/api";
 
 const POLL_MS = 1500;
 
-// [MANIFEST 17: Quick Start Match] Queues for the next open public harbor. A
+// Queues for the next open public harbor. A
 // match comes back at once when an eligible harbor has room; otherwise the
 // captain waits, and this checks back until they are paired or cancel.
 export function useQuickStart(

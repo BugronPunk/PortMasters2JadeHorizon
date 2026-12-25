@@ -1,22 +1,20 @@
-// =====================================================================
-// [HORIZON 01, 03, 04] Integration tests for a solo Horizon Voyage.
+// Integration tests for a solo Horizon Voyage.
 //
 // Two voyages are driven through the real phase transitions:
 //
 // 1. A scripted captain on Fair Winds who settles every Assessment on the
-//    nose, so the whole Horizon loop runs once end to end: the seeded roll
-//    at beginVoyage, the solo skip of bartering, an Assessment every leg,
-//    a curio offer after each pass, and the final commendation at the
-//    endgame. Every step asserts on the phase the engine actually set.
+// nose, so the whole Horizon loop runs once end to end: the seeded roll
+// at beginVoyage, the solo skip of bartering, an Assessment every leg,
+// a curio offer after each pass, and the final commendation at the
+// endgame. Every step asserts on the phase the engine actually set.
 //
 // 2. A bot captain who trades normally, never escorts, and lets the dice
-//    fall where they may. Whatever ending it reaches (endgame, bankruptcy,
-//    or an impounding, which Fair Winds cannot do), the test only demands
-//    that it be honest: the flags agree, no round stalls, and every phase
-//    rule the voyage is supposed to hold did hold.
+// fall where they may. Whatever ending it reaches (endgame, bankruptcy,
+// or an impounding, which Fair Winds cannot do), the test only demands
+// that it be honest: the flags agree, no round stalls, and every phase
+// rule the voyage is supposed to hold did hold.
 //
 // Run with: npx tsx scripts/tests/integration.horizon.ts
-// =====================================================================
 import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -91,14 +89,14 @@ function pinClearSeas(state: GameState): void {
 }
 
 function openRound(state: GameState, logs: LogLine[]): void {
-  // [HORIZON 02] Every round opens on the Sea Chart. This scripted captain
+  // Every round opens on the Sea Chart. This scripted captain
   // takes the first port offered and sails; the chart's own coverage lives
   // in unit.horizon, this walk only needs the phase to reach the boon draft.
   if (state.phase === "chart") {
     const options = chartOptions(state);
     assert(options.length > 0, "the sea chart must offer a port of call");
     choosePortOfCall(state, options[0].port, logs);
-    // [HORIZON 06] A stop may carry a Tiding. This walk takes a choice that
+    // A stop may carry a Tiding. This walk takes a choice that
     // cannot grant a curio, so the curio counts below measure the Assessment
     // offers alone; the stories themselves are covered in unit.horizon.
     const story = pendingTiding(state);
@@ -269,9 +267,7 @@ test("the voyage completed with the final commendation and all eight rounds play
   assertEqual(scriptedState.money >= 0, true, "no negative Gold at the end");
 });
 
-// =====================================================================
 // The bot voyage: normal trading, no escorts, honest ending.
-// =====================================================================
 type BotRun = {
   state: GameState;
   // Every ledger line the voyage wrote, for the bilingual check below.
@@ -383,7 +379,7 @@ test("the ending flags agree with each other", () => {
   }
 });
 
-// [BILINGUAL] A whole voyage is the cheapest net for a ledger message whose
+// A whole voyage is the cheapest net for a ledger message whose
 // Chinese still holds English.
 test("every ledger line the voyage wrote reads fully in Chinese", () => {
   const leaks = bot.logs
@@ -431,9 +427,7 @@ test("the bot voyage played every round and settled the earlier Assessment", () 
   assertEqual(botState.money >= 0, true, "no negative Gold at the end");
 });
 
-// =====================================================================
 // Trade Lines through the real purchase path
-// =====================================================================
 suite("Trade Lines across a purchase and a save");
 
 test("a lit Loom line discounts the real charge, and a saved voyage keeps its pieces", () => {
@@ -493,9 +487,7 @@ test("a classic purchase never reads a Trade Line", () => {
   assertEqual(lineCounts(c).loom, 0, "and counts no pieces");
 });
 
-// =====================================================================
-// [HORIZON 07] Captain Origins through the real save pipeline
-// =====================================================================
+// Captain Origins through the real save pipeline
 suite("Captain Origins across a save");
 
 test("a saved origin keeps its applied loadout and its lasting rule", () => {
@@ -549,8 +541,6 @@ test("a Pilgrim's opening jade survives a save made mid draft", () => {
   assert(loaded.curios.includes(pick), "and the chosen piece stays aboard");
 });
 
-// =====================================================================
 // Final report
-// =====================================================================
 const ok = summary();
 process.exit(ok ? 0 : 1);

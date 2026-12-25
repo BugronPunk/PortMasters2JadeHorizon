@@ -1,4 +1,3 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: moderation rules
 // Who may do what to whom, as pure functions with no database or Next
 // import, so the permission matrix can be unit tested on its own (see
@@ -12,7 +11,6 @@
 // anything permanent or structural, deleting an account or changing a
 // role, stays with the admin. Nobody, admin included, can act on their
 // own account.
-// =====================================================================
 
 export type Role = "player" | "moderator" | "admin";
 
@@ -83,7 +81,7 @@ export function canModerate(
 // slices the list and the console that counts the pages.
 export const PLAYER_PAGE_SIZE = 25;
 
-// ========== Acting on several captains at once ==========
+// Acting on several captains at once
 // The bulk bar in the console and the bulk route on the server both need
 // the same answer: of these selected captains, which ones can this action
 // actually apply to, and why not the rest. Beyond the permission matrix
@@ -134,7 +132,7 @@ export function normalizeBanReason(raw: unknown): string | null {
   return reason;
 }
 
-// ========== Admin key attempts ==========
+// Admin key attempts
 // The key is the root credential for the whole console, so guessing at it
 // is the one thing here worth slowing down. A handful of wrong tries per
 // account within a window, then a wait. Kept per account rather than per

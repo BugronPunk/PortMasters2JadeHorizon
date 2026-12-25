@@ -1,5 +1,4 @@
-// =====================================================================
-// [HORIZON 07] The later Captain Origins in a real browser.
+// The later Captain Origins in a real browser.
 //
 // The pure suites prove what each origin does. This scenario proves the
 // screens it needs: the Emperor's two demands on the Sea Chart, which hold
@@ -7,7 +6,6 @@
 // instead of coming aboard, and the Wind Keeper's two boons in the Ship
 // panel. A fresh account cannot sail as any of them, so each voyage is set up
 // here and saved to the captain's own room.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage } from "../browser";

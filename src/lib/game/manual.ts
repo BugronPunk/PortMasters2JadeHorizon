@@ -1,10 +1,8 @@
-// =====================================================================
 // The player's manual: the tutorial, the rules guide and the strategy tips, in
 // English and Chinese. Every figure a captain could act on (voyage length,
 // prices, wages, raid odds, escort fee, mandate rounds) is read from the same
 // tables the engine uses, so the manual can never quote a number the engine
 // does not.
-// =====================================================================
 import {
   HORIZON_LEGS,
   difficultyConfig,
@@ -107,7 +105,7 @@ function listOf(items: string[]): string {
     : items.join("");
 }
 
-// [BILINGUAL] The same list, joined the Chinese way.
+// The same list, joined the Chinese way.
 function listOfZh(items: string[]): string {
   return items.length > 1
     ? `${items.slice(0, -1).join("、")}与${items[items.length - 1]}`
@@ -149,7 +147,7 @@ function charterCopy(difficulty: Difficulty, mode: VoyageMode): string {
   return `\n🗺️ ${title}:\n${lines.join("\n")}\n• ${note}\n`;
 }
 
-// [BILINGUAL] Chinese mirror of charterCopy, naming goods and artisans with
+// Chinese mirror of charterCopy, naming goods and artisans with
 // the same words the rest of the Chinese UI uses.
 function charterCopyZh(difficulty: Difficulty, mode: VoyageMode): string {
   const opens = tierOpenings(difficulty, mode);
@@ -208,7 +206,7 @@ export function tutorialSteps(
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
   const watch = burdenById("under_watch");
-  // [HORIZON 07] The origin cards, written from the same table the picker
+  // The origin cards, written from the same table the picker
   // reads, so the tutorial cannot drift from what the choice actually does.
   const originList = ORIGINS.map(
     (o) =>
@@ -349,7 +347,7 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
 <ul>
   <li>🎪 <strong>Market Day</strong>: two extra cargo lots in the market.</li>
   <li>🛠️ <strong>Shipyard</strong>: upgrades cost a quarter less, and the module draft offers four choices.</li>
-  <li>🏯 <strong>Guild Hall</strong>: artisans hired there arrive already skilled.</li>
+  <li>🏘️ <strong>Guild Hall</strong>: artisans hired there arrive already skilled.</li>
   <li>🧾 <strong>Customs House</strong>: rumors are free, and income tax is five points higher at settlement.</li>
   <li>🏴‍☠️ <strong>Pirate Waters</strong>: orders pay twenty percent more, and the pirate raid roll is ten points higher before other raid reductions.</li>
   <li>⛩️ <strong>Temple</strong>: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both. Both prices rise each leg.</li>
@@ -435,7 +433,7 @@ ${standingTraits("en", true)}
   ];
 }
 
-// [BILINGUAL] "a 20% chance", in Chinese, mirrored from raidCopy.
+// "a 20% chance", in Chinese, mirrored from raidCopy.
 function raidCopyZh(cfg: DifficultyConfig): string {
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const [first, second] = cfg.pirateChance;
@@ -444,7 +442,7 @@ function raidCopyZh(cfg: DifficultyConfig): string {
     : `${pct(first)} 的机会，航程过半后升至 ${pct(second)}`;
 }
 
-// [BILINGUAL] The tutorial in Chinese, written step for step against the
+// The tutorial in Chinese, written step for step against the
 // English one above so a rule edit lands in both. Figures, phase counts and
 // Charter data still come from the same config, never retyped.
 function tutorialStepsZh(
@@ -599,7 +597,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
 <ul>
   <li>🎪 <strong>集市日</strong>：市场上多出两批货物。</li>
   <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船只模块抽取提供四个选项。</li>
-  <li>🏯 <strong>会馆</strong>：在此雇得的匠人一到手便是熟练匠。</li>
+  <li>🏘️ <strong>会馆</strong>：在此雇得的匠人一到手便是熟练匠。</li>
   <li>🧾 <strong>税关</strong>：密语免费，但结算时所得税高出五个百分点。</li>
   <li>🏴‍☠️ <strong>海盗水域</strong>：订单报酬多两成，海盗袭扰概率在各项减免之前高出十个百分点。</li>
   <li>⛩️ <strong>庙宇</strong>：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。两样价格都随航段递增。</li>
@@ -728,7 +726,7 @@ ${
 • Renown adds no starting Gold here: it opens Almanac pages and more Captain Origins
 • The Almanac in the Lobby records every curio, boon, module, port, Tiding, and origin you meet, plus your last fifty voyages
 • The Daily Voyage is one seeded run a day, the same for every captain, resumable but never restartable
-• A Horizon harbor may share its Sea Chart, so every captain charts the same ports and Tidings while markets and orders stay personal
+• A Horizon harbor may share its Sea Chart, so every captain charts the same ports, with the same Tidings for captains of equal Renown, while markets and orders stay personal
 • A Horizon Voyage schedules no Emperor's Mandates; its Assessments take those rounds
 
 ⚓ Captain Origins:
@@ -909,7 +907,7 @@ ${solo ? "" : "   ↳ Barter window opens right after, before Artisan Management
 ⚓ Fair winds and calm seas, Captain!`;
 }
 
-// [BILINGUAL] The full rules guide in Chinese, section for section against
+// The full rules guide in Chinese, section for section against
 // the English one above. Every figure still comes from the same config.
 function guideTextZh(
   difficulty: Difficulty,
@@ -952,7 +950,7 @@ ${
 • 名望在此不带来启航资金：它开启航海宝鉴的书页与更多船长出身
 • 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程
 • 每日航程是每天一次、由同一粒种子生长的航程，对所有船长一视同仁，可以续上，不能重新开始
-• 远洋港口可以共用一张海图：每位船长绘出同样的港口与见闻，而市场与订单各自独立
+• 远洋港口可以共用一张海图：每位船长绘出同样的港口，名望相同者见闻也相同，而市场与订单各自独立
 • 远洋航程不安排朝廷旨意；那些回合由朝廷考核接管
 
 ⚓ 船长出身：
@@ -1242,7 +1240,7 @@ ${
 💾 Save game progress frequently with Ctrl+S!`;
 }
 
-// [BILINGUAL] The strategy tips in Chinese, section for section against the
+// The strategy tips in Chinese, section for section against the
 // English one above.
 function tipsTextZh(
   difficulty: Difficulty,

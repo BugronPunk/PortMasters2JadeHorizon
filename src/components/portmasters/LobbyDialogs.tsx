@@ -224,11 +224,11 @@ export function ChartHarborDialog({
   // The host picks one tier for the whole harbor (see src/lib/game/difficulty.ts).
   // It is fixed for the life of the room; a different tier means a new room.
   const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
-  // [HORIZON 01] A harbor can be charted as a Horizon Voyage, which keeps the
+  // A harbor can be charted as a Horizon Voyage, which keeps the
   // multiplayer rules but adds Imperial Assessments and Jade Curios. The mode
   // is fixed for the life of the room, exactly like the waters.
   const [mode, setMode] = useState<VoyageMode>("classic");
-  // [HORIZON 10] A multiplayer Horizon room may share one Sea Chart.
+  // A multiplayer Horizon room may share one Sea Chart.
   const [sharedChart, setSharedChart] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -251,7 +251,7 @@ export function ChartHarborDialog({
         isPublic,
         difficulty,
         mode,
-        // [HORIZON 08, 10] A classic room carries neither setting; the server
+        // A classic room carries neither setting; the server
         // normalizes them away in any case.
         seal: mode === "horizon" ? seal : 0,
         sharedChart: mode === "horizon" && sharedChart,
@@ -323,7 +323,7 @@ export function ChartHarborDialog({
                   onChange={(second) => setIsPublic(!second)}
                 />
               </div>
-              {/* [HORIZON 01] Which voyage this harbor sails, and what comes
+              {/* Which voyage this harbor sails, and what comes
                   with it. A Jade Seal and a shared chart are Horizon
                   settings, so they stand under that voyage alone. */}
               <div className="pm-setup-side">
@@ -410,7 +410,7 @@ export function ChartHarborDialog({
                       )}
                       disabled={busy}
                     />
-                    {/* [HORIZON 10] One Sea Chart for the whole harbor. */}
+                    {/* One Sea Chart for the whole harbor. */}
                     <Either
                       label={zh ? "海图" : "Sea Chart"}
                       answers={[
@@ -423,8 +423,8 @@ export function ChartHarborDialog({
                         {
                           name: zh ? "共享海图" : "Shared",
                           note: zh
-                            ? "所有船长共用同样的港口与见闻，市场与订单仍各自独立。"
-                            : "The same ports and Tidings for all. Markets and orders stay personal.",
+                            ? "所有船长共用同样的港口，见闻随名望开启，市场与订单仍各自独立。"
+                            : "The same ports for all. Tidings open with Renown. Markets and orders stay personal.",
                         },
                       ]}
                       second={sharedChart}
@@ -455,7 +455,7 @@ export function ChartHarborDialog({
   );
 }
 
-// [HORIZON 01] Sail Alone: a private, one seat Horizon Voyage.
+// Sail Alone: a private, one seat Horizon Voyage.
 export function SailAloneDialog({
   open,
   onOpenChange,
@@ -475,7 +475,7 @@ export function SailAloneDialog({
     zh: `${me.displayName}的航程`,
   });
   const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
-  // [HORIZON 07] The Free Trader is the one origin that changes nothing, so
+  // The Free Trader is the one origin that changes nothing, so
   // it is the safe default and the guided first voyage's fixed choice.
   const [origin, setOrigin] = useState<OriginId>("free_trader");
   const [busy, setBusy] = useState(false);
@@ -550,7 +550,7 @@ export function SailAloneDialog({
                   />
                 </Field>
                 <Waters difficulty={difficulty} onSelect={chooseWaters} />
-                {/* [HORIZON 08] Seal VI's lighter purse is already counted on
+                {/* Seal VI's lighter purse is already counted on
                     the captain's card. */}
                 <SealPicker
                   selected={seal}
@@ -562,7 +562,7 @@ export function SailAloneDialog({
                   disabled={busy}
                 />
               </div>
-              {/* [HORIZON 09] A Horizon Voyage starts without the Renown Gold
+              {/* A Horizon Voyage starts without the Renown Gold
                   bonus; Renown unlocks content instead. The card has to match
                   the purse the engine actually opens with. */}
               <div className="pm-setup-side">
@@ -697,7 +697,7 @@ export function JoinHarborDialog({
   );
 }
 
-// [HORIZON 10] The day's board: captains this account has sailed with,
+// The day's board: captains this account has sailed with,
 // ranked on the same voyage.
 export function DailyBoardDialog({
   open,

@@ -16,7 +16,7 @@ import { OneOf, Pick, Picks } from "./Picks";
 import { Pill } from "./shared";
 import { Term } from "./Term";
 
-// [HORIZON 07] The Captain Origins shown before a voyage begins: on the
+// The Captain Origins shown before a voyage begins: on the
 // Welcome screen in a room, and in the Sail Alone window. One card tells the
 // story of one captain, and the tray under it holds them all by name. Pressing
 // an origin the captain's Renown has not reached opens its card without

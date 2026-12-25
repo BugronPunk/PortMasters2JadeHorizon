@@ -1,16 +1,14 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: shared room logic
 // Plain database logic with no Next specific imports, so it can be called
 // from API routes, from the realtime layer (src/server/realtime.ts) and
 // from the admin actions alike. This is where "a captain leaves a room"
 // and "a captain joins a room" actually mean one thing each, and where a
 // room is turned into the summary every route hands back.
-// =====================================================================
 import type { Prisma } from "../../generated/prisma";
 import { db } from "./db";
 import { PUBLIC_USER_SELECT, publicUser } from "./publicUser";
 
-// ========== Codes ==========
+// Codes
 // Six characters from an alphabet with no lookalikes (no 0/O, no 1/I),
 // so a code read aloud across a table survives the trip.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -24,11 +22,10 @@ export function generateRoomCode(): string {
   return out;
 }
 
-// ========== Summaries ==========
-// The include every room read needs to produce a RoomSummary
-// (see src/lib/api.ts for the client side type), and the one function
-// that shapes it. Six routes used to each spell out the same eleven
-// field mapping; adding a room field meant finding all six.
+// Summaries
+// The include every room read needs to produce a RoomSummary (see
+// src/lib/api.ts for the client side type), and the one function that
+// shapes it.
 export const ROOM_SUMMARY_INCLUDE = {
   members: { include: { user: { select: PUBLIC_USER_SELECT } } },
   host: { select: PUBLIC_USER_SELECT },
@@ -48,9 +45,9 @@ export function roomSummary(room: RoomWithRoster) {
     difficulty: room.difficulty,
     mode: room.mode,
     solo: room.solo,
-    // [HORIZON 07] The solo captain's chosen origin, null everywhere else.
+    // The solo captain's chosen origin, null everywhere else.
     origin: room.origin,
-    // [HORIZON 08, 10] The room's Jade Seal, shared chart setting, and the
+    // The room's Jade Seal, shared chart setting, and the
     // day key when it is a Daily Voyage. Every client needs all three before
     // its first game state arrives.
     seal: room.seal,
@@ -66,14 +63,14 @@ export function roomSummary(room: RoomWithRoster) {
   };
 }
 
-// ========== Joining ==========
+// Joining
 // The voyage locks once it starts: someone who hadn't already joined
 // can't slip in mid voyage, but a returning member (a brief disconnect,
 // a refresh) is always welcome back to their own seat. Membership is an
 // upsert for the same reason, so joining twice is harmless.
 const VOYAGE_UNDER_WAY_MESSAGE =
   "This voyage has already set sail. Ask the host to open a new harbor.";
-// [HORIZON 01] A solo voyage is one captain's alone, before it sails as well
+// A solo voyage is one captain's alone, before it sails as well
 // as after, so nobody else is ever let in.
 const SOLO_VOYAGE_MESSAGE =
   "That is a solo voyage. Its captain sails alone, so it takes no crew.";
@@ -117,7 +114,7 @@ export async function joinRoom(
   });
 }
 
-// ========== Leaving ==========
+// Leaving
 // Drop their seat, hand off the host crown if they were holding it, and
 // remove the room entirely once nobody is left in it.
 export type LeaveRoomResult = { roomDeleted: boolean };

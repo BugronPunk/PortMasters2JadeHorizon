@@ -1,9 +1,7 @@
-// =====================================================================
 // Playwright wiring for the E2E scenario suite: one shared Chromium
 // instance for the whole run, with a helper that hands a scenario an
 // authenticated tab for a given TestClient without repeating the
 // cookie injection boilerplate at every call site.
-// =====================================================================
 import {
   chromium,
   type Browser,

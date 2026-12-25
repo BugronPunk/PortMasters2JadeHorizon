@@ -1,5 +1,4 @@
-// =====================================================================
-// [MANIFEST 06: Partial Sight] The client side banding rule for another
+// The client side banding rule for another
 // captain's cargo while their voyage is still underway.
 //
 // A fellow member of the same harbor ("trusted partner" in the same sense
@@ -9,7 +8,6 @@
 // detail the peer relay already provides. Exact numbers are shown only by
 // the captain themselves, or once the subject is bankrupt or at the
 // endgame screen, where the popup doubles as a spectator window.
-// =====================================================================
 
 type CargoBand = {
   min: number;

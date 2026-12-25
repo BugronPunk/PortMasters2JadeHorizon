@@ -1,16 +1,9 @@
-// =====================================================================
-// [MANIFEST 09: House Rally] Pure rules for a harbor wide Captain Origin
-// rally.
-//
-// The old proposal leaned on Trading Houses, which Captain Origins
-// superseded. Reworked around origins, a rally happens when a strict
-// majority of a multiplayer harbor sails the same origin. The banner is
-// live in the harbor, and the one place the bonus is actually applied is
-// the voyage conclusion, using each captain's final saved origin. Unknown
-// or invalid origins are not silently treated as the default; they count
-// only toward the room total, so a majority always means more than half of
-// every captain seated.
-// =====================================================================
+// Harbor wide Captain Origin rally: a rally happens when a strict majority
+// of a multiplayer harbor sails the same origin. The bonus is applied at the
+// voyage conclusion from each captain's final saved origin. Unknown or
+// invalid origins are not treated as the default; they count only toward the
+// room total, so a majority always means more than half of every captain
+// seated.
 import { isOriginId, type OriginId } from "./constants";
 
 export const HOUSE_RALLY_RENOWN_MULTIPLIER = 1.1;

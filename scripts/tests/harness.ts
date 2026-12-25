@@ -1,10 +1,8 @@
-// =====================================================================
 // Minimal assert based test harness for the game logic test scripts in
 // this directory. No framework dependency (jest/vitest aren't installed
 // in this project), just enough structure to group assertions, report
 // failures with context, and exit nonzero on the first regression a CI
 // or a developer needs to notice.
-// =====================================================================
 
 import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { createRng } from "../../src/lib/game/rng";

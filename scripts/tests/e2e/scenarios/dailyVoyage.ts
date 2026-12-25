@@ -1,12 +1,10 @@
-// =====================================================================
-// [HORIZON 10] The Daily Voyage: one seeded voyage a day, one attempt.
+// The Daily Voyage: one seeded voyage a day, one attempt.
 //
 // The pure suite proves the day's rotation, rank order, and reproducibility.
 // This scenario drives the same day through the real API, a real socket, and
 // a real browser: the lobby card, the attempt row, the refused second start,
 // the refused restart, live progress on the board, the completion write, and
 // the endgame panel that replaces the restart button.
-// =====================================================================
 import { io, type Socket } from "socket.io-client";
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";

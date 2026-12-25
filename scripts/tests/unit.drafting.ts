@@ -1,4 +1,3 @@
-// =====================================================================
 // Unit tests for the boon and module draft flows in
 // src/lib/game/engine.ts: swapBoonChoices, swapModuleChoices,
 // handleModuleSelect and finalizeModuleSwap.
@@ -23,7 +22,6 @@
 // why a pool is short always uses the draft's own numbers.
 //
 // Run with: npx tsx scripts/tests/unit.drafting.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {

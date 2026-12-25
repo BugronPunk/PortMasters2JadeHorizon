@@ -1,9 +1,7 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: realtime coordinator (Socket.IO)
 // Attached to the Next.js HTTP server in server.ts. This file seats captains:
 // signing in, joining, leaving, starting and restarting. Each feature a
 // harbor offers keeps its state and events in its own file under ./realtime.
-// =====================================================================
 import type { Server as HttpServer } from "http";
 import { Server, type Socket } from "socket.io";
 import { db } from "../lib/db";
@@ -274,7 +272,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     if (notice) {
       io.to(`room:${roomId}`).emit("room:system", { roomId, content: notice });
     }
-    // [FLEET 12] A captain who leaves a fleet voyage is laid up on
+    // A captain who leaves a fleet voyage is laid up on
     // autopilot, so the fleet keeps its size and its demand. Nothing happens
     // in any other harbor or with Fleet switched off.
     await fleetDeparture(shared, roomId, userId);
@@ -443,7 +441,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     registerLoanHandlers(shared, tools);
     registerVentureHandlers(shared, tools);
     registerChatHandlers(shared, tools, roomMutedUsers, emitRoomMembers);
-    // [FLEET 02] Registers nothing unless FLEET_ENABLED is set.
+    // Registers nothing unless FLEET_ENABLED is set.
     registerFleetHandlers(shared, tools, getCheckpoint);
 
     safeOn<void>("auth", async () => {
@@ -743,7 +741,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
         });
         return;
       }
-      // [FLEET 12] A chartered fleet holds at most four captains. Null while
+      // A chartered fleet holds at most four captains. Null while
       // Fleet is off or the harbor is not chartered.
       const fleetRefusal = await fleetStartRefusal(
         roomId,

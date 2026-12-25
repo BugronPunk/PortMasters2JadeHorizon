@@ -1,6 +1,6 @@
 "use client";
 
-// [HORIZON 08] The Jade Seal picker. A seal is a whole voyage setting, so
+// The Jade Seal picker. A seal is a whole voyage setting, so
 // it stands with the waters in both room creation and Sail Alone. Every seal
 // below the chosen one is in force as well, so the tray lights up to it. The
 // line under the tray gives the chosen seal's own rule, and the Renown beside

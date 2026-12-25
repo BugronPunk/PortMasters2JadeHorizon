@@ -1,13 +1,11 @@
-// =====================================================================
-// [MANIFEST 04: Convoy Ventures] The client side Gold effects of backing
+// The client side Gold effects of backing
 // and settling a convoy venture. The venture's own math (contribution
 // caps, deadline windows, payout rates) is pure and already lives in
 // ../convoy.ts; this file is only the part that moves money.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import type { GameState } from "../types";
 
-// [MANIFEST 04: Convoy Ventures] Escrows a contribution immediately, the
+// Escrows a contribution immediately, the
 // same moment barter posting escrows an offer (see postBarterOffer) rather
 // than waiting for the venture to actually resolve. The server (see
 // src/server/realtime/ventures.ts) is the one authority on whether this contribution
@@ -31,7 +29,7 @@ export function contributeToVenture(
   logs.push({ key: "convoy.backed", params: { gold: amount } });
 }
 
-// [MANIFEST 04: Convoy Ventures] The payout side, for any of three outcomes.
+// The payout side, for any of three outcomes.
 // Fired once per contributor, by the server, the moment a venture resolves:
 // "filled" (amount is this contributor's proportional share of targetGold
 // times CONVOY_VENTURE_PAYOUT_MULTIPLIER), "failed" (amount is

@@ -1,10 +1,8 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: app entry point
 // A custom server so the Next.js app and the Socket.IO realtime layer
 // share one HTTP server, one port, and one process, locally and in
 // production. Run via `npm run dev` (local) or `npm run start` (after
 // `npm run build`).
-// =====================================================================
 import { createServer } from "http";
 import next from "next";
 import { attachRealtime } from "./src/server/realtime";

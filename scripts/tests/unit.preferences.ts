@@ -1,17 +1,15 @@
-// =====================================================================
 // What the game keeps in the browser, and what the captain's choices do
 // to the page.
 //
-//   the script that runs before the first paint marks the page exactly as
-//     the functions behind the Settings window do
-//   a browser that refuses to store anything still plays
-//   the ledger comes back after a reload, for that voyage alone
-//   every good's tile stands out from the paper, day and night, in both
-//     sets of colors
-//   the steps of a round go by their names on every screen
+// the script that runs before the first paint marks the page exactly as
+// the functions behind the Settings window do
+// a browser that refuses to store anything still plays
+// the ledger comes back after a reload, for that voyage alone
+// every good's tile stands out from the paper, day and night, in both
+// sets of colors
+// the steps of a round go by their names on every screen
 //
 // Run with: npx tsx scripts/tests/unit.preferences.ts
-// =====================================================================
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test, assert, assertEqual, summary } from "./harness";
@@ -35,7 +33,7 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const source = (...path: string[]) =>
   readFileSync(join(ROOT, "src", ...path), "utf8");
 
-// ----- The little of a browser these modules touch -----
+// The little of a browser these modules touch
 
 const store = new Map<string, string>();
 let marks = new Map<string, string>();
@@ -75,7 +73,7 @@ function marksAfter(run: () => void): string {
 }
 const boot = () => new Function(BOOT_SCRIPT)();
 
-// ----- Preferences -----
+// Preferences
 
 suite("Preferences: the first paint and the settings agree");
 
@@ -134,7 +132,7 @@ test("a browser that refuses storage gets the defaults", () => {
   refuses = false;
 });
 
-// ----- The ledger -----
+// The ledger
 
 suite("Captain's Ledger: kept through a reload");
 
@@ -190,7 +188,7 @@ test("a browser that refuses storage starts the ledger anew", () => {
   refuses = false;
 });
 
-// ----- Goods -----
+// Goods
 
 suite("Goods: a tile for each, in both sets of colors");
 
@@ -320,7 +318,7 @@ test("no two founding goods look alike to a captain who confuses red and green",
         }
 });
 
-// ----- Words -----
+// Words
 
 suite("Steps of a round: names, never numbers");
 

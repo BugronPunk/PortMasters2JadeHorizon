@@ -1,19 +1,13 @@
-// =====================================================================
-// The voyage's spine: what happens at the end of a round, how the phases
-// chain into one another, and how a voyage begins, concludes and restarts.
+// The voyage's spine: round end, phase transitions, and how a voyage
+// begins, concludes and restarts.
 //
-// Everything here is orchestration. Each function's job is to call into
-// the subsystems in the right order and move state.phase along, which is
-// why this module imports from nearly every sibling and none of them
-// import back. That one way flow is deliberate: the subsystems stay
-// independently testable, and the sequencing lives in exactly one place.
+// This module orchestrates: it calls the subsystems in order and moves
+// state.phase along, which is why it imports from nearly every sibling and
+// none of them import back.
 //
-// nextPhase and snapToCheckpoint are the two dispatch tables. The first
-// advances a captain one step from wherever they are; the second drops a
-// captain straight onto a given round and phase, which is what lets
-// someone joining a room mid voyage land where everyone else already is
-// rather than back at round 1.
-// =====================================================================
+// nextPhase advances a captain one step; snapToCheckpoint drops a captain
+// straight onto a given round and phase, so a mid voyage joiner lands where
+// everyone else already is.
 import type { LogLine } from "../logEntry";
 import {
   MERCHANT_RATINGS,
@@ -60,7 +54,7 @@ import {
 } from "./pricing";
 import { payMaintenance, payWages, processProduction } from "./workers";
 
-// [HORIZON 02] ctx is optional on the two settlement entry points so the
+// ctx is optional on the two settlement entry points so the
 // chart's seed stream can be reached from the UI without forcing every
 // existing test call site to grow an argument. Without it the chart falls
 // back to its own fixed seed, which is still deterministic.
@@ -69,10 +63,10 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   logs.push({ key: "round.revenue", params: { gold: state.roundRevenue } });
   // roundCosts is already the round's whole bill: every purchase, every
   // order's freight, and the wages and maintenance paid in Phase 3 each add
-  // to it as they happen. The original build added wages and maintenance on
-  // top of it a second time, which overstated this total and shrank the
-  // profit income tax is charged on. Freight is the part no other ledger
-  // field tracks, so it is whatever the other three leave.
+  // to it as they happen. Do not add wages and maintenance on top again: that
+  // would overstate this total and shrink the profit income tax is charged
+  // on. Freight is the part no other ledger field tracks, so it is whatever
+  // the other three leave.
   const totalCost = state.roundCosts;
   const freight =
     totalCost -
@@ -109,6 +103,9 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   } else if (preTax > 0 && lacquerLedgerWaives(state))
     logs.push({ key: "tax.lacquer" });
   else if (preTax > 0 && cicadaWaives(state)) logs.push({ key: "tax.cicada" });
+  // A profit this small rounds down to no tax at all, which is not the same as
+  // having made none.
+  else if (preTax > 0) logs.push({ key: "tax.tooSmall" });
   else logs.push({ key: "tax.noProfit" });
   // vatPaid runs for the whole voyage (the endgame adds it to the total
   // taxes paid), so it is labeled as the running total it is.
@@ -127,7 +124,7 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   carryWind(state, blowing);
   state.phase = 0;
   clearRoundBoards(state);
-  // [HORIZON 02] A Horizon round opens on the Sea Chart; choosing the port
+  // A Horizon round opens on the Sea Chart; choosing the port
   // of call is what leads into the Boon draft.
   if (state.mode === "horizon") startCharting(state, logs, ctx);
   else startBoonDrafting(state, logs);
@@ -173,13 +170,12 @@ function startPhase3(state: GameState, logs: LogLine[]) {
 }
 
 // Pays wages then maintenance in one confirmed step (the financial aid
-// request, if a captain needed one, has already happened by the time this
-// is called), bankrupting only if either still can't be covered. Replaces
-// the old split where wages were deducted the instant Phase 3 started and
-// only maintenance waited for a click, since that split left no room for
-// a captain to react before wages alone could force a bankruptcy.
+// request, if a captain needed one, has already happened by the time this is
+// called), bankrupting only if either still can't be covered. Both bills wait
+// for the click so a captain can react before wages alone force a
+// bankruptcy.
 //
-// [HORIZON 03, 04] On a Horizon Voyage two things join the end of it. A Jade
+// On a Horizon Voyage two things join the end of it. A Jade
 // Cicada aboard turns the first bankruptcy into a 0 Gold survival, covering
 // whatever is left of this settlement's bills. Then, on the last round of a
 // leg, the Imperial Assessment is settled: a failure that impounds ends the
@@ -243,13 +239,13 @@ function goBankrupt(state: GameState, logs: LogLine[]) {
   state.outcome = "bankrupt";
 }
 
-// [HORIZON 03] A failed Assessment on Open Waters or Monsoon Season. The
+// A failed Assessment on Open Waters or Monsoon Season. The
 // voyage ends on the endgame screen with the impounded outcome, rather than in
 // a terminal phase of its own, so the server's roster and conclusion checks
 // (which know "endgame" and "bankruptcy") need nothing new to recognise it.
 // Loans are settled exactly as they would be at the end of the final round,
 // since the lender is owed the same either way.
-// [FLEET 04] Exported, unchanged, so a fleet that fails its shared Assessment
+// Exported, unchanged, so a fleet that fails its shared Assessment
 // impounds each captain's ship through this same ending.
 export function impound(state: GameState, logs: LogLine[]) {
   logs.push({ key: "end.impounded" });
@@ -264,8 +260,8 @@ export function impound(state: GameState, logs: LogLine[]) {
   logs.push({ key: "divider" });
 }
 
-// [HORIZON 04] Keeps the chosen curio and moves on to the Shipyard. A choice
-// that was never offered changes nothing. [HORIZON 07] The Pilgrim's opening
+// Keeps the chosen curio and moves on to the Shipyard. A choice
+// that was never offered changes nothing. The Pilgrim's opening
 // choice is the one exception: it opens the voyage's first Sea Chart instead.
 export function chooseCurio(
   state: GameState,
@@ -281,7 +277,7 @@ export function chooseCurio(
   startPhase4(state, logs);
 }
 
-// [HORIZON 07] Closes the Pilgrim's opening choice, whether a piece was
+// Closes the Pilgrim's opening choice, whether a piece was
 // taken or the tray was empty. At the start of a voyage it opens the first
 // Sea Chart. A Pilgrim who joined a voyage already under way goes back to
 // the room's phase, which was set up before the choice was laid out.
@@ -332,7 +328,7 @@ export function merchantRatingForScore(score: number): MerchantRating {
 function endGame(state: GameState, logs: LogLine[]) {
   state.gameOver = true;
   state.phase = "endgame";
-  // [HORIZON 03] The ending the server crowns and grants merits from. A
+  // The ending the server crowns and grants merits from. A
   // default reaches this screen too, which is why it needs saying.
   state.outcome = state.defaultedDebt ? "defaulted" : "completed";
   logs.push({ key: "divider.spaced" });
@@ -371,7 +367,7 @@ export function restartGame(
   } = {
     mode: state.mode,
     solo: state.solo,
-    // [HORIZON 07] A restart keeps the origin the captain sailed in with,
+    // A restart keeps the origin the captain sailed in with,
     // the same way it keeps the room's tier; the lobby can change it before
     // the next start.
     origin: state.origin ?? undefined,
@@ -382,9 +378,9 @@ export function restartGame(
     renownLevel,
     voyageEpoch,
     difficulty,
-    // [HORIZON 07] Preserve the captain's origin when the caller does not
+    // Preserve the captain's origin when the caller does not
     // name a new one, so a room restart never quietly rerolls who they are.
-    // [HORIZON 08, 09] The seal and seed identity ride along for the same
+    // The seal and seed identity ride along for the same
     // reason: a restart in a daily or sealed room must not quietly become an
     // unsealed or reseeded voyage.
     {
@@ -400,7 +396,7 @@ export function restartGame(
   showWelcome(state, logs);
 }
 
-// [HORIZON 01] The voyage setting sail: what every client runs when the room
+// The voyage setting sail: what every client runs when the room
 // starts. A Horizon Voyage rolls its Assessments and curio order first, and
 // announces where the assessor will be waiting.
 export function beginVoyage(
@@ -410,7 +406,7 @@ export function beginVoyage(
 ) {
   if (state.mode === "horizon") {
     rollHorizonVoyage(state, ctx);
-    // [HORIZON 07] The chosen origin's loadout and rule take effect before
+    // The chosen origin's loadout and rule take effect before
     // the first chart is drawn, so its starting goods and Gold are already
     // aboard when the first port is picked.
     applyOrigin(state, logs, ctx);
@@ -429,10 +425,10 @@ export function beginVoyage(
         params: { round: a.round, final: a.final, demand: a.demand },
       });
     }
-    // [HORIZON 07] The Pilgrim opens on a two curio choice instead of the
+    // The Pilgrim opens on a two curio choice instead of the
     // chart; choosing one sails on into the chart below.
     if (state.phase === "curio_draft") return;
-    // [HORIZON 02] The first round opens on the chart too.
+    // The first round opens on the chart too.
     startCharting(state, logs, ctx);
     return;
   }
@@ -448,12 +444,12 @@ export function showWelcome(state: GameState, logs: LogLine[]) {
   logs.push({ key: "divider" });
 }
 
-// [HORIZON 02] Leaves the chart for the Boon draft. With no port chosen it
+// Leaves the chart for the Boon draft. With no port chosen it
 // sails with the first offered one, so a click can never strand the room on
 // a phase whose only exit is a choice.
-// [HORIZON 06] A stop's Tiding is answered before the ship sails: a pending
+// A stop's Tiding is answered before the ship sails: a pending
 // story holds the helm, because its card is the one thing on this screen a
-// captain must read before the round begins. [HORIZON 07] The Uncrowned
+// captain must read before the round begins. The Uncrowned
 // Emperor's choice of demand holds it the same way.
 export function setSail(state: GameState, logs: LogLine[]) {
   if (state.phase !== "chart") return;
@@ -496,7 +492,7 @@ export function snapToCheckpoint(
   logs: LogLine[],
 ): void {
   state.currentRound = round;
-  // [HORIZON 03] A captain landing mid voyage still needs the Assessments
+  // A captain landing mid voyage still needs the Assessments
   // everyone else rolled at the start; the roll is idempotent and seeded.
   rollHorizonVoyage(state, ctx);
   // Apply the captain's starting Origin once so late joiners receive their
@@ -505,7 +501,7 @@ export function snapToCheckpoint(
     applyOrigin(state, logs, ctx);
   }
   enterCheckpointPhase(state, ctx, phaseStr, logs);
-  // [HORIZON 07] The Pilgrim's opening choice was dealt by the origin above.
+  // The Pilgrim's opening choice was dealt by the origin above.
   // The room's phase is set up first, then the choice is laid out in front
   // of it, so the curio the captain paid for comes aboard and the choice
   // leads back to where everyone else already is.
@@ -593,7 +589,7 @@ export function phaseLabel(state: {
   }
 }
 
-// [BILINGUAL] The same label in Chinese, read by every screen that can run
+// The same label in Chinese, read by every screen that can run
 // in the harbor's other tongue. Kept beside the English one so the two
 // can never drift phase by phase.
 function phaseLabelZh(state: {

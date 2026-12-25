@@ -1,5 +1,4 @@
-// =====================================================================
-// [BILINGUAL] Chinese glossary, parallel to glossary.ts. Keyed by the
+// Chinese glossary, parallel to glossary.ts. Keyed by the
 // same English term names so Term.tsx can look up either glossary with
 // the same key. Dynamic entries (boons, modules, curios, edicts,
 // burdens, origins, seals) are generated from the game data's descZh
@@ -8,7 +7,6 @@
 // Vocabulary is kept uniform with the rest of the Chinese UI: 朝廷考核
 // for Assessment, 航段 for Leg, 敕令 for Edict, 见闻 for Tiding, and
 // 玉制珍玩 for Jade Curios.
-// =====================================================================
 import {
   BOONS,
   BURDENS,
@@ -110,7 +108,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
     "当你的金币不足以支付本回合工钱或维护费时，向另一位船长借款。对方的金币立刻转到你手里；你需在航程结束前归还，否则会在航程结束时自动扣除并交还对方。",
   Debt: "借款之后欠另一位船长的金币。请在最后一回合结束前归还。若到时仍还不清，欠款会直接从你的资金中划出，航程以借贷违约收场，而不是顺利完成。",
 
-  // [HORIZON 01, 03, 04] Horizon Voyage terms. The named curios, edicts, and
+  // Horizon Voyage terms. The named curios, edicts, and
   // burdens below are generated from the content tables at the bottom of this
   // file, so their glossary text is always the same text shown in play.
   "Horizon Voyage":
@@ -146,7 +144,6 @@ export const GLOSSARY_ZH: Record<string, string> = {
   Temple:
     "港口特质：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。两样价格都随航段递增。",
 
-  // [HORIZON 08, 09, 10] The Wave Three terms.
   Renown:
     "账号的永久等级。经典航程中，每比第一级高一级，启航资金便多 3 金币，至多 +60。远洋航程不添金币，名望转而开启航海宝鉴的书页与更多船长出身。玉印则随你逐枚通过而逐枚开启。",
   "Jade Seal":
@@ -154,9 +151,9 @@ export const GLOSSARY_ZH: Record<string, string> = {
   "The Almanac":
     "船长的账号级书卷，记录每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程。名望开启书页，每一条在初次呈上时标记为「已见」，被选用后标记为「已用」。从大厅的船长传承卡片打开。",
   "Daily Voyage":
-    "每天一段固定种子的航程，对所有船长而言，水域、出身、海图、市场与考核都相同。可以续上，不能重新开始。它的榜单按通过的航段、再按声望、再按金币，为与你同行过的船长排位。",
+    "每天一段固定种子的航程，对所有船长而言，水域、出身、海图、市场与考核都相同。珍玩、见闻与船只模块只取自人人都已开放的书页，与名望无关。可以续上，不能重新开始。它的榜单按通过的航段、再按声望、再按金币，为与你同行过的船长排位。",
   "Shared Sea Chart":
-    "远洋港口的一项设置，让每位船长绘出同样的港口与见闻。市场、订单、抽选与考核仍各自独立。",
+    "远洋港口的一项设置，让每位船长绘出同样的港口。名望相同的船长也会遇到同样的见闻，名望更高者会开启更多故事。市场、订单、抽选与考核仍各自独立。",
   "Emperor's Mandate":
     "在碧波远航或惊涛骇浪的指定回合，向全港船长同时发布的朝廷旨意，免征增值税。",
   "Broker's Favor":
@@ -164,7 +161,7 @@ export const GLOSSARY_ZH: Record<string, string> = {
   Guaranteed: "因你本回合早些时候买下或获得的牙行密语而必定现身的交易订单。",
 };
 
-// [HORIZON 02] The three traits that belong to one port each.
+// The three traits that belong to one port each.
 for (const [port, trait] of Object.entries(STANDING_TRAITS)) {
   const info = CHART_TRAIT_INFO[trait];
   GLOSSARY_ZH[info.name] =
@@ -175,13 +172,13 @@ for (const m of MODULES) GLOSSARY_ZH[m.name] = m.descZh ?? m.desc;
 for (const c of CURIOS) GLOSSARY_ZH[c.name] = c.descZh ?? c.desc;
 for (const e of EDICTS) GLOSSARY_ZH[e.name] = e.descZh ?? e.desc;
 for (const b of BURDENS) GLOSSARY_ZH[b.name] = b.descZh ?? b.desc;
-// [HORIZON 07] Each origin card reads its loadout and rule from the table, so
+// Each origin card reads its loadout and rule from the table, so
 // the hover text and the card itself can never disagree.
 for (const o of ORIGINS)
   GLOSSARY_ZH[o.name] = `${originSummary(o, "zh")}${
     o.unlockLevel <= 1 ? "所有船长均可选择。" : `名望 ${o.unlockLevel} 级解锁。`
   }`;
-// [HORIZON 08] Each seal card reads its rule from the table, and its glossary
+// Each seal card reads its rule from the table, and its glossary
 // entry spells out where it sits in the stack.
 for (const s of SEALS)
   GLOSSARY_ZH[s.name] =

@@ -1,20 +1,14 @@
-// =====================================================================
-// [HORIZON 07] Captain Origins: who a captain is before the voyage begins.
+// Captain Origins: every origin is a starting loadout plus one lasting rule.
+// The choice is saved on GameState and this module applies the loadout once
+// as the voyage sets sail, so rules reading state.origin during play can
+// trust the starting state.
 //
-// Every origin is a starting loadout plus one lasting rule. The choice is
-// made in the lobby and saved on GameState, and this module applies the
-// loadout once, as the voyage sets sail, so the rules that read state.origin
-// during play can trust that the start it describes is really aboard.
-//
-// The lasting rules themselves live at the points they change, each asking
-// hasOrigin in ./core: the boon reroll price and lingering winds in ./boons,
-// the Loom threshold and Edicts in ./core, ship upgrades and draft width in
-// ./boons, the raid roll in ./pirates, rumors and order pay in ./orders, and
-// routes, demands, Burdens, curio trays and temple rites in ./horizon. Odds
-// are read by the Tiding helpers. Keeping those reads beside the
-// numbers they touch means a rule can never be applied by one screen and
-// missed by the engine that charges for it.
-// =====================================================================
+// Lasting rules live where they change, each asking hasOrigin in ./core:
+// boon reroll price and lingering winds in ./boons, the Loom threshold and
+// Edicts in ./core, ship upgrades and draft width in ./boons, raid roll in
+// ./pirates, rumors and order pay in ./orders, routes, demands, Burdens,
+// curio trays and temple rites in ./horizon. Odds are read by the Tiding
+// helpers.
 import type { LogLine } from "../logEntry";
 import {
   BURDENS,
@@ -28,7 +22,6 @@ import type { GameContext, GameState } from "../types";
 import { equipModule } from "./boons";
 import { DRAGON_KING_TOLL, offerTerms } from "./horizon";
 import { createRng, shuffle } from "../rng";
-import { curioUnlockLevel } from "../almanac";
 
 // How many Jade Curios the Pilgrim is offered at the very start.
 export const PILGRIM_CURIO_CHOICES = 2;
@@ -54,18 +47,16 @@ function dealPilgrimCurios(state: GameState, logs: LogLine[]) {
   logs.push({ key: "origin.pilgrimCurios" });
 }
 
-// The Prince's four come off the top of the voyage's own curio deck. That
-// deck opens with Renown, so on a Daily Voyage, where everyone must start
-// alike, they are drawn from the curios open to every captain instead.
+// The Prince's four come off the top of the voyage's own curio deck. A Daily
+// Voyage draws them on a stream of their own; its deck already holds only the
+// curios open to every captain, so everyone starts alike.
 function heirlooms(state: GameState, ctx?: GameContext): string[] {
   const deck = state.curioDeck.filter((c) => !state.curios.includes(c));
   if (!state.dailyKey) return deck.slice(0, PRINCE_CURIOS);
   const rng = createRng(
     `${ctx?.seedBase ?? state.seedBase}:V${state.voyageEpoch}:heirlooms`,
   );
-  const open = CURIOS.map((c) => c.id).filter(
-    (c) => deck.includes(c) && curioUnlockLevel(c) === 1,
-  );
+  const open = CURIOS.map((c) => c.id).filter((c) => deck.includes(c));
   return shuffle(rng, open).slice(0, PRINCE_CURIOS);
 }
 
@@ -82,7 +73,7 @@ export function applyOrigin(
   // A save that names an origin the captain's Renown has not unlocked (a
   // doctored save, or a legacy refetch that moved backward) falls back to the
   // one origin that changes nothing, rather than granting the loadout.
-  // [HORIZON 10] A Daily Voyage is the one exception: the day itself bestows
+  // A Daily Voyage is the one exception: the day itself bestows
   // the origin, so every captain sails the voyage the card promised even if
   // their Renown has not opened that origin yet.
   if (!state.dailyKey && !originUnlocked(id, state.renownLevel)) {

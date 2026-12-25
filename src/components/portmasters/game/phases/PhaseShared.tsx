@@ -16,8 +16,7 @@ import { ItemIcon, Notice, type Tone } from "../../shared";
 import { Term } from "../../Term";
 
 // Shared types and components used across multiple phase screens (see the
-// phases/ folder). Split out of GamePhasePanel.tsx, which used to hold every
-// phase's component in one 2500+ line file.
+// phases/ folder).
 export type PhaseSync = ReturnType<typeof usePhaseSync>;
 export type Barter = ReturnType<typeof useBarter>;
 export type Aid = ReturnType<typeof useAid>;
@@ -279,21 +278,11 @@ export function PhaseWaiting({
   );
 }
 
-// ========== Shared "ready" footer ==========
-// Every phase component takes its data as explicit props rather than
-// closing over a parent's scope, and lives as a module level export rather
-// than a nested function component. Nested function components used to be
-// declared inside GamePhasePanel's body, which meant React saw a brand new
-// component type for e.g. BarterPhase on every rerender of GamePhasePanel
-// (any player's move replaces the `game` object, see useGameSession.ts's
-// APPLY reducer). A new type forces React to unmount and remount the whole
-// subtree, silently resetting any local useState in whatever phase is
-// currently showing back to its initial value, this is what caused the
-// barter form to snap back to Hemp mid selection during a live multiplayer
-// session. Module level components have a stable identity across renders,
-// so React just rerenders them in place and their local state survives.
-// That guarantee only depends on staying a top level export, not on which
-// file it lives in, which is what makes splitting this file safe.
+// Shared "ready" footer.
+// Every phase component takes its data as explicit props rather than closing
+// over a parent's scope, and stays a module level export: a component
+// declared inside another component gets a new type on every rerender, which
+// makes React unmount and remount the subtree and reset its local state.
 export function ReadyFooter({
   phaseSync,
   members,

@@ -1,20 +1,14 @@
-// =====================================================================
-// [MANIFEST 17: Quick Start Match] The thin server side waiting queue for
-// solo captains looking for an open public harbor.
+// In memory waiting queue for solo captains looking for an open public
+// harbor. Deliberately ephemeral, like startingRooms and restartingRooms in
+// src/server/realtime.ts. A waiting captain is seated into an existing
+// eligible public harbor through joinRoom; if none exists, two waiting
+// captains are paired, the first hosting a fresh public room and the second
+// joining through joinRoom.
 //
-// Deliberately in memory, the same way startingRooms and restartingRooms
-// live in src/server/realtime.ts: a queued captain is ephemeral presence,
-// not voyage history. When a waiting captain arrives, the queue first tries
-// to seat them in an existing eligible public harbor through joinRoom (the
-// same function the code and id join routes use). If none exists, two
-// waiting captains are paired: the first becomes host of a fresh public
-// room, and the second joins through joinRoom.
-//
-// The queue lives on globalThis under a fixed property key so every route
-// invocation in one Node process sees the same map, including across Next
-// dev module reloads. A captain who stops polling or cancels is dropped
-// after a short stale window, so a closed tab never holds a match.
-// =====================================================================
+// The queue lives on globalThis so every route invocation in one Node
+// process sees the same map, including across Next dev module reloads. A
+// captain who stops polling or cancels is dropped after a short stale
+// window.
 import { db } from "../lib/db";
 import {
   generateRoomCode,

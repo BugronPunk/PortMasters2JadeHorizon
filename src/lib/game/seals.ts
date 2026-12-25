@@ -1,31 +1,27 @@
-// =====================================================================
-// [HORIZON 08] Jade Seals: the eight escalating hardships a captain can
-// choose to sail under (see docs/HORIZON_PLAN.md). A seal is a whole voyage
-// setting, one value for the room, and every lower seal still applies: Seal
-// III carries the maintenance, the higher demand, and the thinner order board
-// of the two before it. Each seal adds ten percent to the Renown the voyage
-// pays out, and completing one unlocks the next for that difficulty tier.
+// Jade Seals: the eight escalating hardships a captain can choose to sail
+// under. A seal is a whole voyage setting, one value for the room, and every
+// lower seal still applies: Seal III carries the maintenance, the higher
+// demand, and the thinner order board of the two before it. Each seal adds
+// ten percent to the Renown the voyage pays out, and completing one unlocks
+// the next for that difficulty tier.
 //
-// This module owns both the catalogue the pickers read and the effect
-// getters the engine calls, so a seal's rule is written once. The engine
-// never reads a seal number directly; it asks these helpers, which keeps a
-// future rebalance to one file.
-// =====================================================================
+// Owns both the catalogue the pickers read and the effect getters the engine
+// calls. The engine never reads a seal number directly.
 
 export const MAX_SEAL = 8;
 
 type Seal = {
   level: number;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   // The one line shown on the seal picker, in plain words.
   rule: string;
-  ruleZh?: string; // [BILINGUAL]
+  ruleZh?: string;
   // What this seal adds on top of every seal below it. The engine applies
   // these as a stack, not as an isolated mode.
   effect: string;
-  effectZh?: string; // [BILINGUAL]
+  effectZh?: string;
 };
 
 export const SEALS: readonly Seal[] = [

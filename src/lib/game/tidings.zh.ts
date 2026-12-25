@@ -1,10 +1,8 @@
-// =====================================================================
-// [BILINGUAL] Chinese text for the Tidings (见闻), kept parallel to the
+// Chinese text for the Tidings (见闻), kept parallel to the
 // English data in tidings.ts and keyed by the same story, choice and
 // outcome ids. Outcome lines are ordered exactly as their weighted
 // outcomes are in the English table, so the engine's recorded outcome
 // index resolves to the matching Chinese line.
-// =====================================================================
 
 type TidingZhChoice = {
   label: string;
@@ -18,7 +16,7 @@ type TidingZhStory = {
 };
 
 export const TIDINGS_ZH: Record<string, TidingZhStory> = {
-  // ===== Leg one: the home coast =====
+  // Leg one: the home coast
   drifted_junk: {
     title: "漂流帆船",
     text: "一艘帆船随波漂流，船帆尽失，甲板上堆满上了蜡的货箱。你高声招呼，却无人应答。",
@@ -182,7 +180,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
     },
   },
-  // ===== Leg two: the kiln coast =====
+  // Leg two: the kiln coast
   kiln_barge: {
     title: "瓷窑货船",
     text: "一艘满载瓷土的货船在航道外搁浅。船主说，只要把船拖出来，便分你一份。",
@@ -341,7 +339,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
     },
   },
-  // ===== Leg three: the far waters =====
+  // Leg three: the far waters
   pearl_wreck: {
     title: "采珠沉船",
     text: "一艘采珠人的沉船在锚链上摆动，船舱半开，水面漾着玉色的光。",

@@ -1,11 +1,9 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: terminology glossary
 // Short, plain language descriptions for anything a new captain might
 // hover over and wonder about. Pulled in by the <Term> component
 // (src/components/portmasters/Term.tsx) wherever that term is used as a
 // label across the status panel, the phase screens, and the player
 // detail popup.
-// =====================================================================
 import {
   BOONS,
   BURDENS,
@@ -112,7 +110,7 @@ export const GLOSSARY: Record<string, string> = {
     "A loan from another captain when you can't cover this round's wages or maintenance on your own. The lender's Gold transfers to you immediately; you owe it back before the voyage ends, or it's deducted automatically and handed to them when the voyage ends.",
   Debt: "Gold you owe another captain after taking a loan. Repay it any time before the final round ends. If you still can't cover it by then, the amount still owed comes straight out of your funds and the voyage finishes with a defaulted loan instead of a completed one.",
 
-  // [HORIZON 01, 03, 04] Horizon Voyage terms. The named curios, edicts, and
+  // Horizon Voyage terms. The named curios, edicts, and
   // burdens below are generated from the content tables at the bottom of this
   // file, so their glossary text is always the same text shown in play.
   "Horizon Voyage":
@@ -151,7 +149,6 @@ export const GLOSSARY: Record<string, string> = {
   Temple:
     "A port trait: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both. Both prices climb with each leg.",
 
-  // [HORIZON 08, 09, 10] The Wave Three terms.
   Renown:
     "The account's permanent level. A classic voyage adds 3 starting Gold for each level above the first, up to +60. A Horizon Voyage adds no Gold; Renown opens Almanac pages and more Captain Origins instead. The Jade Seals open on their own ladder as you clear each one.",
   "Jade Seal":
@@ -159,9 +156,9 @@ export const GLOSSARY: Record<string, string> = {
   "The Almanac":
     "The captain's account wide book of every curio, boon, module, port, Tiding, and origin, plus the last fifty voyages. Renown opens the pages, and each entry is marked Seen once offered and Used once chosen. Open it from the Captain's Legacy card in the Lobby.",
   "Daily Voyage":
-    "One seeded voyage a day, the same waters, origin, chart, markets, and Assessments for every captain. It can be resumed but never restarted. Its board ranks the captains you have sailed with by legs cleared, then Reputation, then Gold.",
+    "One seeded voyage a day, the same waters, origin, chart, markets, and Assessments for every captain. Its curios, Tidings, and modules come from the pages open to everyone, whatever your Renown. It can be resumed but never restarted. Its board ranks the captains you have sailed with by legs cleared, then Reputation, then Gold.",
   "Shared Sea Chart":
-    "A Horizon harbor setting where every captain charts the same ports and meets the same Tidings. Markets, orders, drafts, and Assessments stay personal to each captain.",
+    "A Horizon harbor setting where every captain charts the same ports. Captains of equal Renown also meet the same Tidings, while a higher Renown opens more stories. Markets, orders, drafts, and Assessments stay personal to each captain.",
   "Emperor's Mandate":
     "A large imperial commission dealt to every captain on the same round of Open Waters or Monsoon Season. Exempt from VAT.",
   "Broker's Favor":
@@ -170,7 +167,7 @@ export const GLOSSARY: Record<string, string> = {
     "An order backed by a Broker's Whisper you gathered earlier this round, guaranteed to appear on your board.",
 };
 
-// [HORIZON 02] The three traits that belong to one port each.
+// The three traits that belong to one port each.
 for (const [port, trait] of Object.entries(STANDING_TRAITS)) {
   const info = CHART_TRAIT_INFO[trait];
   GLOSSARY[info.name] = `A port trait found only at ${port}. ${info.desc}`;
@@ -180,7 +177,7 @@ for (const m of MODULES) GLOSSARY[m.name] = m.desc;
 for (const c of CURIOS) GLOSSARY[c.name] = c.desc;
 for (const e of EDICTS) GLOSSARY[e.name] = e.desc;
 for (const b of BURDENS) GLOSSARY[b.name] = b.desc;
-// [HORIZON 07] Each origin card reads its loadout and rule from the table, so
+// Each origin card reads its loadout and rule from the table, so
 // the hover text and the card itself can never disagree.
 for (const o of ORIGINS)
   GLOSSARY[o.name] = `${originSummary(o)} ${
@@ -188,7 +185,7 @@ for (const o of ORIGINS)
       ? "Open to every captain."
       : `Unlocks at Renown ${o.unlockLevel}.`
   }`;
-// [HORIZON 08] Each seal card reads its rule from the table, and its glossary
+// Each seal card reads its rule from the table, and its glossary
 // entry spells out where it sits in the stack.
 for (const s of SEALS)
   GLOSSARY[s.name] =

@@ -1,4 +1,3 @@
-// =====================================================================
 // Effect matrix: every effect in the game, met in combination.
 //
 // effects.audit.ts pins each Boon and Module on its own. This suite asks the
@@ -7,16 +6,15 @@
 // a captain is shown and in whole number arithmetic, and compares it with the
 // engine across
 //
-//   every Boon with every legal set of three Modules on every good
-//   tens of thousands of random captains, each carrying a random mix of
-//     Boon, Modules, Jade Curios (some spent), Trade Lines, Origin, Seal,
-//     Burdens, Edict, port trait, tier, round and Fleet orders and Talents,
-//     some of them left over from another round and so meant to do nothing
+// every Boon with every legal set of three Modules on every good
+// tens of thousands of random captains, each carrying a random mix of
+// Boon, Modules, Jade Curios (some spent), Trade Lines, Origin, Seal,
+// Burdens, Edict, port trait, tier, round and Fleet orders and Talents,
+// some of them left over from another round and so meant to do nothing
 //
 // Every case is seeded, so a failure names a captain that can be rebuilt.
 //
 // Run with: npx tsx scripts/tests/effects.matrix.ts
-// =====================================================================
 import { suite, test, assert, summary } from "./harness";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { createRng, type Rng } from "../../src/lib/game/rng";
@@ -56,7 +54,7 @@ import { carryWind, moduleDraftSize } from "../../src/lib/game/engine/boons";
 const RANDOM_CASES = 40000;
 const BOARD_CASES = 6000;
 
-// ----- The rules, as the cards word them -----
+// The rules, as the cards word them
 
 const SILK_CARGO = ["Silk", "Cotton Clothes", "Brocade", "Sachet"];
 const CHARTER = ["Celadon Ware", "Bronze Mirror"];
@@ -359,7 +357,7 @@ function demandRule(k: Kit): bigint {
   return n;
 }
 
-// ----- Building a captain -----
+// Building a captain
 
 const pick = <T>(rng: Rng, xs: readonly T[]) =>
   xs[Math.floor(rng() * xs.length)];
@@ -614,7 +612,7 @@ function orderOf(rng: Rng, id: number): OrderCard {
   };
 }
 
-// ----- Collecting what disagrees -----
+// Collecting what disagrees
 
 const wrong = new Map<string, string[]>();
 let compared = 0;
@@ -657,7 +655,7 @@ function checkBroker(
   );
 }
 
-// ----- Every Boon, with every set of Modules, on every good -----
+// Every Boon, with every set of Modules, on every good
 
 const AGES: (AgeId | null)[] = [null, "lender", "trader", "broker"];
 
@@ -755,9 +753,12 @@ for (const horizon of [false, true]) {
 }
 const exhaustive = compared;
 
-// ----- Random captains -----
+// Random captains
 
 const seen = new Set<string>();
+let raidsMet = 0;
+let raidsExpected = 0;
+let raidsSpread = 0;
 let kilnBatches = 0;
 let kilnDoubled = 0;
 for (let n = 0; n < RANDOM_CASES; n++) {
@@ -860,7 +861,10 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     for (const [trades, w] of WORKER_TYPES.entries()) {
       const wage = wageRule(k, w.id, trades);
       same("wage", n, k, E.getHireCost(g, w.id), wage);
+      const quoted = E.hireQuote(g, w.id);
       E.hireWorker(g, w.id, []);
+      same("hire quote", n, k, quoted, wageRule(k, w.id, trades + 1));
+      same("hire quote", n, k, quoted, E.getHireCost(g, w.id));
       bill += wageRule(k, w.id, WORKER_TYPES.length);
       const skilled =
         k.trait === "guild_hall" ||
@@ -926,6 +930,12 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   const profit = pick(rng, [int(rng, -200, 60), int(rng, 0, 3000)]);
   same("income tax", n, k, E.calcIncomeTax(s, profit), taxRule(s, k, profit));
   same("raid odds", n, k, E.raidChance(s) * 100, oddsRule(s, k));
+  // Twice Woken looks twice, all through the last leg.
+  const lastLeg = { fair_winds: 5, open_waters: 9, monsoon: 13 }[s.difficulty];
+  const once = oddsRule(s, k) / 100;
+  const risk =
+    k.seal >= 8 && s.currentRound >= lastLeg ? once + (1 - once) * once : once;
+  same("raid risk", n, k, E.raidRisk(s) * 100, risk * 100);
   same("escort", n, k, E.escortCost(s), escortRule(s, k));
   {
     const g = structuredClone(s);
@@ -950,6 +960,9 @@ for (let n = 0; n < RANDOM_CASES; n++) {
       (l) => typeof l !== "string" && /^pirates\.(lost|arrows)/.test(l.key),
     );
     if (oddsRule(s, k) === 0) same("no raid at no odds", n, k, +struck, 0);
+    raidsExpected += risk;
+    raidsSpread += risk * (1 - risk);
+    if (struck) raidsMet++;
     same("a raid takes the purse", n, k, bare.money, raidRule(s, k, struck));
   }
 
@@ -964,7 +977,26 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     g.revealedIntel = [];
     g.phase2DemandTags = some(rng, [...RAW, ...FINISHED], int(rng, 0, 5));
     const waiting = g.phase2DemandTags.length;
-    E.purchaseIntel(g, []);
+    const asked = E.rumorQuote(g);
+    const heard: LogLine[] = [];
+    E.purchaseIntel(g, heard);
+    if (waiting > 0) {
+      same("rumor quote kept", n, k, 200 - g.money, asked.cost);
+      same(
+        "rumor quote kept",
+        n,
+        k,
+        g.revealedIntel.length,
+        asked.paid + asked.free,
+      );
+      same(
+        "who waives the fee",
+        n,
+        k,
+        +heard.some((l) => l.key === "broker.feeWaived"),
+        +(k.trait === "customs_house"),
+      );
+    }
     const paid = Math.min(waiting, rumor.paid);
     const lantern = rumor.cost < rumor.paid * rumor.each && paid > 0 ? 1 : 0;
     same("rumors paid", n, k, 200 - g.money, (paid - lantern) * rumor.each);
@@ -1019,7 +1051,7 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   }
 }
 
-// ----- The boards a round opens with -----
+// The boards a round opens with
 
 for (let n = 0; n < BOARD_CASES; n++) {
   const { s, k, rng } = captain(100000 + n);
@@ -1139,6 +1171,7 @@ check("broker cut on another order", "he takes nothing from any other order");
 suite("the market, the crew and the ship");
 check("market price", "every lot costs what its discounts say");
 check("wage", "every wage follows its cuts and surcharges");
+check("hire quote", "a hire is quoted the wage it will draw");
 check("skilled hire", "hires arrive skilled only when a card says so");
 check("production", "every artisan makes the promised extra");
 check("silk spun", "only a Mulberry Deck spins Silk, 1 to 3 by the hold");
@@ -1158,6 +1191,14 @@ check("income tax", "income tax follows every rate and waiver");
 
 suite("pirates and rumors");
 check("raid odds", "raid odds follow every rise and cut, in order");
+check("raid risk", "the risk shown counts both looks of Twice Woken");
+test("raids come as often as the risk shown", () => {
+  // Five standard deviations: chance alone would pass it once in millions.
+  assert(
+    Math.abs(raidsMet - raidsExpected) < 5 * Math.sqrt(raidsSpread),
+    `${raidsMet} raids, ${raidsExpected.toFixed(1)} expected`,
+  );
+});
 check("escort", "an escort costs its share, halved as promised");
 check("escort hired", "hiring charges the quote, unless the Envoy forbids it");
 check("escort holds", "a hired escort means no raid");
@@ -1170,6 +1211,8 @@ check("rumor price", "rumors are quoted at their price");
 check("rumors sold", "and in their number");
 check("rumors paid", "and charged at that price, for what the Broker had");
 check("rumors heard", "and all of them arrive");
+check("rumor quote kept", "the last rumors are quoted as they are charged");
+check("who waives the fee", "only the Customs House waives the fee");
 check("a thin purse", "a thin purse is never pushed into debt by a rumor");
 check("reroll", "a boon reroll costs what the seal, origin and signal say");
 

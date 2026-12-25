@@ -1,4 +1,3 @@
-// =====================================================================
 // Loans between captains: the local Gold and ledger half of each step.
 //
 // A loan is real cross player state, the same category of problem as a
@@ -12,7 +11,6 @@
 // lending and backing deliberately share one per voyage Reputation
 // ceiling: two separate ceilings would just move the exploit from
 // whichever is capped to whichever is not. ./backingState imports it.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import { AID_REPUTATION_PER_GOLD, helperReputationCapFor } from "../constants";
 import type { GameState } from "../types";
@@ -142,7 +140,7 @@ export function receiveRepayment(
   });
 }
 
-// [MANIFEST 07: Bequest Routing] Called only on the original lender's own
+// Called only on the original lender's own
 // client, only for a loan they redirected before it was repaid. No Gold
 // changes here: the redirect target already received it via
 // receiveRepayment on their own client instead. This only stops a debt
@@ -180,12 +178,11 @@ export function settleOutstandingDebts(state: GameState, logs: LogLine[]) {
     const paid = Math.max(0, Math.min(state.money, debt.amount));
     state.money -= paid;
     // Reported even when paid is 0. This record is not only "credit the
-    // lender", it is also the one signal that closes the debt on the server's
+    // lender", it is also the signal that closes the debt on the server's
     // ledger and resolves any Backing pledge on it (see aid:repay in
-    // src/server/realtime/loans.ts). Skipping it for a total default used to strand
-    // the loan open forever: the backer's escrowed Gold was neither returned
-    // nor called, and the lender never received the coverage that pledge
-    // existed for, which is precisely the case Backing is meant to cover.
+    // src/server/realtime/loans.ts). Skipping it for a total default would
+    // strand the loan open: the backer's escrowed Gold would be neither
+    // returned nor called.
     settlements.push({
       lenderId: debt.counterpartyId,
       lenderName: debt.counterpartyName,

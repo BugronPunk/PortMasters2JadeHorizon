@@ -1,4 +1,3 @@
-// =====================================================================
 // Unit tests for the artisan roster money paths in
 // src/lib/game/engine.ts: fireWorker and payWages.
 //
@@ -17,7 +16,6 @@
 // balance question for the designer, not something to fix mid refactor.
 //
 // Run with: npx tsx scripts/tests/unit.workers.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {

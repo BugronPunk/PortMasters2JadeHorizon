@@ -1,9 +1,7 @@
-// =====================================================================
-// [BILINGUAL] The note on the boon and module drafts that says what the
+// The note on the boon and module drafts that says what the
 // draft can deal this round and why everything else is missing. The engine
 // reports the pool (boonDraftPool, moduleDraftPool in engine/boons.ts); this
 // module only words it, so the two screens and their tests read one source.
-// =====================================================================
 import type { Locale } from "./index";
 import { EMERGENCY_LOAN_PURSE } from "@/lib/game/constants";
 import type {
@@ -119,7 +117,14 @@ export function modulePoolLines(
   const levels = [...new Set(pool.renownLocked.map((r) => r.level))].sort(
     (a, b) => a - b,
   );
-  if (levels.length) {
+  if (pool.daily && levels.length) {
+    const mods = pool.renownLocked.map((r) => r.module);
+    lines.push(
+      zh
+        ? `每日航程对所有船长一视同仁，只抽取人人都已开放的船只模块，因此不会出现：${joinZh(mods.map(nameZh))}。`
+        : `A Daily Voyage deals only the modules open to every captain, so these stay ashore: ${joinEn(mods.map((m) => m.name))}.`,
+    );
+  } else if (levels.length) {
     const parts = levels.map((level) => {
       const mods = pool.renownLocked
         .filter((r) => r.level === level)
