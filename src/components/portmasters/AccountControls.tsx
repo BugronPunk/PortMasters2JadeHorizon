@@ -1,87 +1,73 @@
 "use client";
 
-import { EllipsisVertical, Languages, LogOut } from "lucide-react";
+import { useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import type { SelfUser } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Menu, MenuItem } from "@/components/ui/menu";
 import { useLocale } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
-import { LocaleToggle } from "./LocaleToggle";
+import { Tool } from "./game/VoyageHud";
+import { SettingsDialog } from "./SettingsDialog";
 import { Avatar } from "./shared";
 
-// Who is signed in, the language and the way out, at the end of a header that
-// is not a voyage's: laid out in a row where there is width for it, and folded
-// into a menu where there is not.
+// The end of a header that is not a voyage's: the settings, which also hold
+// the way out, and who is signed in. A narrow header keeps only the captain's
+// crest, and the name stays there for a screen reader.
 export function AccountControls({
   me,
   caption,
-  spread,
-  named,
+  onCaptain,
+  captainLabel,
   onSignOut,
 }: {
   me: SelfUser;
   // The line under the captain's name.
   caption: string;
-  spread: boolean;
-  // Whether the row has room for the name beside the crest.
-  named: boolean;
+  // What pressing the name opens, and what that is called.
+  onCaptain?: () => void;
+  captainLabel?: string;
   onSignOut: () => void;
 }) {
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const zh = locale === "zh";
-  const signOut = uiString("sign_out", locale);
-  if (!spread)
-    return (
-      <Menu
-        label={zh ? "更多" : "More"}
-        icon={<EllipsisVertical />}
-        className="shrink-0"
-      >
-        <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-          <Avatar hue={me.avatarHue} name={me.displayName} size={30} />
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold">{me.displayName}</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {caption}
-            </div>
-          </div>
-        </div>
-        <MenuItem
-          icon={<Languages />}
-          onClick={() => setLocale(zh ? "en" : "zh")}
-        >
-          {zh ? "Switch to English" : "切换到中文"}
-        </MenuItem>
-        <MenuItem icon={<LogOut />} onClick={onSignOut}>
-          {signOut}
-        </MenuItem>
-      </Menu>
-    );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const captain = (
+    <>
+      <Avatar hue={me.avatarHue} name={me.displayName} size={36} />
+      <span className="pm-captain-name">
+        <span>{me.displayName}</span>
+        <span>{caption}</span>
+      </span>
+    </>
+  );
   return (
     <>
-      <LocaleToggle />
-      <span className="mx-1.5 flex min-w-0 items-center gap-2 border-l border-border pl-3">
-        <Avatar hue={me.avatarHue} name={me.displayName} size={32} />
-        {named && (
-          <span className="min-w-0 leading-tight">
-            <span className="block max-w-36 truncate text-sm font-bold">
-              {me.displayName}
-            </span>
-            <span className="block max-w-36 truncate text-xs text-muted-foreground">
-              {caption}
-            </span>
-          </span>
-        )}
-      </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onSignOut}
-        title={signOut}
-        aria-label={signOut}
-      >
-        <LogOut />
-      </Button>
+      <Tool
+        icon={SlidersHorizontal}
+        label={zh ? "设置" : "Settings"}
+        title={
+          zh
+            ? "明暗、文字、语言与登出"
+            : "Light, text, language and signing out"
+        }
+        onClick={() => setSettingsOpen(true)}
+      />
+      {onCaptain ? (
+        <button
+          type="button"
+          className="pm-captain pm-pressable"
+          title={captainLabel}
+          aria-label={`${captainLabel}: ${me.displayName}, ${caption}`}
+          onClick={onCaptain}
+        >
+          {captain}
+        </button>
+      ) : (
+        <span className="pm-captain">{captain}</span>
+      )}
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        account={{ username: me.username, onSignOut }}
+      />
     </>
   );
 }

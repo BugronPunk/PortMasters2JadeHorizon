@@ -82,6 +82,7 @@ export function AdminConsole({
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const list = useRef<HTMLDivElement>(null);
   const [players, setPlayers] = useState<AdminPlayer[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingPlayers, setLoadingPlayers] = useState(true);
@@ -288,6 +289,20 @@ export function AdminConsole({
     bulkEligibility(actor, action, selection).eligible.length;
 
   const pageCount = Math.max(1, Math.ceil(total / PLAYER_PAGE_SIZE));
+  // Drawn in the bar above the list and again at the end of it. The styles
+  // show the first where the bar has the width for it and the second where it
+  // has not, so the bar stays one line.
+  const pages = pageCount > 1 && (
+    <RosterPages
+      page={page}
+      count={pageCount}
+      busy={loadingPlayers}
+      onPage={(to) => {
+        setPage(to);
+        list.current?.scrollTo({ top: 0 });
+      }}
+    />
+  );
 
   const tabs = [
     { id: "roster" as const, label: zh ? "船长" : "Captains", icon: Users },
@@ -306,7 +321,7 @@ export function AdminConsole({
             <ShieldCheck />
           </span>
           <div className="min-w-0">
-            <h1 className="pm-serif truncate text-xl leading-tight font-semibold">
+            <h1 className="pm-serif truncate leading-tight font-semibold">
               {zh ? "港务衙门" : "Harbor Office"}
             </h1>
             {!rail && layout !== "stack" && (
@@ -321,7 +336,7 @@ export function AdminConsole({
 
         <div className="pm-hud-tools">
           <Button asChild variant="ghost" size={rail ? "sm" : "default"}>
-            <Link href="/">
+            <Link href="/" className="pm-office-back">
               <ArrowLeft />
               {paired
                 ? zh
@@ -335,8 +350,6 @@ export function AdminConsole({
           <AccountControls
             me={me}
             caption={roleLabel(me.role, locale)}
-            spread={paired}
-            named
             onSignOut={onSignOut}
           />
         </div>
@@ -477,21 +490,22 @@ export function AdminConsole({
                     }
                   />
                 </span>
-                {selection.length > 0 ? (
-                  <Pill tone="gold" className="pm-num">
-                    {zh
-                      ? `已选 ${selection.length} 人`
-                      : `${selection.length} selected`}
-                  </Pill>
-                ) : (
+                {selection.length === 0 && (
                   <span className="text-muted-foreground">
                     {zh ? "选中本页所有船长" : "Select everyone on this page"}
                   </span>
                 )}
               </label>
               {selection.length > 0 && (
+                <Pill tone="gold" className="pm-num">
+                  {zh
+                    ? `已选 ${selection.length} 人`
+                    : `${selection.length} selected`}
+                </Pill>
+              )}
+              {selection.length > 0 && (
                 <div
-                  className="flex min-w-0 items-center gap-1.5"
+                  className="pm-office-acts"
                   role="group"
                   aria-label={zh ? "处理所选船长" : "Act on the selection"}
                 >
@@ -528,47 +542,11 @@ export function AdminConsole({
                   </Button>
                 </div>
               )}
-              {pageCount > 1 && (
-                <nav
-                  className="ml-auto flex shrink-0 items-center gap-1"
-                  aria-label={zh ? "名册分页" : "Roster pages"}
-                >
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={page <= 1 || loadingPlayers}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    title={zh ? "上一页" : "Previous"}
-                    aria-label={zh ? "上一页" : "Previous"}
-                  >
-                    <ChevronLeft />
-                  </Button>
-                  <span
-                    className="pm-num text-xs font-semibold text-muted-foreground"
-                    title={
-                      zh
-                        ? `第 ${page} 页，共 ${pageCount} 页`
-                        : `Page ${page} of ${pageCount}`
-                    }
-                  >
-                    {page} / {pageCount}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={page >= pageCount || loadingPlayers}
-                    onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                    title={zh ? "下一页" : "Next"}
-                    aria-label={zh ? "下一页" : "Next"}
-                  >
-                    <ChevronRight />
-                  </Button>
-                </nav>
-              )}
+              {pages}
             </div>
           )}
 
-          <div className="pm-side-body pm-scroll">
+          <div ref={list} className="pm-side-body pm-scroll">
             {players.length === 0 ? (
               loadingPlayers ? (
                 <p className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -602,6 +580,7 @@ export function AdminConsole({
                     onAction={setPending}
                   />
                 ))}
+                {pages && <li className="contents">{pages}</li>}
               </ul>
             )}
           </div>
@@ -656,6 +635,51 @@ export function AdminConsole({
         />
       )}
     </div>
+  );
+}
+
+// The way to the page before and the page after.
+function RosterPages({
+  page,
+  count,
+  busy,
+  onPage,
+}: {
+  page: number;
+  count: number;
+  busy: boolean;
+  onPage: (to: number) => void;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const step = (to: number, label: string, icon: React.ReactNode) => (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      disabled={to < 1 || to > count || busy}
+      onClick={() => onPage(to)}
+      title={label}
+      aria-label={label}
+    >
+      {icon}
+    </Button>
+  );
+  return (
+    <nav
+      className="pm-office-pages"
+      aria-label={zh ? "名册分页" : "Roster pages"}
+    >
+      {step(page - 1, zh ? "上一页" : "Previous", <ChevronLeft />)}
+      <span
+        className="pm-num text-xs font-semibold text-muted-foreground"
+        title={
+          zh ? `第 ${page} 页，共 ${count} 页` : `Page ${page} of ${count}`
+        }
+      >
+        {page} / {count}
+      </span>
+      {step(page + 1, zh ? "下一页" : "Next", <ChevronRight />)}
+    </nav>
   );
 }
 

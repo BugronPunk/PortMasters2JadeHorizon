@@ -247,7 +247,7 @@ Wave One. Effort: moderate, mostly content.
 - A `CURIOS` table in `src/lib/game/constants.ts` shaped like `MODULES`, a `curios` list on `GameState`, and `hasCurio` beside `hasModule` in `src/lib/game/engine/core.ts`.
 - Effects are read where module effects already are: the quote functions in ground rule 3, plus the wage and maintenance bankruptcy checks in `src/lib/game/engine/workers.ts` for Jade Cicada.
 - `src/lib/game/integrity.ts` assumes stacked order bonuses never pass double the base payout (`MODIFIER_STACK_CEILING`). The combined payout of boons, modules, curios and line bonuses must stay under that, or the ceiling is raised on purpose, with a test.
-- The shelf sits under the module list in `GameStatusPanel` without changing the layout.
+- The shelf sits under the module list in `ShipPanel` without changing the layout.
 
 **Tests.** One audit test per curio proving its quote matches its settlement. Curios stay unique. Offers respect the voyage's tiers.
 
@@ -315,7 +315,7 @@ Wave Two. Effort: moderate, mostly writing.
   - **A drifting junk with sealed crates.** Board her: likely 3 of Hemp, Silk, or Tea, possibly a trap that costs 15 Gold. Or sail past.
   - **A shipwrecked weaver asks for passage.** Take her aboard: a skilled Weaver joins, with wages from the next round. Or pay her passage home: 10 Gold, for 5 Reputation.
   - **A censor offers to look away.** Accept: 25 Gold, and you carry the Burden Owed a Favor, which raises the next Assessment by 20%. Or refuse: 5 Reputation, with your books clean.
-  - **A rival's junk runs aground.** Tow her off: 10 Gold, for 10 Reputation. Or strip her cargo: two lots of a random coastal good, and the Burden Ill Repute, which makes every order pay 5% less.
+  - **A rival's junk runs aground.** Tow her off: 10 Gold, for 10 Reputation. Or strip her cargo: two of a random coastal good, and the Burden Ill Repute, which makes every order pay 5% less.
 
 **Built on.** The encounter pattern in `src/lib/game/engine/pirates.ts` (`resolvePirateAttack`, `hireEscort`). A `TIDINGS` table in a new `src/lib/game/tidings.ts`, holding each Tiding's id, legs, text, and choices with their effects and odds. A personal story on the Sea Chart screen, resolved after the port of call is chosen and before Set Sail, so the room keeps its existing chart checkpoint and gains no new step. `GameState` gains `burdens` and `tidingHistory`.
 

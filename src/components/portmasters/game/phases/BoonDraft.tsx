@@ -22,6 +22,7 @@ import { Term } from "../../Term";
 import {
   ChoiceCard,
   ChoiceRow,
+  ForwardButton,
   PhaseHeader,
   PhaseMark,
   PhaseWaiting,
@@ -72,11 +73,11 @@ export function BoonDraft({
         backLabel={
           emptyDraft
             ? zh
-              ? "↩️ 取消就绪"
-              : "↩️ Cancel ready"
+              ? "取消就绪"
+              : "Cancel ready"
             : zh
-              ? "↩️ 重新选择福缘"
-              : "↩️ Choose a different Boon"
+              ? "重新选择福缘"
+              : "Choose a different Boon"
         }
       />
     );
@@ -116,12 +117,11 @@ export function BoonDraft({
           }
         />
         <ReadyBar ready={phaseSync.ready} members={members} />
-        <Button
-          size="lg"
+        <ForwardButton
           onClick={() => phaseSync.markReady((g, l) => skipBoon(g, ctx, l))}
         >
-          ⏭️ {uiString("no_boon", locale)}
-        </Button>
+          {uiString("no_boon", locale)}
+        </ForwardButton>
       </div>
     );
   }
@@ -146,15 +146,15 @@ export function BoonDraft({
         >
           {game.boonSwapUsed
             ? zh
-              ? "✅ 本回合已换过"
-              : "✅ Boons Swapped This Round"
+              ? "本回合已换过"
+              : "Boons swapped this round"
             : swapCost === 0
               ? zh
-                ? "🔄 换一批（本段首次免费）"
-                : "🔄 Swap Boons (free, first this leg)"
+                ? "换一批（本段首次免费）"
+                : "Swap boons, first this leg is free"
               : zh
-                ? `🔄 换一批（${swapCost}💰，每回合一次）`
-                : `🔄 Swap Boons (${swapCost}💰, 1 use/round)`}
+                ? `换一批（${swapCost} 金币，每回合一次）`
+                : `Swap boons, ${swapCost} Gold, once a round`}
         </Button>
       </PhaseHeader>
       <ChoiceRow>
@@ -172,7 +172,7 @@ export function BoonDraft({
                   phaseSync.markReady((g, l) => selectBoon(g, ctx, b.id, l))
                 }
               >
-                {zh ? "🔒 锁定福缘" : "🔒 Lock In Boon"}
+                {zh ? "锁定福缘" : "Lock In Boon"}
               </Button>
             }
           >

@@ -75,6 +75,10 @@ export function createPhaseSync(
       where: { id: roomId },
       select: { currentRound: true, currentPhase: true },
     });
+    // Another captain may have asked while this call waited. Everyone must
+    // share one checkpoint, or a ready mark is written to a copy nobody reads.
+    cp = roomCheckpoints.get(roomId);
+    if (cp) return cp;
     cp = {
       round: room?.currentRound ?? 1,
       phase: room?.currentPhase ?? "0",

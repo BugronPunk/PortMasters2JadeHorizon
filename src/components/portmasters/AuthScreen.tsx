@@ -86,13 +86,20 @@ export function AuthScreen({
           <p className="pm-name pm-auth-edition">
             {t("app_edition")}
             <span className="pm-seal" lang="zh" aria-hidden>
-              翡翠
+              翡
+              <br />翠
             </span>
           </p>
           <p className="pm-auth-line">{t("auth_hero")}</p>
         </div>
 
-        <section className="pm-auth-card">
+        {/* Each form is centered by its own height, so the card glides to its
+            place instead of jumping when a captain changes their mind. */}
+        <motion.section
+          layout="position"
+          transition={{ duration: 0.24, ease: "easeOut" }}
+          className="pm-auth-card"
+        >
           <header className="pm-auth-heading">
             <h1 className="pm-serif pm-auth-title pm-balance">
               {isRegister ? t("auth_register_title") : t("auth_login_title")}
@@ -209,9 +216,7 @@ export function AuthScreen({
               </Button>
             </form>
           </Tabs>
-
-          {!isRegister && <p className="pm-auth-quiet">{t("auth_bottom")}</p>}
-        </section>
+        </motion.section>
       </motion.div>
     </main>
   );

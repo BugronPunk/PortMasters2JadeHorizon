@@ -17,6 +17,7 @@ import { run as notificationCap } from "./scenarios/notificationCap";
 import { run as multiplayerReadyGate } from "./scenarios/multiplayerReadyGate";
 import { run as soloVoyage } from "./scenarios/soloVoyage";
 import { run as reloadMidVoyage } from "./scenarios/reloadMidVoyage";
+import { run as leaving } from "./scenarios/leaving";
 import { run as rapidActions } from "./scenarios/rapidActions";
 import { run as barterAndChat } from "./scenarios/barterAndChat";
 import { run as fairDealing } from "./scenarios/fairDealing";
@@ -48,6 +49,7 @@ async function main() {
     await multiplayerReadyGate(server.baseUrl);
     await soloVoyage(server.baseUrl);
     await reloadMidVoyage(server.baseUrl);
+    await leaving(server.baseUrl);
     await rapidActions(server.baseUrl);
     await barterAndChat(server.baseUrl);
     await fairDealing(server.baseUrl);

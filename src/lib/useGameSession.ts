@@ -1,6 +1,7 @@
 "use client";
 
 import type { LogLine } from "@/lib/game/logEntry";
+import { keepLedger, recallLedger } from "@/lib/keptLedger";
 import {
   useCallback,
   useEffect,
@@ -365,7 +366,12 @@ export function useGameSession(
             seedBase: ctx.seedBase,
             dailyKey: roomDailyKey ?? voyageDailyKey,
           });
-          dispatch({ type: "INIT", game, logs: [] });
+          const logs = recallLedger({
+            roomId,
+            userId,
+            epoch: game.voyageEpoch,
+          });
+          dispatch({ type: "INIT", game, logs });
         } else {
           dispatch({
             type: "START_FRESH",
@@ -402,6 +408,7 @@ export function useGameSession(
     };
   }, [
     roomId,
+    userId,
     ctx,
     voyageMode,
     voyageSolo,
@@ -410,6 +417,12 @@ export function useGameSession(
     voyageDailyKey,
     loadAttempt,
   ]);
+
+  // Every line is kept as it is written, so a reload finds all of them.
+  const epoch = state.game.voyageEpoch;
+  useEffect(() => {
+    if (state.loaded) keepLedger({ roomId, userId, epoch }, state.logs);
+  }, [state.loaded, state.logs, roomId, userId, epoch]);
 
   // Broadcast live status to the room on every game change.
   const broadcastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -1,17 +1,12 @@
 "use client";
 
 import { ageDaysRemaining, currentAgeCycle } from "@/lib/game/ages";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
-import { Pill } from "./shared";
+import { Term } from "./Term";
 
-// [MANIFEST 10: Ages of the Ledger] A chip naming the current Age and the
-// days it has left, with the small bias it puts on the peer economy tools in
+// [MANIFEST 10: Ages of the Ledger] The current Age and the days it has left,
+// as a line of text. The small bias it puts on the peer economy tools is in
 // its tooltip. It reads the UTC clock through the same pure helper every
 // client and the server use, so no stored state is needed.
 export function AgeBanner({ className }: { className?: string }) {
@@ -21,30 +16,26 @@ export function AgeBanner({ className }: { className?: string }) {
   const age = cycle.age;
   const remaining = ageDaysRemaining(cycle);
   const name = zh ? age.nameZh : age.name;
-  const left = zh ? `还剩 ${remaining} 天` : `${remaining}d left`;
+  const left = zh
+    ? `还剩 ${remaining} 天`
+    : `${remaining} day${remaining === 1 ? "" : "s"} left`;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Pill
-          tone="teal"
-          data-age={age.id}
-          role="status"
-          aria-label={`${name}, ${left}`}
-          className={className}
-          style={{ cursor: "help" }}
-        >
-          <span aria-hidden>{age.icon}</span>
-          <span className="pm-chip-text">{name}</span>
-          <span className="pm-age-left font-medium">· {left}</span>
-        </Pill>
-      </TooltipTrigger>
-      <TooltipContent>
-        <div className="pm-kicker">{uiString("ages_of_ledger", locale)}</div>
-        <div className="font-bold">
-          {age.icon} {name} · {left}
-        </div>
-        <div>{zh ? age.summaryZh : age.summary}</div>
-      </TooltipContent>
-    </Tooltip>
+    <p className={className} data-age={age.id}>
+      <span aria-hidden>{age.icon} </span>
+      <Term
+        className="font-bold"
+        content={
+          <>
+            <div>{uiString("ages_of_ledger", locale)}</div>
+            <div className="font-bold">{name}</div>
+            <div>{zh ? age.summaryZh : age.summary}</div>
+          </>
+        }
+      >
+        {name}
+      </Term>
+      {zh ? "，" : ", "}
+      {left}
+    </p>
   );
 }

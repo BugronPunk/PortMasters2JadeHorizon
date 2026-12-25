@@ -43,7 +43,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
@@ -194,22 +193,27 @@ function SwitchRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="pm-inset flex min-w-0 items-center justify-between gap-4 px-3 py-2.5">
-      <div className="min-w-0">
-        <Label htmlFor={id} className="cursor-pointer text-sm">
+    // The whole line flips the switch, so a thumb need not find it.
+    <label
+      htmlFor={id}
+      className="pm-inset flex min-w-0 cursor-pointer items-center justify-between gap-4 px-3 py-2.5"
+    >
+      <span className="min-w-0">
+        <span id={`${id}-name`} className="block text-sm font-semibold">
           {label}
-        </Label>
-        <p id={`${id}-note`} className="text-xs text-muted-foreground">
+        </span>
+        <span id={`${id}-note`} className="block text-xs text-muted-foreground">
           {hint}
-        </p>
-      </div>
+        </span>
+      </span>
       <Switch
         id={id}
+        aria-labelledby={`${id}-name`}
         aria-describedby={`${id}-note`}
         checked={checked}
         onCheckedChange={onChange}
       />
-    </div>
+    </label>
   );
 }
 
@@ -709,8 +713,8 @@ export function DailyBoardDialog({
             />
             <p className="text-xs text-muted-foreground">
               {zh
-                ? "按通过航段、声望、金币依次排名。当前榜单列出与你同航过的船长，取自你的航程记录。公开榜单将在服务器支持回放后开放。"
-                : "Ranked by legs cleared, then Reputation, then Gold. At launch this board names the captains you have sailed with, read from your voyage records. A public board waits for server replay."}
+                ? "按通过航段、声望、金币依次排名。榜单列出与你同航过的船长。"
+                : "Ranked by legs cleared, then Reputation, then Gold. The board names captains you have sailed with."}
             </p>
           </DialogBody>
         )}

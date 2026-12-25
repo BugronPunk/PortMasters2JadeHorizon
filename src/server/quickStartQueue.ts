@@ -36,7 +36,6 @@ type QuickStartResult =
 
 type WaitingCaptain = {
   userId: string;
-  displayName: string;
   queuedAt: number;
   lastSeenAt: number;
 };
@@ -182,33 +181,32 @@ async function matchedResult(
   return null;
 }
 
-export async function enqueueQuickStart(user: {
-  id: string;
-  displayName: string;
-}): Promise<QuickStartResult> {
+export async function enqueueQuickStart(
+  userId: string,
+): Promise<QuickStartResult> {
   return withLock(async () => {
     const store = getStore();
     const now = Date.now();
     prune(store, now);
 
-    const priorMatch = await matchedResult(store, user.id);
+    const priorMatch = await matchedResult(store, userId);
     if (priorMatch) return priorMatch;
 
-    const existingWait = store.waiting.get(user.id);
+    const existingWait = store.waiting.get(userId);
     const queuedAt = existingWait?.queuedAt ?? now;
-    store.waiting.delete(user.id);
+    store.waiting.delete(userId);
 
     // Preference one: an open public harbor that still has room.
-    const joinedRoom = await joinBestOpenRoom(user.id);
+    const joinedRoom = await joinBestOpenRoom(userId);
     if (joinedRoom) {
-      store.matched.set(user.id, { roomId: joinedRoom.id, matchedAt: now });
+      store.matched.set(userId, { roomId: joinedRoom.id, matchedAt: now });
       return { status: "matched", room: joinedRoom };
     }
 
     // Preference two: pair with the longest waiting captain in a fresh
     // harbor, the partner hosting and this captain joining through joinRoom.
     const partner = [...store.waiting.values()]
-      .filter((entry) => entry.userId !== user.id)
+      .filter((entry) => entry.userId !== userId)
       .sort((a, b) => a.queuedAt - b.queuedAt)[0];
 
     if (partner) {
@@ -216,13 +214,13 @@ export async function enqueueQuickStart(user: {
       let hosted: RoomWithRoster | null = null;
       try {
         hosted = await createQuickStartRoom(partner.userId);
-        const joined = await joinRoom(user.id, hosted);
+        const joined = await joinRoom(userId, hosted);
         if (joined.ok) {
           store.matched.set(partner.userId, {
             roomId: hosted.id,
             matchedAt: now,
           });
-          store.matched.set(user.id, {
+          store.matched.set(userId, {
             roomId: hosted.id,
             matchedAt: now,
           });
@@ -239,12 +237,7 @@ export async function enqueueQuickStart(user: {
       store.waiting.set(partner.userId, { ...partner, lastSeenAt: now });
     }
 
-    store.waiting.set(user.id, {
-      userId: user.id,
-      displayName: user.displayName,
-      queuedAt,
-      lastSeenAt: now,
-    });
+    store.waiting.set(userId, { userId, queuedAt, lastSeenAt: now });
     return { status: "waiting" };
   });
 }

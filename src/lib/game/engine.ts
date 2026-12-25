@@ -39,6 +39,7 @@
 //   pricing         core
 //   market          core, pricing
 //   orders          core, pricing, market
+//   plan            core, pricing, market, orders, horizon
 //   workers         core, pricing
 //   barter          core
 //   pirates         core
@@ -114,10 +115,24 @@ export {
   isGuaranteedOrder,
   purchaseIntel,
   quoteOrder,
+  type OrderQuote,
   rumorQuote,
   rumorUnitCost,
   startPhase2,
 } from "./engine/orders";
+
+// ========== Marking lots and orders before paying ==========
+export {
+  cargoChange,
+  goodsShort,
+  levyGoods,
+  levyLossFrom,
+  lotShort,
+  planDeliveries,
+  planPurchases,
+  type DeliveryPlan,
+  type PurchasePlan,
+} from "./engine/plan";
 
 // ========== Barter ==========
 export {

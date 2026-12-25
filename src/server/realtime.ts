@@ -191,9 +191,9 @@ export function attachRealtime(httpServer: HttpServer): Server {
   function clearRoomRuntimeState(roomId: string) {
     clearVoyageState(roomId);
     roomMutedUsers.delete(roomId);
-    const suffix = roomId + ":";
+    const prefix = `${roomId}:`;
     for (const [key, timer] of departureTimers) {
-      if (key.startsWith(suffix)) {
+      if (key.startsWith(prefix)) {
         clearTimeout(timer);
         departureTimers.delete(key);
       }
@@ -489,10 +489,12 @@ export function attachRealtime(httpServer: HttpServer): Server {
         }
       }
 
-      const wasReconnecting = cancelDeparture(roomId, s.userId);
+      // A second tab, or a captain back within the grace period, never left.
+      const neverLeft =
+        cancelDeparture(roomId, s.userId) || hasSocketInRoom(roomId, s.userId);
       s.roomId = roomId;
       socket.join(`room:${roomId}`);
-      if (!wasReconnecting) {
+      if (!neverLeft) {
         io.to(`room:${roomId}`).emit("room:system", {
           roomId,
           content: `${s.user.displayName} entered the harbor`,
@@ -835,15 +837,16 @@ export function attachRealtime(httpServer: HttpServer): Server {
         }
         if (s.roomId) {
           const departedRoomId = s.roomId;
-          forgetStatusIfLastRoomSocket(departedRoomId, s.userId);
-          io.to(`room:${departedRoomId}`).emit("room:system", {
-            roomId: departedRoomId,
-            content: `${s.user.displayName} has gone ashore`,
-          });
-          void emitRoomMembers(departedRoomId);
+          // Closing one of two tabs leaves the captain aboard.
           if (!hasSocketInRoom(departedRoomId, s.userId)) {
+            forgetStatus(departedRoomId, s.userId);
+            io.to(`room:${departedRoomId}`).emit("room:system", {
+              roomId: departedRoomId,
+              content: `${s.user.displayName} has gone ashore`,
+            });
             scheduleDeparture(departedRoomId, s.userId, s.user.displayName);
           }
+          void emitRoomMembers(departedRoomId);
         }
         broadcastPresence();
       }

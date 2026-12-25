@@ -25,7 +25,7 @@ The "situation today" paragraphs describe the codebase as it stood when each ent
 | 15  | Bilingual Harbor        | V. Getting more captains to the table | substantial                                             | Shipped    |
 | 16  | Colorblind Safe Palette | V. Getting more captains to the table | light                                                   | Shipped    |
 | 17  | Quick Start Match       | V. Getting more captains to the table | moderate                                                | Shipped    |
-| 18  | Fleet Ticker            | VI. Reading the room                  | light                                                   | Shipped    |
+| 18  | Fleet Ticker            | VI. Reading the room                  | light                                                   | Retired    |
 
 Entry 15, Bilingual Harbor, has **shipped**. Per player locale switching between English and Chinese covers every player facing string, game data item, and glossary entry.
 
@@ -175,7 +175,7 @@ New mechanism. Effort: light. **Shipped**, reworked around Captain Origins since
 
 **System notes.** A majority check run once when the host starts the voyage, alongside the difficulty read already happening at that moment in `src/server/realtime.ts`, and a bonus multiplier applied to the House Standing write that already happens at voyage conclusion.
 
-**As built.** The rules live in `src/lib/game/houseRally.ts`. A House Rally forms when a strict majority of captains seated in a live multiplayer Horizon harbor share one Captain Origin, with at least two captains required. Unknown or invalid origins are never treated as a default; they still count toward the total, so a majority always means more than half of every captain seated. Solo voyages and Classic voyages never rally. The bonus is 10 percent Renown at voyage conclusion, applied to the Renown XP of each captain whose final saved origin matches the rally origin; forged captains receive nothing from the rally. The harbor banner is live rather than shown only once at setup: each `game:status` broadcast now carries `origin`, and the banner recomputes as captains choose origins, with the local captain's own pick reflected immediately. A matching badge on the Endgame screen confirms the bonus was applied.
+**As built.** The rules live in `src/lib/game/houseRally.ts`. A House Rally forms when a strict majority of captains seated in a live multiplayer Horizon harbor share one Captain Origin, with at least two captains required. Unknown or invalid origins are never treated as a default; they still count toward the total, so a majority always means more than half of every captain seated. Solo voyages and Classic voyages never rally. The bonus is 10 percent Renown at voyage conclusion, applied to the Renown XP of each captain whose final saved origin matches the rally origin; forged captains receive nothing from the rally. The rally is live rather than settled only once at setup: each `game:status` broadcast now carries `origin`, and the rally's line in the Ship panel's list of effects (`ShipPanel.tsx`) recomputes as captains choose origins, with the local captain's own pick reflected immediately. A matching badge on the Endgame screen confirms the bonus was applied.
 
 ### 10. Ages of the Ledger
 
@@ -285,7 +285,7 @@ New mechanism. Effort: light. **Shipped.**
 
 **Why this fits.** It is a small, self contained fix to a specific, confirmed detail already sitting in the constants file, the kind of basic accessibility care that costs very little and excludes nobody who does not choose to use it.
 
-**System notes.** Built as `COLORS_COLORBLIND_SAFE` in `src/lib/game/constants.ts`, shaped exactly like the existing `COLORS` constant, anchored on the Okabe and Ito palette so every hue stays distinguishable under the common forms of color vision deficiency, separated by lightness and saturation as well as hue rather than hue alone. `useColorPreference` in `src/lib/useColorPreference.ts` reads and writes the choice to `localStorage`, matching how the onboarding tutorial's own seen flag already persists; a `colorFor` function it returns threads down as an optional prop through every panel that colors a good's name (`GameStatusPanel`, `PlayerDetailModal`, and the Purchase, Barter, Artisan Management, and Orders phase panels), falling back to the plain `COLORS` lookup for any caller that does not pass it. No engine or database change, exactly as proposed.
+**System notes.** Built as `COLORS_COLORBLIND_SAFE` in `src/lib/game/constants.ts`, shaped exactly like the existing `COLORS` constant, anchored on the Okabe and Ito palette so every hue stays distinguishable under the common forms of color vision deficiency, separated by lightness and saturation as well as hue rather than hue alone. The choice is one of the preferences in `src/lib/preferences.ts`, kept in `localStorage` and set in the Settings window. It is written to `data-palette` on the page itself before the first paint, and the stylesheets give every good its color from there, so no panel has to pass colors along. No engine or database change, exactly as proposed.
 
 ### 17. Quick Start Match
 
@@ -309,15 +309,17 @@ New mechanism. Effort: moderate. **Shipped.**
 
 _A glance at the whole harbor, without opening six separate popups._
 
-New interface. Effort: light. **Shipped**, with a correction below to what "the situation today" actually was by the time this got built.
+New interface. Effort: light. **Shipped, since retired**, with a correction below to what "the situation today" actually was by the time this got built.
 
 **The situation today, corrected.** By the time this entry was actually picked up, `MembersPanel.tsx` had already grown a live, always visible roster row per captain (round, phase, Gold, Reputation, no click required), built from the same `game:status` broadcast this entry's original proposal assumed was still locked behind a one captain, one click, one modal design. That earlier claim, checked directly against the source rather than assumed, did not hold up. What the roster panel does not solve is layout: it sits in the right column of the three column desktop grid, and on any screen under the `lg` breakpoint the harbor's panels become a four tab switch, with the roster on the Crew tab, so it is out of sight while a captain plays on the Voyage tab.
 
-**What we actually add.** A second, genuinely distinct component: a slim horizontal strip of one chip per captain, on every screen size, so the whole harbor's headline numbers are visible without scrolling past anything, on desktop and mobile alike. It began as a full width strip directly under the header; since the layout rebuild it sits inside the voyage header's standing line, along with the Age and Rally chips and the Fleet dock, which is still on screen on every size without taking room from the play area. It does not replace the roster panel, which still owns the fuller view of each captain, the click through to the detail popup, and now the Harbor Watch mute control too; it exists specifically to close the gap the roster panel's own tab placement leaves open on a narrow screen.
+**What we actually add.** A second, genuinely distinct component: a slim horizontal strip of one chip per captain, on every screen size, so the whole harbor's headline numbers are visible without scrolling past anything, on desktop and mobile alike. It began as a full width strip directly under the header; since the layout rebuild it sits inside the voyage header's standing line, along with the Age and Rally chips and the Fleet dock, which is still on screen on every size without taking room from the play area. It did not replace the roster panel, which still owns the fuller view of each captain, the click through to the detail popup, and now the Harbor Watch mute control too; it exists specifically to close the gap the roster panel's own tab placement leaves open on a narrow screen.
 
 **Why this fits.** It still asks for no new server data. The server already computes and sends everything this needs over `game:status`, exactly as originally proposed; only the actual gap being closed changed, from "there is no glance view at all" to "the glance view that already exists is not always on screen."
 
-**System notes.** `src/components/portmasters/FleetTicker.tsx`, a new component with its own self contained `room:members`/`game:status` subscription, the same pattern `MembersPanel.tsx` already uses rather than threading a second copy of that state down from `GameRoom.tsx`; `GameRoom.tsx` passes it the roster `MembersPanel` already holds. It scrolls sideways inside its line with a fade at the edge, so any number of captains fits. No server change required at all.
+**System notes.** `src/components/portmasters/FleetTicker.tsx`, a new component with its own self contained `room:members`/`game:status` subscription, the same pattern `MembersPanel.tsx` already uses rather than threading a second copy of that state down from `GameRoom.tsx`; `GameRoom.tsx` passes it the roster `MembersPanel` already holds. It scrolled sideways inside its line with a fade at the edge, so any number of captains fit. No server change required at all.
+
+**Since retired.** The strip repeated the Crew panel's own figures and crowded the header. On a laptop the Crew panel is now always on screen, on smaller screens it is one tab away, and the faces beside the forward button (`game/ReadyBar.tsx`) show who is ready on every size, so the strip was removed.
 
 ## Suggested order of work
 

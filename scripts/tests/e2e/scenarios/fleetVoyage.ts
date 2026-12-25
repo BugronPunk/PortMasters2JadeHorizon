@@ -12,7 +12,7 @@
 // =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import { framesAcrossPages } from "./manuals";
 
 export async function runOff(fleetOffUrl: string): Promise<void> {
@@ -161,12 +161,8 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         .getByRole("button", { name: /Start the Voyage/i })
         .first()
         .click();
-      await pageA
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
-      await pageB
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(pageA, "The Sea Chart").waitFor({ timeout: 10_000 });
+      await atStep(pageB, "The Sea Chart").waitFor({ timeout: 10_000 });
 
       await pageA
         .locator('[data-fleet="bar"]')
@@ -181,6 +177,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
       await dialog
         .locator('[data-fleet-ensign-state="1"]')
         .waitFor({ state: "visible", timeout: 5000 });
+      await dialog.getByRole("tab", { name: "Log" }).click();
       await dialog
         .getByText(/The fleet sails under the Rising Gale Ensign/)
         .waitFor({ timeout: 5000 });
@@ -213,12 +210,9 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
             box.y + box.height <= vp.height + 1,
           `expected the Fleet bar to fit inside a ${vp.width}x${vp.height} ${vp.name}`,
         );
-        // The dock shares the Fleet Ticker's row above the play area, so
-        // it never takes height from the phase the way a panel under it
-        // would.
-        const stage = await pageA
-          .getByText("🧭 The Sea Chart", { exact: true })
-          .boundingBox();
+        // The dock is the header's second line, above the play area, so it
+        // never takes height from the phase the way a panel under it would.
+        const stage = await atStep(pageA, "The Sea Chart").boundingBox();
         assert(
           !!box && !!stage && box.y + box.height <= stage.y,
           `expected the Fleet dock to sit above the play area on ${vp.name}`,
@@ -237,6 +231,31 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         !!briefingBox && briefingBox.width > 700,
         "expected the Fleet briefing in two columns on a laptop",
       );
+      // The glance stays beside every page, and only one page shows.
+      const glance = briefing.locator("[data-fleet-status]");
+      for (const [name, part] of [
+        ["Trade", "[data-fleet-commissions]"],
+        ["Council", "[data-fleet-council]"],
+        ["Orders", "[data-fleet-red-sails-panel]"],
+      ]) {
+        await briefing.getByRole("tab", { name }).click();
+        await briefing.locator(part).waitFor({ timeout: 5000 });
+        assert(await glance.isVisible(), `expected the glance beside ${name}`);
+        assertEqual(
+          await briefing.getByRole("tabpanel").count(),
+          1,
+          `expected one page at a time on ${name}`,
+        );
+      }
+
+      // Upright, the glance is the first page instead.
+      await pageA.setViewportSize({ width: 390, height: 844 });
+      await briefing.getByRole("tab", { name: "Fleet" }).click();
+      await glance.waitFor({ state: "visible", timeout: 5000 });
+      await briefing.getByRole("tab", { name: "Orders" }).click();
+      await glance.waitFor({ state: "detached", timeout: 5000 });
+      await pageA.setViewportSize({ width: 1280, height: 800 });
+      await glance.waitFor({ state: "visible", timeout: 5000 });
 
       // The guide opens over the briefing, from its own button.
       await briefing.getByRole("button", { name: "How a fleet sails" }).click();
@@ -258,14 +277,13 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
 
     await test("the Fleet log is read back from the stored fleet state after a reload", async () => {
       await pageB.reload({ waitUntil: "networkidle" });
-      await pageB
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 10_000 });
+      await atStep(pageB, "The Sea Chart").waitFor({ timeout: 10_000 });
       await pageB
         .locator('[data-fleet="bar"]')
         .waitFor({ state: "visible", timeout: 10_000 });
       await pageB.getByRole("button", { name: "Fleet", exact: true }).click();
       const dialog = pageB.getByRole("dialog");
+      await dialog.getByRole("tab", { name: "Log" }).click();
       await dialog
         .getByText(/The fleet sails under the Rising Gale Ensign/)
         .waitFor({ timeout: 5000 });
@@ -275,14 +293,17 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
       await pageB.keyboard.press("Escape");
       await pageB.getByRole("dialog").waitFor({ state: "hidden" });
       await pageB
-        .getByRole("button", { name: "Leave the harbor" })
+        .getByRole("button", { name: "Leave", exact: true })
         .first()
         .click();
+      // The crew has set sail, so leaving is asked about first.
+      await pageB.locator("[data-leave-confirm]").click();
       await pageA.getByRole("button", { name: "Fleet", exact: true }).click();
       const dialog = pageA.getByRole("dialog");
       await dialog
         .getByText("Departed", { exact: true })
         .waitFor({ timeout: 10_000 });
+      await dialog.getByRole("tab", { name: "Log" }).click();
       await dialog
         .getByText(/Fleet Mate is laid up for the rest of the voyage/)
         .first()
@@ -361,8 +382,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         )
         .waitFor({ timeout: 10_000 });
       assert(
-        (await page.getByText("🧭 The Sea Chart", { exact: true }).count()) ===
-          0,
+        (await atStep(page, "The Sea Chart").count()) === 0,
         "expected the crowded fleet to stay on the Welcome screen",
       );
     } finally {

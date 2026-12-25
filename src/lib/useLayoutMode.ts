@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { SHORT_EM, TEXT_SCALE } from "./preferences";
+import { usePreferences } from "./usePreferences";
 
 // Reads a media query as state. The screens that use it only render once the
 // session has loaded in the browser, so the first render already has the
@@ -21,6 +23,19 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
+// Breakpoints are given in em, which follows the text size set in the
+// browser. The size chosen in the game's own settings is multiplied in here,
+// since a media query cannot see it: larger text needs the shape of a
+// smaller screen, whichever of the two places it was asked for in.
+function useAtLeast(side: "width" | "height", em: number): boolean {
+  const { textSize } = usePreferences();
+  return useMediaQuery(`(min-${side}: ${em * TEXT_SCALE[textSize]}em)`);
+}
+
+export function useWiderThan(em: number): boolean {
+  return useAtLeast("width", em);
+}
+
 /**
  * The four shapes the lobby and the voyage can take. They share one set of
  * panels, and the shape only decides which of them are on screen together.
@@ -32,28 +47,25 @@ export function useMediaQuery(query: string): boolean {
  *   stack  anything held upright: one panel, with the tabs along the bottom
  *
  * The screens write the mode to data-layout, and styles/game.css draws each
- * shape from it, so the breakpoints exist only here. Like every breakpoint
- * in the styles they are in em, which follows the text size set in the
- * browser: larger text needs the shape of a smaller screen.
+ * shape from it, so the breakpoints exist only here.
  */
-export type LayoutMode = "wide" | "split" | "rail" | "stack";
+type LayoutMode = "wide" | "split" | "rail" | "stack";
 
 export function useLayoutMode(): LayoutMode {
-  const wide = useMediaQuery("(min-width: 76.25em)");
-  const roomy = useMediaQuery("(min-width: 56.25em)");
-  const short = useMediaQuery(
-    "(max-height: 32.498em) and (orientation: landscape)",
-  );
+  const wide = useAtLeast("width", 76.25);
+  const roomy = useAtLeast("width", 56.25);
+  const short = !useAtLeast("height", SHORT_EM + 0.002);
+  const sideways = useMediaQuery("(orientation: landscape)");
   if (wide) return "wide";
-  if (short) return "rail";
+  if (short && sideways) return "rail";
   return roomy ? "split" : "stack";
 }
 
 /**
  * Whether the screen is too low to stack two panels in one column, which is
- * most laptops once the browser has taken its share. A wide voyage then
- * lets the crew and the chat take turns in theirs.
+ * most laptops once the browser has taken its share. A wide voyage then lets
+ * the panels of its right column take turns.
  */
 export function useLowScreen(): boolean {
-  return useMediaQuery("(max-height: 49.998em)");
+  return !useAtLeast("height", 40);
 }

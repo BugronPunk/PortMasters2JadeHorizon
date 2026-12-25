@@ -510,7 +510,7 @@ function directCases(): LogLine[] {
   fleetLeg("The Imperial Writ is spent", {}, ["imperial_writ"]);
   fleetLeg("impounds your ship", { outcome: "impounded" });
   fleetLeg("The Emperor commends", { outcome: "triumph" });
-  fleetLeg("Phase 4: Shipyard", { outcome: "triumph" });
+  fleetLeg("· Shipyard ===", { outcome: "triumph" });
   fleetLeg("still completes", { outcome: "completed" });
   fleetLeg("sail on Under Watch", {
     assessment: { leg: 1, final: false, result: "pardoned" },

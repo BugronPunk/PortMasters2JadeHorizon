@@ -19,7 +19,7 @@ import {
 } from "@/lib/game/engine";
 import type { GameContext, GameState } from "@/lib/game/types";
 import { useLocale, tn } from "@/lib/i18n";
-import { bracketed, uiString } from "@/lib/i18n/strings";
+import { uiString } from "@/lib/i18n/strings";
 import { joinPoolLines, modulePoolLines } from "@/lib/i18n/draftPoolText";
 import type { PublicUser } from "@/lib/api";
 import { Term } from "../../Term";
@@ -120,7 +120,7 @@ export function Shipyard({
               onClick={() => act((g, l) => upgradeShip(g, l))}
             >
               {uiString("upgrade_ship", locale)}
-              {bracketed(`${upgCost} ${gold}`, locale)}
+              {zh ? `，${upgCost} ${gold}` : `, ${upgCost} ${gold}`}
             </Button>
           </section>
         )}
@@ -184,7 +184,7 @@ export function Shipyard({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={zh ? "⏭️ 继续航程" : "⏭️ Continue Voyage"}
+        idleLabel={zh ? "继续航程" : "Continue Voyage"}
         onConfirm={() => phaseSync.markReady((g, l) => skipUpgrade(g, l, ctx))}
       />
     </div>
@@ -255,15 +255,15 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
           >
             {game.moduleSwapUsed
               ? zh
-                ? "✅ 本回合已换过一批"
-                : "✅ Choices Swapped This Round"
+                ? "本回合已换过一批"
+                : "Choices swapped this round"
               : fresh === 0
                 ? zh
-                  ? "🎲 暂无新船只模块可换"
-                  : "🎲 No New Modules to Swap In"
+                  ? "暂无新船只模块可换"
+                  : "No new modules to swap in"
                 : zh
-                  ? "🎲 换一批（每回合一次）"
-                  : "🎲 Swap Choices (1 use/round)"}
+                  ? "换一批（每回合一次）"
+                  : "Swap choices, once a round"}
           </Button>
         )}
       </PhaseHeader>
@@ -300,8 +300,8 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
                     onClick={() => act((g, l) => handleModuleSelect(g, i, l))}
                   >
                     {game.equippedModules.length < game.shipLevel
-                      ? `✅ ${uiString("equip", locale)}`
-                      : `🔄 ${uiString("swap", locale)}`}
+                      ? uiString("equip", locale)
+                      : uiString("swap", locale)}
                   </Button>
                 }
               >
@@ -342,7 +342,7 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
             })
           }
         >
-          {zh ? "⬅️ 返回船坞" : "⬅️ Back to Shipyard"}
+          {zh ? "返回船坞" : "Back to Shipyard"}
         </Button>
       </ActionBar>
     </div>
@@ -379,7 +379,7 @@ export function ModuleSwap({ game, act }: { game: GameState; act: Act }) {
               variant="destructive"
               onClick={() => act((g, l) => finalizeModuleSwap(g, i, l))}
             >
-              {zh ? "🗑️ 替换" : "🗑️ Replace"}
+              {zh ? "替换" : "Replace"}
             </Button>
           </ModuleRow>
         ))}
@@ -394,7 +394,7 @@ export function ModuleSwap({ game, act }: { game: GameState; act: Act }) {
             })
           }
         >
-          {zh ? "⬅️ 返回抽选" : "⬅️ Back to Draft"}
+          {zh ? "返回抽选" : "Back to Draft"}
         </Button>
       </ActionBar>
     </div>

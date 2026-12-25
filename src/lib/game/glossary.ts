@@ -64,17 +64,17 @@ export const GLOSSARY: Record<string, string> = {
 
   // Artisans
   Weaver:
-    "Makes Linen Clothes or Cotton Clothes. Costs a wage every round, paid at Phase 3, whether or not they're working.",
+    "Makes Linen Clothes or Cotton Clothes. Costs a wage every round, paid at Settlement, whether or not they're working.",
   "Master Weaver":
     "Makes Linen Clothes, Cotton Clothes, or Brocade. Pricier than a Weaver, and the only one who can make Brocade.",
   "Sachet Maker":
     "Makes Sachets. Carries the highest wage of any artisan before a new tier of goods opens, and Sachets pay the best of those early goods.",
   Coppersmith:
-    "Casts Copper Ore into Bronze Mirrors once the first new tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
+    "Casts Copper Ore into Bronze Mirrors once the first new tier of goods opens. Costs a wage every round at Settlement, whether working or idle.",
   Potter:
-    "Fires Porcelain Clay into Celadon Ware once the first new tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
+    "Fires Porcelain Clay into Celadon Ware once the first new tier of goods opens. Costs a wage every round at Settlement, whether working or idle.",
   Perfumer:
-    "Blends Spices and Silk into Foreign Balm once the final tier of goods opens. Costs a wage every round at Phase 3, whether working or idle.",
+    "Blends Spices and Silk into Foreign Balm once the final tier of goods opens. Costs a wage every round at Settlement, whether working or idle.",
   Jeweler:
     "Crafts Pearls and Silk into Pearl Strings once the final tier of goods opens. Carries the highest wage, but makes the most valuable product.",
 
@@ -88,11 +88,11 @@ export const GLOSSARY: Record<string, string> = {
   Freight:
     "What it costs to ship a trade order, based on how many items you're moving. Reduced by your ship level and certain boons or modules.",
   Maintenance:
-    "A fixed per round upkeep fee for your ship, due at Phase 3 regardless of how the round went.",
+    "A fixed per round upkeep fee for your ship, due at Settlement regardless of how the round went.",
   "Ship Level":
-    "Raises your module slots and gives a flat discount on freight costs. Upgraded from the Shipyard in Phase 4.",
+    "Raises your module slots and gives a flat discount on freight costs. Upgraded at the Shipyard.",
   Wages:
-    "What your hired artisans cost per round, paid at Phase 3 whether they produced anything or not.",
+    "What your hired artisans cost per round, paid at Settlement whether they produced anything or not.",
   Boon: "A bonus you draft at the start of each round, lasting that round only. It's picked personally, so your three choices differ from everyone else's.",
   "Trade Line":
     "A family of boons, modules, and curios built around one trade. A Horizon captain counts every equipped module and every curio aboard that belongs to that line, plus the boon drafted this round: two pieces light the line's first bonus, and a third lights its capstone, unless an origin says otherwise.",
@@ -100,7 +100,7 @@ export const GLOSSARY: Record<string, string> = {
     "A permanent ship upgrade, drafted from the Shipyard once you have a free slot. Stays equipped until you swap it out.",
   Barter:
     "A short window right after buying where captains trade directly with each other instead of through the market. Post what you have for what you want; the offered amount is set aside the moment you post it, and comes back to you if it's canceled or nobody takes it.",
-  "Pirate Attack": `A chance, rolled at Phase 3 before wages and maintenance come due, of losing all the Gold you're carrying. The odds follow the voyage's tier: ${pct(calmest.pirateChance[0])} on ${calmest.name}, up to ${pct(roughestRaid)} late in ${roughest.name}. Hire an escort beforehand to guarantee safe passage instead of risking it.`,
+  "Pirate Attack": `A chance, rolled at Settlement before wages and maintenance come due, of losing all the Gold you're carrying. The odds follow the voyage's tier: ${pct(calmest.pirateChance[0])} on ${calmest.name}, up to ${pct(roughestRaid)} late in ${roughest.name}. Hire an escort beforehand to guarantee safe passage instead of risking it.`,
   Escort: `Guarantees safe passage from that round's pirate attack, for a share of your current Gold: ${pct(calmest.escortCostRate)} on ${calmest.name}, up to ${pct(roughest.escortCostRate)} on ${roughest.name}. Once hired, the round's pirates are no longer a risk.`,
   "Financial Aid":
     "A loan from another captain when you can't cover this round's wages or maintenance on your own. The lender's Gold transfers to you immediately; you owe it back before the voyage ends, or it's deducted automatically and handed to them when the voyage ends.",
@@ -159,7 +159,7 @@ export const GLOSSARY: Record<string, string> = {
   "Emperor's Mandate":
     "A large imperial commission dealt to every captain on the same round of Open Waters or Monsoon Season. Exempt from VAT.",
   "Broker's Favor":
-    "From Renown Level 5, once per voyage, summon a guaranteed buyer in Phase 2 for any good in your hold. The Broker takes a commission that grows with the ask.",
+    "From Renown Level 5, once per voyage, summon a guaranteed buyer during Trade Transaction for any good in your hold. The Broker takes a commission that grows with the ask.",
   Guaranteed:
     "An order backed by a Broker's Whisper you gathered earlier this round, guaranteed to appear on your board.",
 };

@@ -4,7 +4,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api, type SelfUser } from "@/lib/api";
 import type { AdminPlayer, BulkOutcome } from "@/lib/admin/actions";
-import { bulkEligibility, type BulkAction } from "@/lib/admin/rules";
+import {
+  BULK_LIMIT,
+  bulkEligibility,
+  type BulkAction,
+} from "@/lib/admin/rules";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { Notice } from "../shared";
@@ -109,10 +113,13 @@ export function BulkActionDialog({
     players,
   );
   const count = eligible.length;
-  const needsReason = action === "ban";
-  const needsTypedCount = action === "delete";
+  // The server turns away a longer list, so say so before anything is typed.
+  const excess = Math.max(0, count - BULK_LIMIT);
+  const needsReason = action === "ban" && excess === 0;
+  const needsTypedCount = action === "delete" && excess === 0;
   const ready =
     count > 0 &&
+    excess === 0 &&
     (!needsReason || banReasonGiven(reason)) &&
     (!needsTypedCount || typed.trim() === String(count));
 
@@ -168,22 +175,37 @@ export function BulkActionDialog({
       onForbidden={onForbidden}
     >
       <p className="pm-wrap text-sm">{copy.description}</p>
-      <p className="pm-inset pm-wrap px-3 py-2.5 text-sm">
-        <strong>
+      {excess > 0 ? (
+        <Notice
+          tone="amber"
+          title={
+            zh
+              ? `一次最多处理 ${BULK_LIMIT} 位船长`
+              : `At most ${BULK_LIMIT} captains at a time`
+          }
+        >
           {zh
-            ? `${count} 位船长`
-            : `${count} ${count === 1 ? "captain" : "captains"}`}
-        </strong>{" "}
-        <span className="text-muted-foreground">
-          {count > 0
-            ? zh
-              ? `将受此操作影响：${names(eligible, 6, zh)}。`
-              : `will be reached: ${names(eligible)}.`
-            : zh
-              ? "不受此操作影响。"
-              : "can be reached by this action."}
-        </span>
-      </p>
+            ? `此操作涉及 ${count} 位船长。请至少取消选中 ${excess} 位，稍后再处理其余船长。`
+            : `This would reach ${count}. Unselect at least ${excess}, then come back for the rest.`}
+        </Notice>
+      ) : (
+        <p className="pm-inset pm-wrap px-3 py-2.5 text-sm">
+          <strong>
+            {zh
+              ? `${count} 位船长`
+              : `${count} ${count === 1 ? "captain" : "captains"}`}
+          </strong>{" "}
+          <span className="text-muted-foreground">
+            {count > 0
+              ? zh
+                ? `将受此操作影响：${names(eligible, 6, zh)}。`
+                : `will be reached: ${names(eligible)}.`
+              : zh
+                ? "不受此操作影响。"
+                : "can be reached by this action."}
+          </span>
+        </p>
+      )}
       {skipped.length > 0 && (
         <Notice
           tone="amber"

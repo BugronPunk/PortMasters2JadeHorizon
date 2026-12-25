@@ -14,7 +14,7 @@ export type RoomRosterState = {
   hostId: string | null;
 };
 
-// Shared standing sort across FleetTicker and MembersPanel: me first, then
+// The order the crew is listed in, by standing: me first, then
 // Reputation descending, then Gold descending.
 export function sortRosterByStanding(
   members: PublicUser[],

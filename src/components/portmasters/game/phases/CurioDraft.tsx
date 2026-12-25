@@ -10,7 +10,13 @@ import { uiString } from "@/lib/i18n/strings";
 import { Pill } from "../../shared";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
-import { ChoiceCard, ChoiceRow, PhaseHeader, PhaseMark } from "./PhaseShared";
+import {
+  ChoiceCard,
+  ChoiceRow,
+  ForwardButton,
+  PhaseHeader,
+  PhaseMark,
+} from "./PhaseShared";
 
 // [HORIZON 04] The curios an Imperial Assessment pass leaves on the
 // assessor's tray, three or two under Seal VII. One is kept for the rest of
@@ -56,12 +62,11 @@ export function CurioDraft({
           }
           lead={
             zh
-              ? `御史的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
+              ? `考核使的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
               : `The assessor's tray is empty. Continue to the ${pilgrim ? "Sea Chart" : "Shipyard"}.`
           }
         />
-        <Button
-          size="lg"
+        <ForwardButton
           onClick={() =>
             act((g, l) => {
               if (g.originCurioDraft) finishOriginDraft(g, l, ctx);
@@ -71,12 +76,12 @@ export function CurioDraft({
         >
           {pilgrim
             ? zh
-              ? "⏭️ 前往海图"
-              : "⏭️ Continue to the Sea Chart"
+              ? "前往海图"
+              : "Continue to the Sea Chart"
             : zh
-              ? "⏭️ 前往船坞"
-              : "⏭️ Continue to the Shipyard"}
-        </Button>
+              ? "前往船坞"
+              : "Continue to the Shipyard"}
+        </ForwardButton>
       </div>
     );
   }
@@ -123,7 +128,7 @@ export function CurioDraft({
                 className="w-full"
                 onClick={() => act((g, l) => chooseCurio(g, c.id, l, ctx))}
               >
-                {zh ? "🏺 选此玉制珍玩" : "🏺 Take this Curio"}
+                {zh ? "选此玉制珍玩" : "Take this Curio"}
               </Button>
             }
           >

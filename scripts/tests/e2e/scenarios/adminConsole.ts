@@ -693,7 +693,10 @@ export async function run(baseUrl: string): Promise<void> {
       );
 
       // The same dialog in Chinese carries no English at all.
-      await page.getByRole("button", { name: "Switch to Chinese" }).click();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("radio", { name: "中文" }).check();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
       await page.getByRole("button", { name: "导入", exact: true }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByText("导入船长").waitFor({ timeout: 10_000 });

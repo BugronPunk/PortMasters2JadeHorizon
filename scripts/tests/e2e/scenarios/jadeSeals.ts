@@ -10,7 +10,7 @@
 // =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import { SEALS, sealName, sealRoman } from "../../../../src/lib/game/seals";
 
 export async function run(baseUrl: string): Promise<void> {
@@ -112,16 +112,19 @@ export async function run(baseUrl: string): Promise<void> {
         .waitFor({ timeout: 15_000 });
       const card = session.page
         .getByText("Seal Bearing Harbor", { exact: true })
-        .locator("xpath=ancestor::div[contains(@class, 'pm-harbor')][1]");
+        .locator("xpath=ancestor::li[contains(@class, 'pm-harbor')][1]");
       const text = await card.textContent();
-      assert(!!text && text.includes("Horizon"), "expected the Horizon pill");
       assert(
-        !!text && text.includes(`Seal ${sealRoman(1)}`),
-        "expected the Seal I pill",
+        !!text && text.includes("Horizon"),
+        "expected the harbor to read Horizon",
       );
       assert(
-        !!text && text.includes("Shared Sea Chart"),
-        "expected the chart pill",
+        !!text && text.includes(`Seal ${sealRoman(1)}`),
+        "expected the harbor to read Seal I",
+      );
+      assert(
+        !!text && text.includes("shared Sea Chart"),
+        "expected the harbor to read its shared chart",
       );
     });
 
@@ -164,9 +167,7 @@ export async function run(baseUrl: string): Promise<void> {
 
     await test("the chosen seal reaches the room the picker creates", async () => {
       await session.page.getByRole("button", { name: /Begin Voyage/i }).click();
-      await session.page
-        .getByText("🧭 The Sea Chart", { exact: true })
-        .waitFor({ timeout: 30_000 });
+      await atStep(session.page, "The Sea Chart").waitFor({ timeout: 30_000 });
       const active = await visitor.getActiveRoom();
       assert(!!active.room, "expected an active voyage");
       assertEqual(active.room?.solo, true, "expected a solo voyage");

@@ -125,7 +125,7 @@ export async function run(baseUrl: string): Promise<void> {
   try {
     await test("the Lobby button shows waiting and cancels", async () => {
       const waitButton = waitingTab.page.getByRole("button", {
-        name: "Quick Start Match",
+        name: /^Quick Start/,
       });
       await waitButton.waitFor({ state: "visible", timeout: 10_000 });
       await waitButton.click();
@@ -161,7 +161,7 @@ export async function run(baseUrl: string): Promise<void> {
   try {
     await test("the Lobby button enters an existing open public harbor with room", async () => {
       const button = browseTab.page.getByRole("button", {
-        name: "Quick Start Match",
+        name: /^Quick Start/,
       });
       await button.waitFor({ state: "visible", timeout: 10_000 });
       await button.click();

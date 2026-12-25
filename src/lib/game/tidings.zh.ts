@@ -74,7 +74,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
       strip_cargo: {
         label: "搬走她的货",
-        outcomes: ["她的船舱让你搬走两批货物。此事必将传开。"],
+        outcomes: ["她的船舱让你搬走两件货物。此事必将传开。"],
       },
     },
   },
@@ -325,7 +325,7 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       },
       keep_it: {
         label: "卖掉上面的秘密",
-        outcomes: ["货单上的秘密卖了个价钱。"],
+        outcomes: ["货单上的秘密换来了珍珠。"],
       },
     },
   },

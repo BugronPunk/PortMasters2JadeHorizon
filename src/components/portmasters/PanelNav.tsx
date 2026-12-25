@@ -35,15 +35,17 @@ export function PanelNav<T extends string>({
           aria-current={open === id ? "page" : undefined}
           onClick={() => onOpen(id)}
         >
-          <Icon aria-hidden />
+          <span className="pm-tool-icon">
+            <Icon aria-hidden />
+            {dot && (
+              <span
+                className="pm-tool-dot"
+                role="status"
+                aria-label={locale === "zh" ? "有新动静" : "New"}
+              />
+            )}
+          </span>
           <span>{label}</span>
-          {dot && (
-            <span
-              className="pm-nav-dot"
-              role="status"
-              aria-label={locale === "zh" ? "有新动静" : "New"}
-            />
-          )}
         </button>
       ))}
     </nav>

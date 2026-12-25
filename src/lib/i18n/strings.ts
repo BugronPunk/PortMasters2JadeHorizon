@@ -21,7 +21,7 @@ const S: Record<string, Record<Locale, string>> = {
   phase_worker: { en: "Artisan Management", zh: "匠人管理" },
   phase_trade: { en: "Trade Transaction", zh: "交易阶段" },
   phase_shipyard: { en: "Shipyard", zh: "船坞" },
-  phase_settlement: { en: "Phase 3: Settlement", zh: "第三阶段：结算" },
+  phase_settlement: { en: "Settlement", zh: "结算" },
 
   // ----- Common UI -----
   ready: { en: "Ready", zh: "准备就绪" },
@@ -65,7 +65,6 @@ const S: Record<string, Record<Locale, string>> = {
   vat: { en: "VAT", zh: "增值税" },
 
   // ----- Lobby -----
-  lobby_title: { en: "Lobby", zh: "大厅" },
   leave: { en: "Leave the harbor", zh: "离开港口" },
   online: { en: "Online", zh: "在线" },
   in_harbor: { en: "In a harbor", zh: "港内" },
@@ -91,7 +90,7 @@ const S: Record<string, Record<Locale, string>> = {
   no_captains_about: { en: "No captains about", zh: "目前没有船长在线" },
   connecting_harbor: { en: "Connecting to the harbor", zh: "正在连接港口" },
   enter_harbor: { en: "Enter this harbor", zh: "进入此港" },
-  quick_start: { en: "Quick Start Match", zh: "快速匹配" },
+  quick_start: { en: "Quick Start", zh: "快速启航" },
   quick_start_hint: {
     en: "Seat yourself in the next open public harbor with room, or pair with another waiting captain.",
     zh: "为你安排下一座有空位的开放港口，或与另一位等待的船长同船启航。",
@@ -164,16 +163,16 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "通过朝廷考核。",
   },
   production_delay_line1: {
-    en: "Assign task now → item arrives at Phase 3",
-    zh: "现在分配任务 → 第三阶段产出",
+    en: "Assign task now → item arrives at Settlement",
+    zh: "现在分配任务 → 结算时产出",
   },
   production_delay_line2: {
     en: "Artisans don't produce instantly!",
     zh: "匠人不会立即完工！",
   },
   wages_at_phase3: {
-    en: "Wages settled at Phase 3, not on hire",
-    zh: "工钱在第三阶段结算，不是雇佣时",
+    en: "Wages settled at Settlement, not on hire",
+    zh: "工钱在结算时支付，不是雇佣时",
   },
   vat_explained: {
     en: "VAT: 5% of finished good profit margin",
@@ -188,8 +187,8 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "雇佣护航，或向港内船长借款",
   },
   solo_pirate_tip: {
-    en: "Hire an escort to blunt a raid. A lone captain has no harbor to borrow from.",
-    zh: "雇佣护航以抵御袭扰。独行船长无法向他人借款。",
+    en: "Hire an escort to sail past any raid. A lone captain has no harbor to borrow from.",
+    zh: "雇佣护航便可避开袭扰。独行船长无法向他人借款。",
   },
   assessment_line1: {
     en: "Due on the last round of each leg, after wages and maintenance",
@@ -210,17 +209,10 @@ const S: Record<string, Record<Locale, string>> = {
   raw_materials: { en: "Raw Materials", zh: "原材料" },
   finished_goods: { en: "Finished Goods", zh: "成品" },
   round_revenue: { en: "Round Revenue", zh: "本回合收入" },
-  ship_tab: { en: "Ship", zh: "船只" },
-  cargo_tab: { en: "Cargo", zh: "货舱" },
-  log_tab: { en: "Log", zh: "日志" },
+  cargo_tab: { en: "Hold", zh: "货舱" },
+  log_tab: { en: "Ledger", zh: "日志" },
   equipped_modules: { en: "Equipped Modules", zh: "已装备船只模块" },
-  jade_curios_held: { en: "Jade Curios", zh: "持有玉制珍玩" },
   no_modules: { en: "No modules equipped", zh: "尚未装备船只模块" },
-  no_curios: { en: "No curios yet", zh: "尚无玉制珍玩" },
-  per_unit: { en: "per unit", zh: "每件" },
-  reward: { en: "Reward", zh: "报酬" },
-  product: { en: "Product", zh: "成品" },
-  raw_material: { en: "Raw Material", zh: "原材料" },
 
   // ----- Endgame -----
   final_score: { en: "Final Standings", zh: "最终排名" },
@@ -248,8 +240,6 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "水师钦差禁止本回合雇佣护航。全凭天命。",
   },
 
-  // ----- Boon draft -----
-
   // ----- Shipyard -----
   upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
   draft_module: { en: "Module Draft", zh: "船只模块抽取" },
@@ -260,8 +250,6 @@ const S: Record<string, Record<Locale, string>> = {
   request: { en: "Request", zh: "我要" },
   post_offer: { en: "Post Offer", zh: "发布报价" },
   just_for_you: { en: "Just for you", zh: "仅你可见" },
-
-  // ----- Worker management -----
 
   // ----- Curio draft -----
   curio_stays: {
@@ -295,7 +283,6 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Waiting for captains before setting sail.",
     zh: "等待各位船长选定后再行起锚。",
   },
-  port_of_call: { en: "Port of Call", zh: "停靠港" },
   cheaper_here: { en: "Cheaper here", zh: "此港更便宜" },
 
   // ----- Bankruptcy -----
@@ -307,13 +294,13 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Not enough Gold to cover this round's wages and maintenance.",
     zh: "金币不够支付本回合的工钱和维护费。",
   },
-  bankrupt_ended_solo: {
-    en: "Your voyage has ended. Use Restart when you are ready to sail again.",
-    zh: "你的航程已结束。准备好后可以重新开始。",
+  daily_one_attempt: {
+    en: "A Daily Voyage is one attempt. Come back tomorrow for a new one.",
+    zh: "每日航程只有一次机会。明天再来挑战新航程。",
   },
   bankrupt_ended: {
-    en: "Your voyage has ended, but the others are still sailing. Click any captain in the Harbor Roster to watch their cargo, artisans, and log update live.",
-    zh: "你的航程已结束，但其他船长还在航行。点击船长列表中的任意一位，可以实时观看他们的货舱、匠人和日志。",
+    en: "Your voyage has ended, but the others are still sailing. Press any captain in the Crew list to watch their hold, artisans and ledger live.",
+    zh: "你的航程已结束，但其他船长还在航行。点按船员列表中的任意一位，可以实时观看他们的货舱、匠人和日志。",
   },
   send_repayment: { en: "Send repayment to", zh: "偿还借款给" },
 
@@ -347,7 +334,7 @@ const S: Record<string, Record<Locale, string>> = {
   restart: { en: "Restart", zh: "重新开始" },
   no_boon: { en: "No boon this round", zh: "本回合没有福缘" },
   select_origin: { en: "Select your Origin", zh: "选择你的出身" },
-  view_almanac: { en: "Open the Almanac", zh: "打启航海宝鉴" },
+  view_almanac: { en: "Open the Almanac", zh: "打开航海宝鉴" },
   already_checked_in: { en: "Already checked in today", zh: "今日已签到" },
   come_back_tomorrow: {
     en: "Come back tomorrow for the next reward.",
@@ -383,25 +370,17 @@ const S: Record<string, Record<Locale, string>> = {
   failed_join: { en: "Failed to join the harbor", zh: "加入港口失败" },
   open_browser_hint: {
     en: "Open the harbor in another browser to sail together.",
-    zh: "在另一个浏览器中打开港口，一启航行。",
+    zh: "在另一个浏览器中打开港口，一起航行。",
   },
   harbor_master_checking: {
     en: "The harbor master is checking the tide.",
     zh: "港务官正在查看潮汐。",
   },
-  every_berth: {
-    en: "Every berth on the tide, refreshed as the harbor changes.",
-    zh: "潮汐上的每个泊位，随港口变化而刷新。",
-  },
 
   // ----- Auth decorative -----
-  auth_bottom: {
-    en: "Sail with a crew of friends, or chart a course alone.",
-    zh: "与同伴共航，或独自远征。",
-  },
   auth_hero: {
-    en: "Every voyage begins at one harbor.",
-    zh: "千帆万里，始于一港。",
+    en: "A trading game on the sea lanes of the Silk Road. Buy low, craft fine goods and deliver them port by port, with a crew or alone.",
+    zh: "海上丝路的贸易游戏：低价买入，精工制作，逐港交付。可与船队同航，也可独自远征。",
   },
   captain_name_hint: {
     en: "3 to 20 chars, letters, numbers, _",
@@ -411,7 +390,7 @@ const S: Record<string, Record<Locale, string>> = {
   // ----- Notifications -----
   new_messages: { en: "New messages", zh: "新消息" },
   to_latest: { en: "Back to the latest", zh: "回到最新" },
-  notifications: { en: "Notifications", zh: "通知" },
+  notifications: { en: "News", zh: "消息" },
   dismiss_notification: { en: "Dismiss notification", zh: "关闭通知" },
 
   // ----- Purchase phase -----
@@ -419,23 +398,13 @@ const S: Record<string, Record<Locale, string>> = {
   already_purchased: { en: "Purchased", zh: "已购买" },
 
   // ----- Orders phase -----
-  deliver: { en: "Deliver", zh: "交付" },
   guaranteed: { en: "Guaranteed", zh: "保底" },
   emperor_mandate: { en: "Emperor's Mandate", zh: "朝廷旨意" },
 
   // ----- GameRoom header -----
-  solo_horizon: { en: "Solo Voyage", zh: "独自航程" },
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
   linking: { en: "Linking…", zh: "连接中…" },
-  colorblind_on: {
-    en: "Colorblind safe palette on, click to use the default colors",
-    zh: "色觉友好模式已开启，点击恢复默认配色",
-  },
-  colorblind_off: {
-    en: "Use a colorblind safe palette for goods",
-    zh: "为货物使用色觉友好配色",
-  },
 };
 
 export function uiString(key: string, locale: Locale): string {

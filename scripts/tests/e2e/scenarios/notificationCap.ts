@@ -58,7 +58,7 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     const hireBtn = page.getByRole("button", { name: /Hire Master Weaver/i });
-    const dismissBtn = page.getByRole("button", { name: /Dismiss \(12/i });
+    const dismissBtn = page.getByRole("button", { name: /Dismiss, 12/i });
 
     await test("push the ledger past its 500 entry cap via real clicks", async () => {
       // 2 log lines per cycle (hire + dismiss) x 255 = ~510, safely past 500.

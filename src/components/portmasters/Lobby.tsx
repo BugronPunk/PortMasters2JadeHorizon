@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Anchor,
   ArrowRight,
+  BookOpen,
   CalendarDays,
   Compass,
   Gift,
@@ -13,14 +13,11 @@ import {
   Loader2,
   MessageCircle,
   Plus,
-  RefreshCw,
   Ship,
   ShieldCheck,
-  Star,
-  Telescope,
-  Trophy,
   Users,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   api,
@@ -35,9 +32,8 @@ import { isStaff } from "@/lib/admin/rules";
 import { useDirectMessages } from "@/lib/useDirectMessages";
 import { useQuickStart } from "@/lib/useQuickStart";
 import { useRealtime } from "@/lib/useRealtime";
-import { useLayoutMode, useMediaQuery } from "@/lib/useLayoutMode";
+import { useLayoutMode, useLowScreen, useWiderThan } from "@/lib/useLayoutMode";
 import { trackHudHeight } from "@/lib/hudHeight";
-import { difficultyConfig } from "@/lib/game/difficulty";
 import {
   DEFAULT_LEGACY_SUMMARY,
   renownProgress,
@@ -45,19 +41,16 @@ import {
 } from "@/lib/game/legacy";
 import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
 import { useUtcDay } from "@/lib/useUtcDay";
-import { dailyDateLabel } from "@/lib/game/daily";
-import { sealRoman } from "@/lib/game/seals";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useLocale, tn } from "@/lib/i18n";
-import { localizeServerText } from "@/lib/i18n/serverText";
+import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
-import { cn, normalizeRoomName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { AccountControls } from "./AccountControls";
-import { AgeBanner } from "./AgeBanner";
 import { AlmanacBook } from "./AlmanacBook";
 import { ChatPanel } from "./ChatPanel";
 import { DirectMessages } from "./DirectMessages";
+import { Tool } from "./game/VoyageHud";
 import {
   ChartHarborDialog,
   CheckInDialog,
@@ -67,20 +60,14 @@ import {
   LegacyDialog,
   SailAloneDialog,
 } from "./LobbyDialogs";
+import { harborName, isWaiting, LobbyHarbors } from "./LobbyHarbors";
+import { DailyCard, LobbyShelf } from "./LobbyToday";
 import { PanelNav, type PanelTab } from "./PanelNav";
-import {
-  Avatar,
-  EmptyState,
-  Grid,
-  HarborCrest,
-  OnlineDot,
-  PanelHeading,
-  Pill,
-} from "./shared";
+import { Avatar, EmptyState, HarborCrest, OnlineDot } from "./shared";
 
-// The four panels of the lobby: ways to set out, harbors to join, who is
-// about, and the conversation.
-type LobbyTab = "sail" | "harbors" | "crew" | "chat";
+// The panels of the lobby that can take turns: harbors to join, what the day
+// brings, who is about, and the conversation.
+type LobbyTab = "harbors" | "daily" | "crew" | "chat";
 
 export function Lobby({
   me,
@@ -127,16 +114,19 @@ export function Lobby({
     onOpenChange: (open: boolean) => setDialog(open ? name : null),
   });
 
-  // Which panels are on screen. A wide one shows all four. Below that the
-  // ways to set out stay put while there is width for them, and the tabs
-  // switch the panel beside them; on a small phone they are a tab as well.
+  // Which panels are on screen. A laptop or a tablet held sideways has them
+  // all, with only who is about and the chat taking turns at the side. On a
+  // phone or an upright tablet every panel is a tab, and the ways to set out
+  // stand above the harbors.
   const layout = useLayoutMode();
-  const roomy = useMediaQuery("(min-width: 43.75em)");
-  const pinned = layout !== "wide" && roomy;
-  const [tab, setTab] = useState<LobbyTab>("sail");
-  const openPanel = pinned && tab === "sail" ? "harbors" : tab;
+  const low = useLowScreen();
+  const wide = layout === "wide";
+  const paired = wide || layout === "split";
+  const roomy = useWiderThan(43.75);
+  const [tab, setTab] = useState<LobbyTab>("harbors");
+  const openPanel = paired ? (tab === "chat" ? "chat" : "crew") : tab;
   const shows = (name: LobbyTab) =>
-    layout === "wide" || name === openPanel || (pinned && name === "sail");
+    name === openPanel || (paired && (name === "harbors" || name === "daily"));
 
   const dm = useDirectMessages(me.id);
 
@@ -430,13 +420,17 @@ export function Lobby({
   }
 
   const online = connected && authed;
-  const wide = layout === "wide";
-  const rail = layout === "rail";
   const renown = renownProgress(legacy.renownXP).level;
+  const waiting = rooms.filter(isWaiting).length;
 
   const tabs: PanelTab<LobbyTab>[] = [
-    { id: "sail", label: zh ? "启航" : "Sail", icon: Compass },
     { id: "harbors", label: zh ? "港口" : "Harbors", icon: Ship },
+    {
+      id: "daily",
+      label: zh ? "今日" : "Today",
+      icon: CalendarDays,
+      dot: checkIn.canClaimToday,
+    },
     { id: "crew", label: t("captains"), icon: Users },
     {
       id: "chat",
@@ -446,90 +440,66 @@ export function Lobby({
     },
   ];
 
+  function openCheckIn() {
+    setCheckInResult(null);
+    setDialog("checkin");
+  }
+
   return (
     <div
       className="pm-canvas pm-frame"
       data-layout={layout}
-      data-pinned={pinned || undefined}
+      data-low={low || undefined}
     >
       <header ref={trackHudHeight} className="pm-hud pm-hud-plain">
         <div className="pm-hud-id">
-          <HarborCrest className={cn(rail && "size-7")} />
+          <HarborCrest className={cn(layout === "rail" && "size-7")} />
           <div className="min-w-0">
-            <h1 className="pm-name truncate text-xl leading-tight">
-              {t("app_name")}
-            </h1>
-            {!rail && <p className="pm-kicker truncate">{t("lobby_title")}</p>}
+            <h1 className="pm-name truncate leading-tight">{t("app_name")}</h1>
+            <p className="pm-hud-facts" role="status">
+              <span className="pm-hud-kind">{t("app_edition")}</span>
+              <span className="pm-hud-live">
+                <OnlineDot online={online} />
+                <span>{online ? t("online") : t("connecting")}</span>
+              </span>
+            </p>
           </div>
-          {(wide || layout === "split") && (
-            <span className="pm-edition ml-1.5">{t("app_edition")}</span>
-          )}
         </div>
 
         <div className="pm-hud-tools">
-          <Pill
-            tone={online ? "jade" : "rose"}
-            className={cn("mr-1", !online && "animate-pulse")}
-            role="status"
-          >
-            <OnlineDot online={online} />
-            <span
-              className={cn(online && !wide && layout !== "split" && "sr-only")}
-            >
-              {online ? t("online") : t("connecting")}
-            </span>
-          </Pill>
-          <Button
-            variant="ghost"
-            size={wide ? "default" : rail ? "icon-sm" : "icon"}
-            className={cn("relative", wide && "px-3")}
-            onClick={() => {
-              setCheckInResult(null);
-              setDialog("checkin");
-            }}
-            title={t("daily_check_in")}
-            aria-label={t("daily_check_in")}
-          >
-            <Gift />
-            {wide && t("daily_check_in")}
-            {checkIn.canClaimToday && (
-              <span className={cn("pm-nav-dot", wide && "top-0! right-0!")} />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size={rail ? "sm" : "default"}
-            className="gap-1.5 px-2.5 text-gold-ink"
-            onClick={() => setDialog("legacy")}
-            title={t("captains_legacy")}
-            aria-label={t("captains_legacy")}
-          >
-            <Star />
-            {wide && (zh ? "名望" : "Renown")}{" "}
-            <span className="pm-num">{renown}</span>
-          </Button>
+          {/* An upright phone keeps these two books on the shelf under Today. */}
+          {(roomy || layout === "rail") && (
+            <>
+              <Tool
+                icon={BookOpen}
+                label={zh ? "航海宝鉴" : "Almanac"}
+                onClick={() => setDialog("almanac")}
+              />
+              <Tool
+                icon={Gift}
+                label={t("daily_check_in")}
+                dot={checkIn.canClaimToday}
+                onClick={openCheckIn}
+              />
+            </>
+          )}
           {isStaff(me.role) && (
-            <Button
-              asChild
-              variant="ghost"
-              size={wide ? "default" : rail ? "icon-sm" : "icon"}
-              className={cn(wide && "px-3")}
+            <Link
+              href="/admin"
+              className="pm-tool pm-pressable"
+              title={t("harbor_office")}
             >
-              <Link
-                href="/admin"
-                title={t("harbor_office")}
-                aria-label={t("harbor_office")}
-              >
+              <span className="pm-tool-icon" aria-hidden>
                 <ShieldCheck />
-                {wide && t("harbor_office")}
-              </Link>
-            </Button>
+              </span>
+              <span className="pm-tool-name">{zh ? "衙门" : "Office"}</span>
+            </Link>
           )}
           <AccountControls
             me={me}
-            caption={`@${me.username}`}
-            spread={wide || layout === "split"}
-            named={wide}
+            caption={zh ? `名望 ${renown} 级` : `Renown ${renown}`}
+            captainLabel={t("captains_legacy")}
+            onCaptain={() => setDialog("legacy")}
             onSignOut={onLogout}
           />
         </div>
@@ -538,78 +508,56 @@ export function Lobby({
       {/* The same frame as a voyage: panels side by side where they fit, and
           tabs where they do not. Every panel stays mounted out of view, so
           the chat never loses a message to a tab switch. */}
-      <main className="pm-lobby">
-        {!wide && (
-          <PanelNav
-            label={zh ? "大厅面板" : "Lobby panels"}
-            tabs={tabs.filter((item) => !pinned || item.id !== "sail")}
-            open={openPanel}
-            onOpen={openTab}
-          />
-        )}
-
+      <main className="pm-lobby" data-open={openPanel}>
         <section
           data-slot-name="sail"
-          hidden={!shows("sail")}
-          className="pm-sail pm-scroll"
+          hidden={!shows("harbors")}
+          className="pm-sail"
           aria-label={zh ? "启航" : "Set out"}
         >
-          <div className="pm-sail-flow">
-            <div className="pm-welcome">
-              <AgeBanner />
-              <div className="min-w-0">
-                <h2 className="pm-serif pm-wrap pm-balance pm-welcome-title">
-                  {zh
-                    ? `一帆风顺，${me.displayName}。`
-                    : `Fair winds, ${me.displayName}.`}
-                </h2>
-                <p className="pm-wrap pm-welcome-line">
-                  {zh
-                    ? "选一座开放的港口，或自己开设一座，邀请船队同行。"
-                    : "Pick an open harbor, or chart one of your own and invite the crew."}
-                </p>
-              </div>
-            </div>
-
-            <div className="pm-play">
-              <QuickStartOption
-                status={quickStart.status}
-                disabled={joining !== null}
-                onStart={() => void quickStart.start()}
-                onCancel={quickStart.cancel}
-              />
-              <button
-                type="button"
-                className="pm-play-way pm-pressable"
-                onClick={() => setDialog("chart")}
-              >
-                <Plus aria-hidden /> {t("chart_harbor")}
-              </button>
-              <button
-                type="button"
-                className="pm-play-way pm-pressable"
-                onClick={() => setDialog("join")}
-              >
-                <KeyRound aria-hidden /> {t("join_harbor")}
-              </button>
-              <button
-                type="button"
-                className="pm-play-way pm-pressable"
-                onClick={() => setDialog("solo")}
-              >
-                <Compass aria-hidden /> {t("sail_alone")}
-              </button>
-            </div>
-
-            {daily && (
-              <DailyCard
-                daily={daily}
-                busy={dailyBusy}
-                onStart={startDaily}
-                onResume={resumeDaily}
-                onBoard={() => setDialog("board")}
-              />
-            )}
+          <div className="pm-welcome">
+            <h2 className="pm-wrap pm-balance">
+              {zh
+                ? `一帆风顺，${me.displayName}。`
+                : `Fair winds, ${me.displayName}.`}
+            </h2>
+            <p>
+              {waiting === 0
+                ? zh
+                  ? "开设一座港口，或独自启航。"
+                  : "Chart a harbor of your own, or sail alone."
+                : zh
+                  ? `${waiting} 座港口正在等候船长。`
+                  : waiting === 1
+                    ? "1 harbor is waiting for captains."
+                    : `${waiting} harbors are waiting for captains.`}
+            </p>
+          </div>
+          <div className="pm-play">
+            <QuickStart
+              status={quickStart.status}
+              disabled={joining !== null}
+              onStart={() => void quickStart.start()}
+              onCancel={quickStart.cancel}
+            />
+            <PlayWay
+              icon={Plus}
+              label={t("chart_harbor")}
+              short={zh ? "开港" : "Chart"}
+              onPress={() => setDialog("chart")}
+            />
+            <PlayWay
+              icon={KeyRound}
+              label={zh ? "凭代码加入" : "Join with a code"}
+              short={zh ? "加入" : "Join"}
+              onPress={() => setDialog("join")}
+            />
+            <PlayWay
+              icon={Compass}
+              label={t("sail_alone")}
+              short={t("sail_alone")}
+              onPress={() => setDialog("solo")}
+            />
           </div>
         </section>
 
@@ -619,54 +567,50 @@ export function Lobby({
           className="pm-panel pm-side"
           aria-label={t("open_harbors")}
         >
-          <div className="pm-side-head">
-            <PanelHeading
-              icon={Ship}
-              title={t("open_harbors")}
-              subtitle={t("every_berth")}
-              className="flex-1 flex-nowrap"
-            />
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Pill tone="jade" className="pm-num">
-                {zh ? `${rooms.length} 座开放` : `${rooms.length} open`}
-              </Pill>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => void refreshRooms(true)}
-                disabled={loadingRooms}
-                title={t("refresh_harbors")}
-                aria-label={t("refresh_harbors")}
-              >
-                <RefreshCw className={cn(loadingRooms && "animate-spin")} />
-              </Button>
-            </div>
-          </div>
-          <div className="pm-side-body pm-scroll">
-            {rooms.length > 0 ? (
-              <Grid min="24rem" data-fill className="gap-2.5">
-                {rooms.map((room) => (
-                  <HarborCard
-                    key={room.id}
-                    room={room}
-                    me={me}
-                    joining={joining === room.id}
-                    busy={joining !== null}
-                    onEnter={() => void enterRoom(room)}
-                  />
-                ))}
-              </Grid>
-            ) : (
-              <NoHarbors
-                state={
-                  roomsError ? "error" : loadingRooms ? "loading" : "empty"
-                }
-                onRetry={() => void refreshRooms(true)}
-                onChart={() => setDialog("chart")}
-              />
-            )}
-          </div>
+          <LobbyHarbors
+            rooms={rooms}
+            me={me}
+            loading={loadingRooms}
+            failed={roomsError}
+            joining={joining}
+            onEnter={(room) => void enterRoom(room)}
+            onRefresh={() => void refreshRooms(true)}
+            onChart={() => setDialog("chart")}
+          />
         </section>
+
+        <section
+          data-slot-name="daily"
+          hidden={!shows("daily")}
+          className="pm-scroll"
+          aria-label={zh ? "今日" : "Today"}
+        >
+          <DailyCard
+            daily={daily}
+            busy={dailyBusy}
+            onStart={startDaily}
+            onResume={resumeDaily}
+            onBoard={() => setDialog("board")}
+          />
+          {!paired && (
+            <LobbyShelf
+              checkIn={checkIn}
+              onCheckIn={openCheckIn}
+              onAlmanac={() => setDialog("almanac")}
+            />
+          )}
+        </section>
+
+        <PanelNav
+          label={zh ? "大厅面板" : "Lobby panels"}
+          tabs={
+            paired
+              ? tabs.filter((item) => item.id === "crew" || item.id === "chat")
+              : tabs
+          }
+          open={openPanel}
+          onOpen={openTab}
+        />
 
         {/* Who is about, and the two ways to talk to them. */}
         <aside
@@ -676,13 +620,10 @@ export function Lobby({
           aria-label={t("captains_online")}
         >
           <div className="pm-side-head">
-            <h2 className="pm-serif flex min-w-0 items-center gap-2 text-base font-semibold">
-              <Users className="size-[1.1em] shrink-0 text-jade-ink" />
+            <h2 className="pm-serif text-lg leading-tight font-semibold">
               {t("captains_online")}
             </h2>
-            <Pill tone="jade" className="pm-num">
-              <OnlineDot online={online} /> {onlineUsers.length}
-            </Pill>
+            <span className="pm-num font-bold">{onlineUsers.length}</span>
           </div>
           <div className="pm-side-body pm-scroll">
             {onlineUsers.length === 0 ? (
@@ -699,11 +640,12 @@ export function Lobby({
                 }
               />
             ) : (
-              <ul className="grid gap-1">
+              <ul className="pm-captains">
                 {onlineUsers.map((u) => (
                   <li key={u.id}>
                     <CaptainRow
                       captain={u}
+                      harbor={rooms.find((room) => room.id === u.roomId)}
                       isMe={u.id === me.id}
                       legacy={otherLegacies[u.id]}
                       unread={dmUnread.has(u.id)}
@@ -814,9 +756,9 @@ export function Lobby({
 }
 
 // [MANIFEST 17: Quick Start Match] An opt in queue beside the public harbor
-// list, never replacing it. While a captain waits, the same card says so and
+// list, never replacing it. While a captain waits, the same place says so and
 // offers the way out.
-function QuickStartOption({
+function QuickStart({
   status,
   disabled,
   onStart,
@@ -830,311 +772,59 @@ function QuickStartOption({
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
   return (
-    <div data-quick-start={status} className="grid" aria-live="polite">
+    <div data-quick-start={status} aria-live="polite">
       {status === "waiting" ? (
-        <div className="pm-card pm-play-option" data-tone="jade">
-          <span className="pm-icon" aria-hidden>
-            <Loader2 className="animate-spin" />
-          </span>
-          <span className="pm-wrap min-w-0 flex-1 text-xs font-semibold">
-            {t("quick_start_waiting")}
-          </span>
+        <div className="pm-play-waiting">
+          <Loader2 className="animate-spin" aria-hidden />
+          <span className="pm-wrap">{t("quick_start_waiting")}</span>
           <Button variant="outline" size="sm" onClick={onCancel}>
             {t("cancel")}
           </Button>
         </div>
       ) : (
-        <button
-          type="button"
-          data-tone="jade"
+        <Button
+          size="lg"
+          className="pm-play-first gap-3 px-5 max-sm:px-3"
           disabled={disabled || status === "busy"}
           onClick={onStart}
-          className="pm-card pm-play-option"
+          title={t("quick_start_hint")}
         >
-          <span className="pm-icon" aria-hidden>
-            {status === "busy" ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <Users />
-            )}
-          </span>
-          <span className="min-w-0 flex-1">
-            <strong className="pm-play-name">{t("quick_start")}</strong>
-            <span className="pm-play-hint">{t("quick_start_hint")}</span>
-          </span>
-          <ArrowRight className="pm-play-go" aria-hidden />
-        </button>
-      )}
-    </div>
-  );
-}
-
-// [HORIZON 10] The day's voyage: one attempt, the same waters for everyone.
-function DailyCard({
-  daily,
-  busy,
-  onStart,
-  onResume,
-  onBoard,
-}: {
-  daily: DailyResponse;
-  busy: boolean;
-  onStart: () => void;
-  onResume: () => void;
-  onBoard: () => void;
-}) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
-  const cfg = difficultyConfig(daily.difficulty);
-  const first = daily.firstAssessment;
-  const progress = daily.progress;
-  // A sideways phone puts the buttons straight under the date. What today's
-  // waters hold follows them, a short scroll away.
-  return (
-    <section data-daily-card data-tone="gold" className="pm-card">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span className="pm-icon" aria-hidden>
-          <CalendarDays />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <h3 className="pm-kicker">{t("daily_voyage")}</h3>
-            <Pill tone="gold">{zh ? "仅此一次" : "One attempt"}</Pill>
-          </div>
-          <p className="pm-wrap text-sm font-bold">
-            {dailyDateLabel(daily.dayKey, locale)} · {cfg.icon}{" "}
-            {tn(cfg, "name", locale)}
-          </p>
-        </div>
-      </div>
-      <p className="pm-wrap text-xs text-muted-foreground short:order-1">
-        {daily.origin.icon}{" "}
-        <strong className="text-foreground">
-          {tn(daily.origin, "name", locale)}
-        </strong>
-        {zh ? "：" : ": "}
-        {tn(daily.origin, "rule", locale)}
-      </p>
-      {first && (
-        <p className="pm-wrap text-xs text-muted-foreground short:order-1">
-          ⚖️{" "}
-          <strong className="text-foreground">
-            {zh
-              ? `首次朝廷考核，第 ${first.round} 回合：`
-              : `First Assessment, Round ${first.round}:`}
-          </strong>{" "}
-          {zh ? (first.descriptionZh ?? first.description) : first.description}{" "}
-          · {first.edict.icon} {tn(first.edict, "name", locale)}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        {daily.canStart ? (
-          <Button
-            size="sm"
-            variant="gold"
-            onClick={onStart}
-            disabled={busy}
-            className="flex-1"
-          >
-            {busy ? <Loader2 className="animate-spin" /> : <Compass />}
-            {zh ? "驶向今日航程" : "Sail Today's Voyage"}
-          </Button>
-        ) : daily.canResume ? (
-          <Button
-            size="sm"
-            variant="gold"
-            onClick={onResume}
-            disabled={busy}
-            className="flex-1"
-          >
-            {busy ? <Loader2 className="animate-spin" /> : <Compass />}
-            {daily.completed ? t("review_ending") : t("resume_voyage")}
-          </Button>
-        ) : (
-          <span className="pm-wrap flex-1 text-xs text-muted-foreground">
-            {zh
-              ? "今日航程已经驶完，新的一段会在世界标准时间零点到来。"
-              : "Today's voyage has been sailed. A new one comes at the next UTC day."}
-          </span>
-        )}
-        <Button variant="outline" size="sm" onClick={onBoard}>
-          <Trophy /> {zh ? "榜单" : "Board"}
-        </Button>
-      </div>
-      {progress && (
-        <p className="pm-num text-xs text-muted-foreground">
-          {zh
-            ? `已过 ${progress.legsCleared} 个航段 · ${progress.reputation} 声望`
-            : `${progress.legsCleared} leg${progress.legsCleared === 1 ? "" : "s"} · ${progress.reputation} Reputation`}
-        </p>
-      )}
-    </section>
-  );
-}
-
-function HarborCard({
-  room,
-  me,
-  joining,
-  busy,
-  onEnter,
-}: {
-  room: RoomSummary;
-  me: PublicUser;
-  joining: boolean;
-  // Some harbor, this one or another, is already being entered.
-  busy: boolean;
-  onEnter: () => void;
-}) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
-  const locked = room.started && !room.members.some((m) => m.id === me.id);
-  const waters = difficultyConfig(room.difficulty);
-  const name = localizeServerText(normalizeRoomName(room.name), locale);
-  return (
-    <motion.div layout="position" className="pm-card pm-harbor">
-      <div className="pm-berth-row">
-        <Avatar
-          hue={room.host.avatarHue}
-          name={room.host.displayName}
-          size={38}
-        />
-        <div className="pm-berth-who">
-          <h3 className="pm-serif pm-wrap text-base leading-tight font-semibold">
-            {name}
-          </h3>
-          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
-            <span className="pm-wrap">
-              {zh
-                ? `房主：${room.host.displayName}`
-                : `Hosted by ${room.host.displayName}`}
-            </span>
-            <span className="inline-flex items-center gap-x-2.5">
-              <span className="font-mono font-semibold tracking-[0.1em]">
-                {room.code}
-              </span>
-              <span className="pm-num inline-flex items-center gap-1">
-                <Users className="size-[1.1em]" aria-hidden />{" "}
-                {room.memberCount}
-              </span>
-            </span>
-          </div>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={onEnter}
-          disabled={busy || locked}
-          title={locked ? t("already_sailed") : t("enter_harbor")}
-          aria-label={
-            locked ? t("already_sailed") : `${t("enter_harbor")}: ${name}`
-          }
-        >
-          {locked ? (
-            t("locked")
+          {t("quick_start")}
+          {status === "busy" ? (
+            <Loader2 className="animate-spin" />
           ) : (
-            <>
-              <span className="pm-harbor-long">{t("enter_harbor")}</span>
-              <span className="pm-harbor-short">{zh ? "进入" : "Enter"}</span>
-              {joining ? <Loader2 className="animate-spin" /> : <ArrowRight />}
-            </>
+            <ArrowRight />
           )}
         </Button>
-        <div className="pm-berth-tags">
-          <Pill tone="tide">
-            {waters.icon} {tn(waters, "badge", locale)}
-          </Pill>
-          {room.started && (
-            <Pill tone="tide" data-solid>
-              <Ship aria-hidden /> {zh ? "航行中" : "Sailing"}
-            </Pill>
-          )}
-          {room.host.id === me.id && <Pill tone="gold">{t("host_badge")}</Pill>}
-          {!room.isPublic && (
-            <Pill tone="amber">{zh ? "私密" : "Private"}</Pill>
-          )}
-          {room.mode === "horizon" && (
-            <Pill tone="gold">
-              <Compass aria-hidden /> {zh ? "远洋" : "Horizon"}
-            </Pill>
-          )}
-          {room.seal > 0 && (
-            <Pill tone="amber">
-              {zh ? "玉印" : "Seal"} {sealRoman(room.seal)}
-            </Pill>
-          )}
-          {room.sharedChart && (
-            <Pill tone="teal">{zh ? "共享海图" : "Shared Sea Chart"}</Pill>
-          )}
-          {room.dailyKey && (
-            <Pill tone="gold">
-              <CalendarDays aria-hidden /> {zh ? "每日" : "Daily"}
-            </Pill>
-          )}
-        </div>
-      </div>
-    </motion.div>
+      )}
+    </div>
   );
 }
 
-// What the list says when it holds no harbors: still asking, unreachable, or
-// simply none open, each with the one thing worth doing next.
-function NoHarbors({
-  state,
-  onRetry,
-  onChart,
+// One of the ways to set out that a captain steers alone. A phone shows the
+// short name; the full one stays its name for everyone.
+function PlayWay({
+  icon: Icon,
+  label,
+  short,
+  onPress,
 }: {
-  state: "loading" | "error" | "empty";
-  onRetry: () => void;
-  onChart: () => void;
+  icon: LucideIcon;
+  label: string;
+  short: string;
+  onPress: () => void;
 }) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-1">
-      {state === "loading" ? (
-        <EmptyState
-          icon={Telescope}
-          title={zh ? "正在眺望海平线…" : "Scanning the horizon…"}
-        />
-      ) : state === "error" ? (
-        <>
-          <EmptyState
-            icon={Anchor}
-            className="pb-2"
-            title={
-              zh ? "暂时无法联络港务清单" : "Could not reach harbor listings"
-            }
-            hint={
-              zh
-                ? "请检查网络连接后重试。"
-                : "Check your connection, then try again."
-            }
-          />
-          <Button onClick={onRetry}>
-            <RefreshCw /> {zh ? "重试" : "Retry"}
-          </Button>
-        </>
-      ) : (
-        <>
-          <EmptyState
-            icon={Anchor}
-            className="pb-2"
-            title={zh ? "潮上暂无港口" : "No harbors on the tide"}
-            hint={
-              zh
-                ? "率先开设一座港口，下一位船长到来时便会看见它泊在这里。"
-                : "Be the first to chart one, and the next captain to arrive will see it waiting here."
-            }
-          />
-          <Button onClick={onChart}>
-            <Plus /> {uiString("chart_harbor", locale)}
-          </Button>
-        </>
-      )}
-    </div>
+    <button
+      type="button"
+      className="pm-play-way pm-pressable"
+      aria-label={label}
+      onClick={onPress}
+    >
+      <Icon aria-hidden />
+      <span className="pm-play-long">{label}</span>
+      <span className="pm-play-short">{short}</span>
+    </button>
   );
 }
 
@@ -1142,12 +832,15 @@ function NoHarbors({
 // conversation with that captain.
 function CaptainRow({
   captain,
+  harbor,
   isMe,
   legacy,
   unread,
   onMessage,
 }: {
   captain: PublicUser & { roomId?: string | null };
+  // The harbor they are in, when it is one this list knows.
+  harbor?: RoomSummary;
   isMe: boolean;
   legacy?: CaptainLegacySummary;
   unread: boolean;
@@ -1174,15 +867,20 @@ function CaptainRow({
             </span>
           )}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {captain.roomId ? t("in_harbor") : t("in_lobby")}
+        <span className="pm-wrap block text-xs text-muted-foreground">
+          {harbor
+            ? zh
+              ? `在${harborName(harbor, locale)}`
+              : `In ${harborName(harbor, locale)}`
+            : captain.roomId
+              ? t("in_harbor")
+              : t("in_lobby")}
+          {legacy &&
+            (zh
+              ? `，名望 ${renownProgress(legacy.renownXP).level} 级`
+              : `, Renown ${renownProgress(legacy.renownXP).level}`)}
         </span>
       </span>
-      {legacy && (
-        <Pill tone="gold" className="pm-num shrink-0">
-          <Star aria-hidden /> {renownProgress(legacy.renownXP).level}
-        </Pill>
-      )}
       {!isMe && (
         <span className="relative shrink-0 text-muted-foreground">
           <MessageCircle className="size-4" aria-hidden />
@@ -1198,7 +896,7 @@ function CaptainRow({
     </>
   );
   const row =
-    "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1.5";
+    "flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-2";
   return isMe ? (
     <div className={row}>{body}</div>
   ) : (

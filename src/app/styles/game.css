@@ -10,6 +10,9 @@
    ===================================================================== */
 @layer components {
   .pm-frame {
+    /* What a header gives up as it narrows is measured in rem against this
+       frame, so larger text gives way as early as a smaller screen. */
+    container: game / inline-size;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
@@ -37,7 +40,7 @@
     z-index: -1;
     inset: max(0.5rem, var(--safe-t)) var(--edge-r) 0 var(--edge-l);
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 0.15rem);
+    border-radius: var(--radius-sheet);
     background: color-mix(in oklab, var(--paper-solid) 94%, transparent);
     box-shadow: var(--shadow-2);
   }
@@ -61,90 +64,6 @@
     justify-content: flex-end;
     gap: 0.15rem;
   }
-  /* The figures a captain checks every few seconds, always in this one
-     place whichever panel is open. */
-  .pm-vitals {
-    display: flex;
-    min-width: 0;
-    align-items: stretch;
-  }
-  .pm-vital {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0.1rem clamp(0.7rem, 1.25vw, 1.35rem);
-    text-align: center;
-  }
-  /* A hairline between one figure and the next. */
-  .pm-vital + .pm-vital {
-    border-inline-start: 1px solid var(--line-strong);
-  }
-  .pm-vital-label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35em;
-    font-size: var(--text-2xs);
-    line-height: 1.3;
-    font-weight: 500;
-    white-space: nowrap;
-    color: var(--muted-foreground);
-  }
-  .pm-vital-label svg {
-    flex: none;
-    width: 1.1em;
-    height: 1.1em;
-    stroke-width: 1.6;
-    color: var(--tone-ink, var(--muted-foreground));
-  }
-  .pm-vital-value {
-    font-family: var(--font-figure);
-    font-size: var(--text-xl);
-    line-height: 1.2;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    color: var(--tone-ink, var(--foreground));
-  }
-  /* The age, the rally, every captain's standing and the Fleet dock share
-     one slim line. In a shared harbor the line measures itself, and what is
-     on it gives up its words before anything runs out of room. */
-  .pm-hud-strip {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .pm-frame:not([data-solo]) .pm-hud-strip {
-    container: strip / inline-size;
-  }
-
-  [data-layout="wide"] .pm-hud,
-  [data-layout="split"] .pm-hud {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "id vitals tools"
-      "strip strip strip";
-  }
-  [data-layout="wide"][data-solo] .pm-hud,
-  [data-layout="split"][data-solo] .pm-hud {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    grid-template-areas: "id strip vitals tools";
-  }
-  [data-layout="rail"] .pm-hud {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "id vitals strip tools";
-    gap: 0.45rem;
-  }
-  [data-layout="stack"] .pm-hud {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "id tools"
-      "vitals vitals"
-      "strip strip";
-  }
   [data-layout] .pm-hud-id {
     grid-area: id;
   }
@@ -157,52 +76,435 @@
   [data-layout] .pm-hud-strip {
     grid-area: strip;
   }
-  [data-layout="stack"] .pm-vital {
-    flex: 1 1 0;
-    padding-inline: 0.15rem;
-  }
   /* The narrowest phones keep the words and let go of the pictures. */
-  @media (max-width: 23.436em) {
-    [data-layout="stack"] .pm-vital-label svg,
+  @container game (max-width: 23.4rem) {
     [data-layout="stack"] .pm-hud-plain .pm-hud-id > svg {
       display: none;
     }
-    /* A fortune of six figures or more draws in to stay between its lines. */
-    [data-layout="stack"] .pm-vital-value[data-long] {
-      font-size: var(--text-base);
-      line-height: 1.5;
-    }
   }
-  /* The name of the game and of the Harbor Office are never cut short. */
-  @media (max-width: 22.498em) {
+  /* The name of the game and of the Harbor Office are never cut short. It is
+     set here rather than by a utility class, since the utilities would keep
+     the larger size on the narrowest phones. */
+  .pm-hud-plain h1 {
+    font-size: var(--text-xl);
+  }
+  @container game (max-width: 23.4rem) {
     [data-layout="stack"] .pm-hud-plain h1 {
       font-size: var(--text-base);
     }
   }
+  @container game (max-width: 28rem) {
+    [data-layout="stack"] .pm-hud-plain {
+      gap: 0.25rem 0.35rem;
+      padding-inline-start: calc(var(--edge-l) + 0.6rem);
+      padding-inline-end: calc(var(--edge-r) + 0.6rem);
+    }
+    [data-layout="stack"] .pm-hud-plain .pm-hud-id > .pm-icon {
+      display: none;
+    }
+  }
   /* The front of a folding phone: the name needs the room more than the
      crest does. */
-  @media (max-width: 19.998em) {
+  @container game (max-width: 19.9rem) {
     [data-layout="stack"] .pm-hud-id > :is(.pm-crest, .pm-icon) {
       display: none;
     }
-    [data-layout="stack"] .pm-vital-value[data-long] {
-      font-size: var(--text-xs);
-      line-height: 2;
+  }
+
+  /* ---------- A voyage's header ----------
+     One line of three: the harbor, the figures and four tools that say their
+     names. What gives way as it narrows is measured in rem against the frame
+     (.pm-game), so larger text gives way as early as a smaller screen. A
+     phone held upright has the figures on a line of their own. */
+  .pm-game {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .pm-game > .pm-hud {
+    grid-row: 1;
+  }
+  .pm-game > .pm-track {
+    grid-row: 2;
+  }
+  .pm-game > .pm-deck {
+    grid-row: 3;
+  }
+  .pm-hud-voyage {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "id vitals tools"
+      "strip strip strip";
+  }
+  [data-layout="stack"] .pm-hud-voyage {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id tools"
+      "vitals vitals"
+      "strip strip";
+    column-gap: 0.4rem;
+  }
+  .pm-hud-name {
+    overflow: hidden;
+    font-size: 1.4rem;
+    line-height: 1.2;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-hud-facts {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.1rem 0.55rem;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  /* The code to hand to a friend: small to read and easy to hit. The reach
+     goes up over the name, which is nothing to press. */
+  .pm-hud-code {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    border-radius: 0.3rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--foreground);
+  }
+  .pm-hud-code::after {
+    position: absolute;
+    inset: -1.5rem -0.5rem -0.3rem;
+    min-height: var(--control-h);
+    content: "";
+  }
+  .pm-hud-code svg {
+    width: 0.95em;
+    height: 0.95em;
+    color: var(--muted-foreground);
+  }
+  .pm-hud-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+
+  /* The figures a captain checks every few seconds, always in this one
+     place whichever panel is open. */
+  .pm-vitals {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+  }
+  .pm-vital {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0.1rem clamp(0.55rem, 1.35cqi, 1.3rem);
+  }
+  /* A hairline between one figure and the next. */
+  .pm-vital + .pm-vital {
+    border-inline-start: 1px solid var(--line);
+  }
+  .pm-vital-label {
+    font-size: var(--text-sm);
+    line-height: 1.25;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+  }
+  .pm-vital-value {
+    font-family: var(--font-figure);
+    font-size: 1.4rem;
+    line-height: 1.15;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--tone-ink, var(--foreground));
+  }
+  .pm-tool {
+    display: inline-flex;
+    min-width: var(--control-h);
+    min-height: var(--control-h);
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0 0.7rem;
+    border-radius: var(--radius-control);
+    font-size: 1rem;
+    line-height: 1.15;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--foreground);
+  }
+  @media (hover: hover) {
+    .pm-tool:hover {
+      background: var(--well);
     }
   }
-  /* A sideways phone has one line for all of it: a figure keeps its icon and
-     gives up its label, which a screen reader still hears. */
-  [data-layout="rail"] .pm-vital {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.18rem 0.5rem;
+  .pm-tool-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
   }
-  [data-layout="rail"] .pm-vital-label > span {
+  .pm-tool-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke-width: 1.8;
+  }
+  .pm-tool-count,
+  .pm-tool-dot {
+    position: absolute;
+    top: -0.45rem;
+    right: -0.5rem;
+    border-radius: 999px;
+    background: var(--cinnabar);
+    box-shadow: 0 0 0 2px var(--paper-solid);
+  }
+  .pm-tool-count {
+    min-width: 1.15rem;
+    padding: 0 0.25rem;
+    font-size: var(--text-2xs);
+    line-height: 1.35;
+    font-weight: 800;
+    text-align: center;
+    color: #fff;
+  }
+  .pm-tool-dot {
+    top: -0.15rem;
+    right: -0.2rem;
+    width: 0.55rem;
+    height: 0.55rem;
+  }
+  /* The Fleet dock has a line to itself, which measures itself, and what is
+     on it gives up its words before anything runs out of room. */
+  .pm-hud-strip {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.45rem;
+    container: strip / inline-size;
+  }
+  .pm-hud-strip:empty {
+    display: none;
+  }
+
+  /* What the header gives up as the frame narrows, least useful first. */
+  @container game (max-width: 88rem) {
+    .pm-vital-more {
+      display: none;
+    }
+  }
+  @container game (max-width: 78rem) {
+    .pm-tool {
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0 0.4rem;
+      font-size: var(--text-xs);
+    }
+  }
+  /* The dot alone says it where the header is one short line. */
+  [data-layout="rail"] .pm-hud-voyage .pm-hud-live > :last-child {
     @apply sr-only;
   }
-  [data-layout="rail"] .pm-vital-value {
-    font-size: var(--text-base);
+  @container game (max-width: 60rem) {
+    .pm-hud-voyage .pm-hud-live > :last-child {
+      @apply sr-only;
+    }
+  }
+  [data-layout="stack"] {
+    .pm-hud-id {
+      gap: 0.5rem;
+    }
+    .pm-hud-tools {
+      gap: 0;
+    }
+    .pm-tool {
+      padding: 0 0.2rem;
+      font-size: var(--text-2xs);
+    }
+    .pm-vitals {
+      border-top: 1px solid var(--line);
+      padding-top: 0.35rem;
+    }
+    .pm-vital {
+      flex: 1 1 auto;
+      align-items: center;
+      padding-inline: 0.35rem;
+    }
+    .pm-vital-label {
+      font-size: var(--text-xs);
+    }
+    .pm-vital-value {
+      font-size: 1.3rem;
+    }
+  }
+  @container game (max-width: 34rem) {
+    [data-layout="stack"] .pm-hud-voyage .pm-crest,
+    [data-layout="stack"] .pm-hud-kind {
+      display: none;
+    }
+    [data-layout="stack"] .pm-hud-name {
+      font-size: 1.2rem;
+    }
+  }
+  @container game (max-width: 22.5rem) {
+    [data-layout="stack"] .pm-tool {
+      min-width: var(--control-h-sm);
+    }
+    [data-layout="stack"] .pm-tool-name {
+      @apply sr-only;
+    }
+    /* A fortune of six figures or more draws in to stay between its lines. */
+    [data-layout="stack"] .pm-vital-value[data-long] {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+  }
+  /* A sideways phone has one slim line for all of it: a figure stands beside
+     its label, and the tools keep their pictures. */
+  [data-layout="rail"] {
+    .pm-hud-voyage {
+      column-gap: 0.6rem;
+      row-gap: 0.15rem;
+    }
+    .pm-hud-voyage .pm-crest,
+    .pm-hud-kind {
+      display: none;
+    }
+    .pm-hud-id > div {
+      display: flex;
+      min-width: 0;
+      align-items: baseline;
+      gap: 0.7rem;
+    }
+    .pm-hud-name {
+      font-size: 1.1rem;
+    }
+    .pm-hud-code::after {
+      inset: 50% -0.5rem auto;
+      transform: translateY(-50%);
+    }
+    .pm-vital {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.35rem;
+      padding: 0.15rem 0.6rem;
+    }
+    .pm-vital-label {
+      font-size: var(--text-xs);
+    }
+    .pm-vital-value {
+      font-size: 1.1rem;
+      line-height: 1.3;
+    }
+    .pm-tool {
+      min-width: var(--control-h-sm);
+      min-height: var(--control-h-sm);
+      padding: 0 0.3rem;
+    }
+    .pm-tool-name {
+      @apply sr-only;
+    }
+  }
+  @container game (max-width: 56rem) {
+    [data-layout="rail"] .pm-hud-name {
+      display: none;
+    }
+  }
+  @container game (max-width: 46rem) {
+    [data-layout="rail"] .pm-hud-voyage {
+      column-gap: 0.2rem;
+    }
+    [data-layout="rail"] .pm-hud-voyage .pm-hud-id {
+      visibility: hidden;
+      width: 0;
+    }
+    [data-layout="rail"] .pm-vital {
+      padding-inline: 0.45rem;
+    }
+  }
+
+  /* ---------- The steps of a round ----------
+     A line of segments under the header, each with its name where all of them
+     fit. A narrower frame keeps the segments and says how far along they are,
+     since the heading below already names the step. */
+  .pm-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(max-content, 1fr);
+    gap: 0.5rem;
+    padding: 0.7rem calc(var(--edge-r) + 0.2rem) 0 calc(var(--edge-l) + 0.2rem);
+  }
+  .pm-track > li {
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+  }
+  .pm-track > li::before {
+    height: 0.32rem;
+    border-radius: 999px;
+    background: var(--line-strong);
+    content: "";
+  }
+  .pm-track > [data-state="done"]::before {
+    background: var(--jade-ink);
+  }
+  .dark .pm-track > [data-state="done"]::before {
+    background: var(--jade);
+  }
+  .pm-track > [data-state="now"]::before {
+    background: var(--gold);
+  }
+  .pm-track-name {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .pm-track-name svg {
+    width: 0.95em;
+    height: 0.95em;
+    stroke-width: 2.4;
+  }
+  .pm-track > [data-state="now"] > .pm-track-name {
+    font-weight: 800;
+    color: var(--foreground);
+  }
+  /* A shared round has eight steps, whose names need a little more room. */
+  @container game (max-width: 80rem) {
+    .pm-track:has(> :nth-child(8)) > li > .pm-track-name {
+      font-size: var(--text-sm);
+      letter-spacing: -0.01em;
+    }
+  }
+  @container game (max-width: 70rem) {
+    .pm-track {
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 0.3rem;
+      align-items: center;
+      padding-top: 0.5rem;
+    }
+    .pm-track::after {
+      padding-inline-start: 0.3rem;
+      font-size: var(--text-xs);
+      line-height: 1.2;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+      white-space: nowrap;
+      color: var(--muted-foreground);
+      content: attr(data-count);
+    }
+    .pm-track-name {
+      @apply sr-only;
+    }
+  }
+  [data-layout="rail"] .pm-track {
+    padding-top: 0.35rem;
   }
 
   /* A header with no figures of its own: a name on the left, controls on the
@@ -231,27 +533,32 @@
     min-width: 0;
     min-height: 0;
   }
+  /* A laptop: the hold, the step at hand, and the panels that take turns. A
+     crew stays in view above them. */
+  /* The crew's list gives way before the panel under it is too low to use. */
   [data-layout="wide"] .pm-deck {
+    --side-min: 13rem;
     grid-template-columns:
-      clamp(15.5rem, 19vw, 20rem) minmax(0, 1fr)
-      clamp(16rem, 20.5vw, 21rem);
-    grid-template-rows: fit-content(46%) minmax(0, 1fr);
+      clamp(15rem, 17.4vw, 19rem) minmax(0, 1fr)
+      clamp(15.5rem, 18vw, 19.5rem);
+    grid-template-rows: fit-content(48%) auto minmax(var(--side-min), 1fr);
     grid-template-areas:
-      "ship stage crew"
-      "ship stage chat";
+      "hold stage crew"
+      "hold stage nav"
+      "hold stage side";
   }
-  [data-layout="wide"][data-low] .pm-deck {
+  [data-layout="wide"]:is([data-low], [data-solo]) .pm-deck {
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
-      "ship stage nav"
-      "ship stage side";
+      "hold stage nav"
+      "hold stage side";
   }
   [data-layout="split"] .pm-deck {
-    grid-template-columns: minmax(0, 1fr) clamp(17rem, 31vw, 21.5rem);
+    grid-template-columns: clamp(16rem, 30vw, 21rem) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
-      "stage nav"
-      "stage side";
+      "nav stage"
+      "side stage";
   }
   [data-layout="rail"] :is(.pm-lobby, .pm-office, .pm-deck) {
     gap: 0.4rem;
@@ -275,30 +582,41 @@
   .pm-deck > .pm-nav {
     grid-area: nav;
   }
-  [data-layout="wide"] .pm-deck > [data-slot-name="stage"],
-  [data-layout="split"] .pm-deck > [data-slot-name="stage"] {
+  :is([data-layout="wide"], [data-layout="split"]) .pm-deck > [data-slot-name] {
+    grid-area: side;
+  }
+  :is([data-layout="wide"], [data-layout="split"])
+    .pm-deck
+    > [data-slot-name="stage"] {
     grid-area: stage;
   }
-  [data-layout="wide"] .pm-deck > [data-slot-name="ship"] {
-    grid-area: ship;
+  [data-layout="wide"] .pm-deck > [data-slot-name="hold"] {
+    grid-area: hold;
   }
-  [data-layout="wide"] .pm-deck > [data-slot-name="crew"] {
+  [data-layout="wide"]:not([data-low]) .pm-deck > [data-slot-name="crew"] {
     grid-area: crew;
-  }
-  [data-layout="wide"] .pm-deck > [data-slot-name="chat"] {
-    grid-area: chat;
-  }
-  [data-layout="wide"][data-low]
-    .pm-deck
-    > :is([data-slot-name="crew"], [data-slot-name="chat"]),
-  [data-layout="split"]
-    .pm-deck
-    > [data-slot-name]:not([data-slot-name="stage"]) {
-    grid-area: side;
   }
   [data-layout="rail"] .pm-deck > [data-slot-name],
   [data-layout="stack"] .pm-deck > [data-slot-name] {
     grid-area: main;
+  }
+  /* The hold and the ship are two sheets each, one above the other, or side
+     by side where the screen is lower than it is wide. */
+  .pm-deck > :is([data-slot-name="hold"], [data-slot-name="ship"]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+  }
+  [data-layout="rail"]
+    .pm-deck
+    > :is([data-slot-name="hold"], [data-slot-name="ship"]) {
+    flex-direction: row;
+    gap: 0.4rem;
+  }
+  .pm-deck > [data-slot-name="stage"]:focus-visible {
+    border-radius: var(--radius-sheet);
+    outline: 3px solid color-mix(in oklab, var(--ring) 55%, transparent);
+    outline-offset: 2px;
   }
 
   /* ---------- The newest notification ----------
@@ -313,41 +631,52 @@
     grid-area: note;
   }
   [data-layout="wide"] .pm-deck:has(> .pm-bubble:not(:empty)) {
-    grid-template-rows: fit-content(46%) auto minmax(0, 1fr);
+    grid-template-rows: fit-content(48%) auto minmax(var(--side-min), 1fr) auto;
     grid-template-areas:
-      "ship stage crew"
-      "ship stage note"
-      "ship stage chat";
+      "hold stage crew"
+      "hold stage nav"
+      "hold stage side"
+      "hold stage note";
   }
-  [data-layout="wide"][data-low] .pm-deck:has(> .pm-bubble:not(:empty)) {
+  [data-layout="wide"]
+    .pm-deck[data-open="chat"]:has(> .pm-bubble:not(:empty)) {
+    grid-template-rows: fit-content(48%) auto auto minmax(var(--side-min), 1fr);
+    grid-template-areas:
+      "hold stage crew"
+      "hold stage nav"
+      "hold stage note"
+      "hold stage side";
+  }
+  [data-layout="wide"]:is([data-low], [data-solo])
+    .pm-deck:has(> .pm-bubble:not(:empty)) {
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "ship stage nav"
-      "ship stage side"
-      "ship stage note";
+      "hold stage nav"
+      "hold stage side"
+      "hold stage note";
   }
-  [data-layout="wide"][data-low]
+  [data-layout="wide"]:is([data-low], [data-solo])
     .pm-deck[data-open="chat"]:has(> .pm-bubble:not(:empty)) {
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
-      "ship stage nav"
-      "ship stage note"
-      "ship stage side";
+      "hold stage nav"
+      "hold stage note"
+      "hold stage side";
   }
   [data-layout="split"] .pm-deck:has(> .pm-bubble:not(:empty)) {
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "stage nav"
-      "stage side"
-      "stage note";
+      "nav stage"
+      "side stage"
+      "note stage";
   }
   [data-layout="split"]
     .pm-deck[data-open="chat"]:has(> .pm-bubble:not(:empty)) {
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
-      "stage nav"
-      "stage note"
-      "stage side";
+      "nav stage"
+      "note stage"
+      "side stage";
   }
   [data-layout="rail"] .pm-deck:has(> .pm-bubble:not(:empty)) {
     grid-template-rows: minmax(0, 1fr) auto;
@@ -427,8 +756,13 @@
     font-size: var(--text-xs);
     line-height: 1.4;
   }
+  @media (max-height: 44em) {
+    [data-layout="wide"]:not([data-low], [data-solo]) .pm-news-lines {
+      --news-lines: 2;
+    }
+  }
   @media (min-height: 40rem) {
-    :is([data-low], [data-layout="split"]) .pm-news-lines {
+    :is([data-low], [data-solo], [data-layout="split"]) .pm-news-lines {
       --news-lines: 6;
     }
   }
@@ -474,7 +808,7 @@
     gap: 0.2rem;
     padding: 0.25rem;
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 0.15rem);
+    border-radius: var(--radius-sheet);
     background: color-mix(in oklab, var(--paper-solid) 94%, transparent);
     box-shadow: var(--shadow-1);
   }
@@ -492,7 +826,7 @@
     font-size: var(--text-xs);
     line-height: 1.2;
     font-weight: 600;
-    border-radius: calc(var(--radius) - 0.1rem);
+    border-radius: var(--radius-control);
     cursor: pointer;
     transition:
       color 180ms,
@@ -517,21 +851,27 @@
     outline: 3px solid color-mix(in oklab, var(--ring) 55%, transparent);
     outline-offset: -2px;
   }
-  /* A dot for something new behind a tab that is not open. */
-  .pm-nav-dot {
-    position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
-    width: 0.5rem;
-    height: 0.5rem;
-    border: 2px solid var(--paper-solid);
-    box-sizing: content-box;
-    border-radius: 999px;
-    background: var(--cinnabar);
+  /* Where a picture and its word no longer fit side by side, the word goes
+     under it: four tabs on a small phone, five on any. */
+  @container game (max-width: 23.4rem) {
+    [data-layout="stack"] .pm-nav-item {
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0.3rem 0.1rem;
+      font-size: var(--text-2xs);
+    }
+  }
+  @container game (max-width: 32rem) {
+    [data-layout="stack"] .pm-nav:has(> :nth-child(5)) .pm-nav-item {
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0.3rem 0.1rem;
+      font-size: var(--text-2xs);
+    }
   }
   [data-layout="rail"] .pm-nav {
     flex-direction: column;
-    width: max(4.4rem, 60px);
+    width: 4.5rem;
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -557,28 +897,9 @@
     flex-direction: column;
     overflow: hidden;
   }
-  /* The steps of a round, one segment each, along the stage's top edge. */
-  .pm-track {
-    display: flex;
-    flex: none;
-    gap: 0.35rem;
-    padding: 0.65rem 1.1rem 0;
-  }
-  .pm-track > li {
-    height: 0.32rem;
-    flex: 1 1 0;
-    border-radius: 999px;
-    background: var(--line);
-  }
-  .pm-track > [data-state="done"] {
-    background: var(--jade);
-  }
-  .pm-track > [data-state="now"] {
-    background: var(--gold);
-  }
   .pm-stage-scroll {
     --pad: clamp(0.7rem, 1.6vw, 1.6rem);
-    container: stage / inline-size;
+    container: stage / size;
     flex: 1 1 auto;
     min-height: 0;
     overflow-x: hidden;
@@ -601,7 +922,7 @@
      stage it all keeps to one centered column, so a heading never drifts
      away from the cards it belongs to. */
   .pm-phase {
-    --measure: 78rem;
+    --measure: 90rem;
     display: flex;
     min-width: 0;
     flex: 1 1 auto;
@@ -613,40 +934,73 @@
   .pm-phase:has(> .pm-action) {
     padding-bottom: 0;
   }
-  /* Whatever height a phase leaves over belongs to the far range, which
-     stands at the foot of the stage. It takes only that room, so it never
-     runs behind a card or a line of text, and a full stage has none. */
-  @media (min-height: 32.5em) {
-    .pm-phase:not(.pm-phase-center)::after {
-      content: "";
-      order: 1;
-      flex: 1 1 0;
-      min-height: 0;
-      max-height: 13rem;
-      margin: auto calc(var(--pad) * -1) calc(var(--pad) * -1);
-      background: var(--art-wide) 64% 56% / max(190%, 84rem) auto no-repeat;
-      opacity: 0.3;
-      mask-image: linear-gradient(transparent, #000 4rem);
-    }
-    .pm-phase:has(> .pm-action)::after {
-      margin-bottom: calc(var(--phase-gap) * -1);
-    }
-    .pm-phase:not(.pm-phase-center) > .pm-action {
-      order: 2;
-      margin-top: 0;
-    }
-  }
   .pm-phase:not(.pm-phase-center) > :not(.pm-action) {
     width: 100%;
     max-width: var(--measure);
     margin-inline: auto;
   }
   .pm-phase-head {
+    position: relative;
+    /* Without a layer of its own the painting behind the words would slip
+       under the paper of the whole panel. */
+    isolation: isolate;
     display: flex;
     min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem 0.9rem;
+  }
+  /* The harbor behind every heading, coming out of the paper to the right of
+     its words and sinking back into it below. */
+  :where(html:not([data-short])) {
+    .pm-phase-head:not([data-hero], [data-plain]) {
+      --head-h: 4.4rem;
+      min-height: var(--head-h);
+      padding-bottom: 0.4rem;
+    }
+    .pm-phase-head:not([data-hero], [data-plain])::before {
+      position: absolute;
+      z-index: -1;
+      /* Ten times as wide as the heading is high, which holds the boat. */
+      --art: calc(var(--head-h) * 10);
+      /* All the way to the corner, past the margins of a centered column. */
+      inset: calc(var(--pad) * -1)
+        calc(
+          (var(--pad) + max(0px, (100cqi - var(--measure)) / 2)) * -1
+        ) -0.7rem
+        auto;
+      width: min(72%, var(--art));
+      border-start-end-radius: var(--radius-sheet);
+      background: var(--art-wide) right 0 top
+        calc(50% - var(--art) * 0.198 - 0.35rem) / var(--art) auto no-repeat;
+      mask-image:
+        linear-gradient(90deg, transparent, #000 36%),
+        linear-gradient(0deg, transparent, #000 28%);
+      mask-composite: intersect;
+      content: "";
+    }
+    /* What is written there stays on the paper, clear of the painting. Where
+       a narrow stage has the two overlap, the words carry some paper along. */
+    .pm-phase-head:not([data-hero], [data-plain]) {
+      > .pm-phase-hint {
+        padding-inline-end: clamp(0rem, 100cqi - 34rem, 26rem);
+      }
+      > .pm-phase-heading > .pm-phase-lead {
+        max-width: 34rem;
+      }
+      .pm-phase-lead {
+        text-shadow:
+          0 0 0.3rem var(--paper-solid),
+          0 0 0.5rem var(--paper-solid),
+          0 0 0.7rem var(--paper-solid);
+      }
+    }
+    @container stage (max-width: 38rem) {
+      .pm-phase-head:not([data-hero], [data-plain])::before {
+        width: 58%;
+        opacity: 0.55;
+      }
+    }
   }
   .pm-phase-heading {
     display: grid;
@@ -662,7 +1016,7 @@
     font-family: var(--font-display);
     font-size: var(--text-2xl);
     line-height: 1.2;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.012em;
   }
   .pm-phase-title > .pm-icon {
@@ -685,9 +1039,19 @@
     align-items: center;
     gap: 0.4rem;
   }
+  /* On a phone the heading's words stay together and its button follows. */
+  @container stage (max-width: 34rem) {
+    :where(html:not([data-short])) .pm-phase-hint {
+      order: 1;
+    }
+    :where(html:not([data-short])) .pm-phase-hint ~ .pm-phase-meta,
+    :where(html:not([data-short])) .pm-phase-meta:has(+ .pm-phase-hint) {
+      order: 2;
+    }
+  }
   /* The end of a voyage: the heading takes the middle of the stage and
      shares the room to spare with the action bar under it. */
-  @media (min-height: 32.5em) {
+  :where(html:not([data-short])) {
     .pm-phase-head[data-hero] {
       flex-direction: column;
       margin-top: auto;
@@ -709,7 +1073,7 @@
       font-size: 2.2rem;
     }
   }
-  @media (max-height: 32.498em) {
+  :where([data-short]) {
     .pm-phase {
       gap: 0.55rem;
     }
@@ -753,7 +1117,7 @@
     font-family: var(--font-sans);
     font-size: 2.2rem;
   }
-  @media (max-height: 32.498em) {
+  :where([data-short]) {
     .pm-phase-mark {
       display: flex;
       align-items: center;
@@ -762,7 +1126,7 @@
     .pm-phase-mark > .pm-icon {
       width: 2.4rem;
       height: 2.4rem;
-      border-radius: 0.8rem;
+      border-radius: var(--radius);
       font-size: 1.35rem;
     }
   }
@@ -822,7 +1186,7 @@
     align-items: center;
     gap: 0.35rem 0.45rem;
   }
-  @media (max-height: 32.498em) {
+  :where([data-short]) {
     .pm-strip {
       flex-wrap: nowrap;
       overflow-x: auto;
@@ -871,8 +1235,26 @@
     gap: 0.45rem 0.75rem;
     margin: auto calc(var(--pad) * -1) 0;
     padding: 0.6rem calc(var(--pad) + max(0px, (100cqi - var(--measure)) / 2));
-    border-top: 1px solid var(--line-strong);
-    background: var(--paper-solid);
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--well);
+  }
+  .pm-forward {
+    flex: 0 1 auto;
+    gap: 0.6rem;
+  }
+  /* On a phone the way onward is as wide as the screen. */
+  @container stage (max-width: 34rem) {
+    :where(html:not([data-short])) .pm-action > .pm-forward {
+      flex: 1 0 100%;
+    }
+  }
+  /* Beside a purse there is room for the count of who is ready, and their
+     faces are a tab away. */
+  @container stage (min-width: 34rem) and (max-width: 52rem) {
+    .pm-action:has(> .pm-forecast) .pm-ready-faces {
+      @apply sr-only;
+    }
   }
   .pm-action-note {
     min-width: 0;
@@ -886,14 +1268,14 @@
      holds still while everything else scrolls under it. Advice longer than
      that line scrolls with the cards, and so do the heading's own buttons
      where the stage is too narrow to seat them between the two. */
-  @media (max-height: 32.498em) {
+  :where([data-short]) {
     .pm-action {
       padding-block: 0.35rem;
     }
     @container stage (min-width: 24rem) {
       .pm-phase:has(> .pm-phase-head):has(> .pm-action) {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto fit-content(66%);
+        grid-template-columns: minmax(9.5rem, 1fr) auto fit-content(66%);
         align-content: start;
         column-gap: 0;
         padding-block: 0 var(--pad);
@@ -923,6 +1305,11 @@
         grid-area: 1 / 2;
         padding: 0.3rem 0.6rem 0.3rem 0;
       }
+      /* A long purse or a full crew takes its lines from the bar, never by
+         breaking the heading into letters. */
+      .pm-phase:has(> .pm-action) .pm-phase-heading * {
+        overflow-wrap: normal;
+      }
       .pm-phase:has(> .pm-action) .pm-phase-hint {
         grid-column: 1 / -1;
       }
@@ -932,10 +1319,11 @@
         margin: 0 calc(var(--pad) * -1) 0 0;
         padding: 0.3rem var(--pad) 0.3rem 0;
         border-top: 0;
+        border-radius: 0 var(--radius-sheet) 0 0;
       }
-      /* The narrowest stage keeps the count of who is ready beside the
-         button. Their faces are a tab away. */
-      @container stage (max-width: 36rem) {
+      /* Most of them keep the count of who is ready beside the button, on
+         one line with it. Their faces are a tab away. */
+      @container stage (max-width: 60rem) {
         .pm-phase:has(> .pm-phase-head) .pm-ready-faces {
           @apply sr-only;
         }
@@ -968,8 +1356,12 @@
     }
   }
 
-  /* The rest of a leg on the Sea Chart, one stop per round along a dotted
-     line. */
+  /* The rest of a leg on the Sea Chart, one stop per round along a line, for
+     a stage without room for the map's own names. */
+  .pm-route-list {
+    display: grid;
+    gap: 0.4rem;
+  }
   .pm-route {
     display: grid;
     min-width: 0;
@@ -1044,6 +1436,13 @@
     border-top: 1px solid var(--line);
   }
 
+  /* A low laptop has no line to spare for a harbor with no news. */
+  @media (max-height: 50em) {
+    [data-layout="wide"] .pm-crew-news[data-quiet] {
+      display: none;
+    }
+  }
+
   /* A captain on the roster. The host's mute button waits for the pointer
      over the row, so a narrow panel can spend its width on names; a touch
      screen, which has no pointer to wait for, always shows it. */
@@ -1079,33 +1478,6 @@
     }
   }
 
-  /* The ship panel: the state of the voyage above its tabs, or beside them
-     when the panel is given the width of a sideways phone. */
-  .pm-ship {
-    display: flex;
-    min-height: 0;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 0.65rem;
-    padding: 0.85rem 0.9rem;
-  }
-  .pm-ship-brief {
-    display: grid;
-    flex: none;
-    gap: 0.5rem;
-    align-content: start;
-  }
-  @container side (min-width: 36rem) {
-    .pm-ship {
-      flex-direction: row;
-      gap: 1rem;
-    }
-    .pm-ship-brief {
-      width: 36%;
-      overflow-y: auto;
-    }
-  }
-
   /* A label and its value on one line, the value giving way last. */
   .pm-kv {
     display: flex;
@@ -1131,57 +1503,13 @@
   }
 }
 
-/* ---------- Every captain's standing, in the header ---------- */
+/* ---------- The Fleet dock, on the header's second line ---------- */
 @layer components {
-  .pm-ticker {
-    display: flex;
-    min-width: 0;
-    flex: 1 1 0;
-    align-items: center;
-    gap: 0.35rem;
-    border-radius: calc(var(--radius) - 0.2rem);
-    /* The strip fades out at its right edge, which is what says there is
-       more of it to scroll to. */
-    padding-inline-end: 1.4rem;
-    -webkit-mask-image: linear-gradient(
-      90deg,
-      #000 calc(100% - 1.6rem),
-      transparent
-    );
-    mask-image: linear-gradient(90deg, #000 calc(100% - 1.6rem), transparent);
-  }
-  .pm-ticker:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 1px;
-  }
-  .pm-ticker-item {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.16rem 0.75rem 0.16rem 0.25rem;
-    border-radius: 999px;
-    color: var(--muted-foreground);
-    font-size: var(--text-xs);
-    line-height: 1.3;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .pm-ticker-item[data-me] {
-    color: var(--foreground);
-    background: color-mix(in oklab, var(--jade) 12%, transparent);
-  }
-  .pm-ticker-item svg {
-    width: 1em;
-    height: 1em;
-  }
-  /* The Fleet dock closes the same line. It keeps its whole width, and the
-     captains' standing scrolls in whatever that leaves. */
   .pm-dock {
     display: flex;
     flex: none;
     max-width: 100%;
-    margin-inline-start: auto;
+    width: 100%;
     align-items: center;
     gap: 0.5rem;
     padding: 0.14rem 0.14rem 0.14rem 0.8rem;
@@ -1219,42 +1547,13 @@
     gap: 0.35em;
     font-variant-numeric: tabular-nums;
   }
-  .pm-hud-strip > .pm-chip {
-    flex: none;
-  }
-  /* What the line gives up as it narrows, least useful first: the dock's
-     labels, then the days an age has left and each captain's phase, then the
-     captain's own standing, which the header already shows as figures. A
-     phone keeps the icons, and the Fleet button keeps its place to the end.
-     A label that gives way is only out of sight: a screen reader still has
-     the name of every icon left behind. */
+  /* What the line gives up as it narrows. A phone keeps the icons, and the
+     Fleet button keeps its place to the end. A label that gives way is only
+     out of sight: a screen reader still has the name of every icon left
+     behind. */
   @container strip (max-width: 60rem) {
     .pm-dock-more {
       @apply sr-only;
-    }
-  }
-  @container strip (max-width: 45rem) {
-    .pm-age-left,
-    .pm-chip:has(~ .pm-dock) .pm-chip-text {
-      @apply sr-only;
-    }
-    .pm-ticker-phase {
-      display: none;
-    }
-  }
-  /* A standing with room for half a name says nothing, so beside the dock
-     it goes as a whole. */
-  @container strip (max-width: 33rem) {
-    .pm-ticker:has(~ .pm-dock) {
-      display: none;
-    }
-  }
-  @container strip (max-width: 30rem) {
-    .pm-chip-text {
-      @apply sr-only;
-    }
-    .pm-ticker-item[data-me]:not(:only-of-type) {
-      display: none;
     }
   }
   @container strip (max-width: 27.5rem) {
@@ -1268,7 +1567,6 @@
     }
   }
   @container strip (max-width: 23rem) {
-    .pm-chip:has(~ .pm-dock),
     .pm-dock-name,
     .pm-dock-aside {
       display: none;
@@ -1279,37 +1577,5 @@
     .pm-dock {
       padding-inline-start: 0.14rem;
     }
-  }
-  /* A solo voyage has this line beside the harbor's name instead of under
-     it, and the name comes first. */
-  [data-layout="rail"][data-solo]
-    .pm-hud-strip
-    :is(.pm-age-left, .pm-chip-text) {
-    @apply sr-only;
-  }
-  @media (max-width: 68.748em) {
-    [data-solo] .pm-hud-strip .pm-age-left {
-      @apply sr-only;
-    }
-  }
-}
-
-/* ---------- The horizon under an open list ----------
-   The lobby's list of harbors ends on the same range as a phase does (see
-   .pm-phase above): only in the room its last harbor leaves over. */
-@layer components {
-  [data-slot-name="harbors"] > .pm-side-body {
-    display: flex;
-    flex-direction: column;
-  }
-  [data-slot-name="harbors"] > .pm-side-body::after {
-    content: "";
-    flex: 1 1 0;
-    min-height: 0;
-    max-height: 13rem;
-    margin: auto -0.8rem -0.85rem;
-    background: var(--art-wide) 64% 56% / max(190%, 84rem) auto no-repeat;
-    opacity: 0.3;
-    mask-image: linear-gradient(transparent, #000 4rem);
   }
 }

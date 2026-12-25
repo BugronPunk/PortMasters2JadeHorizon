@@ -59,7 +59,7 @@ import { sealCurioOfferSize, sealDemandMultiplier } from "../seals";
 import {
   tidingById,
   tidingChoiceCost,
-  tidingOutcomeText,
+  tidingOutcomeZh,
   tidingsFor,
 } from "../tidings";
 import {
@@ -568,7 +568,7 @@ function openTempleOffer(state: GameState, logs: LogLine[]) {
   state.templeCurioChoices = state.curioDeck
     .filter((id) => !state.curios.includes(id))
     .slice(0, 2);
-  if (state.templeCurioChoices.length) logs.push({ key: "temple.offer" });
+  if (state.templeCurioChoices.length > 0) logs.push({ key: "temple.offer" });
 }
 
 // Sets the round's port of call. Clicking a different card before the room
@@ -694,12 +694,18 @@ function applyTidingEffects(
         parts.push(
           paid === due
             ? { en: `Lost ${due} Gold.`, zh: `失去 ${due} 金币。` }
-            : {
-                en: `Lost ${paid} Gold, all you carried.`,
-                zh: `失去 ${paid} 金币，身上仅余这些。`,
-              },
+            : paid > 0
+              ? {
+                  en: `Lost ${paid} Gold, all you carried.`,
+                  zh: `失去 ${paid} 金币，身上仅余这些。`,
+                }
+              : { en: "You had no Gold to lose.", zh: "你身上本无金币可失。" },
         );
-        logs.push({ key: "tiding.lostGold", params: { gold: paid } });
+        logs.push(
+          paid > 0
+            ? { key: "tiding.lostGold", params: { gold: paid } }
+            : { key: "tiding.noGoldToLose" },
+        );
       }
       continue;
     }
@@ -877,10 +883,7 @@ export function resolveTiding(
     params: { pick: { story: story.id, choice: chosen.id, outcome: idx } },
   });
   const parts = applyTidingEffects(state, outcome.effects, rng, logs);
-  const outcomeZh =
-    tidingOutcomeText(story.id, chosen.id, idx, "zh") ??
-    outcome.textZh ??
-    outcome.text;
+  const outcomeZh = tidingOutcomeZh(story.id, chosen.id, idx) ?? outcome.text;
   state.tidingHistory.push({
     round: state.currentRound,
     port: state.portOfCall,

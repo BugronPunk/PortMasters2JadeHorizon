@@ -66,12 +66,12 @@ export function applyOrigin(state: GameState, logs: LogLine[]): void {
   state.originApplied = true;
   const origin = originById(id);
   logs.push({ key: "origin.chosen", params: { origin: origin.id } });
+  state.money += originGoldDelta(id);
 
   switch (id) {
     case "free_trader":
       break;
     case "silk_heiress": {
-      state.money -= 30;
       state.inventory["Silk"] = (state.inventory["Silk"] ?? 0) + 6;
       state.workers.master.push({
         task: null,
@@ -82,7 +82,6 @@ export function applyOrigin(state: GameState, logs: LogLine[]): void {
       break;
     }
     case "shipwrights_daughter": {
-      state.money -= 25;
       state.shipLevel = 1;
       logs.push({ key: "origin.yard" });
       break;
@@ -96,22 +95,18 @@ export function applyOrigin(state: GameState, logs: LogLine[]): void {
       break;
     }
     case "imperial_clerk":
-      state.money -= 20;
       logs.push({ key: "origin.clerk" });
       break;
     case "pilgrim":
-      state.money -= 30;
       logs.push({ key: "origin.temple" });
       dealPilgrimCurios(state, logs);
       break;
   }
 }
 
-// The starting Gold a selected origin will actually leave a captain with,
-// before Renown's own bonus is counted. The Welcome screen and the Sail
-// Alone dialog read this so the card they show matches the purse the
-// voyage opens with. Only ever shown for a Horizon Voyage, since a classic
-// one never offers an origin at all.
+// What an origin adds to or takes from the starting Gold. applyOrigin charges
+// it, and the Welcome screen and the Sail Alone dialog preview it, so the card
+// always matches the purse the voyage opens with.
 export function originGoldDelta(id: OriginId): number {
   switch (id) {
     case "silk_heiress":

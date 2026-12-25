@@ -8,12 +8,12 @@ Sixteen of the eighteen systems in the [Harbor Manifest](HARBOR_MANIFEST.md) exi
 
 Every feature below announces itself, or can be confirmed, through one or more of these four places in the game's own screen. It helps to know all four before you start testing, so you are not staring at the wrong corner of the screen waiting for something that already happened somewhere else.
 
-1. **The message card.** When something happens to you or your captain, the game tells you in a small card that goes away on its own, one card at a time. It has a place of its own and never covers anything: beside the play area on a laptop or a tablet, just under it on a phone, and right above the chat while the chat is open. The bell in the header keeps the news, so a card you missed is not lost.
+1. **The message card.** When something happens to you or your captain, the game tells you in a small card that goes away on its own, one card at a time. It has a place of its own and never covers anything: beside the play area on a laptop or a tablet, just under it on a phone, and right above the chat while the chat is open. News, in the header, keeps every card, so one you missed is not lost.
 2. **The Harbor chat and log panel.** The shared, scrolling feed every captain in the harbor can see, the same place your regular chat messages and the game's own automatic announcements appear. Anything written here is visible to the whole harbor, not just you.
 3. **The Harbor Roster (Members panel).** The list of every captain currently in your harbor, each showing their live Gold and Reputation. This is how you check on the whole harbor's numbers, not just your own.
-4. **The header, your own status panel and the Port Purchase board.** Your Gold and Reputation are in the header at the top of the screen, your cargo, ship and dues are in your status panel, and the cards actually available to buy each round are on the board. This is where you check whether a change actually affected your own game, as opposed to just being announced.
+4. **The header, your own two panels and the Port Purchase board.** Your Gold and Reputation are in the header at the top of the screen. The Hold panel has your cargo, your dues and your ledger, behind the tabs Hold, Dues and Ledger. The Ship panel has the waters ahead, everything in effect on you, and your ship. The cards actually available to buy each round are on the board. This is where you check whether a change actually affected your own game, as opposed to just being announced.
 
-Where the panels sit depends on the screen. A tall monitor shows them all at once. On a laptop the roster and the chat share the right hand column, behind a Crew tab and a Chat tab. On a tablet your own status panel joins them there, behind a Ship tab. On a phone every panel, the play area included, is a tab of its own.
+Where the panels sit depends on the screen. A tall monitor shows them all at once. On a low laptop the ship, the crew and the chat take turns in the right hand column. On a tablet held sideways every panel but the play area shares one side column, behind the tabs Hold, Ship, Crew and Chat. On a phone, and on a tablet held upright, the play area is a tab of its own as well.
 
 Most of the systems below are loud: they trigger a message card, a chat message, or both, the moment they happen. The Harbor Pulse is deliberately quiet and has no on screen announcement at all, which is explained in its own section, along with the most reliable way to still confirm it is doing something.
 
@@ -137,7 +137,7 @@ And one more limit beyond that: no single captain can ever fund more than half o
 
 ### Where to find it and how to use it
 
-Open your own status panel (the one with your cargo and your ship, behind the Ship tab on a tablet or a phone) and switch to its Dues tab, the same tab that already shows your outstanding loans. Convoy Ventures live directly underneath the loans section.
+Open your Hold panel (behind the Hold tab on a tablet or a phone) and switch to its Dues tab, the same tab that already shows your outstanding loans. Convoy Ventures live directly underneath the loans section.
 
 To post a venture, fill in a Gold target and how many rounds ahead the deadline should be, then press Post. To back an existing venture, type in how much Gold you want to contribute and press Back it. If the venture is already very close to its target, you might ask to contribute more than it actually still needs; the game will only ever take the amount still required to exactly reach the target, and tells you so immediately, it will never take more from you than the venture can actually use.
 
@@ -283,55 +283,53 @@ This only ever changes how your own client draws colors already being shown to y
 
 ### Where to find it and how to use it
 
-In the game harbor's header, next to the notification bell, is a small palette icon button. Click it to switch to the colorblind safe palette; click it again to switch back to the default colors. The icon itself changes color to show which mode is currently active. On a tablet or a phone the same switch is in the More menu, the three dots at the end of the header, and its wording says which mode is active.
+Open Settings, in the header of the Lobby, the voyage and the Harbor Office on every screen size. Under Goods colors, choose Colorblind safe, or Natural to go back. A row of sample goods right below shows the difference as you choose.
 
 ### What you will actually see on screen
 
-- Every place a good's name is shown in color, your cargo hold, the Port Purchase board, Barter, Artisan Management, Trade Transaction, and any captain's detail popup, switches to the new palette the instant you click the toggle, with no page reload.
+- Every place a good's name is shown in color, your cargo hold, the Port Purchase board, Barter, Artisan Management, Trade Transaction, and any captain's detail popup, switches to the new palette the instant you choose it, with no page reload.
 - Your choice is remembered on your own device: it stays on the next time you open the game, and it applies in every harbor you join, not just the one you were in when you turned it on.
-- Nobody else in the harbor sees any difference on their own screen when you toggle yours; it is entirely personal to your own client.
+- Nobody else in the harbor sees any difference on their own screen when you change yours; it is entirely personal to your own client.
 
 ### Step by step: how to confirm it is working
 
 A single captain can fully confirm this alone; no second player is required.
 
-1. Open your cargo hold (your own status panel's Cargo tab) and note the colors shown for Silk and Tea specifically, the pair this feature exists to fix.
-2. Click the palette icon in the header, or its line in the More menu. Confirm it changes to show the colorblind safe palette is now active.
+1. Open your cargo hold (the Hold panel) and note the colors shown for Silk and Tea specifically, the pair this feature exists to fix.
+2. Open Settings and choose Colorblind safe under Goods colors. Confirm the sample goods below it change.
 3. Look at Silk and Tea again in the same place. Confirm both colors changed, and confirm the two are now clearly different from each other, not just subtly shifted.
 4. Check a few other places the same goods are shown in color, the Port Purchase board and a Barter offer are good spots, and confirm the new palette is applied consistently everywhere, not just in the one place you first checked.
-5. Press the same switch again to go back. Confirm every place you checked returns to the original colors.
+5. Choose Natural to go back. Confirm every place you checked returns to the original colors.
 6. Reload the page (or leave the harbor and come back) with the colorblind safe palette left on. Confirm it is still on after reloading, since the choice is meant to persist.
 
 ---
 
-## Feature 9: Fleet Ticker
+## Feature 9: The crew at a glance
 
 ### What it actually does, in plain words
 
-The Harbor Roster already shows every captain's live round, phase, Gold, and Reputation at a glance, but on anything smaller than a tall monitor the harbor's panels take turns behind tabs, and the roster lives on the Crew tab, out of sight while another panel is open. Fleet Ticker adds a second, much smaller summary of the same headline information, one slim line in the harbor's header, visible on every screen size whichever tab is open.
-
-This is not a replacement for the Harbor Roster, which still has the fuller detail on each captain, the mute control, and the click through to each captain's full detail popup. It exists specifically to close the gap the roster's own tab leaves open on a small screen.
+The Crew panel shows every captain's live round, phase, Gold, and Reputation. It took over from the Fleet Ticker, a slim strip in the header that repeated the same figures. While you wait for others, a row of faces beside the button that moves the voyage on shows who is ready, whichever panel is open.
 
 ### Where to find it and how to use it
 
-It is always there in the header, on a line of its own below the harbor's name and code. On a phone held sideways, where the whole header is one line, it follows your own figures. There is nothing to click or turn on; it is a passive display only.
+On a laptop the Crew panel is in the right hand column, behind its own tab when the screen is low. On a tablet or a phone it is the Crew tab. Press any captain in it for their full detail. The faces appear beside the forward button of every phase the harbor finishes together.
 
 ### What you will actually see on screen
 
-- One small chip per captain in the harbor, showing their avatar, their name (or "You" for your own), their current phase, and their Gold and Reputation, laid out in a single horizontal row.
-- A captain who has gone bankrupt shows a plain "Bankrupt" label in their chip instead of Gold and Reputation, the same as the Harbor Roster already does.
-- If the harbor has more captains than fit on screen at once, the strip scrolls horizontally rather than wrapping to a second line, keeping it a single slim row regardless of harbor size.
-- With only one captain in a shared harbor, the strip still shows, holding just your own chip and a short note that it is waiting for the next captain. A solo voyage has no strip at all, since nobody else can ever come aboard.
+- One row per captain in the harbor, with their avatar, their name, their round and phase, and their Gold and Reputation.
+- A captain who has gone bankrupt is marked "Bankrupt" in their row.
+- Beside the forward button, one face per captain, marked once that captain is ready, and a count such as 1/2 ready. A phone held sideways has room for the count alone.
+- A solo voyage has neither, since nobody else can ever come aboard.
 
 ### Step by step: how to confirm it is working
 
-You will need at least two captains in the harbor to see it compare anyone; with only one, it shows just your own chip.
+You will need at least two captains in the harbor.
 
-1. With a single captain in a shared harbor, confirm the strip shows your own chip, labeled "You", and the note that it is waiting for the next captain. In a solo voyage, confirm there is no strip.
-2. Have a second captain join. Confirm a chip appears for them, including one labeled "You" on your own screen and showing that same captain by name on the other captain's screen.
-3. Have one captain buy something or complete a trade. Confirm their chip's Gold and phase update for everyone watching, without anyone needing to refresh or click anything.
-4. Narrow your browser window (or check on an actual phone) and confirm the strip stays visible in the header whichever tab you switch to, never hidden behind a tab the way the fuller roster is on a narrow screen.
-5. Let one captain go bankrupt. Confirm their chip switches to the plain "Bankrupt" label instead of showing Gold and Reputation, matching what the Harbor Roster already shows for the same captain.
+1. Set sail with two captains. Confirm the Crew panel on each screen has a row for both.
+2. Have one captain buy something. Confirm their Gold updates in the other captain's Crew panel, without anyone needing to refresh or click anything.
+3. Have one captain finish a phase. Confirm their face is marked ready on both screens while the other captain's is not.
+4. Narrow your browser window (or check on an actual phone) and confirm the count stays beside the forward button.
+5. Let one captain go bankrupt. Confirm their row says so.
 
 ---
 
@@ -478,19 +476,19 @@ In a Horizon harbor, every captain picks their own origin on the Welcome screen,
 
 - A Sea Chart as the first screen of every Horizon round, with a column of port cards, each naming the goods it is known for, its trait, any Tiding marker, and the ports it leads to next. A round with only one card says the course is set instead of asking you to choose.
 - A Tiding card after choosing a marked port, listing each answer with its stakes and odds, and a resolved card that stays for the round once answered.
-- A Burdens row in the status panel listing whatever weighs on you, and the Temple's rites to lift one.
-- A Jade Curio shelf under the ship modules in your status panel, listing every curio you carry and marking any that are spent.
-- A status panel line naming the next Assessment, its round, its demand and its Edict, from the first round of the leg onward, plus a line for any Tribute still owed.
+- An entry in the Ship panel, under In effect now, for each Burden that weighs on you, and the Temple's rites to lift one.
+- An entry in the Ship panel, under In effect now, for every Jade Curio you carry, marking any that are spent.
+- A card in the Hold panel naming the next Assessment, its round, its demand and its Edict, from the first round of the leg onward, plus a line for any Tribute still owed.
 - A note on the pirate screen of an Assessment round when an escort would leave you short of the Gold the Assessment needs after wages and maintenance, or when you are short of it either way.
 - A curio draft after a passed Assessment on a leg that is not the last, showing three cards to choose from, or two under Seal VII.
 - An Assessment report in the round log after maintenance: the demand, whether it passed, and any Under Watch or impounding that follows.
 - A small line badge on every boon card and module card, and on every Jade Curio card that belongs to a line, naming its line and, on a Horizon Voyage, showing how many pieces of that line you hold as 0/3 through 3/3.
-- A badge turns to its line's color at two pieces and adds a soft glow at three, and the Ship tab of your status panel lists all seven lines under your modules and above your curios, with how many are lit out of seven and the exact light and capstone text for any line at two or three pieces.
+- A badge turns to its line's color at two pieces and adds a soft glow at three, and the Ship panel lists all seven lines at its foot, with how many are lit out of seven and the exact light and capstone text for any line at two or three pieces.
 - The same badges on the modules offered in the Shipyard and on the modules already installed, so a swap can be judged by its line as well as its own effect. The swap button says when no other module is left to draft, and a note says when only part of a swapped batch can be new.
 - A note under the boon and module drafts stating what the draft can deal this round and why the rest is missing: the tier and leg schedule, any Renown lock on a module, every installed module, the two boons that wait on the captain's situation, and when the closed tiers arrive. The rules guide carries the same explanation in both languages.
 - An origin picker on the Welcome screen of a Horizon harbor, one card per origin, with locked cards naming the Renown they need and a starting funds line that previews the true opening purse.
 - The same picker in the Sail Alone dialog, with The Free Trader selected by default.
-- An Origin row at the top of the Ship tab naming the origin you sailed with.
+- An entry in the Ship panel, under In effect now, naming the origin you sailed with and its rule.
 - In the lobby, a Sail Alone button beside Chart a Harbor, with its own tier choice.
 
 ### Step by step: how to confirm it is working
@@ -500,23 +498,23 @@ You can do all of this alone.
 1. In the lobby, choose Sail Alone, pick Fair Winds, and start. Confirm the voyage begins immediately with no ready bar and no second captain.
 2. Confirm the first screen is the Sea Chart, with a column of port cards. Pick a port, confirm it is marked as your Port of Call, and confirm Set Sail opens the Boon draft.
 3. On a later round, look for a card marked "A Tiding waits here". Choose that port and confirm the story appears. Confirm each answer lists its stakes and, where there is more than one outcome, an odds word. Confirm Set Sail is disabled until you answer, that the resolved card then stays, and that the Tiding cannot be answered twice.
-4. Open the status panel and confirm the next Assessment is shown for round 4, with its demand and its Edict.
+4. Open the Hold panel and confirm the next Assessment is shown for round 4, with its demand and its Edict.
 5. On round 4, take the Edict into account while you play, then finish the round. Confirm the log reports the Assessment after maintenance, and confirm your Gold was charged if the demand was a Tribute. If you passed, confirm the curio offer appears (three, or two under Seal VII) and the one you pick lands on the curio shelf.
-6. If you failed on Fair Winds, confirm Under Watch appears in your status and the next Assessment's demand is higher by a quarter. Confirm no curio offer appears. If the failed demand was a Tribute, confirm the status panel and the settlement screen also show the unpaid sum as due, and that the next Assessment takes it along with its own demand.
+6. If you failed on Fair Winds, confirm Under Watch appears in the Ship panel and the next Assessment's demand is higher by a quarter. Confirm no curio offer appears. If the failed demand was a Tribute, confirm the Hold panel and the settlement screen also show the unpaid sum as due, and that the next Assessment takes it along with its own demand.
 7. Finish round 8. Confirm a pass ends the voyage as completed with 25 extra Reputation, and confirm no crown is awarded on the solo voyage. A failure on this final leg still completes the voyage, without the 25 Reputation.
 8. Start a second solo voyage on Open Waters and fail an Assessment. Confirm the ship is impounded, the voyage ends at once, and no curio is offered.
 9. Start a solo Horizon voyage on Fair Winds and open the first boon draft. Confirm each boon card carries a line badge naming its line and reading 0/3.
 10. Pick a boon whose line you like. On this round's module draft in the Shipyard, confirm every module badge for that same line now reads 1/3, while the other lines still read 0/3.
 11. Over the next few drafts, watch which cards are offered. Cards from a line you already hold one piece of should appear more often than a plain even draw would give, since the draft leans toward a build you have started.
-12. Take a second piece of that line, from a second module, a Jade Curio after a passed Assessment, or the next round's boon. Confirm the badge reads 2/3 and changes to the line's color, and confirm the Ship tab counts the line as lit and prints its first bonus.
+12. Take a second piece of that line, from a second module, a Jade Curio after a passed Assessment, or the next round's boon. Confirm the badge reads 2/3 and changes to the line's color, and confirm the Ship panel counts the line as lit and prints its first bonus.
 13. Confirm the first bonus reaches the numbers it names. Loom and Kiln show it in a purchase price breakdown, Freight in an order's shipping breakdown, Broker in the rumor price, Crew in a hire offer or the wage bill, Ledger in the tax line, and Southern Seas in the raid odds on the Settlement screen.
-14. Take a third piece of the same line. Confirm the badge reads 3/3 and glows, and confirm the Ship tab prints the capstone under the first bonus. Confirm the capstone changes the same kind of number the first bonus did.
+14. Take a third piece of the same line. Confirm the badge reads 3/3 and glows, and confirm the Ship panel prints the capstone under the first bonus. Confirm the capstone changes the same kind of number the first bonus did.
 15. Remember that a boon's piece lasts only for its round. Build a line to two pieces with one module and one boon, then let the round end. Confirm the line drops to 1/3 while pieces from modules and curios stay for the whole voyage.
 16. Start a classic voyage for contrast. Confirm its cards still name each line but show no count, and confirm no purchase, shipping, wage, tax, rumor, or raid number changes because of any line.
 17. In the Sail Alone dialog, confirm the Captain Origin picker names all six origins, that The Free Trader starts selected, and that an origin above your Renown is disabled and names the level it needs. Pick The Silk Heiress and confirm the starting funds line drops by 30 Gold before the voyage begins.
-18. Start that voyage and open the Ship tab. Confirm an Origin row names The Silk Heiress and names its rule. Confirm the Hold holds 11 Silk and a Master Weaver is on the roster.
+18. Start that voyage and open the Ship panel. Confirm In effect now names The Silk Heiress and its rule. Confirm the Hold holds 11 Silk and a Master Weaver is on the roster.
 19. Start another solo voyage as The Free Trader, open the first boon draft, and use Swap Boons. Confirm the first swap of the leg costs no Gold.
-20. Start a solo voyage on Open Waters as The Imperial Clerk. The log lists every Assessment's demand as the assessor first rolled it. Confirm the status panel asks 15 percent less on a Tribute, rounded up to whole Gold, and at least one good fewer on a Levy or one order fewer on a Feat of orders.
+20. Start a solo voyage on Open Waters as The Imperial Clerk. The log lists every Assessment's demand as the assessor first rolled it. Confirm the Hold panel asks 15 percent less on a Tribute, rounded up to whole Gold, and at least one good fewer on a Levy or one order fewer on a Feat of orders.
 21. Start a solo voyage as The Pilgrim and pick a curio. At a Tiding, confirm every answer shows exact percentages, and that an answer which gains goods from a choice of several names each good's share, one which loses goods names the goods in your hold it can take, one which wins a Jade Curio names how many are left to win, and one which lifts a Burden names the Burden.
 
 ---
@@ -552,7 +550,7 @@ On a harbor card in the Lobby, a Horizon harbor shows its seal as a pill reading
 
 - Nine buttons: None, with the note Plain waters, then I through VIII. Each numbered button shows its effect in a few words under the numeral.
 - A detail card reading Seal I: The Emperor's Due, with +10% Renown on the right, the rule underneath, and a line starting with In force: whenever more than one seal applies.
-- A sealed voyage's status panel carries a small chip reading Seal I · The Emperor's Due and ×1.1, its Renown multiplier. Point at it, or tap it, for every effect in force. The ending screen repeats the same badge.
+- A sealed voyage's Ship panel names the seal under Your ship. Point at it, or tap it, for every effect in force. The ending screen repeats the same badge.
 - In the Sail Alone dialog, the starting funds preview drops by 20 Gold the moment Seal VI is chosen, before the voyage begins.
 - The Captain's Legacy card lists every tier with its own ladder line, such as Seal I cleared · Seal II open.
 
@@ -562,7 +560,7 @@ You can do all of this alone.
 
 1. Open Chart a Harbor, choose Horizon Voyage, and find the Jade Seal picker. On a fresh account, confirm None is selected, Seal I is clickable, and Seal II is dim with a lock.
 2. Choose Seal I. Confirm the detail card reads Seal I: The Emperor's Due, names the 3 Gold maintenance surcharge, and reads +10% Renown. Create the harbor and confirm its card in the Lobby carries a Seal I pill.
-3. Open the voyage and find the seal chip in the status panel. Play a round and confirm the maintenance charge is 3 Gold above the tier's usual figure.
+3. Open the voyage and find the seal in the Ship panel, under Your ship. Play a round and confirm the maintenance charge is 3 Gold above the tier's usual figure.
 4. Finish a voyage at Seal I with a completed outcome. Open Captain's Legacy and confirm that tier now reads Seal I cleared · Seal II open.
 5. Start a Seal II voyage. Confirm the detail card lists both effects in force, and confirm an Imperial Tribute asks for more Gold than the same demand would on an unsealed voyage.
 6. Start a Seal II voyage and go bankrupt instead. Return to Captain's Legacy and confirm the tier still reads Seal I cleared · Seal II open, since only a completed voyage advances the ladder.
@@ -621,24 +619,24 @@ A Horizon harbor may also choose a Shared Sea Chart. That drops the captain from
 
 ### Where to find it and how to use it
 
-The Daily Voyage card sits in the Lobby, under the ways to set out. It names the date, the waters, the origin and its rule, and the first Assessment with its Edict. A One attempt pill sits at the top right. Its button reads Sail Today's Voyage before you start, Resume today's voyage while the attempt is open, and Review the ending once it is done. A Board button beside it opens The Daily Board dialog.
+The Daily Voyage card sits in the Lobby, under the ways to set out. It names the date, the waters, the origin and its rule, and the first Assessment with its Edict. The words "one attempt" follow the date. Its button reads Sail Today's Voyage before you start, Resume today's voyage while the attempt is open, and Review the ending once it is done. A Board button beside it opens The Daily Board dialog.
 
 Shared Sea Chart is a harbor setting. Open Chart a Harbor, choose Horizon Voyage, and turn on the Shared Sea Chart switch under the seal picker. The harbor card then shows a Shared Sea Chart pill beside its Horizon and seal pills.
 
 ### What you will actually see on screen
 
-- The Lobby card's first Assessment line reads, for example, First Assessment, Round 4: Tribute: 45 Gold · 📜 The Ministry of Rites, so the day's first demand and Edict are known before you commit.
+- The Lobby card gives the first Assessment two short lines, for example Round 4 Assessment: pay 45 Gold, and under it Edict: The Ministry of Rites, so the day's first demand and Edict are known before you commit.
 - After the day's attempt is spent, the card has no start button. It either offers Resume today's voyage, or Review the ending, or says Today's voyage has been sailed. A new one comes at the next UTC day.
 - The Daily Board dialog ranks the captains you have sailed with, with medals for the top three, each row showing legs cleared and the Reputation · Gold pair.
 - The ending screen shows a Daily Voyage panel in place of the usual restart controls. It names the day, its waters, and its origin, reports your legs, Reputation, Gold, and rank among the captains you have sailed with, and repeats One attempt a day. A new voyage comes at the next UTC day.
-- The header's Restart button, which a tablet or a phone keeps in the More menu, is disabled on a daily, with a tooltip explaining that a Daily Voyage is one attempt and cannot be restarted. Pressing Ctrl+R raises the same explanation as a message card instead of restarting.
+- The Restart button, in Settings under This voyage, is disabled on a daily, with a note explaining that a Daily Voyage is one attempt and cannot be restarted. Pressing Ctrl+R raises the same explanation as a message card instead of restarting.
 - A harbor with a shared chart shows the Shared Sea Chart pill on its card, and every captain in it sees the same port cards and the same Tiding markers each round.
 
 ### Step by step: how to confirm it is working
 
 A single captain can confirm all of this alone. For the shared chart, you need a second captain in a Horizon harbor.
 
-1. Open the Lobby with no voyage under way. Confirm the Daily Voyage card names today's date, waters, origin, and first Assessment, and confirm the One attempt pill.
+1. Open the Lobby with no voyage under way. Confirm the Daily Voyage card names today's date, waters, origin, and first Assessment, and confirm the words "one attempt" after the date.
 2. Press Board. Confirm The Daily Board opens and, on a day when none of your past crew has sailed, reads No captains you have sailed with have posted a result today.
 3. Press Sail Today's Voyage. Confirm the voyage opens on the Sea Chart, is private and solo, and carries no seal.
 4. Leave the harbor and return to the Lobby. Confirm the card now reads Resume today's voyage, and confirm pressing it returns you to the same harbor and the same round.
@@ -655,7 +653,7 @@ Every word in the game can be read in English or in Simplified Chinese: the sign
 
 ### Where to find it and how to use it
 
-Look for the language button on the sign in screen, beside its two tabs, and in the headers of the Lobby, the voyage, and the Harbor Office. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Where a header is too narrow for it, on a phone and in a voyage on a tablet, the same switch is in the More menu. Press it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
+On the sign in screen, look for the language button beside its two tabs. It shows the other language's short name: 中文 while you are reading English, and EN while you are reading Chinese. Everywhere else, open Settings in the header and choose under Language. Change it at any time. The choice is remembered on your own device, so the game opens in the same tongue next time.
 
 ### What you will actually see on screen
 
@@ -666,9 +664,9 @@ The whole interface changes at once, with no reload and no lost progress. Chines
 A single captain can confirm this alone. For the per captain claim, sit a second captain in the same harbor on the other language.
 
 1. On the sign in screen, press the language button. Confirm every label, placeholder, button, and error message switches between English and Chinese.
-2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch, and confirm the language button now shows the other language.
+2. Sign in and open the Lobby. Confirm the harbor list, Daily Voyage card, dialogs, and Captain's Legacy card follow the switch.
 3. Start or resume a voyage and press the language button mid round. Confirm the current screen changes at once, your Gold, cargo, and phase are untouched, and the other captain's screen stays in their own language.
-4. Hover any underlined term and confirm the glossary tooltip is in the same language as the screen.
+4. Hover any term with a dotted line under it, or the name of a good, an artisan or a port, and confirm the glossary tooltip is in the same language as the screen.
 5. Open Navigation Guide and Trade Strategy Advice, then the Almanac. Each guide is a book with one page per section, chosen from its contents list. Confirm every section of both guides and every Almanac page, including the boon and module draft sections, Tidings, and voyage records, are fully translated with no stray English (or stray Chinese after switching back).
 6. Answer a Tiding and confirm the resolved card and its result line are in the current language.
 
@@ -720,19 +718,19 @@ On a multiplayer Horizon Voyage, every captain picks a Captain Origin before set
 
 While a rally is active, the harbor earns nothing extra during the voyage itself. At voyage conclusion, every captain whose final saved Origin matches the rally Origin earns 10 percent more Renown for that voyage. Captains who picked a different Origin earn no rally bonus. Forged captains are excluded from the rally bonus entirely. Classic voyages and solo voyages never form a rally.
 
-The rally is live rather than frozen when the host starts the voyage: as captains choose their Origins, its chip appears or disappears in the harbor's header, and your own pick updates immediately.
+The rally is live rather than frozen when the host starts the voyage: as captains choose their Origins, it appears in or disappears from the list of what is in effect, and your own pick updates immediately.
 
 ### Where to find it and how to use it
 
-Pick the same Captain Origin as your friends before you set sail. There is no button to press. When a strict majority shares an Origin, a small gold House Rally chip appears in the harbor's header beside the Age, and it stays there through the voyage.
+Pick the same Captain Origin as your friends before you set sail. There is no button to press. When a strict majority shares an Origin, a House Rally entry appears in the Ship panel under In effect now, just above the Age, and it stays there through the voyage.
 
 At the end of the voyage, each qualifying captain sees a "House Rally +10%" badge on the Endgame screen next to their standing, confirming the bonus was included in their Renown.
 
 ### What you will actually see on screen
 
-- A House Rally chip in the harbor's header with the shared Origin's icon and the count, for example 2/3. Point at it, or tap it, for the whole sentence: "2 of 3 captains share <Origin>. Those captains earn 10% bonus Renown at voyage end."
-- The chip changes live when a captain picks an Origin that creates or breaks the majority, and disappears if the shared Origin loses its strict majority.
-- No chip at all in a solo voyage, a Classic voyage, or a Horizon harbor with no strict majority.
+- A House Rally entry in the Ship panel with the count, for example 2/3, and the whole sentence under it: "2 of 3 captains share <Origin>. They earn 10% more Renown at the end."
+- The entry changes live when a captain picks an Origin that creates or breaks the majority, and disappears if the shared Origin loses its strict majority.
+- No entry at all in a solo voyage, a Classic voyage, or a Horizon harbor with no strict majority.
 - On the Endgame screen, a small amber "House Rally +10%" badge beside your standing when your Origin matched the rally.
 - In the voyage logs and Renown total at conclusion, the extra Renown appears as part of the multiplied total rather than as a separate line item, with the Endgame badge confirming it applied.
 
@@ -740,13 +738,13 @@ At the end of the voyage, each qualifying captain sees a "House Rally +10%" badg
 
 You need at least two captains in a multiplayer Horizon harbor.
 
-1. Create a Horizon harbor with at least two captains, not solo. Have one captain pick an Origin. Confirm no rally chip appears yet, since one captain is not a strict majority of two.
-2. Have the second captain pick the same Origin. Confirm the House Rally chip appears in the header on both screens, with that Origin's icon and 2/2.
-3. Change one captain to a different Origin. Confirm the chip disappears.
-4. Add a third captain and have two of the three pick the same Origin. Confirm the rally appears with 2/3. Now change one of the two to a third Origin so the split is 1, 1, 1. Confirm the chip disappears.
-5. To test the strict majority with four captains, have two pick one Origin and two pick others. Confirm no chip, since 2 of 4 is not more than half. Add a third captain on the first Origin so it becomes 3 of 4 and confirm the chip appears.
+1. Create a Horizon harbor with at least two captains, not solo. Have one captain pick an Origin. Confirm no House Rally entry appears yet, since one captain is not a strict majority of two.
+2. Have the second captain pick the same Origin. Confirm the House Rally entry appears in the Ship panel on both screens, naming that Origin and 2/2.
+3. Change one captain to a different Origin. Confirm the entry disappears.
+4. Add a third captain and have two of the three pick the same Origin. Confirm the rally appears with 2/3. Now change one of the two to a third Origin so the split is 1, 1, 1. Confirm the entry disappears.
+5. To test the strict majority with four captains, have two pick one Origin and two pick others. Confirm no entry, since 2 of 4 is not more than half. Move a third captain to the first Origin so it becomes 3 of 4 and confirm the entry appears.
 6. Finish the voyage. Confirm each captain whose Origin matched the rally sees the "House Rally +10%" badge on the Endgame screen, and confirm their Renown is higher than the same score would earn without the rally. Confirm a captain with a different Origin does not see the badge.
-7. Start a solo Horizon voyage or a multiplayer Classic voyage and pick any Origins. Confirm no House Rally chip ever appears.
+7. Start a solo Horizon voyage or a multiplayer Classic voyage and pick any Origins. Confirm no House Rally entry ever appears.
 
 ---
 
@@ -766,26 +764,26 @@ These effects only apply while their own Age is active. During the other Ages th
 
 ### Where to find it and how to use it
 
-The current Age is shown on a small chip at the top of the Lobby and in the header of every harbor, with its name and the number of days remaining. Point at it, or tap it, for a one line summary of its effect. Where a header is crowded the chip gives up its words and keeps its icon, and the summary is still one tap away.
+The current Age is the last line of the Lobby's Daily Voyage card, with the number of days remaining. Point at its name, or tap it, for a one line summary of its effect. In a voyage it is in the Ship panel, under In effect now, with the summary written out. On a tablet or a phone the Lobby keeps the card behind the Today tab.
 
-While the matching Age is active, the affected screens show a small hint: the Barter phase shows an Age of the Trader line, and the Broker's Favor panel in the Orders phase shows an Age of the Broker line once Broker's Favor is unlocked. Age of the Lender is described on the Age chip and confirmed in the log entry when a backed loan pays off.
+While the matching Age is active, the affected screens show a small hint: the Barter phase shows an Age of the Trader line, and the Broker's Favor panel in the Orders phase shows an Age of the Broker line once Broker's Favor is unlocked. Age of the Lender is described wherever the Age is named and confirmed in the log entry when a backed loan pays off.
 
 ### What you will actually see on screen
 
-- An Age chip in the Lobby and in the harbor with the Age's icon, its name, and a days remaining count such as "还剩 5 天" or "5d left", and its summary when you point at it or tap it.
+- The Age's icon, its name, and a days remaining count such as "还剩 5 天" or "5 days left", in the Lobby and in the Ship panel.
 - A hint line in the Barter phase during Age of the Trader explaining the +1 Reputation and the 5 trade cap.
 - A hint line in the Broker's Favor panel during Age of the Broker explaining the 25 percent lighter commission.
 - A log line in the resolution log when Age of the Lender awards bonus Renown: "Age of the Lender: +N bonus Renown for backing a loan that paid off."
 - A log line for each bonused barter trade during Age of the Trader: "Age of the Trader: +1 Reputation for a completed barter trade."
 - A log line when completing a Broker's Favor order during Age of the Broker noting that the Broker's cut is 25 percent lighter.
 - On the Endgame screen, an "Age of the Lender +N" badge beside your standing when you banked bonus Renown that voyage.
-- The chip recalculates from the UTC clock whenever it renders, so it shows the new Age after the UTC rollover with nothing to switch on.
+- The line recalculates from the UTC clock whenever it renders, so it shows the new Age after the UTC rollover with nothing to switch on.
 
 ### Step by step: how to confirm it is working
 
-Check the chip first to see which Age is active today. You can calculate it yourself: count the number of full 14 day blocks since 5 January 2026 at 00:00 UTC, take that number modulo 3, and 0 is Lender, 1 is Trader, 2 is Broker.
+Check the Lobby first to see which Age is active today. You can calculate it yourself: count the number of full 14 day blocks since 5 January 2026 at 00:00 UTC, take that number modulo 3, and 0 is Lender, 1 is Trader, 2 is Broker.
 
-1. Confirm the chip names the Age matching that calculation, gives its summary when pointed at, and shows a days remaining number between 1 and 14. Wait a day or compare on a different date and confirm the remaining count decreases.
+1. Confirm the Lobby names the Age matching that calculation, gives its summary when pointed at, and shows a days remaining number between 1 and 14. Wait a day or compare on a different date and confirm the remaining count decreases.
 2. During Age of the Trader, complete a barter trade with another captain. Confirm both captains gain 1 extra Reputation beyond the normal outcome, confirm the log line appears, and confirm the Barter phase shows the Trader hint. Repeat to the sixth trade and confirm the sixth trade grants no extra Reputation, since the cap is 5 per voyage.
 3. During Age of the Broker, unlock Broker's Favor and complete an order with it. Confirm the Orders panel shows the Broker hint, the log notes the lighter cut, and the commission charged is 25 percent lower than the normal price, rounded down.
 4. During Age of the Lender, have a captain borrow from a lender and have a third captain back the loan with a pledge. Have the borrower repay in full, and confirm the backer gets their full pledge back plus bonus Renown equal to at least 1 and at most 15 for that voyage, with the log line appearing. Then test a second backed loan where the borrower falls short and part of the pledge is called: confirm the backer gets no Age bonus for that one.
@@ -843,13 +841,13 @@ Nothing about harbors joined by code, private harbors, solo voyages, Daily Voyag
 
 ### Where to find it and how to use it
 
-Open the Lobby. Quick Start Match is the first of the ways to set out, above Chart a Harbor, Join a Harbor and Sail Alone, with the hint "Seat yourself in the next open public harbor with room, or pair with another waiting captain." On a phone they are all on the Sail tab. Press it once and wait.
+Open the Lobby. Quick Start is the first of the four ways to set out, before Chart a Harbor, Join with a code and Sail Alone, with the hint "Seat yourself in the next open public harbor with room, or pair with another waiting captain." It is on the first screen of the Lobby at every size. Press it once and wait.
 
 While searching, the button gives way to "Searching for an open harbor or another waiting captain…" and a Cancel button. If a harbor has room, or another captain queues with you, you are taken into the harbor automatically. Pressing Cancel before that removes you from the queue.
 
 ### What you will actually see on screen
 
-- A Quick Start Match button with an icon and a short hint, first among the ways to set out in the Lobby.
+- A Quick Start button, first among the ways to set out in the Lobby.
 - After pressing it, the searching message and a Cancel button take its place.
 - If you are matched immediately with an existing harbor, the Lobby navigates into that harbor just as if you had clicked into it from the list.
 - If you and another waiting captain are paired, both screens enter a fresh public Classic Fair Winds harbor named Quick Start Harbor, with the earlier waiter as host and the other as a member.
@@ -860,11 +858,11 @@ While searching, the button gives way to "Searching for an open harbor or anothe
 
 You need two accounts, and for some checks at least one existing public harbor you control.
 
-1. With no open public harbor holding room, sign in as the first captain, open the Lobby and press Quick Start Match. Confirm the searching message and a Cancel button take the place of the normal button.
-2. In a second browser or device, sign in as the second captain and press Quick Start Match. Confirm both captains are taken into a new public harbor named Quick Start Harbor (or 快速匹配港口 in Chinese) with both seated, the first captain as host.
-3. To test joining an existing harbor, create a public, not started, non solo harbor with one member and sign in as another captain. Press Quick Start Match. Confirm that captain joins the existing harbor rather than a new one being created, and is taken straight into it.
-4. To test the four captain cap, fill a public harbor to four members, then have a fifth captain press Quick Start Match. Confirm that full harbor is skipped and the captain either joins another eligible harbor or waits.
-5. To test that a started harbor, a private harbor, a solo voyage, and a Daily Voyage are never joined, make each one available and press Quick Start Match from another account. Confirm none of them receives the queued captain, and the Lobby keeps searching.
+1. With no open public harbor holding room, sign in as the first captain, open the Lobby and press Quick Start. Confirm the searching message and a Cancel button take the place of the normal button.
+2. In a second browser or device, sign in as the second captain and press Quick Start. Confirm both captains are taken into a new public harbor named Quick Start Harbor (or 快速匹配港口 in Chinese) with both seated, the first captain as host.
+3. To test joining an existing harbor, create a public, not started, non solo harbor with one member and sign in as another captain. Press Quick Start. Confirm that captain joins the existing harbor rather than a new one being created, and is taken straight into it.
+4. To test the four captain cap, fill a public harbor to four members, then have a fifth captain press Quick Start. Confirm that full harbor is skipped and the captain either joins another eligible harbor or waits.
+5. To test that a started harbor, a private harbor, a solo voyage, and a Daily Voyage are never joined, make each one available and press Quick Start from another account. Confirm none of them receives the queued captain, and the Lobby keeps searching.
 6. Press Cancel while searching and confirm you are removed: with another account waiting, confirm no harbor is created for you after you cancel. Leaving the Lobby while searching should do the same.
 7. Confirm normal entry paths are unchanged: creating a harbor, joining by code, and clicking a public harbor in the list all still work exactly as before.
 
@@ -895,9 +893,11 @@ It is not a separate choice in the Lobby. It is a charter the host of a Horizon 
 - In a Horizon harbor charted without the Shared Sea Chart, the host's dock reads "Needs the Shared Sea Chart"; hovering it explains how to chart a harbor that can sail as a fleet. The other captains see nothing.
 - When the harbor has fewer than two or more than four captains, the host's dock adds an amber "Two to four captains" chip.
 - After the charter, every captain's dock shows the chosen Ensign, the roles taken, **Set up the Fleet** and the guide icon.
-- During the voyage, the dock shows the Fleet Treasury and this leg's Fleet Tribute (as icons and numbers on a narrow screen), your role on a wide screen, a chip for this round's Formation, a Laid Up or ending chip when one applies, and a **Fleet** button. Tapping a chip opens the Fleet dialog.
-- The **Fleet** button opens the Fleet dialog. At the top are the Fleet Treasury, this leg's Fleet Tribute, Pardons left, the Red Sails, Fleet Honor, this round's Formation in full, any laid up notice, the Deposit field and any refusal. Below them are the briefing, the captains, the Fleet log, and whatever the fleet can do right now, such as Fleet Orders, hunting the Red Sails or posting a bounty, Grand Commissions, the Fleet Council vote, the Fleet Tiding ballot and, on the final leg, the Imperial Audience. On a laptop or tablet the dialog lays all of this out in two columns, so it reads without a long scroll.
-- A refusal that arrives while no Fleet dialog is open appears as a message card, like the rest of the harbor's notices.
+- During the voyage, the dock shows the Fleet Treasury and this leg's Fleet Tribute (as icons and numbers on a narrow screen), your role on a wide screen, a chip for this round's Formation, a Laid Up or ending chip when one applies, and a **Fleet** button. Tapping a chip opens the Fleet window.
+- The **Fleet** button opens the Fleet window. On a laptop, a tablet or a phone held sideways its left side always shows how the fleet stands: this round's Formation and any laid up notice, the voyage's legs, the Fleet Treasury against this leg's Fleet Tribute with the Deposit field, Pardons left, Rescues, the Red Sails, Fleet Honor, the Ensign and the captains. On an upright phone that is the first page, **Fleet**.
+- Beside it is one page for each kind of fleet business. **Orders** holds your role, its Fleet Order, and hunting the Red Sails or posting a bounty. **Trade** holds the Grand Commissions and, on Monsoon Season's final leg, the Imperial Audience. **Council** holds the Fleet Tiding ballot and the Fleet Talents. **Log** holds the Fleet log, newest first.
+- A red dot marks a page where something waits for you now, and the **Fleet** button carries the same dot. The window opens on that page.
+- A refusal that arrives while no Fleet window is open appears as a message card, like the rest of the harbor's notices.
 - In Chinese the mode is 同舟航程, the charter button is 组建船队, and the fleet is 船队.
 
 ### Step by step: how to confirm it is working
@@ -908,7 +908,7 @@ You need two to four accounts, for example a second browser or a private window.
 2. As the first captain, chart a Horizon Voyage harbor with Shared Sea Chart on. Confirm the Fleet dock with a **Charter as a Fleet** button appears at the right end of the line that lists the captains.
 3. As a second captain, join by code. Confirm your dock says the host can charter, with no charter button.
 4. As host, press **Charter as a Fleet**. Confirm both captains' docks change to show the Ensign, the roles taken and **Set up the Fleet**. Open **Set up the Fleet**, claim a different role as each captain, and pick Ensign I as host. Confirm both captains see the same roles and Ensign.
-5. Start the voyage. Confirm both captains see the dock's Fleet Treasury and Fleet Tribute while the Sea Chart keeps its full height, and that the **Fleet** button opens the briefing and the Fleet log.
+5. Start the voyage. Confirm both captains see the dock's Fleet Treasury and Fleet Tribute while the Sea Chart keeps its full height, and that the **Fleet** button opens the Fleet window with its Orders, Trade, Council and Log pages.
 6. Open the Fleet dialog and deposit some Gold. Confirm your purse falls by that amount and the Fleet Treasury rises by it on both screens.
 7. Reload a page mid voyage. Confirm the Fleet dock and the Fleet log come back as they were.
 8. Chart a Horizon harbor with Shared Sea Chart off. Confirm the host's dock says it needs the Shared Sea Chart and offers no charter.
@@ -919,36 +919,36 @@ You need two to four accounts, for example a second browser or a private window.
 
 ## Quick reference: what to watch for, side by side
 
-| Feature                 | Who sees it                                                                                                               | Where it shows up                                                                                                                                                                                                                                                           | How often it can happen                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The Harbor Pulse        | Everyone, but silently                                                                                                    | Only visible as a subtle price shift on the Port Purchase board, no message card or chat message at all                                                                                                                                                                     | Every round from Round 2 onward, recalculated fresh each time                                                                                                |
-| Word on the Docks       | Everyone, but the winner sees something different from everyone else                                                      | A message card for every captain (a ledger card and Gold plus 25 for the winner, one naming the winner for everyone else), plus one shared chat message for the whole harbor                                                                                                | Once per voyage, whoever gets there first                                                                                                                    |
-| Tidewatch Alerts        | Everyone, identically                                                                                                     | A message card for every captain in the harbor, plus one shared chat message, plus one extra card on the Port Purchase board from then on                                                                                                                                   | Once per voyage, the moment the harbor's combined Reputation crosses 500                                                                                     |
-| Convoy Ventures         | Only contributors get a message card, but everyone sees the shared chat message either way                                | A progress bar per open venture in the Dues tab of your status panel, a message card on fill, failure, or cancellation for contributors, a shared chat message for the whole harbor, and a locked out post form once the voyage's one venture is spent                      | Only one venture can ever fill per voyage, harbor wide; once that happens every other open venture is canceled and posting is disabled until a fresh voyage  |
-| Backing                 | Every captain sees every outstanding loan, not just the two directly involved                                             | A "Loans You Could Back" section on the Settlement screen, and each backer's own Gold and Reputation totals updating silently the moment a backed loan settles                                                                                                              | Any time a loan is outstanding, until it is repaid or backed by someone; one backer per loan, and it clears automatically at the end of every voyage         |
-| Bequest Routing         | Only the bankrupt lender chooses it; only the redirect target sees the eventual Gold                                      | A "Send repayment to" dropdown per loan on the Bankruptcy screen's Silent Partner section                                                                                                                                                                                   | Any time you are bankrupt with an outstanding loan still owed to you; changeable at any point before that loan is actually repaid                            |
-| Harbor Watch            | Everyone sees the "muted" tag; only the muted captain sees the disabled chat input                                        | A speaker icon on the Harbor Roster (host only), a "muted" tag on the roster row, and a disabled chat input for the muted captain                                                                                                                                           | Toggled by the host at any time; clears automatically when the host restarts the voyage                                                                      |
-| Colorblind Safe Palette | Entirely personal; nobody else in the harbor sees your choice                                                             | A palette icon in the game header (in the More menu on a tablet or a phone), and every place a good's name is shown in color everywhere else                                                                                                                                | Toggled at any time, remembered on your own device across harbors and sessions                                                                               |
-| Fleet Ticker            | Everyone in the harbor, identically                                                                                       | A slim line in the harbor's header, always visible on every screen size; a solo voyage has none                                                                                                                                                                             | Continuously, from the moment you enter the harbor                                                                                                           |
-| Sail Alone              | Only the captain who starts it; nobody else can join                                                                      | A Sail Alone button beside Chart a Harbor in the Lobby, and a solo voyage that begins at once with no ready bar and no Barter step                                                                                                                                          | Any time you want a private voyage; a solo voyage is always Horizon and has its own tier choice                                                              |
-| The Sea Chart           | Everyone in the voyage charts their own leg, though the harbor sails together                                             | The first screen of every Horizon round, with port cards, traits, Tiding markers, and the waters ahead preview; Set Sail files the harbor's ready vote                                                                                                                      | Every round of a Horizon Voyage, before the Boon draft                                                                                                       |
-| Tiding                  | Only the captain who answers it, since each captain has their own chart                                                   | A card on the Sea Chart after choosing a marked port, a resolved line that stays for the round, and entries in the round log                                                                                                                                                | At most once per round, on some rounds; each chart marks a story at most once                                                                                |
-| Burden                  | Only the captain who carries it                                                                                           | A Burdens row in the status panel, and the Temple's rites to lift one                                                                                                                                                                                                       | Whenever a Fair Winds Assessment fails, or a Tiding lays one; lifted by an Assessment end, a Temple rite, or a Tiding                                        |
-| Imperial Assessment     | Every captain in the voyage, which on a solo voyage means just you                                                        | The next Assessment line in the status panel, the Assessment report in the round log after maintenance, and the curio draft when you pass a leg that is not the last                                                                                                        | On the final round of every leg: rounds 4 and 8 on Fair Winds, 4, 8 and 12 on Open Waters, 6, 12 and 16 on Monsoon Season                                    |
-| Jade Curio              | Only the captain who keeps it                                                                                             | The Jade Curio shelf under the ship modules in your status panel, and a three card draft, or two under Seal VII, after passing an Assessment on a leg that is not the last                                                                                                  | One draft for each leg you pass before the final one; sixteen curios exist, and each draft offers three from whatever is left, or two under Seal VII         |
-| Trade Line              | Only the captain who builds one                                                                                           | A line badge on every boon and module card, and on every Jade Curio card that belongs to a line, in the draft and the Shipyard, and a Trade Lines section in the status panel's Ship tab listing all seven lines, how many are lit out of seven, and each lit line's reward | Counted continuously for the whole voyage; two pieces light the first bonus, three light the capstone, and a boon's piece lasts only for its round           |
-| Captain Origin          | Only the captain who picks it, though every captain in the harbor has their own picker                                    | A row of origin cards on the Welcome screen of a Horizon harbor or in the Sail Alone dialog, locked cards naming the Renown they need, the starting funds preview, and an Origin row in the Ship tab                                                                        | Once before each voyage; each captain picks their own, and two may pick the same one                                                                         |
-| Jade Seal               | Every captain in the voyage; one setting for the whole harbor                                                             | A picker in Chart a Harbor and the Sail Alone dialog, a detail card listing the stack and its Renown bonus, a Seal pill on the harbor card, and a seal chip in the status panel and the ending                                                                              | Chosen once per voyage; each seal stacks on every lower one, and a completed voyage opens the next seal on that tier                                         |
-| The Almanac             | Only the captain whose book it is                                                                                         | Open the Almanac on the Captain's Legacy card: seven tabs of pages, Seen and Used marks, the Renown schedule, and the last fifty voyages                                                                                                                                    | Always available; pages open as Renown rises, and marks arrive as content is offered and chosen                                                              |
-| Daily Voyage            | Every captain, with a board limited to the captains they have sailed with                                                 | A Lobby card with the day's waters, origin, first Assessment, and One attempt pill; The Daily Board dialog; and the ending panel in place of a restart                                                                                                                      | One attempt per UTC day; resumable but never restartable, with a new voyage at each UTC day                                                                  |
-| Shared Sea Chart        | Every captain in a Horizon harbor that turns it on                                                                        | A Shared Sea Chart switch in Chart a Harbor, a Shared Sea Chart pill on the harbor card, and the same port cards and Tiding markers for the whole harbor                                                                                                                    | Chosen when the harbor is created; markets, orders, drafts, and Assessments stay personal to each captain                                                    |
-| Partial Sight           | Every captain in the same ongoing harbor sees each other's banded cargo; own and finished or bankrupt captains stay exact | The Partial Sight pill and banded cargo ranges in another captain's detail popup, and the Partial Sight notice replacing artisans, modules, and log                                                                                                                         | Whenever you open an ongoing captain's detail popup in your harbor; exact again once they are bankrupt or at the endgame screen                              |
-| House Rally             | Everyone in a multiplayer Horizon harbor sees the chip; qualifying captains see the Endgame badge                         | A small gold House Rally chip in the harbor's header whenever a strict majority share one Captain Origin, and a "House Rally +10%" badge on the Endgame screen for captains whose Origin matched                                                                            | Live while origins are chosen and through the voyage; the 10 percent Renown bonus applies once at voyage conclusion, and only in multiplayer Horizon voyages |
-| Ages of the Ledger      | Everyone, identically, on the shared UTC clock                                                                            | An Age chip in the Lobby and in the harbor's header, matching hint lines in Barter and Broker's Favor, log lines when an Age bonus fires, and an "Age of the Lender +N" Endgame badge when bonus Renown was banked                                                          | Continuously; the active Age changes every 14 days on a fixed UTC schedule cycling Lender, Trader, and Broker, with per voyage caps on Lender and Trader     |
-| Captain's Rival         | Only the two captains comparing each other while seated in the same harbor                                                | A compact Captain's Rival line on the Captain's Legacy card inside another captain's detail popup, shown only when the pair has finished at least one voyage together                                                                                                       | One meeting recorded for every pair of honest captains at each voyage conclusion; ties count as meetings only, and forged finishers are excluded entirely    |
-| Quick Start Match       | Only the captain who presses the button; the harbor they join sees them arrive normally                                   | An opt in Quick Start Match button, first among the ways to set out in the Lobby, giving way to a searching message and a Cancel button while queued                                                                                                                        | Any time in the Lobby; fills into an open public harbor with room below four members, or pairs two waiting captains into a fresh Quick Start Harbor          |
-| Fleet Voyage            | Two to four captains in a chartered Horizon harbor, identically                                                           | A Fleet dock in the harbor's header, at the end of the line that lists the captains, before and during the voyage, and the Fleet dialog it opens                                                                                                                            | Chartered once before each voyage by the host, on a server with `FLEET_ENABLED` switched on                                                                  |
-| Bilingual Harbor        | Entirely personal; each captain picks their own language                                                                  | A language button on the sign in screen, the Lobby header, the in voyage header, and the Harbor Office (in the More menu where a header is narrow), with every screen, dialog, tooltip, notification, and content table following it                                        | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
+| Feature                 | Who sees it                                                                                                               | Where it shows up                                                                                                                                                                                                                                              | How often it can happen                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The Harbor Pulse        | Everyone, but silently                                                                                                    | Only visible as a subtle price shift on the Port Purchase board, no message card or chat message at all                                                                                                                                                        | Every round from Round 2 onward, recalculated fresh each time                                                                                                |
+| Word on the Docks       | Everyone, but the winner sees something different from everyone else                                                      | A message card for every captain (a ledger card and Gold plus 25 for the winner, one naming the winner for everyone else), plus one shared chat message for the whole harbor                                                                                   | Once per voyage, whoever gets there first                                                                                                                    |
+| Tidewatch Alerts        | Everyone, identically                                                                                                     | A message card for every captain in the harbor, plus one shared chat message, plus one extra card on the Port Purchase board from then on                                                                                                                      | Once per voyage, the moment the harbor's combined Reputation crosses 500                                                                                     |
+| Convoy Ventures         | Only contributors get a message card, but everyone sees the shared chat message either way                                | A progress bar per open venture in the Dues tab of the Hold panel, a message card on fill, failure, or cancellation for contributors, a shared chat message for the whole harbor, and a locked out post form once the voyage's one venture is spent            | Only one venture can ever fill per voyage, harbor wide; once that happens every other open venture is canceled and posting is disabled until a fresh voyage  |
+| Backing                 | Every captain sees every outstanding loan, not just the two directly involved                                             | A "Loans You Could Back" section on the Settlement screen, and each backer's own Gold and Reputation totals updating silently the moment a backed loan settles                                                                                                 | Any time a loan is outstanding, until it is repaid or backed by someone; one backer per loan, and it clears automatically at the end of every voyage         |
+| Bequest Routing         | Only the bankrupt lender chooses it; only the redirect target sees the eventual Gold                                      | A "Send repayment to" dropdown per loan on the Bankruptcy screen's Silent Partner section                                                                                                                                                                      | Any time you are bankrupt with an outstanding loan still owed to you; changeable at any point before that loan is actually repaid                            |
+| Harbor Watch            | Everyone sees the "muted" tag; only the muted captain sees the disabled chat input                                        | A speaker icon on the Harbor Roster (host only), a "muted" tag on the roster row, and a disabled chat input for the muted captain                                                                                                                              | Toggled by the host at any time; clears automatically when the host restarts the voyage                                                                      |
+| Colorblind Safe Palette | Entirely personal; nobody else in the harbor sees your choice                                                             | Goods colors in Settings, and every place a good's name is shown in color everywhere else                                                                                                                                                                      | Toggled at any time, remembered on your own device across harbors and sessions                                                                               |
+| The crew at a glance    | Everyone in the harbor, identically                                                                                       | A row per captain in the Crew panel, and a face per captain beside the forward button; a solo voyage has neither                                                                                                                                               | Continuously, from the moment you enter the harbor                                                                                                           |
+| Sail Alone              | Only the captain who starts it; nobody else can join                                                                      | A Sail Alone button beside Chart a Harbor in the Lobby, and a solo voyage that begins at once with no ready bar and no Barter step                                                                                                                             | Any time you want a private voyage; a solo voyage is always Horizon and has its own tier choice                                                              |
+| The Sea Chart           | Everyone in the voyage charts their own leg, though the harbor sails together                                             | The first screen of every Horizon round, with port cards, traits, Tiding markers, and the waters ahead preview; Set Sail files the harbor's ready vote                                                                                                         | Every round of a Horizon Voyage, before the Boon draft                                                                                                       |
+| Tiding                  | Only the captain who answers it, since each captain has their own chart                                                   | A card on the Sea Chart after choosing a marked port, a resolved line that stays for the round, and entries in the round log                                                                                                                                   | At most once per round, on some rounds; each chart marks a story at most once                                                                                |
+| Burden                  | Only the captain who carries it                                                                                           | An entry in the Ship panel, and the Temple's rites to lift one                                                                                                                                                                                                 | Whenever a Fair Winds Assessment fails, or a Tiding lays one; lifted by an Assessment end, a Temple rite, or a Tiding                                        |
+| Imperial Assessment     | Every captain in the voyage, which on a solo voyage means just you                                                        | The next Assessment's card in the Hold panel, the Assessment report in the round log after maintenance, and the curio draft when you pass a leg that is not the last                                                                                           | On the final round of every leg: rounds 4 and 8 on Fair Winds, 4, 8 and 12 on Open Waters, 6, 12 and 16 on Monsoon Season                                    |
+| Jade Curio              | Only the captain who keeps it                                                                                             | An entry in the Ship panel, and a three card draft, or two under Seal VII, after passing an Assessment on a leg that is not the last                                                                                                                           | One draft for each leg you pass before the final one; sixteen curios exist, and each draft offers three from whatever is left, or two under Seal VII         |
+| Trade Line              | Only the captain who builds one                                                                                           | A line badge on every boon and module card, and on every Jade Curio card that belongs to a line, in the draft and the Shipyard, and a Trade Lines section in the Ship panel listing all seven lines, how many are lit out of seven, and each lit line's reward | Counted continuously for the whole voyage; two pieces light the first bonus, three light the capstone, and a boon's piece lasts only for its round           |
+| Captain Origin          | Only the captain who picks it, though every captain in the harbor has their own picker                                    | A row of origin cards on the Welcome screen of a Horizon harbor or in the Sail Alone dialog, locked cards naming the Renown they need, the starting funds preview, and an Origin row in the Ship panel                                                         | Once before each voyage; each captain picks their own, and two may pick the same one                                                                         |
+| Jade Seal               | Every captain in the voyage; one setting for the whole harbor                                                             | A picker in Chart a Harbor and the Sail Alone dialog, a detail card listing the stack and its Renown bonus, a Seal pill on the harbor card, and a line in the Ship panel and the ending                                                                        | Chosen once per voyage; each seal stacks on every lower one, and a completed voyage opens the next seal on that tier                                         |
+| The Almanac             | Only the captain whose book it is                                                                                         | Open the Almanac on the Captain's Legacy card: seven tabs of pages, Seen and Used marks, the Renown schedule, and the last fifty voyages                                                                                                                       | Always available; pages open as Renown rises, and marks arrive as content is offered and chosen                                                              |
+| Daily Voyage            | Every captain, with a board limited to the captains they have sailed with                                                 | A Lobby card with the day's waters, origin, first Assessment, and one attempt note; The Daily Board dialog; and the ending panel in place of a restart                                                                                                         | One attempt per UTC day; resumable but never restartable, with a new voyage at each UTC day                                                                  |
+| Shared Sea Chart        | Every captain in a Horizon harbor that turns it on                                                                        | A Shared Sea Chart switch in Chart a Harbor, a Shared Sea Chart pill on the harbor card, and the same port cards and Tiding markers for the whole harbor                                                                                                       | Chosen when the harbor is created; markets, orders, drafts, and Assessments stay personal to each captain                                                    |
+| Partial Sight           | Every captain in the same ongoing harbor sees each other's banded cargo; own and finished or bankrupt captains stay exact | The Partial Sight pill and banded cargo ranges in another captain's detail popup, and the Partial Sight notice replacing artisans, modules, and log                                                                                                            | Whenever you open an ongoing captain's detail popup in your harbor; exact again once they are bankrupt or at the endgame screen                              |
+| House Rally             | Everyone in a multiplayer Horizon harbor sees the entry; qualifying captains see the Endgame badge                        | A House Rally entry in the Ship panel whenever a strict majority share one Captain Origin, and a "House Rally +10%" badge on the Endgame screen for captains whose Origin matched                                                                              | Live while origins are chosen and through the voyage; the 10 percent Renown bonus applies once at voyage conclusion, and only in multiplayer Horizon voyages |
+| Ages of the Ledger      | Everyone, identically, on the shared UTC clock                                                                            | A line in the Lobby's Daily Voyage card and an entry in the Ship panel, matching hint lines in Barter and Broker's Favor, log lines when an Age bonus fires, and an "Age of the Lender +N" Endgame badge when bonus Renown was banked                          | Continuously; the active Age changes every 14 days on a fixed UTC schedule cycling Lender, Trader, and Broker, with per voyage caps on Lender and Trader     |
+| Captain's Rival         | Only the two captains comparing each other while seated in the same harbor                                                | A compact Captain's Rival line on the Captain's Legacy card inside another captain's detail popup, shown only when the pair has finished at least one voyage together                                                                                          | One meeting recorded for every pair of honest captains at each voyage conclusion; ties count as meetings only, and forged finishers are excluded entirely    |
+| Quick Start Match       | Only the captain who presses the button; the harbor they join sees them arrive normally                                   | An opt in Quick Start button, first among the ways to set out in the Lobby, giving way to a searching message and a Cancel button while queued                                                                                                                 | Any time in the Lobby; fills into an open public harbor with room below four members, or pairs two waiting captains into a fresh Quick Start Harbor          |
+| Fleet Voyage            | Two to four captains in a chartered Horizon harbor, identically                                                           | A Fleet dock in the harbor's header, at the end of the line that lists the captains, before and during the voyage, and the Fleet window it opens                                                                                                               | Chartered once before each voyage by the host, on a server with `FLEET_ENABLED` switched on                                                                  |
+| Bilingual Harbor        | Entirely personal; each captain picks their own language                                                                  | A language button on the sign in screen, and Language in Settings everywhere else, with every screen, dialog, tooltip, notification, and content table following it                                                                                            | Switched at any time, even mid round; remembered on your own device across harbors and sessions                                                              |
 
 ---
 
@@ -973,7 +973,7 @@ The design source for all eighteen, with what each one does and why, now lives i
 11. Harbor Watch
 12. Colorblind Safe Palette
 13. Quick Start Match
-14. Fleet Ticker
+14. The crew at a glance (it replaced the Fleet Ticker)
 15. Ledger Integrity Pass
 16. Bilingual Harbor
 

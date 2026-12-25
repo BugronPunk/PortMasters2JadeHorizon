@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PublicUser } from "@/lib/api";
 import type { usePhaseSync } from "@/lib/usePhaseSync";
@@ -34,6 +34,7 @@ export function PhaseHeader({
   hint,
   tone,
   hero,
+  plain,
   children,
 }: {
   icon: React.ReactNode;
@@ -44,6 +45,9 @@ export function PhaseHeader({
   // The end of a voyage: the heading stands large in the middle of the stage
   // wherever there is height for it.
   hero?: boolean;
+  // Leaves out the painting behind the heading, for a phase that brings a
+  // larger one of its own.
+  plain?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -51,6 +55,7 @@ export function PhaseHeader({
       className="pm-phase-head"
       data-tone={tone}
       data-hero={hero || undefined}
+      data-plain={plain || undefined}
     >
       <div className="pm-phase-heading">
         <h2 className="pm-phase-title">
@@ -87,7 +92,7 @@ export function ActionBar({
 }
 
 // The Broker's Whisper summary shown on both boards. The hint differs
-// because Phase 1 points ahead to the guaranteed order and Phase 2 points
+// because the market points ahead to the guaranteed order and trade points
 // at the badge on the card itself.
 export function RumorBanner({
   intel,
@@ -101,9 +106,7 @@ export function RumorBanner({
   if (intel.length === 0) return null;
   return (
     <Notice tone="violet" icon="🗣️">
-      <strong>
-        {zh ? "本回合生效的牙行密语：" : "Broker's Whisper active this round:"}
-      </strong>{" "}
+      <strong>{zh ? "牙行密语：" : "Broker's Whisper:"}</strong>{" "}
       {intel.map((i, idx) => (
         <span key={idx}>
           {idx > 0 && (zh ? "、" : ", ")}
@@ -114,7 +117,8 @@ export function RumorBanner({
           {zh ? "）" : ")"}
         </span>
       ))}
-      <span className="text-muted-foreground"> {hint}</span>
+      {zh ? "。" : ". "}
+      <span className="text-muted-foreground">{hint}</span>
     </Notice>
   );
 }
@@ -213,7 +217,7 @@ export function ChoiceCard({
           {badge}
         </div>
       </div>
-      <div className="pm-wrap flex-1 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
+      <div className="pm-wrap flex-1 space-y-1.5 text-sm leading-relaxed text-muted-foreground short:leading-snug">
         {children}
       </div>
       {action}
@@ -297,6 +301,7 @@ export function ReadyFooter({
   onConfirm,
   idleVariant = "default",
   note,
+  forecast,
 }: {
   phaseSync: PhaseSync;
   members: PublicUser[];
@@ -304,6 +309,8 @@ export function ReadyFooter({
   onConfirm: () => void;
   idleVariant?: "default" | "gold";
   note?: React.ReactNode;
+  // What moving on now would leave the captain with (see Forecast).
+  forecast?: React.ReactNode;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -312,25 +319,49 @@ export function ReadyFooter({
       <ActionBar
         note={
           <span className="font-semibold text-amber-ink">
-            {zh
-              ? "⏳ 正在等待其他船员…"
-              : "⏳ Waiting for the rest of the crew…"}
+            {zh ? "正在等待其他船员…" : "Waiting for the rest of the crew…"}
           </span>
         }
       >
         <ReadyBar ready={phaseSync.ready} members={members} />
         <Button variant="secondary" onClick={phaseSync.cancelReady}>
-          {zh ? "↩️ 暂未就绪" : "↩️ Not ready yet"}
+          {zh ? "暂未就绪" : "Not ready yet"}
         </Button>
       </ActionBar>
     );
   }
   return (
     <ActionBar note={note}>
+      {forecast}
       <ReadyBar ready={phaseSync.ready} members={members} />
-      <Button size="lg" variant={idleVariant} onClick={onConfirm}>
+      <ForwardButton
+        variant={idleVariant}
+        onClick={onConfirm}
+        aria-keyshortcuts="Control+Enter"
+      >
         {idleLabel}
-      </Button>
+      </ForwardButton>
     </ActionBar>
+  );
+}
+
+// The one button that moves the voyage on. It ends in an arrow in every phase.
+// The keys that press it are in its tooltip, and in the list in Settings.
+export function ForwardButton({
+  children,
+  "aria-keyshortcuts": keys,
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, "size">) {
+  return (
+    <Button
+      size="lg"
+      className="pm-forward"
+      aria-keyshortcuts={keys}
+      title={keys && "Ctrl Enter"}
+      {...props}
+    >
+      <span>{children}</span>
+      <ArrowRight aria-hidden />
+    </Button>
   );
 }

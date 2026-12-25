@@ -3,7 +3,7 @@
 // Z runs away from the painter, and the sea lies at zero.
 
 export type Point = [number, number, number];
-export type Rgb = `#${string}`;
+type Rgb = `#${string}`;
 
 // A ridge is a line of summits, each with its height and how far its slopes
 // reach. Hue says what it is painted with: 0 malachite, 1 azurite, 2 ink.
@@ -70,7 +70,7 @@ const RIDGES: { hue: number; line: number[][] }[] = [
     ],
   },
 ];
-export type Segment = { a: number[]; b: number[]; hue: number };
+type Segment = { a: number[]; b: number[]; hue: number };
 export const SEGMENTS: Segment[] = RIDGES.flatMap(({ hue, line }) =>
   line.slice(1).map((b, i) => ({ a: line[i], b, hue })),
 );

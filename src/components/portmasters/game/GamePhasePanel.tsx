@@ -20,7 +20,7 @@ import { Shipyard, ModuleDraft, ModuleSwap } from "./phases/Shipyard";
 import { CurioDraft } from "./phases/CurioDraft";
 import { Bankruptcy } from "./phases/Bankruptcy";
 import { Endgame } from "./phases/Endgame";
-import { VoyageTrack } from "./VoyageTrack";
+import type { Marks } from "@/lib/useMarks";
 
 // The dispatcher for every phase screen. Each phase used to be a nested
 // function component declared directly in this file (a 2500+ line single
@@ -39,6 +39,7 @@ type Props = {
   myUserId: string;
   isHost: boolean;
   phaseSync: PhaseSync;
+  marks: Marks;
   barter: Barter;
   aid: Aid;
   backing: Backing;
@@ -48,10 +49,6 @@ type Props = {
   onShowRumors: () => void;
   onShowTutorial: () => void;
   onShowTips: () => void;
-  // [MANIFEST 16: Colorblind Safe Palette] Optional, falls back to the
-  // plain COLORS lookup inside each phase when a caller hasn't wired
-  // useColorPreference in.
-  colorFor?: (item: string) => string | undefined;
 };
 
 // The old screen's fade, the new one's, and a moment to see it.
@@ -65,6 +62,7 @@ export function GamePhasePanel({
   myUserId,
   isHost,
   phaseSync,
+  marks,
   barter,
   aid,
   backing,
@@ -74,7 +72,6 @@ export function GamePhasePanel({
   onShowRumors,
   onShowTutorial,
   onShowTips,
-  colorFor,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const phaseKey = String(game.phase) + ":" + game.currentRound;
@@ -108,7 +105,6 @@ export function GamePhasePanel({
 
   return (
     <div className="pm-panel pm-game-stage">
-      <VoyageTrack game={game} />
       <div ref={scrollRef} className="pm-stage-scroll pm-scroll">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -163,11 +159,10 @@ export function GamePhasePanel({
       return (
         <Purchase
           game={game}
-          act={act}
+          marks={marks}
           phaseSync={phaseSync}
           members={members}
           onShowRumors={onShowRumors}
-          colorFor={colorFor}
         />
       );
     if (p === "barter")
@@ -179,7 +174,6 @@ export function GamePhasePanel({
           myUserId={myUserId}
           phaseSync={phaseSync}
           members={members}
-          colorFor={colorFor}
         />
       );
     if (p === "worker_mgmt")
@@ -190,7 +184,6 @@ export function GamePhasePanel({
           act={act}
           phaseSync={phaseSync}
           members={members}
-          colorFor={colorFor}
         />
       );
     if (p === 2)
@@ -198,9 +191,9 @@ export function GamePhasePanel({
         <Orders
           game={game}
           act={act}
+          marks={marks}
           phaseSync={phaseSync}
           members={members}
-          colorFor={colorFor}
         />
       );
     if (p === 3)
@@ -232,6 +225,7 @@ export function GamePhasePanel({
           members={members}
           backing={backing}
           myUserId={myUserId}
+          onRestart={onRestart}
           onShowTips={onShowTips}
         />
       );

@@ -8,20 +8,21 @@ import {
   useRoomRoster,
   type RoomRosterState,
 } from "@/lib/useRoomRoster";
-import { Avatar, EmptyState, Pill, SectionLabel } from "./shared";
+import { Avatar, EmptyState, Pill } from "./shared";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Coins, Crown, Skull, Trophy, Volume2, VolumeX } from "lucide-react";
+import { Check, Crown, Skull, Volume2, VolumeX } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { phaseLabelFor } from "@/lib/game/engine";
+import type { ReadyState } from "@/lib/usePhaseSync";
 import type { GameState } from "@/lib/game/types";
 
 /**
- * Live roster of room members, collapsed down to what matters at a glance:
- * gold, reputation, and whether they're still in the voyage. Click a row to
- * open the full detail popup (cargo, workers, log) in GameModals.tsx.
+ * The one list of everyone aboard: what step they are on, their Gold and
+ * Reputation, and a check once they are ready for the next step. Click a row
+ * to open the full detail popup (cargo, workers, log) in GameModals.tsx.
  */
 export function MembersPanel({
   socket,
@@ -31,6 +32,7 @@ export function MembersPanel({
   hostId,
   onSelectPlayer,
   roster,
+  ready,
 }: {
   socket: Socket | null;
   roomId: string;
@@ -39,6 +41,7 @@ export function MembersPanel({
   hostId: string;
   onSelectPlayer: (userId: string) => void;
   roster?: RoomRosterState;
+  ready: ReadyState | null;
 }) {
   const { locale } = useLocale();
   const t = (k: string) => uiString(k, locale);
@@ -88,14 +91,12 @@ export function MembersPanel({
   return (
     <>
       <div className="pm-side-head">
-        <SectionLabel
-          className="w-full"
-          trailing={`${members.length} ${t(
-            members.length === 1 ? "captain" : "captains",
-          )}`}
-        >
-          {locale === "zh" ? "港内船长" : "Harbor Roster"}
-        </SectionLabel>
+        <h2 className="pm-serif text-lg leading-tight font-semibold">
+          {locale === "zh" ? "船员" : "Crew"}
+        </h2>
+        <span className="text-xs text-muted-foreground">
+          {locale === "zh" ? "金币，声望" : "Gold, Reputation"}
+        </span>
       </div>
 
       <ul className="pm-side-body pm-scroll space-y-1.5">
@@ -105,6 +106,12 @@ export function MembersPanel({
           const isHost = m.id === hostId;
           const isBankrupt = st?.phase === "bankruptcy";
           const isMuted = mutedUserIds.has(m.id);
+          // A vote counts for the step it was cast on. The status line may
+          // still be a moment behind the harbor, so the two are compared.
+          const isReady =
+            ready?.readyUserIds.includes(m.id) === true &&
+            st?.round === ready.round &&
+            String(st.phase) === ready.phase;
           return (
             <li
               key={m.id}
@@ -139,18 +146,25 @@ export function MembersPanel({
                     )}
                   </span>
                   <span className="pm-wrap block text-xs text-muted-foreground">
-                    {isMe && (locale === "zh" ? "你 · " : "You · ")}
-                    {st
-                      ? phaseLabelFor(
-                          {
-                            phase: st.phase as GameState["phase"],
-                            currentRound: st.round,
-                          },
-                          locale,
-                        )
-                      : locale === "zh"
-                        ? "加载中…"
-                        : "loading…"}
+                    {isMe && (locale === "zh" ? "你，" : "You, ")}
+                    {isReady ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-jade-ink">
+                        <Check className="size-[1.1em]" aria-hidden />
+                        {locale === "zh" ? "已就绪" : "Ready"}
+                      </span>
+                    ) : st ? (
+                      phaseLabelFor(
+                        {
+                          phase: st.phase as GameState["phase"],
+                          currentRound: st.round,
+                        },
+                        locale,
+                      )
+                    ) : locale === "zh" ? (
+                      "暂未上船"
+                    ) : (
+                      "Not aboard now"
+                    )}
                   </span>
                 </span>
                 {isBankrupt ? (
@@ -158,19 +172,19 @@ export function MembersPanel({
                     <Skull aria-hidden /> {t("bankrupt_title")}
                   </Pill>
                 ) : (
-                  <span className="pm-crew-figures pm-num grid shrink-0 justify-items-end text-xs leading-snug font-bold">
-                    <span className="flex items-center gap-1 text-gold-ink">
-                      {st ? st.gold : "…"}
-                      <Coins className="size-[1em]" aria-label={t("gold")} />
+                  // A captain who has not been heard from has no figures yet.
+                  st && (
+                    <span className="pm-crew-figures pm-num grid shrink-0 justify-items-end text-sm leading-tight font-bold">
+                      <span className="text-gold-ink">
+                        <span className="sr-only">{t("gold")} </span>
+                        {st.gold}
+                      </span>
+                      <span className="text-jade-ink">
+                        <span className="sr-only">{t("reputation")} </span>
+                        {st.reputation}
+                      </span>
                     </span>
-                    <span className="flex items-center gap-1 text-jade-ink">
-                      {st ? st.reputation : "…"}
-                      <Trophy
-                        className="size-[1em]"
-                        aria-label={t("reputation")}
-                      />
-                    </span>
-                  </span>
+                  )
                 )}
               </button>
               {/* [MANIFEST 14: Harbor Watch] Host only, never on my own row:
@@ -213,7 +227,8 @@ export function MembersPanel({
           the roster never jumps. */}
       <p
         role="status"
-        className="shrink-0 border-t border-border px-3 py-1.5 text-xs text-muted-foreground"
+        data-quiet={latestNoteText ? undefined : ""}
+        className="pm-crew-news shrink-0 border-t border-border px-3 py-1.5 text-xs text-muted-foreground"
       >
         <span className="pm-wrap line-clamp-2" title={latestNoteText}>
           {latestNoteText ?? t("all_quiet")}

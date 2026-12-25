@@ -11,7 +11,7 @@ import { io, type Socket } from "socket.io-client";
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import { SESSION_COOKIE_NAME } from "../../../../src/lib/auth";
 import type { OriginId } from "../../../../src/lib/game/constants";
 import { utcDayKey } from "../../../../src/lib/game/checkin";
@@ -24,7 +24,7 @@ import type { DailyResponse } from "../../../../src/lib/api";
 // and, on a Pilgrim day, takes the first curio (or passes an empty tray), so
 // the chart opens just as it does for every other origin.
 async function reachSeaChart(page: Page) {
-  const chart = page.getByText("🧭 The Sea Chart", { exact: true });
+  const chart = atStep(page, "The Sea Chart");
   const take = page.getByRole("button", { name: /Take this Curio/i }).first();
   const pass = page.getByRole("button", { name: /Continue to the Sea Chart/i });
   await chart.or(take).or(pass).first().waitFor({ timeout: 30_000 });
@@ -213,7 +213,7 @@ export async function run(baseUrl: string): Promise<void> {
         "expected the card to name the day",
       );
       assert(
-        !!text && text.includes("One attempt"),
+        !!text && text.includes("one attempt"),
         "expected the card to note the one attempt",
       );
       assert(
@@ -282,7 +282,7 @@ export async function run(baseUrl: string): Promise<void> {
         "expected the new room to be restored first",
       );
       await session.page
-        .getByRole("button", { name: "Leave the harbor" })
+        .getByRole("button", { name: "Leave", exact: true })
         .click();
       const card = session.page.locator("[data-daily-card]");
       await card.waitFor({ timeout: 15_000 });
@@ -459,11 +459,14 @@ export async function run(baseUrl: string): Promise<void> {
       );
       assertEqual(
         await session.page
-          .getByRole("button", { name: /Restart Voyage/i })
+          .getByRole("button", { name: "Restart", exact: true })
           .count(),
         0,
         "expected no restart on a Daily Voyage",
       );
+      await session.page
+        .getByRole("button", { name: "Settings", exact: true })
+        .click();
       const commandRestart = session.page.getByRole("button", {
         name: "Restart",
         exact: true,
@@ -471,11 +474,11 @@ export async function run(baseUrl: string): Promise<void> {
       assertEqual(
         await commandRestart.count(),
         1,
-        "expected the command bar's restart to be present",
+        "expected Settings to list the restart",
       );
       assert(
         await commandRestart.isDisabled(),
-        "expected the command bar's restart to be disabled on a daily",
+        "expected the restart in Settings to be disabled on a daily",
       );
       const body = await session.page.textContent("body");
       assert(

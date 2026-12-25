@@ -423,15 +423,15 @@ export function fleetEventText(
     case "commission_new":
       return zh
         ? `📜 新的订单：${fleetCommissionName(event.commissionId, "zh")}，${commissionGoodsText(event.items, true)}。所有船长都可分批交付。`
-        : `📜 A Grand Commission, ${event.commissionId}: ${commissionGoodsText(event.items, false)}. Every captain may deliver in part.`;
+        : `📜 ${fleetCommissionName(event.commissionId, "en")} opens: ${commissionGoodsText(event.items, false)}. Every captain may deliver in part.`;
     case "commission_delivered":
       return zh
         ? `📦 ${nameOf(event.userId)} 向${fleetCommissionName(event.commissionId, "zh")}交付 ${event.units} ${fleetItemName(event.item, "zh")}（${event.delivered}/${event.wanted}）。`
-        : `📦 ${nameOf(event.userId)} delivers ${event.units} ${fleetItemName(event.item, "en")} to commission ${event.commissionId} (${event.delivered}/${event.wanted}).`;
+        : `📦 ${nameOf(event.userId)} delivers ${event.units} ${fleetItemName(event.item, "en")} to ${fleetCommissionName(event.commissionId, "en")} (${event.delivered}/${event.wanted}).`;
     case "commission_completed":
       return zh
         ? `✨ ${fleetCommissionName(event.commissionId, "zh")}完成，船队金库收到 ${event.reward} 金币，现有 ${event.treasury} 金币；船队荣誉现为 ${event.honor}。`
-        : `✨ Commission ${event.commissionId} is complete. The Fleet Treasury receives ${event.reward} Gold and holds ${event.treasury}. Fleet Honor is now ${event.honor}.`;
+        : `✨ ${fleetCommissionName(event.commissionId, "en")} is complete. The Fleet Treasury receives ${event.reward} Gold and holds ${event.treasury}. Fleet Honor is now ${event.honor}.`;
     case "commission_expired": {
       const name = fleetCommissionName(event.commissionId, locale);
       const entries = Object.entries(event.refunds);

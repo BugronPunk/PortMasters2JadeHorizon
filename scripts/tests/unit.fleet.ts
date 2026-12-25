@@ -211,6 +211,8 @@ import {
   talentPurchasable,
   voteForTalent,
   type FleetTalentEffects,
+  fleetDesk,
+  type FleetDesk,
   FLEET_TIDING_IDS,
   FLEET_TIDINGS,
   applyFleetTidingEffects,
@@ -1028,7 +1030,7 @@ test("a passed verdict settles the captain's own Assessment and offers a curio, 
     "passed and offered a curio, though their own purse could not cover a share",
   );
   assert(
-    !english(logs).some((l) => l.includes("Phase 4: Shipyard")),
+    !english(logs).some((l) => l.includes("· Shipyard ===")),
     "the Shipyard waits for the curio choice, as in Horizon",
   );
   assert(
@@ -1052,9 +1054,7 @@ test("a pardon leaves Under Watch, a final failure impounds, and a final pass is
   const watch = english(logs).findIndex((l) =>
     l.includes("You sail on Under Watch"),
   );
-  const header = english(logs).findIndex((l) =>
-    l.includes("Phase 4: Shipyard"),
-  );
+  const header = english(logs).findIndex((l) => l.includes("· Shipyard ==="));
   assert(watch >= 0 && header > watch, "the ledger reads in Horizon's order");
 
   const f = captainSave("R4", "b");
@@ -4505,11 +4505,7 @@ test("the Council and its Talents read in both languages", () => {
     "船队天赋",
     "the Talents' name",
   );
-  assertSame(
-    fleetText(FLEET_UI.council, "zh"),
-    "船队会议",
-    "the Council's name",
-  );
+  assertSame(FLEET_TERMS.council.zh, "船队会议", "the Council's name");
   assert(
     FLEET_GUIDE.some(
       (section) => section.title.en === "Fleet Talents and the Council",
@@ -6103,6 +6099,214 @@ test("a confirmed deposit leaves the captain's purse, never below zero", () => {
     [0, 0],
     "nonsense takes nothing",
   );
+});
+
+suite("The captain's desk, what the Fleet window offers");
+
+// What captain c1 may do, with these goods aboard, at this step of a round.
+function deskAt(
+  state: FleetState,
+  round: number,
+  phase: string,
+  inventory: Record<string, number> = {},
+  userId = "c1",
+): FleetDesk {
+  return fleetDesk(
+    state,
+    { currentRound: round, phase: 1, inventory } as Parameters<
+      typeof fleetDesk
+    >[1],
+    userId,
+    { round, phase },
+  );
+}
+
+test("a page waits for a captain only while they can act on it", () => {
+  const s = roled("warship", "quartermaster", null);
+  s.tiding = null;
+  assertSame(deskAt(s, 1, "chart").waiting, ["orders"], "an order to give");
+  assertSame(deskAt(s, 1, "2").waiting, [], "orders wait for the Sea Chart");
+  assertSame(
+    deskAt(s, 1, "chart", {}, "c3").waiting,
+    [],
+    "a captain without a role has none to give",
+  );
+  assertSame(
+    deskAt(s, 1, "chart", {}, "stranger").waiting,
+    [],
+    "nor has anyone outside the fleet",
+  );
+  const given = placeFleetOrder(s, "c1", 1);
+  assert(given.ok, "the order is given");
+  const after = deskAt(s, 1, "chart");
+  assertSame([after.waiting, after.orderUsed], [[], true], "and is done with");
+});
+
+test("the Council waits first, for a ballot this captain has not cast", () => {
+  const s = roled("warship", null);
+  s.leg = 2;
+  s.councilLeg = 2;
+  s.honor = 1;
+  s.tiding = null;
+  const round = fleetLegStartRound(s.difficulty, 2);
+  assertSame(
+    deskAt(s, round, "chart").waiting,
+    ["council", "orders"],
+    "a Talent to vote for, before the order",
+  );
+  assertSame(
+    deskAt(s, round + 1, "chart").waiting,
+    ["orders"],
+    "the ballot is gone a round later",
+  );
+  s.votes = { c1: "commerce_1" };
+  assertSame(deskAt(s, round, "chart").waiting, ["orders"], "the vote is cast");
+  assert(deskAt(s, round, "chart").councilOpen, "and can still be changed");
+  s.votes = {};
+  s.honor = 0;
+  assertSame(
+    deskAt(s, round, "chart").waiting,
+    ["orders"],
+    "no Talent the fleet can pay for, nothing to wait for",
+  );
+});
+
+test("a Tiding waits until this captain has answered it", () => {
+  const s = tidingState("harvest_fleet");
+  assertSame(deskAt(s, 1, "chart").waiting, ["council"], "an answer is due");
+  assertSame(deskAt(s, 2, "chart").tidingOpen, false, "only as the leg opens");
+  s.tiding!.votes = { c1: "a" };
+  const voted = deskAt(s, 1, "chart");
+  assertSame([voted.waiting, voted.tidingOpen], [[], true], "answered once");
+  s.tiding!.choice = "a";
+  assertSame(deskAt(s, 1, "chart").tidingOpen, false, "closed once counted");
+});
+
+test("Trade waits only for goods this captain has aboard", () => {
+  const s = fleet("open_waters", 2);
+  startFleetCommissions(s, "room:shared", 1);
+  const good = s.commissions[0].items[0];
+  assertSame(deskAt(s, 1, "2").waiting, [], "an empty hold has nothing to do");
+  assertSame(
+    deskAt(s, 1, "2", { [good.item]: 1 }).waiting,
+    ["trade"],
+    "one unit is enough",
+  );
+  assertSame(
+    deskAt(s, 1, "chart", { [good.item]: 1 }).waiting,
+    [],
+    "but only in Trade Transaction",
+  );
+  s.commissions[0].deliveries = { c2: { [good.item]: good.units } };
+  s.commissions.length = 1;
+  assertSame(
+    deskAt(s, 1, "2", { [good.item]: 1 }).waiting,
+    [],
+    "and not once all of it is delivered",
+  );
+
+  const a = audienceState();
+  a.commissions = [];
+  const levy = a.audience!.levy[0];
+  const round = fleetLegStartRound(a.difficulty, 3);
+  assertSame(
+    deskAt(a, round, "2", { [levy.item]: 1 }).waiting,
+    ["trade"],
+    "the Levy counts as well",
+  );
+});
+
+test("a laid up captain and a finished voyage are offered nothing", () => {
+  const offers = (d: FleetDesk) => [
+    d.waiting,
+    d.canOrder,
+    d.canHunt,
+    d.canBounty,
+    d.canDeliver,
+    d.councilOpen,
+    d.tidingOpen,
+    d.orderBlock ?? d.huntBlock ?? d.bountyBlock,
+  ];
+  const nothing = [[], false, false, false, false, false, false, null];
+  for (const phase of ["chart", "2"]) {
+    const laid = roled("warship", null);
+    laid.redSails = 5;
+    laid.treasury = 500;
+    laid.captains[0].status = "laid_up";
+    assertSame(offers(deskAt(laid, 1, phase)), nothing, `laid up, ${phase}`);
+    const over = roled("warship", null);
+    over.redSails = 5;
+    over.treasury = 500;
+    over.outcome = "triumph";
+    assertSame(offers(deskAt(over, 1, phase)), nothing, `over, ${phase}`);
+  }
+});
+
+test("on the Sea Chart the desk and the rules agree about every order, hunt and bounty", () => {
+  let offered = 0;
+  let refused = 0;
+  for (const role of ["warship", "quartermaster", "scout", null] as const)
+    for (const treasury of [0, 14, 15, 19, 20, 500])
+      for (const redSails of [0, 1, 7])
+        for (const hunted of [false, true])
+          for (const ordered of [false, true]) {
+            const make = () => {
+              const s = roled(role, null);
+              s.treasury = treasury;
+              s.redSails = redSails;
+              if (hunted) s.hunts.push({ leg: 1, round: 1, userId: "c1" });
+              if (ordered && role)
+                s.orders.push({
+                  leg: 1,
+                  round: 1,
+                  userId: "c1",
+                  role,
+                  order: FLEET_ROLE_ORDER[role],
+                });
+              return s;
+            };
+            const desk = deskAt(make(), 1, "chart");
+            const asked = make();
+            const rules = [
+              [
+                "order",
+                desk.canOrder,
+                desk.orderBlock,
+                placeFleetOrder(asked, "c1", 1, "c1", asked.treasury > 0),
+              ],
+              [
+                "hunt",
+                desk.canHunt,
+                desk.huntBlock,
+                huntRedSails(make(), "c1", 1),
+              ],
+              [
+                "bounty",
+                desk.canBounty,
+                desk.bountyBlock,
+                bountyRedSails(make()),
+              ],
+            ] as const;
+            const at = JSON.stringify({
+              role,
+              treasury,
+              redSails,
+              hunted,
+              ordered,
+            });
+            for (const [name, can, block, result] of rules) {
+              assertSame(can, result.ok, `${name} at ${at}`);
+              if (result.ok) offered++;
+              else refused++;
+              if (block)
+                assertSame(
+                  result.ok ? null : result.reason,
+                  block,
+                  `${name} says why at ${at}`,
+                );
+            }
+          }
+  assert(offered > 100 && refused > 100, "both answers were met many times");
 });
 
 suite("Isolation");

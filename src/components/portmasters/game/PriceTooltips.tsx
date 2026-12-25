@@ -18,7 +18,7 @@ import { priceLabel, priceModifier } from "@/lib/i18n/pricingText";
  * (PriceBreakdownTooltip), and a general "what does this usually cost"
  * range for any raw material or product, on or off the current market
  * (ExpectedPriceTooltip, buying phase only, see the Term usages in
- * GameStatusPanel and GamePhasePanel).
+ * the hold and the trade board).
  */
 export function PriceBreakdownTooltip({
   breakdown,

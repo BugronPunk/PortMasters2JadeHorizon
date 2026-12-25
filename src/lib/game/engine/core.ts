@@ -8,7 +8,13 @@
 // one subsystem would make that subsystem an import target for all the
 // others for no reason other than history.
 // =====================================================================
-import { BOONS, CURIOS, type EdictId, type TradeLineId } from "../constants";
+import {
+  BOONS,
+  CURIOS,
+  TRADE_LINES,
+  type EdictId,
+  type TradeLineId,
+} from "../constants";
 import { createRng, type Rng } from "../rng";
 import type {
   FleetRedSailsHook,
@@ -202,19 +208,9 @@ export function hasCurio(state: GameState, id: string): boolean {
 // ends. A spent curio still sits in the collection and still counts; its own
 // effect is what stopped, not its place in the line. A classic voyage always
 // reads all zeroes, which is what keeps every line bonus off its prices.
-const TRADE_LINE_IDS: TradeLineId[] = [
-  "loom",
-  "kiln",
-  "freight",
-  "broker",
-  "southern_seas",
-  "crew",
-  "ledger",
-];
-
 export function lineCounts(state: GameState): Record<TradeLineId, number> {
   const counts = {} as Record<TradeLineId, number>;
-  for (const id of TRADE_LINE_IDS) counts[id] = 0;
+  for (const { id } of TRADE_LINES) counts[id] = 0;
   if (state.mode !== "horizon") return counts;
   for (const m of state.equippedModules) {
     if (m.line) counts[m.line] += 1;
@@ -281,8 +277,7 @@ export function activeEdict(state: GameState): EdictId | null {
 
 // "Gold" is folded in as just another tradeable item type for bartering, so
 // anything that reads or writes an amount by item name goes through these two
-// rather than reaching into
-// state.money / state.inventory directly.
+// rather than reaching into state.money or state.inventory directly.
 export function getOwnedAmount(state: GameState, item: string): number {
   return item === "Gold" ? state.money : state.inventory[item] || 0;
 }

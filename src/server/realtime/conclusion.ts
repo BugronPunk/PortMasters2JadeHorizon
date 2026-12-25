@@ -515,9 +515,7 @@ export async function maybeConcludeVoyage(
     );
     // [MANIFEST 10: Ages of the Ledger] Age of the Lender's bonus is direct
     // Renown banked during the voyage, added flat after the multipliers.
-    const ageRenownBonus = forged
-      ? 0
-      : clampAgeLenderRenown(snap.ageLenderRenown);
+    const ageRenownBonus = forged ? 0 : snap.ageLenderRenown;
     const xpGained = forged
       ? 0
       : renownPayout(

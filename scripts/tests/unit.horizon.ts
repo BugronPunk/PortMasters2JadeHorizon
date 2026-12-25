@@ -31,6 +31,7 @@ import {
   COMMODITIES,
   RECIPES,
   ORIGINS,
+  PRODUCT_PRICES,
   countedGood,
   PORTS_TIER0,
   PORTS_TIER1,
@@ -113,6 +114,7 @@ import {
   tidingChoiceCost,
 } from "../../src/lib/game/tidings";
 import {
+  applyBoon,
   activeChartTrait,
   activeEdict,
   applyOrigin,
@@ -213,6 +215,7 @@ import {
   outcomeOf,
 } from "../../src/lib/game/conclusion";
 import { PULSE_CAP } from "../../src/lib/game/harborPulse";
+import { MAX_PLAUSIBLE_GOLD_PER_ROUND } from "../../src/lib/game/integrity";
 import {
   CHART_TRAITS,
   createInitialGameState,
@@ -1231,7 +1234,7 @@ test("jade_cicada: a wage rescue never announces the bankruptcy it prevents", ()
   assert(
     !english(logs).some(
       (line) =>
-        line.includes("Reputation collapsed") ||
+        line.includes("forced bankruptcy") ||
         line.includes("Cannot continue sailing"),
     ),
     "no bankruptcy announced when the Curio saves the settlement",
@@ -2914,6 +2917,73 @@ test("a Horizon boon draft leans toward a line one piece short", () => {
   );
 });
 
+test("the Silk Heiress's Loom draws its lean where her own bonuses light", () => {
+  // Her Loom lights at one piece and again at two, so a bare hull is already
+  // one piece short, and the second bonus is not leaned toward a piece late.
+  const loomDrafts = (origin: OriginId | null, equipped: string[]) => {
+    let seen = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const s = horizonState();
+      s.origin = origin;
+      s.seedBase = `draft-test:${seed}`;
+      s.equippedModules = equipped.map(pieceModule);
+      startBoonDrafting(s, []);
+      if (s.boonChoices.some((b) => b.line === "loom")) seen++;
+    }
+    return seen;
+  };
+  const others = loomDrafts("free_trader", []);
+  const hers = loomDrafts("silk_heiress", []);
+  assert(
+    hers > others,
+    `a bare Heiress sees Loom boons more often (${hers} vs ${others})`,
+  );
+  assertEqual(
+    loomDrafts("silk_heiress", ["silk_monopoly"]),
+    loomDrafts("free_trader", ["silk_monopoly"]),
+    "with one Loom piece both captains are one short, so both draws lean",
+  );
+});
+
+test("the save guard's ceiling clears the richest order the game can pay", () => {
+  const s = horizonState("monsoon", 13);
+  applyBoon(s, pieceBoon("kiln_and_forge_guild"), []);
+  s.equippedModules = ["bureau_token", "brokers_network", "ocean_relay"].map(
+    pieceModule,
+  );
+  s.curios = ["dragon_kiln_ember", "quanzhou_abacus", "celadon_lantern"];
+  s.inventory["Celadon Ware"] = 4;
+  startCharting(s, [], ctx);
+  s.portOfCall = s.chart!.columns[0][0].port;
+  s.chart!.traits[s.portOfCall] = "pirate_waters";
+  s.revealedIntel = [
+    { item: "Celadon Ware", port: "Quanzhou Port", orderId: 12 },
+  ];
+  const stacked = quoteOrder(
+    s,
+    order({
+      id: 12,
+      resources: [{ type: "Celadon Ware", required: 2 }],
+      reward: 100,
+      isProductOrder: true,
+    }),
+  );
+  assert(
+    stacked.payout > 230,
+    `these bonuses more than double an order (${stacked.payout})`,
+  );
+  const dearest = Math.max(
+    ...Object.values(PRODUCT_PRICES).map(([, high]) => high),
+  );
+  // Merchants Converge and the Teahouse Token bring one more buyer each.
+  const board = marketCountsFor(s, s.currentRound).order + 2;
+  const richest = ((dearest * 3 * stacked.payout) / 100) * board;
+  assert(
+    richest < MAX_PLAUSIBLE_GOLD_PER_ROUND,
+    `a full board of them (${richest}) stays under ${MAX_PLAUSIBLE_GOLD_PER_ROUND}`,
+  );
+});
+
 test("a Horizon module draft leans toward a line one piece short", () => {
   let bare = 0;
   let short = 0;
@@ -3805,6 +3875,45 @@ test("every captain reads a loss of goods as the engine takes it", () => {
   }
   assertEqual(s.inventory.Silk, 0, "one Silk is taken");
   assertEqual(s.inventory.Tea, 0, "and one Tea, a mix of two goods");
+});
+
+test("a Tiding's fine on an empty purse says there was nothing to lose", () => {
+  const story = tidingById("squall_line")!;
+  const saved = story.choices;
+  const fined = (gold: number) => {
+    const s = forcedTiding("squall_line", "fair_winds");
+    s.money = gold;
+    const logs: LogLine[] = [];
+    story.choices = [
+      {
+        id: "audit",
+        label: "Audit",
+        outcomes: [
+          {
+            weight: 1,
+            text: "Audit.",
+            effects: [{ kind: "gold", amount: -15 }],
+          },
+        ],
+      },
+    ];
+    try {
+      assert(resolveTiding(s, ctx, "audit", logs), "the fine resolves");
+    } finally {
+      story.choices = saved;
+    }
+    return { money: s.money, keys: logs.map((l) => l.key) };
+  };
+  const rich = fined(100);
+  assertEqual(rich.money, 85, "a full purse pays it all");
+  assert(rich.keys.includes("tiding.lostGold"), "and the ledger says so");
+  const empty = fined(0);
+  assertEqual(empty.money, 0, "an empty purse stays at zero");
+  assert(
+    empty.keys.includes("tiding.noGoldToLose") &&
+      !empty.keys.includes("tiding.lostGold"),
+    "and the ledger never says zero Gold was lost",
+  );
 });
 
 test("a Pilgrim who joins a voyage under way still makes the opening choice", () => {

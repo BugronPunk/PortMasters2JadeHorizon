@@ -287,12 +287,12 @@ function genResourceCard(
 }
 
 // [MANIFEST 01: The Harbor Pulse] What this captain bought this Phase 1,
-// summed by raw good only, the same goods genResourceCard prices. Finished product purchase cards (genProductPurchaseCard) don't
-// count, the pulse is about the harbor leaning into a raw good, not about who
-// bought a finished Sachet. Read once, right before completePhase1 clears
-// purchasedCards/resourceCards, and relayed to the server (see
-// src/lib/usePhaseSync.ts) so it can fold this captain's draw into the
-// room wide tally the next round's pulse is built from.
+// summed by raw good only, the same goods genResourceCard prices. Cards of
+// finished goods (genProductPurchaseCard) don't count: the pulse is about the
+// harbor leaning into a raw good, not about who bought a Sachet. Read once,
+// right before completePhase1 clears purchasedCards and resourceCards, and
+// relayed to the server (see src/lib/usePhaseSync.ts) so it can fold this
+// captain's draw into the room wide tally the next round's pulse is built from.
 export function tallyPurchasesByResource(
   state: GameState,
 ): Record<string, number> {
@@ -375,7 +375,6 @@ export function purchaseCard(
         total: cost,
       },
     });
-    logs.push({ key: "market.vatTip" });
   } else {
     const lots = card.resources.map((r) => ({
       type: r.type,
@@ -386,14 +385,16 @@ export function purchaseCard(
       key: "market.bought",
       params: { port: card.port, lots, total: cost },
     });
-    // Worded for any source: a module (Smuggler's Hold, Kiln Cellar, Foreign
-    // Quarter Pass) cuts the price just as often as a boon does.
-    if (cost < card.totalCost)
-      logs.push({
-        key: "market.saved",
-        params: { gold: card.totalCost - cost },
-      });
   }
+  // Worded for any source: a module (Smuggler's Hold, Kiln Cellar, Foreign
+  // Quarter Pass) cuts the price just as often as a boon does. Finished goods
+  // take the percentage discounts too, so both kinds of card say it.
+  if (cost < card.totalCost)
+    logs.push({
+      key: "market.saved",
+      params: { gold: card.totalCost - cost },
+    });
+  if (card.isProductCard) logs.push({ key: "market.vatTip" });
   logs.push({ key: "market.batches", params: { n: state.purchaseCount } });
 }
 

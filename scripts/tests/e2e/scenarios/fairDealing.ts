@@ -246,10 +246,7 @@ export async function run(baseUrl: string): Promise<void> {
         .waitFor({ timeout: 8000 });
       const host = await aboard(baseUrl, alice, horizon.id);
       host.emit("room:start", { roomId: horizon.id });
-      await page
-        .getByRole("button", { name: /Sail Here/ })
-        .first()
-        .waitFor({ timeout: 8000 });
+      await page.locator(".pm-port").first().waitFor({ timeout: 8000 });
       host.disconnect();
       // Long enough for the opening's own save to land first.
       await pause(1500);
@@ -261,11 +258,8 @@ export async function run(baseUrl: string): Promise<void> {
       ).then(() => alice.getGameState(horizon.id));
       // Clicked inside the page, so the two land well within one autosave.
       const press = (el: HTMLElement) => el.click();
-      const sail = page.locator("button:enabled", { hasText: "Set Sail" });
-      await page
-        .getByRole("button", { name: /Sail Here/ })
-        .first()
-        .evaluate(press);
+      const sail = page.locator("button:enabled", { hasText: "Set sail for" });
+      await page.locator(".pm-port").first().evaluate(press);
       // A port may hold a Tiding, which has to be answered before sailing.
       const answer = page.locator("[data-tiding-choice]:enabled").first();
       await sail.or(answer).first().waitFor();

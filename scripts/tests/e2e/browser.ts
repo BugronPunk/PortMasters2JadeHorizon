@@ -9,6 +9,7 @@ import {
   type Browser,
   type BrowserContext,
   type BrowserContextOptions,
+  type Locator,
   type Page,
 } from "playwright";
 import { SESSION_COOKIE_NAME } from "../../../src/lib/auth";
@@ -75,4 +76,21 @@ export async function openAuthedPage(
   await page.goto(baseUrl, { waitUntil: "networkidle" });
   await dismissTutorialIfPresent(page);
   return { context, page };
+}
+
+// The step of a round the captain stands at. The track along the top names
+// every step at once, so only the heading on the stage can say which it is.
+export function atStep(page: Page, name: string): Locator {
+  return page.getByRole("heading", { name, exact: true });
+}
+
+// Picks the first port on the Sea Chart, answers the Tiding it may carry,
+// and sails.
+export async function sailToFirstPort(page: Page): Promise<void> {
+  await page.locator(".pm-port").first().click();
+  const sail = page.getByRole("button", { name: /^Set sail for/ });
+  const tiding = page.locator("[data-tiding-choice]:enabled").first();
+  await sail.waitFor({ timeout: 5000 });
+  if (await tiding.isVisible()) await tiding.click();
+  await sail.click();
 }

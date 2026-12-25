@@ -7,7 +7,7 @@ import { QuantityInput } from "@/components/ui/quantityInput";
 import { WORKER_TYPES, edictById } from "@/lib/game/constants";
 import { useLocale, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
-import { bracketed, uiString } from "@/lib/i18n/strings";
+import { uiString } from "@/lib/i18n/strings";
 import { roundsFor } from "@/lib/game/difficulty";
 import {
   arrearsDue,
@@ -156,7 +156,7 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
           >
             <ShieldCheck />
             {canEscort
-              ? `${uiString("hire_escort", locale)}${bracketed(`${escortCost} ${uiString("gold", locale)}`, locale)}`
+              ? `${uiString("hire_escort", locale)}${zh ? "，" : ", "}${escortCost} ${uiString("gold", locale)}`
               : uiString("escorts_forbidden", locale)}
           </Button>
         </div>
@@ -443,7 +443,7 @@ function SettlementBills({
                   {zh ? "金币，向另一位船长借入" : "Gold from another captain"}
                 </span>
                 <Button onClick={() => aid.post(requestAmount)}>
-                  {zh ? "🆘 请求援助" : "🆘 Request Help"}
+                  {zh ? "请求援助" : "Request Help"}
                 </Button>
               </div>
             )}
@@ -477,9 +477,7 @@ function SettlementBills({
                       disabled={!canHelp}
                       onClick={() => aid.help(r.id)}
                     >
-                      {zh
-                        ? `🤝 借出 ${r.amount} 金币`
-                        : `🤝 Lend ${r.amount} Gold`}
+                      {zh ? `借出 ${r.amount} 金币` : `Lend ${r.amount} Gold`}
                     </Button>
                   </li>
                 );
@@ -533,9 +531,7 @@ function SettlementBills({
                         disabled={!canBack}
                         onClick={() => backing.offer(l.debtId, pledge)}
                       >
-                        {zh
-                          ? `🛡️ 担保 ${pledge} 金币`
-                          : `🛡️ Back ${pledge} Gold`}
+                        {zh ? `担保 ${pledge} 金币` : `Back ${pledge} Gold`}
                       </Button>
                     </div>
                   </li>
@@ -556,8 +552,10 @@ function SettlementBills({
         members={members}
         idleLabel={
           canAfford
-            ? `💸 ${zh ? "结算费用：" : "Settle Bills: "}${totalDue} ${uiString("gold", locale)}`
-            : `⚠️ ${zh ? "强制支付" : "Force Pay"} (${game.money}/${totalDue} ${uiString("gold", locale)})`
+            ? `${zh ? "结算费用：" : "Settle Bills, "}${totalDue} ${uiString("gold", locale)}`
+            : zh
+              ? `强制支付（有 ${game.money} 金币，应付 ${totalDue}）`
+              : `Force Pay, ${game.money} of ${totalDue} Gold`
         }
         idleVariant="gold"
         onConfirm={() => phaseSync.markReady((g, l) => finishSettlement(g, l))}

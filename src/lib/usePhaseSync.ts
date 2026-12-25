@@ -382,7 +382,13 @@ export function usePhaseSync(
   }, [socket, authed, loaded, roomId]);
 
   const markReady = useCallback(
-    (fn: (g: GameState, logs: LogLine[]) => void) => {
+    (
+      fn: (g: GameState, logs: LogLine[]) => void,
+      // What the captain settles on the way out: the lots and the orders they
+      // had marked. It happens now, not when the room moves on, since the
+      // harbor reads what was bought at that moment.
+      first?: (g: GameState, logs: LogLine[]) => void,
+    ) => {
       // A solo captain is the whole room, so there is nobody to vote with and
       // nothing to wait for: run the transition now. The server's ready
       // protocol is already skipped for solo rooms; this is the client half
@@ -390,10 +396,14 @@ export function usePhaseSync(
       if (solo) {
         pendingFn.current = null;
         setWaiting(false);
-        act(fn);
+        act((g, logs) => {
+          first?.(g, logs);
+          fn(g, logs);
+        });
         return;
       }
       if (!socket) return;
+      if (first) act(first);
       pendingFn.current = fn;
       setWaiting(true);
       const vote = () =>
@@ -413,7 +423,10 @@ export function usePhaseSync(
         setTimeout(resolve, SAVE_BEFORE_VOTE_MS),
       );
       heldVote.current = fn;
-      void Promise.race([saveBeforeVote(), limit]).then(() => {
+      // What was settled a line above reaches the save once it has been drawn.
+      const drawn = new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const saved = drawn.then(() => saveBeforeVote());
+      void Promise.race([saved, limit]).then(() => {
         if (heldVote.current === fn) heldVote.current = null;
         if (pendingFn.current === fn) vote();
       });

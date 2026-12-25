@@ -67,16 +67,17 @@ export const COLORS: Record<string, string> = {
 // protanopia or deuteranopia (reds, greens, and browns collapsing toward
 // each other) as far apart as possible. Anchored on the Okabe and Ito
 // palette, a widely cited set of hues confirmed distinguishable under
-// every common form of color vision deficiency. Selecting it changes
+// every common form of color vision deficiency. The seven founding goods share
+// nearly every order, so each two of them are held apart by measure in
+// scripts/tests/unit.preferences.ts. Selecting it changes
 // nothing about game rules, balance, or what any other captain sees, only
 // how one captain's own client renders a color already being shown to
-// them anyway; see useColorPreference in src/lib/useColorPreference.ts
-// for where a player turns it on.
+// them anyway. A captain turns it on in Settings (src/lib/preferences.ts).
 export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
   Gold: "#E8A33D",
-  Hemp: "#A67C52",
+  Hemp: "#7A5430",
   Silk: "#CC79A7",
-  Tea: "#009E73",
+  Tea: "#00936A",
   "Linen Clothes": "#0072B2",
   "Cotton Clothes": "#56B4E9",
   Brocade: "#D55E00",
@@ -444,7 +445,7 @@ export const AID_REPUTATION_PER_GOLD = 1 / 5;
 // that works out to 96, 120 and 144, each worth five times its own number
 // in Gold lent, or ten times in Gold pledged and returned whole.
 //
-// On the longest tier this does pass 100, the Successful Merchant rating.
+// On the two longer tiers this passes 100, the Successful Merchant rating.
 // That is deliberate and not the loophole it looks like: Reputation earned
 // this way requires Gold, and Gold has to be traded for first. A captain
 // cannot lend their way up the ladder without having earned the stake to
@@ -608,7 +609,7 @@ export const ORIGINS: Origin[] = [
     nameZh: "丝绸世家",
     icon: "🎀",
     loadout: "A skilled Master Weaver, 6 extra Silk, 30 Gold less",
-    loadoutZh: "一位熟练纺织大师，6匹丝绸，少30金币",
+    loadoutZh: "一位熟练纺织大师，多6匹丝绸，少30金币",
     rule: "Loom line bonuses need one fewer piece.",
     ruleZh: "织造商路所需件数减一。",
     unlockLevel: 1,
@@ -1356,9 +1357,9 @@ export const BROKERS_FAVOR_UNLOCK_LEVEL = 5;
 export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 
 // [MANIFEST 02: Word on the Docks] A room wide race, layered alongside the
-// scheduled Emperor's Mandates above rather than replacing them: whichever
-// captain is first in the harbor to complete this many trade orders across
-// the whole voyage (cumulative, not per round, see GameState.
+// scheduled Emperor's Mandates (see difficulty.ts) rather than replacing them:
+// whichever captain is first in the harbor to complete this many trade orders
+// across the whole voyage (cumulative, not per round, see GameState.
 // totalOrdersCompleted) wins a flat Gold reward, announced to the room the
 // moment it happens. Deliberately tier independent, same reward and same
 // threshold on every difficulty, since the point is a spontaneous race
