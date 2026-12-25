@@ -121,7 +121,7 @@ export async function run(baseUrl: string): Promise<void> {
     });
     try {
       const { page } = here;
-      await atStep(page, "Artisan Management").waitFor({ timeout: 30_000 });
+      await atStep(page, "The workshops").waitFor({ timeout: 30_000 });
       await page.getByRole("button", { name: /Hire Weaver/i }).click();
       const box = there.page.getByPlaceholder(/Message the harbor/);
       await box.fill("Spare Silk, anyone?");

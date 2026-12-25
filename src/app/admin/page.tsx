@@ -15,7 +15,7 @@ import { useLocale } from "@/lib/i18n";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
 import { AdminConsole } from "@/components/portmasters/admin/AdminConsole";
 import { ClaimSeatCard } from "@/components/portmasters/admin/ClaimSeatCard";
-import { HarborScene } from "@/components/portmasters/HarborScene";
+import { Gate } from "@/components/portmasters/Gate";
 import { LocaleToggle } from "@/components/portmasters/LocaleToggle";
 import { StatusScreen } from "@/components/portmasters/StatusScreen";
 
@@ -103,9 +103,8 @@ export default function AdminPage() {
 
   if (view.kind === "claim") {
     return (
-      <main className="pm-auth pm-auth-single">
-        <HarborScene />
-        <div className="pm-auth-card">
+      <Gate>
+        <div className="pm-sheet pm-gate-card" data-sea-block>
           <div className="mb-3 flex items-center justify-between gap-3">
             <Link
               href="/"
@@ -122,7 +121,7 @@ export default function AdminPage() {
             onClaimed={() => onRoleChanged("admin")}
           />
         </div>
-      </main>
+      </Gate>
     );
   }
 

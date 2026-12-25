@@ -3,9 +3,8 @@
 import type { Act } from "@/lib/useGameSession";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { QuantityInput } from "@/components/ui/quantityInput";
-import { WORKER_TYPES, edictById } from "@/lib/game/constants";
-import { useLocale, tn } from "@/lib/i18n";
+import { ITEM_NAMES_ZH, WORKER_TYPES, edictById } from "@/lib/game/constants";
+import { useLocale, localeName, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { entityNameZh } from "@/lib/i18n/pricingText";
 import { uiString } from "@/lib/i18n/strings";
@@ -15,6 +14,7 @@ import {
   currentAssessment,
   activeChartTrait,
   activeEdict,
+  batchSize,
   describeDemand,
   describeDues,
   escortAvailable,
@@ -34,16 +34,20 @@ import {
   scaledDemand,
 } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
-import { cn } from "@/lib/utils";
-import { HandCoins, ShieldCheck, Skull } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
+import { Picto } from "../../Picto";
 import { Term } from "../../Term";
-import { Grid, Notice, StatTile } from "../../shared";
+import { GoodTile, Notice } from "../../shared";
+import { Stepper } from "../GoodPicker";
 import {
+  ActionBar,
   BoardError,
+  DraftCard,
+  DraftRow,
+  ForwardButton,
   PhaseHeader,
-  PhaseMark,
   ReadyFooter,
+  Sum,
   type Aid,
   type Backing,
   type PhaseSync,
@@ -98,11 +102,13 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
             ? `⚖️ 雇了护航，付完工钱和维护费后你只剩 ${leftWith} 金币，不够本回合考核所需的 ${goldNeeded} 金币。`
             : `⚖️ With an escort you would hold ${leftWith} Gold after wages and maintenance, short of the ${goldNeeded} Gold this round's Assessment needs.`
           : null;
+  // Neither way is taken before the captain has seen both. With one of them
+  // closed, or nothing to fear, the other is plainly the way.
+  const [picked, setPicked] = useState<"escort" | "sail" | null>(null);
+  const way = !canEscort || (safe && picked === null) ? "sail" : picked;
   return (
-    <div className="pm-phase pm-phase-center">
-      <PhaseMark
-        icon="🏴‍☠️"
-        tone="rose"
+    <div className="pm-phase">
+      <PhaseHeader
         title={zh ? "前方海盗出没" : "Pirate Waters Ahead"}
         lead={
           zh
@@ -111,11 +117,11 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
               : "本回合费用结算前，你的船队需要穿越险域。雇佣护航可确保安全通过，或冒险省下这笔钱。"
             : safe
               ? "Before this round's bills come due, your ship has to clear open water."
-              : "Before this round's bills come due, your ship has to clear open water. Hire an escort to sail through safely, or risk it and save the Gold."
+              : "Before the bills come due, your ship has to clear open water. Hire an escort, or risk it and save the Gold."
         }
       />
       {(leak || assessmentNote || fleetCover || windGuards) && (
-        <div className="grid w-full max-w-[44rem] gap-2 text-left">
+        <div className="pm-notices">
           {fleetCover && (
             <Notice tone="jade" icon="🛡️" data-fleet-escort>
               {fleetCover}
@@ -142,93 +148,79 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
           )}
         </div>
       )}
-      <Grid min="14rem" className="w-full max-w-[44rem] text-left">
-        <div className="pm-card" data-tone={canEscort ? "jade" : undefined}>
-          <StatTile
-            tone={canEscort ? "jade" : "ink"}
-            icon={<ShieldCheck />}
-            label={
-              canEscort
-                ? zh
-                  ? "安全通过，费用"
-                  : "Safe passage for"
-                : zh
-                  ? "本回合护航"
-                  : "Escorts this round"
-            }
-            value={
-              canEscort
-                ? `${escortCost} ${uiString("gold", locale)}`
-                : zh
-                  ? "无"
-                  : "None"
-            }
-          />
-          <p className="pm-wrap flex-1 text-xs text-muted-foreground">
-            {canEscort
-              ? zh
-                ? `护航费按当前金币（${game.money}）的比例计算，金币越少费用越低。`
-                : `Escort cost scales with your current Gold (${game.money}), so it's cheapest exactly when you have the least to lose.`
-              : uiString("admiralty_forbids", locale)}
-          </p>
-          <Button
-            size="lg"
-            className="w-full"
-            variant={canEscort && !safe ? "default" : "secondary"}
-            disabled={!canEscort}
-            onClick={() => act((g, l) => hireEscort(g, l))}
-          >
-            <ShieldCheck />
-            {canEscort
-              ? `${uiString("hire_escort", locale)}${zh ? "，" : ", "}${escortCost} ${uiString("gold", locale)}`
-              : uiString("escorts_forbidden", locale)}
-          </Button>
-        </div>
-        <div className="pm-card" data-tone={safe ? "jade" : "rose"}>
-          <StatTile
-            tone={safe ? "jade" : "rose"}
-            icon={safe ? <ShieldCheck /> : <Skull />}
-            label={zh ? "海盗发现你的概率" : "Chance pirates find you"}
-            value={`${raidPct}%`}
-          />
-          <p className="pm-wrap flex-1 text-xs text-muted-foreground">
-            {twice &&
-              (zh
-                ? "海寇再袭：海盗会搜寻两次，两次均已计入。"
-                : "Twice Woken: they look twice, and both looks are counted. ")}
-            {safe
-              ? zh
-                ? "本回合没有海盗能找到你，金币分文无忧。"
-                : "No pirates can find you this round, so your Gold is safe."
-              : raid.left > 0
-                ? zh
-                  ? `草船借箭：海盗若来，分文夺不走，留下的箭还能卖得 ${raid.left} 金币。`
-                  : `Borrowed Arrows: if they do, they take nothing, and their arrows sell for ${raid.left} Gold.`
-                : hasModule(game, "watertight_bulkheads")
-                  ? zh
-                    ? `一旦被发现，水密隔舱只容海盗夺走你一半的金币，即 ${raid.taken} 金币。`
-                    : `If they do, your Watertight Bulkheads hold them to half your Gold: ${raid.taken}.`
-                  : zh
-                    ? "一旦被发现，海盗会夺走你船上的全部金币。"
-                    : "If they do, they take all the Gold you have aboard."}
-          </p>
-          <Button
-            size="lg"
-            className="w-full"
-            variant={safe ? "default" : "secondary"}
-            onClick={() => act((g, l) => resolvePirateAttack(g, l))}
-          >
-            {safe ? <ShieldCheck /> : <Skull />}
-            {safe
-              ? zh
-                ? "扬帆启航"
-                : "Set Sail"
+      <DraftRow>
+        <DraftCard
+          icon="🛡️"
+          data-raid="escort"
+          title={zh ? "护航同行" : "Sail with an escort"}
+          figure={
+            canEscort
+              ? `${escortCost} ${uiString("gold", locale)}`
               : zh
+                ? "本回合无护航"
+                : "None this round"
+          }
+          selected={way === "escort"}
+          disabled={!canEscort}
+          onSelect={() => setPicked("escort")}
+        >
+          {canEscort
+            ? zh
+              ? `必定安全通过。护航费按当前金币（${game.money}）的比例计算，金币越少费用越低。`
+              : `Safe passage for certain. The fee scales with your current Gold (${game.money}), so it's cheapest exactly when you have the least to lose.`
+            : uiString("admiralty_forbids", locale)}
+        </DraftCard>
+        <DraftCard
+          icon="🏴‍☠️"
+          data-raid="sail"
+          title={zh ? "独自出航" : "Sail alone"}
+          figure={zh ? `${raidPct}% 遇袭` : `${raidPct}% raid`}
+          selected={way === "sail"}
+          onSelect={() => setPicked("sail")}
+        >
+          {twice &&
+            (zh
+              ? "海寇再袭：海盗会搜寻两次，两次均已计入。"
+              : "Twice Woken: they look twice, and both looks are counted. ")}
+          {safe
+            ? zh
+              ? "本回合没有海盗能找到你，金币分文无忧。"
+              : "No pirates can find you this round, so your Gold is safe."
+            : raid.left > 0
+              ? zh
+                ? `草船借箭：海盗若来，分文夺不走，留下的箭还能卖得 ${raid.left} 金币。`
+                : `Borrowed Arrows: if they find you, they take nothing, and their arrows sell for ${raid.left} Gold.`
+              : hasModule(game, "watertight_bulkheads")
+                ? zh
+                  ? `一旦被发现，水密隔舱只容海盗夺走你一半的金币，即 ${raid.taken} 金币。`
+                  : `If they find you, your Watertight Bulkheads hold them to half your Gold: ${raid.taken}.`
+                : zh
+                  ? "一旦被发现，海盗会夺走你船上的全部金币。"
+                  : "If they find you, they take all the Gold you have aboard."}
+        </DraftCard>
+      </DraftRow>
+      <ActionBar
+        note={way ? undefined : zh ? "请先选择一种" : "Choose how to sail"}
+      >
+        <ForwardButton
+          disabled={!way}
+          next={zh ? "接下来结算费用" : "The bills come next"}
+          aria-keyshortcuts="Control+Enter"
+          onClick={() =>
+            act((g, l) =>
+              way === "escort" ? hireEscort(g, l) : resolvePirateAttack(g, l),
+            )
+          }
+        >
+          {way === "escort"
+            ? `${uiString("hire_escort", locale)}${zh ? "，" : ", "}${escortCost} ${uiString("gold", locale)}`
+            : way === "sail" && !safe
+              ? zh
                 ? "冒险出航"
-                : "Set Sail Anyway"}
-          </Button>
-        </div>
-      </Grid>
+                : "Set Sail Anyway"
+              : uiString("set_sail", locale)}
+        </ForwardButton>
+      </ActionBar>
     </div>
   );
 }
@@ -285,207 +277,197 @@ function SettlementBills({
   );
   const [backAmounts, setBackAmounts] = useState<Record<string, number>>({});
 
+  const gold = uiString("gold", locale);
+  // What the day brought, told as it happened: the goods the looms finish
+  // tonight, how the ship came through, what the orders paid.
+  const arriving = new Map<string, number>();
+  for (const w of WORKER_TYPES)
+    for (const artisan of game.workers[w.id] ?? [])
+      if (artisan.task)
+        arriving.set(
+          artisan.task,
+          (arriving.get(artisan.task) ?? 0) + batchSize(game, artisan),
+        );
+  const delivered = game.completedOrders.length;
+
   return (
-    <div className="pm-phase">
+    <div className="pm-phase pm-settle">
       <PhaseHeader
-        icon="🔧"
-        tone="amber"
         title={uiString("phase_settlement", locale)}
         lead={
-          game.pirateAttackResolved
-            ? game.escortHired
-              ? zh
-                ? "🛡️ 已雇佣护航，本回合安全通过。"
-                : "🛡️ Escort hired, you sailed through safely this round."
-              : zh
-                ? "🌊 本回合未雇佣护航。"
-                : "🌊 You sailed without an escort this round."
-            : undefined
+          zh
+            ? "一日将尽，成品入舱，费用到期。"
+            : "The day is done. The goods come in and the bills come due."
         }
       />
 
-      {!game.solo && backing.error && (
-        <BoardError
-          text={localizeServerText(backing.error, locale)}
-          onClear={backing.clearError}
-        />
-      )}
-      {!game.solo && aid.error && (
-        <BoardError
-          text={localizeServerText(aid.error, locale)}
-          onClear={aid.clearError}
-        />
-      )}
-
-      <Grid min="18rem" data-flow>
-        <section className="pm-card gap-1" data-tone="amber">
-          <h3 className="text-base font-bold">
-            ⏳ {zh ? "本回合应付费用" : "Bills Due This Round"}
-          </h3>
-          <div className="pm-kv">
-            <span>
-              👥 <Term term="Wages">{uiString("wages", locale)}</Term> (
-              {nWorkers} {zh ? "位匠人" : `artisan${nWorkers !== 1 ? "s" : ""}`}
-              )
-            </span>
-            <span className="pm-num">
-              {wagesDue} {uiString("gold", locale)}
-            </span>
-          </div>
-          <div className="pm-kv">
-            <span>
-              🔧{" "}
-              <Term term="Maintenance">{uiString("maintenance", locale)}</Term>
-              {extras.map((extra) => (
-                <span key={extra.name} className="block text-xs">
-                  ↳{" "}
-                  <Term term={extra.name}>
-                    {zh ? (entityNameZh(extra.name) ?? extra.name) : extra.name}
-                  </Term>{" "}
-                  {extra.gold > 0 ? `+${extra.gold}` : `−${-extra.gold}`}{" "}
-                  {uiString("gold", locale)}
-                </span>
-              ))}
-            </span>
-            <span className="pm-num">
-              {maintCost} {uiString("gold", locale)}
-            </span>
-          </div>
-          <div className="pm-kv text-base">
-            <strong className="text-foreground">
-              💸 {zh ? "应付总计" : "Total Due"}
-            </strong>
-            <span className="pm-num text-amber-ink">
-              {totalDue} {uiString("gold", locale)}
-            </span>
-          </div>
-        </section>
-
-        <section className="pm-card gap-1">
-          <h3 className="text-base font-bold">
-            💹 {zh ? "资金概况" : "Balance Summary"}
-          </h3>
-          <div className="pm-kv">
-            <span>{uiString("round_revenue", locale)}</span>
-            <span className="pm-num text-jade-ink">
-              +{game.roundRevenue} {uiString("gold", locale)}
-            </span>
-          </div>
-          <div className="pm-kv">
-            <span>{zh ? "当前资金" : "Current Funds"}</span>
-            <span className="pm-num">
-              {game.money} {uiString("gold", locale)}
-            </span>
-          </div>
-          <div className="pm-kv text-base">
-            <strong className="text-foreground">
-              {zh ? "结算后" : "After Settlement"}
-            </strong>
-            <span
-              className={cn(
-                "pm-num",
-                balanceAfter >= 0 ? "text-jade-ink" : "text-vermilion-ink",
-              )}
-            >
-              {balanceAfter} {uiString("gold", locale)}
-            </span>
-          </div>
-        </section>
-
-        {assessment && assessmentDemand && (
-          <section className="pm-card gap-1" data-tone="gold">
-            <h3 className="text-base font-bold">
-              ⚖️{" "}
-              <Term term="Imperial Assessment">
-                {uiString("assessment", locale)}
-              </Term>{" "}
-              ·{" "}
-              {zh
-                ? `第 ${assessment.leg} 航段`
-                : `${uiString("leg", locale)} ${assessment.leg}`}
-              {assessment.final ? (zh ? "（终审）" : " (final)") : ""}
-            </h3>
-            <p className="pm-wrap text-sm font-semibold">
-              {describeDemand(assessmentDemand, locale)}
-            </p>
-            {describeDues(game, locale).map((line) => (
-              <p
-                key={line}
-                className="pm-wrap text-sm font-semibold text-vermilion-ink"
-              >
-                {line}
-              </p>
-            ))}
-            <p className="pm-wrap text-xs text-muted-foreground">
-              {zh
-                ? "在工钱和维护费结算后检查。"
-                : "Checked after the wages and maintenance above are paid."}
-              {assessmentEdict && (
+      <section
+        className="pm-sheet pm-ledger pm-scroll"
+        aria-label={zh ? "账目" : "The ledger"}
+        data-sea-block
+      >
+        <h3 className="pm-serif">
+          {zh
+            ? `第 ${game.currentRound} 回合账目`
+            : `The ledger, Round ${game.currentRound}`}
+        </h3>
+        <dl className="pm-sums">
+          <Sum
+            label={
+              delivered > 0 ? (
                 <>
-                  {" "}
-                  {assessmentEdict.icon}{" "}
-                  <Term term={assessmentEdict.name}>
-                    {tn(assessmentEdict, "name", locale)}
-                  </Term>
-                  : {tn(assessmentEdict, "desc", locale)}
+                  {zh ? "钱袋" : "In the purse"}
+                  <small>
+                    {zh
+                      ? `其中 ${game.roundRevenue} 来自今日订单`
+                      : `${game.roundRevenue} of it from today's orders`}
+                  </small>
                 </>
-              )}
-            </p>
-          </section>
+              ) : zh ? (
+                "钱袋"
+              ) : (
+                "In the purse"
+              )
+            }
+            value={game.money}
+          />
+          <div className="pm-sums-title">
+            {zh ? "本回合应付费用" : "Bills Due This Round"}
+          </div>
+          <Sum
+            label={
+              <>
+                <Term term="Wages">{uiString("wages", locale)}</Term>
+                {zh
+                  ? `，${nWorkers} 位匠人`
+                  : `, ${nWorkers} ${nWorkers === 1 ? "artisan" : "artisans"}`}
+              </>
+            }
+            value={-wagesDue}
+          />
+          <Sum
+            label={
+              <>
+                <Term term="Maintenance">
+                  {uiString("maintenance", locale)}
+                </Term>
+                {extras.map((extra) => (
+                  <small key={extra.name}>
+                    <Term term={extra.name}>
+                      {zh
+                        ? (entityNameZh(extra.name) ?? extra.name)
+                        : extra.name}
+                    </Term>{" "}
+                    {extra.gold > 0 ? `+${extra.gold}` : `−${-extra.gold}`}{" "}
+                    {gold}
+                  </small>
+                ))}
+              </>
+            }
+            value={-maintCost}
+          />
+          <Sum
+            total
+            label={zh ? "结算后" : "After Settlement"}
+            value={balanceAfter}
+          />
+        </dl>
+        {assessment && assessmentDemand && (
+          <div className="pm-ledger-court">
+            <Picto glyph="assessment" />
+            <div>
+              <p>
+                <strong>
+                  <Term term="Imperial Assessment">
+                    {uiString("assessment", locale)}
+                  </Term>
+                  {zh
+                    ? `，第 ${assessment.leg} 航段`
+                    : `, ${uiString("leg", locale)} ${assessment.leg}`}
+                  {assessment.final ? (zh ? "（终审）" : " (final)") : ""}
+                  {zh ? "：" : ": "}
+                </strong>
+                {describeDemand(assessmentDemand, locale)}
+              </p>
+              {describeDues(game, locale).map((line) => (
+                <p key={line} className="font-semibold text-vermilion-ink">
+                  {line}
+                </p>
+              ))}
+              <p>
+                {zh
+                  ? "在工钱和维护费结算后检查。"
+                  : "Checked after the wages and maintenance above are paid."}
+                {assessmentEdict && (
+                  <>
+                    {" "}
+                    <Term term={assessmentEdict.name}>
+                      {tn(assessmentEdict, "name", locale)}
+                    </Term>
+                    {zh ? "：" : ": "}
+                    {tn(assessmentEdict, "desc", locale)}
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="pm-settle-side">
+        {!game.solo && backing.error && (
+          <BoardError
+            text={localizeServerText(backing.error, locale)}
+            onClear={backing.clearError}
+          />
+        )}
+        {!game.solo && aid.error && (
+          <BoardError
+            text={localizeServerText(aid.error, locale)}
+            onClear={aid.clearError}
+          />
         )}
 
-        {/* A solo voyage has no harbor to ask for aid, and
-            nobody to back or be backed by, so none of these boards exist
-            there. */}
+        {/* A solo voyage has no harbor to ask for aid, and nobody to back or
+            be backed by, so none of these boards exist there. */}
         {!game.solo && !canAfford && (
-          <section className="pm-card" data-tone="rose">
-            <h3 className="flex items-center gap-2 text-base font-bold">
-              <HandCoins aria-hidden className="size-[1.2em] shrink-0" />
+          <section className="pm-sheet pm-help" data-sea-block>
+            <h3 className="pm-serif">
               {zh
                 ? "金币不够？向港内求助"
-                : "Short on Gold? Ask the Harbor for Help"}
+                : "Short on Gold? Ask the harbor for help"}
             </h3>
             {myRequest ? (
-              <div className="pm-row">
-                <span className="text-sm">
+              <div className="pm-help-row">
+                <span>
                   {zh ? (
                     <>
-                      🆘 正在等待船长借你 <b>{myRequest.amount} 金币</b>…
+                      正在等待船长借你 <b>{myRequest.amount} 金币</b>…
                     </>
                   ) : (
                     <>
-                      🆘 Waiting for a captain to lend you{" "}
+                      Waiting for a captain to lend you{" "}
                       <b>{myRequest.amount} Gold</b>…
                     </>
                   )}
                 </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-vermilion-ink"
-                  onClick={() => aid.cancel()}
-                >
+                <Button variant="secondary" onClick={() => aid.cancel()}>
                   {zh ? "取消" : "Cancel"}
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <QuantityInput
+              <div className="pm-help-row">
+                <Stepper
                   value={requestAmount}
-                  onCommit={setRequestAmount}
-                  min={1}
-                  aria-label={zh ? "请求的借款金额" : "Loan amount to request"}
-                  className="w-24"
+                  onChange={setRequestAmount}
+                  label={zh ? "请求的借款金额" : "Loan amount to request"}
                 />
-                <span className="min-w-0 flex-[1_1_7rem] text-muted-foreground">
-                  {zh ? "金币，向另一位船长借入" : "Gold from another captain"}
-                </span>
                 <Button onClick={() => aid.post(requestAmount)}>
                   {zh ? "请求援助" : "Request Help"}
                 </Button>
               </div>
             )}
-            <p className="pm-wrap text-xs text-muted-foreground">
+            <p className="pm-help-note">
               {zh
                 ? `若有人相助，借款会立即到账。你可以在航程结束前随时偿还，否则会在第 ${roundsFor(game.difficulty)} 回合自动扣除并转交给对方。`
                 : `A loan transfers instantly if someone helps. Repay it any time before the voyage ends, or it's deducted automatically at Round ${roundsFor(game.difficulty)} and handed to them.`}
@@ -494,108 +476,159 @@ function SettlementBills({
         )}
 
         {!game.solo && otherRequests.length > 0 && (
-          <section className="pm-card" data-tone="tide">
-            <h3 className="text-base font-bold">
-              {zh ? "🆘 求助中的船长" : "🆘 Captains Asking for Help"}
+          <section className="pm-sheet pm-help" data-sea-block>
+            <h3 className="pm-serif">
+              {zh ? "求助中的船长" : "Captains asking for help"}
             </h3>
-            <ul className="grid gap-2">
-              {otherRequests.map((r) => {
-                const canHelp = game.money >= r.amount;
-                return (
-                  <li key={r.id} className="pm-row">
-                    <span className="pm-wrap text-sm">
-                      <b>{r.fromName}</b> {zh ? "需要" : "needs"}{" "}
-                      <b className="pm-num text-vermilion-ink">
-                        {r.amount} {uiString("gold", locale)}
-                      </b>
-                    </span>
-                    <Button
-                      size="sm"
-                      variant={canHelp ? "default" : "secondary"}
-                      disabled={!canHelp}
-                      onClick={() => aid.help(r.id)}
-                    >
-                      {zh ? `借出 ${r.amount} 金币` : `Lend ${r.amount} Gold`}
-                    </Button>
-                  </li>
-                );
-              })}
+            <ul>
+              {otherRequests.map((r) => (
+                <li key={r.id} className="pm-help-row">
+                  <span className="pm-wrap">
+                    <b>{r.fromName}</b> {zh ? "需要" : "needs"}{" "}
+                    <b className="pm-num text-vermilion-ink">
+                      {r.amount} {gold}
+                    </b>
+                  </span>
+                  <Button
+                    disabled={game.money < r.amount}
+                    onClick={() => aid.help(r.id)}
+                  >
+                    {zh ? `借出 ${r.amount} 金币` : `Lend ${r.amount} Gold`}
+                  </Button>
+                </li>
+              ))}
             </ul>
           </section>
         )}
 
         {!game.solo && backableLoans.length > 0 && (
-          <section className="pm-card" data-tone="tide">
-            <h3 className="text-base font-bold">
-              {zh ? "🛡️ 可担保的借款" : "🛡️ Loans You Could Back"}
+          <section className="pm-sheet pm-help" data-sea-block>
+            <h3 className="pm-serif">
+              {zh ? "可担保的借款" : "Loans you could back"}
             </h3>
-            <ul className="grid gap-2">
+            <ul>
               {backableLoans.map((l) => {
                 const pledge = Math.min(
                   backAmounts[l.debtId] ?? l.amount,
                   l.amount,
                 );
-                const canBack = game.money >= pledge && pledge >= 1;
                 return (
-                  <li key={l.debtId} className="pm-row">
-                    <span className="pm-wrap text-sm">
+                  <li key={l.debtId} className="pm-help-row">
+                    <span className="pm-wrap">
                       <b>{l.lenderName}</b> {zh ? "借给" : "lent"}{" "}
                       <b>{l.borrowerName}</b>{" "}
                       <b className="pm-num text-vermilion-ink">
-                        {l.amount} {uiString("gold", locale)}
+                        {l.amount} {gold}
                       </b>
                     </span>
-                    <div className="flex items-center gap-2">
-                      <QuantityInput
-                        value={pledge}
-                        onCommit={(v) =>
-                          setBackAmounts((prev) => ({
-                            ...prev,
-                            [l.debtId]: Math.min(v, l.amount),
-                          }))
-                        }
-                        min={1}
-                        max={l.amount}
-                        aria-label={
-                          zh
-                            ? `为${l.lenderName}借给${l.borrowerName}的借款担保多少金币`
-                            : `Gold to pledge backing ${l.lenderName}'s loan to ${l.borrowerName}`
-                        }
-                        className="h-(--control-h-sm) w-20"
-                      />
-                      <Button
-                        size="sm"
-                        variant={canBack ? "default" : "secondary"}
-                        disabled={!canBack}
-                        onClick={() => backing.offer(l.debtId, pledge)}
-                      >
-                        {zh ? `担保 ${pledge} 金币` : `Back ${pledge} Gold`}
-                      </Button>
-                    </div>
+                    <Stepper
+                      value={pledge}
+                      onChange={(v) =>
+                        setBackAmounts((prev) => ({
+                          ...prev,
+                          [l.debtId]: Math.min(v, l.amount),
+                        }))
+                      }
+                      max={l.amount}
+                      label={
+                        zh
+                          ? `为${l.lenderName}借给${l.borrowerName}的借款担保多少金币`
+                          : `Gold to pledge backing ${l.lenderName}'s loan to ${l.borrowerName}`
+                      }
+                    />
+                    <Button
+                      disabled={game.money < pledge || pledge < 1}
+                      onClick={() => backing.offer(l.debtId, pledge)}
+                    >
+                      {zh ? `担保 ${pledge} 金币` : `Back ${pledge} Gold`}
+                    </Button>
                   </li>
                 );
               })}
             </ul>
-            <p className="pm-wrap text-xs text-muted-foreground">
+            <p className="pm-help-note">
               {zh
                 ? "担保的金币会立即托管，仅在借款真正违约时动用，且以你的担保额为限。若始终无需动用，金币会全额退回，并附上一笔声望奖励。"
                 : "Pledged Gold is escrowed now, only spent if the loan actually defaults, up to what you pledged. Never called on? It all comes back, plus a small Reputation bonus."}
             </p>
           </section>
         )}
-      </Grid>
+
+        <ul className="pm-day">
+          {[...arriving].map(([good, n]) => (
+            <li key={good} className="pm-ink" data-sea-block>
+              <GoodTile item={good} />
+              <span>
+                <strong>
+                  {localeName(good, ITEM_NAMES_ZH, locale)} ×{n}
+                </strong>
+                <span>
+                  {zh ? "今晚完工入舱" : "Finished tonight, into the hold"}
+                </span>
+              </span>
+            </li>
+          ))}
+          {game.pirateAttackResolved && (
+            <li className="pm-ink" data-sea-block>
+              <span className="pm-tracker-mark" aria-hidden>
+                <Picto glyph={game.escortHired ? "🛡️" : "🌊"} />
+              </span>
+              <span>
+                <strong>
+                  {game.escortHired
+                    ? zh
+                      ? "护航同行"
+                      : "Escort hired"
+                    : zh
+                      ? "独自出航"
+                      : "No escort"}
+                </strong>
+                <span>
+                  {game.escortHired
+                    ? zh
+                      ? "本回合安全通过"
+                      : "You sailed through safely"
+                    : zh
+                      ? "本回合未雇佣护航"
+                      : "You sailed alone this round"}
+                </span>
+              </span>
+            </li>
+          )}
+          {delivered > 0 && (
+            <li className="pm-ink" data-sea-block>
+              <span className="pm-tracker-mark" aria-hidden>
+                <Picto glyph="orders" />
+              </span>
+              <span>
+                <strong>
+                  {zh
+                    ? `交付 ${delivered} 笔订单`
+                    : `${delivered} ${delivered === 1 ? "order" : "orders"} delivered`}
+                </strong>
+                <span>
+                  {zh
+                    ? `收入 ${game.roundRevenue} 金币`
+                    : `They paid ${game.roundRevenue} Gold`}
+                </span>
+              </span>
+            </li>
+          )}
+        </ul>
+      </div>
 
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
         idleLabel={
           canAfford
-            ? `${zh ? "结算费用：" : "Settle Bills, "}${totalDue} ${uiString("gold", locale)}`
+            ? zh
+              ? `结算费用，${totalDue} 金币`
+              : `Settle bills, ${totalDue} Gold`
             : zh
-              ? `强制支付（有 ${game.money} 金币，应付 ${totalDue}）`
-              : `Force Pay, ${game.money} of ${totalDue} Gold`
+              ? `强制支付，${game.money} / ${totalDue}`
+              : `Force Pay, ${game.money} of ${totalDue}`
         }
-        idleVariant="gold"
         onConfirm={() => phaseSync.markReady((g, l) => finishSettlement(g, l))}
       />
     </div>

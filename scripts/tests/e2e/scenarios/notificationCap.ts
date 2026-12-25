@@ -8,12 +8,12 @@
 // handed out by the reducer before trimming, instead of a length diff).
 //
 // This scenario proves it end to end: push the ledger well past 500
-// entries via real button clicks in a real browser, then attempt an
-// action that should log a message, and confirm the toast still fires.
+// entries via real button clicks in a real browser, then do one more thing
+// that writes a line, and confirm the toast still fires.
 import type { LogLine } from "../../../../src/lib/game/logEntry";
-import { suite, test, assert } from "../harness";
+import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import {
   createInitialGameState,
   type GameState,
@@ -26,7 +26,7 @@ function buildShortageState(): GameState {
   g.phase = "worker_mgmt";
   g.money = 50000; // covers 250+ severance cycles without going bankrupt
   hireWorker(g, "weaver", logs);
-  g.inventory.Hemp = 1; // insufficient for Linen Clothes, which needs 2
+  g.inventory.Hemp = 1; // one short of Linen Clothes, which needs 2
   return g;
 }
 
@@ -47,16 +47,13 @@ export async function run(baseUrl: string): Promise<void> {
 
   const { context, page } = await openAuthedPage(baseUrl, client);
   try {
-    await test("lands on Artisan Management with the crafted state", async () => {
-      const body = await page.textContent("body");
-      assert(
-        !!body && body.includes("Artisan Management"),
-        "expected the crafted save to land on the WorkerMgmt phase",
-      );
+    await test("lands on the workshops with the crafted state", async () => {
+      await atStep(page, "The workshops").waitFor({ timeout: 10_000 });
     });
 
-    const hireBtn = page.getByRole("button", { name: /Hire Master Weaver/i });
-    const dismissBtn = page.getByRole("button", { name: /Dismiss, 12/i });
+    const weavers = page.locator(".pm-artisan-weaver");
+    const hireBtn = weavers.getByRole("button", { name: /^Hire/ });
+    const dismissBtn = weavers.getByRole("button", { name: /^Dismiss/ });
 
     await test("push the ledger past its 500 entry cap via real clicks", async () => {
       // 2 log lines per cycle (hire + dismiss) x 255 = ~510, safely past 500.
@@ -67,28 +64,38 @@ export async function run(baseUrl: string): Promise<void> {
       }
     });
 
-    await test("toast still fires for a shortage attempt past the cap", async () => {
-      await page.getByRole("button", { name: /Make Linen Clothes/i }).click();
-      await page.waitForTimeout(500);
-      const toastVisible =
-        (await page.locator("text=Captain's Ledger").count()) > 0;
+    await test("the toast still fires for a new line past the cap", async () => {
+      // The last click's own toast may still be up, so it goes first.
+      const toast = page.locator(".pm-news");
+      if (await toast.isVisible())
+        await toast.getByRole("button", { name: /dismiss/i }).click();
+      await toast.waitFor({ state: "detached", timeout: 5000 });
+      await hireBtn.click();
+      await toast.waitFor({ timeout: 5000 }).catch(() => {});
       assert(
-        toastVisible,
+        await toast.isVisible(),
         "expected the Captain's Ledger toast to appear even once the ledger array saturated its cap",
       );
-      const toastText = await page
-        .locator("text=Captain's Ledger")
-        .locator("..")
-        .textContent();
+      const says = (await toast.textContent()) ?? "";
       assert(
-        !!toastText &&
-          toastText.includes("Material shortage to produce Linen Clothes"),
-        `expected the shortage message in the toast, got: ${toastText}`,
+        says.includes("Captain's Ledger") && says.includes("Weaver"),
+        `expected the toast to tell of the hire, got: ${says}`,
       );
+    });
+
+    await test("a recipe short of material says by how much, and takes nothing", async () => {
+      const recipe = weavers.getByRole("button", {
+        name: /Make Linen Clothes/,
+      });
+      const says = (await recipe.textContent()) ?? "";
       assert(
-        !!toastText && toastText.includes("Hemp 1/2"),
-        `expected the toast to name the short material and amounts, got: ${toastText}`,
+        says.includes("Needs 1 more Hemp"),
+        `expected the recipe to name what is short, got: ${says}`,
       );
+      const before = await weavers.textContent();
+      await recipe.click({ force: true });
+      await page.waitForTimeout(300);
+      assertEqual(await weavers.textContent(), before, "the weavers");
     });
   } finally {
     await context.close();

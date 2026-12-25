@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, BellOff, ChevronRight } from "lucide-react";
+import { BellOff, ChevronRight } from "lucide-react";
 import {
   Dialog,
   DialogBody,
@@ -54,7 +54,7 @@ export function NewsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="pm-news-dialog">
-        <DialogHeader icon={<Bell />}>
+        <DialogHeader icon="🔔">
           <DialogTitle>{uiString("notifications", locale)}</DialogTitle>
           <DialogDescription>
             {zh

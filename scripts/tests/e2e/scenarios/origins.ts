@@ -3,12 +3,12 @@
 // The pure suites prove what each origin does. This scenario proves the
 // screens it needs: the Emperor's two demands on the Sea Chart, which hold
 // the ship until one is chosen, the Prince's tray, where a curio goes ashore
-// instead of coming aboard, and the Wind Keeper's two boons in the Ship
-// panel. A fresh account cannot sail as any of them, so each voyage is set up
+// instead of coming aboard, and the Wind Keeper's two boons on the
+// ship's page. A fresh account cannot sail as any of them, so each voyage is set up
 // here and saved to the captain's own room.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { atStep, openAuthedPage } from "../browser";
+import { atStep, fromMenu, openAuthedPage } from "../browser";
 import { ORIGINS, type OriginId } from "../../../../src/lib/game/constants";
 import {
   createInitialGameState,
@@ -104,11 +104,12 @@ export async function run(baseUrl: string): Promise<void> {
     dealCurioOffer(game, []);
     const { context, page } = await sailing(baseUrl, "Prince", game);
     try {
-      const give = page.getByRole("button", { name: "Hand this over" });
-      await give.first().waitFor({ timeout: 30_000 });
-      assertEqual(await give.count(), 4, "expected all four on the tray");
-      await give.first().click();
-      await give.first().waitFor({ state: "detached", timeout: 5000 });
+      const tray = page.locator("[data-draft]");
+      await tray.first().waitFor({ timeout: 30_000 });
+      assertEqual(await tray.count(), 4, "expected all four on the tray");
+      await tray.first().click();
+      await page.getByRole("button", { name: /^Hand over / }).click();
+      await tray.first().waitFor({ state: "detached", timeout: 5000 });
     } finally {
       await context.close();
     }
@@ -129,9 +130,8 @@ export async function run(baseUrl: string): Promise<void> {
     const second = draft();
     const { context, page } = await sailing(baseUrl, "Keeper", game);
     try {
-      await page
-        .getByRole("button", { name: "Ship", exact: true })
-        .click({ timeout: 30_000 });
+      await page.locator(".pm-menu").waitFor({ timeout: 30_000 });
+      await fromMenu(page, "Hold");
       const effects = page.locator(".pm-effect-list").first();
       await effects.waitFor({ timeout: 5000 });
       const text = (await effects.textContent()) ?? "";

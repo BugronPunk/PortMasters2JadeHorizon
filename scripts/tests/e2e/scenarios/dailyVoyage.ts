@@ -9,7 +9,7 @@ import { io, type Socket } from "socket.io-client";
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
-import { atStep, openAuthedPage } from "../browser";
+import { atStep, fromMenu, openAuthedPage } from "../browser";
 import { SESSION_COOKIE_NAME } from "../../../../src/lib/auth";
 import type { OriginId } from "../../../../src/lib/game/constants";
 import { utcDayKey } from "../../../../src/lib/game/checkin";
@@ -23,11 +23,13 @@ import type { DailyResponse } from "../../../../src/lib/api";
 // the chart opens just as it does for every other origin.
 async function reachSeaChart(page: Page) {
   const chart = atStep(page, "The Sea Chart");
-  const take = page.getByRole("button", { name: /Take this Curio/i }).first();
+  const take = page.locator("[data-draft]:enabled").first();
   const pass = page.getByRole("button", { name: /Continue to the Sea Chart/i });
   await chart.or(take).or(pass).first().waitFor({ timeout: 30_000 });
-  if (await take.isVisible()) await take.click();
-  else if (await pass.isVisible()) await pass.click();
+  if (await take.isVisible()) {
+    await take.click();
+    await page.getByRole("button", { name: /^(Take|Hand over) / }).click();
+  } else if (await pass.isVisible()) await pass.click();
   await chart.waitFor({ timeout: 30_000 });
 }
 
@@ -280,9 +282,7 @@ export async function run(baseUrl: string): Promise<void> {
         !!body && body.includes("Tide Rest Harbor"),
         "expected the new room to be restored first",
       );
-      await session.page
-        .getByRole("button", { name: "Leave", exact: true })
-        .click();
+      await fromMenu(session.page, "Leave");
       const card = session.page.locator("[data-daily-card]");
       await card.waitFor({ timeout: 15_000 });
       await session.page
@@ -463,9 +463,7 @@ export async function run(baseUrl: string): Promise<void> {
         0,
         "expected no restart on a Daily Voyage",
       );
-      await session.page
-        .getByRole("button", { name: "Settings", exact: true })
-        .click();
+      await fromMenu(session.page, "Settings");
       const commandRestart = session.page.getByRole("button", {
         name: "Restart",
         exact: true,

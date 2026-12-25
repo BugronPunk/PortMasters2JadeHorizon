@@ -6,9 +6,9 @@
 // desync bug would live (one captain's client racing ahead of, or never
 // hearing from, another's), and it's untestable without two real browser
 // sessions talking to the same live server. This scenario drives two.
-import { suite, test, assert } from "../harness";
+import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { atStep, openAuthedPage } from "../browser";
+import { atMarket, atStep, lockInBoon, openAuthedPage } from "../browser";
 
 export async function run(baseUrl: string): Promise<void> {
   suite("E2E: the room wide ready gate actually waits for every captain");
@@ -27,32 +27,29 @@ export async function run(baseUrl: string): Promise<void> {
   const { context: ctxA, page: pageA } = await openAuthedPage(baseUrl, host);
   const { context: ctxB, page: pageB } = await openAuthedPage(baseUrl, guest);
   try {
-    await test("host's Start the Voyage arms once a second captain has joined", async () => {
-      const btn = pageA.getByRole("button", { name: /Start the Voyage/i });
+    await test("host's way to sea opens once a second captain has joined", async () => {
+      const btn = pageA.getByRole("button", { name: /^Set sail with 2/ });
       await btn.waitFor({ state: "visible", timeout: 8000 });
       assert(
         await btn.isEnabled(),
-        "expected the host's Start button to be enabled once the room has 2 members",
+        "expected the host's button to be enabled once the room has 2 members",
       );
     });
 
     await test("the other captain cannot start; sees a waiting state instead", async () => {
       await pageB
-        .getByRole("button", { name: /Waiting for host/i })
+        .getByRole("button", { name: /Waiting for the host/ })
         .waitFor({ state: "visible", timeout: 8000 });
     });
 
     await test("starting the voyage moves both captains to the Boon Draft", async () => {
-      await pageA.getByRole("button", { name: /Start the Voyage/i }).click();
+      await pageA.getByRole("button", { name: /^Set sail with 2/ }).click();
       await atStep(pageA, "The Navigator's Compass").waitFor({ timeout: 8000 });
       await atStep(pageB, "The Navigator's Compass").waitFor({ timeout: 8000 });
     });
 
     await test("one captain locking in a boon does not advance the room alone", async () => {
-      await pageA
-        .getByRole("button", { name: /Lock In Boon/i })
-        .first()
-        .click();
+      await lockInBoon(pageA);
       await pageA.getByText("Boon Locked In").waitFor({ timeout: 5000 });
       await pageA
         .getByText("1/2 ready", { exact: true })
@@ -70,21 +67,18 @@ export async function run(baseUrl: string): Promise<void> {
       );
     });
 
-    await test("the second captain locking in advances both to Phase 1 together", async () => {
-      await pageB
-        .getByRole("button", { name: /Lock In Boon/i })
-        .first()
-        .click();
-      await atStep(pageA, "Port Purchase").waitFor({ timeout: 8000 });
-      await atStep(pageB, "Port Purchase").waitFor({ timeout: 8000 });
+    await test("the second captain locking in advances both to the market together", async () => {
+      await lockInBoon(pageB);
+      await atMarket(pageA).waitFor({ timeout: 8000 });
+      await atMarket(pageB).waitFor({ timeout: 8000 });
     });
 
     await test("Ctrl+Enter moves both captains on, one phase at a time", async () => {
       for (const next of [
-        /Finish Barter/i,
-        /Done here, on to trade/i,
-        /Continue without trading/i,
-        /Set Sail Anyway/i,
+        /Finish barter/,
+        /Continue to trade/,
+        /Continue without trading/,
+        /Choose how to sail/,
       ]) {
         for (const page of [pageA, pageB])
           await page.keyboard.press("Control+Enter");
@@ -95,14 +89,35 @@ export async function run(baseUrl: string): Promise<void> {
       }
     });
 
-    await test("Ctrl+Enter meets the raid first, and only then settles the bills", async () => {
+    await test("Ctrl+Enter waits at the raid for a choice, and does what the button says", async () => {
       const bills = "Bills Due This Round";
+      const purse = pageA.locator(".pm-vital-value").first();
+      for (const page of [pageA, pageB])
+        await page.keyboard.press("Control+Enter");
+      await pageA.waitForTimeout(500);
+      for (const page of [pageA, pageB])
+        assert(
+          await atStep(page, "Pirate Waters Ahead").isVisible(),
+          "expected the keys to choose nothing by themselves",
+        );
+      // One hires the escort, and has to be charged for it.
+      await pageA.locator('[data-raid="escort"]').click();
+      const hire = pageA.getByRole("button", { name: /^Hire Escort/ });
+      const fee = Number((await hire.innerText()).match(/\d+/)?.[0]);
+      const before = Number(await purse.innerText());
+      await pageB.locator('[data-raid="sail"]').click();
+      await pageB.getByRole("button", { name: /Set Sail Anyway/ }).waitFor();
       // Pressed on the raid it used to vote ready for all of Settlement, so
       // the harbor could sail on without this captain's bills.
       for (const page of [pageA, pageB]) {
         await page.keyboard.press("Control+Enter");
         await page.getByText(bills).waitFor({ timeout: 8000 });
       }
+      assertEqual(
+        Number(await purse.innerText()),
+        before - fee,
+        "the purse after an escort was hired",
+      );
       for (const page of [pageA, pageB])
         await page.keyboard.press("Control+Enter");
       // A raid that struck may have ended a voyage, so this asks only that
@@ -141,26 +156,15 @@ export async function run(baseUrl: string): Promise<void> {
       assert(saved, "expected the lobby to be on record before leaving it");
 
       await away.page.goto("about:blank");
-      await here.page
-        .getByRole("button", { name: /Start the Voyage/i })
-        .click();
-      const compass = "🧭 The Navigator's Compass";
-      await here.page
-        .getByText(compass, { exact: true })
-        .waitFor({ timeout: 8000 });
+      await here.page.getByRole("button", { name: /^Set sail with 2/ }).click();
+      const compass = "The Navigator's Compass";
+      await atStep(here.page, compass).waitFor({ timeout: 8000 });
 
       await away.page.goto(baseUrl, { waitUntil: "networkidle" });
-      await away.page
-        .getByText(compass, { exact: true })
-        .waitFor({ timeout: 8000 });
+      await atStep(away.page, compass).waitFor({ timeout: 8000 });
+      for (const { page } of [here, away]) await lockInBoon(page);
       for (const { page } of [here, away]) {
-        await page
-          .getByRole("button", { name: /Lock In Boon/i })
-          .first()
-          .click();
-      }
-      for (const { page } of [here, away]) {
-        await atStep(page, "Port Purchase").waitFor({ timeout: 8000 });
+        await atMarket(page).waitFor({ timeout: 8000 });
       }
     } finally {
       await here.context.close();

@@ -26,6 +26,14 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--secondary)_90%,var(--foreground))]",
         ghost:
           "text-foreground/80 hover:bg-secondary hover:text-foreground disabled:border-transparent disabled:bg-transparent",
+        // Written on the harbor painting itself: a small pane of the same dark
+        // glass as the dock.
+        ink: "pm-ink pm-stage-tool border-0",
+        // On that glass: a slip of paper for the one thing to do there, and a
+        // lighter pane for anything beside it.
+        paper:
+          "[font-palette:normal] bg-[#f8faf5] text-[#0d3b36] hover:bg-white",
+        glass: "bg-white/14 text-[#fdf8ec] hover:bg-white/22",
         link: "text-jade-ink underline-offset-4 hover:underline disabled:border-transparent disabled:bg-transparent",
       },
       size: {
@@ -34,6 +42,15 @@ const buttonVariants = cva(
         lg: "min-h-(--control-h-lg) px-6 py-2 text-base",
         icon: "size-(--control-h) p-0 text-base",
         "icon-sm": "size-(--control-h-sm) p-0 text-sm",
+        // The three that stand on the harbor of a voyage. Their type follows
+        // the painting around them and not the size of a form.
+        // What a step offers beside its heading.
+        tool: "min-h-[max(3.3rem,var(--control-h))] gap-2 rounded-[1.1rem] px-(--tool-pad,1.25rem) py-1.5 text-[max(1.12rem,12px*var(--text-scale,1))]",
+        // The one thing to do on a card.
+        card: "min-h-[max(3.7rem,var(--control-h))] rounded-[1rem] px-5 py-1.5 text-[1.2rem]",
+        // The dock's own button, whose measures depend on the shape of the
+        // screen (.pm-forward in styles/frame.css).
+        dock: "pm-forward justify-between gap-4 rounded-(--act-radius) border-0 text-start",
       },
     },
     defaultVariants: {

@@ -4,6 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
+import { Mark } from "@/components/portmasters/Picto";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
 
@@ -105,7 +106,7 @@ function DialogHeader({
     >
       {icon && (
         <span className="pm-icon" aria-hidden>
-          {icon}
+          <Mark of={icon} />
         </span>
       )}
       <div className="min-w-0 flex-1">{children}</div>

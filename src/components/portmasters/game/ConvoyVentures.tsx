@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Grid, SectionLabel } from "../shared";
+import { Grid } from "../shared";
 import { BoardError } from "./phases/PhaseShared";
 
 export type ConvoyBoard = {
@@ -102,7 +102,9 @@ export function ConvoyVenturesSection({
 
   return (
     <section className="grid gap-2">
-      <SectionLabel>{zh ? "同舟投资" : "Convoy Ventures"}</SectionLabel>
+      <h3 className="pm-serif pm-hold-title">
+        {zh ? "同舟投资" : "Convoy Ventures"}
+      </h3>
 
       {convoy.error && (
         <BoardError
@@ -117,7 +119,7 @@ export function ConvoyVenturesSection({
         // has already filled). Explaining why, rather than just hiding the
         // form, is what actually stops a captain from wondering why
         // posting silently does nothing.
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {zh
             ? "此港本航程的同舟投资机会已用尽，重新开始航程后方可再次发起。"
             : "This harbor has already used its one Convoy Venture for this voyage. It opens again on a fresh voyage or a restart."}
@@ -125,13 +127,13 @@ export function ConvoyVenturesSection({
       ) : tooLateToPost ? (
         // Too close to the voyage's own final round for
         // any deadline to leave a full round free to spend the reward in.
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {zh
             ? "航程尾声已至，无法再发起同舟投资：没有剩余回合来使用收益。"
             : "Too late in this voyage to post a new Convoy Venture: there's no round left that would leave time to spend the reward."}
         </p>
       ) : (
-        <div className="pm-inset grid gap-2 p-2.5">
+        <div className="pm-inset grid gap-3 p-4">
           <Grid min="6.5rem" className="items-end gap-2">
             <Field label={zh ? "目标金额" : "Target Gold"}>
               <Input
@@ -158,7 +160,7 @@ export function ConvoyVenturesSection({
             <Button onClick={submitPost}>{zh ? "发起" : "Post"}</Button>
           </Grid>
           {deadline > 0 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {zh
                 ? `须在第${deadline}回合前填满。若未达标，所有出资人仅获部分退还。此港每航程仅有一次同舟机会，务必慎重。`
                 : `Fills by Round ${deadline}. Miss it and every contributor only gets back a partial refund. This harbor only gets one venture per voyage, so make it count.`}
@@ -168,7 +170,7 @@ export function ConvoyVenturesSection({
       )}
 
       {convoy.ventures.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {convoy.locked
             ? zh
               ? "暂无同舟。本航程的机会已被使用。"
@@ -194,7 +196,7 @@ export function ConvoyVenturesSection({
           const short =
             Math.floor(Number(contributions[v.id] ?? 0)) > game.money;
           return (
-            <div key={v.id} className="pm-inset grid gap-1.5 p-2.5">
+            <div key={v.id} className="pm-inset grid gap-2 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                 <strong className="pm-wrap">
                   {v.posterId === myUserId
@@ -223,7 +225,7 @@ export function ConvoyVenturesSection({
                 )}
               </div>
               {atMyShareCap ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {zh
                     ? "你的出资已达单人上限，需要其他船长共同出资。"
                     : "You've backed this as much as any single captain can. It needs another captain to fund the rest."}

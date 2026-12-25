@@ -9,7 +9,20 @@ import { cn } from "@/lib/utils";
 // The engine opens each chapter of the voyage with a line such as
 // "⚓=== Round 2 · Port Purchase ===". Here the icon and the words are kept, and the
 // rules around them become a heading.
+// A bare rule between two of them says nothing on a page with headings.
+export const LOG_RULE = /^[=\s]+$/;
 const CHAPTER = /^\s*([^\s=]*)\s*===\s*(.+?)\s*===\s*$/;
+
+// The words of a line, without the rules around a heading.
+export function LogWords({ line }: { line: string }) {
+  const chapter = CHAPTER.exec(line);
+  if (!chapter) return line;
+  return (
+    <strong>
+      <span aria-hidden>{chapter[1]}</span> {chapter[2]}
+    </strong>
+  );
+}
 
 // The Captain's Ledger: every line the voyage has written, newest last.
 export function GameLogPanel({ logs }: { logs: LogLine[] }) {
@@ -19,8 +32,7 @@ export function GameLogPanel({ logs }: { logs: LogLine[] }) {
   // Lines written since the panel opened light up for a moment, which is how
   // a captain with the ledger in view learns what an action just did.
   const [openedAt] = useState(logs.length);
-  const shown = logs.slice(-100);
-  const first = logs.length - shown.length;
+  const first = Math.max(0, logs.length - 100);
 
   return (
     <div className="h-full min-h-0">
@@ -40,26 +52,21 @@ export function GameLogPanel({ logs }: { logs: LogLine[] }) {
               : "The ledger is empty. Set sail to begin recording your voyage."}
           </p>
         ) : (
-          <ol className="divide-y divide-border">
-            {shown.map((m, i) => {
+          <ol className="pm-logbook">
+            {logs.slice(first).map((m, i) => {
               const line = renderLog(m, locale);
-              const chapter = CHAPTER.exec(line);
+              if (LOG_RULE.test(line)) return null;
+              const chapter = CHAPTER.test(line);
               return (
                 <li
                   key={first + i}
+                  data-chapter={chapter ? "" : undefined}
                   className={cn(
-                    "px-1 py-1 text-xs leading-relaxed break-words whitespace-pre-wrap",
+                    "pm-wrap whitespace-pre-wrap",
                     first + i >= openedAt && "pm-fresh",
                   )}
                 >
-                  {chapter ? (
-                    <strong className="flex items-baseline gap-1.5 pt-1.5 text-sm leading-snug font-bold">
-                      <span aria-hidden>{chapter[1]}</span>
-                      {chapter[2]}
-                    </strong>
-                  ) : (
-                    line
-                  )}
+                  <LogWords line={line} />
                 </li>
               );
             })}

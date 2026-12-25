@@ -1,15 +1,36 @@
 // The harbor's own icons, as the browser really draws them. unit.icons.ts
-// proves that every pictograph has a drawing in the font. This asks Chromium
-// which font painted each one on screen, since a pictograph that quietly
-// falls back to the device's emoji looks right to every other test.
+// proves that every pictograph has a painting and a drawing in the font. This
+// asks Chromium whether each painting on screen arrived, and which font drew
+// each pictograph that stands in a sentence, since one that quietly falls back
+// to the device's emoji looks right to every other test.
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";
 
+// Counts the paintings on screen, and lists any that did not arrive: either
+// still blank, or given up on and written as a character instead.
+async function paintings(page: Page) {
+  const found = page.locator(".pm-picto").filter({ visible: true });
+  const missing = () =>
+    found.evaluateAll((all) =>
+      all
+        .filter((el) => {
+          const { top, bottom } = el.getBoundingClientRect();
+          return bottom > 0 && top < innerHeight;
+        })
+        .filter((el) => !(el instanceof HTMLImageElement && el.naturalWidth))
+        .map((el) => el.getAttribute("src") ?? `written ${el.textContent}`),
+    );
+  // One further down a page is only fetched as it comes into view.
+  for (let i = 0; i < 40 && (await missing()).length > 0; i++)
+    await page.waitForTimeout(50);
+  return { count: await found.count(), strays: await missing() };
+}
+
 // Counts the elements on screen that hold a pictograph, and lists the ones
 // painted by any font but our own.
-async function paintedIcons(page: Page) {
+async function writtenIcons(page: Page) {
   await page.evaluate(`(() => {
     for (const e of document.querySelectorAll("[data-pictograph]"))
       e.removeAttribute("data-pictograph");
@@ -50,9 +71,15 @@ async function paintedIcons(page: Page) {
 }
 
 async function assertOwnIcons(page: Page, where: string) {
-  const { count, strays } = await paintedIcons(page);
-  assert(count > 0, `expected icons on ${where}`);
-  assertEqual(strays.join("; "), "", `icons on ${where} from another font`);
+  const painted = await paintings(page);
+  const written = await writtenIcons(page);
+  assert(painted.count + written.count > 0, `expected icons on ${where}`);
+  assertEqual(painted.strays.join("; "), "", `paintings missing on ${where}`);
+  assertEqual(
+    written.strays.join("; "),
+    "",
+    `icons on ${where} from another font`,
+  );
 }
 
 export async function run(baseUrl: string): Promise<void> {
@@ -65,6 +92,7 @@ export async function run(baseUrl: string): Promise<void> {
   const { context, page } = await openAuthedPage(baseUrl, captain);
   try {
     await test("the harbor before a voyage", async () => {
+      assert((await paintings(page)).count > 5, "expected paintings aboard");
       await assertOwnIcons(page, "the welcome screen");
     });
 

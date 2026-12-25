@@ -57,7 +57,7 @@ export function SettingsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg" aria-describedby={undefined}>
-        <DialogHeader>
+        <DialogHeader icon="⚙️">
           <DialogTitle>{zh ? "设置" : "Settings"}</DialogTitle>
         </DialogHeader>
         <DialogBody className="pm-settings">

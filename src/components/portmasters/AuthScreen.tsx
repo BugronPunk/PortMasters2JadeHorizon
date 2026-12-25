@@ -12,9 +12,9 @@ import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { useMediaQuery } from "@/lib/useLayoutMode";
-import { HarborScene } from "./HarborScene";
+import { GameName, Gate } from "./Gate";
 import { LocaleToggle } from "./LocaleToggle";
-import { HarborCrest, Notice, showNotice } from "./shared";
+import { Notice, showNotice } from "./shared";
 
 export function AuthScreen({
   onAuthed,
@@ -65,46 +65,29 @@ export function AuthScreen({
   const isRegister = mode === "register";
 
   return (
-    <main className="pm-auth">
-      <HarborScene />
-
-      <div className="pm-auth-top">
-        <div className="pm-auth-house">
-          <HarborCrest className="size-9" />
-          <p className="pm-name pm-auth-name">{t("app_name")}</p>
-        </div>
-        <LocaleToggle />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-        className="pm-auth-page"
-      >
-        <div className="pm-auth-words">
-          <p className="pm-name pm-auth-edition">
-            {t("app_edition")}
-            <span className="pm-seal" lang="zh" aria-hidden>
-              翡
-              <br />翠
-            </span>
+    <Gate shape={mode}>
+      <div className="pm-gate-page">
+        <div className="pm-home-name" data-sea-block="open">
+          <p>
+            <GameName />
           </p>
-          <p className="pm-auth-line">{t("auth_hero")}</p>
+          <p className="pm-home-line">{t("auth_hero")}</p>
         </div>
 
-        {/* Each form is centered by its own height, so the card glides to its
- place instead of jumping when a captain changes their mind. */}
+        {/* Each form is centered by its own height, so the sheet glides to its
+            place instead of jumping when a captain changes their mind. */}
         <motion.section
           layout="position"
           transition={{ duration: 0.24, ease: "easeOut" }}
-          className="pm-auth-card"
+          className="pm-sheet pm-gate-card"
+          data-sea-block
         >
-          <header className="pm-auth-heading">
-            <h1 className="pm-serif pm-auth-title pm-balance">
+          <header className="pm-gate-head">
+            <h1 className="pm-serif pm-gate-title">
               {isRegister ? t("auth_register_title") : t("auth_login_title")}
             </h1>
-            <p className="pm-auth-hint">
+            <LocaleToggle />
+            <p className="pm-gate-hint">
               {isRegister ? t("auth_register_hint") : t("auth_login_hint")}
             </p>
           </header>
@@ -122,7 +105,7 @@ export function AuthScreen({
               <TabsTrigger value="register">{t("register")}</TabsTrigger>
             </TabsList>
 
-            <form onSubmit={submit} className="pm-auth-form">
+            <form onSubmit={submit} className="pm-gate-form">
               {notice && (
                 <Notice tone="amber">
                   {localizeServerText(notice, locale)}
@@ -130,7 +113,7 @@ export function AuthScreen({
               )}
 
               <TabsContent value="login">
-                <div className="pm-auth-fields" data-mode="login">
+                <div className="pm-gate-fields" data-mode="login">
                   <Field label={t("captain_name")}>
                     <Input
                       value={username}
@@ -154,7 +137,7 @@ export function AuthScreen({
               </TabsContent>
 
               <TabsContent value="register">
-                <div className="pm-auth-fields" data-mode="register">
+                <div className="pm-gate-fields" data-mode="register">
                   <Field
                     label={t("captain_name")}
                     hint={t("captain_name_hint")}
@@ -217,8 +200,8 @@ export function AuthScreen({
             </form>
           </Tabs>
         </motion.section>
-      </motion.div>
-    </main>
+      </div>
+    </Gate>
   );
 }
 

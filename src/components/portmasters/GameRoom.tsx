@@ -1,7 +1,7 @@
 "use client";
 
 import { renderLog } from "@/lib/game/logEntry";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   api,
@@ -28,8 +28,18 @@ import { PlayerDetailModal } from "./game/GameModals";
 import { GamePhasePanel } from "./game/GamePhasePanel";
 import { HoldPanel, type HoldTab } from "./game/HoldPanel";
 import { ShipPanel } from "./game/ShipPanel";
+import { AssessmentLine } from "./game/AssessmentCard";
+import { CrewRail } from "./game/CrewRail";
+import { asItWillSail, mateAwaits } from "./game/boarding";
+import { HarborCard, HarborLine } from "./game/HarborCard";
+import { Quay } from "./game/Quay";
+import { QuayProvider } from "./game/quayContext";
+import { SeaView } from "./game/SeaView";
+import { shipNotes } from "./game/shipNotes";
+import { stepKey, whatComesNext } from "./game/steps";
+import { Tracker } from "./game/Tracker";
 import { VoyageHud } from "./game/VoyageHud";
-import { VoyageTrack } from "./game/VoyageTrack";
+import type { MenuEntry } from "./game/VoyageMenu";
 import {
   TextModal,
   RumorBoardModal,
@@ -51,26 +61,28 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   BookOpen,
   CloudOff,
-  Lightbulb,
+  Copy,
+  LogOut,
   Users,
   MessageCircle,
   Package,
   Ship,
+  SlidersHorizontal,
   Compass,
 } from "lucide-react";
-import { useLayoutMode, useLowScreen } from "@/lib/useLayoutMode";
+import { seaPlaceOf, skyOver } from "@/lib/seaView";
+import {
+  useLayoutMode,
+  useTallerThan,
+  useWiderThan,
+} from "@/lib/useLayoutMode";
 import { useMarks } from "@/lib/useMarks";
 import { useLocale } from "@/lib/i18n";
-import { clockTime } from "@/lib/utils";
+import { clockTime, cn } from "@/lib/utils";
 import { uiString } from "@/lib/i18n/strings";
 import { FleetLayer } from "./fleet/FleetLayer";
 import { useFleetEnabled } from "./fleet/useFleet";
-import {
-  completeBarterPhase,
-  nextPhase,
-  purchaseIntel,
-  resolvePirateAttack,
-} from "@/lib/game/engine";
+import { purchaseIntel } from "@/lib/game/engine";
 
 // Browser scoped: the onboarding guide is a "you have played this before"
 // signal, not per room state, so joining a second harbor does not replay it.
@@ -266,31 +278,46 @@ export function GameRoom({
     room.solo ? "dm" : "room",
   );
 
-  // Which panels take turns where the screen cannot show all of them at once.
-  // A laptop always has the hold on the left and the step in the middle; on
-  // the right the crew stays in view above the talk or the ship, except on a
-  // low one, where the three take turns. A tablet keeps the step in view and
-  // gives the rest one panel beside it, and a phone shows one at a time.
+  // The step at hand has the stage to itself, and what a captain checks every
+  // few seconds stands around it on every screen: the Assessment, the crew,
+  // the hold and the purse. The pages hold the rest, and one of them at a time
+  // takes the place of the step.
   const layout = useLayoutMode();
-  const low = useLowScreen() && layout === "wide" && !room.solo;
+  const roomy = layout === "wide" || layout === "split";
+  // A screen with room for it keeps the Assessment at its left edge. Any other
+  // has it on one line under the masthead, and whole on the hold's page.
+  const lane = useWiderThan(50) && layout !== "stack";
+  // The crew's talk stays open under it wherever there is height for both.
+  const talkDocked = useTallerThan(38) && roomy && !room.solo;
   const crew: DeckTab[] = room.solo ? [] : ["crew"];
-  const turns: DeckTab[] =
-    layout === "wide"
-      ? room.solo
-        ? ["ship", "chat"]
-        : [...(low ? crew : []), "chat", "ship"]
-      : layout === "split"
-        ? ["hold", "ship", ...crew, "chat"]
-        : ["voyage", "hold", "ship", ...crew, "chat"];
+  // With room to spare the hold and the ship open side by side as one page.
+  const turns: DeckTab[] = [
+    "voyage",
+    "hold",
+    ...(roomy ? [] : (["ship"] as const)),
+    ...crew,
+    "chat",
+  ];
   const [tab, setTab] = useState<DeckTab>("voyage");
-  const openPanel = turns.includes(tab) ? tab : turns[0];
-  const shows = (name: DeckTab) => !turns.includes(name) || name === openPanel;
+  const openPanel = turns.includes(tab)
+    ? tab
+    : tab === "ship"
+      ? "hold"
+      : "voyage";
+  const shows = (name: DeckTab) =>
+    name === openPanel ||
+    (name === "ship" && roomy && openPanel === "hold") ||
+    (name === "chat" && talkDocked);
   const [holdTab, setHoldTab] = useState<HoldTab>("hold");
   const stageRef = useRef<HTMLElement>(null);
 
-  // A dot on the Chat tab for a message that arrived while it was closed,
+  // A dot on the chat for a message that arrived while it was out of sight,
   // and one on the Voyage tab once the room has sailed on to a new phase.
   const chatShown = shows("chat");
+  // The way onward is drawn by the step and stands in the dock.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const comesNext = whatComesNext(state.game, locale);
+  const quay = useMemo(() => ({ slot, next: comesNext }), [slot, comesNext]);
   const chatShownRef = useRef(chatShown);
   useEffect(() => {
     chatShownRef.current = chatShown;
@@ -299,7 +326,7 @@ export function GameRoom({
   // What the captain can already read without a notification: the open
   // ledger, whichever conversation is open, and the honors on the closing
   // screen.
-  const ledgerShown = shows("hold") && holdTab === "log";
+  const ledgerShown = shows("hold") && (holdTab === "log" || layout === "wide");
   const harborShown = chatShown && chatTab === "room";
   const dmShownWith = chatShown && chatTab === "dm" ? dm.target?.id : undefined;
   const endingShown = state.game.phase === "endgame" && shows("voyage");
@@ -472,35 +499,13 @@ export function GameRoom({
     }
   }, [room.id, state.game, notify]);
 
-  const canAdvancePhase =
-    !phaseSync.waiting &&
-    [1, 2, 3, 4, "barter", "worker_mgmt"].includes(state.game.phase);
-
+  // Ctrl+Enter presses the button in the dock, whatever it says, so the keys
+  // can never do what the captain cannot see.
   const handleNext = useCallback(() => {
-    if (!canAdvancePhase) return;
-    if (state.game.phase === "barter") {
-      phaseSync.markReady((g, l) =>
-        completeBarterPhase(g, barter.takeMyOpenRefunds(), l),
-      );
-      return;
-    }
-    // The raid comes first and is this captain's alone. Voting ready here
-    // would let the harbor leave Settlement with this captain's bills unpaid.
-    if (state.game.phase === 3 && !state.game.pirateAttackResolved) {
-      act((g, l) => resolvePirateAttack(g, l));
-      return;
-    }
-    phaseSync.markReady((g, l) => nextPhase(g, ctx, l), marks.settle);
-  }, [
-    canAdvancePhase,
-    state.game.phase,
-    state.game.pirateAttackResolved,
-    phaseSync,
-    marks.settle,
-    barter,
-    act,
-    ctx,
-  ]);
+    slot
+      ?.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Enter"]')
+      ?.click();
+  }, [slot]);
 
   const handleRestart = useCallback(() => {
     if (!isHost) {
@@ -688,23 +693,118 @@ export function GameRoom({
     />
   );
 
-  const nav = (
-    <PanelNav
-      label={locale === "zh" ? "航程面板" : "Voyage panels"}
-      tabs={turns.map((id) => tabs.find((item) => item.id === id)!)}
-      open={openPanel}
-      onOpen={openTab}
-    />
+  // The pages change places along one strip, under the name of the open one
+  // where there is room for it.
+  const cabin = openPanel === "hold" && layout === "wide";
+  const nav = openPanel !== "voyage" && (
+    <div className="pm-pages" data-sea-block>
+      {layout === "wide" && (
+        <div>
+          <h2 className="pm-phase-title">
+            {cabin
+              ? locale === "zh"
+                ? "船舱"
+                : "The cabin"
+              : tabs.find((item) => item.id === openPanel)!.label}
+          </h2>
+          {cabin && (
+            <p className="pm-phase-lead">
+              {locale === "zh"
+                ? "货舱、船只、费用与日志都在这里。随时可以翻看。"
+                : "Hold, ship, dues and logbook together. It opens over any step."}
+            </p>
+          )}
+        </div>
+      )}
+      <PanelNav
+        label={locale === "zh" ? "航程面板" : "Voyage panels"}
+        tabs={turns.map((id) => tabs.find((item) => item.id === id)!)}
+        open={openPanel}
+        onOpen={openTab}
+      />
+    </div>
   );
+
+  const menu: MenuEntry[][] = [
+    turns.slice(1).map((id) => {
+      const { icon, label, dot } = tabs.find((item) => item.id === id)!;
+      return { icon, label, dot, onPick: () => openTab(id) };
+    }),
+    [
+      {
+        icon: BookOpen,
+        label: locale === "zh" ? "指南" : "Guide",
+        note: "F1",
+        onPick: openGuide,
+      },
+      {
+        icon: SlidersHorizontal,
+        label: locale === "zh" ? "设置" : "Settings",
+        onPick: () => setSettingsOpen(true),
+      },
+      {
+        icon: Copy,
+        label: t("copy_harbor_code"),
+        note: room.code,
+        onPick: () => void copyCode(),
+      },
+      {
+        icon: LogOut,
+        label: locale === "zh" ? "离开" : "Leave",
+        onPick: () =>
+          underWay ? setLeaveConfirmOpen(true) : void handleLeave(),
+      },
+    ],
+  ];
+
+  const place = seaPlaceOf(state.game);
+  // Until the ship sails, the dock and the hold show what it will sail with.
+  const boarding = state.game.phase === 0;
+  // Once it is over there is nothing left to work toward.
+  const over = ["endgame", "bankruptcy"].includes(String(state.game.phase));
+  const side = lane && (!over || talkDocked);
+  const after = boarding ? asItWillSail(state.game, ctx) : marks.after;
+  const aboard = phaseSync.ready?.requiredUserIds.length ?? members.length;
+  const crewRail = (slim: boolean) =>
+    !room.solo && (
+      <CrewRail
+        game={state.game}
+        myUserId={me.id}
+        members={members}
+        statuses={roster.statuses}
+        ready={phaseSync.ready}
+        slim={slim}
+        chatDot={!chatShown && chatUnread}
+        hostId={hostId}
+        onSelect={captainCard.show}
+        onInvite={boarding ? () => void copyCode() : undefined}
+        onCrew={() => openTab("crew")}
+        onChat={talkDocked ? undefined : () => openTab("chat")}
+      />
+    );
 
   return (
     <div
-      className="pm-canvas pm-game pm-frame"
+      className="pm-canvas pm-game"
       data-layout={layout}
-      data-low={low || undefined}
+      data-lane={side || undefined}
       data-solo={room.solo || undefined}
+      data-sky={skyOver(place)}
+      data-phase={state.game.phase}
+      data-open={openPanel}
     >
-      {/* Straight to the step at hand, past the tools and the hold. */}
+      <SeaView
+        place={place}
+        step={stepKey(state.game)}
+        shape={`${layout}${lane}`}
+        notes={
+          state.game.phase === 4 && openPanel === "voyage"
+            ? shipNotes(state.game, locale)
+            : undefined
+        }
+      />
+
+      {/* Straight to the step at hand, past the masthead and the bearings. */}
       <button
         type="button"
         className="pm-skip"
@@ -722,42 +822,98 @@ export function GameRoom({
         memberCount={members.length}
         online={connected && authed}
         unread={notifications.unreadCount}
-        onCopyCode={copyCode}
-        onNews={() => {
-          setNotificationsOpen(true);
-        }}
-        onGuide={openGuide}
-        onSettings={() => setSettingsOpen(true)}
-        onLeave={() =>
-          underWay ? setLeaveConfirmOpen(true) : void handleLeave()
-        }
+        menu={menu}
+        menuDot={!chatShown && chatUnread}
+        onNews={() => setNotificationsOpen(true)}
       >
-        {/* The Fleet dock has the header's second line to itself.
-            FleetLayer renders nothing outside a fleet harbor, and the line
-            then takes no room. */}
-        <FleetLayer
-          socket={socket}
-          room={room}
-          isHost={isHost}
-          memberCount={members.length}
-          game={state.game}
-          act={act}
-          locale={locale}
-          myUserId={me.id}
-          notify={notify}
-        />
+        {!lane && (!over || (layout === "stack" && !room.solo)) && (
+          <div className="pm-bearings pm-ink">
+            {boarding ? (
+              <HarborLine room={room} onCopy={() => void copyCode()} />
+            ) : (
+              !over && (
+                <AssessmentLine after={after} onOpen={() => openTab("hold")} />
+              )
+            )}
+            {layout === "stack" && crewRail(true)}
+          </div>
+        )}
+        {/* The Fleet dock has a line to itself. FleetLayer renders nothing
+            outside a fleet harbor, and the line then takes no room. */}
+        <div className="pm-mast-strip">
+          <FleetLayer
+            socket={socket}
+            room={room}
+            isHost={isHost}
+            memberCount={members.length}
+            game={state.game}
+            act={act}
+            locale={locale}
+            myUserId={me.id}
+            notify={notify}
+          />
+        </div>
       </VoyageHud>
 
-      <VoyageTrack game={state.game} />
-
-      {/* One workspace, four shapes (see useLayoutMode). Every panel stays
-          mounted while it is out of view, so chat history and roster
-          listeners are never torn down by a tab switch or by turning a
-          tablet; the ones not on screen are only hidden. The tabs come where
-          the eye meets them: ahead of the panels, or on a laptop ahead of the
-          ones they change. */}
+      {/* One frame in every shape (see useLayoutMode): the bearings at the
+          left edge, the crew at the right, the stage between them and the dock
+          below. Every page stays mounted while it is out of view, so chat
+          history and roster listeners are never torn down by opening another
+          or by turning a tablet. */}
       <main className="pm-deck" data-open={openPanel}>
-        {layout !== "wide" && nav}
+        {lane &&
+          !over &&
+          (boarding ? (
+            <HarborCard
+              room={room}
+              aboard={aboard}
+              onCopy={() => void copyCode()}
+            />
+          ) : (
+            <Tracker
+              game={state.game}
+              after={after}
+              onOpenShip={() => openTab("ship")}
+            />
+          ))}
+
+        {nav}
+
+        <section
+          ref={stageRef}
+          tabIndex={-1}
+          data-slot-name="stage"
+          data-sea-stage
+          hidden={!shows("voyage")}
+          aria-label={locale === "zh" ? "航程" : "Voyage"}
+        >
+          <QuayProvider value={quay}>
+            <GamePhasePanel
+              game={state.game}
+              ctx={ctx}
+              act={act}
+              members={members}
+              myUserId={me.id}
+              isHost={isHost}
+              hostName={
+                members.find((m) => m.id === hostId)?.displayName ??
+                room.host.displayName
+              }
+              fleet={fleetOn}
+              phaseSync={phaseSync}
+              marks={marks}
+              barter={barter}
+              aid={aid}
+              backing={backing}
+              voyageResult={voyageResult}
+              myLegacy={myLegacy}
+              onRestart={handleRestart}
+              onShowRumors={() => setRumorOpen(true)}
+              onShowTutorial={() => setTutOpen(true)}
+              onShowTips={() => setTipsOpen(true)}
+            />
+          </QuayProvider>
+        </section>
 
         {/* What the captain has. Each part scrolls inside itself, so a
             growing hold, loan list or ledger never moves anything else. */}
@@ -768,50 +924,37 @@ export function GameRoom({
         >
           <HoldPanel
             game={state.game}
-            after={marks.after}
+            after={after}
             logs={state.logs}
             tab={holdTab}
             onTab={setHoldTab}
             onRepayLoan={handleRepayLoan}
             convoy={convoy}
             myUserId={me.id}
+            assessment={!lane && !over}
+            spread={layout === "wide"}
           />
         </aside>
 
-        <section
-          ref={stageRef}
-          tabIndex={-1}
-          data-slot-name="stage"
-          hidden={!shows("voyage")}
-          aria-label={locale === "zh" ? "航程" : "Voyage"}
+        <aside
+          data-slot-name="ship"
+          hidden={!shows("ship")}
+          aria-label={locale === "zh" ? "船只" : "Ship"}
         >
-          <GamePhasePanel
+          <ShipPanel
             game={state.game}
-            ctx={ctx}
-            act={act}
-            members={members}
             myUserId={me.id}
-            isHost={isHost}
-            fleet={fleetOn}
-            phaseSync={phaseSync}
-            marks={marks}
-            barter={barter}
-            aid={aid}
-            backing={backing}
-            voyageResult={voyageResult}
-            myLegacy={myLegacy}
-            onRestart={handleRestart}
-            onShowRumors={() => setRumorOpen(true)}
-            onShowTutorial={() => setTutOpen(true)}
-            onShowTips={() => setTipsOpen(true)}
+            memberIds={members.map((m) => m.id)}
+            statuses={roster.statuses}
+            titled={roomy}
           />
-        </section>
+        </aside>
 
         {!room.solo && (
           <aside
             data-slot-name="crew"
             hidden={!shows("crew")}
-            className="pm-panel pm-side"
+            className="pm-sheet pm-side"
             aria-label={locale === "zh" ? "船员" : "Crew"}
           >
             <MembersPanel
@@ -827,26 +970,15 @@ export function GameRoom({
           </aside>
         )}
 
-        {layout === "wide" && nav}
-
-        <aside
-          data-slot-name="ship"
-          className="pm-scroll pm-fades"
-          hidden={!shows("ship")}
-          aria-label={locale === "zh" ? "船只" : "Ship"}
-        >
-          <ShipPanel
-            game={state.game}
-            myUserId={me.id}
-            memberIds={members.map((m) => m.id)}
-            statuses={roster.statuses}
-          />
-        </aside>
-
         <aside
           data-slot-name="chat"
+          data-docked={(talkDocked && openPanel !== "chat") || undefined}
+          data-sea-block
           hidden={!shows("chat")}
-          className="pm-panel pm-side"
+          className={cn(
+            "pm-side",
+            talkDocked && openPanel !== "chat" ? "pm-ink" : "pm-sheet",
+          )}
           aria-label={locale === "zh" ? "聊天" : "Chat"}
         >
           {room.solo ? (
@@ -900,18 +1032,34 @@ export function GameRoom({
           )}
         </aside>
 
-        <NotificationCenter
-          current={newsAnswered ? null : news}
-          dismiss={notifications.dismissCurrent}
-          hold={notifications.hold}
-        />
+        {layout !== "stack" && crewRail(false)}
       </main>
+
+      <Quay
+        game={boarding ? after : state.game}
+        after={after}
+        words={boarding ? mateAwaits(aboard, isHost, locale) : undefined}
+        away={openPanel !== "voyage"}
+        onBack={() => openTab("voyage")}
+        onOpenHold={(page) => {
+          setHoldTab(page);
+          openTab("hold");
+        }}
+        slot={setSlot}
+        news={
+          <NotificationCenter
+            current={newsAnswered ? null : news}
+            dismiss={notifications.dismissCurrent}
+            hold={notifications.hold}
+          />
+        }
+      />
 
       <TextModal
         open={guideOpen}
         onOpenChange={setGuideOpen}
         title={locale === "zh" ? "航海指南" : "Navigation Guide"}
-        icon={<BookOpen />}
+        icon="📜"
         text={guideText(
           state.game.difficulty,
           state.game.mode,
@@ -923,7 +1071,7 @@ export function GameRoom({
         open={tipsOpen}
         onOpenChange={setTipsOpen}
         title={locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
-        icon={<Lightbulb />}
+        icon="💡"
         text={tipsText(
           state.game.difficulty,
           state.game.mode,

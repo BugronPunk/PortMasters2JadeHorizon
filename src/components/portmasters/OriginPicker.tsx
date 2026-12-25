@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { OneOf, Pick, Picks } from "./Picks";
 import { Pill } from "./shared";
 import { Term } from "./Term";
+import { Picto } from "./Picto";
 
 // The Captain Origins shown before a voyage begins: on the
 // Welcome screen in a room, and in the Sail Alone window. One card tells the
@@ -67,7 +68,7 @@ export function OriginPicker({
           return (
             <div key={o.id} className="pm-origin-card">
               <span className="pm-icon" data-tone="gold" aria-hidden>
-                {o.icon}
+                <Picto glyph={o.icon} />
               </span>
               <div className="min-w-0">
                 <strong className="pm-serif pm-wrap block text-lg leading-tight font-semibold">

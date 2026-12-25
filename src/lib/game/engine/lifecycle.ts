@@ -42,7 +42,7 @@ import {
   takeCurio,
   termsOffered,
 } from "./horizon";
-import { completePhase1, startPhase1 } from "./market";
+import { startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
 import { applyOrigin } from "./origins";
 import {
@@ -464,17 +464,6 @@ export function setSail(state: GameState, logs: LogLine[]) {
   }
   if (!state.portOfCall || pendingTiding(state) || pendingTerms(state)) return;
   startBoonDrafting(state, logs);
-}
-
-// What Ctrl+Enter runs: the same step as the current screen's own button to
-// move on. Barter (which hands back open offers) and the raid (which is not a
-// phase of its own) are handled by the caller, in GameRoom.
-export function nextPhase(state: GameState, ctx: GameContext, logs: LogLine[]) {
-  if (state.phase === 1) completePhase1(state, logs);
-  else if (state.phase === "worker_mgmt") startPhase2(state, ctx, logs);
-  else if (state.phase === 2) completePhase2(state, logs);
-  else if (state.phase === 3) finishSettlement(state, logs);
-  else if (state.phase === 4) skipUpgrade(state, logs, ctx);
 }
 
 // A captain joining a room for the first time should drop into the voyage

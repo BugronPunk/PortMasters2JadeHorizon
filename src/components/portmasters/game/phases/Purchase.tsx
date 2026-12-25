@@ -1,14 +1,14 @@
 "use client";
 
+import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import {
   activeChartTrait,
-  assessmentGoldNeeded,
   completePhase1,
   explainCardPrice,
   explainExpectedPrice,
   getCardFinalCost,
+  levyGoods,
   lotShort,
   portCheapens,
   rumorQuote,
@@ -28,15 +28,17 @@ import type { Marks } from "@/lib/useMarks";
 import { useLocale, localeName, tn, type Locale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import type { PublicUser } from "@/lib/api";
+import { Picto } from "../../Picto";
 import { Term } from "../../Term";
 import { GoodTile } from "../../shared";
-import { Forecast } from "../Forecast";
-import { PriceBreakdownTooltip, priceAwareTermContent } from "../PriceTooltips";
-import { roundDues } from "../roundDues";
+import { PriceBreakdownTooltip } from "../PriceTooltips";
+import { purseAfter } from "../Purse";
+import { shortPort } from "../SeaChartMap";
 import {
   PhaseHeader,
   ReadyFooter,
   RumorBanner,
+  Sum,
   type PhaseSync,
 } from "./PhaseShared";
 
@@ -68,46 +70,48 @@ export function Purchase({
   const traitInfo = trait ? CHART_TRAIT_INFO[trait] : null;
   const { cost } = rumorQuote(game);
   const inBasket = marks.purchase?.ids.length ?? 0;
+  const spend = game.money - marks.after.money;
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="⚓"
-        title={uiString("phase_purchase", locale)}
+        title={
+          boardPort
+            ? zh
+              ? `${localeName(boardPort, PORT_NAMES_ZH, locale)}集市`
+              : `${shortPort(boardPort, locale)} market`
+            : zh
+              ? "港口集市"
+              : "The market"
+        }
         lead={
-          boardPort ? (
-            <>
-              <Term term={boardPort}>
-                {localeName(boardPort, PORT_NAMES_ZH, locale)}
-              </Term>
-              {zh ? "。" : ". "}
-              {traitInfo && (
+          <>
+            {traitInfo && (
+              <>
                 <Term
                   term={traitInfo.name}
                   content={tn(traitInfo, "desc", locale)}
                 >
                   {tn(traitInfo, "name", locale)}
                 </Term>
-              )}
-            </>
-          ) : zh ? (
-            "选中想买的货，继续时一并付款。"
-          ) : (
-            "Mark the lots you want. You pay when you continue."
-          )
+                {zh ? "。" : ". "}
+              </>
+            )}
+            {zh
+              ? "选中想买的货，继续时一并付款。"
+              : "Mark the lots you want. You pay when you continue."}
+          </>
         }
       >
-        <Button variant="outline" onClick={onShowRumors}>
-          <span aria-hidden>🔮</span>
+        <Button size="tool" variant="ink" onClick={onShowRumors}>
+          <Picto glyph="🔮" />
           {uiString("broker_whisper_panel", locale)}
-          <span className="text-muted-foreground">
-            {cost > 0
-              ? zh
-                ? `${cost} 金币`
-                : `${cost} Gold`
-              : zh
-                ? "免费"
-                : "free"}
-          </span>
+          {cost > 0
+            ? zh
+              ? `，${cost} 金币`
+              : `, ${cost} Gold`
+            : zh
+              ? "，免费"
+              : ", free"}
         </Button>
       </PhaseHeader>
       <RumorBanner
@@ -118,28 +122,29 @@ export function Purchase({
             : "An order for it is sure to come at Trade Transaction, so buy with that in mind."
         }
       />
-      <ul className="pm-lots">
-        {game.resourceCards.map((card) => (
-          <li key={card.id}>
-            <Lot
-              game={game}
-              marks={marks}
-              card={card}
-              port={card.port === boardPort ? null : card.port}
-            />
-          </li>
-        ))}
-      </ul>
-      <UsualPrices game={game} />
+      <div className="pm-market">
+        <ul className="pm-lots" data-count={game.resourceCards.length}>
+          {game.resourceCards.map((card) => (
+            <li key={card.id}>
+              <Lot
+                game={game}
+                marks={marks}
+                card={card}
+                port={card.port === boardPort ? null : card.port}
+              />
+            </li>
+          ))}
+        </ul>
+        <Basket game={game} marks={marks} />
+      </div>
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        forecast={marks.purchase && <PurseAfter game={game} marks={marks} />}
         idleLabel={
           inBasket > 0
             ? zh
-              ? `买下 ${inBasket} 批货，继续`
-              : `Buy ${inBasket} ${inBasket === 1 ? "lot" : "lots"} and continue`
+              ? `买下 ${inBasket} 批货，${spend} 金币`
+              : `Buy ${inBasket} ${inBasket === 1 ? "lot" : "lots"}, ${spend} Gold`
             : game.purchasedCards.length > 0
               ? uiString("continue", locale)
               : zh
@@ -197,22 +202,6 @@ function Lot({
           <GoodTile key={r.type} item={r.type} />
         ))}
       </span>
-      <span className="pm-lot-what">
-        {port && (
-          <span className="pm-lot-port">
-            {localeName(port, PORT_NAMES_ZH, locale)}
-          </span>
-        )}
-        <strong>
-          {card.resources
-            .map(
-              (r) =>
-                `${localeName(r.type, ITEM_NAMES_ZH, locale)} ×${r.quantity}`,
-            )
-            .join(zh ? "、" : ", ")}
-        </strong>
-        <span className="pm-lot-note">{lotNote(game, card, cost, locale)}</span>
-      </span>
       <span className="pm-lot-price">
         {!bought && (
           <Term
@@ -222,31 +211,159 @@ function Lot({
               />
             }
           >
+            <Picto glyph="💰" />
             <strong className="pm-num">
               {cost}
               <span className="sr-only"> {uiString("gold", locale)}</span>
             </strong>
           </Term>
         )}
-        <span className="pm-lot-state">
-          {bought
-            ? uiString("already_purchased", locale)
-            : marked
-              ? zh
-                ? "已选"
-                : "In basket"
-              : short > 0
-                ? zh
-                  ? `差 ${short} 金币`
-                  : `${short} short`
-                : open
-                  ? zh
-                    ? "选购"
-                    : "Add"
-                  : null}
-        </span>
+      </span>
+      <span className="pm-lot-what">
+        {port && (
+          <span className="pm-lot-port">
+            {localeName(port, PORT_NAMES_ZH, locale)}
+          </span>
+        )}
+        <strong className="pm-serif">{lotName(card, locale)}</strong>
+        <span className="pm-lot-note">{lotNote(game, card, cost, locale)}</span>
+      </span>
+      <span className="pm-lot-state">
+        {bought ? (
+          uiString("already_purchased", locale)
+        ) : marked ? (
+          <>
+            <Check aria-hidden />
+            <LotSays
+              full={zh ? "已在篮中" : "In your basket"}
+              brief={zh ? "已选" : "Added"}
+            />
+          </>
+        ) : short > 0 ? (
+          zh ? (
+            `差 ${short} 金币`
+          ) : (
+            `${short} Gold short`
+          )
+        ) : open ? (
+          <>
+            <Plus aria-hidden />
+            <LotSays
+              full={zh ? "放入篮中" : "Add to basket"}
+              brief={zh ? "加入" : "Add"}
+            />
+          </>
+        ) : null}
       </span>
     </button>
+  );
+}
+
+// What a press on a lot does. A narrow card has room for one word of it, and a
+// screen reader reads all of it from either.
+const LotSays = ({ full, brief }: { full: string; brief: string }) => (
+  <>
+    <span className="pm-lot-full">{full}</span>
+    <span className="pm-lot-brief" aria-hidden>
+      {brief}
+    </span>
+  </>
+);
+
+const lotName = (card: ResourceCard, locale: Locale) =>
+  card.resources
+    .map(
+      (r) => `${localeName(r.type, ITEM_NAMES_ZH, locale)}\u00a0×${r.quantity}`,
+    )
+    .join(locale === "zh" ? "、" : ", ");
+
+// What is in the basket and what paying for it leaves, down to the last coin.
+// It needs a column of its own. Where there is none the dock says the same in
+// its bar.
+function Basket({ game, marks }: { game: GameState; marks: Marks }) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const { purchase, after } = marks;
+  const ids = purchase?.ids ?? [];
+  const purse = purseAfter(game, after);
+  const levy = levyGoods(after);
+  return (
+    <aside
+      className="pm-sheet pm-basket pm-scroll"
+      aria-label={zh ? "购物篮" : "Your basket"}
+    >
+      <h3 className="pm-serif">{zh ? "购物篮" : "Your basket"}</h3>
+      {ids.length === 0 ? (
+        <p className="pm-basket-none">
+          {zh
+            ? "篮中还没有货物。点选一批货就会放进来。"
+            : "Nothing in it yet. Press a lot to put it here."}
+        </p>
+      ) : (
+        <ul>
+          {ids.map((id) => {
+            const card = game.resourceCards.find((c) => c.id === id)!;
+            return (
+              <li key={id}>
+                <span className="pm-goods">
+                  {card.resources.map((r) => (
+                    <GoodTile key={r.type} item={r.type} />
+                  ))}
+                </span>
+                <span>{lotName(card, locale)}</span>
+                <strong className="pm-num">{purchase!.costs[id]}</strong>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <dl className="pm-sums">
+        <Sum label={zh ? "钱袋" : "Purse"} value={game.money} />
+        {purse.spent > 0 && (
+          <Sum label={zh ? "购物篮" : "Basket"} value={-purse.spent} />
+        )}
+        {purse.due > 0 && (
+          <Sum
+            label={zh ? "结算时应付" : "Due at Settlement"}
+            value={-purse.due}
+          />
+        )}
+        {purse.tribute > 0 && (
+          <Sum
+            label={zh ? "朝廷考核" : "For the Assessment"}
+            value={-purse.tribute}
+          />
+        )}
+        <Sum
+          total
+          label={
+            purse.free >= 0
+              ? zh
+                ? "可用于周转"
+                : "Left to trade with"
+              : zh
+                ? "须由订单赚回"
+                : "To earn from orders"
+          }
+          value={purse.free}
+        />
+      </dl>
+      {levy && (
+        <p className="pm-basket-levy pm-wrap">
+          <strong>{zh ? "考核：" : "For the Assessment:"}</strong>{" "}
+          {levy
+            .map((g) => {
+              const name = localeName(g.good, ITEM_NAMES_ZH, locale);
+              if (g.short === 0)
+                return zh ? `${name}已备足。` : `${name} is covered.`;
+              return zh
+                ? `${name}还缺 ${g.short} 件。`
+                : `${name} is still ${g.short} short.`;
+            })
+            .join(zh ? "" : " ")}
+        </p>
+      )}
+    </aside>
   );
 }
 
@@ -264,6 +381,8 @@ function lotNote(
   const notes: string[] = [];
   const [first] = card.resources;
   const each = zh ? `每件 ${first.price}` : `${first.price} each`;
+  const { min, max } = explainExpectedPrice(game, first.type);
+  const usual = zh ? `平常 ${min} 至 ${max}` : `usually ${min} to ${max}`;
   if (card.isProductCard) {
     const owner = RECIPES[first.type]?.worker_type;
     const aboard =
@@ -287,7 +406,7 @@ function lotNote(
           .map((r) => `${localeName(r.type, ITEM_NAMES_ZH, locale)} ${r.price}`)
           .join(zh ? "、" : ", "),
       );
-    else if (first.quantity! > 1) notes.push(each);
+    else notes.push(zh ? `${each}，${usual}` : `${each}, ${usual}`);
     const cheap = card.resources.filter((r) => portCheapens(card.port, r.type));
     if (cheap.length > 0)
       notes.push(
@@ -301,80 +420,4 @@ function lotNote(
   if (cost < card.totalCost)
     notes.push(zh ? `原价 ${card.totalCost}` : `Was ${card.totalCost}`);
   return notes.join(stop);
-}
-
-// Every raw material and product this voyage has opened gets a price here,
-// not just the ones that happened to roll onto this round's market cards. A
-// captain planning ahead for Tea or Brocade should be able to check the going
-// rate even when nobody's currently selling it. Goods no charter has opened
-// yet are left out, the same rule priceAwareTermContent follows, since quoting
-// a price for something the captain cannot buy only misleads.
-function UsualPrices({ game }: { game: GameState }) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
-  const goods = [
-    ...unlockedResources(game, game.currentRound),
-    ...unlockedProducts(game, game.currentRound),
-  ];
-  return (
-    <section className="pm-usual">
-      <h3>{zh ? "各种货物的平常价格" : "What each good usually costs"}</h3>
-      <ul className="pm-strip">
-        {goods.map((item) => {
-          const { min, max } = explainExpectedPrice(game, item);
-          return (
-            <li key={item}>
-              <GoodTile item={item} />
-              <span>
-                <Term
-                  term={item}
-                  content={priceAwareTermContent(game, item, locale)}
-                >
-                  {localeName(item, ITEM_NAMES_ZH, locale)}
-                </Term>
-                <strong className="pm-num">
-                  {zh ? `${min} 至 ${max}` : `${min} to ${max}`}
-                </strong>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-// The purse once the basket is paid for and the round has charged its due.
-function PurseAfter({ game, marks }: { game: GameState; marks: Marks }) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
-  const { after } = marks;
-  const spend = game.money - after.money;
-  const due = roundDues(after).total;
-  const levy = assessmentGoldNeeded(after);
-  const left = after.money - due - levy;
-  return (
-    <Forecast
-      parts={[
-        { fill: "gold", amount: spend, label: zh ? "买货" : "for lots" },
-        { fill: "due", amount: due, label: zh ? "应付" : "due" },
-        {
-          fill: "tribute",
-          amount: levy,
-          label: zh ? "考核" : "for the Assessment",
-        },
-        { fill: "jade", amount: Math.max(0, left) },
-      ]}
-      good={left >= 0}
-      result={
-        left >= 0
-          ? zh
-            ? `余 ${left} 金币可周转`
-            : `${left} left to trade with`
-          : zh
-            ? `订单须带来 ${-left} 金币`
-            : `Orders must bring in ${-left}`
-      }
-    />
-  );
 }

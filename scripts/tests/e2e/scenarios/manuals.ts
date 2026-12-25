@@ -8,7 +8,7 @@
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { fromMenu, openAuthedPage } from "../browser";
 
 // The topmost open dialog's frame, its title and its footer, as one
 // comparable string. Equal strings mean nothing moved.
@@ -146,7 +146,10 @@ export async function run(baseUrl: string): Promise<void> {
         }
         assert(pages > 10, `expected the Horizon tutorial, saw ${pages} pages`);
         assertEqual(seen.size, 1, `expected one frame across ${pages} pages`);
-        const inline = await dialog.locator(".pm-manual-page [style]").count();
+        // A picture carries a style of the framework's own.
+        const inline = await dialog
+          .locator(".pm-manual-page [style]:not(img)")
+          .count();
         assertEqual(inline, 0, "expected the tutorial on the shared styles");
         await dialog.getByRole("button", { name: /Set Sail/ }).click();
       } finally {
@@ -156,7 +159,7 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     await test("the Navigation Guide turns every section in the same frame", async () => {
-      await page.getByRole("button", { name: "Guide", exact: true }).click();
+      await fromMenu(page, "Guide");
       await page.getByRole("dialog").waitFor({ timeout: 5000 });
       const { pages, frames } = await framesAcrossPages(page);
       assert(pages > 20, `expected a section per rule, saw ${pages}`);
@@ -167,7 +170,7 @@ export async function run(baseUrl: string): Promise<void> {
     await test("on a phone in landscape the manual fits and its buttons stay in reach", async () => {
       await page.setViewportSize({ width: 844, height: 390 });
       await page.waitForTimeout(200);
-      await page.getByRole("button", { name: "Guide", exact: true }).click();
+      await fromMenu(page, "Guide");
       const dialog = page.getByRole("dialog");
       await dialog.waitFor({ timeout: 5000 });
       const { frames } = await framesAcrossPages(page);
@@ -193,7 +196,7 @@ export async function run(baseUrl: string): Promise<void> {
     await test("on a small phone in landscape the contents list sits beside the page", async () => {
       await page.setViewportSize({ width: 568, height: 320 });
       await page.waitForTimeout(200);
-      await page.getByRole("button", { name: "Guide", exact: true }).click();
+      await fromMenu(page, "Guide");
       const dialog = page.getByRole("dialog");
       await dialog.waitFor({ timeout: 5000 });
       const tabs = dialog.locator(".pm-manual-tab");

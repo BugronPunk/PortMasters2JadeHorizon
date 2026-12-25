@@ -16,7 +16,7 @@ import {
   workerType,
   type WorkerTypeId,
 } from "../constants";
-import type { GameState } from "../types";
+import type { GameState, Worker } from "../types";
 import { canPay, hasCurio, hasModule, lineLit, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
 import { getHireCost, hireQuote, maintenanceDue } from "./pricing";
@@ -143,8 +143,19 @@ export function assignTask(
   logs.push({ key: "workers.allBusy" });
 }
 
+// How many of a good one artisan finishes at the end of the round. Kiln
+// Transmutation can still double a batch, which nobody knows beforehand.
+export function batchSize(state: GameState, worker: Worker): number {
+  let made = worker.isSkilled ? 2 : 1;
+  made += state.modifierFlags.worker_bonus_production || 0;
+  if (hasModule(state, "artisans_workshop")) made += 1;
+  // The Crew line capstone: every working artisan makes one
+  // extra item, the same flat shape as the workshop module above.
+  if (lineLit(state, "crew", 3)) made += 1;
+  return made;
+}
+
 export function processProduction(state: GameState, logs: LogLine[]) {
-  const bonus = state.modifierFlags.worker_bonus_production || 0;
   // The Foreman's Whistle promotes after the first item.
   const promoteAt = hasCurio(state, "foremans_whistle") ? 1 : 2;
   // Every artisan type, whether or not this tier has unlocked it: a captain
@@ -158,11 +169,7 @@ export function processProduction(state: GameState, logs: LogLine[]) {
     for (const w of list) {
       if (w.task) {
         const base = w.isSkilled ? 2 : 1;
-        let amt = base + bonus;
-        if (hasModule(state, "artisans_workshop")) amt += 1;
-        // The Crew line capstone: every working artisan makes one
-        // extra item, the same flat shape as the workshop module above.
-        if (lineLit(state, "crew", 3)) amt += 1;
+        let amt = batchSize(state, w);
         // Kiln Transmutation: the whole batch, extras and all, may come out
         // double. Every batch has a roll of its own, seeded for the round.
         const doubled =

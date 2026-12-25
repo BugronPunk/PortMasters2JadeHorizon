@@ -12,7 +12,6 @@ import {
   RefreshCw,
   ScrollText,
   Search,
-  ShieldCheck,
   Trash2,
   Undo2,
   Upload,
@@ -39,6 +38,7 @@ import { useLayoutMode } from "@/lib/useLayoutMode";
 import { EmptyState, PanelHeading, Pill } from "../shared";
 import { AccountControls } from "../AccountControls";
 import { PanelNav } from "../PanelNav";
+import { Picto } from "../Picto";
 import { PlayerRow } from "./PlayerRow";
 import { ModerationLog } from "./ModerationLog";
 import { PlayerActionDialog, type PendingAction } from "./PlayerActionDialog";
@@ -74,7 +74,6 @@ export function AdminConsole({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const layout = useLayoutMode();
-  const rail = layout === "rail";
   // The roster and the log sit side by side where both fit, and behind two
   // tabs where they do not.
   const paired = layout === "wide" || layout === "split";
@@ -311,42 +310,18 @@ export function AdminConsole({
 
   return (
     <div className="pm-canvas pm-frame" data-layout={layout}>
-      <header ref={trackHudHeight} className="pm-hud pm-hud-plain">
-        <div className="pm-hud-id">
-          <span
-            className={cn("pm-icon", rail ? "size-7" : "size-9")}
-            data-tone="gold"
-            aria-hidden
-          >
-            <ShieldCheck />
-          </span>
-          <div className="min-w-0">
-            <h1 className="pm-serif truncate leading-tight font-semibold">
-              {zh ? "港务衙门" : "Harbor Office"}
-            </h1>
-            {!rail && layout !== "stack" && (
-              <p className="pm-kicker truncate">
-                {zh
-                  ? "封禁、职衔与审核日志"
-                  : "Bans, roles and the moderation log"}
-              </p>
-            )}
-          </div>
+      <header ref={trackHudHeight} className="pm-desk">
+        <div className="pm-desk-name">
+          <Picto glyph="🏯" eager />
+          <h1>{zh ? "港务衙门" : "Harbor Office"}</h1>
         </div>
-
-        <div className="pm-hud-tools">
-          <Button asChild variant="ghost" size={rail ? "sm" : "default"}>
-            <Link href="/" className="pm-office-back">
+        <div className="pm-desk-tools pm-ink">
+          <Link href="/" className="pm-tool pm-pressable">
+            <span className="pm-tool-icon" aria-hidden>
               <ArrowLeft />
-              {paired
-                ? zh
-                  ? "返回大厅"
-                  : "Back to the Lobby"
-                : zh
-                  ? "大厅"
-                  : "Lobby"}
-            </Link>
-          </Button>
+            </span>
+            {zh ? "大厅" : "Lobby"}
+          </Link>
           <AccountControls
             me={me}
             caption={roleLabel(me.role, locale)}

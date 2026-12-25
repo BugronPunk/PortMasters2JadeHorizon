@@ -396,7 +396,7 @@ export function FleetLayer({
     <ManualDialog
       open={guideOpen}
       onOpenChange={setGuideOpen}
-      icon={<span aria-hidden>⚓</span>}
+      icon="⚓"
       title={tx(FLEET_UI.guide)}
       lead={tx(FLEET_MODE_NAME)}
       pages={FLEET_GUIDE.map((section, i) => ({
@@ -469,7 +469,11 @@ export function FleetLayer({
       if (!room.sharedChart) {
         if (!isHost) return null;
         return (
-          <div className="pm-dock" data-fleet="charter-closed">
+          <div
+            className="pm-dock pm-ink"
+            data-sea-block
+            data-fleet="charter-closed"
+          >
             {dockName}
             {dockNote(
               FLEET_UI.charterClosedShort,
@@ -484,7 +488,11 @@ export function FleetLayer({
       // the mode is not invisible to all but one seat.
       if (!isHost) {
         return (
-          <div className="pm-dock" data-fleet="charter-wait">
+          <div
+            className="pm-dock pm-ink"
+            data-sea-block
+            data-fleet="charter-wait"
+          >
             {dockName}
             {dockNote(FLEET_UI.charterWaitShort, FLEET_UI.charterHostOnly)}
             {guideButton}
@@ -493,12 +501,12 @@ export function FleetLayer({
         );
       }
       return (
-        <div className="pm-dock" data-fleet="charter">
+        <div className="pm-dock pm-ink" data-sea-block data-fleet="charter">
           {dockName}
           {countChip}
           <Button
             size="sm"
-            variant="gold"
+            variant="glass"
             title={tx(FLEET_UI.charterPitch)}
             onClick={fleet.charter}
           >
@@ -641,7 +649,7 @@ export function FleetLayer({
       </Dialog>
     );
     return (
-      <div className="pm-dock" data-fleet="chartered">
+      <div className="pm-dock pm-ink" data-sea-block data-fleet="chartered">
         <span title={tx(FLEET_UI.chartered)}>{dockName}</span>
         <span
           data-fleet-ensign={fleet.ensign}
@@ -659,7 +667,7 @@ export function FleetLayer({
           {rolesTaken}/{FLEET_ROLE_IDS.length}
         </span>
         {countChip}
-        <Button size="sm" variant="gold" onClick={() => setSetupOpen(true)}>
+        <Button size="sm" variant="glass" onClick={() => setSetupOpen(true)}>
           {tx(FLEET_UI.setupFleet)}
         </Button>
         {guideButton}
@@ -673,7 +681,7 @@ export function FleetLayer({
   const state = fleet.state;
   if (!state) {
     return (
-      <div className="pm-dock" data-fleet="forming">
+      <div className="pm-dock pm-ink" data-sea-block data-fleet="forming">
         {dockName}
         <span className="truncate text-muted-foreground">
           {tx(FLEET_UI.waitingToStart)}
@@ -786,7 +794,7 @@ export function FleetLayer({
   // A chip opens the dialog, where its full sentence waits.
   const openDetails = () => setDetailsOpen(true);
   return (
-    <div className="pm-dock" data-fleet="bar">
+    <div className="pm-dock pm-ink" data-sea-block data-fleet="bar">
       {dockName}
       {me?.role && (
         <Pill data-fleet-role={me.role} className="pm-dock-more">
@@ -852,7 +860,7 @@ export function FleetLayer({
       )}
       <Button
         size="sm"
-        variant="gold"
+        variant="glass"
         title={desk.waiting.length > 0 ? tx(FLEET_UI.waiting) : undefined}
         onClick={openDetails}
       >

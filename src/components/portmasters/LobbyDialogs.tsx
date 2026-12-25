@@ -1,17 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Anchor,
-  Compass,
-  Gift,
-  KeyRound,
-  Loader2,
-  Plus,
-  Ship,
-  Star,
-  Trophy,
-} from "lucide-react";
+import { Anchor, Loader2, Plus, Ship } from "lucide-react";
 import {
   api,
   apiErrorText,
@@ -45,11 +35,11 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
-import { cn } from "@/lib/utils";
 import { CaptainLegacyCard } from "./CaptainLegacyCard";
 import { DailyBoard } from "./DailyBoard";
 import { OriginPicker } from "./OriginPicker";
 import { OneOf, Pick, Picks, Setting } from "./Picks";
+import { Picto } from "./Picto";
 import { SealPicker } from "./SealPicker";
 import { Notice } from "./shared";
 
@@ -165,7 +155,7 @@ function Facts({ rows }: { rows: [icon: string, text: string][] }) {
     <ul className="pm-facts">
       {rows.map(([icon, text]) => (
         <li key={icon}>
-          <span aria-hidden>{icon}</span>
+          <Picto glyph={icon} />
           <span className="pm-wrap min-w-0">{text}</span>
         </li>
       ))}
@@ -275,7 +265,7 @@ export function ChartHarborDialog({
             void chart();
           }}
         >
-          <DialogHeader icon={<Compass />}>
+          <DialogHeader icon="chart">
             <DialogTitle>
               {zh ? "开设新港口" : "Chart a New Harbor"}
             </DialogTitle>
@@ -524,12 +514,12 @@ export function SailAloneDialog({
             void begin();
           }}
         >
-          <DialogHeader icon={<Compass />} data-tone="gold">
+          <DialogHeader icon="⛵">
             <DialogTitle>{zh ? "独自启航" : "Sail Alone"}</DialogTitle>
             <DialogDescription>
               {zh
-                ? "只属于你的远洋航程：朝廷考核、玉制珍玩，无需等待他人。"
-                : "A Horizon Voyage of your own: Imperial Assessments, Jade Curios, and nobody to wait for."}
+                ? "只属于你的远洋航程，无需等待他人。"
+                : "A Horizon Voyage of your own, with nobody to wait for."}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="pm-setup-body">
@@ -648,7 +638,7 @@ export function JoinHarborDialog({
             void join();
           }}
         >
-          <DialogHeader icon={<KeyRound />} data-tone="gold">
+          <DialogHeader icon="🗝️">
             <DialogTitle>{t("join_harbor")}</DialogTitle>
             <DialogDescription>{t("harbor_code_hint")}</DialogDescription>
           </DialogHeader>
@@ -710,7 +700,7 @@ export function DailyBoardDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader icon={<Trophy />} data-tone="gold">
+        <DialogHeader icon="🏆">
           <DialogTitle>{zh ? "每日榜单" : "The Daily Board"}</DialogTitle>
           <DialogDescription>
             {daily && cfg
@@ -761,20 +751,20 @@ export function LegacyDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
-        <DialogHeader icon={<Star />} data-tone="gold">
+        <DialogHeader icon="🎖️">
           <DialogTitle>{uiString("captains_legacy", locale)}</DialogTitle>
           <DialogDescription>
             {zh
-              ? "名望伴随此账号在每一座港口、每一段航程中累积。"
-              : "Renown carries across every voyage this account ever sails, in any harbor."}
+              ? "名望随你驶过每一段航程，进入每一座港口。"
+              : "Your Renown sails with you into every harbor."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <CaptainLegacyCard legacy={legacy} onOpenAlmanac={onOpenAlmanac} />
           <p className="pm-wrap text-xs leading-relaxed text-muted-foreground">
             {zh
-              ? "在经典航程中，名望每高出一级，下一段全新航程启航时便会多得一小笔金币，最多 +60。在远洋航程中，名望改为解锁航海宝鉴的页面与更多船长出身，玉印则沿自己的阶梯逐一开启。无论如何，名望都来自你驶向终局途中积攒的声望，因此只会增长，即使航程以破产告终也不例外。"
-              : "In a Classic voyage, each Renown level above the first grants a small Gold bonus at the start of your next fresh voyage, up to +60. In a Horizon Voyage, Renown opens the Almanac's pages and more Captain Origins instead, while the Jade Seals open on their own ladder as you clear each one. Either way it grows from the Reputation you bank on the way to the final round, so it only ever goes up, even on a voyage that ends in bankruptcy."}
+              ? "名望来自你驶向终局途中积攒的声望，因此只会增长，即使航程以破产告终也不例外。在经典航程中，第一级之上的每一级都会为你的启航资金添上一小笔金币，最多 +60。在远洋航程中，名望改为开启航海宝鉴的书页与更多船长出身，玉印则随你逐一通关而开启。"
+              : "Renown grows from the Reputation you bank on the way to the final round, so it only ever goes up, even on a voyage that ends in bankruptcy. In a Classic Voyage each level above the first adds a little Gold to your first purse, up to +60. In a Horizon Voyage it opens Almanac pages and Captain Origins instead, and the Jade Seals open one after another as you clear them."}
           </p>
         </DialogBody>
       </DialogContent>
@@ -809,12 +799,12 @@ export function CheckInDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader icon={<Gift />} data-tone="gold">
+        <DialogHeader icon="📅">
           <DialogTitle>{uiString("daily_check_in", locale)}</DialogTitle>
           <DialogDescription>
             {zh
-              ? "每天领取一份名望奖励。七日周期会从上次离开处继续，即使漏签一天也不重置；领完第七天后重新开始。"
-              : "Claim a Renown reward each day. The seven day cycle picks up where you left off, even after a missed day, and restarts once Day 7 is claimed."}
+              ? "七日一轮，每日一份名望。漏签也不重置，奖励会等你回来。"
+              : "One reward a day, seven to a cycle. Miss a day and it waits for you."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -824,43 +814,17 @@ export function CheckInDialog({
               const claimed = day <= checkIn.claimedThisCycle;
               const isToday = day === today && !claimed;
               return (
-                // A claimed day is spent: it steps back to a plain recess
-                // with a tick, so today's tile is the one that stands out.
+                // A claimed day is spent and steps back, so today's tile is
+                // the one that stands out.
                 <li
                   key={day}
-                  data-tone={isToday ? "gold" : undefined}
-                  data-selected={isToday}
-                  className={cn(
-                    "pm-card items-center gap-0 px-1 py-2 text-center",
-                    claimed && "bg-inset shadow-none",
-                  )}
+                  data-day={claimed ? "claimed" : isToday ? "today" : "ahead"}
                 >
-                  <span className="text-xs text-muted-foreground">
-                    {zh ? `第${day}天` : `Day ${day}`}
-                  </span>
-                  <span
-                    className={cn(
-                      "pm-num text-lg font-extrabold",
-                      claimed ? "text-muted-foreground" : "text-gold-ink",
-                    )}
-                  >
-                    +{xp}
-                  </span>
-                  <span
-                    className={cn(
-                      "text-2xs",
-                      claimed
-                        ? "font-bold text-jade-ink"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {claimed
-                      ? zh
-                        ? "✓ 已领"
-                        : "✓ claimed"
-                      : zh
-                        ? "经验"
-                        : "XP"}
+                  <span>{zh ? `第${day}天` : `Day ${day}`}</span>
+                  <Picto glyph="⭐" />
+                  <strong className="pm-num">+{xp}</strong>
+                  <span>
+                    {claimed ? (zh ? "已领" : "Claimed") : zh ? "经验" : "XP"}
                   </span>
                 </li>
               );
@@ -872,7 +836,7 @@ export function CheckInDialog({
                 {result.text}
               </Notice>
             ) : (
-              <p className="pm-serif text-center text-base text-muted-foreground short:hidden">
+              <p className="pm-serif text-center text-lg text-muted-foreground short:hidden">
                 {zh
                   ? "港口记得每一位归来的船长。"
                   : "The harbor remembers every captain who returns."}

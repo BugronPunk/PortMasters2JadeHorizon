@@ -1,0 +1,2531 @@
+/* =====================================================================
+   The steps of a voyage, one after the other as a round takes them. Each has
+   its heading straight on the painting, its cards as sheets of paper over it,
+   and its action in the dock (frame.css).
+
+   Columns are decided by the room on the stage, a size container named
+   "stage", and never by the size of the screen.
+   ===================================================================== */
+@layer components {
+  /* ---------- A step ---------- */
+  .pm-phase {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: clamp(0.8rem, 1.9vh, 1.35rem);
+  }
+  .pm-phase-head {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.2rem;
+    color: var(--sea-ink);
+    text-shadow:
+      0 0 0.35rem var(--sea-air),
+      0 0 1rem var(--sea-air);
+  }
+  .pm-phase-heading {
+    display: grid;
+    min-width: 0;
+    justify-items: start;
+    flex: 1 1 18rem;
+    gap: 0.2rem;
+  }
+  .pm-phase-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 4.2cqi, 2.6rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.008em;
+    text-wrap: balance;
+  }
+  :lang(zh) .pm-phase-title {
+    letter-spacing: 0.04em;
+  }
+  .pm-phase-lead {
+    max-width: 46rem;
+    font-size: 1.22rem;
+    line-height: 1.32;
+    font-weight: 500;
+    text-wrap: pretty;
+  }
+  /* A low stage keeps its height for the cards, which say it themselves. */
+  @container stage (max-height: 23rem) {
+    .pm-phase-heading {
+      flex-basis: 9rem;
+    }
+    .pm-phase-lead {
+      @apply sr-only;
+    }
+  }
+  .pm-phase-meta {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    text-shadow: none;
+  }
+
+  /* A step with one thing to say sits in the middle of the stage. */
+  .pm-phase-center {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .pm-waiting {
+    display: grid;
+    justify-items: center;
+    gap: 1.4rem;
+    max-width: 34rem;
+    padding: 1.8rem 2.2rem 2rem;
+  }
+  .pm-phase-mark {
+    display: grid;
+    justify-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 4cqi, 2.2rem);
+    line-height: 1.15;
+    font-weight: 700;
+  }
+  .pm-phase-mark > .pm-icon {
+    width: 5rem;
+    height: 5rem;
+    border-radius: 1.3rem;
+  }
+  .pm-ready-faces {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem 1.4rem;
+    > li {
+      display: grid;
+      max-width: 7rem;
+      justify-items: center;
+      gap: 0.45rem;
+      font-size: 1.05rem;
+      line-height: 1.15;
+      font-weight: 700;
+    }
+  }
+
+  /* ---------- What stands beside a heading ---------- */
+  /* The measures of the button size "tool" (components/ui/button.tsx), for the
+     one that is locked and only tells what opens it. */
+  .pm-stage-tool {
+    --picto: 1.9rem;
+    display: inline-flex;
+    min-height: max(3.3rem, var(--control-h));
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem var(--tool-pad, 1.25rem);
+    border-radius: 1.1rem;
+    font-size: max(1.12rem, 12px * var(--text-scale, 1));
+    line-height: 1.2;
+    font-weight: 700;
+    > svg {
+      width: 1.35rem;
+      height: 1.35rem;
+    }
+    &[data-locked] {
+      color: var(--muted-foreground);
+      cursor: help;
+    }
+  }
+  @media (hover: hover) {
+    button.pm-stage-tool:not(:disabled):hover {
+      background: rgb(9 35 40 / 0.96);
+    }
+  }
+  @container stage (max-width: 40rem) {
+    .pm-phase-meta {
+      --tool-pad: 0.85rem;
+    }
+  }
+  /* Small print, on a breath of the sky so it reads over any of the painting. */
+  .pm-stage-note {
+    display: grid;
+    width: fit-content;
+    max-width: min(100%, 60rem);
+    gap: 0.2rem;
+    margin-inline: auto;
+    padding: 0.45rem 1rem;
+    border-radius: 0.9rem;
+    font-size: 1.02rem;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--sea-ink-soft);
+    background: color-mix(in oklab, var(--sea-air) 72%, transparent);
+  }
+  .pm-notices {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  /* ---------- A hand of cards to choose from ----------
+     They stand side by side as large as the stage lets them. Where it is
+     narrow they lie one under the other, and where it is low each keeps its
+     picture beside its name. */
+  .pm-drafts {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: center;
+    gap: clamp(0.9rem, 2.6cqi, 2.4rem);
+    max-height: 34rem;
+    padding-top: 1.2rem;
+  }
+  .pm-drafts > li {
+    min-width: 0;
+    max-width: 23rem;
+    flex: 1 1 15rem;
+  }
+  .pm-draft {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.6rem 1.4rem 1.4rem;
+    border: 3px solid transparent;
+    border-radius: 1.6rem;
+    font-size: 1.18rem;
+    line-height: 1.36;
+    text-align: center;
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--paper-solid) 96.5%, transparent);
+    box-shadow: 0 1.9rem 3.2rem -1.7rem rgb(5 36 40 / 0.55);
+    cursor: pointer;
+    transition:
+      transform 220ms ease-out,
+      border-color 160ms ease-out;
+    &[aria-pressed="true"] {
+      border-color: #dcb155;
+    }
+    &:disabled {
+      cursor: default;
+      color: var(--muted-foreground);
+      background: color-mix(in oklab, var(--paper-solid) 74%, transparent);
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      outline-offset: 3px;
+    }
+  }
+  @media (hover: hover) {
+    .pm-draft:not(:disabled, [aria-pressed="true"]):hover {
+      border-color: color-mix(in oklab, #dcb155 55%, transparent);
+    }
+  }
+  .pm-draft-mark {
+    --picto: 74%;
+    display: grid;
+    width: 9.2rem;
+    height: 9.2rem;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--jade) 11%, var(--paper-hi));
+    box-shadow: inset 0 0 0 2px
+      color-mix(in oklab, var(--jade) 42%, transparent);
+  }
+  [aria-pressed="true"] > .pm-draft-mark {
+    background: color-mix(in oklab, #ecc873 42%, var(--paper-hi));
+    box-shadow: inset 0 0 0 2px #dcb155;
+  }
+  .pm-draft-name {
+    font-size: 1.72rem;
+    line-height: 1.15;
+    font-weight: 700;
+  }
+  .pm-draft-figure {
+    font-size: 1.9rem;
+    line-height: 1.1;
+    font-weight: 800;
+    color: var(--gold-ink);
+  }
+  .pm-draft-does {
+    color: color-mix(in oklab, var(--foreground) 84%, transparent);
+  }
+  .pm-draft-line {
+    margin-top: auto;
+    padding-top: 0.3rem;
+  }
+  .pm-draft-chosen {
+    position: absolute;
+    top: -1.25rem;
+    left: 50%;
+    display: inline-flex;
+    height: 2.4rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 1.1rem 1.25rem;
+    border-radius: 999px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #2b1e04;
+    background: linear-gradient(#f3d68c, #dcb155);
+    transform: translateX(-50%);
+    > svg {
+      width: 1.15rem;
+      height: 1.15rem;
+      stroke-width: 3;
+    }
+  }
+  @container stage (max-width: 40rem) or (max-height: 27rem) {
+    .pm-drafts {
+      flex: none;
+      gap: 0.9rem;
+      max-height: none;
+      padding-top: 0.4rem;
+    }
+    .pm-draft {
+      display: grid;
+      align-content: start;
+      align-items: center;
+      gap: 0.35rem 0.8rem;
+      padding: 0.9rem 1rem;
+      border-radius: 1.2rem;
+      font-size: 1.1rem;
+      line-height: 1.32;
+      text-align: start;
+      justify-items: start;
+    }
+    .pm-draft-name {
+      font-size: 1.4rem;
+    }
+    .pm-draft-figure {
+      font-size: 1.4rem;
+    }
+    /* The mark alone says it here. */
+    .pm-draft-chosen {
+      top: -0.6rem;
+      right: -0.4rem;
+      left: auto;
+      width: 2.1rem;
+      height: 2.1rem;
+      justify-content: center;
+      padding: 0;
+      transform: none;
+      > span {
+        @apply sr-only;
+      }
+    }
+  }
+  @container stage (max-width: 40rem) {
+    .pm-drafts > li {
+      max-width: none;
+      flex: 1 1 100%;
+    }
+    .pm-draft {
+      grid-template-columns: auto minmax(0, 1fr);
+      > * {
+        grid-column: 2;
+      }
+    }
+    .pm-draft-mark {
+      width: 5.2rem;
+      height: 5.2rem;
+      grid-column: 1;
+      grid-row: 1 / span 4;
+      align-self: start;
+    }
+  }
+  @container stage (min-width: 40rem) and (max-height: 27rem) {
+    .pm-drafts > li {
+      flex-basis: 12rem;
+    }
+    .pm-draft {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr auto;
+      > * {
+        grid-column: 1 / -1;
+      }
+    }
+    .pm-draft-mark {
+      width: 3.2rem;
+      height: 3.2rem;
+      grid-area: 1 / 1;
+    }
+    .pm-draft-name {
+      grid-area: 1 / 2;
+      font-size: 1.28rem;
+    }
+  }
+  /* Four that cannot share a row make two rows of two. */
+  @container stage (min-width: 40rem) and (max-width: 66rem) {
+    .pm-drafts:has(> :nth-child(4)) > li {
+      flex-basis: 40%;
+    }
+  }
+
+  /* ---------- A sum, line by line ---------- */
+  .pm-sums {
+    display: grid;
+    font-size: 1.14rem;
+    line-height: 1.3;
+  }
+  .pm-sum {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.42rem;
+    > dt {
+      min-width: 0;
+    }
+    > dd {
+      flex: none;
+      font-weight: 700;
+    }
+    small {
+      display: block;
+      font-size: 1rem;
+      color: var(--muted-foreground);
+    }
+    &[data-total] {
+      align-items: center;
+      margin-top: 0.4rem;
+      padding-top: 0.75rem;
+      border-top: 2px solid var(--foreground);
+      font-size: 1.2rem;
+      font-weight: 700;
+      > dd {
+        font-size: 1.75rem;
+        line-height: 1;
+        font-weight: 800;
+        color: var(--jade-ink);
+      }
+    }
+    &[data-short] > dd {
+      color: var(--vermilion-ink);
+    }
+  }
+
+  /* ---------- The market ---------- */
+  .pm-market {
+    display: grid;
+    min-width: 0;
+    gap: clamp(0.7rem, 1.4cqi, 1.1rem);
+  }
+  .pm-lots {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: inherit;
+    align-content: start;
+  }
+  .pm-lots > li {
+    display: grid;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .pm-lot {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template: auto 1fr auto / minmax(0, 1fr) auto;
+    grid-template-areas:
+      "goods price"
+      "what what"
+      "state state";
+    gap: 0.6rem 0.4rem;
+    padding: 0.75rem 0.85rem;
+    border: 3px solid transparent;
+    border-radius: 1.35rem;
+    text-align: start;
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--paper-solid) 96.5%, transparent);
+    box-shadow: 0 1.4rem 2.4rem -1.5rem rgb(5 36 40 / 0.5);
+    cursor: pointer;
+    transition: border-color 160ms ease-out;
+    &[aria-pressed="true"] {
+      border-color: #dcb155;
+    }
+    &[aria-disabled="true"] {
+      cursor: default;
+      background: color-mix(in oklab, var(--paper-solid) 70%, transparent);
+      box-shadow: none;
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      outline-offset: 2px;
+    }
+  }
+  @media (hover: hover) {
+    .pm-lot:not([aria-disabled="true"], [aria-pressed="true"]):hover {
+      border-color: color-mix(in oklab, #dcb155 55%, transparent);
+    }
+  }
+  /* The pictures stand side by side and never one over the other: the more
+     goods there are in a lot, the smaller each of them is. */
+  .pm-lot > .pm-goods {
+    --count: 1;
+    --beside: 9.2rem;
+    --tile: min(
+      var(--lot-tile, 4.2rem),
+      (100cqi - var(--beside)) / var(--count) - 0.3rem
+    );
+    grid-area: goods;
+    align-self: start;
+    &:has(> :nth-child(2)) {
+      --count: 2;
+    }
+    &:has(> :nth-child(3)) {
+      --count: 3;
+    }
+    &:has(> :nth-child(4)) {
+      --count: 4;
+    }
+  }
+  .pm-lot-price {
+    --picto: 1.7rem;
+    grid-area: price;
+    align-self: start;
+    font-size: 1.7rem;
+    line-height: 1.1;
+    font-weight: 800;
+    color: var(--gold-ink);
+    > * {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      text-decoration: none;
+    }
+  }
+  .pm-lot-what {
+    display: grid;
+    min-width: 0;
+    grid-area: what;
+    align-content: start;
+    gap: 0.1rem;
+    > strong {
+      font-size: clamp(1.18rem, 7.4cqi, 1.5rem);
+      line-height: 1.16;
+      font-weight: 700;
+      text-wrap: balance;
+    }
+  }
+  .pm-lot-note,
+  .pm-lot-port {
+    font-size: 1.05rem;
+    line-height: 1.28;
+    color: var(--muted-foreground);
+  }
+  .pm-lot-port {
+    font-weight: 700;
+  }
+  .pm-lot-state {
+    display: flex;
+    min-width: 0;
+    grid-area: state;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.08rem;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--jade-ink);
+    > svg {
+      width: 1.2rem;
+      height: 1.2rem;
+      flex: none;
+      stroke-width: 2.6;
+    }
+  }
+  .pm-lot-brief {
+    display: none;
+  }
+  /* A narrow card gives the pictures a line of their own and sets the price
+     at the foot, beside a shorter word for what a press does. */
+  @container (max-width: 17rem) {
+    .pm-lot {
+      grid-template-areas:
+        "goods goods"
+        "what what"
+        "state price";
+    }
+    .pm-lot > .pm-goods {
+      --lot-tile: 30cqi;
+      --beside: 2.9rem;
+    }
+    .pm-lot-price {
+      align-self: center;
+    }
+    .pm-lot-full {
+      @apply sr-only;
+    }
+    .pm-lot-brief {
+      display: inline;
+    }
+  }
+  /* Its gold edge says as much as the check, where a long price is beside. */
+  @container (max-width: 14.4rem) {
+    .pm-lot[aria-pressed="true"] > .pm-lot-state > svg {
+      display: none;
+    }
+  }
+  .pm-lot[aria-pressed="true"] > .pm-lot-state {
+    color: var(--gold-ink);
+  }
+  .pm-lot[data-state="short"] {
+    > .pm-lot-state {
+      color: var(--vermilion-ink);
+    }
+    > .pm-lot-price {
+      color: var(--muted-foreground);
+    }
+  }
+  .pm-lot[data-state="bought"] > .pm-lot-state {
+    color: var(--muted-foreground);
+  }
+  @container stage (min-width: 40rem) {
+    .pm-lots {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      &:is([data-count="4"], [data-count="2"]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+  @container stage (min-width: 46rem) {
+    .pm-lots:is([data-count="7"], [data-count="8"]) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @container stage (min-width: 40rem) and (min-height: 27rem) {
+    .pm-lot {
+      min-height: clamp(12rem, 41cqb, 17.4rem);
+      padding: 1.05rem 1.15rem;
+      --lot-tile: 6.2rem;
+    }
+    .pm-lot-price {
+      --picto: 1.9rem;
+      font-size: 1.95rem;
+    }
+  }
+  /* The basket gets a column of its own where the lots can spare one. */
+  .pm-basket {
+    display: none;
+  }
+  @container stage (min-width: 66rem) and (min-height: 27rem) {
+    .pm-market {
+      grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 26cqi, 20.5rem);
+    }
+    .pm-basket {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      gap: 0.9rem;
+      padding: 1.5rem 1.45rem 1.3rem;
+      font-size: 1.14rem;
+      line-height: 1.32;
+      > h3 {
+        font-size: 1.65rem;
+        line-height: 1.1;
+        font-weight: 700;
+      }
+      > ul {
+        display: grid;
+        gap: 0.7rem;
+      }
+      li {
+        --tile: 2.9rem;
+        &:has(.pm-good:nth-child(2)) {
+          --tile: 2.2rem;
+        }
+        &:has(.pm-good:nth-child(3)) {
+          --tile: 1.7rem;
+        }
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.8rem;
+        font-weight: 600;
+      }
+      .pm-sums {
+        padding-top: 0.6rem;
+        border-top: 2px dashed var(--line-strong);
+      }
+    }
+  }
+  .pm-basket-none {
+    color: var(--muted-foreground);
+  }
+  .pm-basket-levy {
+    margin-top: auto;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    font-size: 1.08rem;
+    background: color-mix(in oklab, #ecc873 32%, var(--paper-hi));
+  }
+
+  /* ---------- The trade board ----------
+     A ticket for each order. In one row where the stage has the width and the
+     height for it, in two where it does not, and leafed through on a phone,
+     with a line above that has them all at a glance. */
+  .pm-orders {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    gap: 0.9rem;
+    overflow-x: auto;
+    margin-inline: calc(var(--edge-l) * -1) calc(var(--edge-r) * -1);
+    padding: 0.2rem calc(var(--edge-r) + 0.4rem) 0.6rem
+      calc(var(--edge-l) + 0.4rem);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    > li {
+      container-type: inline-size;
+      display: grid;
+      min-width: 0;
+      flex: 0 0 min(82%, 23rem);
+      scroll-snap-align: center;
+    }
+  }
+  .pm-order {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.9rem;
+    overflow: hidden;
+    border: 3px solid transparent;
+    border-radius: 1.35rem;
+    text-align: center;
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--paper-solid) 96.5%, transparent);
+    background-clip: padding-box;
+    box-shadow: 0 1.6rem 2.8rem -1.6rem rgb(5 36 40 / 0.55);
+    cursor: pointer;
+    transition: border-color 160ms ease-out;
+    &[aria-pressed="true"] {
+      border-color: #dcb155;
+    }
+    &[aria-disabled="true"] {
+      cursor: default;
+      background: color-mix(in oklab, var(--paper-solid) 76%, transparent);
+      background-clip: padding-box;
+      box-shadow: none;
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      outline-offset: 2px;
+    }
+  }
+  @media (hover: hover) {
+    .pm-order:not([aria-disabled="true"], [aria-pressed="true"]):hover {
+      border-color: color-mix(in oklab, #dcb155 55%, transparent);
+    }
+  }
+  .pm-order-head {
+    display: grid;
+    justify-items: center;
+    gap: 0.15rem;
+    padding: 1.1rem 0.9rem 0;
+    .pm-chip {
+      margin-bottom: 0.3rem;
+    }
+  }
+  .pm-order-port {
+    font-size: 1.7rem;
+    line-height: 1.12;
+    font-weight: 700;
+  }
+  .pm-order-terms {
+    font-size: 1.05rem;
+    line-height: 1.3;
+    color: var(--muted-foreground);
+  }
+  .pm-order-goods {
+    --tile: 7.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8rem 0.7rem;
+    padding-inline: 0.7rem;
+    font-size: 1.12rem;
+    line-height: 1.25;
+    > span {
+      display: grid;
+      justify-items: center;
+      gap: 0.45rem;
+    }
+    &:not([data-count="1"]) {
+      --tile: 4.8rem;
+    }
+  }
+  .pm-order-good {
+    display: grid;
+    > span {
+      font-weight: 600;
+      color: var(--jade-ink);
+    }
+    > [data-short] {
+      color: var(--vermilion-ink);
+    }
+  }
+  .pm-order-net {
+    display: grid;
+    margin-top: auto;
+    margin-inline: 0.8rem;
+    padding-top: 0.9rem;
+    border-top: 2px dashed var(--line-strong);
+    font-size: 1.05rem;
+    line-height: 1.2;
+    color: var(--muted-foreground);
+    > strong {
+      font-size: 2.9rem;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--jade-ink);
+    }
+  }
+  .pm-order[data-state="short"] > .pm-order-net > strong {
+    color: var(--muted-foreground);
+  }
+  .pm-order-says {
+    display: flex;
+    min-height: 3.1rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0 -3px -3px;
+    padding: 0.55rem 0.8rem;
+    font-size: 1.12rem;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--jade-ink);
+    background: color-mix(in oklab, var(--jade) 13%, var(--paper-hi));
+    > svg {
+      width: 1.2rem;
+      height: 1.2rem;
+      flex: none;
+      stroke-width: 3;
+    }
+  }
+  .pm-order[data-state="short"] > .pm-order-says {
+    color: var(--vermilion-ink);
+    background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  }
+  .pm-order[data-state="done"] > .pm-order-says {
+    color: var(--muted-foreground);
+    background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  }
+  /* What the Emperor is waiting for is about to be sold. */
+  .pm-order[data-state="robs"] > .pm-order-says {
+    color: var(--amber-ink);
+    background: color-mix(in oklab, var(--amber) 26%, var(--paper-hi));
+  }
+  .pm-order[aria-pressed="true"] > .pm-order-says {
+    color: #2b1e04;
+    background: linear-gradient(#f3d68c, #dcb155);
+  }
+  .pm-order-tabs {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.35rem;
+    > button {
+      display: grid;
+      min-width: 0;
+      justify-items: center;
+      padding: 0.35rem 0.1rem;
+      border-radius: 0.8rem;
+      line-height: 1.15;
+      color: var(--foreground);
+      background: color-mix(in oklab, var(--paper-solid) 90%, transparent);
+      > strong {
+        font-size: 1.12rem;
+        font-weight: 800;
+        color: var(--jade-ink);
+      }
+      > span {
+        max-width: 100%;
+        overflow: hidden;
+        font-size: 0.86rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      &:is([data-state="short"], [data-state="done"]) {
+        background: color-mix(in oklab, var(--paper-solid) 62%, transparent);
+        > * {
+          color: var(--muted-foreground);
+        }
+      }
+      &[data-on] {
+        background: linear-gradient(#f3d68c, #dcb155);
+        > * {
+          color: #2b1e04;
+        }
+      }
+    }
+  }
+  @container stage (min-width: 40rem) {
+    .pm-order-tabs {
+      display: none;
+    }
+    .pm-orders {
+      display: grid;
+      overflow: visible;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: minmax(min-content, 1fr);
+      gap: clamp(0.7rem, 1.2cqi, 1rem);
+      margin: 0;
+      padding: 0;
+    }
+  }
+  @container stage (min-width: 54rem) {
+    .pm-orders[data-many] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @container stage (min-width: 66rem) and (min-height: 30rem) {
+    .pm-orders:not([data-many]) {
+      max-height: 32rem;
+      grid-auto-columns: minmax(0, 17rem);
+      grid-auto-flow: column;
+      grid-template-columns: none;
+      justify-content: center;
+    }
+  }
+  /* Two rows in a stage no higher than one: the figure moves up beside the
+     port, and each good to a line with its picture. */
+  @container stage ((min-width: 40rem) and (max-width: 66rem) and (max-height: 50rem)) or ((max-width: 40rem) and (max-height: 40rem)) {
+    .pm-order {
+      display: grid;
+      grid-template: auto 1fr auto / minmax(0, 1fr) auto;
+      grid-template-areas:
+        "head net"
+        "goods goods"
+        "says says";
+      gap: 0.5rem 0.4rem;
+      text-align: start;
+
+      > .pm-order-head {
+        justify-items: start;
+        align-content: start;
+        padding: 0.8rem 0 0 1rem;
+      }
+      .pm-order-port {
+        font-size: clamp(1.1rem, 8.6cqi, 1.45rem);
+      }
+      > .pm-order-net {
+        align-content: start;
+        justify-items: end;
+        margin: 0;
+        padding: 0.7rem 1rem 0 0;
+        border: 0;
+        > strong {
+          font-size: 2rem;
+        }
+      }
+      > .pm-order-goods {
+        --tile: clamp(2.6rem, 9cqb, 4.4rem);
+        flex-flow: column nowrap;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding-inline: 1rem;
+        > span {
+          display: flex;
+          align-items: center;
+          gap: 0.7rem;
+        }
+      }
+      > .pm-order-says {
+        min-height: 2.4rem;
+        padding-block: 0.3rem;
+      }
+    }
+  }
+  @container stage (min-width: 66rem) {
+    .pm-orders[data-many] .pm-order {
+      display: grid;
+      grid-template: auto 1fr auto / minmax(0, 1fr) auto;
+      grid-template-areas:
+        "head net"
+        "goods goods"
+        "says says";
+      gap: 0.5rem 0.4rem;
+      text-align: start;
+
+      > .pm-order-head {
+        justify-items: start;
+        align-content: start;
+        padding: 0.8rem 0 0 1rem;
+      }
+      .pm-order-port {
+        font-size: clamp(1.1rem, 8.6cqi, 1.45rem);
+      }
+      > .pm-order-net {
+        align-content: start;
+        justify-items: end;
+        margin: 0;
+        padding: 0.7rem 1rem 0 0;
+        border: 0;
+        > strong {
+          font-size: 2rem;
+        }
+      }
+      > .pm-order-goods {
+        --tile: clamp(2.5rem, 6cqb, 4.4rem);
+        flex-flow: column nowrap;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding-inline: 1rem;
+        > span {
+          display: flex;
+          align-items: center;
+          gap: 0.7rem;
+        }
+      }
+      > .pm-order-says {
+        min-height: 2.4rem;
+        padding-block: 0.3rem;
+      }
+    }
+  }
+
+  :is(.pm-orders[data-many], .pm-orders:not([data-many])) .pm-order {
+    > .pm-order-head {
+      grid-area: head;
+    }
+    > .pm-order-net {
+      grid-area: net;
+    }
+    > .pm-order-goods {
+      grid-area: goods;
+    }
+    > .pm-order-says {
+      grid-area: says;
+    }
+  }
+
+  /* On a phone a ticket is as tall as what stands on it. */
+  @container stage (max-width: 40rem) and (max-height: 40rem) {
+    .pm-orders {
+      flex: none;
+    }
+    .pm-order > .pm-order-goods {
+      --tile: 4.4rem;
+      flex-direction: column;
+      padding-block: 0.4rem 0.6rem;
+    }
+  }
+
+  /* ---------- One good out of several, and how many ---------- */
+  .pm-good-picker {
+    --tile: 2.7rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+    > button {
+      display: grid;
+      padding: 0.2rem;
+      border-radius: 0.9rem;
+      cursor: pointer;
+      &[aria-pressed="true"] {
+        box-shadow: inset 0 0 0 3px #dcb155;
+      }
+      &:focus-visible {
+        outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      }
+    }
+  }
+  .pm-stepper {
+    display: inline-grid;
+    grid-template-columns: auto minmax(3.6rem, 4.6rem) auto;
+    align-items: center;
+    padding: 0.28rem;
+    border-radius: 1rem;
+    background: color-mix(in oklab, var(--jade) 12%, var(--paper-hi));
+    > button {
+      display: grid;
+      width: max(2.9rem, var(--control-h-sm));
+      height: max(2.9rem, var(--control-h-sm));
+      place-items: center;
+      border-radius: 0.8rem;
+      color: var(--jade-ink);
+      background: var(--paper-solid);
+      cursor: pointer;
+      > svg {
+        width: 1.2rem;
+        height: 1.2rem;
+        stroke-width: 2.8;
+      }
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      &:focus-visible {
+        outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      }
+    }
+    > input {
+      min-width: 0;
+      border: 0;
+      padding-inline: 0.2rem;
+      background: none;
+      box-shadow: none;
+      font-size: 1.45rem;
+      font-weight: 800;
+    }
+  }
+
+  /* ---------- The Captain's Exchange ----------
+     What goes over the rail and what should come back, with the junk between
+     them where the stage is wide enough to show her. */
+  .pm-exchange {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-content: start;
+    gap: 1rem;
+  }
+  .pm-swap {
+    display: grid;
+    min-width: 0;
+    grid-template: auto auto auto / repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "with with"
+      "give ask"
+      "send send";
+    gap: 0.8rem;
+  }
+  .pm-swap-with {
+    display: flex;
+    grid-area: with;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    gap: 0.5rem;
+    > span {
+      padding: 0.35rem 1rem;
+      border-radius: 0.8rem;
+      font-size: 1.12rem;
+      font-weight: 700;
+      background: color-mix(in oklab, var(--paper-solid) 82%, transparent);
+    }
+    > button {
+      display: grid;
+      min-width: 3.6rem;
+      height: 3.6rem;
+      place-items: center;
+      border-radius: 999px;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #f3f8f4;
+      background: rgb(9 35 40 / 0.86);
+      box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+      cursor: pointer;
+      &:not(:has(> :not(svg))) {
+        padding-inline: 1.1rem;
+      }
+      &[aria-pressed="true"] {
+        box-shadow: 0 0 0 4px #dcb155;
+      }
+      &:focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 5px;
+      }
+    }
+  }
+  .pm-swap-side {
+    --tile: clamp(4.6rem, 12cqi, 8.4rem);
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 1.1rem 0.8rem;
+    text-align: center;
+    &[data-side="give"] {
+      grid-area: give;
+    }
+    &[data-side="ask"] {
+      grid-area: ask;
+    }
+    > h3 {
+      font-size: 1.2rem;
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--jade-ink);
+    }
+    > p {
+      display: grid;
+      font-size: 1.08rem;
+      line-height: 1.25;
+      color: var(--muted-foreground);
+      > strong {
+        font-size: 1.6rem;
+        line-height: 1.15;
+        font-weight: 700;
+        color: var(--foreground);
+      }
+      > [data-short] {
+        font-weight: 700;
+        color: var(--vermilion-ink);
+      }
+    }
+  }
+  .pm-swap-send {
+    display: grid;
+    grid-area: send;
+    justify-items: center;
+    gap: 0.5rem;
+    > p {
+      padding: 0.35rem 1rem;
+      border-radius: 0.8rem;
+      font-weight: 700;
+      color: var(--vermilion-ink);
+      background: color-mix(in oklab, var(--paper-solid) 90%, transparent);
+    }
+    > button {
+      min-width: 16rem;
+      justify-content: center;
+    }
+  }
+  .pm-offers {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    > ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+      gap: 0.7rem;
+    }
+  }
+  .pm-offer {
+    display: grid;
+    gap: 0.8rem;
+    padding: 1rem 1.1rem 1.1rem;
+    border-radius: 1.2rem;
+    font-size: 1.12rem;
+    line-height: 1.25;
+  }
+  .pm-offer-none {
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .pm-offer-who {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.8rem;
+    > span {
+      flex: none;
+      font-size: 1rem;
+      color: var(--muted-foreground);
+    }
+  }
+  .pm-offer-swap,
+  .pm-offer-good {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .pm-offer-swap {
+    --tile: 3.2rem;
+    color: var(--muted-foreground);
+    strong {
+      font-size: 1.25rem;
+      color: var(--foreground);
+    }
+  }
+  /* The way out stands beside the captains it goes to, above both sides. */
+  @container stage (min-width: 40rem) {
+    .pm-swap {
+      grid-template: auto auto / repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "with send"
+        "give ask";
+    }
+    .pm-swap-with {
+      justify-self: start;
+    }
+    .pm-swap-send {
+      align-content: center;
+      justify-items: end;
+    }
+  }
+  @container stage (min-width: 40rem) and (max-height: 27rem) {
+    .pm-swap-side {
+      --tile: 3.8rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.8rem;
+      padding: 0.7rem 0.9rem;
+      text-align: start;
+      > h3 {
+        @apply sr-only;
+      }
+      > p {
+        flex: 1 1 calc(100% - 5rem);
+      }
+      > .pm-stepper {
+        grid-template-columns: auto minmax(2.2rem, 3rem) auto;
+      }
+      > .pm-good-picker {
+        min-width: 0;
+        flex: 1 1 0;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+    }
+    .pm-swap-with > button {
+      height: max(3rem, 40px);
+      min-width: max(3rem, 40px);
+    }
+  }
+  /* With the width for it the two sides stand apart, and the junk lies between
+     them with the way out under her keel. */
+  @container stage (min-width: 62rem) and (min-height: 27rem) {
+    .pm-exchange {
+      grid-template-columns: minmax(0, 1fr) clamp(16.5rem, 25cqi, 20rem);
+      align-content: stretch;
+      gap: 1.6rem;
+    }
+    .pm-swap {
+      grid-template:
+        auto minmax(0, 1fr) auto / minmax(0, 14.8rem) minmax(8rem, 1fr)
+        minmax(0, 14.8rem);
+      grid-template-areas:
+        "give with ask"
+        "give . ask"
+        "give send ask";
+      gap: 0.8rem 0.6rem;
+    }
+    .pm-swap-with {
+      justify-self: center;
+    }
+    .pm-swap-side {
+      align-self: start;
+    }
+    .pm-swap-send {
+      justify-items: center;
+    }
+  }
+
+  /* ---------- The workshops ---------- */
+  .pm-trades {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
+    gap: clamp(0.8rem, 1.4cqi, 1.2rem);
+    > li {
+      display: grid;
+      min-width: 0;
+    }
+  }
+  .pm-trade {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.35rem 1.4rem 1.3rem;
+  }
+  .pm-trade-head {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 1rem;
+    h3 {
+      font-size: 1.72rem;
+      line-height: 1.12;
+      font-weight: 700;
+    }
+    p {
+      font-size: 1.08rem;
+      line-height: 1.3;
+      color: var(--muted-foreground);
+    }
+  }
+  .pm-trade-mark {
+    --picto: 84%;
+    display: grid;
+    width: 4.5rem;
+    height: 4.5rem;
+    flex: none;
+    place-items: center;
+    border-radius: 1.1rem;
+    background: color-mix(in oklab, var(--tone) 15%, var(--paper-hi));
+  }
+  .pm-recipes {
+    display: grid;
+    gap: 0.7rem;
+  }
+  .pm-recipe {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 0.85rem;
+    border: 2.5px solid transparent;
+    border-radius: 1.1rem;
+    text-align: start;
+    background: color-mix(in oklab, var(--jade) 9%, var(--paper-hi));
+    cursor: pointer;
+    transition: border-color 160ms ease-out;
+    &[aria-disabled="true"] {
+      cursor: default;
+    }
+    &[data-busy] {
+      border-color: #dcb155;
+      background: color-mix(in oklab, #ecc873 32%, var(--paper-hi));
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      outline-offset: 2px;
+    }
+  }
+  @media (hover: hover) {
+    .pm-recipe:not([aria-disabled="true"]):hover {
+      border-color: #dcb155;
+    }
+  }
+  .pm-recipe-way {
+    --tile: 2.9rem;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.6rem;
+    > svg {
+      width: 1.2rem;
+      height: 1.2rem;
+      color: var(--muted-foreground);
+    }
+    > :last-child {
+      --tile: 3.3rem;
+    }
+  }
+  .pm-counted {
+    position: relative;
+    display: inline-grid;
+    > :last-child:not(:first-child) {
+      position: absolute;
+      right: -0.4rem;
+      bottom: -0.35rem;
+      display: grid;
+      min-width: 1.5rem;
+      height: 1.5rem;
+      place-items: center;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      line-height: 1;
+      font-weight: 800;
+      color: #f3f8f4;
+      background: #14353a;
+    }
+  }
+  .pm-recipe-what {
+    display: grid;
+    min-width: 7rem;
+    flex: 1 1 7rem;
+    font-size: 1.05rem;
+    line-height: 1.25;
+    color: var(--muted-foreground);
+    > strong {
+      font-size: 1.16rem;
+      font-weight: 700;
+      color: var(--foreground);
+    }
+  }
+  .pm-recipe[data-short] > .pm-recipe-what > :last-child {
+    color: var(--vermilion-ink);
+  }
+  .pm-recipe:not([aria-disabled="true"], [data-busy])
+    > .pm-recipe-what
+    > :last-child {
+    font-weight: 700;
+    color: var(--jade-ink);
+  }
+  .pm-trade-act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+    > button {
+      flex: 1 1 auto;
+    }
+    > button:first-child {
+      flex-grow: 3;
+    }
+  }
+  .pm-cycle {
+    display: none;
+    --picto: 2.3rem;
+    border-radius: 1.3rem;
+    padding: 1.05rem 1.5rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    font-size: 1.05rem;
+    line-height: 1.25;
+    > li {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 0.8rem;
+      > span:last-child {
+        display: grid;
+        color: var(--muted-foreground);
+      }
+      strong {
+        font-size: 1.15rem;
+        color: var(--foreground);
+      }
+      &:first-child strong {
+        color: #ecc873;
+      }
+    }
+  }
+  @container stage (min-width: 60rem) and (min-height: 37rem) {
+    .pm-cycle[data-new] {
+      display: grid;
+    }
+  }
+  @container stage (min-width: 50rem) and (min-height: 48rem) {
+    .pm-cycle {
+      display: grid;
+    }
+  }
+
+  /* ---------- The shipyard ---------- */
+  .pm-yard {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: auto;
+  }
+  .pm-yard-card {
+    display: grid;
+    gap: 1.1rem;
+    padding: 1.4rem 1.5rem 1.5rem;
+    border-radius: 1.45rem;
+    font-size: 1.14rem;
+    line-height: 1.36;
+    > h3 {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.8rem;
+      font-size: 1.75rem;
+      line-height: 1.12;
+      font-weight: 700;
+      > small {
+        flex: none;
+        font-family: var(--font-sans);
+        font-size: 1.05rem;
+        font-weight: 500;
+        color: var(--muted-foreground);
+      }
+    }
+  }
+  .pm-levels {
+    display: grid;
+    gap: 0.5rem;
+    > div {
+      display: grid;
+      grid-auto-columns: 1fr;
+      grid-auto-flow: column;
+      gap: 0.5rem;
+      > span {
+        height: 0.8rem;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--foreground) 13%, transparent);
+        &[data-level="built"] {
+          background: #dcb155;
+        }
+        &[data-level="next"] {
+          background: repeating-linear-gradient(
+            120deg,
+            #dcb155 0 0.5rem,
+            #f3dfa8 0.5rem 1rem
+          );
+        }
+        &[data-level="never"] {
+          opacity: 0.4;
+        }
+      }
+    }
+    > p {
+      display: flex;
+      justify-content: space-between;
+      font-size: 1.05rem;
+      color: var(--muted-foreground);
+    }
+  }
+  .pm-ticks {
+    display: grid;
+    gap: 0.7rem;
+    > li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.9rem;
+    }
+    svg {
+      width: 1.3rem;
+      height: 1.3rem;
+      margin-top: 0.15rem;
+      stroke-width: 2.4;
+      color: var(--jade-ink);
+    }
+  }
+  .pm-slots {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0.8rem;
+    > li {
+      display: grid;
+    }
+  }
+  .pm-slot {
+    --picto: 4rem;
+    display: grid;
+    height: 5.8rem;
+    place-items: center;
+    border-radius: 1.1rem;
+    color: #f3f8f4;
+    background: color-mix(in oklab, #f4f8f4 92%, transparent);
+    > svg {
+      width: 1.6rem;
+      height: 1.6rem;
+    }
+    &:is([data-open], [data-locked]) {
+      border: 2px dashed rgb(255 255 255 / 0.32);
+      color: rgb(255 255 255 / 0.55);
+      background: none;
+    }
+    &[data-open] {
+      border-color: #ecc873;
+      color: #ecc873;
+      cursor: pointer;
+    }
+    &:focus-visible {
+      outline: 3px solid var(--ring);
+      outline-offset: 2px;
+    }
+  }
+  .pm-fitted {
+    display: grid;
+    gap: 0.7rem;
+    font-size: 1.06rem;
+    line-height: 1.34;
+    color: var(--muted-foreground);
+    strong {
+      color: var(--foreground);
+    }
+  }
+  @container stage (min-width: 40rem) {
+    .pm-phase:has(> .pm-yard) {
+      display: grid;
+      grid-template: auto 1fr / minmax(0, 1fr) clamp(19rem, 38cqi, 26rem);
+      grid-template-areas:
+        "head yard"
+        ". yard";
+      column-gap: 1.6rem;
+      > .pm-phase-head {
+        grid-area: head;
+      }
+    }
+    .pm-yard {
+      grid-area: yard;
+      margin: 0;
+    }
+  }
+  /* What the junk carries, pointed out on the painting itself. */
+  .pm-sea-note {
+    position: absolute;
+    display: grid;
+    width: max-content;
+    max-width: 15rem;
+    padding: 0.6rem 1.05rem 0.7rem;
+    border-radius: 1rem;
+    font-size: 1.05rem;
+    line-height: 1.25;
+    color: #cfdcd7;
+    background: rgb(9 35 40 / 0.86);
+    transition: opacity 400ms ease-out 900ms;
+    > strong {
+      font-size: 1.15rem;
+      color: #f3f8f4;
+    }
+    &::before {
+      position: absolute;
+      top: 50%;
+      width: 0.95rem;
+      height: 0.95rem;
+      margin-top: -0.475rem;
+      border-radius: 999px;
+      background: #ecc873;
+      box-shadow: 0 0 0 0.32rem rgb(236 200 115 / 0.32);
+      content: "";
+    }
+    &::after {
+      position: absolute;
+      top: 50%;
+      width: 3rem;
+      height: 2px;
+      margin-top: -1px;
+      background: #ecc873;
+      content: "";
+    }
+    &[data-side="right"] {
+      &::before {
+        right: calc(100% + 2.6rem);
+      }
+      &::after {
+        right: 100%;
+      }
+    }
+    &[data-side="left"] {
+      &::before {
+        left: calc(100% + 2.6rem);
+      }
+      &::after {
+        left: 100%;
+      }
+    }
+  }
+
+  /* ---------- Settlement ---------- */
+  .pm-ledger {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+    padding: 1.5rem 1.6rem 1.5rem;
+    > h3 {
+      font-size: 1.8rem;
+      line-height: 1.12;
+      font-weight: 700;
+    }
+    .pm-sum[data-total] {
+      margin-top: 0.8rem;
+      padding-top: 1.1rem;
+      font-size: 1.28rem;
+      > dd {
+        font-size: 3.4rem;
+        letter-spacing: -0.01em;
+      }
+    }
+  }
+  .pm-sums-title {
+    margin-top: 0.6rem;
+    padding-top: 0.9rem;
+    border-top: 2px dashed var(--line-strong);
+    font-weight: 700;
+    color: var(--jade-ink);
+  }
+  .pm-ledger-court {
+    --picto: 3rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.95rem 1.1rem;
+    border-radius: 1.1rem;
+    font-size: 1.08rem;
+    line-height: 1.36;
+    background: color-mix(in oklab, #ecc873 32%, var(--paper-hi));
+    > div {
+      display: grid;
+      gap: 0.35rem;
+    }
+  }
+  .pm-settle-side {
+    display: grid;
+    min-width: 0;
+    align-content: end;
+    gap: 0.9rem;
+  }
+  .pm-help {
+    display: grid;
+    gap: 0.8rem;
+    padding: 1.2rem 1.3rem;
+    font-size: 1.12rem;
+    line-height: 1.34;
+    > h3 {
+      font-size: 1.42rem;
+      line-height: 1.15;
+      font-weight: 700;
+    }
+    > ul {
+      display: grid;
+      gap: 0.7rem;
+    }
+  }
+  .pm-help-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    > .pm-wrap {
+      flex: 1 1 11rem;
+    }
+  }
+  .pm-help-note {
+    font-size: 1.02rem;
+    color: var(--muted-foreground);
+  }
+  .pm-day {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.7rem;
+    > li {
+      --tile: 3rem;
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 0.9rem;
+      padding: 0.7rem 0.9rem;
+      border-radius: 1.15rem;
+      font-size: 1.05rem;
+      line-height: 1.22;
+      > .pm-tracker-mark {
+        --picto: 2.5rem;
+        width: 3rem;
+        height: 3rem;
+        flex: none;
+      }
+      > span:last-child {
+        display: grid;
+        min-width: 0;
+        color: var(--muted-foreground);
+        > strong {
+          font-size: 1.16rem;
+          color: var(--foreground);
+        }
+      }
+    }
+  }
+  @container stage (min-width: 40rem) {
+    .pm-settle {
+      display: grid;
+      grid-template: auto 1fr / minmax(0, 1fr) clamp(20rem, 38cqi, 28.5rem);
+      grid-template-areas:
+        "head ledger"
+        "side ledger";
+      column-gap: 1.6rem;
+      > .pm-phase-head {
+        grid-area: head;
+      }
+      > .pm-ledger {
+        grid-area: ledger;
+        align-self: start;
+      }
+      > .pm-settle-side {
+        grid-area: side;
+      }
+    }
+    .pm-day {
+      max-width: 25rem;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pm-help {
+      max-width: 34rem;
+    }
+  }
+  @container stage (min-width: 40rem) and (max-height: 27rem) {
+    .pm-day {
+      max-width: none;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    }
+    .pm-settle-side {
+      align-content: start;
+    }
+    .pm-ledger .pm-sum[data-total] > dd {
+      font-size: 2.3rem;
+    }
+  }
+
+  /* ---------- The end of a voyage ---------- */
+  .pm-ending {
+    width: 100%;
+    max-width: 82rem;
+    margin-inline: auto;
+  }
+  .pm-final {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(46%, 10rem), 1fr));
+    gap: 1.4rem 1rem;
+    padding: 1.6rem 1.4rem;
+  }
+  /* The last of an odd number does not stand alone on the left. */
+  @container stage (max-width: 34rem) {
+    .pm-final > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  .pm-final-figure {
+    --picto: 3.6rem;
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    justify-items: center;
+    gap: 0.35rem;
+    font-size: 1.08rem;
+    line-height: 1.25;
+    text-align: center;
+    color: var(--muted-foreground);
+    > strong {
+      font-size: 1.9rem;
+      line-height: 1.1;
+      font-weight: 800;
+      color: var(--foreground);
+      text-wrap: balance;
+    }
+  }
+  .pm-standings,
+  .pm-legacy {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.4rem 1.4rem 1.5rem;
+    > h3 {
+      font-size: 1.6rem;
+      line-height: 1.15;
+      font-weight: 700;
+    }
+  }
+  .pm-standings li {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 0.95rem;
+    font-size: 1.12rem;
+    line-height: 1.2;
+    > :first-child {
+      width: 1.4rem;
+      flex: none;
+      text-align: end;
+      color: var(--muted-foreground);
+    }
+    > strong {
+      min-width: 0;
+      flex: 1;
+    }
+    > :last-child {
+      flex: none;
+      color: var(--muted-foreground);
+    }
+    b {
+      font-size: 1.25rem;
+      color: var(--foreground);
+    }
+    > svg {
+      width: 1.4rem;
+      height: 1.4rem;
+      flex: none;
+    }
+    &[data-me] {
+      background: color-mix(in oklab, #ecc873 28%, transparent);
+    }
+  }
+  .pm-advice {
+    border-radius: 1.1rem;
+  }
+
+  /* ---------- A choice inside a sheet ----------
+     A line to press: what it is, and under it what comes of it. */
+  .pm-pick {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    gap: 0.15rem;
+    padding: 0.65rem 0.95rem;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 0.95rem;
+    background: var(--paper-hi);
+    font-size: 1.05rem;
+    line-height: 1.32;
+    text-align: start;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition:
+      border-color 160ms ease-out,
+      background-color 160ms ease-out;
+    > strong {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0 0.8rem;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--foreground);
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 60%, transparent);
+      outline-offset: 2px;
+    }
+    &:disabled {
+      cursor: default;
+      background: transparent;
+      > strong {
+        color: var(--muted-foreground);
+      }
+    }
+  }
+  @media (hover: hover) {
+    .pm-pick:not(:disabled):hover {
+      border-color: var(--gold);
+    }
+  }
+  /* A fact in a line: its picture, then the words. */
+  .pm-facts {
+    --picto: 1.9rem;
+    display: grid;
+    gap: 0.75rem;
+    font-size: 1.1rem;
+    line-height: 1.32;
+    > li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.75rem;
+    }
+  }
+
+  /* ---------- Boarding ----------
+     The harbor and the junk at anchor, and beside them who the captain sails
+     as. */
+  .pm-boarding-side {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 1rem;
+  }
+  .pm-sail-as {
+    display: grid;
+    min-width: 0;
+    gap: 0.9rem;
+    padding: 1.35rem 1.35rem 0.7rem;
+    font-size: 1.1rem;
+    line-height: 1.32;
+    > h3 {
+      font-size: 1.75rem;
+      line-height: 1.1;
+      font-weight: 700;
+    }
+    > ul {
+      display: grid;
+      gap: 0.6rem;
+    }
+  }
+  .pm-sail-row {
+    --picto: 2.9rem;
+    display: grid;
+    width: 100%;
+    min-height: 4.6rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.6rem 1rem;
+    border: 3px solid transparent;
+    border-radius: 1.15rem;
+    text-align: start;
+    background: var(--inset);
+    background-clip: padding-box;
+    cursor: pointer;
+    transition: border-color 160ms ease-out;
+    strong {
+      display: block;
+      font-size: 1.38rem;
+      line-height: 1.14;
+      font-weight: 700;
+    }
+    > span > span {
+      display: block;
+      color: var(--muted-foreground);
+    }
+    > svg {
+      width: 1.35rem;
+      height: 1.35rem;
+      stroke-width: 2.6;
+      color: var(--gold-ink);
+    }
+    &[aria-pressed="true"] {
+      border-color: #dcb155;
+      background: color-mix(in oklab, #ecc873 30%, var(--paper-hi));
+      background-clip: border-box;
+    }
+    &[aria-disabled="true"] {
+      > .pm-picto {
+        opacity: 0.55;
+      }
+      > svg {
+        stroke-width: 2;
+        color: var(--muted-foreground);
+      }
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 70%, transparent);
+      outline-offset: 2px;
+    }
+  }
+  @media (hover: hover) {
+    .pm-sail-row:not([aria-pressed="true"]):hover {
+      border-color: color-mix(in oklab, #dcb155 55%, transparent);
+    }
+  }
+  .pm-voyage-facts {
+    --picto: 2.2rem;
+    padding-bottom: 0.8rem;
+    > li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.9rem;
+    }
+  }
+  @container stage (min-width: 40rem) {
+    .pm-boarding {
+      display: grid;
+      grid-template: auto 1fr / minmax(0, 1fr) clamp(20rem, 32cqi, 24.6rem);
+      grid-template-areas:
+        "head side"
+        ". side";
+      column-gap: 1.6rem;
+      > .pm-phase-head {
+        grid-area: head;
+      }
+    }
+    .pm-boarding-side {
+      grid-area: side;
+    }
+  }
+  @container stage (max-height: 26rem) {
+    .pm-sail-as {
+      gap: 0.6rem;
+      padding: 0.9rem 1rem 0.3rem;
+      > h3 {
+        font-size: 1.4rem;
+      }
+      > ul {
+        gap: 0.4rem;
+      }
+    }
+    .pm-sail-row {
+      --picto: 2.2rem;
+      min-height: 3.6rem;
+      padding: 0.25rem 0.8rem;
+      strong {
+        font-size: 1.2rem;
+      }
+    }
+  }
+
+  /* ---------- The Sea Chart ----------
+     The painting itself is the map. It fills the stage beside the sheet that
+     tells about the ports, or stands above it on a screen held upright. The
+     heading lies on the open sky in the corner of the map. */
+  .pm-chart {
+    display: grid;
+    min-height: 100cqb;
+    grid-template: minmax(calc(var(--rounds) * 2.5rem), 1fr) auto / minmax(
+        0,
+        1fr
+      );
+    grid-template-areas:
+      "map"
+      "sheet";
+  }
+  .pm-chart > .pm-phase-head {
+    z-index: 1;
+    grid-area: map;
+    align-self: start;
+    max-width: 48%;
+    pointer-events: none;
+  }
+  .pm-chart > .pm-map {
+    grid-area: map;
+  }
+  .pm-chart > .pm-chart-sheet {
+    grid-area: sheet;
+  }
+  @container stage (min-width: 40rem) {
+    .pm-chart {
+      column-gap: 1.6rem;
+      grid-template:
+        minmax(calc(var(--rounds) * 2rem), 1fr) / minmax(0, 1fr)
+        clamp(18.5rem, 33cqi, 23rem);
+      grid-template-areas: "map sheet";
+    }
+    /* The whole leg stays in view beside a sheet longer than the stage. */
+    .pm-chart > .pm-map {
+      position: sticky;
+      top: 0;
+      height: max(100cqb, var(--rounds) * 2rem);
+      align-self: start;
+    }
+    .pm-chart > .pm-chart-sheet {
+      align-self: start;
+    }
+  }
+  /* Too narrow for the heading to share a line with the last port. */
+  @container stage (max-width: 21rem) {
+    .pm-chart {
+      grid-template-rows: auto minmax(calc(var(--rounds) * 2.5rem), 1fr) auto;
+      grid-template-areas:
+        "head"
+        "map"
+        "sheet";
+    }
+    .pm-chart > .pm-phase-head {
+      grid-area: head;
+      max-width: none;
+    }
+  }
+  @container stage (max-width: 52rem) or (max-height: 26rem) {
+    .pm-chart .pm-phase-lead {
+      @apply sr-only;
+    }
+  }
+  .pm-chart-sheet {
+    display: grid;
+    align-content: start;
+    gap: 1.1rem;
+    padding: 1.2rem 1.3rem 1.3rem;
+    font-size: 1.1rem;
+    line-height: 1.35;
+  }
+  .pm-chart-part {
+    display: grid;
+    min-width: 0;
+    gap: 0.8rem;
+    > h3 {
+      font-size: 1.4rem;
+      line-height: 1.15;
+      font-weight: 700;
+    }
+  }
+  .pm-chart-story {
+    --picto: 1.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .pm-chart-when {
+    font-size: 1.05rem;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--jade-ink);
+  }
+  .pm-chart-hint {
+    color: var(--muted-foreground);
+  }
+  .pm-chart-leads {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.5rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted-foreground);
+  }
+  .pm-chart-lead {
+    padding: 0.2rem 0.75rem;
+    border-radius: 0.6rem;
+    background: var(--secondary);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  /* The names on offer. */
+  .pm-ports {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    > li {
+      min-width: 0;
+      container-type: inline-size;
+    }
+  }
+  .pm-port {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: max(3.5rem, var(--control-h));
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.3rem 0.6rem;
+    padding: 0.45rem 0.9rem;
+    border: 2px solid var(--line-strong);
+    border-radius: 1rem;
+    background: var(--paper-hi);
+    text-align: start;
+    cursor: pointer;
+    transition:
+      border-color 160ms ease-out,
+      background-color 160ms ease-out;
+    > strong {
+      font-size: 1.4rem;
+      line-height: 1.15;
+      font-weight: 700;
+    }
+    &[aria-pressed="true"] {
+      border-color: #dcb155;
+      background: color-mix(in oklab, #ecc873 26%, var(--paper-hi));
+    }
+    &[aria-disabled="true"] {
+      cursor: default;
+      opacity: 0.55;
+    }
+    &:focus-visible {
+      outline: 3px solid color-mix(in oklab, var(--ring) 60%, transparent);
+      outline-offset: 2px;
+    }
+  }
+  @media (hover: hover) {
+    .pm-port:not([aria-disabled="true"], [aria-pressed="true"]):hover {
+      border-color: #dcb155;
+    }
+  }
+  .pm-port-marks {
+    --tile: 2rem;
+    --picto: 1.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  /* Beside the map there is a line for each. Under it they share one. */
+  @container stage (max-width: 40rem) {
+    .pm-ports {
+      grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+    }
+    .pm-port {
+      flex-direction: column;
+      justify-content: center;
+      padding: 0.4rem 0.3rem;
+      > strong {
+        font-size: clamp(1.05rem, 17cqi, 1.35rem);
+      }
+      /* A port has four things to show at the most. */
+      > .pm-port-marks {
+        --tile: min(2rem, (100cqi - 2rem) / 4);
+        --picto: var(--tile);
+        gap: 0.25rem;
+      }
+    }
+    .pm-chart-when {
+      @apply sr-only;
+    }
+  }
+  @container stage (min-width: 40rem) {
+    .pm-ports {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* A sideways phone: name and pictures keep to one line, and three ports to
+     one glance. */
+  @container stage (min-width: 40rem) and (max-height: 26rem) {
+    .pm-chart-sheet {
+      gap: 0.8rem;
+      padding: 0.9rem 1rem 1rem;
+    }
+    .pm-port {
+      min-height: max(3rem, 40px);
+      flex-wrap: nowrap;
+      padding: 0.3rem 0.75rem;
+      > strong {
+        font-size: 1.25rem;
+      }
+    }
+    .pm-port-marks {
+      --tile: 1.6rem;
+      --picto: 1.6rem;
+      gap: 0.2rem;
+    }
+  }
+
+  /* The leg, drawn over the harbor. Its points are given in percent of its
+     width and height, and it is then drawn --lean to the right for all of its
+     height and --slim times as wide. */
+  .pm-map {
+    position: relative;
+    container: map / size;
+    min-width: 0;
+    > * {
+      --lean: 0;
+      --slim: 1;
+    }
+    > svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      stroke-linecap: round;
+      /* The routes are light, and so is the sky they may run through. */
+      filter: drop-shadow(0 0 1px rgb(20 53 58 / 0.7));
+    }
+    g {
+      transform: matrix(
+        var(--slim),
+        0,
+        calc(-1 * var(--lean)),
+        1,
+        calc(100 * var(--lean)),
+        0
+      );
+    }
+    path {
+      vector-effect: non-scaling-stroke;
+      stroke-width: 3.4;
+      stroke-dasharray: 0.1 8.5;
+    }
+  }
+  @container map (min-width: 42rem) {
+    .pm-map > * {
+      --lean: 0.21;
+      --slim: 0.72;
+    }
+  }
+  /* Where the routes from one round to the next run. It draws nothing, and
+     keeps the boat out of their way (SeaView.tsx). */
+  .pm-map-way {
+    position: absolute;
+    top: calc(var(--y) * 1%);
+    left: calc(
+      (var(--x) * var(--slim) + (100 - var(--y) - var(--h)) * var(--lean)) * 1%
+    );
+    width: calc((var(--w) * var(--slim) + var(--h) * var(--lean)) * 1%);
+    height: calc(var(--h) * 1%);
+    pointer-events: none;
+  }
+  .pm-map [data-way="open"] {
+    stroke: #fbfdf8;
+  }
+  .pm-map [data-way="far"] {
+    stroke: rgb(251 253 248 / 0.5);
+    stroke-width: 2.6;
+  }
+  .pm-map [data-way="chosen"] {
+    stroke: #ecc873;
+    stroke-width: 4;
+    stroke-dasharray: none;
+  }
+  .pm-map-stop {
+    position: absolute;
+    top: calc(var(--y) * 1%);
+    left: calc((var(--x) * var(--slim) + (100 - var(--y)) * var(--lean)) * 1%);
+    display: inline-flex;
+    height: clamp(1.65rem, 62cqb / var(--rows), 2.5rem);
+    align-items: center;
+    gap: 0.45rem;
+    padding-inline: 0.8rem;
+    border-radius: 0.7rem;
+    font-size: clamp(1rem, 2.6cqi, 1.18rem);
+    line-height: 1;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #f3f8f4;
+    background: rgb(12 44 49 / 0.88);
+    box-shadow: 0 0.5rem 1rem -0.5rem rgb(4 26 30 / 0.6);
+    transform: translate(-50%, -50%);
+    transition:
+      opacity 240ms ease-out,
+      background-color 160ms ease-out;
+    > svg {
+      width: 1.1rem;
+      height: 1.1rem;
+      stroke-width: 3;
+      color: #ecc873;
+    }
+    &[data-far] {
+      color: rgb(243 248 244 / 0.8);
+      background: rgb(52 84 88 / 0.72);
+      box-shadow: none;
+    }
+    &[data-end] {
+      background: #b3412c;
+    }
+  }
+  .pm-map-port {
+    --tile: 1.8rem;
+    height: clamp(2rem, 82cqb / var(--rows), 3.2rem);
+    padding-inline: 0.95rem;
+    border: 2px solid rgb(255 255 255 / 0.5);
+    border-radius: 0.95rem;
+    font-size: clamp(1.1rem, 2.8cqi, 1.35rem);
+    cursor: pointer;
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+    &[data-on] {
+      border-color: #f7e2b0;
+      color: #2b1e04;
+      background: linear-gradient(#f3d68c, #dcb155);
+    }
+  }
+  @media (hover: hover) {
+    .pm-map-port:not(:disabled, [data-on]):hover {
+      background: #17555a;
+    }
+  }
+  /* Where three names share a narrow map the pictures wait on the sheet. */
+  @container stage (max-width: 52rem) {
+    .pm-map-port > .pm-good {
+      display: none;
+    }
+  }
+
+  /* ---------- What the temple offers ---------- */
+  .pm-temple {
+    display: grid;
+    gap: 1.1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    h4 {
+      margin-bottom: 0.5rem;
+      font-size: 1.3rem;
+      line-height: 1.2;
+      font-weight: 700;
+    }
+    ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: 0.7rem;
+    }
+    li {
+      --picto: 2.7rem;
+      display: grid;
+      min-width: 0;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      gap: 0.6rem 0.9rem;
+      padding: 0.9rem 1rem;
+      border-radius: 1rem;
+      background: var(--inset);
+      strong {
+        font-size: 1.12rem;
+      }
+      p {
+        font-size: 1.02rem;
+        line-height: 1.35;
+        color: var(--muted-foreground);
+      }
+      > button {
+        grid-column: 2;
+        justify-self: start;
+      }
+    }
+  }
+}

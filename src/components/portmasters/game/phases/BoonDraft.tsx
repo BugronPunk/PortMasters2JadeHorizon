@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { RefreshCw } from "lucide-react";
 import type { Act } from "@/lib/useGameSession";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,12 +23,14 @@ import { ReadyBar } from "../ReadyBar";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
 import {
-  ChoiceCard,
-  ChoiceRow,
+  ActionBar,
+  DraftCard,
+  DraftRow,
   ForwardButton,
   PhaseHeader,
-  PhaseMark,
+  PhaseMoment,
   PhaseWaiting,
+  StageNote,
   type PhaseSync,
 } from "./PhaseShared";
 
@@ -46,6 +50,9 @@ export function BoonDraft({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const picks = game.boonChoices;
+  // A swap deals new cards, and one that is gone is no longer the choice.
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = picks.find((b) => b.id === picked);
   // This is the screen the user specifically called out for a visible
   // ready indicator: once a captain locks in a boon, swap the picker for
   // the same "x/y ready" readout everyone else gets, rather than leaving
@@ -107,32 +114,29 @@ export function BoonDraft({
   // of three empty slots forever.
   if (picks.length === 0) {
     return (
-      <div className="pm-phase pm-phase-center">
-        <PhaseMark
-          icon="🏯"
-          title={zh ? "礼部谕令" : "The Ministry of Rites"}
-          lead={
-            zh
-              ? "朝廷敕令，本回合不可抽取福缘。继续前行。"
-              : "By imperial order no boon may be drafted this round. Sail on."
-          }
-        />
+      <PhaseMoment
+        icon="🏯"
+        title={zh ? "礼部谕令" : "The Ministry of Rites"}
+        lead={
+          zh
+            ? "朝廷敕令，本回合不可抽取福缘。继续前行。"
+            : "By imperial order no boon may be drafted this round. Sail on."
+        }
+      >
         <ReadyBar ready={phaseSync.ready} members={members} />
         <ForwardButton
           onClick={() => phaseSync.markReady((g, l) => skipBoon(g, ctx, l))}
         >
           {uiString("no_boon", locale)}
         </ForwardButton>
-      </div>
+      </PhaseMoment>
     );
   }
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="🧭"
-        tone="gold"
         title={zh ? "福缘罗盘" : "The Navigator's Compass"}
-        hint={
+        lead={
           hasOrigin(game, "wind_keeper")
             ? zh
               ? "选择一项福缘，它将在本回合与下一回合生效。"
@@ -142,13 +146,13 @@ export function BoonDraft({
               : "Choose one boon. It lasts for this round only."
         }
       >
-        <ReadyBar ready={phaseSync.ready} members={members} />
         <Button
-          size="sm"
-          variant="secondary"
+          size="tool"
+          variant="ink"
           disabled={!canSwap}
           onClick={() => act((g, l) => swapBoonChoices(g, l))}
         >
+          <RefreshCw aria-hidden />
           {game.boonSwapUsed
             ? zh
               ? "本回合已换过"
@@ -162,33 +166,24 @@ export function BoonDraft({
                 : `Swap boons, ${swapCost} Gold, once a round`}
         </Button>
       </PhaseHeader>
-      <ChoiceRow>
+      <DraftRow>
         {picks.map((b) => (
-          <ChoiceCard
+          <DraftCard
             key={b.id}
             icon={b.icon}
             title={<Term term={b.name}>{tn(b, "name", locale)}</Term>}
             badge={<TradeLineBadge game={game} line={b.line} />}
-            action={
-              <Button
-                variant="gold"
-                className="w-full"
-                onClick={() =>
-                  phaseSync.markReady((g, l) => selectBoon(g, ctx, b.id, l))
-                }
-              >
-                {zh ? "锁定福缘" : "Lock In Boon"}
-              </Button>
-            }
+            selected={b.id === chosen?.id}
+            onSelect={() => setPicked(b.id)}
           >
-            <p>{tn(b, "desc", locale)}</p>
-          </ChoiceCard>
+            {tn(b, "desc", locale)}
+          </DraftCard>
         ))}
-      </ChoiceRow>
+      </DraftRow>
       {/* What this draft can deal and why the rest is missing: a short pool
           is a rule of the voyage, and the swap only ever deals boons the
           captain was not just offered. */}
-      <div className="pm-wrap space-y-1 text-xs text-muted-foreground">
+      <StageNote>
         {priceNote && <p>{priceNote}</p>}
         <p>
           {joinPoolLines(
@@ -196,7 +191,27 @@ export function BoonDraft({
             locale,
           )}
         </p>
-      </div>
+      </StageNote>
+      <ActionBar
+        note={chosen ? undefined : zh ? "请先选择一项" : "Choose one boon"}
+      >
+        <ReadyBar ready={phaseSync.ready} members={members} />
+        <ForwardButton
+          disabled={!chosen}
+          onClick={() =>
+            chosen &&
+            phaseSync.markReady((g, l) => selectBoon(g, ctx, chosen.id, l))
+          }
+        >
+          {chosen
+            ? zh
+              ? `锁定${tn(chosen, "name", locale)}`
+              : `Lock in ${chosen.name}`
+            : zh
+              ? "锁定福缘"
+              : "Lock In Boon"}
+        </ForwardButton>
+      </ActionBar>
     </div>
   );
 }

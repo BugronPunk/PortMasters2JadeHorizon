@@ -21,6 +21,8 @@ import { CurioDraft } from "./phases/CurioDraft";
 import { Bankruptcy } from "./phases/Bankruptcy";
 import { Endgame } from "./phases/Endgame";
 import type { Marks } from "@/lib/useMarks";
+import { useQuay } from "./quayContext";
+import { stepKey } from "./steps";
 
 // The dispatcher for every phase screen. Each phase is a module level export
 // under ./phases: a stable component identity across renders lets React
@@ -34,6 +36,8 @@ type Props = {
   myUserId: string;
   isHost: boolean;
   // Whether this harbor may still sail as a fleet.
+  // Who gives the word to sail.
+  hostName: string;
   fleet: boolean;
   phaseSync: PhaseSync;
   marks: Marks;
@@ -58,6 +62,7 @@ export function GamePhasePanel({
   members,
   myUserId,
   isHost,
+  hostName,
   fleet,
   phaseSync,
   marks,
@@ -72,7 +77,7 @@ export function GamePhasePanel({
   onShowTips,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const phaseKey = String(game.phase) + ":" + game.currentRound;
+  const phaseKey = stepKey(game);
 
   // A new phase always opens at its heading, never halfway down the previous
   // screen's scroll position. No state is set here, so this stays clear of
@@ -81,29 +86,30 @@ export function GamePhasePanel({
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [phaseKey]);
 
-  // The button that moves on sits in the same corner of every phase, so the
-  // tail of a double click would land on the next screen's and skip a phase
+  // The button that moves on stands in the same corner of the dock in every
+  // phase, so the tail of a double click would land on the next one and skip a phase
   // unread, or take back the ready vote it just cast. A changed screen takes
   // no press until it has finished coming in.
   const settledOn = `${phaseKey}:${phaseSync.waiting}`;
   const firstScreen = useRef(settledOn);
+  const { slot } = useQuay();
   useLayoutEffect(() => {
-    const stage = scrollRef.current;
-    if (!stage || firstScreen.current === settledOn) return;
+    const pressed = [scrollRef.current, slot].filter((el) => el !== null);
+    if (!slot || firstScreen.current === settledOn) return;
     firstScreen.current = "";
-    stage.style.pointerEvents = "none";
-    const timer = setTimeout(() => {
-      stage.style.pointerEvents = "";
-    }, SETTLE_MS);
+    const take = (presses: "" | "none") =>
+      pressed.forEach((el) => (el.style.pointerEvents = presses));
+    take("none");
+    const timer = setTimeout(() => take(""), SETTLE_MS);
     return () => {
       clearTimeout(timer);
-      stage.style.pointerEvents = "";
+      take("");
     };
-  }, [settledOn]);
+  }, [settledOn, slot]);
 
   return (
-    <div className="pm-panel pm-game-stage">
-      <div ref={scrollRef} className="pm-stage-scroll pm-scroll">
+    <div className="pm-game-stage">
+      <div ref={scrollRef} className="pm-stage-scroll pm-scroll pm-fades">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={phaseKey}
@@ -112,6 +118,7 @@ export function GamePhasePanel({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: [0.25, 0.1, 0.25, 1.0] }}
             className="pm-phase-slot"
+            data-step={phaseKey}
           >
             {renderPhase()}
           </motion.div>
@@ -130,6 +137,7 @@ export function GamePhasePanel({
           phaseSync={phaseSync}
           members={members}
           isHost={isHost}
+          hostName={hostName}
           fleet={fleet}
           onShowTutorial={onShowTutorial}
         />

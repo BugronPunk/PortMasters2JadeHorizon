@@ -1,25 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Anchor,
-  ArrowRight,
-  Loader2,
-  Lock,
-  Plus,
-  RefreshCw,
-  Telescope,
-} from "lucide-react";
+import { Anchor, Loader2, Plus, RefreshCw, Telescope } from "lucide-react";
 import type { PublicUser, RoomSummary } from "@/lib/api";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { sealRoman } from "@/lib/game/seals";
 import { useLocale, tn, type Locale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
-import { useWiderThan } from "@/lib/useLayoutMode";
 import { cn, normalizeRoomName } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Avatar, EmptyState } from "./shared";
 
@@ -75,7 +65,6 @@ export function LobbyHarbors({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const t = (k: string) => uiString(k, locale);
-  const roomy = useWiderThan(43.75);
   const [filter, setFilter] = useState<Filter>("all");
   const options = FILTERS.map(({ id, keep, ...f }) => ({
     value: id,
@@ -94,27 +83,18 @@ export function LobbyHarbors({
   return (
     <>
       <div className="pm-side-head pm-harbors-head">
-        <h2>{t("open_harbors")}</h2>
-        {roomy ? (
-          <Segmented
-            label={zh ? "显示哪些港口" : "Which harbors to show"}
-            value={filter}
-            options={options}
-            onChange={setFilter}
-          />
-        ) : (
-          <Select
-            aria-label={zh ? "显示哪些港口" : "Which harbors to show"}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as Filter)}
-          >
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        )}
+        <h2 className="pm-serif">{t("open_harbors")}</h2>
+        <Select
+          aria-label={zh ? "显示哪些港口" : "Which harbors to show"}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as Filter)}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
         <Button
           variant="ghost"
           size="icon"
@@ -126,7 +106,7 @@ export function LobbyHarbors({
           <RefreshCw className={cn(loading && "animate-spin")} />
         </Button>
       </div>
-      <div className="pm-side-body pm-scroll">
+      <div className="pm-side-body pm-scroll pm-fades">
         {shown.length > 0 ? (
           <ul className="pm-harbors">
             {shown.map((room) => (
@@ -202,51 +182,37 @@ function Harbor({
   ]
     .filter(Boolean)
     .join(zh ? "，" : ", ");
-  const shownFaces = room.members.slice(0, 3);
+  const faces = room.members.slice(0, room.members.length > 4 ? 3 : 4);
+  const more = room.members.length - faces.length;
   return (
     <li className="pm-harbor" data-locked={locked || undefined}>
       <div className="pm-harbor-who">
-        <h3 className="pm-wrap">{name}</h3>
+        <h3 className="pm-serif pm-wrap">{name}</h3>
         <p className="pm-wrap">
-          {room.host.displayName}
-          {zh ? "。" : ". "}
+          {aboard && <strong>{zh ? "你在船上。" : "You are aboard. "}</strong>}
           {facts}
         </p>
       </div>
-      <div className="pm-harbor-crew">
-        <span className="pm-faces" aria-hidden>
-          {shownFaces.map((m) => (
-            <Avatar
-              key={m.id}
-              hue={m.avatarHue}
-              name={m.displayName}
-              size={32}
-            />
-          ))}
+      <span className="pm-faces">
+        <span className="sr-only">
+          {zh
+            ? `房主 ${room.host.displayName}，${room.memberCount} 位船长，${room.started ? "航行中" : "等待启航"}`
+            : `Hosted by ${room.host.displayName}, ${room.memberCount} captain${room.memberCount === 1 ? "" : "s"} aboard, ${room.started ? "under way" : "waiting to sail"}`}
         </span>
-        <p>
-          <strong data-waiting={!room.started || undefined}>
-            {aboard
-              ? zh
-                ? "你在船上"
-                : "You are aboard"
-              : room.started
-                ? zh
-                  ? "航行中"
-                  : "Under way"
-                : zh
-                  ? "等待启航"
-                  : "Waiting to sail"}
-          </strong>
-          <span>
-            {zh
-              ? `${room.memberCount} 位船长`
-              : `${room.memberCount} captain${room.memberCount === 1 ? "" : "s"} aboard`}
+        {faces.map((m) => (
+          <span key={m.id} title={m.displayName} aria-hidden>
+            <Avatar hue={m.avatarHue} name={m.displayName} size={32} />
           </span>
-        </p>
-      </div>
+        ))}
+        {more > 0 && (
+          <span className="pm-faces-more pm-num" aria-hidden>
+            +{more}
+          </span>
+        )}
+      </span>
       <Button
-        variant="outline"
+        variant={locked ? "secondary" : "default"}
+        size="tool"
         className="pm-harbor-go"
         onClick={onEnter}
         disabled={busy || locked}
@@ -257,14 +223,18 @@ function Harbor({
             : `${t("enter_harbor")}: ${name}`
         }
       >
-        <span>{locked ? t("locked") : zh ? "进入" : "Enter"}</span>
-        {locked ? (
-          <Lock />
-        ) : joining ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <ArrowRight />
-        )}
+        {joining && <Loader2 className="animate-spin" />}
+        {locked
+          ? zh
+            ? "已启航"
+            : "Sailed"
+          : aboard
+            ? zh
+              ? "返回"
+              : "Return"
+            : zh
+              ? "加入"
+              : "Join"}
       </Button>
     </li>
   );

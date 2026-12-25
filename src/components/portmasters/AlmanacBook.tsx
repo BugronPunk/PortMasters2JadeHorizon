@@ -45,8 +45,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { BookOpen, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Loader2 } from "lucide-react";
+import { Picto } from "./Picto";
 import {
   EmptyState,
   Grid,
@@ -147,18 +147,14 @@ function EntryCard({
     <div
       data-almanac-key={entry.key}
       data-locked={blank}
-      className={cn("pm-card gap-1 px-3 py-2.5", blank && "border-dashed")}
+      className="pm-page-card"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="text-lg leading-none" aria-hidden>
-          {blank ? "🔒" : entry.icon}
-        </span>
-        <h4 className="pm-wrap min-w-0 flex-1 text-sm leading-tight font-bold">
-          {blank ? (zh ? "空白页" : "A blank page") : text.name}
-        </h4>
+      <div>
+        <Picto glyph={blank ? "🔒" : entry.icon} />
+        <h4>{blank ? (zh ? "空白页" : "A blank page") : text.name}</h4>
         <Pill tone={badge.tone}>{badge.label}</Pill>
       </div>
-      <p className="pm-wrap text-xs text-muted-foreground">
+      <p>
         {!entry.unlocked
           ? zh
             ? `名望 ${entry.unlockLevel} 级解锁。`
@@ -182,21 +178,12 @@ function FleetPageCard({
 }) {
   const zh = locale === "zh";
   return (
-    <div
-      data-fleet-almanac-key={page.key}
-      className="pm-card gap-1 px-3 py-2.5"
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="text-lg leading-none" aria-hidden>
-          {page.icon}
-        </span>
-        <h4 className="pm-wrap min-w-0 text-sm leading-tight font-bold">
-          {zh ? page.name.zh : page.name.en}
-        </h4>
+    <div data-fleet-almanac-key={page.key} className="pm-page-card">
+      <div>
+        <Picto glyph={page.icon} />
+        <h4>{zh ? page.name.zh : page.name.en}</h4>
       </div>
-      <p className="pm-wrap text-xs text-muted-foreground">
-        {zh ? page.summary.zh : page.summary.en}
-      </p>
+      <p>{zh ? page.summary.zh : page.summary.en}</p>
     </div>
   );
 }
@@ -394,12 +381,12 @@ export function AlmanacBook({
           the contents beside the page. Only the page scrolls, so a short tab
           cannot shrink the book and move it on screen. */}
       <DialogContent size="xl" className="pm-manual-dialog">
-        <DialogHeader icon={<BookOpen />}>
+        <DialogHeader icon="📖">
           <DialogTitle>{zh ? "航海宝鉴" : "The Almanac"}</DialogTitle>
           <DialogDescription>
             {zh
-              ? "丝路为你展开的一切。名望开启书页，每一页在你初次见到和被真正选用时，都会留下印记。"
-              : "Everything the Silk Road has shown you. Renown opens the pages, and each entry is marked once it has been offered and once it has actually been used."}
+              ? "丝路为你展开的一切。名望会开启更多书页。"
+              : "Everything the Silk Road has shown you. Renown opens more pages."}
           </DialogDescription>
         </DialogHeader>
 
@@ -461,7 +448,7 @@ export function AlmanacBook({
               <>
                 {ALMANAC_TYPE_ORDER.map((type) => (
                   <TabsPrimitive.Content key={type} value={type}>
-                    <Grid min="15rem" data-fill className="gap-2">
+                    <Grid min="19rem" data-fill className="gap-2.5">
                       {book.entries
                         .filter((e) => e.type === type)
                         .map((entry) => (
@@ -482,7 +469,7 @@ export function AlmanacBook({
                         <SectionLabel>
                           {zh ? group.name.zh : group.name.en}
                         </SectionLabel>
-                        <Grid min="15rem" data-fill className="gap-2">
+                        <Grid min="19rem" data-fill className="gap-2.5">
                           {FLEET_ALMANAC_PAGES.filter(
                             (page) => page.group === group.id,
                           ).map((page) => (

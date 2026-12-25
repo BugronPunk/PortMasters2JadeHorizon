@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { Check, Lock, Plus, RefreshCw, Undo2 } from "lucide-react";
 import type { Act } from "@/lib/useGameSession";
-import { Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
@@ -24,18 +25,29 @@ import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { joinPoolLines, modulePoolLines } from "@/lib/i18n/draftPoolText";
 import type { PublicUser } from "@/lib/api";
+import { Picto } from "../../Picto";
 import { Term } from "../../Term";
-import { EmptyState, Grid, Notice, SectionLabel, StatTile } from "../../shared";
 import { TradeLineBadge } from "../TradeLineBadge";
 import {
   ActionBar,
-  ChoiceCard,
-  ChoiceRow,
+  DraftCard,
+  DraftRow,
+  ForwardButton,
   PhaseHeader,
+  PhaseMoment,
   ReadyFooter,
+  StageNote,
   type PhaseSync,
 } from "./PhaseShared";
 
+// The levels a hull can be raised to. Some captains stop short of the last.
+const LEVELS = [1, 2, 3];
+
+/**
+ * The shipyard: the junk herself, by night, and the two things that can be
+ * done for her. The harbor painting behind points out what she carries
+ * (shipNotes.ts), so the cards only say what comes next.
+ */
 export function Shipyard({
   game,
   ctx,
@@ -58,179 +70,205 @@ export function Shipyard({
   const upgCost = canUpgrade ? shipUpgradePrice(game) : 0;
   const affordable = canPay(game, upgCost);
   const slots = moduleSlots(game);
-  const canDraft = slots > 0;
-  const slotsFull = canDraft && game.equippedModules.length >= slots;
-  const gold = uiString("gold", locale);
+  const fitted = game.equippedModules;
+  const full = slots > 0 && fitted.length >= slots;
+  const portTrait = activeChartTrait(game) === "shipyard";
+  const draft = () =>
+    act((g) => {
+      startModuleDrafting(g);
+    });
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="🚢"
-        title={uiString("phase_shipyard", locale)}
-        hint={
-          zh
-            ? "升级船只、装备模块，然后继续航程。"
-            : "Refit your ship, then sail on to the next round."
+        title={zh ? "船坞" : "The shipyard"}
+        lead={
+          portTrait
+            ? zh
+              ? "船坞港口：本回合升级费用减免25%，船只模块抽选给4个选项。"
+              : "A shipyard port: upgrades cost 25% less this round, and the module draft offers four choices."
+            : zh
+              ? "升级船只、装备模块，然后继续航程。"
+              : "Refit your ship, then sail on to the next round."
         }
       />
-
-      <Grid min="8.5rem" className="gap-2" data-flow>
-        <StatTile
-          tone="jade"
-          icon="🚢"
-          label={uiString("ship_level", locale)}
-          value={game.shipLevel}
-        />
-        <StatTile
-          tone="teal"
-          icon="⚓"
-          label={zh ? "运费减免" : "Freight discount"}
-          value={`${game.shipLevel * 5} ${gold}`}
-        />
-        <StatTile
-          tone="gold"
-          icon="🔌"
-          label={uiString("module_slots", locale)}
-          value={`${game.equippedModules.length} / ${slots}`}
-        />
-      </Grid>
-
-      {activeChartTrait(game) === "shipyard" && (
-        <Notice tone="teal" icon="🛠️">
-          {zh
-            ? "船坞港口：本回合升级费用减免25%，船只模块抽选给4个选项。"
-            : "Shipyard: upgrades cost 25% less this round, and the module draft offers four choices."}
-        </Notice>
-      )}
-
-      {!canUpgrade && topLevel < 3 && (
-        <Notice tone="teal" icon="🎐">
-          {zh
-            ? `守风人的船最高只能升至 ${topLevel} 级。`
-            : `The Wind Keeper's ship can never pass level ${topLevel}.`}
-        </Notice>
-      )}
-
-      <Grid min="17rem">
-        {canUpgrade && (
-          <section className="pm-card" data-tone="jade">
-            <h3 className="text-base font-bold">
-              ⚓{" "}
-              {zh
-                ? `${game.shipLevel} 级 → ${game.shipLevel + 1} 级`
-                : `Level ${game.shipLevel} → ${game.shipLevel + 1}`}
-            </h3>
-            <p className="pm-wrap flex-1 text-sm text-muted-foreground">
-              {zh
-                ? "多一个模块槽位，运费再减 5 金币。"
-                : "One more module slot, and 5 Gold more off freight."}
-            </p>
-            <Button
-              className="w-full"
-              variant={affordable ? "default" : "secondary"}
-              disabled={!affordable || phaseSync.waiting}
-              onClick={() => act((g, l) => upgradeShip(g, l))}
-            >
-              {uiString("upgrade_ship", locale)}
-              {zh ? `，${upgCost} ${gold}` : `, ${upgCost} ${gold}`}
-            </Button>
-          </section>
-        )}
-        <section className="pm-card" data-tone={canDraft ? "gold" : undefined}>
-          <h3 className="text-base font-bold">
-            {slotsFull
+      <div className="pm-yard">
+        <section className="pm-sheet pm-yard-card" data-sea-block="column">
+          <h3 className="pm-serif">
+            {canUpgrade
               ? zh
-                ? "🔄 抽取并替换船只模块"
-                : "🔄 Draft & Swap Module"
+                ? "加高船身"
+                : "Raise the hull"
               : zh
-                ? "🔧 抽取并装备船只模块"
-                : "🔧 Draft & Install Module"}
+                ? "船身已升至最高"
+                : "The hull stands at its height"}
           </h3>
-          <p className="pm-wrap flex-1 text-sm text-muted-foreground">
-            {!canDraft
-              ? zh
-                ? "先升级船只，解锁第一个模块槽位。"
-                : "Upgrade the ship first to open a module slot."
-              : slotsFull
+          <div className="pm-levels">
+            <div aria-hidden>
+              {LEVELS.map((level) => (
+                <span
+                  key={level}
+                  data-level={
+                    level <= game.shipLevel
+                      ? "built"
+                      : level === game.shipLevel + 1 && canUpgrade
+                        ? "next"
+                        : level > topLevel
+                          ? "never"
+                          : undefined
+                  }
+                />
+              ))}
+            </div>
+            <p>
+              <span>
+                {zh
+                  ? `当前 ${game.shipLevel} 级`
+                  : `Level ${game.shipLevel} now`}
+              </span>
+              {canUpgrade && (
+                <span>
+                  {zh
+                    ? `下一级 ${game.shipLevel + 1}`
+                    : `Level ${game.shipLevel + 1} next`}
+                </span>
+              )}
+            </p>
+          </div>
+          {canUpgrade ? (
+            <>
+              <ul className="pm-ticks">
+                <li>
+                  <Check aria-hidden />
+                  <span>
+                    {zh ? (
+                      <>
+                        每笔订单<strong>运费再减 5 金币</strong>
+                      </>
+                    ) : (
+                      <>
+                        <strong>5 Gold off freight</strong> on every order from
+                        now on
+                      </>
+                    )}
+                  </span>
+                </li>
+                <li>
+                  <Check aria-hidden />
+                  <span>
+                    {zh ? (
+                      <>
+                        <strong>多一个模块槽位</strong>，可抽取模块装入
+                      </>
+                    ) : (
+                      <>
+                        <strong>One module slot</strong>, and a draft to fill it
+                      </>
+                    )}
+                  </span>
+                </li>
+              </ul>
+              <Button
+                size="card"
+                disabled={!affordable || phaseSync.waiting}
+                onClick={() => act((g, l) => upgradeShip(g, l))}
+              >
+                {affordable
+                  ? zh
+                    ? `升级，${upgCost} 金币`
+                    : `Upgrade for ${upgCost} Gold`
+                  : zh
+                    ? `升级需 ${upgCost} 金币`
+                    : `Upgrading takes ${upgCost} Gold`}
+              </Button>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              {topLevel < 3
                 ? zh
-                  ? "槽位已满，新模块会替换一个旧模块。"
-                  : "Your slots are full, so a new module replaces an old one."
+                  ? `守风人的船最高只能升至 ${topLevel} 级。`
+                  : `The Wind Keeper's ship can never pass level ${topLevel}.`
                 : zh
-                  ? "从几个模块中选择一个，装入空槽位。"
-                  : "Pick one of several modules for an open slot."}
-          </p>
-          <Button
-            className="w-full"
-            variant={canDraft ? "gold" : "secondary"}
-            disabled={!canDraft || phaseSync.waiting}
-            onClick={() =>
-              act((g) => {
-                startModuleDrafting(g);
-              })
-            }
-          >
-            {uiString("draft_module", locale)}
-          </Button>
+                  ? `每笔订单的运费已减 ${game.shipLevel * 5} 金币。`
+                  : `Every order's freight is ${game.shipLevel * 5} Gold lighter.`}
+            </p>
+          )}
         </section>
-      </Grid>
 
-      <section className="grid gap-1.5">
-        <SectionLabel trailing={`${game.equippedModules.length}/${slots}`}>
-          {uiString("equipped_modules", locale)}
-        </SectionLabel>
-        {game.equippedModules.length ? (
-          <Grid min="15rem" className="gap-2">
-            {game.equippedModules.map((m) => (
-              <ModuleRow key={m.id} game={game} module={m} />
-            ))}
-          </Grid>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {uiString("no_modules", locale)}
-          </p>
-        )}
-      </section>
+        <section className="pm-ink pm-yard-card" data-sea-block="column">
+          <h3 className="pm-serif">
+            {uiString("equipped_modules", locale)}
+            <small className="pm-num">
+              {zh
+                ? `已装 ${fitted.length} / ${slots}`
+                : `${fitted.length} of ${slots} fitted`}
+            </small>
+          </h3>
+          <ul className="pm-slots">
+            {LEVELS.filter((n) => n <= Math.max(topLevel, slots)).map((n) => {
+              const m = fitted[n - 1];
+              return (
+                <li key={n}>
+                  {m ? (
+                    <span className="pm-slot" title={tn(m, "name", locale)}>
+                      <Picto glyph={m.icon} />
+                    </span>
+                  ) : n <= slots ? (
+                    <button
+                      type="button"
+                      className="pm-slot"
+                      data-open
+                      disabled={phaseSync.waiting}
+                      aria-label={
+                        zh ? "为空槽位抽取模块" : "Fill the open slot"
+                      }
+                      onClick={draft}
+                    >
+                      <Plus aria-hidden />
+                    </button>
+                  ) : (
+                    <span className="pm-slot" data-locked>
+                      <Lock aria-hidden />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {fitted.length > 0 && (
+            <ul className="pm-fitted">
+              {fitted.map((m) => (
+                <li key={m.id}>
+                  <strong>
+                    <Term term={m.name}>{tn(m, "name", locale)}</Term>
+                    {zh ? "。" : "."}
+                  </strong>{" "}
+                  {tn(m, "desc", locale)}{" "}
+                  <TradeLineBadge game={game} line={m.line} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {slots > 0 ? (
+            <Button size="card" disabled={phaseSync.waiting} onClick={draft}>
+              {uiString("draft_module", locale)}
+              {full && (zh ? "并替换" : " and swap")}
+            </Button>
+          ) : (
+            <p>
+              {zh
+                ? "船身每升一级，便多开一个槽位。"
+                : "Each level of the hull opens one more slot."}
+            </p>
+          )}
+        </section>
+      </div>
 
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={zh ? "继续航程" : "Continue Voyage"}
+        idleLabel={zh ? "继续航程" : "Continue the voyage"}
         onConfirm={() => phaseSync.markReady((g, l) => skipUpgrade(g, l, ctx))}
       />
-    </div>
-  );
-}
-
-// One fitted module: what it is, which Trade Line it counts toward and what
-// it does. The swap screen adds a button beside it.
-function ModuleRow({
-  game,
-  module: m,
-  children,
-}: {
-  game: GameState;
-  module: GameState["equippedModules"][number];
-  children?: React.ReactNode;
-}) {
-  const { locale } = useLocale();
-  return (
-    <div className="pm-row content-start">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="pm-icon" aria-hidden>
-          {m.icon}
-        </span>
-        <strong className="pm-wrap min-w-0 flex-1 text-sm leading-tight">
-          <Term term={m.name}>{tn(m, "name", locale)}</Term>
-        </strong>
-      </div>
-      {children}
-      <p className="pm-wrap basis-full text-xs leading-relaxed text-muted-foreground">
-        <TradeLineBadge
-          game={game}
-          line={m.line}
-          className="mr-1.5 align-middle"
-        />
-        {tn(m, "desc", locale)}
-      </p>
     </div>
   );
 }
@@ -239,120 +277,133 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const picks = game._draftChoices ?? [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const at = picks.findIndex((m) => m.id === picked);
+  const chosen = picks[at];
   // Modules a swap could deal that are not already on the table. With none,
   // the engine refuses the swap, so the button says so instead of offering it.
   const fresh = moduleSwapFreshCount(game);
   const canSwap = !game.moduleSwapUsed && picks.length > 0 && fresh > 0;
+  const room = game.equippedModules.length < moduleSlots(game);
+  const back = () =>
+    act((g) => {
+      g.phase = 4;
+    });
+  if (picks.length === 0)
+    return (
+      <PhaseMoment
+        icon="🔧"
+        title={
+          zh
+            ? "你已抽取过本回合的船只模块选项"
+            : "You have already drafted your module choices for this round"
+        }
+        lead={
+          zh ? "新的选项将在下一回合到来。" : "New options arrive next round."
+        }
+      >
+        <ForwardButton next={null} onClick={back}>
+          {zh ? "返回船坞" : "Back to Shipyard"}
+        </ForwardButton>
+      </PhaseMoment>
+    );
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="🔧"
-        tone="gold"
         title={uiString("draft_module", locale)}
-        hint={
-          zh
-            ? "选择一个船只模块进行装备或替换。"
-            : "Choose a module to install or swap."
+        lead={
+          room
+            ? zh
+              ? "选择一个船只模块，装入空槽位。"
+              : "Choose a module for the open slot."
+            : zh
+              ? "槽位已满，新模块会替换一个旧模块。"
+              : "Your slots are full, so a new module replaces an old one."
         }
       >
-        {picks.length > 0 && (
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!canSwap}
-            onClick={() => act((g, l) => swapModuleChoices(g, l))}
-          >
-            {game.moduleSwapUsed
-              ? zh
-                ? "本回合已换过一批"
-                : "Choices swapped this round"
-              : fresh === 0
-                ? zh
-                  ? "暂无新船只模块可换"
-                  : "No new modules to swap in"
-                : zh
-                  ? "换一批（每回合一次）"
-                  : "Swap choices, once a round"}
-          </Button>
-        )}
-      </PhaseHeader>
-      {picks.length === 0 ? (
-        <EmptyState
-          icon={Wrench}
-          className="flex-1"
-          title={
-            zh
-              ? "你已抽取过本回合的船只模块选项"
-              : "You have already drafted your module choices for this round"
-          }
-          hint={
-            zh ? "新的选项将在下一回合到来。" : "New options arrive next round."
-          }
-        />
-      ) : (
-        <>
-          {/* A batch can deal four cards, and a thinning pool can deal fewer
-              than three. The row centers every batch instead of leaving the
-              last row lopsided. */}
-          <ChoiceRow>
-            {picks.map((m, i) => (
-              <ChoiceCard
-                key={m.id}
-                icon={m.icon}
-                tone="teal"
-                title={<Term term={m.name}>{tn(m, "name", locale)}</Term>}
-                badge={<TradeLineBadge game={game} line={m.line} />}
-                action={
-                  <Button
-                    variant="gold"
-                    className="w-full"
-                    onClick={() => act((g, l) => handleModuleSelect(g, i, l))}
-                  >
-                    {game.equippedModules.length < moduleSlots(game)
-                      ? uiString("equip", locale)
-                      : uiString("swap", locale)}
-                  </Button>
-                }
-              >
-                <p>{tn(m, "desc", locale)}</p>
-              </ChoiceCard>
-            ))}
-          </ChoiceRow>
-          {/* What this draft can deal and why the rest is missing, so a
-              short pool reads as the rule it is rather than a broken swap. */}
-          <div className="pm-wrap space-y-1 text-xs text-muted-foreground">
-            <p>
-              {joinPoolLines(
-                modulePoolLines(moduleDraftPool(game), locale),
-                locale,
-              )}
-            </p>
-            {!game.moduleSwapUsed && fresh < moduleDraftSize(game) && (
-              <p>
-                {fresh === 0
-                  ? zh
-                    ? "其余船只模块都已装备或尚未解锁，暂时没有新的选项可以换入。"
-                    : "Every other module is installed or still locked, so there is nothing new to swap in yet."
-                  : zh
-                    ? `目前只有 ${fresh} 个新船只模块可抽，换一批时会保留本批的其余选项。`
-                    : `Only ${fresh} new ${fresh === 1 ? "module is" : "modules are"} left to draft, so a swap keeps the rest of this batch.`}
-              </p>
-            )}
-          </div>
-        </>
-      )}
-      <ActionBar>
-        <Button
-          variant="secondary"
-          className="mr-auto"
-          onClick={() =>
-            act((g) => {
-              g.phase = 4;
-            })
-          }
-        >
+        <Button size="tool" variant="ink" onClick={back}>
+          <Undo2 aria-hidden />
           {zh ? "返回船坞" : "Back to Shipyard"}
         </Button>
+        <Button
+          size="tool"
+          variant="ink"
+          disabled={!canSwap}
+          onClick={() => act((g, l) => swapModuleChoices(g, l))}
+        >
+          <RefreshCw aria-hidden />
+          {game.moduleSwapUsed
+            ? zh
+              ? "本回合已换过一批"
+              : "Choices swapped this round"
+            : fresh === 0
+              ? zh
+                ? "暂无新船只模块可换"
+                : "No new modules to swap in"
+              : zh
+                ? "换一批（每回合一次）"
+                : "Swap choices, once a round"}
+        </Button>
+      </PhaseHeader>
+      <DraftRow>
+        {picks.map((m) => (
+          <DraftCard
+            key={m.id}
+            icon={m.icon}
+            title={<Term term={m.name}>{tn(m, "name", locale)}</Term>}
+            badge={<TradeLineBadge game={game} line={m.line} />}
+            selected={m.id === chosen?.id}
+            onSelect={() => setPicked(m.id)}
+          >
+            {tn(m, "desc", locale)}
+          </DraftCard>
+        ))}
+      </DraftRow>
+      {/* What this draft can deal and why the rest is missing, so a
+          short pool reads as the rule it is rather than a broken swap. */}
+      <StageNote>
+        <p>
+          {joinPoolLines(
+            modulePoolLines(moduleDraftPool(game), locale),
+            locale,
+          )}
+        </p>
+        {!game.moduleSwapUsed && fresh < moduleDraftSize(game) && (
+          <p>
+            {fresh === 0
+              ? zh
+                ? "其余船只模块都已装备或尚未解锁，暂时没有新的选项可以换入。"
+                : "Every other module is installed or still locked, so there is nothing new to swap in yet."
+              : zh
+                ? `目前只有 ${fresh} 个新船只模块可抽，换一批时会保留本批的其余选项。`
+                : `Only ${fresh} new ${fresh === 1 ? "module is" : "modules are"} left to draft, so a swap keeps the rest of this batch.`}
+          </p>
+        )}
+      </StageNote>
+      <ActionBar
+        note={chosen ? undefined : zh ? "请先选择一个" : "Choose one module"}
+      >
+        <ForwardButton
+          disabled={!chosen}
+          next={
+            room
+              ? zh
+                ? "装好后返回船坞"
+                : "Then back to the Shipyard"
+              : zh
+                ? "接着选择替换哪一个"
+                : "Then choose which one it replaces"
+          }
+          onClick={() => act((g, l) => handleModuleSelect(g, at, l))}
+        >
+          {chosen
+            ? zh
+              ? `装备${tn(chosen, "name", locale)}`
+              : `Fit ${chosen.name}`
+            : zh
+              ? "装备模块"
+              : "Fit a module"}
+        </ForwardButton>
       </ActionBar>
     </div>
   );
@@ -362,49 +413,71 @@ export function ModuleSwap({ game, act }: { game: GameState; act: Act }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const newMod = game._newModule;
+  const [picked, setPicked] = useState<string | null>(null);
+  const at = game.equippedModules.findIndex((m) => m.id === picked);
+  const leaving = game.equippedModules[at];
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="🔄"
-        tone="amber"
         title={zh ? "选择要替换的船只模块" : "Select Module to Replace"}
-        hint={
+        lead={
           newMod && (
             <>
-              {zh ? "新" : "New"}: {newMod.icon}{" "}
-              <strong className="text-foreground">
+              {zh ? "新模块" : "The new one,"}{" "}
+              <strong>
                 <Term term={newMod.name}>{tn(newMod, "name", locale)}</Term>
               </strong>
-              : {tn(newMod, "desc", locale)}
+              {zh ? "：" : ": "}
+              {tn(newMod, "desc", locale)}
             </>
           )
         }
-      />
-      <Grid min="17rem" className="gap-2">
-        {game.equippedModules.map((m, i) => (
-          <ModuleRow key={m.id} game={game} module={m}>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => act((g, l) => finalizeModuleSwap(g, i, l))}
-            >
-              {zh ? "替换" : "Replace"}
-            </Button>
-          </ModuleRow>
-        ))}
-      </Grid>
-      <ActionBar>
+      >
         <Button
-          variant="secondary"
-          className="mr-auto"
+          size="tool"
+          variant="ink"
           onClick={() =>
             act((g) => {
               g.phase = "module_draft";
             })
           }
         >
+          <Undo2 aria-hidden />
           {zh ? "返回抽选" : "Back to Draft"}
         </Button>
+      </PhaseHeader>
+      <DraftRow>
+        {game.equippedModules.map((m) => (
+          <DraftCard
+            key={m.id}
+            icon={m.icon}
+            title={<Term term={m.name}>{tn(m, "name", locale)}</Term>}
+            badge={<TradeLineBadge game={game} line={m.line} />}
+            selected={m.id === leaving?.id}
+            onSelect={() => setPicked(m.id)}
+          >
+            {tn(m, "desc", locale)}
+          </DraftCard>
+        ))}
+      </DraftRow>
+      <ActionBar
+        note={
+          leaving ? undefined : zh ? "请先选择一个" : "Choose the one to leave"
+        }
+      >
+        <ForwardButton
+          disabled={!leaving}
+          next={zh ? "装好后返回船坞" : "Then back to the Shipyard"}
+          onClick={() => act((g, l) => finalizeModuleSwap(g, at, l))}
+        >
+          {leaving
+            ? zh
+              ? `替换${tn(leaving, "name", locale)}`
+              : `Replace ${leaving.name}`
+            : zh
+              ? "替换"
+              : "Replace"}
+        </ForwardButton>
       </ActionBar>
     </div>
   );

@@ -8,9 +8,9 @@ import {
   useRoomRoster,
   type RoomRosterState,
 } from "@/lib/useRoomRoster";
+import { Picto } from "./Picto";
 import { Avatar, EmptyState, Pill } from "./shared";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Check, Crown, Skull, Volume2, VolumeX } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
@@ -95,11 +95,13 @@ export function MembersPanel({
           {locale === "zh" ? "船员" : "Crew"}
         </h2>
         <span className="text-xs text-muted-foreground">
-          {locale === "zh" ? "金币，声望" : "Gold, Reputation"}
+          {locale === "zh"
+            ? `${members.length} 位船长`
+            : `${members.length} ${members.length === 1 ? "captain" : "captains"}`}
         </span>
       </div>
 
-      <ul className="pm-side-body pm-scroll space-y-1.5">
+      <ul className="pm-side-body pm-scroll pm-fades pm-roster">
         {sorted.map((m) => {
           const st = statuses[m.id];
           const isMe = m.id === me.id;
@@ -113,24 +115,18 @@ export function MembersPanel({
             st?.round === ready.round &&
             String(st.phase) === ready.phase;
           return (
-            <li
-              key={m.id}
-              className={cn(
-                "pm-crew-row",
-                isMe ? "border-jade/35 bg-jade/[0.08]" : "border-border",
-              )}
-            >
+            <li key={m.id} className="pm-crew-row" data-me={isMe || undefined}>
               <button
                 type="button"
                 onClick={() => onSelectPlayer(m.id)}
-                className="pm-pressable flex min-w-0 flex-1 items-center gap-2.5 rounded-[inherit] px-2 py-1.5 text-left hover:bg-primary/[0.06]"
+                className="pm-crew-card pm-pressable"
               >
-                <Avatar hue={m.avatarHue} name={m.displayName} size={32} />
+                <Avatar hue={m.avatarHue} name={m.displayName} size={44} />
                 <span className="min-w-0 flex-1">
                   {/* The name is running text with its marks after it, so a
  long one takes a second line instead of losing its
  end. */}
-                  <span className="pm-wrap block text-sm leading-tight font-bold">
+                  <span className="pm-wrap pm-crew-called">
                     {m.displayName}
                     {isHost && (
                       <Crown
@@ -145,7 +141,7 @@ export function MembersPanel({
                       </Pill>
                     )}
                   </span>
-                  <span className="pm-wrap block text-xs text-muted-foreground">
+                  <span className="pm-wrap pm-crew-at">
                     {isMe && (locale === "zh" ? "你，" : "You, ")}
                     {isReady ? (
                       <span className="inline-flex items-center gap-1 font-semibold text-jade-ink">
@@ -174,12 +170,14 @@ export function MembersPanel({
                 ) : (
                   // A captain who has not been heard from has no figures yet.
                   st && (
-                    <span className="pm-crew-figures pm-num grid shrink-0 justify-items-end text-sm leading-tight font-bold">
-                      <span className="text-gold-ink">
+                    <span className="pm-crew-figures pm-num">
+                      <span>
+                        <Picto glyph="💰" />
                         <span className="sr-only">{t("gold")} </span>
                         {st.gold}
                       </span>
-                      <span className="text-jade-ink">
+                      <span>
+                        <Picto glyph="reputation" />
                         <span className="sr-only">{t("reputation")} </span>
                         {st.reputation}
                       </span>

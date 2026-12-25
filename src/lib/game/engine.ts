@@ -102,6 +102,7 @@ export {
   hireWorker,
   payMaintenance,
   payWages,
+  batchSize,
   processProduction,
 } from "./engine/workers";
 
@@ -228,7 +229,6 @@ export {
   finishOriginDraft,
   finishSettlement,
   merchantRatingForScore,
-  nextPhase,
   phaseLabel,
   phaseLabelFor,
   restartGame,

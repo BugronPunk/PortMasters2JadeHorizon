@@ -1,9 +1,7 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
-import { BookOpen, Gift, Loader2, Trophy } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { DailyResponse } from "@/lib/api";
-import type { CheckInStatus } from "@/lib/game/checkin";
 import { dailyDateLabel } from "@/lib/game/daily";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { useLocale, tn } from "@/lib/i18n";
@@ -11,6 +9,7 @@ import { uiString } from "@/lib/i18n/strings";
 import { Button } from "@/components/ui/button";
 import { AgeBanner } from "./AgeBanner";
 import { Term } from "./Term";
+import { Picto } from "./Picto";
 
 // The day's voyage: one attempt, the same waters for everyone.
 // Under it stands the Age of the week, which holds for every voyage.
@@ -32,13 +31,15 @@ export function DailyCard({
   const zh = locale === "zh";
   const t = (k: string) => uiString(k, locale);
   return (
-    <section className="pm-today" data-daily-card={daily ? "" : undefined}>
+    <section
+      className="pm-today pm-ink"
+      data-sea-block
+      data-daily-card={daily ? "" : undefined}
+    >
       {daily && (
         <>
           <div className="pm-today-head">
-            <span className="pm-icon" aria-hidden>
-              🧭
-            </span>
+            <Picto glyph="🧭" />
             <div className="min-w-0">
               <h2>{t("daily_voyage")}</h2>
               <p>
@@ -51,7 +52,8 @@ export function DailyCard({
           <div className="pm-today-go">
             {daily.canStart || daily.canResume ? (
               <Button
-                variant="gold"
+                variant="paper"
+                size="card"
                 onClick={daily.canStart ? onStart : onResume}
                 disabled={busy}
               >
@@ -71,8 +73,8 @@ export function DailyCard({
                   : "Today's voyage has been sailed. A new one comes at the next UTC day."}
               </p>
             )}
-            <Button variant="outline" onClick={onBoard}>
-              <Trophy /> {zh ? "榜单" : "Board"}
+            <Button variant="glass" size="card" onClick={onBoard}>
+              {zh ? "榜单" : "Board"}
             </Button>
           </div>
         </>
@@ -127,77 +129,5 @@ function Waters({ daily }: { daily: DailyResponse }) {
         </p>
       )}
     </div>
-  );
-}
-
-// The two books of the lobby, for a phone whose header has no room for them.
-export function LobbyShelf({
-  checkIn,
-  onCheckIn,
-  onAlmanac,
-}: {
-  checkIn: CheckInStatus;
-  onCheckIn: () => void;
-  onAlmanac: () => void;
-}) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
-  return (
-    <ul className="pm-shelf">
-      <Book
-        icon={Gift}
-        title={uiString("daily_check_in", locale)}
-        line={
-          checkIn.canClaimToday
-            ? zh
-              ? `第 ${checkIn.currentDay} 天的奖励等你领取`
-              : `Your reward for day ${checkIn.currentDay} is waiting`
-            : zh
-              ? "今日已领取，明天再来"
-              : "Claimed today. Come back tomorrow"
-        }
-        dot={checkIn.canClaimToday}
-        onOpen={onCheckIn}
-      />
-      <Book
-        icon={BookOpen}
-        title={zh ? "航海宝鉴" : "Almanac"}
-        line={
-          zh
-            ? "你见过的福缘、模块与珍玩"
-            : "The boons, modules and curios you have met"
-        }
-        onOpen={onAlmanac}
-      />
-    </ul>
-  );
-}
-
-function Book({
-  icon: Icon,
-  title,
-  line,
-  dot,
-  onOpen,
-}: {
-  icon: LucideIcon;
-  title: string;
-  line: string;
-  dot?: boolean;
-  onOpen: () => void;
-}) {
-  return (
-    <li>
-      <button type="button" className="pm-pressable" onClick={onOpen}>
-        <span className="pm-tool-icon" aria-hidden>
-          <Icon />
-          {dot && <span className="pm-tool-dot" />}
-        </span>
-        <span>
-          <strong>{title}</strong>
-          <span>{line}</span>
-        </span>
-      </button>
-    </li>
   );
 }

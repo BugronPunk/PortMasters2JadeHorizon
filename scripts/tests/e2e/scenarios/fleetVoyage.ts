@@ -10,7 +10,7 @@
 // wiring: flag, charter, broadcast, and the stored log surviving a reload.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { atStep, openAuthedPage } from "../browser";
+import { atStep, fromMenu, openAuthedPage } from "../browser";
 import { framesAcrossPages } from "./manuals";
 
 export async function runOff(fleetOffUrl: string): Promise<void> {
@@ -39,8 +39,8 @@ export async function runOff(fleetOffUrl: string): Promise<void> {
       );
       // Wait for the harbor itself to render (its header names the room)
       // before asserting that nothing Fleet related appeared. A shared
-      // harbor with one captain has no armed Start button, so the room name
-      // is the stable landmark here.
+      // harbor with one captain cannot sail yet, so the room name is the
+      // stable landmark here.
       await page
         .getByText("Fleet Off Harbor", { exact: true })
         .first()
@@ -58,6 +58,7 @@ export async function runOff(fleetOffUrl: string): Promise<void> {
           .count()) === 0,
         "expected no Charter as a Fleet button when Fleet is switched off",
       );
+      await page.getByRole("button", { name: "See all twelve" }).click();
       assertEqual(
         await page.locator('[data-origin-id="dragon_debtor"]').count(),
         1,
@@ -165,10 +166,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
     });
 
     await test("starting the voyage shows the Fleet bar and the briefing to every captain", async () => {
-      await pageA
-        .getByRole("button", { name: /Start the Voyage/i })
-        .first()
-        .click();
+      await pageA.getByRole("button", { name: /^Set sail with/ }).click();
       await atStep(pageA, "The Sea Chart").waitFor({ timeout: 10_000 });
       await atStep(pageB, "The Sea Chart").waitFor({ timeout: 10_000 });
 
@@ -300,10 +298,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
     await test("a captain who leaves mid voyage is shown as departed, and is not expected back", async () => {
       await pageB.keyboard.press("Escape");
       await pageB.getByRole("dialog").waitFor({ state: "hidden" });
-      await pageB
-        .getByRole("button", { name: "Leave", exact: true })
-        .first()
-        .click();
+      await fromMenu(pageB, "Leave");
       // The crew has set sail, so leaving is asked about first.
       await pageB.locator("[data-leave-confirm]").click();
       await pageA.getByRole("button", { name: "Fleet", exact: true }).click();
@@ -346,6 +341,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
           .count()) === 0,
         "expected no Charter as a Fleet button without the Shared Sea Chart",
       );
+      await page.getByRole("button", { name: "See all twelve" }).click();
       assertEqual(
         await page.getByText("In a Fleet Voyage").count(),
         2,
@@ -384,10 +380,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
       await page
         .locator('[data-fleet="chartered"]')
         .waitFor({ state: "visible", timeout: 10_000 });
-      await page
-        .getByRole("button", { name: /Start the Voyage/i })
-        .first()
-        .click();
+      await page.getByRole("button", { name: /^Set sail with/ }).click();
       await page
         .getByText(
           "A fleet can hold at most four captains. The extra captains must leave the harbor before the fleet sets sail.",

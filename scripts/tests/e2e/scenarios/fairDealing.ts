@@ -10,7 +10,7 @@
 import { io, type Socket } from "socket.io-client";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { fromMenu, openAuthedPage } from "../browser";
 import { SESSION_COOKIE_NAME } from "../../../../src/lib/auth";
 import type {
   BarterOffer,
@@ -115,7 +115,7 @@ export async function run(baseUrl: string): Promise<void> {
           targetGold: 400,
           deadlineRound: 4,
         });
-        await page.getByRole("tab", { name: "Dues" }).click();
+        await fromMenu(page, "Hold");
         const box = page.getByLabel("Gold to back it with");
         await box.waitFor({ timeout: 8000 });
         const back = page.getByRole("button", { name: "Back it" });
@@ -133,6 +133,7 @@ export async function run(baseUrl: string): Promise<void> {
       });
 
       await test("two presses in one instant post one offer, not one that was never paid for", async () => {
+        await page.getByRole("button", { name: "Back to Barter" }).click();
         // The founding hold is down to a single Hemp, which one offer takes.
         await page
           .getByRole("button", { name: /Post Offer/i })

@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH, edictById } from "@/lib/game/constants";
 import {
   assessmentDues,
@@ -14,14 +15,31 @@ import {
 } from "@/lib/game/engine";
 import type { AssessmentDemand, GameState } from "@/lib/game/types";
 import { localeName, tn, useLocale } from "@/lib/i18n";
+import { Picto } from "../Picto";
 import { GoodTile } from "../shared";
 import { Term } from "../Term";
 import { roundDues } from "./roundDues";
 
+// The next Assessment and how the voyage stands against it, or null where
+// there is none ahead. The demand is scaledDemand's, every adjustment already
+// applied, so the figure here is the one the captain is held to.
+function upcomingAssessment(after: GameState) {
+  if (after.mode !== "horizon" || after.phase === 0) return null;
+  const upcoming = nextAssessment(after);
+  if (!upcoming) return null;
+  return {
+    round: upcoming.round,
+    edict: edictById(upcoming.edict),
+    demand: scaledDemand(after, upcoming),
+    now: upcoming.round === after.currentRound,
+    goods: levyGoods(after),
+    open: openTerms(after),
+  };
+}
+
 /**
  * What the assessor will ask for next, and how the captain stands
- * against it. The demand is scaledDemand's, every adjustment already applied,
- * so the figure here is the one the captain is held to.
+ * against it.
  *
  * It is measured against the voyage as it will stand once the marked lots and
  * orders are settled. Selling the Emperor's Tea therefore shows here the moment
@@ -30,20 +48,13 @@ import { roundDues } from "./roundDues";
 export function AssessmentCard({ after }: { after: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  if (after.mode !== "horizon") return null;
-  const upcoming = nextAssessment(after);
-  if (!upcoming) return null;
-  const demand = scaledDemand(after, upcoming);
-  const now = upcoming.round === after.currentRound;
-  const goods = levyGoods(after);
-  const edict = edictById(upcoming.edict);
-  const open = openTerms(after);
+  const ahead = upcomingAssessment(after);
+  if (!ahead) return null;
+  const { round, edict, demand, now, goods, open } = ahead;
   return (
     <section className="pm-assessment" data-now={now || undefined}>
       <div className="pm-assessment-head">
-        <span className="pm-assessment-mark" aria-hidden>
-          ⚖️
-        </span>
+        <Picto glyph="assessment" />
         <div className="min-w-0">
           <h2 className="pm-serif">
             <Term term="Imperial Assessment">
@@ -52,8 +63,8 @@ export function AssessmentCard({ after }: { after: GameState }) {
                   ? "本回合朝廷考核"
                   : "Assessment this round"
                 : zh
-                  ? `第 ${upcoming.round} 回合朝廷考核`
-                  : `Round ${upcoming.round} Assessment`}
+                  ? `第 ${round} 回合朝廷考核`
+                  : `Round ${round} Assessment`}
             </Term>
           </h2>
           <p>
@@ -66,11 +77,9 @@ export function AssessmentCard({ after }: { after: GameState }) {
         </div>
       </div>
       {open && (
-        <ul>
+        <ul className="pm-assessment-terms">
           {termsOffered(after, open).map((offered, i) => (
-            <li key={i}>
-              <span>{describeDemand(offered, locale)}</span>
-            </li>
+            <li key={i}>{describeDemand(offered, locale)}</li>
           ))}
         </ul>
       )}
@@ -78,17 +87,24 @@ export function AssessmentCard({ after }: { after: GameState }) {
         <ul>
           {goods.map(({ good, needed, short }) => (
             <li key={good} data-short={short > 0 || undefined}>
-              <GoodTile item={good} size={28} />
-              <span>{localeName(good, ITEM_NAMES_ZH, locale)}</span>
-              <strong>
-                {short > 0
-                  ? zh
-                    ? `已有 ${needed - short}/${needed}，缺 ${short}`
-                    : `${needed - short} of ${needed}, ${short} short`
-                  : zh
-                    ? `${needed} 件已齐`
-                    : `All ${needed} aboard`}
-              </strong>
+              <GoodTile item={good} size={40} />
+              <div>
+                <span>{localeName(good, ITEM_NAMES_ZH, locale)}</span>
+                <strong>
+                  {short > 0
+                    ? zh
+                      ? `${needed - short}/${needed}`
+                      : `${needed - short} of ${needed}`
+                    : zh
+                      ? `${needed} 件已齐`
+                      : `All ${needed} aboard`}
+                </strong>
+                <span className="pm-assessment-bar" aria-hidden>
+                  <span
+                    style={{ width: `${((needed - short) / needed) * 100}%` }}
+                  />
+                </span>
+              </div>
             </li>
           ))}
         </ul>
@@ -101,23 +117,89 @@ export function AssessmentCard({ after }: { after: GameState }) {
       ))}
       {edict && (
         <p className="pm-assessment-edict">
-          <span aria-hidden>{edict.icon}</span>{" "}
-          <Term term={edict.name}>{tn(edict, "name", locale)}</Term>
-          {hasOrigin(after, "uncrowned_emperor") ? (
-            zh ? (
-              "：此敕令对你无效。"
+          <Picto glyph={edict.icon} />
+          <span>
+            <Term term={edict.name}>{tn(edict, "name", locale)}</Term>
+            {hasOrigin(after, "uncrowned_emperor") ? (
+              zh ? (
+                "：此敕令对你无效。"
+              ) : (
+                ": this Edict does not bind you."
+              )
             ) : (
-              ": this Edict does not bind you."
-            )
-          ) : (
-            <>
-              {zh ? "：" : ": "}
-              {tn(edict, "desc", locale)}
-            </>
-          )}
+              <span className="pm-assessment-means">
+                {zh ? "：" : ": "}
+                {tn(edict, "desc", locale)}
+              </span>
+            )}
+          </span>
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * The same on one line, for a screen with no room to keep the whole of it in
+ * view. It opens the hold, where the card stands in full.
+ */
+export function AssessmentLine({
+  after,
+  onOpen,
+}: {
+  after: GameState;
+  onOpen: () => void;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const ahead = upcomingAssessment(after);
+  if (!ahead) return null;
+  const { round, demand, now, goods, open } = ahead;
+  return (
+    <button
+      type="button"
+      className="pm-bearing pm-pressable"
+      data-sea-block
+      title={zh ? "查看朝廷考核" : "See the whole Assessment"}
+      onClick={onOpen}
+    >
+      <Picto glyph="assessment" />
+      <span className="pm-bearing-when">
+        <span className="sr-only">{zh ? "朝廷考核：" : "Assessment: "}</span>
+        {now
+          ? zh
+            ? "本回合"
+            : "This round"
+          : zh
+            ? `第 ${round} 回合`
+            : `Round ${round}`}
+      </span>
+      {goods ? (
+        goods.map(({ good, needed, short }) => (
+          <span
+            key={good}
+            className="pm-bearing-good"
+            data-short={short > 0 || undefined}
+          >
+            <GoodTile item={good} size={30} />
+            <span className="sr-only">
+              {localeName(good, ITEM_NAMES_ZH, locale)}
+            </span>
+            {short > 0 ? (
+              <strong className="pm-num">
+                {needed - short}/{needed}
+              </strong>
+            ) : (
+              <Check aria-label={zh ? "已齐" : "all aboard"} />
+            )}
+          </span>
+        ))
+      ) : (
+        <span className="pm-bearing-asks">
+          {open ? (zh ? "二选一" : "Your choice of two") : asks(demand, zh)}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -131,11 +213,11 @@ function asks(d: AssessmentDemand, zh: boolean): string {
     return zh ? `缴纳贡金 ${d.gold} 金币` : `Pay a Tribute of ${d.gold} Gold`;
   if (d.feat === "orders")
     return zh
-      ? `该回合完成 ${d.count} 笔交易订单`
-      : `Deliver ${d.count} trade orders that round`;
+      ? `完成 ${d.count} 笔交易订单`
+      : `Deliver ${d.count} trade orders`;
   return zh
-    ? `支付工钱和维护费后仍有 ${d.gold} 金币`
-    : `Hold ${d.gold} Gold after wages and upkeep`;
+    ? `付清账单后仍有 ${d.gold} 金币`
+    : `Hold ${d.gold} Gold after the bills`;
 }
 
 // How the captain stands, for a demand that counts Gold or orders. Before the
@@ -182,10 +264,8 @@ function Standing({
         : `${lacks} Gold short after what is due`;
   }
   return (
-    <ul>
-      <li data-short={!met || undefined}>
-        <strong>{text}</strong>
-      </li>
-    </ul>
+    <p className="pm-assessment-standing" data-short={!met || undefined}>
+      {text}
+    </p>
   );
 }

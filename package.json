@@ -43,6 +43,7 @@
     "test:e2e": "tsx scripts/tests/e2e/index.ts",
     "art:harbor": "tsx scripts/drawings/drawHarbor.ts",
     "art:icons": "tsx scripts/drawings/buildIcons.ts",
+    "art:pictures": "tsx scripts/drawings/paintIcons.ts",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

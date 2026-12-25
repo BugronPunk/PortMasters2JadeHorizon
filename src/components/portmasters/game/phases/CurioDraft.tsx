@@ -1,7 +1,7 @@
 "use client";
 
+import { useState } from "react";
 import type { Act } from "@/lib/useGameSession";
-import { Button } from "@/components/ui/button";
 import { chooseCurio, finishOriginDraft } from "@/lib/game/engine";
 import { curioById, type Curio } from "@/lib/game/constants";
 import type { GameContext, GameState } from "@/lib/game/types";
@@ -11,11 +11,13 @@ import { Pill } from "../../shared";
 import { TradeLineBadge } from "../TradeLineBadge";
 import { Term } from "../../Term";
 import {
-  ChoiceCard,
-  ChoiceRow,
+  ActionBar,
+  DraftCard,
+  DraftRow,
   ForwardButton,
   PhaseHeader,
-  PhaseMark,
+  PhaseMoment,
+  StageNote,
 } from "./PhaseShared";
 
 // The curios an Imperial Assessment pass leaves on the
@@ -41,6 +43,8 @@ export function CurioDraft({
   const picks = game.curioChoices
     .map((id) => curioById(id))
     .filter((c): c is Curio => Boolean(c));
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = picks.find((c) => c.id === picked);
   const pilgrim = game.originCurioDraft;
   const tribute = game.curioTribute;
 
@@ -50,25 +54,25 @@ export function CurioDraft({
     // blank screen; the Shipyard is the next phase either way, except for
     // the Pilgrim, whose choice opens the chart.
     return (
-      <div className="pm-phase pm-phase-center">
-        <PhaseMark
-          icon="🏺"
-          title={
-            pilgrim
-              ? zh
-                ? "香客之玉"
-                : "The Pilgrim's Jade"
-              : zh
-                ? "玉制珍玩抽选"
-                : "Jade Curios"
-          }
-          lead={
-            zh
-              ? `考核使的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
-              : `The assessor's tray is empty. Continue to the ${pilgrim ? "Sea Chart" : "Shipyard"}.`
-          }
-        />
+      <PhaseMoment
+        icon="🏺"
+        title={
+          pilgrim
+            ? zh
+              ? "香客之玉"
+              : "The Pilgrim's Jade"
+            : zh
+              ? "玉制珍玩抽选"
+              : "Jade Curios"
+        }
+        lead={
+          zh
+            ? `考核使的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
+            : `The assessor's tray is empty. Continue to the ${pilgrim ? "Sea Chart" : "Shipyard"}.`
+        }
+      >
         <ForwardButton
+          next={null}
           onClick={() =>
             act((g, l) => {
               if (g.originCurioDraft) finishOriginDraft(g, l, ctx);
@@ -84,15 +88,13 @@ export function CurioDraft({
               ? "前往船坞"
               : "Continue to the Shipyard"}
         </ForwardButton>
-      </div>
+      </PhaseMoment>
     );
   }
 
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="🏺"
-        tone="gold"
         title={
           pilgrim
             ? zh
@@ -106,19 +108,18 @@ export function CurioDraft({
                 ? "珍玩抽选"
                 : "Curio Draft"
         }
-        hint={uiString(
+        lead={uiString(
           pilgrim ? "curio_pilgrim" : tribute ? "curio_tribute" : "curio_stays",
           locale,
         )}
       />
       {/* The tray holds two or three pieces, and a nearly empty deck can
- leave one. The row centers whatever is on it. */}
-      <ChoiceRow>
+          leave one. */}
+      <DraftRow>
         {picks.map((c) => (
-          <ChoiceCard
+          <DraftCard
             key={c.id}
             icon={c.icon}
-            tone="teal"
             title={<Term term={c.name}>{tn(c, "name", locale)}</Term>}
             badge={
               c.line ? (
@@ -127,31 +128,36 @@ export function CurioDraft({
                 <Pill>{uiString("curio", locale)}</Pill>
               )
             }
-            action={
-              <Button
-                variant={tribute ? "secondary" : "gold"}
-                className="w-full"
-                onClick={() => act((g, l) => chooseCurio(g, c.id, l, ctx))}
-              >
-                {tribute
-                  ? zh
-                    ? "交出这件"
-                    : "Hand this over"
-                  : zh
-                    ? "选此玉制珍玩"
-                    : "Take this Curio"}
-              </Button>
-            }
+            selected={c.id === chosen?.id}
+            onSelect={() => setPicked(c.id)}
           >
-            <p>{tn(c, "desc", locale)}</p>
-          </ChoiceCard>
+            {tn(c, "desc", locale)}
+          </DraftCard>
         ))}
-      </ChoiceRow>
+      </DraftRow>
       {!tribute && (
-        <p className="pm-wrap text-xs text-muted-foreground">
-          {uiString("curio_choose_hint", locale)}
-        </p>
+        <StageNote>
+          <p>{uiString("curio_choose_hint", locale)}</p>
+        </StageNote>
       )}
+      <ActionBar
+        note={chosen ? undefined : zh ? "请先选择一件" : "Choose one piece"}
+      >
+        <ForwardButton
+          disabled={!chosen}
+          onClick={() =>
+            chosen && act((g, l) => chooseCurio(g, chosen.id, l, ctx))
+          }
+        >
+          {tribute
+            ? zh
+              ? `交出${chosen ? tn(chosen, "name", locale) : "一件珍玩"}`
+              : `Hand over ${chosen ? chosen.name : "a Curio"}`
+            : zh
+              ? `选取${chosen ? tn(chosen, "name", locale) : "一件珍玩"}`
+              : `Take ${chosen ? chosen.name : "a Curio"}`}
+        </ForwardButton>
+      </ActionBar>
     </div>
   );
 }

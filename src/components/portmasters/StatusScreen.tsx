@@ -1,12 +1,10 @@
 import { Anchor, type LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { HarborScene } from "./HarborScene";
+import { Gate } from "./Gate";
 
-// One message on a card over the harbor: a slow start, a voyage that could
+// One message on a sheet over the harbor: a slow start, a voyage that could
 // not be fetched, a page that does not exist, or a crash. While `busy` there
-// is only the anchor over the horizon, sending out a slow ripple, and the page
-// is announced as busy. It shares its view with the sign in screen, so the
-// one gives way to the other without a flash.
+// is only the anchor over the water, sending out a slow ripple, and the page
+// is announced as busy.
 export function StatusScreen({
   icon: Icon = Anchor,
   busy = false,
@@ -23,10 +21,10 @@ export function StatusScreen({
   actions?: React.ReactNode;
 }) {
   return (
-    <main className="pm-auth pm-auth-single" aria-busy={busy || undefined}>
-      <HarborScene />
+    <Gate aria-busy={busy || undefined}>
       <div
-        className={cn("pm-status", busy ? "pm-status-busy" : "pm-auth-card")}
+        className={busy ? "pm-status" : "pm-status pm-sheet pm-gate-card"}
+        data-sea-block
       >
         <div
           className="pm-status-mark"
@@ -34,20 +32,10 @@ export function StatusScreen({
         >
           <Icon strokeWidth={1.7} aria-hidden />
         </div>
-        {title && (
-          <h1 className="pm-serif pm-balance text-2xl font-semibold">
-            {title}
-          </h1>
-        )}
-        {detail && (
-          <p className="pm-balance text-sm text-muted-foreground">{detail}</p>
-        )}
-        {actions && (
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            {actions}
-          </div>
-        )}
+        {title && <h1 className="pm-serif pm-gate-title">{title}</h1>}
+        {detail && <p className="pm-gate-hint">{detail}</p>}
+        {actions && <div className="pm-status-acts">{actions}</div>}
       </div>
-    </main>
+    </Gate>
   );
 }

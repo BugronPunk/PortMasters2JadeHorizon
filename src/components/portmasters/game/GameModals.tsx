@@ -47,19 +47,10 @@ import {
 import { Term } from "../Term";
 import { CaptainLegacyCard } from "../CaptainLegacyCard";
 import { ManualDialog, manualFromText, splitIcon } from "../ManualDialog";
+import { Picto } from "../Picto";
+import { LOG_RULE, LogWords } from "./GameLogPanel";
 import type { RivalStanding } from "@/lib/game/rivalry";
-import {
-  BookOpen,
-  CloudOff,
-  Coins,
-  Eye,
-  Hourglass,
-  LogOut,
-  RotateCcw,
-  Ship,
-  Sparkles,
-  Trophy,
-} from "lucide-react";
+import { BookOpen, CloudOff, Eye, Hourglass, Sparkles } from "lucide-react";
 
 // The Navigation Guide and the Trade Strategy Advice are the same book
 // around different text: tier aware copy from src/lib/game/constants.ts,
@@ -221,7 +212,7 @@ export function RestartConfirmModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader icon={<RotateCcw />} data-tone="rose">
+        <DialogHeader icon="🔄">
           <DialogTitle>
             {zh ? "重新开始这段航程？" : "Restart the voyage?"}
           </DialogTitle>
@@ -283,7 +274,7 @@ export function LeaveConfirmModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader icon={<LogOut />} data-tone="rose">
+        <DialogHeader icon="🚪">
           <DialogTitle>
             {zh ? "离开这段航程？" : "Leave this voyage?"}
           </DialogTitle>
@@ -400,7 +391,7 @@ function CargoColumn({
     <div className="min-w-0">
       <SectionLabel>{title}</SectionLabel>
       {items.map((item) => (
-        <div key={item} className="pm-kv">
+        <div key={item} className="pm-kv items-center">
           <span className="flex items-center gap-2">
             <GoodTile item={item} size={24} />
             <Term term={item}>{localeName(item, ITEM_NAMES_ZH, locale)}</Term>
@@ -564,25 +555,25 @@ export function PlayerDetailModal({
               <Grid min="7rem" className="gap-2">
                 <StatTile
                   tone="gold"
-                  icon={<Coins />}
+                  icon={<Picto glyph="💰" />}
                   value={detail.money}
                   label={zh ? "金币" : "Gold"}
                 />
                 <StatTile
                   tone="jade"
-                  icon={<Trophy />}
+                  icon={<Picto glyph="reputation" />}
                   value={detail.score}
                   label={zh ? "声望" : "Reputation"}
                 />
                 <StatTile
                   tone="teal"
-                  icon={<Ship />}
+                  icon={<Picto glyph="⛵" />}
                   value={detail.shipLevel}
                   label={zh ? "船只等级" : "Ship Level"}
                 />
               </Grid>
 
-              <Grid min="18rem" className="items-start">
+              <div className="pm-flow">
                 {/* Renown is server side, account wide data (see
                     src/lib/game/legacy.ts), so it's shown independently of
                     the live cargo/workers/log below, which relies on that
@@ -716,20 +707,30 @@ export function PlayerDetailModal({
                         </p>
                       ) : (
                         <ol className="pm-scroll max-h-[14rem] divide-y divide-border overflow-y-auto">
-                          {detail.logs.map((l, i) => (
-                            <li
-                              key={i}
-                              className="py-1 text-xs leading-relaxed break-words whitespace-pre-wrap"
-                            >
-                              {renderShared(l, detail.entries?.[i], locale)}
-                            </li>
-                          ))}
+                          {detail.logs.map((l, i) =>
+                            // A rule of equal signs parts the chapters of
+                            // the ledger, and says nothing here.
+                            LOG_RULE.test(l) ? null : (
+                              <li
+                                key={i}
+                                className="py-1 text-xs leading-relaxed break-words whitespace-pre-wrap"
+                              >
+                                <LogWords
+                                  line={renderShared(
+                                    l,
+                                    detail.entries?.[i],
+                                    locale,
+                                  )}
+                                />
+                              </li>
+                            ),
+                          )}
                         </ol>
                       )}
                     </section>
                   </>
                 )}
-              </Grid>
+              </div>
             </>
           )}
         </DialogBody>

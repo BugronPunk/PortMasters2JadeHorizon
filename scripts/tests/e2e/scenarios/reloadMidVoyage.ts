@@ -10,7 +10,7 @@
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import {
   createInitialGameState,
   type GameState,
@@ -72,7 +72,7 @@ export async function run(baseUrl: string): Promise<void> {
         "expected Gold to survive a reload instead of resetting to the starting amount",
       );
       assert(
-        !!body && body.includes("Artisan Management"),
+        await atStep(page, "The workshops").isVisible(),
         "expected the worker_mgmt phase to survive a reload",
       );
     });

@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/utils";
+import { Mark } from "./Picto";
 
 /**
  * The parts the setup windows are built from (LobbyDialogs.tsx). A question
@@ -82,7 +83,7 @@ export function Pick({
     >
       {icon && (
         <span className="pm-pick-icon" aria-hidden>
-          {icon}
+          <Mark of={icon} />
         </span>
       )}
       <span className="pm-pick-name">{name}</span>

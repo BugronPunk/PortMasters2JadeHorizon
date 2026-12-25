@@ -21,7 +21,7 @@
 // arrived normally would take.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { fromMenu, openAuthedPage } from "../browser";
 import {
   createInitialGameState,
   type GameState,
@@ -85,7 +85,7 @@ export async function run(baseUrl: string): Promise<void> {
       // Bob's board is only reachable through the server: his client has
       // no knowledge of Alice's action except the barter:state broadcast.
       await pageB
-        .getByRole("button", { name: /Trade/i })
+        .getByRole("button", { name: "Accept", exact: true })
         .waitFor({ state: "visible", timeout: 8000 });
       const board = await pageB.textContent("body");
       assert(
@@ -94,19 +94,21 @@ export async function run(baseUrl: string): Promise<void> {
       );
     });
 
-    await test("the poster sees their own offer as cancellable, not acceptable", async () => {
+    await test("the poster sees their own offer as one to take back, not acceptable", async () => {
       await pageA
-        .getByRole("button", { name: "Cancel", exact: true })
+        .getByRole("button", { name: "Take it back", exact: true })
         .waitFor({ state: "visible", timeout: 5000 });
       assertEqual(
-        await pageA.getByRole("button", { name: /Trade/i }).count(),
+        await pageA
+          .getByRole("button", { name: "Accept", exact: true })
+          .count(),
         0,
         "a captain must never be offered the chance to trade with themselves",
       );
     });
 
     await test("accepting moves the goods on both sides of the trade", async () => {
-      await pageB.getByRole("button", { name: /Trade/i }).click();
+      await pageB.getByRole("button", { name: "Accept", exact: true }).click();
       // The board should empty on both clients once the offer is taken.
       await pageB
         .getByText("No offers on the board yet")
@@ -151,10 +153,12 @@ export async function run(baseUrl: string): Promise<void> {
     await test("canceling an offer clears it from every captain's board", async () => {
       await pageA.getByRole("button", { name: /Post Offer/i }).click();
       await pageB
-        .getByRole("button", { name: /Trade/i })
+        .getByRole("button", { name: "Accept", exact: true })
         .waitFor({ state: "visible", timeout: 8000 });
 
-      await pageA.getByRole("button", { name: "Cancel", exact: true }).click();
+      await pageA
+        .getByRole("button", { name: "Take it back", exact: true })
+        .click();
       await pageB
         .getByText("No offers on the board yet")
         .waitFor({ timeout: 8000 });
@@ -199,7 +203,9 @@ export async function run(baseUrl: string): Promise<void> {
       await secondTab.close();
       await pageB.waitForTimeout(800);
       assertEqual(await comings.count(), 0, "departures while still aboard");
-      // The last tab to close is a real departure, and is announced.
+      // The last tab to close is a real departure, and is announced on the
+      // crew's own page.
+      await fromMenu(pageB, "Crew");
       await pageA.close();
       await pageB
         .getByText("Captain Alice has gone ashore", { exact: true })

@@ -26,6 +26,7 @@ import type { MeritId } from "@/lib/game/merits";
 import { COLORS, COLORS_COLORBLIND_SAFE, ICONS } from "@/lib/game/constants";
 import { usePreferences } from "@/lib/usePreferences";
 import { cn } from "@/lib/utils";
+import { Picto } from "./Picto";
 
 // The accents a chip, a notice, a card or a meter can wear. Each one is a
 // data-tone value defined in styles/surfaces.css.
@@ -324,7 +325,7 @@ export function EmptyState({
 // The mark of the game: a medallion of carved jade in a gold setting, with a
 // junk under sail inlaid before the peaks (see scripts/drawings).
 export function HarborCrest({ className }: { className?: string }) {
-  return <span className={cn("pm-crest size-9", className)} aria-hidden />;
+  return <span className={cn("pm-crest", className)} aria-hidden />;
 }
 
 // Which lucide-react icon represents each Captain's Merit (see
@@ -361,7 +362,7 @@ export function MeritIcon({
   return <Icon className={className} aria-hidden />;
 }
 
-// A good as something to look for: its mark on a tile of its own color. Names
+// A good as something to look for: its picture on a tile of its own color. Names
 // stay in ink, so a list reads as text and the tile alone says which good it
 // is. The colors come from the palette this captain chose in Settings, and
 // `safe` shows one of the two whatever was chosen.
@@ -392,7 +393,7 @@ export function GoodTile({
         } as React.CSSProperties
       }
     >
-      {ICONS[item] ?? ""}
+      <Picto glyph={ICONS[item] ?? "📦"} />
     </span>
   );
 }

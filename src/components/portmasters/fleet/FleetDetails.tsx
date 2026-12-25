@@ -119,7 +119,7 @@ export function FleetDetails({
           variant="outline"
           size="sm"
           title={guide}
-          className="pm-fleet-guide"
+          className="pm-fleet-guide @max-[34rem]/fleet:px-0"
           onClick={onGuide}
         >
           <BookOpen /> <span>{guide}</span>

@@ -16,6 +16,7 @@ import { Progress } from "@/components/ui/progress";
 import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { cn } from "@/lib/utils";
+import { Mark } from "./Picto";
 
 // One book for every manual: the tutorial, the Navigation Guide, the Trade
 // Strategy Advice and the Fleet guide. The frame has one fixed size per
@@ -203,7 +204,7 @@ export function ManualDialog({
               >
                 {p.icon && (
                   <span aria-hidden className="pm-manual-tab-icon">
-                    {p.icon}
+                    <Mark of={p.icon} />
                   </span>
                 )}
                 <span className="min-w-0">{p.title}</span>
@@ -216,7 +217,11 @@ export function ManualDialog({
             aria-labelledby={`pm-manual-page-${at}`}
           >
             <h3 id={`pm-manual-page-${at}`} className="pm-manual-heading">
-              {page.icon && <span aria-hidden>{page.icon}</span>}
+              {page.icon && (
+                <span aria-hidden>
+                  <Mark of={page.icon} />
+                </span>
+              )}
               {page.title}
             </h3>
             {page.body}

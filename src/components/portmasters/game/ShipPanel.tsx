@@ -17,6 +17,7 @@ import {
   chartPreview,
   lineCounts,
   lineThresholds,
+  maxShipLevel,
   minFreight,
   moduleSlots,
 } from "@/lib/game/engine";
@@ -33,7 +34,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SealTooltipContent } from "../SealPicker";
+import { Mark } from "../Picto";
 import { TERM_LINE, Term } from "../Term";
+import { SheetTitle } from "./HoldPanel";
 import { TradeLineBadge } from "./TradeLineBadge";
 
 type Standings = Readonly<
@@ -49,29 +52,34 @@ export function ShipPanel({
   myUserId,
   memberIds,
   statuses,
+  titled,
 }: {
   game: GameState;
   myUserId: string;
   // Who is aboard and the origin each has declared, for the House Rally.
   memberIds: readonly string[];
   statuses: Standings;
+  // It lies open beside the hold and says which of the two it is.
+  titled: boolean;
 }) {
+  const { locale } = useLocale();
   return (
-    <>
-      {game.chart && <WatersAhead game={game} />}
-      <div className="pm-panel pm-effects">
-        <div className="pm-effects-body pm-scroll pm-fades">
-          <InEffect
-            game={game}
-            myUserId={myUserId}
-            memberIds={memberIds}
-            statuses={statuses}
-          />
-          <ShipFacts game={game} />
-          {game.mode === "horizon" && <TradeLines game={game} />}
-        </div>
+    <div className="pm-sheet pm-effects">
+      {titled && (
+        <SheetTitle glyph="🚢">{locale === "zh" ? "船只" : "Ship"}</SheetTitle>
+      )}
+      <div className="pm-effects-body pm-scroll pm-fades">
+        <ShipFacts game={game} />
+        <InEffect
+          game={game}
+          myUserId={myUserId}
+          memberIds={memberIds}
+          statuses={statuses}
+        />
+        {game.chart && <WatersAhead game={game} />}
+        {game.mode === "horizon" && <TradeLines game={game} />}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -86,8 +94,8 @@ function WatersAhead({ game }: { game: GameState }) {
   if (game.phase === "chart") {
     const trading = last - game.currentRound;
     return (
-      <section className="pm-panel pm-ahead">
-        <h2 className="pm-serif">{zh ? "本航段" : "This leg"}</h2>
+      <section className="pm-ahead">
+        <h3 className="pm-serif">{zh ? "本航段" : "This leg"}</h3>
         <ul className="pm-ahead-facts">
           <li>
             {trading > 0
@@ -117,11 +125,12 @@ function WatersAhead({ game }: { game: GameState }) {
     );
   }
   const here = game.portOfCall;
+  const stops = chartPreview(game);
+  if (!here && stops.length === 0) return null;
   const name = (port: string) => localeName(port, PORT_NAMES_ZH, locale);
   return (
-    <section className="pm-panel pm-ahead">
-      <div className="pm-ahead-view" aria-hidden />
-      <h2 className="pm-serif">{zh ? "前方水域" : "Waters ahead"}</h2>
+    <section className="pm-ahead">
+      <h3 className="pm-serif">{zh ? "前方水域" : "Waters ahead"}</h3>
       <ol>
         {here && (
           <li data-now>
@@ -135,7 +144,7 @@ function WatersAhead({ game }: { game: GameState }) {
             </strong>
           </li>
         )}
-        {chartPreview(game).map((stop) => (
+        {stops.map((stop) => (
           <li key={stop.round}>
             <span className="pm-ahead-when">
               {zh ? `第 ${stop.round} 回合` : `Round ${stop.round}`}
@@ -197,7 +206,7 @@ function InEffect({
       : null;
   return (
     <section>
-      <h2 className="pm-serif">{zh ? "当前生效" : "In effect now"}</h2>
+      <h3 className="pm-serif">{zh ? "当前生效" : "In effect now"}</h3>
       <ul className="pm-effect-list">
         {boons.map((boon) => (
           <Effect
@@ -336,7 +345,7 @@ function Effect({
       {...props}
     >
       <span className="pm-effect-mark" aria-hidden>
-        {icon}
+        <Mark of={icon} />
       </span>
       <div className="min-w-0">
         <div className="pm-effect-name">
@@ -360,6 +369,7 @@ function Effect({
 function ShipFacts({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
+  const top = maxShipLevel(game);
   const cfg = difficultyConfig(game.difficulty);
   const [raidStart, raidLate] = cfg.pirateChance;
   const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -375,10 +385,22 @@ function ShipFacts({ game }: { game: GameState }) {
       : undefined;
   return (
     <section>
-      <h2 className="pm-serif">{zh ? "你的船" : "Your ship"}</h2>
-      <div className="pm-kv">
-        <Term term="Ship Level">{uiString("ship_level", locale)}</Term>
-        <span className="pm-num">{game.shipLevel}</span>
+      <h3 className="pm-hull-title">
+        <Term term="Ship Level">
+          {zh
+            ? `船身 ${game.shipLevel} / ${top} 级`
+            : `Hull, Level ${game.shipLevel} of ${top}`}
+        </Term>
+      </h3>
+      <div className="pm-levels" aria-hidden>
+        <div>
+          {Array.from({ length: top }, (_, i) => i + 1).map((level) => (
+            <span
+              key={level}
+              data-level={level <= game.shipLevel ? "built" : undefined}
+            />
+          ))}
+        </div>
       </div>
       <div className="pm-kv">
         <span>{uiString("module_slots", locale)}</span>
@@ -390,7 +412,7 @@ function ShipFacts({ game }: { game: GameState }) {
       </div>
       <div className="pm-kv">
         <Term term="Freight">{zh ? "运费" : "Freight"}</Term>
-        <span className="pm-num text-xs font-semibold">
+        <span className="pm-num">
           {zh
             ? `取 ${minFreight(game)} 与 n×2 − ${game.shipLevel * 5} 中较大者`
             : `max(${minFreight(game)}, n×2 − ${game.shipLevel * 5})`}
@@ -445,12 +467,12 @@ function TradeLines({ game }: { game: GameState }) {
   );
   return (
     <section>
-      <h2 className="pm-serif pm-effects-title">
+      <h3 className="pm-serif pm-effects-title">
         <Term term="Trade Line">{uiString("trade_line", locale)}</Term>
         <span className="pm-num">
           {lit.length}/{TRADE_LINES.length} {zh ? "已点亮" : "lit"}
         </span>
-      </h2>
+      </h3>
       <div className="flex flex-wrap gap-1.5">
         {TRADE_LINES.map((l) => (
           <TradeLineBadge key={l.id} game={game} line={l.id} />

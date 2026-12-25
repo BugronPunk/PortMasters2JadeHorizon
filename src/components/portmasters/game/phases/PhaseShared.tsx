@@ -1,7 +1,9 @@
 "use client";
 
+import { createContext, use } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Check, Lightbulb, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PublicUser } from "@/lib/api";
 import type { usePhaseSync } from "@/lib/usePhaseSync";
@@ -11,8 +13,11 @@ import type { useBacking } from "@/lib/useBacking";
 import type { IntelItem } from "@/lib/game/types";
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH } from "@/lib/game/constants";
 import { useLocale, localeName } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { useQuay } from "../quayContext";
 import { ReadyBar } from "../ReadyBar";
 import { ItemIcon, Notice, type Tone } from "../../shared";
+import { Mark, Picto } from "../../Picto";
 import { Term } from "../../Term";
 
 // Shared types and components used across multiple phase screens (see the
@@ -22,59 +27,45 @@ export type Barter = ReturnType<typeof useBarter>;
 export type Aid = ReturnType<typeof useAid>;
 export type Backing = ReturnType<typeof useBacking>;
 
-// The heading every phase screen opens with: its mark and name, a short line
-// on where the captain stands, and on the right whatever belongs to the phase
-// as a whole. A full sentence of advice goes in the hint, which leaves the
-// heading and scrolls with the cards on a sideways phone.
+// The heading every step opens with, written straight on the painting: its
+// name, a short line on where the captain stands, and on the right whatever
+// belongs to the step as a whole. Its picture is in the masthead.
 export function PhaseHeader({
-  icon,
   title,
   lead,
-  hint,
-  tone,
-  hero,
-  plain,
   children,
 }: {
-  icon: React.ReactNode;
   title: React.ReactNode;
   lead?: React.ReactNode;
-  hint?: React.ReactNode;
-  tone?: Tone;
-  // The end of a voyage: the heading stands large in the middle of the stage
-  // wherever there is height for it.
-  hero?: boolean;
-  // Leaves out the painting behind the heading, for a phase that brings a
-  // larger one of its own.
-  plain?: boolean;
   children?: React.ReactNode;
 }) {
   return (
-    <div
-      className="pm-phase-head"
-      data-tone={tone}
-      data-hero={hero || undefined}
-      data-plain={plain || undefined}
-    >
+    <div className="pm-phase-head">
       <div className="pm-phase-heading">
-        <h2 className="pm-phase-title">
-          <span className="pm-icon" aria-hidden>
-            {icon}
-          </span>{" "}
-          <span className="pm-wrap min-w-0">{title}</span>
+        <h2 className="pm-phase-title pm-wrap" data-sea-block="open">
+          {title}
         </h2>
-        {lead && <p className="pm-phase-lead">{lead}</p>}
+        {lead && (
+          <p className="pm-phase-lead" data-sea-block="open">
+            {lead}
+          </p>
+        )}
       </div>
-      {children && <div className="pm-phase-meta">{children}</div>}
-      {hint && <p className="pm-phase-lead pm-phase-hint">{hint}</p>}
+      {children && (
+        <div className="pm-phase-meta" data-sea-block="open">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
 
-// The bar that holds what moves the round forward, with that button always at
-// its right end. It is the last child of a .pm-phase and stays at the bottom
-// of the stage while the rest of the screen scrolls behind it. On a sideways
-// phone it shares the heading's line instead (styles/game.css).
+// Why the way onward is still closed, for the button that opens it.
+const NoteContext = createContext<React.ReactNode>(undefined);
+
+// What moves the round forward. A step draws it, and it stands in the dock at
+// the bottom of the voyage (Quay.tsx), always in the same corner. A note takes
+// the second line of its button.
 export function ActionBar({
   note,
   children,
@@ -82,11 +73,13 @@ export function ActionBar({
   note?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  return (
-    <div className="pm-action">
-      {note && <p className="pm-action-note">{note}</p>}
-      {children}
-    </div>
+  const { slot } = useQuay();
+  if (!slot) return null;
+  return createPortal(
+    <NoteContext value={note}>
+      <div className="pm-action">{children}</div>
+    </NoteContext>,
+    slot,
   );
 }
 
@@ -149,21 +142,13 @@ export function BoardError({
   );
 }
 
-// A hand of cards to choose from: the Sea Chart's ports, a boon, a module, a
-// curio. Any number of them shares the row out evenly, so a batch of two,
-// three or four never leaves a hole at the end of one.
-export function ChoiceRow({
-  min,
-  children,
-}: {
-  // The narrowest a card may get before the row breaks.
-  min?: string;
-  children: React.ReactNode;
-}) {
+// A hand of cards to choose one from: a boon, a module, a curio. Picking one
+// only marks it. The button in the dock takes it, so a captain can weigh all
+// of them, and a slip of the finger costs nothing.
+export function DraftRow({ children }: { children: React.ReactNode }) {
   return (
     <motion.ul
-      className="pm-choices"
-      style={min ? ({ "--min": min } as React.CSSProperties) : undefined}
+      className="pm-drafts"
       initial="hidden"
       animate="visible"
       variants={{
@@ -176,23 +161,28 @@ export function ChoiceRow({
   );
 }
 
-export function ChoiceCard({
+export function DraftCard({
   icon,
   title,
+  figure,
   badge,
-  tone = "gold",
   selected,
-  action,
+  disabled,
+  onSelect,
   children,
+  ...data
 }: {
-  icon: React.ReactNode;
+  icon: string;
   title: React.ReactNode;
+  // What it costs or how likely it is, where that is the whole question.
+  figure?: React.ReactNode;
   badge?: React.ReactNode;
-  tone?: Tone;
-  selected?: boolean;
-  action: React.ReactNode;
+  selected: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
   children: React.ReactNode;
-}) {
+} & { [key: `data-${string}`]: string | undefined }) {
+  const { locale } = useLocale();
   return (
     <motion.li
       variants={{
@@ -203,25 +193,101 @@ export function ChoiceCard({
           transition: { duration: 0.22, ease: "easeOut" },
         },
       }}
-      className="pm-card"
-      data-tone={tone}
-      data-selected={selected || undefined}
     >
-      <div className="pm-choice-head">
-        <span className="pm-icon" aria-hidden>
-          {icon}
+      <button
+        type="button"
+        className="pm-draft"
+        data-draft
+        aria-pressed={selected}
+        disabled={disabled}
+        {...data}
+        onClick={(e) => {
+          // A tap that opened a word's explanation is spent.
+          if (!e.defaultPrevented) onSelect();
+        }}
+      >
+        {selected && (
+          <span className="pm-draft-chosen" aria-hidden>
+            <Check />
+            <span>{locale === "zh" ? "已选" : "Chosen"}</span>
+          </span>
+        )}
+        <span className="pm-draft-mark" aria-hidden>
+          <Picto glyph={icon} eager />
         </span>
-        <div className="grid min-w-0 flex-1 justify-items-start gap-1">
-          <h3 className="pm-wrap text-base leading-snug font-bold">{title}</h3>
-          {badge}
-        </div>
-      </div>
-      <div className="pm-wrap flex-1 space-y-1.5 text-sm leading-relaxed text-muted-foreground short:leading-snug">
-        {children}
-      </div>
-      {action}
+        <strong className="pm-serif pm-draft-name pm-wrap">{title}</strong>
+        {figure && <span className="pm-draft-figure pm-num">{figure}</span>}
+        <span className="pm-draft-does pm-wrap">{children}</span>
+        {badge && <span className="pm-draft-line">{badge}</span>}
+      </button>
     </motion.li>
   );
+}
+
+// One line of a sum, down to the figure it comes to. A cost has a true minus
+// sign.
+export function Sum({
+  label,
+  value,
+  total,
+}: {
+  label: React.ReactNode;
+  value: number;
+  total?: boolean;
+}) {
+  return (
+    <div
+      className="pm-sum"
+      data-total={total || undefined}
+      data-short={(total && value < 0) || undefined}
+    >
+      <dt>{label}</dt>
+      <dd className="pm-num">{value < 0 ? `−${-value}` : value}</dd>
+    </div>
+  );
+}
+
+// One of the figures a voyage ends with.
+export function FinalFigure({
+  mark,
+  label,
+  value,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"div">, "children"> & {
+  mark: string;
+  label: React.ReactNode;
+  value: React.ReactNode;
+}) {
+  return (
+    <div className={cn("pm-final-figure", className)} {...props}>
+      <Picto glyph={mark} />
+      <span>{label}</span>
+      <strong className="pm-num">{value}</strong>
+    </div>
+  );
+}
+
+// What a captain could do better next time, offered beside the way onward
+// once a voyage is over.
+export function AdviceButton({ onClick }: { onClick: () => void }) {
+  const { locale } = useLocale();
+  return (
+    <Button
+      variant="secondary"
+      size="lg"
+      className="pm-advice min-w-0 shrink whitespace-normal"
+      onClick={onClick}
+    >
+      <Lightbulb />
+      {locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
+    </Button>
+  );
+}
+
+// Small print under a hand of cards: what it can deal, and what it costs.
+export function StageNote({ children }: { children: React.ReactNode }) {
+  return <div className="pm-stage-note pm-wrap">{children}</div>;
 }
 
 // A centered heading for a moment that has the whole stage to itself: a wait
@@ -241,11 +307,35 @@ export function PhaseMark({
     <div className="grid justify-items-center gap-1.5" data-tone={tone}>
       <h2 className="pm-phase-mark">
         <span className="pm-icon" aria-hidden>
-          {icon}
+          <Mark of={icon} />
         </span>{" "}
         <span className="pm-wrap pm-balance">{title}</span>
       </h2>
       {lead && <p className="pm-phase-lead">{lead}</p>}
+    </div>
+  );
+}
+
+// A step with nothing to choose this time: one sheet that says why, and the
+// way onward in the dock.
+export function PhaseMoment({
+  icon,
+  title,
+  lead,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  lead: React.ReactNode;
+  // The way onward.
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="pm-phase pm-phase-center">
+      <div className="pm-sheet pm-waiting">
+        <PhaseMark icon={icon} title={title} lead={lead} />
+      </div>
+      <ActionBar>{children}</ActionBar>
     </div>
   );
 }
@@ -269,11 +359,16 @@ export function PhaseWaiting({
 }) {
   return (
     <div className="pm-phase pm-phase-center">
-      <PhaseMark icon={icon} title={title} lead={lead} />
-      <ReadyBar ready={phaseSync.ready} members={members} />
-      <Button variant="secondary" onClick={phaseSync.cancelReady}>
-        {backLabel}
-      </Button>
+      <div className="pm-sheet pm-waiting">
+        <PhaseMark icon={icon} title={title} lead={lead} />
+        <ReadyBar ready={phaseSync.ready} members={members} faces />
+      </div>
+      <ActionBar>
+        <ReadyBar ready={phaseSync.ready} members={members} />
+        <WaitingButton onClick={phaseSync.cancelReady}>
+          {backLabel}
+        </WaitingButton>
+      </ActionBar>
     </div>
   );
 }
@@ -288,43 +383,33 @@ export function ReadyFooter({
   members,
   idleLabel,
   onConfirm,
-  idleVariant = "default",
+  next,
   note,
-  forecast,
 }: {
   phaseSync: PhaseSync;
   members: PublicUser[];
   idleLabel: React.ReactNode;
   onConfirm: () => void;
-  idleVariant?: "default" | "gold";
+  next?: string | null;
   note?: React.ReactNode;
-  // What moving on now would leave the captain with (see Forecast).
-  forecast?: React.ReactNode;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   if (phaseSync.waiting) {
     return (
-      <ActionBar
-        note={
-          <span className="font-semibold text-amber-ink">
-            {zh ? "正在等待其他船员…" : "Waiting for the rest of the crew…"}
-          </span>
-        }
-      >
+      <ActionBar>
         <ReadyBar ready={phaseSync.ready} members={members} />
-        <Button variant="secondary" onClick={phaseSync.cancelReady}>
+        <WaitingButton onClick={phaseSync.cancelReady}>
           {zh ? "暂未就绪" : "Not ready yet"}
-        </Button>
+        </WaitingButton>
       </ActionBar>
     );
   }
   return (
     <ActionBar note={note}>
-      {forecast}
       <ReadyBar ready={phaseSync.ready} members={members} />
       <ForwardButton
-        variant={idleVariant}
+        next={next}
         onClick={onConfirm}
         aria-keyshortcuts="Control+Enter"
       >
@@ -334,22 +419,56 @@ export function ReadyFooter({
   );
 }
 
+// Takes a captain's vote back while the crew is still deciding.
+function WaitingButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  const { locale } = useLocale();
+  return (
+    <Button size="dock" variant="secondary" onClick={onClick}>
+      <span>
+        <strong>{children}</strong>
+        <small>
+          {locale === "zh"
+            ? "正在等待其他船员…"
+            : "Waiting for the rest of the crew…"}
+        </small>
+      </span>
+    </Button>
+  );
+}
+
 // The one button that moves the voyage on. It ends in an arrow in every phase.
 // The keys that press it are in its tooltip, and in the list in Settings.
 export function ForwardButton({
   children,
+  next,
+  variant = "gold",
   "aria-keyshortcuts": keys,
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "size">) {
+}: Omit<React.ComponentProps<typeof Button>, "size"> & {
+  // Where it leads, where that is not simply the next step of the round.
+  next?: string | null;
+}) {
+  const quay = useQuay();
+  const note = use(NoteContext);
+  const second = note ?? (next === undefined ? quay.next : next);
   return (
     <Button
-      size="lg"
-      className="pm-forward"
+      size="dock"
+      variant={variant}
       aria-keyshortcuts={keys}
       title={keys && "Ctrl Enter"}
       {...props}
     >
-      <span>{children}</span>
+      <span>
+        <strong>{children}</strong>
+        {second && <small>{second}</small>}
+      </span>
       <ArrowRight aria-hidden />
     </Button>
   );

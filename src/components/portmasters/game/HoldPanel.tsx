@@ -2,7 +2,11 @@
 
 import type { LogLine } from "@/lib/game/logEntry";
 import { ITEM_NAMES_ZH } from "@/lib/game/constants";
-import { cargoChange } from "@/lib/game/engine";
+import {
+  cargoChange,
+  explainExpectedPrice,
+  levyGoods,
+} from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
@@ -10,7 +14,8 @@ import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GoodTile, Notice } from "../shared";
+import { Picto } from "../Picto";
+import { GoodTile } from "../shared";
 import { Term } from "../Term";
 import { AssessmentCard } from "./AssessmentCard";
 import { ConvoyVenturesSection, type ConvoyBoard } from "./ConvoyVentures";
@@ -22,12 +27,13 @@ export type HoldTab = "hold" | "dues" | "log";
 
 /**
  * What the captain has: the goods and artisans aboard, what the round will
- * charge, and the ledger of how it came to this. Above it stands what the
- * Emperor wants next, since that decides what is worth keeping.
+ * charge, and the ledger of how it came to this. With room to spare all three
+ * lie open side by side; otherwise they take turns on one sheet.
  *
- * The figures checked every few seconds (round, gold, reputation and what is
- * owed) live in the voyage header, and what the ship can do is in ShipPanel.
- * Each tab scrolls inside its own box, so the panel itself never grows.
+ * The figures checked every few seconds (gold, reputation and what is owed)
+ * stand in the masthead and the dock, and what the ship can do is in
+ * ShipPanel. Each part scrolls inside its own sheet, so none ever moves
+ * another.
  */
 export function HoldPanel({
   game,
@@ -38,6 +44,8 @@ export function HoldPanel({
   onRepayLoan,
   convoy,
   myUserId,
+  assessment,
+  spread,
 }: {
   game: GameState;
   // The voyage as the marked lots and orders will leave it (see useMarks).
@@ -48,6 +56,9 @@ export function HoldPanel({
   onRepayLoan: (debtId: string) => void;
   convoy: ConvoyBoard;
   myUserId: string;
+  // The next Assessment stands above it, where the frame has no room for it.
+  assessment: boolean;
+  spread: boolean;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -59,60 +70,94 @@ export function HoldPanel({
     !game.solo && (game.debts.length > 0 || game.loansGiven.length > 0);
   const duesAlert = (dues.owed && !dues.safe) || hasLoans;
 
+  const names: Record<HoldTab, string> = {
+    hold: uiString("cargo_tab", locale),
+    dues: zh ? "费用" : "Dues",
+    log: uiString("log_tab", locale),
+  };
+  const pages: Record<HoldTab, React.ReactNode> = {
+    hold: (
+      <div className="pm-scroll pm-fades pm-hold-page">
+        <Hold game={game} after={after} />
+      </div>
+    ),
+    dues: (
+      <div className="pm-scroll pm-fades pm-hold-page grid content-start gap-4">
+        <Dues game={game} />
+        {hasLoans && <Loans game={game} onRepayLoan={onRepayLoan} />}
+        {!game.solo && (
+          <ConvoyVenturesSection
+            game={game}
+            convoy={convoy}
+            myUserId={myUserId}
+          />
+        )}
+      </div>
+    ),
+    log: <GameLogPanel logs={logs} />,
+  };
+
+  if (spread)
+    return (["hold", "dues", "log"] as const).map((page) => (
+      <section key={page} className="pm-sheet pm-hold">
+        <SheetTitle glyph={{ hold: "market", dues: "💰", log: "orders" }[page]}>
+          {names[page]}
+        </SheetTitle>
+        {pages[page]}
+      </section>
+    ));
+
   return (
     <>
-      <AssessmentCard after={after} />
-      <div className="pm-panel pm-hold">
+      {assessment && (
+        <div className="pm-ink pm-tracker">
+          <AssessmentCard after={after} />
+        </div>
+      )}
+      <div className="pm-sheet pm-hold">
         <Tabs
           value={tab}
           onValueChange={(v) => onTab(v as HoldTab)}
           className="h-full min-h-0 gap-0"
         >
           <TabsList>
-            <TabsTrigger value="hold">
-              {uiString("cargo_tab", locale)}
-            </TabsTrigger>
-            <TabsTrigger value="dues">
-              {zh ? "费用" : "Dues"}
-              {duesAlert && (
-                <span
-                  className="size-2 rounded-full bg-vermilion"
-                  role="status"
-                  aria-label={zh ? "需要注意" : "attention needed"}
-                />
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="log">{uiString("log_tab", locale)}</TabsTrigger>
+            {(["hold", "dues", "log"] as const).map((page) => (
+              <TabsTrigger key={page} value={page}>
+                {names[page]}
+                {page === "dues" && duesAlert && (
+                  <span
+                    className="size-2 rounded-full bg-vermilion"
+                    role="status"
+                    aria-label={zh ? "需要注意" : "attention needed"}
+                  />
+                )}
+              </TabsTrigger>
+            ))}
           </TabsList>
-
-          <TabsContent
-            value="hold"
-            className="pm-scroll pm-fades pm-hold-page overflow-y-auto"
-          >
-            <Hold game={game} after={after} />
-          </TabsContent>
-
-          <TabsContent
-            value="dues"
-            className="pm-scroll pm-fades pm-hold-page grid content-start gap-4 overflow-y-auto"
-          >
-            <Dues game={game} />
-            {hasLoans && <Loans game={game} onRepayLoan={onRepayLoan} />}
-            {!game.solo && (
-              <ConvoyVenturesSection
-                game={game}
-                convoy={convoy}
-                myUserId={myUserId}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent value="log" className="min-h-0">
-            <GameLogPanel logs={logs} />
-          </TabsContent>
+          {(["hold", "dues", "log"] as const).map((page) => (
+            <TabsContent key={page} value={page} className="min-h-0">
+              {pages[page]}
+            </TabsContent>
+          ))}
         </Tabs>
       </div>
     </>
+  );
+}
+
+// The name of a sheet, beside its picture.
+export function SheetTitle({
+  glyph,
+  children,
+}: {
+  glyph: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2 className="pm-serif pm-sheet-title">
+      <Picto glyph={glyph} />
+      {children}
+    </h2>
   );
 }
 
@@ -128,6 +173,18 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
     ...unlockedProducts(game, game.currentRound),
   ];
   const artisans = roundDues(game).roster.filter((r) => r.list.length > 0);
+  const levy = game.phase === 0 ? undefined : levyGoods(after);
+  // What there is to know about a good before parting with it: that the
+  // assessor is waiting for it, or else what it usually sells for.
+  const worth = (good: string) => {
+    const asked = levy?.find((g) => g.good === good);
+    if (asked)
+      return zh
+        ? `考核需要 ${asked.needed} 件`
+        : `The Assessment needs ${asked.needed}`;
+    const { min, max } = explainExpectedPrice(game, good);
+    return zh ? `平常 ${min} 至 ${max}` : `Usually ${min} to ${max}`;
+  };
   return (
     <>
       <ul>
@@ -143,14 +200,17 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
               data-empty={count === 0 && !by ? "" : undefined}
               className="pm-hold-row"
             >
-              <GoodTile item={good} size={30} />
+              <GoodTile item={good} />
               <span className="pm-hold-name">
-                <Term
-                  term={good}
-                  content={priceAwareTermContent(game, good, locale)}
-                >
-                  {name}
-                </Term>
+                <strong>
+                  <Term
+                    term={good}
+                    content={priceAwareTermContent(game, good, locale)}
+                  >
+                    {name}
+                  </Term>
+                </strong>
+                <small className="pm-num">{worth(good)}</small>
               </span>
               {by !== undefined && (
                 <span
@@ -187,22 +247,21 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
                   className="pm-hold-row"
                 >
                   <span className="pm-hold-mark" aria-hidden>
-                    {r.icon}
+                    <Picto glyph={r.icon} />
                   </span>
                   <span className="pm-hold-name">
-                    <Term term={r.label}>{name}</Term>
-                    {skilled > 0 && (
-                      <span
-                        className="text-muted-foreground"
-                        title={
-                          zh
-                            ? `${r.list.length} 位中有 ${skilled} 位熟练：每回合各制作 2 件`
-                            : `${skilled} of ${r.list.length} trained: each produces 2 per round`
-                        }
-                      >
-                        {zh ? `，${skilled} 位熟练` : `, ${skilled} skilled`}
-                      </span>
-                    )}
+                    <strong>
+                      <Term term={r.label}>{name}</Term>
+                    </strong>
+                    <small>
+                      {skilled > 0
+                        ? zh
+                          ? `${skilled} 位熟练，每回合各制 2 件`
+                          : `${skilled} skilled, making 2 a round`
+                        : zh
+                          ? "每回合各制 1 件"
+                          : "Making 1 a round each"}
+                    </small>
                   </span>
                   <strong className="pm-num pm-hold-count">
                     {r.list.length}
@@ -231,63 +290,52 @@ function Dues({ game }: { game: GameState }) {
           : "Nothing is owed until the voyage is under way."}
       </p>
     );
+  const left = game.money - dues.total;
   return (
-    <section className="grid gap-2">
-      <div>
-        <div className="pm-kv">
-          <Term term="Maintenance">🔧 {uiString("maintenance", locale)}</Term>
-          <span className="pm-num">
-            {dues.maintenance} {gold}
-          </span>
-        </div>
-        <div className="pm-kv">
-          <Term term="Wages">
-            👥 {uiString("wages", locale)}
-            {dues.artisans > 0
-              ? zh
-                ? `（${dues.artisans} 名匠人）`
-                : ` (${dues.artisans} ${dues.artisans === 1 ? "Artisan" : "Artisans"})`
-              : ""}
-          </Term>
-          <span className="pm-num">
-            {dues.artisans > 0 ? `${dues.wages} ${gold}` : "…"}
-          </span>
-        </div>
+    <section className="pm-dues">
+      <ul>
         {dues.roster
           .filter((r) => r.due > 0)
           .map((r) => (
-            <div key={r.id} className="pm-kv py-0.5 pl-4 text-xs">
-              <span>
-                {r.list.length}× {tn(r, "label", locale)}
-              </span>
-              <span className="pm-num font-semibold">
-                {r.due} {gold}
-              </span>
-            </div>
+            <li key={r.id}>
+              <Term term="Wages">
+                {zh
+                  ? `${tn(r, "label", locale)}工钱 ×${r.list.length}`
+                  : `Wages, ${r.list.length} ${r.list.length === 1 ? r.label : r.plural}`}
+              </Term>
+              <span className="pm-num">{r.due}</span>
+            </li>
           ))}
-        <div className="pm-kv text-base">
-          <strong className="text-foreground">
-            💸 {zh ? "应付合计" : "Total Due"}
-          </strong>
-          <span
-            className={cn(
-              "pm-num",
-              dues.safe ? "text-jade-ink" : "text-vermilion-ink",
-            )}
-          >
-            {dues.total} {gold}
-          </span>
-        </div>
-      </div>
-      <Notice tone={dues.safe ? "jade" : "rose"} className="text-xs">
-        {dues.safe
+        <li>
+          <Term term="Maintenance">{uiString("maintenance", locale)}</Term>
+          <span className="pm-num">{dues.maintenance}</span>
+        </li>
+      </ul>
+      <p className="pm-dues-total">
+        <strong>{zh ? "结算时应付" : "Due at Settlement"}</strong>
+        <span className="pm-num">
+          {dues.total}
+          <span className="sr-only"> {gold}</span>
+        </span>
+      </p>
+      <p className="pm-dues-word" data-short={left < 0 || undefined}>
+        <strong>
+          {left < 0
+            ? zh
+              ? `还差 ${-left} 金币。`
+              : `${-left} Gold short.`
+            : zh
+              ? "付得起。"
+              : "You can pay."}
+        </strong>{" "}
+        {left < 0
           ? zh
-            ? "资金充足"
-            : "Funds sufficient for round end"
+            ? "请在结算前卖出货物补足。"
+            : "Sell something before Settlement comes."
           : zh
-            ? "警告：资金可能不足！"
-            : "Risk: Funds may fall short at round end!"}
-      </Notice>
+            ? `钱袋里的 ${game.money} 金币付清后还剩 ${left}。`
+            : `The ${game.money} Gold in the purse leaves ${left} free.`}
+      </p>
     </section>
   );
 }

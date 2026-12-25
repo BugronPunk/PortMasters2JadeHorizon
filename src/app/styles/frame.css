@@ -1,0 +1,2085 @@
+/* =====================================================================
+   The frame of a voyage: the harbor behind everything, the masthead, the
+   bearings at the left edge, the crew at the right, the stage between them
+   and the dock below.
+
+   One frame in every shape. data-layout, written by useLayoutMode.ts, only
+   decides how close its parts stand: a laptop and a tablet held sideways have
+   all of them around the stage, a phone held sideways has the same with less
+   air, and anything held upright stacks them. Nothing ever scrolls the page
+   itself, and no part ever lies over another.
+
+   Everything is measured in rem, which follows the screen (globals.css), or
+   in shares of the frame, so a laptop, a tablet and a phone show the same
+   voyage at the same scale.
+   ===================================================================== */
+@layer components {
+  /* What is written straight on the painting. It is ink by day and light by
+     night, with the air of the painting around it either way. */
+  .pm-game,
+  .pm-home {
+    --edge: clamp(0.6rem, 1.95vw, 2.1rem);
+    --edge-l: max(var(--edge), var(--safe-l));
+    --edge-r: max(var(--edge), var(--safe-r));
+    --sea-ink: #0d2a2b;
+    --sea-ink-soft: #2a4746;
+    --sea-air: rgb(247 251 248 / 0.92);
+    background: var(--water);
+  }
+  .pm-game {
+    /* What the frame gives up as it narrows is measured in rem against
+       itself, so larger text gives way as early as a smaller screen. */
+    container: game / inline-size;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .pm-game:is([data-sky="dusk"], [data-sky="night"]),
+  .pm-game:not([data-open="voyage"]),
+  .dark :is(.pm-game, .pm-home) {
+    --sea-ink: #f6faf6;
+    --sea-ink-soft: #d5e4df;
+    --sea-air: rgb(3 20 28 / 0.72);
+  }
+
+  /* Straight to the step at hand: out of sight until the Tab key finds it. */
+  .pm-skip {
+    position: absolute;
+    z-index: 60;
+    top: max(0.6rem, var(--safe-t));
+    left: calc(var(--edge-l) + 0.6rem);
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius-control);
+    font-weight: 700;
+    color: var(--primary-foreground);
+    background: var(--primary);
+    transform: translateY(-300%);
+  }
+  .pm-skip:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+    transform: none;
+  }
+
+  /* ---------- The harbor behind everything ----------
+     Two paintings of one place, by day and by night, lie on each other, and
+     the hour of the round fades from one to the other. */
+  .pm-sea {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    overflow: hidden;
+  }
+  .pm-sea-painting {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .pm-sea-painting[data-on] {
+    opacity: 1;
+  }
+  .pm-sea-painting > div {
+    position: relative;
+    transform-origin: 0 0;
+  }
+  .pm-sea[data-moves] {
+    .pm-sea-painting {
+      transition: opacity 900ms ease-in-out;
+    }
+    .pm-sea-painting > div {
+      transition: transform 1500ms cubic-bezier(0.45, 0.05, 0.2, 1);
+    }
+  }
+  :is(.pm-sea-day, .pm-sea-night, .pm-sea-light) {
+    position: absolute;
+    inset: 0;
+    background: center / 100% 100% no-repeat;
+  }
+  /* The water goes on under the lower edge of a painting, as its own mirror
+     image, for a view that lifts the boat clear of the dock (seaCamera in
+     lib/seaView.ts). The dock stands over nearly all of it. */
+  :is(.pm-sea-day, .pm-sea-night)::after {
+    position: absolute;
+    inset: calc(100% - 1px) 0 -30%;
+    background: inherit;
+    background-position: bottom;
+    background-size: 100% calc(100% / 0.3);
+    transform: scaleY(-1);
+    content: "";
+  }
+  .pm-sea-night {
+    opacity: 0;
+    transition: opacity 1200ms ease-in-out;
+  }
+  [data-painting="wide"] {
+    > .pm-sea-day {
+      background-image: url("/art/harbor-wide-day.webp");
+    }
+    > .pm-sea-night {
+      background-image: url("/art/harbor-wide-night.webp");
+    }
+  }
+  [data-painting="tall"] {
+    > .pm-sea-day {
+      background-image: url("/art/harbor-tall-day.webp");
+    }
+    > .pm-sea-night {
+      background-image: url("/art/harbor-tall-night.webp");
+    }
+  }
+  [data-painting="ship"] {
+    > .pm-sea-day {
+      background-image: url("/art/ship-day.webp");
+    }
+    > .pm-sea-night {
+      background-image: url("/art/ship-night.webp");
+    }
+  }
+  [data-sky="dusk"] .pm-sea-night {
+    opacity: 0.66;
+  }
+  [data-sky="night"] .pm-sea-night,
+  .dark .pm-sea-night {
+    opacity: 1;
+  }
+  /* The light of the hour: haze under the masthead by day, gold when the
+     orders go out, the last warmth of the evening at Settlement. */
+  .pm-sea-light {
+    background: linear-gradient(
+      rgb(243 248 244 / 0.9),
+      rgb(243 248 244 / 0.34) 8rem,
+      transparent 16rem
+    );
+  }
+  [data-sky="gold"] .pm-sea-light {
+    background:
+      linear-gradient(rgb(255 246 226 / 0.86), transparent 15rem),
+      linear-gradient(rgb(255 214 140 / 0.26), rgb(240 160 86 / 0.34));
+  }
+  [data-sky="dusk"] .pm-sea-light {
+    background:
+      linear-gradient(rgb(12 26 52 / 0.62), transparent 17rem),
+      radial-gradient(
+        60% 44% at 56% 58%,
+        rgb(255 190 120 / 0.26),
+        transparent 72%
+      );
+  }
+  [data-sky="night"] .pm-sea-light,
+  .dark .pm-sea-light {
+    background: linear-gradient(rgb(4 16 30 / 0.7), transparent 18rem);
+  }
+  /* Another page lies over the step: the harbor steps back behind it. */
+  .pm-sea::after {
+    position: absolute;
+    inset: 0;
+    background: rgb(9 35 40 / 0.62);
+    opacity: 0;
+    transition: opacity 320ms ease-out;
+    content: "";
+  }
+  .pm-game:not([data-open="voyage"]) > .pm-sea::after {
+    opacity: 1;
+  }
+
+  /* ---------- The masthead ---------- */
+  .pm-mast {
+    position: relative;
+    z-index: 30;
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(14.5rem, 1fr) auto minmax(min-content, 1fr);
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: max(0.9rem, var(--safe-t)) var(--edge-r) 0 var(--edge-l);
+  }
+  .pm-mast-id {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.95rem;
+    color: var(--sea-ink);
+    text-shadow: 0 0 0.9rem var(--sea-air);
+  }
+  .pm-mast-id > .pm-mast-crest {
+    width: 3.7rem;
+    height: 3.7rem;
+    flex: none;
+  }
+  .pm-mast-round {
+    font-size: 1.75rem;
+    line-height: 1.1;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pm-mast-where {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 1.05rem;
+    line-height: 1.25;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--sea-ink-soft);
+    > [role="status"] {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    > [data-online="false"] {
+      font-weight: 700;
+      color: var(--sea-ink);
+    }
+    > h1 {
+      overflow: hidden;
+      font-weight: 500;
+      text-overflow: ellipsis;
+    }
+  }
+  .pm-mast-kind {
+    flex: none;
+    &::before {
+      margin-inline-end: 0.45rem;
+      content: "·";
+    }
+  }
+
+  /* Its menu opens over whatever stands under it. */
+  .pm-mast > .pm-mast-purse {
+    z-index: 1;
+    grid-column: -2;
+  }
+
+  /* The steps of the round. */
+  .pm-track {
+    display: flex;
+    align-items: center;
+    height: 4.2rem;
+    padding-inline: 0.6rem;
+    border-radius: 999px;
+    > ol {
+      display: flex;
+      align-items: center;
+    }
+  }
+  .pm-track-line {
+    display: none;
+  }
+  .pm-track li {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 3.3rem;
+    padding-inline: 0.36rem;
+  }
+  /* A stretch of water between one step and the next, sailed or not. */
+  .pm-track li + li::before {
+    width: 0.5rem;
+    height: 2px;
+    border-radius: 1px;
+    margin-inline-end: 0.36rem;
+    background: rgb(255 255 255 / 0.26);
+    content: "";
+  }
+  .pm-track li:is([data-state="done"], [data-state="now"])::before {
+    background: #ecc873;
+  }
+  .pm-track-mark {
+    --picto: 2.4rem;
+    position: relative;
+    display: block;
+    > svg {
+      position: absolute;
+      right: -0.3rem;
+      bottom: -0.25rem;
+      width: 1.15rem;
+      height: 1.15rem;
+      padding: 0.16rem;
+      border-radius: 999px;
+      color: #2b1e04;
+      background: #ecc873;
+      stroke-width: 3.6;
+    }
+  }
+  .pm-track [data-state="next"] > .pm-track-mark {
+    opacity: 0.5;
+    filter: saturate(0.35);
+  }
+  .pm-track-name {
+    font-size: 1.32rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .pm-track li:not([data-state="now"]) > .pm-track-name {
+    @apply sr-only;
+  }
+  .pm-track [data-state="now"] {
+    position: relative;
+    margin-inline-start: 0.86rem;
+    padding-inline: 0.5rem 1.2rem;
+    border-radius: 999px;
+    color: #2b1e04;
+    background: linear-gradient(#f3d68c, #dcb155);
+    &:first-child {
+      margin-inline-start: -0.1rem;
+    }
+    &::before {
+      position: absolute;
+      left: -0.72rem;
+      margin: 0;
+    }
+    > .pm-track-mark {
+      --picto: 2.75rem;
+    }
+  }
+
+  /* The captain's worth, the news and the menu. */
+  .pm-mast-purse {
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    height: 3.9rem;
+    gap: 1.1rem;
+    padding: 0 0.4rem 0 1.15rem;
+    border-radius: 999px;
+  }
+  .pm-vital {
+    --picto: 2.3rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    cursor: help;
+    > span {
+      display: grid;
+      line-height: 1.05;
+    }
+  }
+  .pm-vital-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  .pm-vital-label {
+    font-size: max(0.95rem, 11.5px * var(--text-scale, 1));
+    white-space: nowrap;
+    color: var(--muted-foreground);
+  }
+  .pm-mast-tools {
+    display: flex;
+    align-items: center;
+    padding-inline-start: 0.4rem;
+    border-inline-start: 1px solid var(--line-strong);
+  }
+  .pm-mast-tool {
+    position: relative;
+    display: grid;
+    width: max(3.2rem, var(--control-h));
+    height: max(3.2rem, var(--control-h));
+    place-items: center;
+    border-radius: 999px;
+    > svg {
+      width: 1.55rem;
+      height: 1.55rem;
+      stroke-width: 1.8;
+    }
+    > .pm-tool-count {
+      top: 0.25rem;
+      right: 0.2rem;
+    }
+    > .pm-tool-dot {
+      top: 0.65rem;
+      right: 0.65rem;
+    }
+  }
+  .pm-game :is(.pm-tool-count, .pm-tool-dot) {
+    background: #e0593f;
+    box-shadow: 0 0 0 2px #14353a;
+  }
+  @media (hover: hover) {
+    .pm-mast-tool:hover {
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+
+  /* The menu, under its button. */
+  .pm-menu {
+    position: relative;
+  }
+  .pm-menu-sheet {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 0.7rem);
+    right: 0;
+    display: grid;
+    width: max-content;
+    min-width: 16rem;
+    max-width: calc(100cqi - 2 * var(--edge));
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    padding: 0.5rem;
+    border-radius: 1.2rem;
+    background: rgb(10 38 43);
+    backdrop-filter: none;
+    animation: pm-menu-in 160ms ease-out;
+    > ul + ul {
+      margin-top: 0.4rem;
+      padding-top: 0.4rem;
+      border-top: 1px solid var(--line-strong);
+    }
+    button {
+      display: flex;
+      width: 100%;
+      min-height: var(--control-h);
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.3rem 0.9rem;
+      border-radius: 0.8rem;
+      font-size: 1.15rem;
+      font-weight: 600;
+      text-align: start;
+    }
+    svg {
+      width: 1.4rem;
+      height: 1.4rem;
+      stroke-width: 1.7;
+    }
+    small {
+      margin-inline-start: auto;
+      padding-inline-start: 1rem;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--muted-foreground);
+    }
+  }
+  @media (hover: hover) {
+    .pm-menu-sheet button:hover {
+      background: rgb(255 255 255 / 0.1);
+    }
+  }
+
+  /* What stands on a line under the masthead. */
+  .pm-mast > :is(.pm-bearings, .pm-mast-strip) {
+    grid-column: 1 / -1;
+  }
+  .pm-mast-strip {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    container: strip / inline-size;
+  }
+  .pm-mast-strip:empty {
+    display: none;
+  }
+  .pm-bearings {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .pm-bearing {
+    --picto: 2rem;
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1.05rem;
+    line-height: 1.15;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .pm-bearing-when {
+    color: var(--muted-foreground);
+  }
+  .pm-harbor-letters + svg {
+    flex: none;
+    width: 1.3rem;
+    height: 1.3rem;
+  }
+  .pm-bearing-asks {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 700;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .pm-bearing-good {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--jade-ink);
+    > svg {
+      width: 1.2rem;
+      height: 1.2rem;
+      stroke-width: 2.6;
+    }
+    &[data-short] {
+      color: #f6c9a4;
+    }
+  }
+
+  /* ---------- The deck: everything between the masthead and the dock ---------- */
+  .pm-deck {
+    --gap: clamp(0.6rem, 1.35cqi, 1.45rem);
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    gap: var(--gap);
+    padding: clamp(0.6rem, 1.3vh, 1rem) var(--edge-r) var(--gap) var(--edge-l);
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas:
+      "nav"
+      "stage";
+  }
+  .pm-deck > * {
+    min-width: 0;
+    min-height: 0;
+  }
+  /* The strip of pages already names this one. */
+  [data-layout="wide"] .pm-deck > .pm-side > .pm-side-head > h2 {
+    @apply sr-only;
+  }
+  /* The bearings and, where it is docked, the crew's talk share the left
+     edge: one hangs from the top of it and the other stands on its foot. */
+  [data-lane] .pm-deck {
+    --lane: clamp(14rem, 21cqi, 17.6rem);
+    --rail: 6.3rem;
+    --talk: 0rem;
+    grid-template-columns: var(--lane) minmax(0, 1fr) var(--rail);
+    grid-template-areas:
+      "track nav crew"
+      "track stage crew";
+  }
+  [data-lane] .pm-deck:has(> [data-docked]:not([hidden])) {
+    --talk: min(19rem, 46%);
+  }
+  [data-lane][data-solo] .pm-deck {
+    grid-template-columns: var(--lane) minmax(0, 1fr);
+    grid-template-areas:
+      "track nav"
+      "track stage";
+  }
+  /* The cabin: what the hold carries and what works on the ship, side by side
+     wherever there is room for both. On a laptop the dues and the logbook lie
+     open beside them. */
+  [data-layout="split"][data-open="hold"] .pm-deck {
+    grid-template-columns:
+      var(--lane) minmax(0, 1.12fr) minmax(0, 1fr)
+      var(--rail);
+    grid-template-areas:
+      "track nav nav crew"
+      "track hold ship crew";
+  }
+  [data-layout="split"][data-open="hold"][data-solo] .pm-deck {
+    grid-template-columns: var(--lane) minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-areas:
+      "track nav nav"
+      "track hold ship";
+  }
+  [data-layout="wide"][data-open="hold"] .pm-deck {
+    grid-template-columns:
+      var(--lane) minmax(0, 1.1fr) minmax(0, 1.16fr)
+      minmax(0, 0.94fr) minmax(0, 1fr) var(--rail);
+    grid-template-areas:
+      "track nav nav nav nav crew"
+      "track hold ship dues log crew";
+  }
+  [data-layout="wide"][data-open="hold"][data-solo] .pm-deck {
+    grid-template-columns:
+      var(--lane) minmax(0, 1.1fr) minmax(0, 1.16fr)
+      minmax(0, 0.94fr) minmax(0, 1fr);
+    grid-template-areas:
+      "track nav nav nav nav"
+      "track hold ship dues log";
+  }
+  [data-layout="rail"][data-open="voyage"]:not([data-lane], [data-solo])
+    .pm-deck {
+    --rail: 4.7rem;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    grid-template-areas:
+      "nav crew"
+      "stage crew";
+  }
+  /* A page takes the whole of a phone held sideways, its strip beside it. */
+  [data-layout="rail"]:not([data-open="voyage"]) .pm-deck {
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+    grid-template-areas: "nav stage";
+    > :is(.pm-tracker, .pm-crew) {
+      display: none;
+    }
+    > .pm-pages {
+      align-items: stretch;
+    }
+    /* A phone held sideways has the width to set the two side by side. */
+    > [data-slot-name="hold"]:has(> .pm-tracker) {
+      overflow: hidden;
+      grid-template: minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+  .pm-deck > .pm-tracker {
+    grid-area: track;
+    align-self: start;
+    max-height: calc(100% - var(--talk) - var(--gap));
+  }
+  .pm-deck > .pm-crew {
+    grid-area: crew;
+  }
+  .pm-deck > .pm-pages {
+    display: flex;
+    grid-area: nav;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    > div {
+      min-width: 0;
+      color: var(--sea-ink);
+      text-shadow: 0 0 0.9rem var(--sea-air);
+    }
+    > .pm-nav {
+      flex: 1 1 auto;
+    }
+    > div + .pm-nav {
+      flex: none;
+    }
+  }
+  .pm-deck > [data-slot-name] {
+    grid-area: stage;
+  }
+  /* A page is as high as the stage, and what it holds scrolls inside it. */
+  .pm-deck > :is([data-slot-name="hold"], [data-slot-name="ship"]) {
+    &:not([hidden]) {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    }
+    /* The Assessment stands over the hold where the frame has no lane. A
+       screen too low for both scrolls the page, rather than the hold in what
+       little is left. */
+    &:has(> .pm-tracker) {
+      gap: var(--gap);
+      overflow-y: auto;
+      grid-template-rows: max-content minmax(17rem, 1fr);
+    }
+  }
+  :is([data-layout="wide"], [data-layout="split"])[data-open="hold"] .pm-deck {
+    > [data-slot-name="hold"] {
+      grid-area: hold;
+    }
+    > [data-slot-name="ship"] {
+      grid-area: ship;
+    }
+  }
+  [data-layout="wide"][data-open="hold"]
+    .pm-deck
+    > [data-slot-name="hold"]:not([hidden]) {
+    display: contents;
+    > :nth-child(1) {
+      grid-area: hold;
+    }
+    > :nth-child(2) {
+      grid-area: dues;
+    }
+    > :nth-child(3) {
+      grid-area: log;
+    }
+  }
+  .pm-deck > [data-docked] {
+    /* A field on the dark glass is a lighter pane of it. */
+    --paper-hi: rgb(255 255 255 / 0.1);
+    --input: transparent;
+    grid-area: track;
+    align-self: end;
+    height: var(--talk);
+    border-radius: 1.45rem;
+  }
+  .pm-deck > [data-slot-name="stage"]:focus-visible {
+    border-radius: var(--radius-sheet);
+    outline: 3px solid color-mix(in oklab, var(--gold) 80%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- The bearings ---------- */
+  .pm-tracker {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    overflow-y: auto;
+    padding: 1.1rem 1.2rem 1.15rem;
+    border-radius: 1.45rem;
+  }
+  .pm-assessment {
+    display: grid;
+    min-width: 0;
+    gap: 0.95rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+  .pm-assessment-head {
+    --picto: 2.7rem;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.75rem;
+    h2 {
+      font-size: 1.32rem;
+      line-height: 1.12;
+      font-weight: 700;
+    }
+    p {
+      margin-top: 0.1rem;
+      font-size: 1.02rem;
+      line-height: 1.25;
+      color: var(--muted-foreground);
+    }
+  }
+  .pm-assessment > ul {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .pm-assessment li {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.75rem;
+    > div {
+      display: flex;
+      min-width: 0;
+      flex: 1;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0 0.5rem;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    strong {
+      font-weight: 700;
+      color: var(--jade-ink);
+    }
+    &[data-short] strong {
+      color: #f6c9a4;
+    }
+  }
+  .pm-assessment-bar {
+    flex: 1 0 100%;
+    height: 0.36rem;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.18);
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: #6cc7a8;
+      transition: width 400ms ease-out;
+    }
+  }
+  /* On its own line of the list, since a low screen marks the whole page so. */
+  .pm-assessment [data-short] .pm-assessment-bar > span {
+    background: #ecc873;
+  }
+  .pm-assessment > .pm-assessment-terms {
+    gap: 0.5rem;
+    > li {
+      padding: 0.45rem 0.75rem;
+      border-radius: 0.7rem;
+      background: rgb(255 255 255 / 0.09);
+      line-height: 1.25;
+    }
+  }
+  .pm-assessment-standing {
+    font-weight: 700;
+    color: var(--jade-ink);
+    &[data-short] {
+      color: #f6c9a4;
+    }
+  }
+  .pm-assessment-edict {
+    --picto: 1.7rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    color: var(--muted-foreground);
+    .pm-term {
+      font-weight: 700;
+      color: var(--foreground);
+    }
+  }
+  /* The harbor's code, large enough to read across a room. */
+  .pm-harbor-code {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line-strong);
+    > span {
+      font-size: 1.02rem;
+      line-height: 1.2;
+      color: var(--muted-foreground);
+    }
+    strong {
+      display: block;
+      font-size: 1.6rem;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--foreground);
+    }
+  }
+  .pm-harbor-letters {
+    font-size: 1.2rem;
+    letter-spacing: 0.08em;
+  }
+  .pm-tracker-effects {
+    --picto: 2.45rem;
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 0.6rem;
+    font-size: 1rem;
+    line-height: 1.2;
+    text-align: start;
+    color: var(--muted-foreground);
+    > :last-child {
+      flex: 1 1 5rem;
+    }
+  }
+  .pm-assessment + .pm-tracker-effects {
+    padding-top: 1rem;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 0 0 0.6rem 0.6rem;
+  }
+  .pm-tracker-mark {
+    display: grid;
+    width: 2.8rem;
+    height: 2.8rem;
+    place-items: center;
+    border-radius: 0.8rem;
+    font-weight: 800;
+    color: #14403b;
+    background: #eef4ef;
+  }
+
+  /* ---------- The crew ---------- */
+  .pm-crew:not([data-slim]) {
+    container: crew / size;
+  }
+  .pm-crew-glass {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    max-height: 100%;
+    overflow: hidden;
+    padding: 0.95rem 0.25rem 0.5rem;
+    border-radius: 1.45rem;
+  }
+  /* A captain the rail has no room for moves on to a second column out of
+     sight, so no face is ever cut in half. The crew's own page, a press away
+     under the faces, has everybody. */
+  .pm-crew-list {
+    display: flex;
+    flex-flow: column wrap;
+    width: 100%;
+    min-height: 0;
+    gap: 0.85rem;
+    overflow: clip;
+    padding-block: 0.25rem;
+    > li {
+      flex: none;
+      width: 100%;
+    }
+  }
+  .pm-crew-captain {
+    display: grid;
+    width: 100%;
+    justify-items: center;
+    padding-inline: 0.2rem;
+    border-radius: 0.9rem;
+    line-height: 1.15;
+  }
+  .pm-crew-face {
+    position: relative;
+    display: block;
+    margin-bottom: 0.4rem;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.5);
+    > svg {
+      position: absolute;
+      right: -0.3rem;
+      bottom: -0.25rem;
+      width: 1.45rem;
+      height: 1.45rem;
+      padding: 0.24rem;
+      border-radius: 999px;
+      color: #2b1e04;
+      background: #ecc873;
+    }
+  }
+  [data-ready] > .pm-crew-face {
+    box-shadow: 0 0 0 3px #ecc873;
+  }
+  .pm-crew-invite > .pm-crew-face {
+    display: grid;
+    width: 3.375rem;
+    height: 3.375rem;
+    place-items: center;
+    border: 2px dashed #ecc873;
+    color: #ecc873;
+    box-shadow: none;
+    > svg {
+      position: static;
+      width: 1.6rem;
+      height: 1.6rem;
+      padding: 0;
+      color: inherit;
+      background: none;
+    }
+  }
+  .pm-crew-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-crew-doing {
+    max-width: 100%;
+    font-size: 0.95rem;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  [data-ready] > .pm-crew-doing {
+    font-weight: 700;
+    color: #ecc873;
+  }
+  .pm-crew-worth {
+    --picto: 1.2rem;
+    display: grid;
+    gap: 0.1rem;
+    margin-top: 0.25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    > span {
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: center;
+      justify-content: start;
+      gap: 0.3rem;
+    }
+  }
+  /* The more captains there are for the height of the rail, the less it says
+     about each: first what they are worth goes, then what they are doing,
+     then their names. All of it stays there for a screen reader, and on the
+     crew's own page. */
+  @container crew (max-height: 34.5rem) {
+    .pm-crew-list:has(> :nth-child(3)) .pm-crew-worth {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 44.5rem) {
+    .pm-crew-list:has(> :nth-child(4)) .pm-crew-worth {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 55rem) {
+    .pm-crew-list:has(> :nth-child(5)) .pm-crew-worth {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 26.5rem) {
+    .pm-crew-list:has(> :nth-child(3)) .pm-crew-doing {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 33.5rem) {
+    .pm-crew-list:has(> :nth-child(4)) .pm-crew-doing {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 41rem) {
+    .pm-crew-list:has(> :nth-child(5)) .pm-crew-doing {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 29rem) {
+    .pm-crew-list:has(> :nth-child(4)) .pm-crew-name {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 35rem) {
+    .pm-crew-list:has(> :nth-child(5)) .pm-crew-name {
+      @apply sr-only;
+    }
+  }
+  .pm-crew-count {
+    position: absolute;
+    right: 0.2rem;
+    bottom: 0.15rem;
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+  .pm-crew-doors {
+    display: flex;
+    margin-top: auto;
+    flex: none;
+    flex-direction: column;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  /* ---------- The stage ---------- */
+  .pm-game-stage {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .pm-stage-scroll {
+    /* The cards' shadows and gold edges need room inside the scroller. */
+    --pad: 0.4rem;
+    container: stage / size;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden auto;
+    margin: calc(var(--pad) * -1);
+    padding: var(--pad);
+    scroll-padding-block: 1rem;
+  }
+  .pm-phase-slot {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+  }
+
+  /* ---------- The dock ---------- */
+  .pm-quay {
+    --act: clamp(16rem, 25cqi, 23.6rem);
+    --act-radius: 1.25rem;
+    position: relative;
+    z-index: 20;
+    display: grid;
+    min-width: 0;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "hold purse says act";
+    align-items: center;
+    gap: 0 clamp(0.8rem, 1.6cqi, 1.65rem);
+    min-height: 6.5rem;
+    margin: 0 var(--edge-r) max(1.1rem, var(--safe-b)) var(--edge-l);
+    padding: 0.7rem 1.05rem 0.7rem 1.3rem;
+    border-radius: 1.8rem;
+  }
+  .pm-quay-hold {
+    grid-area: hold;
+    border-radius: 1rem;
+    text-align: start;
+  }
+  .pm-quay-purse {
+    grid-area: purse;
+    border-radius: 0.6rem;
+    text-align: start;
+  }
+  .pm-quay-tiles {
+    --tile: 3.6rem;
+    display: flex;
+    gap: 0.55rem;
+  }
+  .pm-quay-good {
+    position: relative;
+    display: grid;
+    width: calc(var(--tile) + 0.35rem);
+    justify-items: center;
+    gap: 0.2rem;
+    line-height: 1;
+  }
+  .pm-quay-good[data-empty] > .pm-good {
+    opacity: 0.42;
+    filter: saturate(0.3);
+  }
+  .pm-quay-good[data-changes] > .pm-good {
+    outline: 3px solid #ecc873;
+    outline-offset: 1px;
+  }
+  .pm-quay-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: max(0.95rem, 11.5px * var(--text-scale, 1));
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-quay-good[data-empty] > .pm-quay-name {
+    color: var(--muted-foreground);
+  }
+  .pm-quay-count {
+    position: absolute;
+    top: calc(var(--tile) - 1.3rem);
+    right: -0.25rem;
+    display: grid;
+    min-width: 1.6rem;
+    height: 1.6rem;
+    place-items: center;
+    padding-inline: 0.35rem;
+    border: 2px solid rgb(255 255 255 / 0.85);
+    border-radius: 999px;
+    background: #0e3338;
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Once a voyage has opened more goods than one row holds, they stand in two
+     rows without their names, which the hold's own page still gives. */
+  .pm-quay-tiles[data-many] {
+    --tile: 2.35rem;
+    display: grid;
+    grid-template-columns: repeat(calc((var(--goods) + 1) / 2), auto);
+    gap: 0.4rem 0.45rem;
+    .pm-quay-name {
+      display: none;
+    }
+    .pm-quay-good[data-changes] > .pm-good {
+      outline-width: 2px;
+      outline-offset: 0;
+    }
+    .pm-quay-count {
+      top: auto;
+      bottom: -0.2rem;
+      min-width: 1.3rem;
+      height: 1.3rem;
+      padding-inline: 0.25rem;
+      font-size: 0.9rem;
+    }
+  }
+  .pm-purse {
+    display: grid;
+    width: clamp(12rem, 20.5cqi, 21.5rem);
+    gap: 0.6rem;
+    padding-inline-start: clamp(0.9rem, 1.65cqi, 1.65rem);
+    border-inline-start: 1px solid var(--line-strong);
+    font-size: 1.1rem;
+    line-height: 1.15;
+  }
+  .pm-purse-words {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+    white-space: nowrap;
+    strong {
+      font-size: 1.42rem;
+      font-weight: 800;
+    }
+  }
+  .pm-purse[data-short] .pm-purse-words > :first-child {
+    font-weight: 700;
+    color: #f6c9a4;
+  }
+  .pm-purse-due {
+    color: var(--muted-foreground);
+  }
+  .pm-purse-bar {
+    display: flex;
+    height: 0.82rem;
+    gap: 0.22rem;
+    > span {
+      min-width: 0.4rem;
+      flex: 1 1 0;
+      border-radius: 0.3rem;
+      transition: flex-grow 260ms ease-out;
+    }
+    > [data-fill="spent"] {
+      background: #5a7f86;
+    }
+    > [data-fill="gold"] {
+      background: #ecc873;
+    }
+    > [data-fill="earned"] {
+      background: #6cc7a8;
+    }
+    > [data-fill="due"] {
+      background: repeating-linear-gradient(
+        120deg,
+        #c9d8d3 0 0.38rem,
+        #6f8b88 0.38rem 0.76rem
+      );
+    }
+    > [data-fill="tribute"] {
+      background: repeating-linear-gradient(
+        60deg,
+        #f0957f 0 0.3rem,
+        #8c4334 0.3rem 0.6rem
+      );
+    }
+  }
+  /* Words never set the height of the dock, or the stage above it would move
+     with every piece of news. */
+  .pm-quay-says {
+    display: grid;
+    min-width: 0;
+    grid-area: says;
+    align-self: stretch;
+    align-items: center;
+    contain: size;
+    /* On a smaller screen it lies over the goods, which stay within reach
+       whenever there is nothing to read. */
+    pointer-events: none;
+    > * {
+      min-width: 0;
+      grid-area: 1 / 1;
+      pointer-events: auto;
+    }
+  }
+  .pm-quay-advice {
+    font-size: 1.15rem;
+    line-height: 1.3;
+    color: #e3ede8;
+  }
+  .pm-quay:has(.pm-news) .pm-quay-advice {
+    visibility: hidden;
+  }
+  .pm-quay-act {
+    display: contents;
+  }
+  .pm-action,
+  .pm-quay-back {
+    grid-area: act;
+  }
+  .pm-quay[data-away] .pm-action {
+    display: none;
+  }
+  .pm-action {
+    display: flex;
+    min-width: min-content;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.9rem;
+  }
+  .pm-ready-count {
+    display: grid;
+    flex: none;
+    justify-items: center;
+    font-size: 1rem;
+    line-height: 1.1;
+    color: var(--muted-foreground);
+    > strong {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--foreground);
+    }
+  }
+  .pm-forward {
+    min-width: var(--act);
+    min-height: 4.6rem;
+    padding: 0.5rem 1.4rem;
+    > span {
+      display: grid;
+      min-width: 0;
+      line-height: 1.15;
+    }
+    strong {
+      font-size: 1.42rem;
+      font-weight: 800;
+    }
+    small {
+      font-size: max(1rem, 11.5px * var(--text-scale, 1));
+      font-weight: 500;
+      opacity: 0.86;
+    }
+    > svg {
+      width: 1.6rem;
+      height: 1.6rem;
+    }
+  }
+  .pm-game .pm-forward[data-variant="gold"]:not(:disabled) {
+    color: #2b1e04;
+    background: linear-gradient(#f3d68c, #dcb155);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.6),
+      0 0.75rem 1.6rem -0.75rem rgb(0 0 0 / 0.6);
+  }
+  .pm-quay-back {
+    font-size: 1.42rem;
+    font-weight: 800;
+  }
+
+  /* The newest notification takes the mate's place in the dock while it
+     shows, so it never lies on anything else. */
+  .pm-bubble {
+    --news-mark: 1.7rem;
+    z-index: 1;
+  }
+  .pm-quay .pm-news {
+    align-items: center;
+    color: var(--foreground);
+    background: none;
+  }
+  /* Two lines of it at the most, or one under the name of whoever it is from
+     where the dock is low. The News window has the whole of it. */
+  .pm-quay .pm-news-body {
+    padding-block: 0;
+  }
+  .pm-quay .pm-news-lines {
+    max-height: none;
+    overflow: hidden;
+  }
+  .pm-quay .pm-news-line {
+    &:nth-child(n + 3) {
+      display: none;
+    }
+    > .pm-wrap {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+    }
+    &:only-child > .pm-wrap {
+      -webkit-line-clamp: 2;
+    }
+  }
+  :is([data-layout="rail"], [data-layout="stack"])
+    .pm-quay
+    .pm-news-body:has(> .pm-news-name)
+    .pm-news-line {
+    &:nth-child(n + 2) {
+      display: none;
+    }
+    > .pm-wrap {
+      -webkit-line-clamp: 1;
+    }
+  }
+
+  /* ---------- What the frame gives up as it narrows ----------
+     Always in the same order: words that repeat what a picture says, then the
+     mate's advice, then the pictures of the steps, which become a line of
+     segments. Nothing a captain acts on ever goes. */
+  @container game (max-width: 100rem) {
+    .pm-mast-kind {
+      display: none;
+    }
+    .pm-purse-more {
+      @apply sr-only;
+    }
+    .pm-purse {
+      width: 13rem;
+    }
+  }
+  @container game (max-width: 86rem) {
+    .pm-vital-label {
+      @apply sr-only;
+    }
+    .pm-track li {
+      padding-inline: 0.2rem;
+    }
+    .pm-track li + li::before {
+      width: 0.3rem;
+      margin-inline-end: 0.2rem;
+    }
+    .pm-track [data-state="now"] {
+      padding-inline: 0.4rem 1rem;
+    }
+    /* The dock has no room beside the purse: a notification takes the place
+       of the goods for the moment it shows. */
+    .pm-quay {
+      grid-template-columns: auto minmax(9rem, 1fr) auto;
+      grid-template-areas: "hold purse act";
+    }
+    .pm-purse {
+      width: 100%;
+    }
+    .pm-quay-advice {
+      display: none;
+    }
+    .pm-quay-says {
+      grid-area: hold;
+    }
+    .pm-quay:has(.pm-news) > .pm-quay-hold {
+      visibility: hidden;
+    }
+  }
+
+  /* A crew has eight steps to a round, and a tablet just the width for them. */
+  @container game (max-width: 80rem) {
+    .pm-track li {
+      padding-inline: 0.14rem;
+    }
+    .pm-track li + li::before {
+      display: none;
+    }
+    .pm-track-mark {
+      --picto: 2.15rem;
+    }
+    .pm-track [data-state="now"] {
+      margin-inline-start: 0.2rem;
+      > .pm-track-mark {
+        --picto: 2.5rem;
+      }
+    }
+  }
+
+  /* The round as a line of segments beside the step at hand. */
+  @container game (max-width: 68rem) {
+    .pm-track {
+      min-width: 0;
+      height: 3.4rem;
+      gap: 0.9rem;
+      padding-inline: 0.55rem 1.1rem;
+      > ol > li:not([data-state="now"]) {
+        @apply sr-only;
+      }
+    }
+    .pm-track [data-state="now"] {
+      height: auto;
+      margin: 0;
+      padding: 0;
+      color: #f3d68c;
+      background: none;
+      &::before {
+        display: none;
+      }
+      > .pm-track-mark {
+        --picto: 2.2rem;
+      }
+    }
+    .pm-track-line {
+      display: flex;
+      min-width: 2.5rem;
+      flex: 1;
+      gap: 0.25rem;
+      > span {
+        height: 0.36rem;
+        flex: 1;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 0.24);
+        &[data-on] {
+          background: #ecc873;
+        }
+      }
+    }
+  }
+
+  /* ---------- A phone held sideways ----------
+     Everything keeps its place and gives up its air. */
+  [data-layout="rail"] {
+    --edge: clamp(0.6rem, 1.4vw, 1.1rem);
+  }
+  [data-layout="rail"] .pm-mast {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.4rem 0.8rem;
+    padding-top: max(0.45rem, var(--safe-t));
+  }
+  [data-layout="rail"] .pm-mast-id {
+    gap: 0.6rem;
+    > .pm-mast-crest {
+      width: 2.7rem;
+      height: 2.7rem;
+    }
+  }
+  [data-layout="rail"] .pm-mast-round {
+    font-size: 1.4rem;
+  }
+  [data-layout="rail"] .pm-mast-where {
+    max-width: 10rem;
+    font-size: 1rem;
+  }
+  [data-layout="rail"] :is(.pm-track, .pm-mast-purse) {
+    height: 3.2rem;
+  }
+  [data-layout="rail"] .pm-mast-purse {
+    --control-h: 40px;
+    gap: 0.8rem;
+    padding: 0 0.2rem 0 0.9rem;
+  }
+  [data-layout="rail"] .pm-vital {
+    --picto: 1.8rem;
+    gap: 0.4rem;
+  }
+  [data-layout="rail"] .pm-bearing {
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+  }
+  /* Without the width for a lane there is still more of it than height, so
+     the bearings stand in the masthead. The harbor's picture and the name of
+     the step, which the heading below says as well, make room for them. */
+  [data-layout="rail"] .pm-mast:has(> .pm-bearings > .pm-bearing) {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    column-gap: 0.6rem;
+    > .pm-mast-id > .pm-mast-crest {
+      display: none;
+    }
+    > .pm-bearings {
+      grid-area: 1 / 3;
+      border-radius: 999px;
+    }
+    > .pm-mast-purse {
+      grid-area: 1 / 4;
+    }
+    .pm-track {
+      gap: 0.6rem;
+      padding-inline-end: 0.9rem;
+    }
+    .pm-track-name {
+      @apply sr-only;
+    }
+    .pm-track-line {
+      width: 5rem;
+      gap: 0.16rem;
+    }
+    .pm-bearing {
+      height: 3.2rem;
+      min-height: 0;
+    }
+    .pm-bearing-asks {
+      font-size: 0.95rem;
+    }
+  }
+  @container game (max-width: 54rem) {
+    [data-layout="rail"] .pm-mast > .pm-bearings > .pm-bearing {
+      padding-inline: 0.9rem;
+      > .pm-picto {
+        display: none;
+      }
+    }
+    [data-layout="rail"]
+      .pm-mast:has(> .pm-bearings > .pm-bearing)
+      .pm-track-line {
+      width: 3rem;
+      min-width: 0;
+    }
+  }
+  [data-layout="rail"] .pm-deck {
+    --lane: clamp(13rem, 21cqi, 15rem);
+    --rail: 4.6rem;
+    --gap: 0.6rem;
+    padding-block: 0.55rem;
+  }
+  [data-layout="rail"] .pm-tracker {
+    gap: 0.7rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: 1.1rem;
+  }
+  [data-layout="rail"] .pm-assessment {
+    gap: 0.65rem;
+    > ul {
+      gap: 0.6rem;
+    }
+  }
+  [data-layout="rail"] .pm-assessment-head {
+    --picto: 2.2rem;
+    gap: 0.55rem;
+    h2 {
+      font-size: 1.15rem;
+    }
+    p {
+      font-size: 0.98rem;
+    }
+  }
+  /* A lane this narrow gives the whole line to the words. */
+  [data-layout="rail"]
+    .pm-tracker
+    > .pm-assessment
+    > .pm-assessment-head
+    > .pm-picto {
+    display: none;
+  }
+  /* What the Edict does is a tap on its name away, here and in the hold. */
+  [data-layout="rail"] .pm-assessment-means {
+    @apply sr-only;
+  }
+  [data-layout="rail"] .pm-assessment + .pm-tracker-effects {
+    padding-top: 0.7rem;
+  }
+  /* Six wide letters and the word would not fit side by side. */
+  [data-layout="rail"] .pm-harbor-code button {
+    padding-inline: 0.8rem;
+    > span {
+      @apply sr-only;
+    }
+  }
+  [data-layout="rail"] .pm-crew-glass {
+    height: 100%;
+    padding-top: 0.6rem;
+    border-radius: 1.1rem;
+  }
+  /* Too low for the names as well, it keeps the faces. */
+  @container crew (max-height: 22.5rem) {
+    [data-layout="rail"] .pm-crew-list:has(> :nth-child(3)) .pm-crew-name {
+      @apply sr-only;
+    }
+  }
+  @container crew (max-height: 18.6rem) {
+    /* The menu opens the crew's page as well, so its door makes way for a
+       third face. With more captains than that, the door tells how many. */
+    .pm-crew-list:has(> :nth-child(3))
+      + .pm-crew-doors
+      > :first-child:not(:last-child, :has(> .pm-crew-count)) {
+      @apply sr-only;
+    }
+    .pm-crew-list:has(+ .pm-crew-doors .pm-crew-count) {
+      gap: 0.3rem;
+      .pm-crew-face {
+        margin: 0;
+        zoom: 0.62;
+      }
+    }
+  }
+  @container crew (max-height: 14rem) {
+    /* The code to copy is in the bar at the top as well. */
+    [data-layout="rail"]
+      .pm-crew-list
+      > :nth-child(n + 3):has(> .pm-crew-invite) {
+      display: none;
+    }
+    [data-layout="rail"] .pm-crew-list:has(> :nth-child(3)) {
+      gap: 0.3rem;
+      .pm-crew-face {
+        margin: 0;
+        zoom: 0.62;
+      }
+    }
+  }
+  /* The fleet's line above it leaves the lowest phones this much. */
+  @container crew (max-height: 11.8rem) {
+    [data-layout="rail"] .pm-crew-glass:has(> .pm-crew-list > :nth-child(3)) {
+      gap: 0.2rem;
+      padding-block: 0.4rem 0.2rem;
+      > .pm-crew-list {
+        gap: 0.15rem;
+        padding-block: 0.15rem;
+        .pm-crew-captain {
+          min-height: 1.85rem;
+          align-content: center;
+        }
+        .pm-crew-face {
+          zoom: 0.5;
+        }
+      }
+    }
+  }
+  [data-layout="rail"] :is(.pm-crew-doing, .pm-crew-worth) {
+    @apply sr-only;
+  }
+  [data-layout="rail"] .pm-crew-list {
+    gap: 0.5rem;
+  }
+  [data-layout="rail"] .pm-crew-face {
+    zoom: 0.72;
+  }
+  [data-layout="rail"] .pm-crew-name {
+    font-size: 0.95rem;
+  }
+  [data-layout="rail"] .pm-quay {
+    --act: 14rem;
+    --act-radius: 0.9rem;
+    min-height: 0;
+    margin-bottom: max(0.5rem, var(--safe-b));
+    padding: 0.4rem 0.5rem 0.4rem 0.8rem;
+    border-radius: 1.2rem;
+  }
+  /* Never lower than a finger needs, however small the goods in it. */
+  :is([data-layout="rail"], [data-layout="stack"]) .pm-quay-hold {
+    display: grid;
+    min-height: 40px;
+    align-items: center;
+  }
+  [data-layout="rail"] .pm-quay-tiles {
+    --tile: min(2.75rem, 34cqi / var(--goods));
+    gap: 0.45rem;
+    &[data-many] {
+      --tile: 1.55rem;
+      gap: 0.25rem 0.5rem;
+    }
+  }
+  :is([data-layout="rail"], [data-layout="stack"]) .pm-quay-name {
+    @apply sr-only;
+  }
+  :is([data-layout="rail"], [data-layout="stack"]) .pm-quay-count {
+    top: auto;
+    right: -0.15rem;
+    bottom: -0.3rem;
+    min-width: 1.4rem;
+    height: 1.4rem;
+    padding-inline: 0.25rem;
+    font-size: 0.95rem;
+  }
+  /* Two rows of tiles this small leave no corner for a count, so it stands
+     beside its picture. */
+  [data-layout="rail"] .pm-quay-tiles[data-many] {
+    .pm-quay-good {
+      display: flex;
+      width: auto;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .pm-quay-count {
+      position: static;
+      min-width: 1.15em;
+      height: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 1rem;
+      text-align: start;
+      place-items: center start;
+    }
+  }
+  :is([data-layout="rail"], [data-layout="stack"]) .pm-quay-good {
+    width: var(--tile);
+  }
+  [data-layout="rail"] .pm-purse {
+    gap: 0.4rem;
+    border: 0;
+    padding: 0;
+    font-size: 1rem;
+    strong {
+      font-size: 1.2rem;
+    }
+  }
+  [data-layout="rail"] .pm-purse-bar {
+    height: 0.6rem;
+  }
+  [data-layout="rail"] .pm-forward {
+    min-height: max(3.5rem, 44px);
+    padding: 0.3rem 1rem;
+    strong {
+      font-size: 1.2rem;
+    }
+  }
+
+  /* The narrowest ones: smaller goods, then a button of fewer words. */
+  @container game (max-width: 54rem) {
+    [data-layout="rail"] .pm-quay {
+      grid-template-columns: auto minmax(7.5rem, 1fr) auto;
+    }
+    [data-layout="rail"] .pm-quay-tiles:not([data-many]) {
+      --tile: min(2.75rem, 26cqi / var(--goods));
+      gap: 0.3rem;
+      .pm-quay-count {
+        right: -0.3rem;
+        bottom: -0.45rem;
+        min-width: 1.2rem;
+        height: 1.2rem;
+        border-width: 1px;
+        padding-inline: 0.2rem;
+        font-size: 0.85rem;
+      }
+    }
+  }
+  @container game (max-width: 47rem) {
+    /* The goods asked for say more than the round and its segments do. */
+    [data-layout="rail"] .pm-track-line {
+      display: none;
+    }
+    [data-layout="rail"]
+      .pm-bearing:has(> .pm-bearing-good)
+      > .pm-bearing-when {
+      @apply sr-only;
+    }
+    [data-layout="rail"] .pm-quay {
+      --act: 11rem;
+    }
+    [data-layout="rail"] .pm-forward {
+      strong {
+        font-size: 1.1rem;
+        white-space: normal;
+      }
+      small {
+        @apply sr-only;
+      }
+    }
+  }
+
+  /* Text this large for the phone it is on: the heading alone names the step,
+     and the goods are on the hold's page, one press of the menu away. */
+  @container game (max-width: 42rem) {
+    [data-layout="rail"] .pm-track {
+      @apply sr-only;
+    }
+    [data-layout="rail"] .pm-mast:has(> .pm-bearings > .pm-bearing) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      > .pm-bearings {
+        grid-area: 1 / 2;
+      }
+      > .pm-mast-purse {
+        grid-area: 1 / 3;
+      }
+    }
+    [data-layout="rail"] .pm-quay {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "purse act";
+      > .pm-quay-hold {
+        display: none;
+      }
+      > .pm-quay-says {
+        grid-area: purse;
+      }
+      &:has(.pm-news) > .pm-quay-purse {
+        visibility: hidden;
+      }
+    }
+  }
+  @container game (max-width: 36rem) {
+    [data-layout="rail"] .pm-bearing-when {
+      @apply sr-only;
+    }
+  }
+
+  /* ---------- Held upright ----------
+     The same parts, one under the other. The step and the bearings share one
+     block, and the dock gives the goods, the purse and the way onward a line
+     each. */
+  [data-layout="stack"] {
+    --edge: clamp(0.6rem, 2.4vw, 1.6rem);
+  }
+  [data-layout="stack"] .pm-mast {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 0.7rem;
+    padding-top: max(0.7rem, var(--safe-t));
+    > .pm-mast-purse {
+      grid-area: 1 / 2;
+    }
+    > .pm-track {
+      grid-column: 1 / -1;
+      border-radius: 1.1rem;
+    }
+    > .pm-bearings {
+      border-radius: 1.1rem;
+    }
+    > .pm-track + .pm-mast-purse + .pm-bearings {
+      margin-top: -0.35rem;
+    }
+  }
+  [data-layout="stack"] .pm-mast-id {
+    gap: 0.7rem;
+    > .pm-mast-crest {
+      width: 3.2rem;
+      height: 3.2rem;
+    }
+  }
+  [data-layout="stack"] .pm-mast-round {
+    overflow: hidden;
+    font-size: clamp(1.25rem, 5.2cqi, 1.6rem);
+    text-overflow: ellipsis;
+  }
+  [data-layout="stack"] .pm-mast-purse {
+    height: 3.5rem;
+    gap: 0.75rem;
+    padding: 0 0.25rem 0 0.9rem;
+  }
+  [data-layout="stack"] .pm-vital {
+    --picto: 1.8rem;
+    gap: 0.35rem;
+  }
+  [data-layout="stack"] .pm-mast-tools {
+    padding-inline-start: 0.1rem;
+  }
+  [data-layout="stack"] .pm-bearings {
+    min-height: 3.4rem;
+    padding-inline: 0.9rem 0.3rem;
+  }
+  [data-layout="stack"][data-solo] .pm-bearings {
+    padding-inline-end: 0.9rem;
+  }
+  .pm-crew[data-slim] {
+    flex: none;
+  }
+  .pm-crew[data-slim] > .pm-crew-glass {
+    flex-direction: row;
+    gap: 0.1rem;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    .pm-crew-list {
+      flex-flow: row nowrap;
+      width: auto;
+      gap: 0.35rem;
+      overflow: visible;
+      padding: 0;
+      > li {
+        width: auto;
+      }
+    }
+    .pm-crew-captain {
+      padding: 0;
+    }
+    .pm-crew-face {
+      margin: 0;
+      > svg {
+        width: 1.1rem;
+        height: 1.1rem;
+        padding: 0.16rem;
+      }
+    }
+    :is(.pm-crew-name, .pm-crew-doing, .pm-crew-worth) {
+      @apply sr-only;
+    }
+    .pm-crew-doors {
+      flex-direction: row;
+      border: 0;
+      padding: 0;
+    }
+    /* The faces open the crew here, so its own door is only for the ear. */
+    .pm-crew-doors > :first-child:not(:last-child) {
+      @apply sr-only;
+    }
+  }
+  [data-layout="stack"] .pm-deck {
+    padding-block: 0.7rem;
+  }
+  [data-layout="stack"] .pm-quay {
+    --act: 0;
+    grid-template: auto auto auto / minmax(0, 1fr);
+    grid-template-areas:
+      "hold"
+      "purse"
+      "act";
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.8rem 0.9rem 0.9rem;
+    margin-bottom: max(0.7rem, var(--safe-b));
+    border-radius: 1.5rem;
+  }
+  [data-layout="stack"] .pm-quay:not([data-sailing]) {
+    grid-template: auto / minmax(0, 1fr);
+    grid-template-areas: "act";
+    > .pm-quay-says {
+      display: none;
+    }
+    /* Two buttons share the line, so each says the one thing it does. */
+    .pm-action:has(> .pm-advice) small {
+      display: none;
+    }
+  }
+  /* The hold's own page lists the goods, so on a phone the dock leaves its
+     line of them to that list. */
+  @container game (max-width: 48rem) {
+    [data-layout="stack"][data-open="hold"] .pm-quay[data-sailing] {
+      grid-template: auto auto / minmax(0, 1fr);
+      grid-template-areas:
+        "purse"
+        "act";
+      > :is(.pm-quay-hold, .pm-quay-says) {
+        display: none;
+      }
+    }
+  }
+  /* As high as the two lines of news that take its place. */
+  [data-layout="stack"] .pm-quay-hold {
+    min-height: max(3.2rem, 40px);
+  }
+  [data-layout="stack"] .pm-quay-tiles {
+    --tile: min(3.5rem, (100cqi - 7rem) / var(--goods));
+    justify-content: space-between;
+    &[data-many] {
+      --tile: min(3rem, (200cqi - 14rem) / (var(--goods) + 1));
+      gap: 0.5rem;
+    }
+  }
+  [data-layout="stack"] .pm-purse {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    border: 0;
+    padding: 0;
+  }
+  [data-layout="stack"] .pm-purse-words strong {
+    font-size: 1.25rem;
+  }
+  [data-layout="stack"] .pm-purse-bar {
+    height: 0.7rem;
+  }
+  [data-layout="stack"] .pm-forward {
+    min-width: min-content;
+    flex: 1;
+    min-height: 4.2rem;
+  }
+  @container game (max-width: 27rem) {
+    /* The faces of the crew stand on this line too. The flag and the copy
+       mark say what the letters are. */
+    .pm-bearing:has(> .pm-harbor-letters) > .pm-bearing-when {
+      @apply sr-only;
+    }
+    [data-layout="stack"] :is(.pm-mast-crest, .pm-advice > svg) {
+      display: none;
+    }
+  }
+  /* On the lowest of them the goods come first. The line under the masthead
+     has already said what the Assessment wants. */
+  @media (max-height: 40em) {
+    [data-layout="stack"]
+      .pm-deck
+      > [data-slot-name="hold"]:has(> .pm-tracker) {
+      grid-template-rows: minmax(11rem, 1fr) max-content;
+      > .pm-tracker {
+        order: 1;
+      }
+    }
+  }
+  @container game (max-width: 22rem) {
+    [data-layout="stack"] .pm-mast-round {
+      font-size: 1.15rem;
+      white-space: normal;
+    }
+    [data-layout="stack"] .pm-track {
+      @apply sr-only;
+    }
+    [data-layout="stack"] .pm-forward {
+      min-height: 3.4rem;
+      strong {
+        font-size: 1.2rem;
+        white-space: normal;
+      }
+      small {
+        @apply sr-only;
+      }
+    }
+  }
+  @container game (max-width: 18rem) {
+    [data-layout="stack"] .pm-mast {
+      grid-template-columns: minmax(0, 1fr);
+      > .pm-mast-purse {
+        grid-area: auto;
+      }
+    }
+  }
+  /* A tablet held upright has the width of a laptop's dock, if not its
+     height. */
+  @container game (min-width: 48rem) {
+    [data-layout="stack"] .pm-quay {
+      --act: 16rem;
+      grid-template: auto / auto minmax(9rem, 1fr) auto;
+      grid-template-areas: "hold purse act";
+      gap: 1.2rem;
+    }
+    [data-layout="stack"] .pm-quay-tiles {
+      --tile: min(2.6rem, 28cqi / var(--goods));
+      gap: 0.5rem;
+      &[data-many] {
+        --tile: 2.1rem;
+        gap: 0.35rem 0.5rem;
+      }
+    }
+    [data-layout="stack"] .pm-mast {
+      --edge: 1.6rem;
+    }
+  }
+}
+
+@keyframes pm-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}

@@ -1,7 +1,7 @@
 // Leaving, and coming back.
 //
-// Leave sits beside Guide, News and Settings, a finger's width from any of
-// them. It used to walk a captain off at one press, and that deletes a solo
+// Leave sits in the menu under Guide and Settings, a finger's width from
+// either. It used to walk a captain off at one press, and that deletes a solo
 // voyage and shuts the door of a crew that has set sail. A voyage under way
 // now asks first; a harbor still waiting, or a voyage that is over, costs
 // nothing to leave and lets the captain go at once.
@@ -10,7 +10,7 @@
 // the save is the server's, but the ledger lives in the browser alone.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { atStep, openAuthedPage, sailToFirstPort } from "../browser";
+import { atStep, fromMenu, openAuthedPage, sailToFirstPort } from "../browser";
 
 export async function run(baseUrl: string): Promise<void> {
   suite("E2E: leaving a voyage asks first, and a reload loses nothing");
@@ -23,18 +23,17 @@ export async function run(baseUrl: string): Promise<void> {
     solo: true,
   });
   const { context, page } = await openAuthedPage(baseUrl, loner);
-  const leave = page.getByRole("button", { name: "Leave", exact: true });
   const question = page.getByRole("dialog", { name: "Leave this voyage?" });
   try {
     await test("a voyage under way asks, and staying changes nothing", async () => {
       await atStep(page, "The Sea Chart").waitFor({ timeout: 30_000 });
       for (const back of ["Stay aboard", "Close"]) {
-        await leave.click();
+        await fromMenu(page, "Leave");
         await question.waitFor({ timeout: 5000 });
         await question.getByRole("button", { name: back, exact: true }).click();
         await question.waitFor({ state: "hidden" });
       }
-      await leave.click();
+      await fromMenu(page, "Leave");
       await page.keyboard.press("Escape");
       await question.waitFor({ state: "hidden" });
       assertEqual(
@@ -53,7 +52,7 @@ export async function run(baseUrl: string): Promise<void> {
       await atStep(page, "The Navigator's Compass").waitFor({
         timeout: 10_000,
       });
-      await page.getByRole("tab", { name: "Ledger", exact: true }).click();
+      await fromMenu(page, "Hold");
       const ledger = page.getByLabel("Captain's Ledger", { exact: true });
       await ledger.waitFor({ timeout: 5000 });
       const before = await ledger.innerText();
@@ -64,13 +63,13 @@ export async function run(baseUrl: string): Promise<void> {
       await atStep(page, "The Navigator's Compass").waitFor({
         timeout: 20_000,
       });
-      await page.getByRole("tab", { name: "Ledger", exact: true }).click();
+      await fromMenu(page, "Hold");
       await ledger.waitFor({ timeout: 5000 });
       assertEqual(await ledger.innerText(), before, "the ledger");
     });
 
     await test("saying yes returns to the lobby and ends the voyage", async () => {
-      await leave.click();
+      await fromMenu(page, "Leave");
       await question.getByRole("button", { name: "Leave the voyage" }).click();
       await page
         .getByRole("button", { name: /^Quick Start/ })
@@ -88,9 +87,9 @@ export async function run(baseUrl: string): Promise<void> {
       // The first harbor a captain ever waits in opens the guide by itself.
       await page.getByRole("button", { name: "Skip tutorial" }).click();
       await page
-        .getByRole("button", { name: /Need at least 2 captains/ })
+        .getByRole("button", { name: /One more captain to go/ })
         .waitFor({ timeout: 15_000 });
-      await leave.click();
+      await fromMenu(page, "Leave");
       await page
         .getByRole("button", { name: /^Quick Start/ })
         .waitFor({ timeout: 10_000 });

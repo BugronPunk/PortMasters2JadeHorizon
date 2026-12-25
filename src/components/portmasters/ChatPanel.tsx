@@ -228,11 +228,10 @@ export function ChatPanel({
                       </span>
                     </span>
                     <div
+                      data-mine={mine || undefined}
                       className={cn(
-                        "pm-wrap max-w-full min-w-0 rounded-xl px-3 py-1.5 text-sm leading-snug",
-                        mine
-                          ? "pm-grad-primary rounded-br-md text-white"
-                          : "rounded-bl-md border border-[var(--brass-line)] bg-[var(--paper-solid)] text-foreground",
+                        "pm-said pm-wrap",
+                        mine && "pm-grad-primary text-white",
                       )}
                     >
                       {m.content}
