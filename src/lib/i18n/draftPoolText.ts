@@ -84,6 +84,12 @@ export function boonPoolLines(
         ? `${nameZh(pool.rareLoan)}除非你手头不足 ${EMERGENCY_LOAN_PURSE} 金币，否则很少出现。`
         : `${pool.rareLoan.name} is rare unless you hold under ${EMERGENCY_LOAN_PURSE} Gold.`,
     );
+  if (pool.stillBlowing)
+    lines.push(
+      zh
+        ? `${nameZh(pool.stillBlowing)}仍在生效，因此不会再次出现。`
+        : `${pool.stillBlowing.name} still blows, so it is not offered again.`,
+    );
   lines.push(...laterLines(pool.later, locale));
   if (swapOpen)
     lines.push(

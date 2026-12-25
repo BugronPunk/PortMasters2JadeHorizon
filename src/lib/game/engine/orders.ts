@@ -47,6 +47,7 @@ import {
   fleetEdictScale,
   hasCurio,
   hasModule,
+  hasOrigin,
   lineLit,
   streamRng,
 } from "./core";
@@ -73,6 +74,8 @@ import {
 const KILN_AND_FORGE_GOODS = new Set<string>(PRODUCTS_TIER1);
 const BUREAU_GOODS = new Set<string>([...RESOURCES_TIER1, ...PRODUCTS_TIER1]);
 const EXOTIC_GOODS = new Set<string>(PRODUCTS_TIER2);
+// [HORIZON 04] The two plain cloths the Hundred Patch Robe pays for.
+const PATCH_ROBE_GOODS = new Set<string>(["Linen Clothes", "Cotton Clothes"]);
 // [HORIZON 05] The two finished goods the Loom line capstone pays for.
 const LOOM_GOODS = new Set<string>(["Brocade", "Sachet"]);
 
@@ -97,7 +100,24 @@ export type OrderQuote = {
   payout: number;
   // The payout less freight: the order's change to Gold and to Reputation.
   net: number;
+  // Reputation on top of the net, from the Chicken Cup curio.
+  extraReputation: number;
 };
+
+// [HORIZON 04] What the Chicken Cup adds to each kiln or forge order.
+const CHICKEN_CUP_REPUTATION = 12;
+
+// The order Moonlit Auction pays more for: the one with the highest price on
+// the board, the first of them if several tie. A Broker's Favor is left out,
+// since the captain writes that order and could otherwise move the auction to
+// it.
+export function auctionOrderId(state: GameState): number | null {
+  let best: OrderCard | null = null;
+  for (const order of state.customerCards)
+    if (!order.isBrokerFavor && (!best || order.reward > best.reward))
+      best = order;
+  return best?.id ?? null;
+}
 
 export function quoteOrder(
   state: GameState,
@@ -179,6 +199,16 @@ export function quoteOrder(
       params: { percent: Math.round(pct * 100) },
     });
   }
+  if (
+    state.modifierFlags.top_order_bonus &&
+    order.id === auctionOrderId(state)
+  ) {
+    const pct = state.modifierFlags.top_order_bonus;
+    addBonus("Moonlit Auction", pct, {
+      key: "bonus.auction",
+      params: { percent: Math.round(pct * 100) },
+    });
+  }
   // [HORIZON 04] Curio payouts, the same shape as the charter lane buffs
   // above and applied after them. The Quanzhou Abacus reads orderCount, so it
   // quotes on every card until the round's first order is filled, which is
@@ -191,6 +221,17 @@ export function quoteOrder(
   }
   if (state.orderCount === 0 && hasCurio(state, "quanzhou_abacus")) {
     addBonus("Quanzhou Abacus", 0.1, { key: "bonus.abacus" });
+  }
+  if (has(PATCH_ROBE_GOODS) && hasCurio(state, "hundred_patch_robe")) {
+    addBonus("Hundred Patch Robe", 0.25, { key: "bonus.patchRobe" });
+  }
+  // The Empty Gourd reads the hold as it stands, so an order already
+  // delivered, or one the hold cannot fill yet, never quotes it.
+  if (
+    hasCurio(state, "empty_gourd") &&
+    order.resources.some((r) => (state.inventory[r.type] || 0) === r.required)
+  ) {
+    addBonus("Empty Gourd", 0.1, { key: "bonus.emptyGourd" });
   }
   // [HORIZON 05] Trade Line capstones. Each pays on exactly the goods its line
   // names, the same shape as the charter buffs above and added before the
@@ -210,6 +251,18 @@ export function quoteOrder(
   // [HORIZON 02] Pirate Waters pays for the risk it adds at Settlement.
   if (activeChartTrait(state) === "pirate_waters") {
     addBonus("Pirate Waters", 0.2, { key: "bonus.pirateWaters" });
+  }
+  // [HORIZON 02] An island with no water of its own pays well for a visit.
+  if (activeChartTrait(state) === "dry_island") {
+    addBonus("Dry Island", 0.1, { key: "bonus.dryIsland" });
+  }
+  // [HORIZON 07] The Exiled Minister turns disgrace into trade: every Burden
+  // aboard adds a tenth. Before the Edict and Ill Repute, which come last.
+  if (hasOrigin(state, "exiled_minister") && state.burdens.length > 0) {
+    addBonus("The Exiled Minister", state.burdens.length / 10, {
+      key: "bonus.exiledMinister",
+      params: { percent: state.burdens.length * 10 },
+    });
   }
   // [HORIZON 03] The Silk Censor's Edict takes a fifth off Silk goods,
   // recorded as a bonus with a negative amount so the trade board lists it
@@ -260,6 +313,10 @@ export function quoteOrder(
     commissionPercent,
     payout: reward,
     net: reward - freight,
+    extraReputation:
+      has(KILN_AND_FORGE_GOODS) && hasCurio(state, "chicken_cup")
+        ? CHICKEN_CUP_REPUTATION
+        : 0,
   };
 }
 
@@ -329,7 +386,12 @@ export function completeOrder(
   const reward = quote.payout;
   state.money += reward;
   state.roundRevenue += reward;
-  state.score += Math.floor(reward - transport);
+  state.score += Math.floor(reward - transport) + quote.extraReputation;
+  if (quote.extraReputation > 0)
+    logs.push({
+      key: "curio.chickenCup",
+      params: { reputation: quote.extraReputation },
+    });
   state.completedOrders.push(order.id);
   state.orderCount++;
   state.totalOrdersCompleted++;
@@ -477,10 +539,7 @@ export function rumorUnitCost(state: GameState): number {
   if (activeChartTrait(state) === "customs_house") return 0;
   // [HORIZON 07] A smuggler already knows who to ask: a rumor costs 1 Gold,
   // whatever the Broker's Network would otherwise charge.
-  const base =
-    state.mode === "horizon" && state.origin === "smuggler"
-      ? 1
-      : state.intelCost;
+  const base = hasOrigin(state, "smuggler") ? 1 : state.intelCost;
   // [HORIZON 05] The Broker line takes two Gold off each bought whisper,
   // after Broker's Network has already set its own lower price and after the
   // Smuggler's fixed one, so the line never silently does nothing.

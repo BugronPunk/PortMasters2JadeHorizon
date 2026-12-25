@@ -260,6 +260,10 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Two jade pieces from the temple's own shelf. Choose one to carry for the whole voyage; the other stays behind.",
     zh: "庙宇供奉的两件玉制珍玩。选一件随身携带；另一件留在原处。",
   },
+  curio_tribute: {
+    en: "Choose one of your curios to hand over. The rest stay with you.",
+    zh: "选择一件交出，其余的仍归你所有。",
+  },
   curio_choose_hint: {
     en: "Choose what this voyage needs.",
     zh: "选择这段航程所需之物。",

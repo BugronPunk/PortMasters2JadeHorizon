@@ -109,13 +109,24 @@ function checkState(s: GameState, problems: Problems, where: string) {
         "the hold holds an impossible count",
         `${where}: ${good} ${n}`,
       );
-  if (s.equippedModules.length > s.shipLevel)
+  // A Fallen Prince may hand Luban's Rule over and keeps the module it let
+  // the ship carry, so that captain is allowed one more than the slots.
+  const spare = s.origin === "fallen_prince" ? 1 : 0;
+  if (s.equippedModules.length > E.moduleSlots(s) + spare)
     record(problems, "more modules than slots", where);
   if (
     new Set(s.equippedModules.map((m) => m.id)).size !==
     s.equippedModules.length
   )
     record(problems, "a module is installed twice", where);
+  if (s.origin === "wind_keeper" && s.shipLevel > 2)
+    record(problems, "a Wind Keeper passes ship level 2", where);
+  if (s.windBoonId && s.origin !== "wind_keeper")
+    record(problems, "a boon lingers for another captain", where);
+  if (s.windBoonId && s.windBoonId === s.activeBoonId)
+    record(problems, "one boon blows twice over", where);
+  if (new Set(s.curios).size !== s.curios.length)
+    record(problems, "a curio is held twice", where);
 }
 
 // Marks every lot and order on the board, backward so that the ones that
@@ -332,7 +343,7 @@ function playVoyage(n: number) {
         );
       const story = E.pendingTiding(s);
       if (story) {
-        const open = story.choices.filter((c) =>
+        const open = E.tidingChoicesFor(s, story).filter((c) =>
           E.canPay(s, tidingChoiceCost(c)),
         );
         if (!open.length)
@@ -345,6 +356,15 @@ function playVoyage(n: number) {
           step("answer Tiding", () =>
             E.resolveTiding(s, ctx, open[roll(open.length)].id, logs),
           );
+      }
+      if (E.pendingTerms(s)) {
+        const round = s.currentRound;
+        step("set sail before the terms", () => E.setSail(s, logs));
+        if (s.phase !== "chart" || s.currentRound !== round)
+          record(voyageProblems, "a ship sails with its terms open", where());
+        step("choose terms", () => E.chooseTerms(s, roll(2) as 0 | 1, logs));
+        if (E.pendingTerms(s))
+          record(voyageProblems, "chosen terms stay open", where());
       }
       if (s.templeCurioChoices.length && chance(0.5))
         step("temple curio", () =>
@@ -817,7 +837,7 @@ function playFleet(n: number) {
         );
       const story = E.pendingTiding(s);
       if (story) {
-        const open = story.choices.filter((c) =>
+        const open = E.tidingChoicesFor(s, story).filter((c) =>
           E.canPay(s, tidingChoiceCost(c)),
         );
         if (open.length)
@@ -931,6 +951,13 @@ function playFleet(n: number) {
       events([...council, ...tiding, ...plan.events, ...red], "formation");
       checkFleet("formation");
     }
+    for (const sh of sailing())
+      if (E.pendingTerms(sh.s))
+        record(
+          fleetProblems,
+          "a fleet leaves a captain terms to choose",
+          where(sh.userId),
+        );
     for (const sh of sailing())
       act(sh, "set sail", () =>
         F.withFleetFormation(

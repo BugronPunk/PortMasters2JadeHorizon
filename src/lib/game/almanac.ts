@@ -17,12 +17,13 @@ import {
   CURIOS,
   MODULES,
   ORIGINS,
+  originSummary,
   PORTS_TIER0,
   PORTS_TIER1,
   PORTS_TIER2,
 } from "./constants";
 import { TIDINGS } from "./tidings";
-import type { GameState } from "./types";
+import { CHART_TRAIT_INFO, STANDING_TRAITS, type GameState } from "./types";
 
 export type AlmanacType =
   "boon" | "module" | "curio" | "port" | "tiding" | "origin";
@@ -43,15 +44,17 @@ export type AlmanacEntry = {
 
 // ========== The unlock ladder ==========
 // Renown 1 opens eight curios, twelve Tidings, every boon, and every module
-// except the three held back below. Renown 3 opens four more curios and six
-// more Tidings; Renown 5 opens the last four curios; Renown 6 opens the last
-// six Tidings. Origins use their own long standing levels (1, 1, 2, 4, 6, 8),
-// and the held back modules open at 2 and 4, so the schedule reads as a
-// steady drip rather than one cliff.
+// except those held back below. The rest of the book opens a little at a time
+// all the way up: an origin at each even level to 20, a curio at each odd level
+// from 7 to 19, and modules and Tidings in between, so no level passes without
+// something new until the last origin.
 const HELD_BACK_MODULES: Record<string, number> = {
   salvage_crane: 2,
   smugglers_hold: 4,
   tax_evasion: 4,
+  mulberry_deck: 8,
+  family_quarters: 12,
+  watertight_bulkheads: 16,
 };
 
 export function moduleUnlockLevel(id: string): number {
@@ -59,19 +62,21 @@ export function moduleUnlockLevel(id: string): number {
 }
 
 // Curios are counted in table order: the first eight are open at Renown 1,
-// the next four at 3, and the last four at 5.
+// the next four at 3, four more at 5, and the rest one at a time, at every
+// second level from 7.
 export function curioUnlockLevel(id: string): number {
   const idx = CURIOS.findIndex((c) => c.id === id);
   if (idx < 0) return 1;
   if (idx < 8) return 1;
   if (idx < 12) return 3;
-  return 5;
+  if (idx < 16) return 5;
+  return 7 + 2 * (idx - 16);
 }
 
 // Tidings are counted by position within their leg: the first four stories
-// of every leg open at Renown 1, the next two at 3, and the last two at 6.
-// The launch set has eight stories per leg, so that is twelve, six, and six
-// across the whole book.
+// of every leg open at Renown 1, the next two at 3, two more at 6, and the
+// last two one at a time, at 10 and 14. With ten stories per leg that is
+// twelve, six, six, three and three across the whole book.
 export function tidingUnlockLevel(id: string): number {
   const tiding = TIDINGS.find((t) => t.id === id);
   if (!tiding) return 1;
@@ -80,7 +85,8 @@ export function tidingUnlockLevel(id: string): number {
   const idx = sameLeg.findIndex((t) => t.id === id);
   if (idx < 4) return 1;
   if (idx < 6) return 3;
-  return 6;
+  if (idx < 8) return 6;
+  return idx < 9 ? 10 : 14;
 }
 
 // ========== The catalogue ==========
@@ -95,9 +101,15 @@ function portEntries(): AlmanacEntry[] {
       type: "port" as const,
       id: name,
       name,
-      icon: "⚓",
-      summary: `${PORT_TIER_LABELS[tier]} port of call, charted on the Sea Chart.`,
-      summaryZh: `${PORT_TIER_LABELS_ZH[tier]}停靠港，绘于海图之上。`,
+      icon: STANDING_TRAITS[name]
+        ? CHART_TRAIT_INFO[STANDING_TRAITS[name]].icon
+        : "⚓",
+      summary: STANDING_TRAITS[name]
+        ? `${PORT_TIER_LABELS[tier]} port of call. ${CHART_TRAIT_INFO[STANDING_TRAITS[name]].desc}`
+        : `${PORT_TIER_LABELS[tier]} port of call, charted on the Sea Chart.`,
+      summaryZh: STANDING_TRAITS[name]
+        ? `${PORT_TIER_LABELS_ZH[tier]}停靠港。${CHART_TRAIT_INFO[STANDING_TRAITS[name]].descZh}`
+        : `${PORT_TIER_LABELS_ZH[tier]}停靠港，绘于海图之上。`,
       unlockLevel: 1,
     })),
   );
@@ -147,7 +159,7 @@ export const ALMANAC_ENTRIES: readonly AlmanacEntry[] = [
     id: o.id,
     name: o.name,
     icon: o.icon,
-    summary: `${o.loadout}. ${o.rule}`,
+    summary: originSummary(o),
     unlockLevel: o.unlockLevel,
   })),
 ];
@@ -330,9 +342,22 @@ export const ALMANAC_UNLOCK_SCHEDULE: readonly string[] = [
   "Renown 2: The Shipwright's Daughter and the Salvage Crane module.",
   "Renown 3: Four more curios and six more Tidings.",
   "Renown 4: The Smuggler, Smuggler's Hold, and the Tax Evasion Ledger.",
-  "Renown 5: Broker's Favor and the last four curios.",
-  "Renown 6: The Imperial Clerk and the last six Tidings.",
-  "Renown 8: The Pilgrim.",
+  "Renown 5: Broker's Favor and four more curios.",
+  "Renown 6: The Imperial Clerk and six more Tidings.",
+  "Renown 7: The Hundred Patch Robe curio.",
+  "Renown 8: The Pilgrim and the Mulberry Deck module.",
+  "Renown 9: The Empty Gourd curio.",
+  "Renown 10: The Star Reader and three more Tidings.",
+  "Renown 11: The Twin Carp Casket curio.",
+  "Renown 12: The Dragon King's Debtor and the Family Quarters module.",
+  "Renown 13: The Cricket Cage curio.",
+  "Renown 14: The Wind Keeper and the last three Tidings.",
+  "Renown 15: The Incense Clock curio.",
+  "Renown 16: The Exiled Minister and the Watertight Bulkheads module.",
+  "Renown 17: The Chicken Cup curio.",
+  "Renown 18: The Fallen Prince.",
+  "Renown 19: The curio Luban's Rule.",
+  "Renown 20: The Uncrowned Emperor.",
 ];
 
 // [BILINGUAL] The same schedule in Chinese.
@@ -341,7 +366,20 @@ export const ALMANAC_UNLOCK_SCHEDULE_ZH: readonly string[] = [
   "名望 2：船匠之后与沧海沉钩。",
   "名望 3：再启四件玉制珍玩与六则见闻。",
   "名望 4：走私枭雄、走私暗舱与避税账本。",
-  "名望 5：牙行恩惠与最后四件玉制珍玩。",
-  "名望 6：朝廷书吏与最后六则见闻。",
-  "名望 8：朝圣香客。",
+  "名望 5：牙行恩惠与又四件玉制珍玩。",
+  "名望 6：朝廷书吏与又六则见闻。",
+  "名望 7：百衲衣。",
+  "名望 8：朝圣香客与桑蚕甲板。",
+  "名望 9：空葫芦。",
+  "名望 10：观星客与又三则见闻。",
+  "名望 11：双鲤信匣。",
+  "名望 12：龙王债客与家眷舱。",
+  "名望 13：金丝蟋蟀笼。",
+  "名望 14：守风人与最后三则见闻。",
+  "名望 15：香篆时钟。",
+  "名望 16：贬谪重臣与水密隔舱。",
+  "名望 17：斗彩鸡缸杯。",
+  "名望 18：落难王孙。",
+  "名望 19：鲁班尺。",
+  "名望 20：无冕之君。",
 ];

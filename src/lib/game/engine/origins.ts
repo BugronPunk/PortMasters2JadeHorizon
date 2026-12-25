@@ -6,26 +6,34 @@
 // loadout once, as the voyage sets sail, so the rules that read state.origin
 // during play can trust that the start it describes is really aboard.
 //
-// The lasting rules themselves live at the points they change, each reading
-// state.origin directly: the boon reroll price in ./boons, the Loom threshold
-// in ./core, ship upgrades and draft width in ./boons, the raid roll in
-// ./pirates, rumors in ./orders, demands in ./horizon, and odds and temple
-// rites in the Tiding and Temple helpers. Keeping those reads beside the
+// The lasting rules themselves live at the points they change, each asking
+// hasOrigin in ./core: the boon reroll price and lingering winds in ./boons,
+// the Loom threshold and Edicts in ./core, ship upgrades and draft width in
+// ./boons, the raid roll in ./pirates, rumors and order pay in ./orders, and
+// routes, demands, Burdens, curio trays and temple rites in ./horizon. Odds
+// are read by the Tiding helpers. Keeping those reads beside the
 // numbers they touch means a rule can never be applied by one screen and
 // missed by the engine that charges for it.
 // =====================================================================
 import type { LogLine } from "../logEntry";
 import {
+  BURDENS,
+  CURIOS,
   MODULES,
   originById,
   originUnlocked,
   type OriginId,
 } from "../constants";
-import type { GameState } from "../types";
+import type { GameContext, GameState } from "../types";
 import { equipModule } from "./boons";
+import { DRAGON_KING_TOLL, offerTerms } from "./horizon";
+import { createRng, shuffle } from "../rng";
+import { curioUnlockLevel } from "../almanac";
 
 // How many Jade Curios the Pilgrim is offered at the very start.
 export const PILGRIM_CURIO_CHOICES = 2;
+// How many the Fallen Prince carries out of the palace.
+export const PRINCE_CURIOS = 4;
 
 // Deals the Pilgrim's opening offer from the voyage's own curio deck. Like
 // the Assessment offers, every curio in the offer leaves the deck whichever
@@ -46,10 +54,29 @@ function dealPilgrimCurios(state: GameState, logs: LogLine[]) {
   logs.push({ key: "origin.pilgrimCurios" });
 }
 
+// The Prince's four come off the top of the voyage's own curio deck. That
+// deck opens with Renown, so on a Daily Voyage, where everyone must start
+// alike, they are drawn from the curios open to every captain instead.
+function heirlooms(state: GameState, ctx?: GameContext): string[] {
+  const deck = state.curioDeck.filter((c) => !state.curios.includes(c));
+  if (!state.dailyKey) return deck.slice(0, PRINCE_CURIOS);
+  const rng = createRng(
+    `${ctx?.seedBase ?? state.seedBase}:V${state.voyageEpoch}:heirlooms`,
+  );
+  const open = CURIOS.map((c) => c.id).filter(
+    (c) => deck.includes(c) && curioUnlockLevel(c) === 1,
+  );
+  return shuffle(rng, open).slice(0, PRINCE_CURIOS);
+}
+
 // Applies the chosen origin's loadout exactly once. beginVoyage calls this on
 // every Horizon Voyage; a classic voyage never reaches it, and every origin
 // rule below is also guarded on mode for the same reason.
-export function applyOrigin(state: GameState, logs: LogLine[]): void {
+export function applyOrigin(
+  state: GameState,
+  logs: LogLine[],
+  ctx?: GameContext,
+): void {
   if (state.mode !== "horizon" || state.originApplied) return;
   let id: OriginId = state.origin ?? "free_trader";
   // A save that names an origin the captain's Renown has not unlocked (a
@@ -101,6 +128,33 @@ export function applyOrigin(state: GameState, logs: LogLine[]): void {
       logs.push({ key: "origin.temple" });
       dealPilgrimCurios(state, logs);
       break;
+    case "star_reader":
+      logs.push({ key: "origin.stars" });
+      break;
+    case "dragon_debtor":
+      logs.push({
+        key: "origin.dragonLoan",
+        params: { gold: DRAGON_KING_TOLL },
+      });
+      break;
+    case "wind_keeper":
+      logs.push({ key: "origin.winds" });
+      break;
+    case "exiled_minister":
+      state.burdens = BURDENS.map((b) => b.id);
+      logs.push({ key: "origin.exile" });
+      break;
+    case "fallen_prince": {
+      const taken = heirlooms(state, ctx);
+      state.curioDeck = state.curioDeck.filter((c) => !taken.includes(c));
+      state.curios.push(...taken);
+      logs.push({ key: "origin.heirlooms", params: { curios: taken } });
+      break;
+    }
+    case "uncrowned_emperor":
+      offerTerms(state, ctx);
+      logs.push({ key: "origin.terms" });
+      break;
   }
 }
 
@@ -115,7 +169,14 @@ export function originGoldDelta(id: OriginId): number {
     case "shipwrights_daughter":
       return -25;
     case "imperial_clerk":
+    case "wind_keeper":
       return -20;
+    case "star_reader":
+      return 20;
+    case "uncrowned_emperor":
+      return 30;
+    case "dragon_debtor":
+      return 100;
     default:
       return 0;
   }

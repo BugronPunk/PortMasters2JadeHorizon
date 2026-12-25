@@ -2,6 +2,7 @@
 // PortMasters 2: Jade Horizon: game state types
 // =====================================================================
 import {
+  BOONS,
   BURDENS,
   CURIOS,
   EDICTS,
@@ -116,25 +117,47 @@ export type Assessment = {
   demand: AssessmentDemand;
   edict: EdictId;
   result?: "passed" | "failed";
+  // [HORIZON 07] Only on the Uncrowned Emperor's own Assessments: the second
+  // demand on offer, or null once the captain has chosen. Its presence is
+  // also what raises the demand (see scaledDemand in ./engine/horizon), so a
+  // Fleet Voyage, whose Tribute offers no choice, drops the field whole.
+  terms?: { other: AssessmentDemand | null };
 };
 
 // [HORIZON 02] The one trait a chart port may carry for the voyage, read by
-// the functions that price what it touches. Most ports carry none.
+// the functions that price what it touches. The first six wander: a leg deals
+// them to its ports afresh, and most ports get none. The last three belong to
+// one port each and are always in force there (see STANDING_TRAITS).
 export type ChartTrait =
   | "market_day"
   | "shipyard"
   | "guild_hall"
   | "customs_house"
   | "pirate_waters"
-  | "temple";
+  | "temple"
+  | "mirage"
+  | "divine_wind"
+  | "dry_island";
 
-export const CHART_TRAITS: readonly ChartTrait[] = [
+export const WANDERING_TRAITS: readonly ChartTrait[] = [
   "market_day",
   "shipyard",
   "guild_hall",
   "customs_house",
   "pirate_waters",
   "temple",
+];
+
+// The ports whose trait never changes, whichever leg charts them.
+export const STANDING_TRAITS: Readonly<Record<string, ChartTrait>> = {
+  "Dengzhou Port": "mirage",
+  "Hakata Port": "divine_wind",
+  "Hormuz Port": "dry_island",
+};
+
+export const CHART_TRAITS: readonly ChartTrait[] = [
+  ...WANDERING_TRAITS,
+  ...Object.values(STANDING_TRAITS),
 ];
 
 // Display copy for the chart cards and the log. The effects themselves live
@@ -184,6 +207,27 @@ export const CHART_TRAIT_INFO: Record<
     desc: "Pay to shed a Burden, buy a Jade Curio from a choice of two, or do both.",
     nameZh: "庙宇",
     descZh: "花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。",
+  },
+  mirage: {
+    name: "The Mirage",
+    icon: "🌁",
+    desc: "A city shimmers above the sea, and a Tiding always waits here.",
+    nameZh: "海市蜃楼",
+    descZh: "海上浮现楼阁幻影，此港必有一则见闻等候。",
+  },
+  divine_wind: {
+    name: "Divine Wind",
+    icon: "🌪️",
+    desc: "The storm that sank two invasion fleets still guards this bay: no pirate raid can reach you here.",
+    nameZh: "神风",
+    descZh: "昔日倾覆两支远征舰队的风暴仍守着这片海湾，海盗袭扰不到此处。",
+  },
+  dry_island: {
+    name: "Dry Island",
+    icon: "🏜️",
+    desc: "Every jar of water is shipped in, so maintenance costs 5 Gold more, and orders pay 10% more.",
+    nameZh: "无水之岛",
+    descZh: "岛上滴水皆由船运，维护费多5金币，订单报酬多一成。",
   },
 };
 
@@ -369,6 +413,9 @@ export type TidingChoice = {
   // A payment that buys something its effects do not show, such as safety,
   // so it must be covered in full like any other priced choice.
   priced?: boolean;
+  // [HORIZON 07] An answer only this origin has. Nobody else is shown it, and
+  // the engine refuses it from anyone else.
+  origin?: OriginId;
 };
 
 // [BILINGUAL] The Chinese of every story, choice and outcome is kept in
@@ -654,6 +701,13 @@ export type GameState = {
   // opening choice is made, already set up for the room's checkpoint. Null
   // when the choice opens the voyage, which leads to the first Sea Chart.
   originDraftResume: Phase | null;
+  // [HORIZON 07] The Wind Keeper's boon from last round, still blowing beside
+  // the one drafted this round (see carryWind in ./engine/boons). Null for
+  // every other captain.
+  windBoonId: string | null;
+  // [HORIZON 07] True while the Fallen Prince chooses which curio to hand
+  // over, so curioChoices lists pieces aboard rather than pieces on offer.
+  curioTribute: boolean;
   // [HORIZON 03] How the voyage ended (see VoyageOutcome above), set at the
   // moment it ends and null until then.
   outcome: VoyageOutcome | null;
@@ -863,6 +917,8 @@ export function normalizeHorizonFields(
   game.originDraftResume = isResumablePhase(raw.originDraftResume)
     ? raw.originDraftResume
     : null;
+  game.windBoonId = ids([raw.windBoonId], BOONS)[0] ?? null;
+  game.curioTribute = raw.curioTribute === true;
   game.outcome = normalizeVoyageOutcome(raw.outcome);
   game.curios = ids(raw.curios, CURIOS);
   game.curioDeck = ids(raw.curioDeck, CURIOS);
@@ -932,8 +988,8 @@ export function normalizeHorizonFields(
       ? raw.rumorsThisRound
       : 0;
   // [HORIZON 02] A chart has to be complete to be trustworthy: every column
-  // non empty, every card a known port with known leads, every trait one of
-  // the six. Anything less is dropped, and ensureChart rerolls the same leg
+  // non empty, every card a known port with known leads, every trait one the
+  // game knows. Anything less is dropped, and ensureChart rerolls the same leg
   // from the same seed the next time one is needed, so a damaged save costs
   // a redraw rather than a crash.
   const isKnownPort = (value: unknown): value is string =>
@@ -999,22 +1055,9 @@ export function normalizeHorizonFields(
   // damaged save that slipped a demand with no resources, or a Tribute with
   // no figure, through this filter would crash the first screen that tried
   // to show it, so anything incomplete is dropped instead.
-  const isAssessment = (value: unknown): value is Assessment => {
+  const isDemand = (value: unknown): value is AssessmentDemand => {
     if (!value || typeof value !== "object") return false;
-    const a = value as Record<string, unknown>;
-    if (
-      typeof a.round !== "number" ||
-      !Number.isFinite(a.round) ||
-      typeof a.leg !== "number" ||
-      !Number.isFinite(a.leg) ||
-      typeof a.final !== "boolean" ||
-      !EDICTS.some((e) => e.id === a.edict) ||
-      (a.result !== undefined && a.result !== "passed" && a.result !== "failed")
-    )
-      return false;
-    const d = a.demand;
-    if (!d || typeof d !== "object") return false;
-    const demand = d as Record<string, unknown>;
+    const demand = value as Record<string, unknown>;
     if (demand.kind === "tribute")
       return typeof demand.gold === "number" && Number.isFinite(demand.gold);
     if (demand.kind === "levy") {
@@ -1045,9 +1088,31 @@ export function normalizeHorizonFields(
     }
     return false;
   };
+  const isAssessment = (value: unknown): value is Assessment => {
+    if (!value || typeof value !== "object") return false;
+    const a = value as Record<string, unknown>;
+    if (
+      typeof a.round !== "number" ||
+      !Number.isFinite(a.round) ||
+      typeof a.leg !== "number" ||
+      !Number.isFinite(a.leg) ||
+      typeof a.final !== "boolean" ||
+      !EDICTS.some((e) => e.id === a.edict) ||
+      (a.result !== undefined && a.result !== "passed" && a.result !== "failed")
+    )
+      return false;
+    return isDemand(a.demand);
+  };
   game.assessments = Array.isArray(raw.assessments)
     ? (raw.assessments as unknown[]).filter(isAssessment)
     : [];
+  // A second demand this code cannot read costs the choice, not the
+  // Assessment: the demand already standing is kept.
+  for (const a of game.assessments) {
+    if (a.terms === undefined) continue;
+    const other: unknown = (a.terms as { other?: unknown } | null)?.other;
+    if (other !== null && !isDemand(other)) a.terms = { other: null };
+  }
   // A classic voyage never carries Horizon state, whatever a save claims.
   if (game.mode === "classic") {
     // A classic voyage has no seals, no chart, and no origins, whatever a
@@ -1059,6 +1124,8 @@ export function normalizeHorizonFields(
     game.originRerollLeg = 0;
     game.originCurioDraft = false;
     game.originDraftResume = null;
+    game.windBoonId = null;
+    game.curioTribute = false;
     game.assessments = [];
     game.curios = [];
     game.curioDeck = [];
@@ -1151,6 +1218,8 @@ export function createInitialGameState(
     originRerollLeg: 0,
     originCurioDraft: false,
     originDraftResume: null,
+    windBoonId: null,
+    curioTribute: false,
     outcome: null,
     chart: null,
     portOfCall: null,

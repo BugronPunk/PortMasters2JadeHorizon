@@ -141,6 +141,47 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
 
+  falling_star: {
+    title: "坠星",
+    text: "一颗星嘶嘶作响，坠入浅滩，隔着水泛着幽绿的光。",
+    choices: {
+      dive: {
+        label: "潜水去捞",
+        outcomes: [
+          "原来是天外陨铁，铸剑师出了好价钱。",
+          "海水滚烫，潜水的船员只得去寻郎中。",
+        ],
+      },
+      chart_it: {
+        label: "记下坠落之处",
+        outcomes: ["司天监具名谢你。"],
+      },
+      read_it: {
+        label: "当众解读星象",
+        outcomes: ["星还未凉，你已道出它的名字。满码头的人都掏钱来听吉凶。"],
+      },
+    },
+  },
+  dragon_messenger: {
+    title: "龙宫来使",
+    text: "一只比港口还老的海龟浮到船边，龟壳上系着一张朱漆账单。",
+    choices: {
+      settle: {
+        label: "付清账单",
+        outcomes: ["老龟点头致意，沿岸渔民都听说你欠账必还。"],
+      },
+      send_back: {
+        label: "原封退回",
+        outcomes: ["老龟叹了口气，沉入水中。", "一道带着脾气的浪扫过甲板。"],
+      },
+      old_account: {
+        label: "招呼老债主",
+        outcomes: [
+          "账单上写着你的名字，这一回竟是退款。龙宫的账房也有算错的时候。",
+        ],
+      },
+    },
+  },
   // ===== Leg two: the kiln coast =====
   kiln_barge: {
     title: "瓷窑货船",
@@ -255,6 +296,51 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
     },
   },
 
+  paper_kite_fleet: {
+    title: "纸鸢船队",
+    text: "防波堤上的孩子放着纸鸢，只只都扎成你船的模样，一只比一只飞得稳。",
+    choices: {
+      buy_all: {
+        label: "全部买下",
+        outcomes: ["你满天纸帆驶进港口，岸上欢声雷动。"],
+      },
+      wager: {
+        label: "与他们赌一局",
+        outcomes: [
+          "你的纸鸢飞到最后，做父亲的只好掏钱。",
+          "一阵狂风卷走你的纸鸢，还捎上了两箱货。",
+        ],
+      },
+      lend_a_wind: {
+        label: "借他们一阵风",
+        outcomes: [
+          "你松开一个绳结，沿岸的纸鸢全都飞得不见踪影。孩子们逢人便说是谁的本事。",
+        ],
+      },
+    },
+  },
+  petition_box: {
+    title: "登闻匣",
+    text: "港口门前立着一只铜匣，早已锈死。一位农妇求你把她的状纸直接带去京城。",
+    choices: {
+      carry_it: {
+        label: "带去京城",
+        outcomes: ["县官倒了台，他的同党也记住了你的名字。"],
+      },
+      sell_it: {
+        label: "卖给县官",
+        outcomes: ["他当着你的面烧了状纸，亲手点出银钱。"],
+      },
+      leave_it: {
+        label: "还给她",
+        outcomes: ["她谢你读完了它，此前还没有人肯读。"],
+      },
+      draft_it: {
+        label: "替她写成正式奏本",
+        outcomes: ["你知道它该送到谁的案头，也知道哪一句话他不敢置之不理。"],
+      },
+    },
+  },
   // ===== Leg three: the far waters =====
   pearl_wreck: {
     title: "采珠沉船",
@@ -368,6 +454,53 @@ export const TIDINGS_ZH: Record<string, TidingZhStory> = {
       decline: {
         label: "不接",
         outcomes: ["你让对手自去比试。"],
+      },
+    },
+  },
+  the_qilin: {
+    title: "麒麟",
+    text: "一位使者要送贡品进京：一头高大的斑纹巨兽，伸颈便能啃到桅顶。他发誓这就是麒麟。",
+    choices: {
+      carry: {
+        label: "载它同行",
+        outcomes: [
+          "船上的凉棚被它吃了个精光，可沿岸百姓倾城而出，争看它登岸。",
+        ],
+      },
+      show: {
+        label: "先收钱供人观看",
+        outcomes: [
+          "掏钱的看客从码头这头排到那头。",
+          "使者得知此事，他的状词比你的船走得更快。",
+        ],
+      },
+      homage: {
+        label: "受它一拜",
+        outcomes: ["巨兽屈下长腿，向你跪拜。甲板上的人谁也不会忘记这一幕。"],
+      },
+    },
+  },
+  last_heirloom: {
+    title: "最后的传家宝",
+    text: "一位老宫人解开包袱，宫绸之中，裹着一个已经不在的家族最后的一块玉。",
+    choices: {
+      buy_it: {
+        label: "买下玉件",
+        outcomes: ["她把银钱数了两遍，头也不回地走了。"],
+      },
+      pay_passage: {
+        label: "送她还乡",
+        outcomes: ["玉她留下了。凡有人问起，她都会说出你的名字。"],
+      },
+      wish_well: {
+        label: "祝她平安",
+        outcomes: ["她重新系好包袱，谢你看了一眼。"],
+      },
+      show_face: {
+        label: "让她看清你的脸",
+        outcomes: [
+          "她已有十一年不曾向人下拜。她把玉塞进你手里，说什么也不肯收钱。",
+        ],
       },
     },
   },

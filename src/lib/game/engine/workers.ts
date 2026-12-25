@@ -17,6 +17,7 @@
 // =====================================================================
 import type { LogLine } from "../logEntry";
 import {
+  PRODUCTS_TIER1,
   RECIPES,
   WAGES,
   WORKER_TYPES,
@@ -24,9 +25,12 @@ import {
   type WorkerTypeId,
 } from "../constants";
 import type { GameState } from "../types";
-import { canPay, hasCurio, hasModule, lineLit } from "./core";
+import { canPay, hasCurio, hasModule, lineLit, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
 import { getHireCost, maintenanceDue } from "./pricing";
+
+// The goods that come out of a kiln or a forge.
+const KILN_GOODS = new Set<string>(PRODUCTS_TIER1);
 
 // [HORIZON 04] The curios that make a new hire arrive already skilled, and
 // which artisans each one covers.
@@ -157,6 +161,7 @@ export function processProduction(state: GameState, logs: LogLine[]) {
     list: state.workers[w.id] ?? [],
     id: w.id,
   }));
+  const kilnRng = streamRng(state, "kiln");
   for (const { list, id } of allLists) {
     for (const w of list) {
       if (w.task) {
@@ -166,6 +171,12 @@ export function processProduction(state: GameState, logs: LogLine[]) {
         // [HORIZON 05] The Crew line capstone: every working artisan makes one
         // extra item, the same flat shape as the workshop module above.
         if (lineLit(state, "crew", 3)) amt += 1;
+        // Kiln Transmutation: the whole batch, extras and all, may come out
+        // double. Every batch has a roll of its own, seeded for the round.
+        const doubled =
+          KILN_GOODS.has(w.task) &&
+          kilnRng() < (state.modifierFlags.kiln_double_chance ?? 0);
+        if (doubled) amt *= 2;
         state.inventory[w.task] = (state.inventory[w.task] || 0) + amt;
         w.producedCount = (w.producedCount || 0) + amt;
         // The extra can come from the Artisan's Inspiration boon, the
@@ -192,6 +203,8 @@ export function processProduction(state: GameState, logs: LogLine[]) {
             key: "workers.finished",
             params: { worker: id, good: w.task },
           });
+        if (doubled)
+          logs.push({ key: "workers.transmuted", params: { good: w.task } });
         if (w.producedCount >= promoteAt && !w.isSkilled) {
           w.isSkilled = true;
           logs.push({ key: "workers.promoted", params: { worker: id } });
@@ -200,6 +213,17 @@ export function processProduction(state: GameState, logs: LogLine[]) {
       }
     }
   }
+  if (hasModule(state, "mulberry_deck")) {
+    const silk = mulberrySilk(state);
+    state.inventory["Silk"] = (state.inventory["Silk"] || 0) + silk;
+    logs.push({ key: "modules.mulberry", params: { n: silk } });
+  }
+}
+
+// The Silk a Mulberry Deck spins at Settlement: 1, and 1 more for every 4
+// already aboard, up to 3.
+export function mulberrySilk(state: GameState): number {
+  return Math.min(3, 1 + Math.floor((state.inventory["Silk"] || 0) / 4));
 }
 
 // Neither bill writes the bankruptcy line: the settlement caller does, once

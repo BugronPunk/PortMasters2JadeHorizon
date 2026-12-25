@@ -18,13 +18,17 @@
 // engine itself is unchanged.
 // =====================================================================
 import type { LogLine } from "../logEntry";
-import { hasCurio } from "../engine/core";
+import { hasCurio, hasOrigin } from "../engine/core";
 import {
+  DRAGON_KING_TOLL,
   FINAL_ASSESSMENT_REPUTATION,
   currentAssessment,
   dealCurioOffer,
+  layUnderWatch,
+  liftAssessmentBurdens,
   rollAssessmentSchedule,
   scaledDemand,
+  underWatchLine,
 } from "../engine/horizon";
 import { impound } from "../engine/lifecycle";
 import type { GameState } from "../types";
@@ -75,7 +79,9 @@ function fleetScheduleSeed(roomId: string): string {
 }
 
 // The fleet's version of each of this captain's unsettled Assessments: a
-// Tribute of the per captain share, under the room's Edict for that leg.
+// Tribute of the per captain share, under the room's Edict for that leg. It
+// leaves the Uncrowned Emperor nothing to choose, so the second demand goes,
+// and the rise that pays for the choice goes with it.
 function alignedAssessments(state: GameState, roomId: string) {
   const schedule = rollAssessmentSchedule(
     fleetScheduleSeed(roomId),
@@ -90,10 +96,17 @@ function alignedAssessments(state: GameState, roomId: string) {
     if (
       a.demand.kind === "tribute" &&
       a.demand.gold === gold &&
-      a.edict === edict
+      a.edict === edict &&
+      !a.terms
     )
       return a;
-    return { ...a, demand: { kind: "tribute" as const, gold }, edict };
+    const aligned = {
+      ...a,
+      demand: { kind: "tribute" as const, gold },
+      edict,
+    };
+    delete aligned.terms;
+    return aligned;
   });
 }
 
@@ -122,7 +135,8 @@ export function alignFleetAssessments(
 
 // This captain's share of the Fleet Tribute on the Assessment that falls on
 // this round: the Tribute as their own Assessment card shows it, through
-// every one of their own demand modifiers. Read by round rather than as "the
+// every one of their own demand modifiers, and the Dragon King's toll for his
+// debtor. Read by round rather than as "the
 // next one", so a save that has not yet caught up with the fleet's verdict
 // still gives the right leg's figure. Null when that Assessment is not an
 // aligned Tribute, or the save cannot be read.
@@ -130,7 +144,10 @@ export function fleetShare(state: GameState, round: number): number | null {
   const a = state.assessments?.find((x) => x.round === round);
   if (!a) return null;
   const demand = scaledDemand(state, a);
-  return demand.kind === "tribute" ? demand.gold : null;
+  if (demand.kind !== "tribute") return null;
+  return (
+    demand.gold + (hasOrigin(state, "dragon_debtor") ? DRAGON_KING_TOLL : 0)
+  );
 }
 
 // Before finishSettlement: [FLEET 04b] hands this captain any Gold the
@@ -186,9 +203,7 @@ function applyFleetVerdictAfter(
     state.curiosSpent.push("imperial_writ");
     logs.push({ key: "writ.spent" });
   }
-  state.burdens = state.burdens.filter(
-    (b) => b !== "under_watch" && b !== "owed_favor",
-  );
+  liftAssessmentBurdens(state);
   if (verdict.outcome === "impounded") {
     impound(state, logs);
     return;
@@ -199,8 +214,8 @@ function applyFleetVerdictAfter(
   } else if (verdict.outcome === "completed") {
     logs.push({ key: "assessment.completes" });
   } else if (verdict.assessment?.result === "pardoned") {
-    state.burdens.push("under_watch");
-    logs.push({ key: "assessment.underWatch" });
+    layUnderWatch(state);
+    logs.push(underWatchLine(state));
   } else if (
     verdict.assessment?.result === "passed" &&
     !verdict.assessment.final &&

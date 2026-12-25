@@ -693,8 +693,8 @@ export const FLEET_GUIDE: readonly { title: Bilingual; body: Bilingual }[] = [
   {
     title: { en: "The Fleet Tribute", zh: "船队贡金" },
     body: {
-      en: "At the end of each leg the Treasury pays the Fleet Tribute, the fleet's one Imperial Assessment. Each captain's Assessment card shows their own share: the Horizon Tribute through their own modifiers, such as the Imperial Clerk, the Imperial Writ, Owed a Favor or a Jade Seal. The Fleet Tribute is every share added together, and it is paid in full or not at all. A captain who leaves the harbor still counts until the leg ends, and no longer after that. Pass, and each captain is offered a Jade Curio as usual.",
-      zh: "每个航段结束时，由船队金库缴纳船队贡金，这就是船队唯一的朝廷考核。每位船长的考核卡片上显示自己那一份：远洋航程里的贡金，再算上自己的各项加减，比如朝廷书吏、皇命恩诏、欠下人情或玉印。船队贡金就是各人份额相加，要么全数缴清，要么一文不交。中途离开港口的船长，到本航段结束前仍算一份，之后便不再计入。过关之后，每位船长照常可以挑一件玉制珍玩。",
+      en: "At the end of each leg the Treasury pays the Fleet Tribute, the fleet's one Imperial Assessment. Each captain's Assessment card shows their own share: the Horizon Tribute through their own modifiers, such as the Imperial Clerk, the Imperial Writ, Owed a Favor or a Jade Seal. The Fleet Tribute is every share added together, and it is paid in full or not at all. A captain who leaves the harbor still counts until the leg ends, and no longer after that. Pass, and each captain is offered a Jade Curio as usual. Two origins read differently in a fleet: the Dragon King's 50 Gold joins his Debtor's share, and the Uncrowned Emperor has no demand to choose, so their share is not raised, though no Edict binds them.",
+      zh: "每个航段结束时，由船队金库缴纳船队贡金，这就是船队唯一的朝廷考核。每位船长的考核卡片上显示自己那一份：远洋航程里的贡金，再算上自己的各项加减，比如朝廷书吏、皇命恩诏、欠下人情或玉印。船队贡金就是各人份额相加，要么全数缴清，要么一文不交。中途离开港口的船长，到本航段结束前仍算一份，之后便不再计入。过关之后，每位船长照常可以挑一件玉制珍玩。有两种出身在船队里略有不同：龙王要收的 50 金币并入龙王债客的份额；无冕之君没有可选的要求，份额也就不会提高，但敕令对其依然无效。",
     },
   },
   {

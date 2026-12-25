@@ -6,6 +6,7 @@ import {
   boonDraftPool,
   canPay,
   boonRerollCost,
+  hasOrigin,
   selectBoon,
   skipBoon,
   swapBoonChoices,
@@ -132,9 +133,13 @@ export function BoonDraft({
         tone="gold"
         title={zh ? "福缘罗盘" : "The Navigator's Compass"}
         hint={
-          zh
-            ? "选择一项福缘，它只在本回合生效。"
-            : "Choose one boon. It lasts for this round only."
+          hasOrigin(game, "wind_keeper")
+            ? zh
+              ? "选择一项福缘，它将在本回合与下一回合生效。"
+              : "Choose one boon. It lasts for this round and the next."
+            : zh
+              ? "选择一项福缘，它只在本回合生效。"
+              : "Choose one boon. It lasts for this round only."
         }
       >
         <ReadyBar ready={phaseSync.ready} members={members} />

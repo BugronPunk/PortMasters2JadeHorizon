@@ -16,6 +16,7 @@ import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { createHash } from "node:crypto";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import { RECIPES, ORIGINS, type OriginId } from "../../src/lib/game/constants";
+import { tidingChoiceCost } from "../../src/lib/game/tidings";
 import { DIFFICULTIES, type Difficulty } from "../../src/lib/game/difficulty";
 import { SEALS } from "../../src/lib/game/seals";
 import {
@@ -39,7 +40,11 @@ import {
   hireEscort,
   hireWorker,
   nextAssessment,
+  canPay,
+  chooseTerms,
+  pendingTerms,
   pendingTiding,
+  tidingChoicesFor,
   purchaseCard,
   resolvePirateAttack,
   resolveTiding,
@@ -241,10 +246,16 @@ function takeTurn(
       return true;
     case "chart": {
       const tiding = pendingTiding(state);
-      if (tiding) resolveTiding(state, ctx, tiding.choices[0].id, logs);
+      const answer =
+        tiding &&
+        tidingChoicesFor(state, tiding).find((c) =>
+          canPay(state, tidingChoiceCost(c)),
+        );
+      if (answer) resolveTiding(state, ctx, answer.id, logs);
       const options = chartOptions(state);
       if (options.length && !state.portOfCall)
         choosePortOfCall(state, options[step % options.length].port, logs);
+      if (pendingTerms(state)) chooseTerms(state, (step % 2) as 0 | 1, logs);
       setSail(state, logs);
       return true;
     }

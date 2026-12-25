@@ -50,8 +50,11 @@ import {
   activeEdict,
   canPay,
   fleetFreeBoonReroll,
+  hasCurio,
+  hasOrigin,
   lineCounts,
   lineThresholds,
+  moduleSlots,
   streamRng,
 } from "./core";
 import { activeChartTrait } from "./horizon";
@@ -78,6 +81,9 @@ function boonWeights(state: GameState): Map<string, number> {
     tax_shelter: 1.5,
     hemp_monopoly: held("Hemp") < 5 || hired("weaver") ? 2.0 : 1.0,
     master_apprentice: 1.5,
+    // A thin purse has little to lose to a raid, so it is seldom offered one.
+    borrowed_arrows: money > 60 ? 1.8 : 0.4,
+    borrowed_east_wind: 1.2,
     // Tier 1 unlocks only once the first charter has opened, so a captain
     // who hasn't reached that round yet simply never sees them. Once
     // unlocked, their weights are tuned to the conditions they reward.
@@ -86,16 +92,26 @@ function boonWeights(state: GameState): Map<string, number> {
       held("Copper Ore") > 1 || held("Porcelain Clay") > 1 ? 2.8 : 1.0,
     frontier_tariff_relief:
       hired("sachet_maker") || hired("master") ? 3.0 : 0.8,
+    // Like Artisan's Inspiration, it does nothing without the artisans.
+    kiln_transmutation:
+      hired("potter") || hired("coppersmith")
+        ? 3.0
+        : held("Porcelain Clay") > 2 || held("Copper Ore") > 2
+          ? 1.5
+          : 0.4,
     // Tier 2 preferences, same gating contract as tier 1 above.
     exotic_treasures: held("Spices") > 1 || held("Pearls") > 1 ? 3.0 : 1.0,
     deep_sea_escort_pact: money > 60 ? 1.8 : 3.2,
     merchants_converge: 1.6,
+    moonlit_auction: 1.6,
   };
   const lean = lineLean(state);
   return new Map(
     unlockedBoons(state, state.currentRound).map((b) => [
       b.id,
-      weightOf[b.id] * lean(b.line),
+      // [HORIZON 07] The Wind Keeper's boon from last round is already
+      // blowing, so drafting it again would add nothing.
+      b.id === state.windBoonId ? 0 : weightOf[b.id] * lean(b.line),
     ]),
   );
 }
@@ -116,6 +132,12 @@ function lineLean(state: GameState): (line?: TradeLineId | null) => number {
   };
 }
 
+// [HORIZON 04] How many boons a draft offers: three, or four with the Incense
+// Clock aboard.
+export function boonDraftSize(state: GameState): number {
+  return hasCurio(state, "incense_clock") ? 4 : 3;
+}
+
 // A swap must show the captain something new. The previous batch is passed
 // in so no option can repeat; the pool is always wider than one batch, so
 // this never trims the offer. A normal round's first draft passes nothing.
@@ -133,7 +155,7 @@ function draftBoons(
   const picks: Boon[] = [];
   const pool = [...available];
   const rng = streamRng(state, stream);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < boonDraftSize(state); i++) {
     if (!pool.length) break;
     const chosen = weightedPick(rng, pool);
     picks.push(chosen);
@@ -145,8 +167,23 @@ function draftBoons(
   return picks;
 }
 
-export function applyBoon(state: GameState, boon: Boon, logs: LogLine[]) {
+// [HORIZON 07] Each of the Wind Keeper's boons blows for the round after its
+// own as well. endRound clears the round's modifiers and then calls this with
+// the boon that was active. Every other captain's boon ends with its round,
+// and the Ministry of Rites stills this one too.
+export function carryWind(state: GameState, boonId: string | null): void {
+  if (!hasOrigin(state, "wind_keeper")) return;
+  const boon = BOONS.find((b) => b.id === boonId);
+  if (!boon || activeEdict(state) === "ministry_of_rites") return;
+  state.windBoonId = boon.id;
   state.modifierFlags = boon.modifiers;
+}
+
+export function applyBoon(state: GameState, boon: Boon, logs: LogLine[]) {
+  // No two boons share a modifier, so a boon still blowing never collides.
+  state.modifierFlags = state.windBoonId
+    ? { ...state.modifierFlags, ...boon.modifiers }
+    : boon.modifiers;
   state.activeBoonId = boon.id;
   if (boon.modifiers.instant_gold) {
     state.money += boon.modifiers.instant_gold;
@@ -157,22 +194,27 @@ export function applyBoon(state: GameState, boon: Boon, logs: LogLine[]) {
   }
 }
 
+// The highest level this captain's ship can reach. [HORIZON 07] The Wind
+// Keeper sails light and stops at 2.
+export function maxShipLevel(state: GameState): 2 | 3 {
+  return hasOrigin(state, "wind_keeper") ? 2 : 3;
+}
+
 // [HORIZON 02] What the next ship level costs right now. The Shipyard's own
 // screen and upgradeShip both read this, so a chart trait or a later origin
 // can never make the button quote one figure and charge another.
 export function shipUpgradePrice(state: GameState): number {
-  if (state.shipLevel >= 3) return 0;
+  if (state.shipLevel >= maxShipLevel(state)) return 0;
   let base = state.shipUpgradeCost[state.shipLevel] + state.shipUpgradePenalty;
   // [HORIZON 07] The Shipwright's Daughter pays 10 Gold less at the yard,
   // never below free.
-  if (state.mode === "horizon" && state.origin === "shipwrights_daughter")
-    base = Math.max(0, base - 10);
+  if (hasOrigin(state, "shipwrights_daughter")) base = Math.max(0, base - 10);
   const factor = activeChartTrait(state) === "shipyard" ? 0.75 : 1;
   return Math.round(base * factor);
 }
 
 export function upgradeShip(state: GameState, logs: LogLine[]) {
-  if (state.shipLevel >= 3) return;
+  if (state.shipLevel >= maxShipLevel(state)) return;
   const cost = shipUpgradePrice(state);
   if (!canPay(state, cost)) {
     logs.push({ key: "ship.cantUpgrade", params: { gold: cost } });
@@ -199,7 +241,7 @@ export function equipModule(
     state.equippedModules[swapIdx] = mod;
     logs.push({ key: "modules.swapped", params: { from: old.id, to: mod.id } });
   } else {
-    if (state.equippedModules.length < state.shipLevel) {
+    if (state.equippedModules.length < moduleSlots(state)) {
       state.equippedModules.push(mod);
       logs.push({ key: "modules.installed", params: { module: mod.id } });
     } else {
@@ -234,6 +276,11 @@ export function startBoonDrafting(state: GameState, logs: LogLine[]) {
     });
     logs.push({ key: "boons.edict", params: { edict: edict.id } });
   }
+  if (state.windBoonId)
+    logs.push({
+      key: "boons.stillBlowing",
+      params: { boon: state.windBoonId },
+    });
   logs.push({ key: "boons.compass" });
   logs.push({ key: forbidden ? "boons.forbiddenNotice" : "boons.choose" });
 }
@@ -244,7 +291,7 @@ export function skipBoon(state: GameState, ctx: GameContext, logs: LogLine[]) {
   if (state.phase !== 5) return;
   logs.push({ key: "boons.noneByOrder" });
   state.boonChoices = [];
-  state.modifierFlags = {};
+  if (!state.windBoonId) state.modifierFlags = {};
   state.activeBoonId = null;
   startPhase1(state, ctx, logs);
 }
@@ -269,8 +316,7 @@ export function boonRerollCost(state: GameState): number {
   const sealedCost = sealBoonRerollCost(state.seal);
   if (sealedCost > 0) return sealedCost;
   if (
-    state.mode === "horizon" &&
-    state.origin === "free_trader" &&
+    hasOrigin(state, "free_trader") &&
     state.originRerollLeg !==
       horizonLegFor(state.difficulty, state.currentRound)
   )
@@ -335,8 +381,7 @@ export function selectBoon(
 // to four for the round. [HORIZON 07] The Shipwright's Daughter sees four
 // every round, for the whole voyage.
 export function moduleDraftSize(state: GameState): number {
-  if (state.mode === "horizon" && state.origin === "shipwrights_daughter")
-    return 4;
+  if (hasOrigin(state, "shipwrights_daughter")) return 4;
   return activeChartTrait(state) === "shipyard" ? 4 : 3;
 }
 
@@ -467,6 +512,8 @@ export type BoonDraftPool = {
   waitsForArtisan: Boon | null;
   // Open, but rare while the purse holds EMERGENCY_LOAN_PURSE or more.
   rareLoan: Boon | null;
+  // The Wind Keeper's boon from last round, left out while it still blows.
+  stillBlowing: Boon | null;
 };
 
 export function boonDraftPool(state: GameState): BoonDraftPool {
@@ -474,13 +521,20 @@ export function boonDraftPool(state: GameState): BoonDraftPool {
   const open = unlockedBoons(state, state.currentRound);
   const artisan = open.find((b) => b.id === "artisan_inspiration");
   const loan = open.find((b) => b.id === "emergency_loan");
+  const wind = open.find((b) => b.id === state.windBoonId) ?? null;
   return {
     total: BOONS.length,
     offerable: open.filter((b) => (weights.get(b.id) ?? 0) > 0).length,
     later: laterTiers(state, [BOONS_TIER0, BOONS_TIER1, BOONS_TIER2]),
     waitsForArtisan:
-      artisan && (weights.get(artisan.id) ?? 0) === 0 ? artisan : null,
-    rareLoan: loan && state.money >= EMERGENCY_LOAN_PURSE ? loan : null,
+      artisan && artisan !== wind && (weights.get(artisan.id) ?? 0) === 0
+        ? artisan
+        : null,
+    rareLoan:
+      loan && loan !== wind && state.money >= EMERGENCY_LOAN_PURSE
+        ? loan
+        : null,
+    stillBlowing: wind,
   };
 }
 
@@ -581,7 +635,7 @@ export function handleModuleSelect(
   // This module should never appear in the draft if already installed, but
   // guard anyway so a stale draft state can never push a duplicate install.
   if (state.equippedModules.some((eq) => eq.id === mod.id)) return;
-  if (state.equippedModules.length < state.shipLevel) {
+  if (state.equippedModules.length < moduleSlots(state)) {
     equipModule(state, mod, null, logs);
     // Direct installs resolve immediately, so the pick is final: drop it
     // from the pool now. A pick that instead needs a slot freed up (the

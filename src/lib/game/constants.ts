@@ -148,12 +148,18 @@ export const PORTS_TIER0 = [
   "Hangzhou Port",
   "Xiamen Port",
   "Wenzhou Port",
+  "Dengzhou Port",
 ] as const;
-export const PORTS_TIER1 = ["Fuzhou Port", "Goryeo Port"] as const;
+export const PORTS_TIER1 = [
+  "Fuzhou Port",
+  "Goryeo Port",
+  "Hakata Port",
+] as const;
 export const PORTS_TIER2 = [
   "Srivijaya Port",
   "Dashi Port",
   "Calicut Port",
+  "Hormuz Port",
 ] as const;
 
 // [BILINGUAL] Lookup maps for item and port display names. Used by
@@ -206,6 +212,9 @@ export const PORT_NAMES_ZH: Record<string, string> = {
   "Xiamen Port": "厦门港",
   "Wenzhou Port": "温州港",
   "Calicut Port": "古里港",
+  "Dengzhou Port": "登州港",
+  "Hakata Port": "博多港",
+  "Hormuz Port": "忽鲁谟斯港",
 };
 
 export const RECIPES: Record<
@@ -251,11 +260,11 @@ export const COMMODITIES: Record<
   { ports: string[]; basePrice: [number, number] }
 > = {
   Hemp: {
-    ports: ["Quanzhou Port", "Ningbo Port", "Xiamen Port"],
+    ports: ["Quanzhou Port", "Ningbo Port", "Xiamen Port", "Dengzhou Port"],
     basePrice: [3, 6],
   },
   Silk: {
-    ports: ["Hangzhou Port", "Yangzhou Port", "Xiamen Port"],
+    ports: ["Hangzhou Port", "Yangzhou Port", "Xiamen Port", "Dengzhou Port"],
     basePrice: [6, 10],
   },
   Tea: {
@@ -267,15 +276,21 @@ export const COMMODITIES: Record<
     basePrice: [8, 12],
   },
   "Copper Ore": {
-    ports: ["Guangzhou Port", "Goryeo Port"],
+    ports: ["Guangzhou Port", "Goryeo Port", "Hakata Port"],
     basePrice: [10, 15],
   },
   Spices: {
-    ports: ["Srivijaya Port", "Dashi Port", "Calicut Port"],
+    ports: ["Srivijaya Port", "Dashi Port", "Calicut Port", "Hormuz Port"],
     basePrice: [14, 20],
   },
   Pearls: {
-    ports: ["Guangzhou Port", "Srivijaya Port", "Calicut Port"],
+    ports: [
+      "Guangzhou Port",
+      "Srivijaya Port",
+      "Calicut Port",
+      "Hakata Port",
+      "Hormuz Port",
+    ],
     basePrice: [16, 24],
   },
 };
@@ -577,9 +592,15 @@ export type OriginId =
   | "shipwrights_daughter"
   | "smuggler"
   | "imperial_clerk"
-  | "pilgrim";
+  | "pilgrim"
+  | "star_reader"
+  | "dragon_debtor"
+  | "wind_keeper"
+  | "exiled_minister"
+  | "fallen_prince"
+  | "uncrowned_emperor";
 
-type Origin = {
+export type Origin = {
   id: OriginId;
   name: string;
   nameZh?: string; // [BILINGUAL]
@@ -588,6 +609,10 @@ type Origin = {
   loadoutZh?: string; // [BILINGUAL]
   rule: string;
   ruleZh?: string; // [BILINGUAL]
+  // The rule in a Fleet Voyage, where the Assessment is the whole fleet's,
+  // for the origins it reads differently for.
+  fleetRule?: string;
+  fleetRuleZh?: string; // [BILINGUAL]
   unlockLevel: number;
 };
 
@@ -658,10 +683,94 @@ export const ORIGINS: Origin[] = [
     ruleZh: "见闻显示精确概率，庙宇卸下负担免费。",
     unlockLevel: 8,
   },
+  {
+    id: "star_reader",
+    name: "The Star Reader",
+    nameZh: "观星客",
+    icon: "🌌",
+    loadout: "20 extra Gold",
+    loadoutZh: "多20金币",
+    rule: "Sail to any port in the next column of the Sea Chart, even if no route leads there.",
+    ruleZh: "可驶向海图下一列的任意港口，无论是否有航线相通。",
+    unlockLevel: 10,
+  },
+  {
+    id: "dragon_debtor",
+    name: "The Dragon King's Debtor",
+    nameZh: "龙王债客",
+    icon: "🐉",
+    loadout: "100 extra Gold",
+    loadoutZh: "多100金币",
+    rule: "The Dragon King collects 50 Gold at every Assessment, on top of its demand.",
+    ruleZh: "每次朝廷考核，龙王都会在考核要求之外另收50金币。",
+    fleetRule:
+      "The Dragon King collects 50 Gold at every Assessment, added to your share of the Fleet Tribute.",
+    fleetRuleZh: "每次朝廷考核，龙王都会另收50金币，计入你在船队贡金中的份额。",
+    unlockLevel: 12,
+  },
+  {
+    id: "wind_keeper",
+    name: "The Wind Keeper",
+    nameZh: "守风人",
+    icon: "🎐",
+    loadout: "20 Gold less",
+    loadoutZh: "少20金币",
+    rule: "Each boon lasts two rounds, so two can blow at once, but your ship can never pass level 2.",
+    ruleZh:
+      "每份福缘持续两个回合，因此可有两份同时生效，但船只最高只能升至2级。",
+    unlockLevel: 14,
+  },
+  {
+    id: "exiled_minister",
+    name: "The Exiled Minister",
+    nameZh: "贬谪重臣",
+    icon: "🍂",
+    loadout: "All three Burdens",
+    loadoutZh: "背负全部三重负担",
+    rule: "Each Burden you carry makes orders pay 10% more, and only a Temple or a Tiding can lift one.",
+    ruleZh:
+      "每背负一重负担，订单报酬便提高10%。负担只有庙宇祈福或见闻才能解除。",
+    unlockLevel: 16,
+  },
+  {
+    id: "fallen_prince",
+    name: "The Fallen Prince",
+    nameZh: "落难王孙",
+    icon: "🥀",
+    loadout: "Four random Jade Curios",
+    loadoutZh: "随机四件玉制珍玩",
+    rule: "Each Assessment you pass takes one of your curios instead of offering a new one.",
+    ruleZh: "每通过一次朝廷考核，便要交出一件珍玩，而非获赠新的一件。",
+    unlockLevel: 18,
+  },
+  {
+    id: "uncrowned_emperor",
+    name: "The Uncrowned Emperor",
+    nameZh: "无冕之君",
+    icon: "🪑",
+    loadout: "30 extra Gold",
+    loadoutZh: "多30金币",
+    rule: "Choose each Assessment's demand from two, and Edicts never bind you, but demands are 25% higher.",
+    ruleZh: "每次朝廷考核的要求由你二选一，敕令对你无效，但考核要求提高25%。",
+    fleetRule:
+      "Edicts never bind you. The Fleet Tribute leaves no demand to choose, so yours is not raised.",
+    fleetRuleZh:
+      "敕令对你无效。船队贡金没有可选的要求，因此你的份额也不会提高。",
+    unlockLevel: 20,
+  },
 ];
 
 export function originById(id: OriginId): Origin {
   return ORIGINS.find((o) => o.id === id)!;
+}
+
+// The whole card in a line or two: what the captain starts with, then the
+// rule. How it reads in a Fleet Voyage is left to the Fleet guide, since a
+// server may have Fleet switched off.
+export function originSummary(o: Origin, locale: "en" | "zh" = "en"): string {
+  return locale === "zh"
+    ? `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule}`
+    : `${o.loadout}. ${o.rule}`;
 }
 
 export function isOriginId(value: unknown): value is OriginId {
@@ -772,6 +881,28 @@ export const BOONS_TIER0: Boon[] = [
     line: "crew",
     modifiers: { hire_discount: 0.5 },
   },
+  {
+    id: "borrowed_arrows",
+    name: "Borrowed Arrows",
+    nameZh: "草船借箭",
+    icon: "🏹",
+    desc: "Straw decoys line the rail. If pirates raid you this round, they take nothing, and the arrows they leave behind sell for 40 Gold.",
+    descZh:
+      "船舷立满草人。本回合若遭海盗袭扰，分文不失，拔下的箭还能卖得40金币。",
+    line: "southern_seas",
+    modifiers: { raid_decoy_gold: 40 },
+  },
+  {
+    id: "borrowed_east_wind",
+    name: "Borrowed East Wind",
+    nameZh: "巧借东风",
+    icon: "💨",
+    desc: "Each order you complete takes 5 Gold off the freight of every later order this round, even below the freight minimum.",
+    descZh:
+      "本回合每完成一笔订单，其后每笔订单的运费便再减5金币，可低于运费下限。",
+    line: "freight",
+    modifiers: { transport_chain_discount: 5 },
+  },
 ];
 
 // Drafted only once the first charter has opened, so they can lean on the
@@ -807,6 +938,17 @@ export const BOONS_TIER1: Boon[] = [
     line: "ledger",
     modifiers: { vat_discount: 0.5 },
   },
+  {
+    id: "kiln_transmutation",
+    name: "Kiln Transmutation",
+    nameZh: "窑变",
+    icon: "🌈",
+    desc: "The fire decides. Each batch of Celadon Ware or Bronze Mirrors finished this round has an even chance to come out double.",
+    descZh:
+      "入窑一色，出窑万彩。本回合每批完工的青瓷器或紫铜镜有五成机会数量翻倍。",
+    line: "kiln",
+    modifiers: { kiln_double_chance: 0.5 },
+  },
 ];
 
 export const BOONS_TIER2: Boon[] = [
@@ -839,6 +981,16 @@ export const BOONS_TIER2: Boon[] = [
     descZh: "本回合交易阶段额外出现1张订单。",
     line: "broker",
     modifiers: { extra_order: 1 },
+  },
+  {
+    id: "moonlit_auction",
+    name: "Moonlit Auction",
+    nameZh: "月下竞宝",
+    icon: "🌕",
+    desc: "The highest priced order on this round's board pays 20% more.",
+    descZh: "本回合交易板上标价最高的订单报酬提高20%。",
+    line: "broker",
+    modifiers: { top_order_bonus: 0.2 },
   },
 ];
 
@@ -932,6 +1084,16 @@ export const MODULES_TIER0: Module[] = [
     descZh: "运费减少5金币，维护费增加10金币。",
     line: "freight",
   },
+  {
+    id: "mulberry_deck",
+    name: "Mulberry Deck",
+    nameZh: "桑蚕甲板",
+    icon: "🐛",
+    desc: "Silkworms spin aboard. Each Settlement brings 1 Silk, and 1 more for every 4 Silk in your hold, up to 3 in all.",
+    descZh:
+      "船上养蚕吐丝。每次结算得1件丝绸，舱中每有4件丝绸再多得1件，至多共3件。",
+    line: "loom",
+  },
 ];
 
 // Drafted only once the first charter has opened, same as BOONS_TIER1.
@@ -963,6 +1125,16 @@ export const MODULES_TIER1: Module[] = [
     descZh: "每次购买额外揭示1条密语，不增加花费。",
     line: "broker",
   },
+  {
+    id: "family_quarters",
+    name: "Family Quarters",
+    nameZh: "家眷舱",
+    icon: "🏡",
+    desc: "Every artisan's wage is 1 Gold lower for each different trade in your crew, up to 4 Gold.",
+    descZh:
+      "船上每有一种不同行当的匠人，每位匠人的工钱便少1金币，至多少4金币。",
+    line: "crew",
+  },
 ];
 
 export const MODULES_TIER2: Module[] = [
@@ -992,6 +1164,15 @@ export const MODULES_TIER2: Module[] = [
     desc: "Freight on Foreign Balm & Pearl String orders is 3 Gold cheaper per unit.",
     descZh: "蕃香脂与珠链每件运费降低3金币。",
     line: "southern_seas",
+  },
+  {
+    id: "watertight_bulkheads",
+    name: "Watertight Bulkheads",
+    nameZh: "水密隔舱",
+    icon: "🗄️",
+    desc: "The hold is built in sealed compartments, so a pirate raid takes only half your Gold.",
+    descZh: "船舱以隔板分作数间，海盗来袭只能夺走你一半的金币。",
+    line: "freight",
   },
 ];
 
@@ -1183,6 +1364,78 @@ export const CURIOS: Curio[] = [
     line: null,
     tier: 0,
   },
+  // The seven below open one at a time through the higher Renown levels, in
+  // this order (see curioUnlockLevel in ./almanac).
+  {
+    id: "hundred_patch_robe",
+    name: "Hundred Patch Robe",
+    nameZh: "百衲衣",
+    icon: "🥋",
+    desc: "Linen Clothes and Cotton Clothes orders pay 25% more.",
+    descZh: "麻衣与布衣订单报酬提高25%。",
+    line: "loom",
+    tier: 0,
+  },
+  {
+    id: "empty_gourd",
+    name: "Empty Gourd",
+    nameZh: "空葫芦",
+    icon: "🫙",
+    desc: "An order that uses the last of any good in your hold pays 10% more.",
+    descZh: "交付时恰好用尽舱中某样货物的订单，报酬提高10%。",
+    line: "ledger",
+    tier: 0,
+  },
+  {
+    id: "twin_carp_casket",
+    name: "Twin Carp Casket",
+    nameZh: "双鲤信匣",
+    icon: "🐟",
+    desc: "Every Tiding you answer also brings 12 Gold.",
+    descZh: "每回应一则见闻，另得12金币。",
+    line: "broker",
+    tier: 0,
+  },
+  {
+    id: "cricket_cage",
+    name: "Cricket Cage",
+    nameZh: "金丝蟋蟀笼",
+    icon: "🦗",
+    desc: "Its song keeps the watch awake. Each round you sail without an escort and no raid comes, gain 8 Gold.",
+    descZh: "虫鸣伴更，守夜不眠。每回合未雇护航而平安无事，便得8金币。",
+    line: "southern_seas",
+    tier: 0,
+  },
+  {
+    id: "incense_clock",
+    name: "Incense Clock",
+    nameZh: "香篆时钟",
+    icon: "🕰️",
+    desc: "Every boon draft offers four boons instead of three.",
+    descZh: "每次福缘抽取由三选一变为四选一。",
+    line: "crew",
+    tier: 0,
+  },
+  {
+    id: "chicken_cup",
+    name: "Chicken Cup",
+    nameZh: "斗彩鸡缸杯",
+    icon: "🐓",
+    desc: "Every Celadon Ware or Bronze Mirror order earns 12 extra Reputation.",
+    descZh: "每完成一笔青瓷器或紫铜镜订单，额外获得12声望。",
+    line: "kiln",
+    tier: 1,
+  },
+  {
+    id: "lubans_rule",
+    name: "Luban's Rule",
+    nameZh: "鲁班尺",
+    icon: "📏",
+    desc: "Your ship carries one module more than its level.",
+    descZh: "船只可比等级多装一件模块。",
+    line: "freight",
+    tier: 0,
+  },
 ];
 
 export function curioById(id: string): Curio | undefined {
@@ -1201,7 +1454,7 @@ export type EdictId =
   | "silk_censor"
   | "ministry_of_rites";
 
-type Edict = {
+export type Edict = {
   id: EdictId;
   name: string;
   nameZh?: string; // [BILINGUAL]

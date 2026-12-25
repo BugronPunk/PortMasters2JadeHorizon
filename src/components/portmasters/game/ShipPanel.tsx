@@ -18,12 +18,14 @@ import {
   lineCounts,
   lineThresholds,
   minFreight,
+  moduleSlots,
 } from "@/lib/game/engine";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { sealByLevel, sealRenownMultiplier, sealRoman } from "@/lib/game/seals";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { localeName, tn, useLocale } from "@/lib/i18n";
+import { burdenText, originRuleText } from "@/lib/i18n/originText";
 import { uiString } from "@/lib/i18n/strings";
 import {
   Tooltip,
@@ -179,7 +181,10 @@ function InEffect({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const horizon = game.mode === "horizon";
-  const boon = BOONS.find((b) => b.id === game.activeBoonId);
+  // The Wind Keeper's boon from last round blows on beside this round's.
+  const boons = [game.activeBoonId, game.windBoonId].flatMap(
+    (id) => BOONS.find((b) => b.id === id) ?? [],
+  );
   const curios = game.curios.flatMap((id) => curioById(id) ?? []);
   const burdens = game.burdens.flatMap((id) => burdenById(id) ?? []);
   const origin = horizon && game.origin ? originById(game.origin) : null;
@@ -196,21 +201,30 @@ function InEffect({
     <section>
       <h2 className="pm-serif">{zh ? "当前生效" : "In effect now"}</h2>
       <ul className="pm-effect-list">
-        {boon && (
+        {boons.map((boon) => (
           <Effect
+            key={boon.id}
             icon={boon.icon}
             name={<Term term={boon.name}>{tn(boon, "name", locale)}</Term>}
-            kind={zh ? "福缘" : "Boon"}
+            kind={
+              boon.id === game.windBoonId
+                ? zh
+                  ? "福缘，上回合延续"
+                  : "Boon, from last round"
+                : zh
+                  ? "福缘"
+                  : "Boon"
+            }
             desc={tn(boon, "desc", locale)}
           />
-        )}
+        ))}
         {burdens.map((b) => (
           <Effect
             key={b.id}
             icon={b.icon}
             name={<Term term={b.name}>{tn(b, "name", locale)}</Term>}
             kind={uiString("burden", locale)}
-            desc={tn(b, "desc", locale)}
+            desc={burdenText(game, b, locale)}
             against
           />
         ))}
@@ -255,7 +269,7 @@ function InEffect({
               </span>
             }
             kind={uiString("origin", locale)}
-            desc={tn(origin, "rule", locale)}
+            desc={originRuleText(game, origin, locale)}
           />
         )}
         {/* [MANIFEST 09: House Rally] A strict majority of the captains
@@ -372,8 +386,8 @@ function ShipFacts({ game }: { game: GameState }) {
         <span>{uiString("module_slots", locale)}</span>
         <span className="pm-num">
           {zh
-            ? `${game.equippedModules.length} / ${game.shipLevel}`
-            : `${game.equippedModules.length} of ${game.shipLevel}`}
+            ? `${game.equippedModules.length} / ${moduleSlots(game)}`
+            : `${game.equippedModules.length} of ${moduleSlots(game)}`}
         </span>
       </div>
       <div className="pm-kv">

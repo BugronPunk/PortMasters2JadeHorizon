@@ -27,6 +27,7 @@ import {
   fleetRaidsAllowed,
   hasCurio,
   hasModule,
+  hasOrigin,
   lineLit,
   sailingTogether,
   streamRng,
@@ -50,6 +51,8 @@ export function raidChance(state: GameState): number {
   // [FLEET 09] Seamanship IV drives the first raid of each leg off.
   if (!fleetRaidsAllowed(state) || fleetEscortCoversPort(state)) return 0;
   if (fleetRaidWard(state)) return 0;
+  // [HORIZON 02] The Divine Wind keeps every raider out of its bay.
+  if (activeChartTrait(state) === "divine_wind") return 0;
   // [DIFFICULTY] Raid odds come from the room's tier, stepping up past the
   // midpoint on the harder tiers (see pirateChanceFor). A raid still takes
   // every coin, so severity is unchanged; only the odds move.
@@ -68,8 +71,7 @@ export function raidChance(state: GameState): number {
   const waters = activeChartTrait(state) === "pirate_waters" ? 0.1 : 0;
   // [HORIZON 07] A smuggler's cargo draws more attention: 5 points added
   // before the discounts below, the same shape as Pirate Waters.
-  const smuggler =
-    state.mode === "horizon" && state.origin === "smuggler" ? 0.05 : 0;
+  const smuggler = hasOrigin(state, "smuggler") ? 0.05 : 0;
   // [HORIZON 08] Restless Waters adds five points, before the discounts, the
   // same place Smuggler and Pirate Waters already add theirs.
   const sealed = sealRaidBonus(state.seal);
@@ -92,6 +94,27 @@ export function raidChance(state: GameState): number {
     );
   return chance;
 }
+
+// What a raid would do to the purse right now. It takes every coin, or half
+// of them from a hold with Watertight Bulkheads. Borrowed Arrows turns it
+// around: nothing is taken, and the arrows are worth Gold. The Settlement
+// screen describes the raid from this, and resolvePirateAttack applies it.
+export function raidOutcome(state: GameState): { taken: number; left: number } {
+  const left = state.modifierFlags.raid_decoy_gold ?? 0;
+  if (left > 0) return { taken: 0, left };
+  // A purse already in debt has nothing to take, and the debt stays.
+  const purse = Math.max(0, state.money);
+  return {
+    taken: hasModule(state, "watertight_bulkheads")
+      ? Math.floor(purse / 2)
+      : purse,
+    left: 0,
+  };
+}
+
+// [HORIZON 04] What the Cricket Cage brings for a quiet round without an
+// escort.
+export const CRICKET_CAGE_GOLD = 8;
 
 // What an escort costs right now, the Deep Sea Escort Pact included. Shared
 // with the Settlement screen's button for the same reason as raidChance.
@@ -154,12 +177,21 @@ export function resolvePirateAttack(state: GameState, logs: LogLine[]) {
     }
   }
   if (struck) {
-    // A purse already in debt has nothing to take, and the debt stays.
-    const lost = Math.max(0, state.money);
-    state.money -= lost;
-    logs.push({ key: "pirates.lostAll", params: { gold: lost } });
+    const { taken, left } = raidOutcome(state);
+    state.money += left - taken;
+    logs.push(
+      left > 0
+        ? { key: "pirates.arrows", params: { gold: left } }
+        : hasModule(state, "watertight_bulkheads")
+          ? { key: "pirates.lostHalf", params: { gold: taken } }
+          : { key: "pirates.lostAll", params: { gold: taken } },
+    );
   } else {
     logs.push({ key: "pirates.clear" });
+    if (hasCurio(state, "cricket_cage")) {
+      state.money += CRICKET_CAGE_GOLD;
+      logs.push({ key: "curio.cricket", params: { gold: CRICKET_CAGE_GOLD } });
+    }
   }
 }
 

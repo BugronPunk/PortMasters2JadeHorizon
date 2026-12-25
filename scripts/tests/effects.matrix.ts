@@ -51,7 +51,7 @@ import {
   maintenanceDue,
 } from "../../src/lib/game/engine/pricing";
 import { demandScale, scaledDemand } from "../../src/lib/game/engine/horizon";
-import { moduleDraftSize } from "../../src/lib/game/engine/boons";
+import { carryWind, moduleDraftSize } from "../../src/lib/game/engine/boons";
 
 const RANDOM_CASES = 40000;
 const BOARD_CASES = 6000;
@@ -107,6 +107,8 @@ const part = (n: number, num: number, den: number) => {
 
 type Kit = {
   boon: string | null;
+  // The Wind Keeper's boon from the round before, blowing beside it.
+  wind: string | null;
   modules: string[];
   curios: string[];
   lines: Record<TradeLineId, number>;
@@ -128,6 +130,8 @@ type Kit = {
   skip: boolean;
 };
 
+const blows = (k: Kit, boon: string) => k.boon === boon || k.wind === boon;
+
 const lit = (k: Kit, line: TradeLineId, tier: 1 | 2) =>
   k.lines[line] >=
   tier + 1 - (k.origin === "silk_heiress" && line === "loom" ? 1 : 0);
@@ -136,10 +140,11 @@ function freightRule(s: GameState, k: Kit, goods: string[], units: number) {
   const silk = goods.some((g) => SILK_CARGO.includes(g));
   const floor = k.curios.includes("tide_table") || k.talents.floor ? 3 : 5;
   let f = Math.max(floor, units * 2 - s.shipLevel * 5);
-  if (k.boon === "favorable_tides") f = Math.max(floor, f - 4);
-  if (k.boon === "silk_wind" && silk) f = Math.max(floor, part(f, 1, 2));
+  if (blows(k, "favorable_tides")) f = Math.max(floor, f - 4);
+  if (blows(k, "silk_wind") && silk) f = Math.max(floor, part(f, 1, 2));
   if (lit(k, "freight", 1)) f = Math.max(floor, f - 2);
   if (lit(k, "freight", 2)) f = Math.min(10, f);
+  if (blows(k, "borrowed_east_wind")) f = Math.max(0, f - 5 * s.orderCount);
   if (k.modules.includes("bulk_hauler")) f = Math.max(0, f - units);
   if (k.modules.includes("overdrive_engine")) f = Math.max(0, f - 5);
   if (k.modules.includes("silk_monopoly") && silk) f = 0;
@@ -153,7 +158,7 @@ function vatRule(k: Kit, good: string, reward: number, units: number) {
   const margin = 2 * reward - units * COST_TWICE[good];
   if (margin <= 0) return 0;
   let v = part(margin, 5, 200 * units);
-  if (k.boon === "frontier_tariff_relief") v = part(v, 1, 2);
+  if (blows(k, "frontier_tariff_relief")) v = part(v, 1, 2);
   if (k.modules.includes("tax_evasion")) v = part(v, 1, 2);
   if (lit(k, "ledger", 2)) v = part(v, 1, 2);
   if (k.talents.vat) v = part(v, 1, 2);
@@ -185,17 +190,36 @@ function saleRule(s: GameState, k: Kit, o: OrderCard, tipped: boolean) {
   };
   const silk = has(SILK_CARGO);
   more(k.modules.includes("silk_monopoly") && silk, 20);
-  more(k.boon === "kiln_and_forge_guild" && has(CHARTER), 15);
+  more(blows(k, "kiln_and_forge_guild") && has(CHARTER), 15);
   more(k.modules.includes("bureau_token") && has(BUREAU), 10);
-  more(k.boon === "exotic_treasures" && has(EXOTIC), 15);
+  more(blows(k, "exotic_treasures") && has(EXOTIC), 15);
+  const bids = s.customerCards.filter((c) => !c.isBrokerFavor);
+  const top = Math.max(...bids.map((c) => c.reward));
+  more(
+    blows(k, "moonlit_auction") &&
+      bids.find((c) => c.reward === top)?.id === o.id,
+    20,
+  );
   more(k.curios.includes("dragon_kiln_ember") && has(CHARTER), 10);
   more(k.curios.includes("spice_scale") && has(EXOTIC), 10);
   more(k.curios.includes("quanzhou_abacus") && s.orderCount === 0, 10);
+  more(
+    k.curios.includes("hundred_patch_robe") &&
+      has(["Linen Clothes", "Cotton Clothes"]),
+    25,
+  );
+  more(
+    k.curios.includes("empty_gourd") &&
+      o.resources.some((r) => (s.inventory[r.type] ?? 0) - r.required! === 0),
+    10,
+  );
   more(lit(k, "loom", 2) && has(["Brocade", "Sachet"]), 15);
   more(lit(k, "kiln", 2) && has(CHARTER), 15);
   more(lit(k, "southern_seas", 2) && has(EXOTIC), 15);
   more(lit(k, "broker", 2) && tipped, 15);
   more(k.trait === "pirate_waters", 20);
+  more(k.trait === "dry_island", 10);
+  more(k.origin === "exiled_minister", 10 * k.burdens.length);
   less(k.edict === "silk_censor" && silk, k.talents.edict ? 10 : 20);
   less(k.burdens.includes("ill_repute"), 5);
   return { freight, vat, pay };
@@ -207,8 +231,8 @@ function cardRule(k: Kit, card: ResourceCard) {
       .filter((r) => goods.includes(r.type))
       .reduce((n, r) => n + (r.quantity ?? 0), 0);
   let c = card.totalCost;
-  if (k.boon === "merchant_charm") c = part(c, 85, 100);
-  if (k.boon === "hemp_monopoly") c -= 2 * units("Hemp");
+  if (blows(k, "merchant_charm")) c = part(c, 85, 100);
+  if (blows(k, "hemp_monopoly")) c -= 2 * units("Hemp");
   if (k.curios.includes("silkworm_basket")) c -= units("Silk");
   if (lit(k, "loom", 1)) c -= units("Hemp", "Silk");
   if (k.modules.includes("kiln_cellar"))
@@ -220,19 +244,22 @@ function cardRule(k: Kit, card: ResourceCard) {
   return Math.max(0, c);
 }
 
-function wageRule(k: Kit, type: string) {
+// trades is how many different trades the crew counts when the wage is asked.
+function wageRule(k: Kit, type: string, trades: number) {
   let w = WAGE[type];
-  if (k.boon === "master_apprentice") w = part(w, 1, 2);
+  if (blows(k, "master_apprentice")) w = part(w, 1, 2);
   if (k.modules.includes("artisans_workshop")) w = part(w, 120, 100);
   if (lit(k, "crew", 1)) w = part(w, 90, 100);
   if (k.curios.includes("rice_wine_cask")) w = Math.max(0, w - 2);
+  if (k.modules.includes("family_quarters"))
+    w = Math.max(0, w - Math.min(4, trades));
   return w;
 }
 
 function taxRule(s: GameState, k: Kit, profit: number) {
   if (profit <= 0) return 0;
   if (k.curios.includes("lacquer_ledger") && s.orderCount >= 3) return 0;
-  let points = k.boon === "tax_shelter" ? 5 : 10;
+  let points = blows(k, "tax_shelter") ? 5 : 10;
   if (k.trait === "customs_house") points += 5;
   if (lit(k, "ledger", 1)) points -= 2;
   let t = part(profit, points, 100);
@@ -243,14 +270,14 @@ function taxRule(s: GameState, k: Kit, profit: number) {
 
 // Raid odds in points, as a plain number.
 function oddsRule(s: GameState, k: Kit) {
-  if (k.quiet || k.covered || k.ward) return 0;
+  if (k.quiet || k.covered || k.ward || k.trait === "divine_wind") return 0;
   const tier = TIER[s.difficulty];
   let p: number = tier.odds[s.currentRound > tier.rounds / 2 ? 1 : 0];
   if (s.brokerTippedPirates) p += 8;
   if (k.trait === "pirate_waters") p += 10;
   if (k.origin === "smuggler") p += 5;
   if (k.seal >= 5) p += 5;
-  if (k.boon === "deep_sea_escort_pact") p *= 0.5;
+  if (blows(k, "deep_sea_escort_pact")) p *= 0.5;
   if (k.modules.includes("persian_dome_compass")) p *= 0.7;
   if (lit(k, "southern_seas", 1)) p *= 0.9;
   if (k.ships >= 2 && p > 5)
@@ -258,9 +285,19 @@ function oddsRule(s: GameState, k: Kit) {
   return p;
 }
 
+// What a round without an escort leaves in the purse, raided or not.
+function raidRule(s: GameState, k: Kit, struck: boolean) {
+  if (!struck) return s.money + (k.curios.includes("cricket_cage") ? 8 : 0);
+  if (blows(k, "borrowed_arrows")) return s.money + 40;
+  if (s.money <= 0) return s.money;
+  return k.modules.includes("watertight_bulkheads")
+    ? s.money - part(s.money, 1, 2)
+    : 0;
+}
+
 function escortRule(s: GameState, k: Kit) {
   let halves = 0;
-  if (k.boon === "deep_sea_escort_pact") halves++;
+  if (blows(k, "deep_sea_escort_pact")) halves++;
   if (k.curios.includes("monsoon_pennant")) halves++;
   if (k.warship) halves++;
   return part(
@@ -274,12 +311,13 @@ function upkeepRule(s: GameState, k: Kit) {
   let u: number = TIER[s.difficulty].upkeep;
   if (k.seal >= 1) u += 3;
   if (k.modules.includes("overdrive_engine")) u += 10;
+  if (k.trait === "dry_island") u += 5;
   if (k.curios.includes("lacquered_hull")) u -= 4;
   return u;
 }
 
 function upgradeRule(s: GameState, k: Kit) {
-  if (s.shipLevel >= 3) return 0;
+  if (s.shipLevel >= (k.origin === "wind_keeper" ? 2 : 3)) return 0;
   let c = [15, 25, 40][s.shipLevel];
   if (k.modules.includes("bulk_hauler")) c += 15;
   if (k.origin === "shipwrights_daughter") c -= 10;
@@ -362,7 +400,7 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
   });
   s.currentRound = int(rng, 1, s.maxRounds);
   s.money = pick(rng, [0, 1, 7, int(rng, 0, 60), int(rng, 0, 900), -12]);
-  s.shipLevel = int(rng, 0, 3);
+  s.shipLevel = int(rng, 0, origin === "wind_keeper" ? 2 : 3);
   s.orderCount = int(rng, 0, 4);
   s.rumorsThisRound = rng() < 0.6 ? 0 : int(rng, 1, 3);
   s.originRerollLeg = int(rng, 0, 3);
@@ -379,7 +417,21 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
       E.equipModule(s, m, slot, logs);
     } else E.equipModule(s, m, null, logs);
   }
-  const boon: Boon | null = rng() < 0.9 ? pick(rng, BOONS) : null;
+  // A Wind Keeper may still have last round's boon, and never drafts it twice.
+  let wind: Boon | null = null;
+  if (origin === "wind_keeper" && rng() < 0.75) {
+    wind = pick(rng, BOONS);
+    E.applyBoon(s, wind, []);
+    carryWind(s, wind.id);
+    s.activeBoonId = null;
+  }
+  const boon: Boon | null =
+    rng() < 0.9
+      ? pick(
+          rng,
+          BOONS.filter((b) => b !== wind),
+        )
+      : null;
   if (boon) E.applyBoon(s, boon, []);
   const lines = NO_LINES();
   let curios: string[] = [];
@@ -395,6 +447,7 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
       ...s.equippedModules,
       ...CURIOS.filter((c) => s.curios.includes(c.id)),
       ...(boon ? [boon] : []),
+      ...(wind ? [wind] : []),
     ];
     for (const p of pieces) if (p.line) lines[p.line]++;
     s.burdens = some(
@@ -411,9 +464,13 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
         final: false,
         demand: { kind: "tribute", gold: int(rng, 20, 400) },
         edict: carried,
+        // The Emperor's demand once chosen; a fleet leaves none to choose.
+        ...(origin === "uncrowned_emperor" && !fleet
+          ? { terms: { other: null } }
+          : {}),
       },
     ];
-    if (now) edict = carried;
+    if (now && origin !== "uncrowned_emperor") edict = carried;
     if (rng() < 0.7) trait = pick(rng, CHART_TRAITS);
     s.chart = {
       leg: 1,
@@ -428,6 +485,7 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
 
   const k: Kit = {
     boon: boon?.id ?? null,
+    wind: wind?.id ?? null,
     modules: s.equippedModules.map((m) => m.id),
     curios,
     lines,
@@ -630,6 +688,7 @@ for (const horizon of [false, true]) {
           if (p.line) lines[p.line]++;
       const k: Kit = {
         boon: boon?.id ?? null,
+        wind: null,
         modules: s.equippedModules.map((m) => m.id),
         curios: [],
         lines,
@@ -683,7 +742,7 @@ for (const horizon of [false, true]) {
         }
       }
       for (const w of WORKER_TYPES)
-        same("wage", n, k, E.getHireCost(s, w.id), wageRule(k, w.id));
+        same("wage", n, k, E.getHireCost(s, w.id), wageRule(k, w.id, 0));
       for (const p of [-5, 0, 1, 99, 100, 777])
         same("income tax", n, k, E.calcIncomeTax(s, p), taxRule(s, k, p));
       same("raid odds", n, k, E.raidChance(s) * 100, oddsRule(s, k));
@@ -699,11 +758,14 @@ const exhaustive = compared;
 // ----- Random captains -----
 
 const seen = new Set<string>();
+let kilnBatches = 0;
+let kilnDoubled = 0;
 for (let n = 0; n < RANDOM_CASES; n++) {
   const { s, k, rng } = captain(n);
   for (const id of [k.boon, ...k.modules, ...k.curios, k.edict, k.trait])
     if (id) seen.add(id);
   for (const id of [k.origin, ...k.burdens]) if (id) seen.add(id);
+  if (k.wind && k.boon) seen.add("two winds");
   for (const [line, count] of Object.entries(k.lines)) {
     if (count >= 2) seen.add(`${line}:lit`);
     if (count >= 3) seen.add(`${line}:capstone`);
@@ -725,18 +787,26 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   const tipped = rng() < 0.4;
   if (tipped) s.revealedIntel = [{ item: goods[0], port: PORT, orderId: 5 }];
   const age = pick(rng, AGES);
+  // The board it hangs on, with another order beside it.
+  const rival = { ...orderOf(rng, 6), reward: int(rng, 1, 900) };
+  s.customerCards = rng() < 0.5 ? [o, rival] : [rival, o];
   const rule = saleRule(s, k, o, tipped);
   const quote = E.quoteOrder(s, o, age);
   same("freight", n, k, quote.freight, rule.freight);
   same("vat", n, k, quote.vat, rule.vat);
   same("payout", n, k, quote.payout + quote.commission, rule.pay);
+  same("save guard", n, k, +(rule.pay > 4 * o.reward), 0);
   if (o.isBrokerFavor) checkBroker(n, k, rule.pay, age, quote.commission);
   else same("broker cut on another order", n, k, quote.commission, 0);
   {
     const g = structuredClone(s);
-    g.customerCards = [o];
     for (const r of o.resources)
       g.inventory[r.type] = (g.inventory[r.type] ?? 0) + r.required!;
+    // With the goods aboard, the Empty Gourd may pay where it did not before.
+    const rule = saleRule(g, k, o, tipped);
+    const quote = E.quoteOrder(g, o, age);
+    same("payout", n, k, quote.payout + quote.commission, rule.pay);
+    same("save guard", n, k, +(rule.pay > 4 * o.reward), 0);
     const logs: LogLine[] = [];
     E.completeOrder(g, 5, logs, age);
     const said = (key: string) =>
@@ -759,6 +829,19 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     if (audited && !k.modules.includes("tax_evasion"))
       same("audit without the ledger", n, k, 1, 0);
     same("sale", n, k, g.orderCount, s.orderCount + 1);
+    same(
+      "reputation",
+      n,
+      k,
+      g.score - s.score,
+      rule.pay -
+        quote.commission -
+        (refunded ? 0 : rule.freight) +
+        (k.curios.includes("chicken_cup") &&
+        o.resources.some((r) => CHARTER.includes(r.type))
+          ? 12
+          : 0),
+    );
     for (const r of o.resources)
       same(
         "goods delivered",
@@ -774,11 +857,11 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     const g = structuredClone(s);
     g.money = 5000;
     let bill = 0;
-    for (const w of WORKER_TYPES) {
-      const wage = wageRule(k, w.id);
+    for (const [trades, w] of WORKER_TYPES.entries()) {
+      const wage = wageRule(k, w.id, trades);
       same("wage", n, k, E.getHireCost(g, w.id), wage);
       E.hireWorker(g, w.id, []);
-      bill += wage;
+      bill += wageRule(k, w.id, WORKER_TYPES.length);
       const skilled =
         k.trait === "guild_hall" ||
         (k.curios.includes("weavers_thimble") &&
@@ -793,13 +876,35 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     const wasSkilled = hand.isSkilled;
     hand.task = "Brocade";
     const extra =
-      (k.boon === "artisan_inspiration" ? 1 : 0) +
+      (blows(k, "artisan_inspiration") ? 1 : 0) +
       (k.modules.includes("artisans_workshop") ? 1 : 0) +
       (lit(k, "crew", 2) ? 1 : 0);
     const held = g.inventory.Brocade ?? 0;
+    // Beside it, a batch from the kiln, which one boon may double.
+    const other = g.workers[w.id === "potter" ? "coppersmith" : "potter"][0];
+    other.task = pick(rng, CHARTER);
+    const kiln = other.task;
+    const kilnHeld = g.inventory[kiln] ?? 0;
+    const kilnMade = (other.isSkilled ? 2 : 1) + extra;
+    const silk = g.inventory.Silk ?? 0;
     E.processProduction(g, []);
     const made = (wasSkilled ? 2 : 1) + extra;
     same("production", n, k, (g.inventory.Brocade ?? 0) - held, made);
+    const fired = (g.inventory[kiln] ?? 0) - kilnHeld;
+    if (blows(k, "kiln_transmutation")) {
+      kilnBatches++;
+      if (fired === 2 * kilnMade) kilnDoubled++;
+      else same("production", n, k, fired, kilnMade);
+    } else same("production", n, k, fired, kilnMade);
+    same(
+      "silk spun",
+      n,
+      k,
+      (g.inventory.Silk ?? 0) - silk,
+      k.modules.includes("mulberry_deck")
+        ? Math.min(3, 1 + part(silk, 1, 4))
+        : 0,
+    );
     const after = k.curios.includes("foremans_whistle") ? 1 : 2;
     same("promotion", n, k, +hand.isSkilled, +(wasSkilled || made >= after));
     const upkeep = upkeepRule(s, k);
@@ -837,10 +942,15 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     E.resolvePirateAttack(g, []);
     if (!barred)
       same("escort holds", n, k, g.money, s.money - escortRule(s, k));
-    else if (oddsRule(s, k) === 0)
-      same("no raid at no odds", n, k, g.money, s.money);
-    else if (g.money !== s.money)
-      same("a raid takes the purse", n, k, g.money, Math.min(0, s.money));
+    // Then the same captain without one.
+    const bare = structuredClone(s);
+    const logs: LogLine[] = [];
+    E.resolvePirateAttack(bare, logs);
+    const struck = logs.some(
+      (l) => typeof l !== "string" && /^pirates\.(lost|arrows)/.test(l.key),
+    );
+    if (oddsRule(s, k) === 0) same("no raid at no odds", n, k, +struck, 0);
+    same("a raid takes the purse", n, k, bare.money, raidRule(s, k, struck));
   }
 
   // Rumors: the price quoted, the price paid and the number that arrive.
@@ -879,11 +989,15 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     const a = s.assessments[0];
     const gold = a.demand.kind === "tribute" ? a.demand.gold : 0;
     const scale = demandRule(k);
-    const unit = BigInt(10) ** BigInt(10);
-    const due = Number((BigInt(gold) * scale + unit - BigInt(1)) / unit);
+    // The Emperor pays a quarter more for the choice, on top of every rule.
+    const whole = scale * BigInt(a.terms ? 125 : 100);
+    const unit = BigInt(10) ** BigInt(12);
+    const due = Number((BigInt(gold) * whole + unit - BigInt(1)) / unit);
     const got = scaledDemand(s, a);
     same("demand", n, k, got.kind === "tribute" ? got.gold : -1, due);
     same("demand scale", n, k, demandScale(s), Number(scale) / 1e10);
+    const toll = k.origin === "dragon_debtor" ? 50 : 0;
+    same("dragon king", n, k, E.dragonKingDue(s), toll);
     // A demand counted in orders always moves when a rule says it does.
     const count = int(rng, 2, 6);
     const feat = scaledDemand(s, {
@@ -892,7 +1006,7 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     });
     const asked =
       feat.kind === "feat" && feat.feat === "orders" ? feat.count : 0;
-    const k10 = Number(scale) / 1e10;
+    const k10 = Number(whole) / 1e12;
     const felt = k10 >= 1.1 ? asked > count : k10 <= 0.9 ? asked < count : true;
     same("a counted demand moves", n, k, +(felt && asked >= 1), 1);
     same(
@@ -933,7 +1047,7 @@ for (let n = 0; n < BOARD_CASES; n++) {
   s.portOfCall = k.trait ? PORT : null;
   E.startPhase1(s, { seedBase: s.seedBase }, []);
   same("cargo lots", n, k, s.resourceCards.length, lots);
-  same("Farsight", n, k, s.revealedIntel.length, k.boon === "farsight" ? 1 : 0);
+  same("Farsight", n, k, s.revealedIntel.length, blows(k, "farsight") ? 1 : 0);
   same("rumors reset", n, k, s.rumorsThisRound, 0);
   s.assessments = s.assessments.filter((a) => a.demand.kind !== "levy");
   E.startPhase2(s, { seedBase: s.seedBase }, []);
@@ -945,7 +1059,7 @@ for (let n = 0; n < BOARD_CASES; n++) {
     s.customerCards.length - mandate,
     size -
       (k.seal >= 3 ? 1 : 0) +
-      (k.boon === "merchants_converge" ? 1 : 0) +
+      (blows(k, "merchants_converge") ? 1 : 0) +
       (k.curios.includes("teahouse_token") ? 1 : 0),
   );
   same(
@@ -973,8 +1087,13 @@ for (let n = 0; n < BOARD_CASES; n++) {
     n,
     k,
     offered.length,
-    k.edict === "ministry_of_rites" ? 0 : 3,
+    k.edict === "ministry_of_rites"
+      ? 0
+      : k.curios.includes("incense_clock")
+        ? 4
+        : 3,
   );
+  same("the blowing boon", n, k, +offered.includes(k.wind ?? ""), 0);
   s.money = 100;
   const fee = rerollRule(s, k);
   E.swapBoonChoices(s, []);
@@ -1000,7 +1119,9 @@ suite("every order pays what the cards promise");
 check("freight", "freight follows every discount, floor, cap and edict");
 check("vat", "VAT follows every halving and doubling");
 check("payout", "every bonus and cut lands on the goods it names, in turn");
+check("save guard", "no stack of bonuses passes what the save guard allows");
 check("sale", "a completed order moves exactly the quoted Gold");
+check("reputation", "Reputation moves by the profit, and the Chicken Cup's 12");
 check("goods delivered", "a completed order takes exactly its goods");
 check("refund without a crane", "only a Salvage Crane refunds freight");
 check("audit without the ledger", "only a Tax Evasion Ledger is audited");
@@ -1020,6 +1141,14 @@ check("market price", "every lot costs what its discounts say");
 check("wage", "every wage follows its cuts and surcharges");
 check("skilled hire", "hires arrive skilled only when a card says so");
 check("production", "every artisan makes the promised extra");
+check("silk spun", "only a Mulberry Deck spins Silk, 1 to 3 by the hold");
+test("Kiln Transmutation doubles about half of its batches", () => {
+  const share = kilnDoubled / kilnBatches;
+  assert(
+    kilnBatches > 200 && Math.abs(share - 0.5) < 0.08,
+    `${kilnDoubled} of ${kilnBatches}`,
+  );
+});
 check("promotion", "artisans are promoted when the cards say");
 check("upkeep", "maintenance follows the tier, seal, module and curio");
 check("bills paid", "Settlement charges exactly those wages and that upkeep");
@@ -1033,7 +1162,10 @@ check("escort", "an escort costs its share, halved as promised");
 check("escort hired", "hiring charges the quote, unless the Envoy forbids it");
 check("escort holds", "a hired escort means no raid");
 check("no raid at no odds", "no odds means no raid");
-check("a raid takes the purse", "a raid takes the whole purse and no more");
+check(
+  "a raid takes the purse",
+  "a raid takes the purse, or what the ship lets it, and a quiet night pays the cricket",
+);
 check("rumor price", "rumors are quoted at their price");
 check("rumors sold", "and in their number");
 check("rumors paid", "and charged at that price, for what the Broker had");
@@ -1044,6 +1176,7 @@ check("reroll", "a boon reroll costs what the seal, origin and signal say");
 suite("demands and boards");
 check("demand", "a demand is scaled by every rule and rounded up once");
 check("demand scale", "the scale is the product of every rule");
+check("dragon king", "only the Debtor owes the Dragon King, 50 Gold a time");
 check(
   "a counted demand moves",
   "a counted demand moves whenever a rule moves it",
@@ -1055,7 +1188,11 @@ check("Farsight", "Farsight reveals one rumor, and nothing else does");
 check("rumors reset", "the rumor count starts over each round");
 check("card numbers repeat", "no two orders share a number");
 check("a tip brings its order", "every rumor brings the order it promised");
-check("boons offered", "three boons are offered, or none on a round of Rites");
+check(
+  "boons offered",
+  "three boons are offered, four by the Incense Clock, or none on a round of Rites",
+);
+check("the blowing boon", "no draft offers the boon still blowing");
 check("no reroll", "a round of Rites sells no reroll");
 check("reroll paid", "a reroll is charged once, at that price");
 check("a reroll repeats", "a reroll shows only new boons");
@@ -1065,7 +1202,13 @@ test("every boon, module, curio, edict, trait, origin, burden and line", () => {
   const all = [...BOONS, ...MODULES, ...CURIOS, ...EDICTS, ...ORIGINS].map(
     (x) => x.id as string,
   );
-  all.push(...CHART_TRAITS, "under_watch", "owed_favor", "ill_repute");
+  all.push(
+    "two winds",
+    ...CHART_TRAITS,
+    "under_watch",
+    "owed_favor",
+    "ill_repute",
+  );
   for (const line of Object.keys(NO_LINES()))
     all.push(`${line}:lit`, `${line}:capstone`);
   const missed = all.filter((id) => !seen.has(id));

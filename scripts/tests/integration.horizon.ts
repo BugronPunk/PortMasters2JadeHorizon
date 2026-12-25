@@ -44,6 +44,7 @@ import {
   lineLit,
   purchaseCard,
   pendingTiding,
+  tidingChoicesFor,
   resolvePirateAttack,
   resolveTiding,
   scaledDemand,
@@ -102,12 +103,13 @@ function openRound(state: GameState, logs: LogLine[]): void {
     // offers alone; the stories themselves are covered in unit.horizon.
     const story = pendingTiding(state);
     if (story) {
-      const safe = story.choices.find((c) =>
+      const answers = tidingChoicesFor(state, story);
+      const safe = answers.find((c) =>
         c.outcomes.every((o) =>
           o.effects.every((effect) => effect.kind !== "curio"),
         ),
       );
-      resolveTiding(state, ctx, (safe ?? story.choices[0]).id, logs);
+      resolveTiding(state, ctx, (safe ?? answers[0]).id, logs);
     }
     setSail(state, logs);
   }

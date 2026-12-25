@@ -726,6 +726,7 @@ export function Lobby({
 
       <ChartHarborDialog
         {...windowProps("chart")}
+        me={me}
         legacy={legacy}
         onEnterRoom={onEnterRoom}
       />

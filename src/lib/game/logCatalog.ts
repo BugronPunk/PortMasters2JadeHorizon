@@ -103,6 +103,17 @@ export const LOG_CATALOG = {
     "🌤️ On these waters the voyage still completes, without the Emperor's commendation.",
     "🌤️ 在这片水域，航程仍可照常完成，只是没有朝廷嘉奖。",
   ),
+  "assessment.underWatchStays": msg(
+    {},
+    () => {
+      const b = byId(BURDENS, "under_watch");
+      return `${b.icon} You sail on Under Watch, and an exile stays watched: every Assessment demands 25% more until a Temple rite or a Tiding lifts it.`;
+    },
+    () => {
+      const b = byId(BURDENS, "under_watch");
+      return `${b.icon} 你在朝廷监视下继续航行。贬谪之身，监视不会自行解除：此后每次考核要求都提高25%，直到庙宇祈福或一则见闻解除。`;
+    },
+  ),
   "assessment.underWatch": msg(
     {},
     () => {
@@ -154,6 +165,16 @@ export const LOG_CATALOG = {
   "pirates.lostAll": gold(
     (n) => `🏴‍☠️ Pirates raided your hold! Lost all ${n} Gold.`,
     (n) => `🏴‍☠️ 海盗洗劫了你的船！损失全部 ${n} 金币。`,
+  ),
+  "pirates.lostHalf": gold(
+    (n) =>
+      `🏴‍☠️ Pirates raided your hold, but the Watertight Bulkheads held! Lost half your purse, ${n} Gold.`,
+    (n) => `🏴‍☠️ 海盗洗劫了你的船，幸有水密隔舱挡住！损失一半，共 ${n} 金币。`,
+  ),
+  "pirates.arrows": gold(
+    (n) =>
+      `🏹 Pirates loosed volley after volley into your straw decoys and fled. You sold the arrows for ${n} Gold.`,
+    (n) => `🏹 海盗朝你的草人连放数轮箭，无功而返。你把箭卖了 ${n} 金币。`,
   ),
   "pirates.clear": fixed(
     "🌊 Clear seas. No pirates sighted this round.",
@@ -256,6 +277,38 @@ export const LOG_CATALOG = {
   "origin.temple": fixed(
     "🏺 30 Gold goes to the temple before the first tide.",
     "🏺 第一潮之前，30 金币先敬了庙宇。",
+  ),
+  "origin.stars": fixed(
+    "🌌 The stars have paid you 20 Gold in passages already, and they show you open water where others see none.",
+    "🌌 凭观星引路，你已挣得 20 金币；旁人眼中的绝路，在你眼中皆是坦途。",
+  ),
+  "origin.dragonLoan": gold(
+    (n) =>
+      `🐉 The Dragon King lends you 100 Gold. He will collect ${n} at every Assessment.`,
+    (n) => `🐉 龙王借给你 100 金币。此后每次考核，他都会来收 ${n} 金币。`,
+  ),
+  "origin.winds": fixed(
+    "🎐 20 Gold buys the chimes that hold a wind for a second round.",
+    "🎐 20 金币换来一串风铃，能把每阵好风多留一个回合。",
+  ),
+  "origin.exile": fixed(
+    "🍂 You leave the court under every Burden it could lay on you. Those who trade with an exile pay well for the silence.",
+    "🍂 你背着朝廷能加的每一重负担离京。愿与贬谪之人往来的买家，出手格外大方。",
+  ),
+  "origin.heirlooms": msg(
+    { curios: list(curio) },
+    (p) =>
+      `🥀 What is left of the palace comes aboard: ${p.curios
+        .map((id) => `${byId(CURIOS, id).icon} ${byId(CURIOS, id).name}`)
+        .join(", ")}.`,
+    (p) =>
+      `🥀 宫中仅存的旧物随你登船：${p.curios
+        .map((id) => `${byId(CURIOS, id).icon} ${byId(CURIOS, id).nameZh}`)
+        .join("、")}。`,
+  ),
+  "origin.terms": fixed(
+    "🪑 No crown, but 30 Gold from those still loyal, and assessors who ask what terms you will accept. Choose them on the Sea Chart as each leg begins.",
+    "🪑 虽无冠冕，旧臣仍奉上 30 金币，考核使也要先问你愿应何种要求。每个航段开始时，请在海图上作出选择。",
   ),
 
   // ===== barter =====
@@ -589,6 +642,12 @@ export const LOG_CATALOG = {
     (p) =>
       `✅ ${byId(WORKER_TYPES, p.worker).labelZh}完成了 1 件 ${iconedZh(p.good)}！`,
   ),
+  "workers.transmuted": msg(
+    { good },
+    (p) =>
+      `🌈 Kiln Transmutation! That batch of ${iconed(p.good)} came out double.`,
+    (p) => `🌈 窑变！这一批 ${iconedZh(p.good)} 数量翻倍。`,
+  ),
   "workers.promoted": msg(
     { worker },
     (p) =>
@@ -661,6 +720,11 @@ export const LOG_CATALOG = {
     (p) => `✅ Installed ${byId(MODULES, p.module).name}!`,
     (p) => `✅ 已装配${byId(MODULES, p.module).nameZh}！`,
   ),
+  "modules.mulberry": msg(
+    { n: num },
+    (p) => `🐛 The Mulberry Deck spins ${p.n} ${iconed("Silk")}.`,
+    (p) => `🐛 桑蚕甲板吐丝，得 ${countedZh("Silk", p.n, ICONS.Silk)}。`,
+  ),
   "modules.full": fixed(
     "❌ No empty slots! Must swap.",
     "❌ 没有空槽了，需要换下一件。",
@@ -679,6 +743,17 @@ export const LOG_CATALOG = {
     (p) => {
       const e = byId(EDICTS, p.edict);
       return `${e.icon} ${e.nameZh}：${e.descZh}`;
+    },
+  ),
+  "boons.stillBlowing": msg(
+    { boon },
+    (p) => {
+      const b = byId(BOONS, p.boon);
+      return `🎐 Last round's boon still blows: ${b.icon} ${b.name}.`;
+    },
+    (p) => {
+      const b = byId(BOONS, p.boon);
+      return `🎐 上回合的福缘仍在生效：${b.icon} ${b.nameZh}。`;
     },
   ),
   "boons.compass": fixed(
@@ -787,6 +862,23 @@ export const LOG_CATALOG = {
     (p) => `💎 Exotic Treasures: +${p.percent}% Reward!`,
     (p) => `💎 蕃国奇珍：报酬 +${p.percent}%！`,
   ),
+  "bonus.auction": msg(
+    { percent: num },
+    (p) => `🌕 Moonlit Auction: +${p.percent}% Reward!`,
+    (p) => `🌕 月下竞宝：报酬 +${p.percent}%！`,
+  ),
+  "bonus.patchRobe": fixed(
+    "🥋 Hundred Patch Robe: +25% Reward!",
+    "🥋 百衲衣：报酬 +25%！",
+  ),
+  "bonus.emptyGourd": fixed(
+    "🫙 Empty Gourd: +10% Reward for the last of a good!",
+    "🫙 空葫芦：用尽一样货物，报酬 +10%！",
+  ),
+  "bonus.dryIsland": fixed(
+    "🏜️ Dry Island: +10% Reward!",
+    "🏜️ 无水之岛：报酬 +10%！",
+  ),
   "bonus.dragonKiln": fixed(
     "🔥 Dragon Kiln Ember: +10% Reward!",
     "🔥 龙窑余烬：报酬 +10%！",
@@ -818,6 +910,12 @@ export const LOG_CATALOG = {
   "bonus.pirateWaters": fixed(
     "🏴‍☠️ Pirate Waters: +20% Reward! The crossing is watched.",
     "🏴‍☠️ 海盗水域：报酬 +20%！这段航路有人盯着。",
+  ),
+  "bonus.exiledMinister": msg(
+    { percent: num },
+    (p) =>
+      `🍂 The Exiled Minister: +${p.percent}% Reward for the Burdens you carry!`,
+    (p) => `🍂 贬谪重臣：背负重担，报酬 +${p.percent}%！`,
   ),
   "bonus.silkCensor": fixed(
     "👘 The Silk Censor's Edict: this order pays 20% less.",
@@ -1040,6 +1138,18 @@ export const LOG_CATALOG = {
       return `${b.icon} 落下负担：${b.nameZh}。${b.descZh}`;
     },
   ),
+  // The same for the Exiled Minister, whom no Assessment frees of a Burden.
+  "burden.takenToStay": msg(
+    { burden },
+    (p) => {
+      const b = byId(BURDENS, p.burden);
+      return `${b.icon} Burden taken: ${b.name}. It stays until a Temple rite or a Tiding lifts it.`;
+    },
+    (p) => {
+      const b = byId(BURDENS, p.burden);
+      return `${b.icon} 落下负担：${b.nameZh}。直到庙宇祈福或一则见闻才能解除。`;
+    },
+  ),
   "burden.lifted": msg(
     { burden: text },
     (p) =>
@@ -1165,8 +1275,17 @@ export const LOG_CATALOG = {
   ),
   "assessment.collectsArrears": gold(
     (n) =>
-      `⚖️ The assessor also collects the ${n} Gold left unpaid from an earlier Tribute.`,
-    (n) => `⚖️ 考核使一并追缴此前未缴的贡金 ${n} 金币。`,
+      `⚖️ The assessor also collects the ${n} Gold left unpaid at an earlier Assessment.`,
+    (n) => `⚖️ 考核使一并追缴此前考核未缴的 ${n} 金币。`,
+  ),
+  "assessment.dragonAsks": gold(
+    (n) =>
+      `🐉 The Dragon King's collector waits beside the assessor for ${n} Gold.`,
+    (n) => `🐉 龙王的使者候在考核使身旁，要收 ${n} 金币。`,
+  ),
+  "assessment.dragonPaid": gold(
+    (n) => `🐉 The Dragon King takes his ${n} Gold.`,
+    (n) => `🐉 龙王收走了 ${n} 金币。`,
   ),
   "assessment.tributePaid": gold(
     (n) => `⚖️ Tribute paid: ${n} Gold to the Emperor's assessor.`,
@@ -1214,9 +1333,8 @@ export const LOG_CATALOG = {
   ),
   "assessment.stillOwe": msg(
     { owed: num, held: num },
-    (p) =>
-      `⚖️ You still owe ${p.owed} Gold from an unpaid Tribute and hold only ${p.held}.`,
-    (p) => `⚖️ 你仍欠缴贡金 ${p.owed} 金币，手中却只有 ${p.held}。`,
+    (p) => `⚖️ You also owe ${p.owed} Gold and hold only ${p.held}.`,
+    (p) => `⚖️ 你另欠 ${p.owed} 金币，手中却只有 ${p.held}。`,
   ),
   "assessment.arrearsPaid": gold(
     (n) => `⚖️ Arrears paid: ${n} Gold.`,
@@ -1231,6 +1349,39 @@ export const LOG_CATALOG = {
   "assessment.curioOffer": fixed(
     "🏺 The assessor offers a Jade Curio for a duty well done. Choose one to keep for the rest of the voyage.",
     "🏺 考核使念你尽职，赠你一件玉制珍玩。择一件随身，直至航程结束。",
+  ),
+  "assessment.curioDemanded": fixed(
+    "🏺 The court will let you sail on, for one of your own Jade Curios. Choose which to hand over.",
+    "🏺 朝廷准你继续航行，但要你交出一件玉制珍玩。请选择交出哪一件。",
+  ),
+  "assessment.noCurioToTake": fixed(
+    "🏺 You hold no working Jade Curio to hand over, so the court takes nothing.",
+    "🏺 你手中已无仍在生效的玉制珍玩，朝廷一无所取。",
+  ),
+  "curio.surrendered": msg(
+    { curio },
+    (p) => {
+      const c = byId(CURIOS, p.curio);
+      return `🏺 Jade Curio handed over: ${c.icon} ${c.name}.`;
+    },
+    (p) => {
+      const c = byId(CURIOS, p.curio);
+      return `🏺 已交出玉制珍玩：${c.icon} ${c.nameZh}。`;
+    },
+  ),
+  "curio.cricket": gold(
+    (n) =>
+      `🦗 The Cricket Cage sang all night and nobody slept on watch: +${n} Gold.`,
+    (n) => `🦗 蟋蟀彻夜长鸣，守夜人无一瞌睡：+${n} 金币。`,
+  ),
+  "curio.casket": gold(
+    (n) => `🐟 The Twin Carp Casket held ${n} Gold.`,
+    (n) => `🐟 双鲤信匣中另有 ${n} 金币。`,
+  ),
+  "curio.chickenCup": msg(
+    { reputation: num },
+    (p) => `🐓 Chicken Cup: +${p.reputation} Reputation.`,
+    (p) => `🐓 斗彩鸡缸杯：声望 +${p.reputation}。`,
   ),
   "curio.cicada": fixed(
     "🪲 The Jade Cicada sings: your creditors take what you hold, and the voyage sails on with 0 Gold.",
@@ -1393,6 +1544,20 @@ export const LOG_CATALOG = {
       `• Round ${p.round}${p.final ? " (final)" : ""}: ${describeDemand(p.demand)}`,
     (p) =>
       `• 第 ${p.round} 回合${p.final ? "（终局）" : ""}：${describeDemand(p.demand, "zh")}`,
+  ),
+  "assessments.termsLine": msg(
+    { round: num, final: flag, first: demand, second: demand },
+    (p) =>
+      `• Round ${p.round}${p.final ? " (final)" : ""}, your choice of two. ${describeDemand(p.first)}. Or ${describeDemand(p.second)}.`,
+    (p) =>
+      `• 第 ${p.round} 回合${p.final ? "（终局）" : ""}，二选一。${describeDemand(p.first, "zh")}；或${describeDemand(p.second, "zh")}。`,
+  ),
+  "assessments.termsSet": msg(
+    { round: num, demand },
+    (p) =>
+      `🪑 Your terms for the Round ${p.round} Assessment are set. ${describeDemand(p.demand)}.`,
+    (p) =>
+      `🪑 第 ${p.round} 回合朝廷考核的要求已定。${describeDemand(p.demand, "zh")}。`,
   ),
   "welcome.title": fixed(
     `⚓ Welcome to ${APP_NAME}!`,

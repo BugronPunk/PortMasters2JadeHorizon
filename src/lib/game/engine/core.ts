@@ -13,6 +13,7 @@ import {
   CURIOS,
   TRADE_LINES,
   type EdictId,
+  type OriginId,
   type TradeLineId,
 } from "../constants";
 import { createRng, type Rng } from "../rng";
@@ -61,6 +62,17 @@ export function fleetSpreadWide(state: GameState): boolean {
     f.epoch === state.voyageEpoch &&
     f.round === state.currentRound - 1
   );
+}
+
+// Whether this save sails in a Fleet Voyage: only a fleet ever writes these
+// hooks, and it writes them again for every voyage.
+export function sailsInFleet(state: GameState): boolean {
+  return [
+    state.formation,
+    state.fleetRole,
+    state.redSails,
+    state.fleetTalents,
+  ].some((hook) => hook?.epoch === state.voyageEpoch);
 }
 
 // [FLEET 06] The Fleet Role hook's readers. Only a Fleet Voyage sets
@@ -189,8 +201,22 @@ export function canPay(state: GameState, cost: number): boolean {
   return cost <= 0 || state.money >= cost;
 }
 
+// [HORIZON 07] Whether this captain sails as the given origin. Every origin
+// rule asks this, so no rule can reach a classic voyage.
+export function hasOrigin(state: GameState, id: OriginId): boolean {
+  return state.mode === "horizon" && state.origin === id;
+}
+
 export function hasModule(state: GameState, id: string): boolean {
   return state.equippedModules.some((m) => m.id === id);
+}
+
+// How many modules the ship can carry: one for each level, and one more with
+// Luban's Rule aboard [HORIZON 04]. Every screen that counts slots and every
+// install reads this. A ship that gives the Rule up keeps what it carries, so
+// it can hold more than this until a module is swapped.
+export function moduleSlots(state: GameState): number {
+  return state.shipLevel + (hasCurio(state, "lubans_rule") ? 1 : 0);
 }
 
 // [HORIZON 04] Whether a Jade Curio is aboard and still working. A once per
@@ -205,7 +231,7 @@ export function hasCurio(state: GameState, id: string): boolean {
 // [HORIZON 05] Every Trade Line count for this captain. Only a Horizon Voyage
 // counts: each equipped module and each curio aboard is one piece for the
 // whole voyage, and the boon drafted this round is one piece until the round
-// ends. A spent curio still sits in the collection and still counts; its own
+// ends, or the round after for the Wind Keeper. A spent curio still sits in the collection and still counts; its own
 // effect is what stopped, not its place in the line. A classic voyage always
 // reads all zeroes, which is what keeps every line bonus off its prices.
 export function lineCounts(state: GameState): Record<TradeLineId, number> {
@@ -219,10 +245,10 @@ export function lineCounts(state: GameState): Record<TradeLineId, number> {
     const curio = CURIOS.find((c) => c.id === id);
     if (curio?.line) counts[curio.line] += 1;
   }
-  const boon = state.activeBoonId
-    ? BOONS.find((b) => b.id === state.activeBoonId)
-    : undefined;
-  if (boon?.line) counts[boon.line] += 1;
+  for (const id of [state.activeBoonId, state.windBoonId]) {
+    const boon = id ? BOONS.find((b) => b.id === id) : undefined;
+    if (boon?.line) counts[boon.line] += 1;
+  }
   return counts;
 }
 
@@ -239,11 +265,7 @@ export function lineThresholds(
   state: GameState,
   line: TradeLineId,
 ): { first: 1 | 2; capstone: 2 | 3 } {
-  if (
-    state.mode === "horizon" &&
-    state.origin === "silk_heiress" &&
-    line === "loom"
-  )
+  if (hasOrigin(state, "silk_heiress") && line === "loom")
     return { first: 1, capstone: 2 };
   return { first: 2, capstone: 3 };
 }
@@ -264,11 +286,13 @@ export function lineLit(
 
 // [HORIZON 03] The edict in force this round: the one carried by the
 // Assessment that falls on the current round, or null on every other round
-// and on any classic voyage (whose assessments list is always empty). Read by
+// and on any classic voyage (whose assessments list is always empty). It is
+// also always null for the Uncrowned Emperor, whom no Edict binds. Read by
 // the functions that price what an edict touches, so a quote and the charge
 // it describes can never disagree.
 export function activeEdict(state: GameState): EdictId | null {
-  if (state.mode !== "horizon") return null;
+  if (state.mode !== "horizon" || hasOrigin(state, "uncrowned_emperor"))
+    return null;
   const a = (state.assessments ?? []).find(
     (x) => x.round === state.currentRound,
   );

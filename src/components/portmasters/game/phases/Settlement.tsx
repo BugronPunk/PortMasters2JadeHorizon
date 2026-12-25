@@ -7,23 +7,28 @@ import { QuantityInput } from "@/components/ui/quantityInput";
 import { WORKER_TYPES, edictById } from "@/lib/game/constants";
 import { useLocale, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
+import { entityNameZh } from "@/lib/i18n/pricingText";
 import { uiString } from "@/lib/i18n/strings";
 import { roundsFor } from "@/lib/game/difficulty";
 import {
-  arrearsDue,
   assessmentGoldNeeded,
   currentAssessment,
-  describeArrears,
+  activeChartTrait,
+  activeEdict,
   describeDemand,
+  describeDues,
   escortAvailable,
   escortCost as escortCostFor,
   finishSettlement,
   fleetEscortCoversPort,
   fleetEscortNear,
   getHireCost,
+  hasModule,
   hireEscort,
   maintenanceDue,
+  maintenanceExtras,
   raidChance,
+  raidOutcome,
   resolvePirateAttack,
   scaledDemand,
 } from "@/lib/game/engine";
@@ -51,6 +56,10 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
   const zh = locale === "zh";
   const escortCost = escortCostFor(game);
   const raidPct = Math.round(raidChance(game) * 100);
+  // With no raid to fear, sailing on is the plain choice and says so.
+  const safe = raidChance(game) === 0;
+  const raid = raidOutcome(game);
+  const windGuards = activeChartTrait(game) === "divine_wind";
   const leak = game.brokerTippedPirates;
   // [HORIZON 03] The Admiralty Envoy closes the harbor to escorts this round.
   const canEscort = escortAvailable(game);
@@ -93,18 +102,29 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
         title={zh ? "前方海盗出没" : "Pirate Waters Ahead"}
         lead={
           zh
-            ? "本回合费用结算前，你的船队需要穿越险域。雇佣护航可确保安全通过，或冒险省下这笔钱。"
-            : "Before this round's bills come due, your ship has to clear open water. Hire an escort to sail through safely, or risk it and save the Gold."
+            ? safe
+              ? "本回合费用结算前，你的船队需要穿越险域。"
+              : "本回合费用结算前，你的船队需要穿越险域。雇佣护航可确保安全通过，或冒险省下这笔钱。"
+            : safe
+              ? "Before this round's bills come due, your ship has to clear open water."
+              : "Before this round's bills come due, your ship has to clear open water. Hire an escort to sail through safely, or risk it and save the Gold."
         }
       />
-      {(leak || assessmentNote || fleetCover) && (
+      {(leak || assessmentNote || fleetCover || windGuards) && (
         <div className="grid w-full max-w-[44rem] gap-2 text-left">
           {fleetCover && (
             <Notice tone="jade" icon="🛡️" data-fleet-escort>
               {fleetCover}
             </Notice>
           )}
-          {leak && (
+          {windGuards && (
+            <Notice tone="jade" icon="🌪️">
+              {zh
+                ? "神风守着这片海湾，本回合海盗袭扰不到此处，无需雇佣护航。"
+                : "The Divine Wind guards this bay. No raid can reach you this round, so there is no need for an escort."}
+            </Notice>
+          )}
+          {leak && !windGuards && (
             <Notice tone="amber" icon="🕵️">
               {zh
                 ? "有牙行暗通海盗泄露了你的位置，袭扰概率已计入。"
@@ -150,7 +170,7 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
           <Button
             size="lg"
             className="w-full"
-            variant={canEscort ? "default" : "secondary"}
+            variant={canEscort && !safe ? "default" : "secondary"}
             disabled={!canEscort}
             onClick={() => act((g, l) => hireEscort(g, l))}
           >
@@ -160,26 +180,44 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
               : uiString("escorts_forbidden", locale)}
           </Button>
         </div>
-        <div className="pm-card" data-tone="rose">
+        <div className="pm-card" data-tone={safe ? "jade" : "rose"}>
           <StatTile
-            tone="rose"
-            icon={<Skull />}
+            tone={safe ? "jade" : "rose"}
+            icon={safe ? <ShieldCheck /> : <Skull />}
             label={zh ? "海盗发现你的概率" : "Chance pirates find you"}
             value={`${raidPct}%`}
           />
           <p className="pm-wrap flex-1 text-xs text-muted-foreground">
-            {zh
-              ? "一旦被发现，海盗会夺走你船上的全部金币。"
-              : "If they do, they take all the Gold you have aboard."}
+            {safe
+              ? zh
+                ? "本回合没有海盗能找到你，金币分文无忧。"
+                : "No pirates can find you this round, so your Gold is safe."
+              : raid.left > 0
+                ? zh
+                  ? `草船借箭：海盗若来，分文夺不走，留下的箭还能卖得 ${raid.left} 金币。`
+                  : `Borrowed Arrows: if they do, they take nothing, and their arrows sell for ${raid.left} Gold.`
+                : hasModule(game, "watertight_bulkheads")
+                  ? zh
+                    ? `一旦被发现，水密隔舱只容海盗夺走你一半的金币，即 ${raid.taken} 金币。`
+                    : `If they do, your Watertight Bulkheads hold them to half your Gold: ${raid.taken}.`
+                  : zh
+                    ? "一旦被发现，海盗会夺走你船上的全部金币。"
+                    : "If they do, they take all the Gold you have aboard."}
           </p>
           <Button
             size="lg"
             className="w-full"
-            variant="secondary"
+            variant={safe ? "default" : "secondary"}
             onClick={() => act((g, l) => resolvePirateAttack(g, l))}
           >
-            <Skull />
-            {zh ? "冒险出航" : "Set Sail Anyway"}
+            {safe ? <ShieldCheck /> : <Skull />}
+            {safe
+              ? zh
+                ? "扬帆启航"
+                : "Set Sail"
+              : zh
+                ? "冒险出航"
+                : "Set Sail Anyway"}
           </Button>
         </div>
       </Grid>
@@ -221,6 +259,7 @@ function SettlementBills({
   // [HORIZON 04] The figure the round actually charges: the Lacquered Hull
   // curio lowers maintenance, and the bill shown has to match the bill paid.
   const maintCost = maintenanceDue(game);
+  const extras = maintenanceExtras(game);
   const totalDue = wagesDue + maintCost;
   const canAfford = game.money >= totalDue;
   const balanceAfter = game.money - totalDue;
@@ -229,7 +268,7 @@ function SettlementBills({
   // demand is shown here, where the captain can still do something about it.
   const assessment = currentAssessment(game);
   const assessmentDemand = assessment ? scaledDemand(game, assessment) : null;
-  const assessmentEdict = assessment ? edictById(assessment.edict) : undefined;
+  const assessmentEdict = edictById(activeEdict(game));
 
   const myRequest = aid.requests.find((r) => r.fromUserId === myUserId);
   const otherRequests = aid.requests.filter((r) => r.fromUserId !== myUserId);
@@ -294,23 +333,16 @@ function SettlementBills({
             <span>
               🔧{" "}
               <Term term="Maintenance">{uiString("maintenance", locale)}</Term>
-              {game.maintenancePenalty > 0 && (
-                <span className="block text-xs">
-                  {zh ? (
-                    <>
-                      ↳ 基础 {game.fixedCost} 金币 +{" "}
-                      <Term term="Overdrive Engine">超载引擎</Term>罚金{" "}
-                      {game.maintenancePenalty} 金币
-                    </>
-                  ) : (
-                    <>
-                      ↳ Base {game.fixedCost} Gold +{" "}
-                      <Term term="Overdrive Engine">Overdrive Engine</Term>{" "}
-                      penalty {game.maintenancePenalty} Gold
-                    </>
-                  )}
+              {extras.map((extra) => (
+                <span key={extra.name} className="block text-xs">
+                  ↳{" "}
+                  <Term term={extra.name}>
+                    {zh ? (entityNameZh(extra.name) ?? extra.name) : extra.name}
+                  </Term>{" "}
+                  {extra.gold > 0 ? `+${extra.gold}` : `−${-extra.gold}`}{" "}
+                  {uiString("gold", locale)}
                 </span>
-              )}
+              ))}
             </span>
             <span className="pm-num">
               {maintCost} {uiString("gold", locale)}
@@ -373,11 +405,14 @@ function SettlementBills({
             <p className="pm-wrap text-sm font-semibold">
               {describeDemand(assessmentDemand, locale)}
             </p>
-            {arrearsDue(game) > 0 && (
-              <p className="pm-wrap text-sm font-semibold text-vermilion-ink">
-                {describeArrears(arrearsDue(game), locale)}
+            {describeDues(game, locale).map((line) => (
+              <p
+                key={line}
+                className="pm-wrap text-sm font-semibold text-vermilion-ink"
+              >
+                {line}
               </p>
-            )}
+            ))}
             <p className="pm-wrap text-xs text-muted-foreground">
               {zh
                 ? "在工钱和维护费结算后检查。"

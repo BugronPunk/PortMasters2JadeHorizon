@@ -16,6 +16,8 @@ import { run as quickStart } from "./scenarios/quickStart";
 import { run as notificationCap } from "./scenarios/notificationCap";
 import { run as multiplayerReadyGate } from "./scenarios/multiplayerReadyGate";
 import { run as soloVoyage } from "./scenarios/soloVoyage";
+import { run as origins } from "./scenarios/origins";
+import { run as setupAndNews } from "./scenarios/setupAndNews";
 import { run as reloadMidVoyage } from "./scenarios/reloadMidVoyage";
 import { run as leaving } from "./scenarios/leaving";
 import { run as rapidActions } from "./scenarios/rapidActions";
@@ -48,6 +50,8 @@ async function main() {
     await notificationCap(server.baseUrl);
     await multiplayerReadyGate(server.baseUrl);
     await soloVoyage(server.baseUrl);
+    await origins(server.baseUrl);
+    await setupAndNews(server.baseUrl);
     await reloadMidVoyage(server.baseUrl);
     await leaving(server.baseUrl);
     await rapidActions(server.baseUrl);

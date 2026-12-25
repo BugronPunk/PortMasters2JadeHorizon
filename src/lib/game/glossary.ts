@@ -14,6 +14,7 @@ import {
   EDICTS,
   MODULES,
   ORIGINS,
+  originSummary,
   PORTS_TIER0,
   PORTS_TIER1,
   PORTS_TIER2,
@@ -21,6 +22,7 @@ import {
 } from "./constants";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "./difficulty";
 import { SEALS, sealRoman } from "./seals";
+import { CHART_TRAIT_INFO, STANDING_TRAITS } from "./types";
 
 // The pirate and escort entries quote the spread across every tier, read from
 // the tier table itself, since one fixed figure was only ever true on the
@@ -30,19 +32,23 @@ const calmest = DIFFICULTIES[DIFFICULTY_ORDER[0]];
 const roughest = DIFFICULTIES[DIFFICULTY_ORDER[DIFFICULTY_ORDER.length - 1]];
 const roughestRaid = roughest.pirateChance[roughest.pirateChance.length - 1];
 
+// The ports known for a good, in one phrase: "Quanzhou, Fuzhou, and Wenzhou".
+function soldAt(good: string): string {
+  const names = COMMODITIES[good].ports.map((p) => p.replace(/ Port$/, ""));
+  return names.length < 3
+    ? names.join(" and ")
+    : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
 export const GLOSSARY: Record<string, string> = {
   // Raw materials
   Hemp: "A cheap raw material, bought at port. Weavers turn it into Linen Clothes, or combine it with Silk for Cotton Clothes.",
   Silk: "A pricier raw material. Goes into Cotton Clothes, Brocade, and Sachets, plus Foreign Balm and Pearl String once the final tier of goods opens. Most of the high value recipes need it.",
   Tea: "A raw material used only in Sachets, alongside Silk.",
-  "Porcelain Clay":
-    "A mid priced raw material found at Quanzhou, Fuzhou, and Wenzhou once the first new tier of goods opens. Potters fire 3 Porcelain Clay into Celadon Ware.",
-  "Copper Ore":
-    "A mid priced raw material found at Guangzhou and Goryeo once the first new tier of goods opens. Coppersmiths cast 3 Copper Ore into a Bronze Mirror.",
-  Spices:
-    "A rare southern raw material from Srivijaya, Dashi, and Calicut once the final tier of goods opens. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.",
-  Pearls:
-    "The costliest raw material, traded at Guangzhou, Srivijaya, and Calicut once the final tier of goods opens. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.",
+  "Porcelain Clay": `A mid priced raw material found at ${soldAt("Porcelain Clay")} once the first new tier of goods opens. Potters fire 3 Porcelain Clay into Celadon Ware.`,
+  "Copper Ore": `A mid priced raw material found at ${soldAt("Copper Ore")} once the first new tier of goods opens. Coppersmiths cast 3 Copper Ore into a Bronze Mirror.`,
+  Spices: `A rare southern raw material from ${soldAt("Spices")} once the final tier of goods opens. Perfumers blend 2 Spices with 1 Silk into Foreign Balm.`,
+  Pearls: `The costliest raw material, traded at ${soldAt("Pearls")} once the final tier of goods opens. Jewelers pair 2 Pearls with 1 Silk into a Pearl String.`,
 
   // Finished goods
   "Linen Clothes":
@@ -93,7 +99,7 @@ export const GLOSSARY: Record<string, string> = {
     "Raises your module slots and gives a flat discount on freight costs. Upgraded at the Shipyard.",
   Wages:
     "What your hired artisans cost per round, paid at Settlement whether they produced anything or not.",
-  Boon: "A bonus you draft at the start of each round, lasting that round only. It's picked personally, so your three choices differ from everyone else's.",
+  Boon: "A bonus you draft at the start of each round, lasting that round only. It's picked personally, so your three choices differ from everyone else's. The Wind Keeper's boons last a second round.",
   "Trade Line":
     "A family of boons, modules, and curios built around one trade. A Horizon captain counts every equipped module and every curio aboard that belongs to that line, plus the boon drafted this round: two pieces light the line's first bonus, and a third lights its capstone, unless an origin says otherwise.",
   Module:
@@ -121,13 +127,13 @@ export const GLOSSARY: Record<string, string> = {
   Levy: "An Imperial Assessment that places an order on your trade board for goods delivered to a named port. Clearing that order clears the Levy, and it is exempt from VAT.",
   Feat: "An Imperial Assessment of the round itself: complete a set number of trade orders, or hold a set amount of Gold once the wages and maintenance for the round are paid.",
   Edict:
-    "A rule announced with an Imperial Assessment and held for that whole round. An Edict can double freight or VAT, shrink the market, forbid escorts, thin Silk orders, or cancel the boon draft.",
+    "A rule announced with an Imperial Assessment and held for that whole round. An Edict can double freight or VAT, shrink the market, forbid escorts, thin Silk orders, or cancel the boon draft. No Edict binds the Uncrowned Emperor.",
   Burden:
-    "A lasting drawback carried after a failed Assessment or a hard bargain at sea, until an Assessment, a Temple rite, or a Tiding lifts it. The three are Under Watch, Owed a Favor, and Ill Repute.",
+    "A lasting drawback carried after a failed Assessment or a hard bargain at sea, until an Assessment, a Temple rite, or a Tiding lifts it. The three are Under Watch, Owed a Favor, and Ill Repute. No Assessment lifts one from the Exiled Minister.",
   "Jade Curios":
-    "A personal reward for passing an Imperial Assessment: choose one of three, or two under Seal VII, and it stays aboard for the rest of the voyage. The Ship tab lists the curios you carry and marks any already spent.",
+    "A personal reward for passing an Imperial Assessment: choose one of three, or two under Seal VII, and it stays aboard for the rest of the voyage. The Ship tab lists the curios you carry and marks any already spent. The Fallen Prince hands one over instead.",
   "The Sea Chart":
-    "The first screen of every Horizon round. It shows this leg's port cards in columns, one per round, and every card names the ports it can lead to next. Choose one port of call before setting sail; the final column holds the Assessment port alone.",
+    "The first screen of every Horizon round. It shows this leg's port cards in columns, one per round, and every card names the ports it can lead to next. Choose one port of call before setting sail; the final column holds the Assessment port alone. The Star Reader may choose any port in the next column.",
   Tiding:
     "A short story waiting at some chart stops. After choosing that port, pick one of its answers; the stakes and their odds are listed on the card, and the outcome is rolled once and recorded. Set Sail stays closed until the story is answered.",
   "Port of Call":
@@ -164,6 +170,11 @@ export const GLOSSARY: Record<string, string> = {
     "An order backed by a Broker's Whisper you gathered earlier this round, guaranteed to appear on your board.",
 };
 
+// [HORIZON 02] The three traits that belong to one port each.
+for (const [port, trait] of Object.entries(STANDING_TRAITS)) {
+  const info = CHART_TRAIT_INFO[trait];
+  GLOSSARY[info.name] = `A port trait found only at ${port}. ${info.desc}`;
+}
 for (const b of BOONS) GLOSSARY[b.name] = b.desc;
 for (const m of MODULES) GLOSSARY[m.name] = m.desc;
 for (const c of CURIOS) GLOSSARY[c.name] = c.desc;
@@ -172,7 +183,7 @@ for (const b of BURDENS) GLOSSARY[b.name] = b.desc;
 // [HORIZON 07] Each origin card reads its loadout and rule from the table, so
 // the hover text and the card itself can never disagree.
 for (const o of ORIGINS)
-  GLOSSARY[o.name] = `${o.loadout}. ${o.rule} ${
+  GLOSSARY[o.name] = `${originSummary(o)} ${
     o.unlockLevel <= 1
       ? "Open to every captain."
       : `Unlocks at Renown ${o.unlockLevel}.`
@@ -201,8 +212,12 @@ for (const [tier, ports] of [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2].entries()) {
       goods.length > 2
         ? `${goods.slice(0, -1).join(", ")}, and ${goods[goods.length - 1]}`
         : goods.join(" and ");
+    const standing = STANDING_TRAITS[port];
+    const trait = standing
+      ? ` On the Sea Chart it is always ${CHART_TRAIT_INFO[standing].name}: ${CHART_TRAIT_INFO[standing].desc}`
+      : "";
     GLOSSARY[port] = goods.length
-      ? `${PORT_TIER_DESCS[tier]}. Known for ${list}, which ${goods.length > 1 ? "trade" : "trades"} 1 Gold under base price here.`
-      : `${PORT_TIER_DESCS[tier]}.`;
+      ? `${PORT_TIER_DESCS[tier]}. Known for ${list}, which ${goods.length > 1 ? "trade" : "trades"} 1 Gold under base price here.${trait}`
+      : `${PORT_TIER_DESCS[tier]}.${trait}`;
   }
 }

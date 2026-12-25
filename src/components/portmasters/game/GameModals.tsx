@@ -28,16 +28,11 @@ import {
 import { renderShared } from "@/lib/game/logEntry";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
-import {
-  notificationLine,
-  notificationTitle,
-} from "@/lib/i18n/notificationText";
 import { ITEM_NAMES_ZH, MODULES, PORT_NAMES_ZH } from "@/lib/game/constants";
 import type { PlayerDetailData } from "@/lib/usePlayerDetail";
 import { captureSightFor, cargoBandLabel } from "@/lib/game/partialSight";
 import type { PublicUser } from "@/lib/api";
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
-import { clockTime } from "@/lib/utils";
 import {
   Avatar,
   EmptyState,
@@ -54,8 +49,6 @@ import { CaptainLegacyCard } from "../CaptainLegacyCard";
 import { ManualDialog, manualFromText, splitIcon } from "../ManualDialog";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import {
-  Bell,
-  BellOff,
   BookOpen,
   CloudOff,
   Coins,
@@ -67,7 +60,6 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import type { NotificationItem } from "@/lib/useNotifications";
 
 // The Navigation Guide and the Trade Strategy Advice are the same book
 // around different text: tier aware copy from src/lib/game/constants.ts,
@@ -95,100 +87,6 @@ export function TextModal({
       lead={lead}
       pages={pages}
     />
-  );
-}
-
-/**
- * The notification button's "expand" target: every ledger digest, harbor
- * chat message, and direct message that's arrived this session, newest
- * first. Only one ever shows as a floating bubble at a time (see
- * NotificationCenter.tsx); this is where the rest still are. A Dialog
- * here instead of a dropdown anchored to the button reuses the same
- * open/close pattern every other modal in this file already has, rather
- * than inventing click outside/positioning logic from scratch.
- */
-export function NotificationHistoryModal({
-  open,
-  onOpenChange,
-  items,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  items: NotificationItem[];
-}) {
-  const { locale } = useLocale();
-  const zh = locale === "zh";
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader icon={<Bell />}>
-          <DialogTitle>{uiString("notifications", locale)}</DialogTitle>
-          <DialogDescription>
-            {zh
-              ? "本次航程以来的每一条日志、港口消息与私信"
-              : "Every ledger update, harbor message, and direct message this session"}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          {items.length === 0 ? (
-            <EmptyState
-              icon={BellOff}
-              title={zh ? "本次航程尚无消息。" : "Nothing yet this voyage."}
-            />
-          ) : (
-            <ul className="grid gap-2">
-              {items.map((n) => {
-                const body = (
-                  <>
-                    <span className="flex items-baseline gap-2">
-                      <strong className="min-w-0 flex-1 text-sm">
-                        <span aria-hidden>{n.icon}</span>{" "}
-                        {n.title && notificationTitle(n.title, locale)}
-                      </strong>
-                      <span className="pm-num text-xs text-muted-foreground">
-                        {clockTime(n.at, locale)}
-                      </span>
-                    </span>
-                    <span className="block space-y-0.5 text-sm leading-snug text-foreground/85">
-                      {n.lines.map((line, i) => (
-                        <span key={i} className="pm-wrap block">
-                          {notificationLine(line, locale)}
-                        </span>
-                      ))}
-                    </span>
-                  </>
-                );
-                const card = "pm-card w-full gap-1 px-3 py-2";
-                // Only a message that leads somewhere is a button.
-                return (
-                  <li key={n.id}>
-                    {n.onActivate ? (
-                      <button
-                        type="button"
-                        className={card}
-                        onClick={() => {
-                          n.onActivate?.();
-                          onOpenChange(false);
-                        }}
-                      >
-                        {body}
-                      </button>
-                    ) : (
-                      <div className={card}>{body}</div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {uiString("close", locale)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

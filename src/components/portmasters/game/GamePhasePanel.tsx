@@ -38,6 +38,8 @@ type Props = {
   members: PublicUser[];
   myUserId: string;
   isHost: boolean;
+  // Whether this harbor may still sail as a fleet.
+  fleet: boolean;
   phaseSync: PhaseSync;
   marks: Marks;
   barter: Barter;
@@ -61,6 +63,7 @@ export function GamePhasePanel({
   members,
   myUserId,
   isHost,
+  fleet,
   phaseSync,
   marks,
   barter,
@@ -132,6 +135,7 @@ export function GamePhasePanel({
           phaseSync={phaseSync}
           members={members}
           isHost={isHost}
+          fleet={fleet}
           onShowTutorial={onShowTutorial}
         />
       );

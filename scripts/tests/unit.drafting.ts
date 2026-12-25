@@ -471,19 +471,19 @@ test("a Renown 1 Horizon module draft names the Renown locks and the later legs"
     mode: "horizon",
   });
   const pool = moduleDraftPool(g);
-  assertEqual(pool.total, 14, "every module in the game");
-  assertEqual(pool.offerable, 5, "eight founding modules minus three locks");
+  assertEqual(pool.total, 17, "every module in the game");
+  assertEqual(pool.offerable, 5, "nine founding modules minus four locks");
   assertEqual(
     pool.renownLocked
       .map((r) => `${r.module.id}@${r.level}`)
       .sort()
       .join(","),
-    "salvage_crane@2,smugglers_hold@4,tax_evasion@4",
-    "the three founding modules behind Renown",
+    "mulberry_deck@8,salvage_crane@2,smugglers_hold@4,tax_evasion@4",
+    "the four founding modules behind Renown",
   );
   assertEqual(
     pool.later.map((t) => `${t.count}@leg${t.leg}`).join(","),
-    "3@leg2,3@leg3",
+    "4@leg2,4@leg3",
     "the later tiers open with legs two and three",
   );
   const en = modulePoolLines(pool, "en").join(" ");
@@ -515,11 +515,11 @@ test("an installed module leaves the count and is named in the note", () => {
 test("a classic draft has no Renown locks and opens later tiers by round", () => {
   const g = createInitialGameState(0, 1, 0, "open_waters");
   const pool = moduleDraftPool(g);
-  assertEqual(pool.offerable, 8, "all eight founding modules");
+  assertEqual(pool.offerable, 9, "all nine founding modules");
   assertEqual(pool.renownLocked.length, 0, "Renown gates only Horizon");
   assertEqual(
     pool.later.map((t) => `${t.count}@r${t.round}:${t.leg}`).join(","),
-    "3@r4:null,3@r8:null",
+    "4@r4:null,4@r8:null",
     "classic tiers open on their charter rounds",
   );
   const fair = moduleDraftPool(createInitialGameState(0, 1, 0, "fair_winds"));
@@ -530,7 +530,7 @@ test("a classic draft has no Renown locks and opens later tiers by round", () =>
   );
   assert(
     modulePoolLines(fair, "en").includes(
-      "6 more never come up in this voyage.",
+      "8 more never come up in this voyage.",
     ),
     "the note says so",
   );
@@ -542,8 +542,8 @@ test("the boon note counts what the draft can deal and names the waiting boons",
   });
   g.money = 100;
   let pool = boonDraftPool(g);
-  assertEqual(pool.total, 14, "every boon in the game");
-  assertEqual(pool.offerable, 7, "eight founding boons minus one waiting");
+  assertEqual(pool.total, 18, "every boon in the game");
+  assertEqual(pool.offerable, 9, "ten founding boons minus one waiting");
   assertEqual(
     pool.waitsForArtisan?.id,
     "artisan_inspiration",
@@ -553,7 +553,7 @@ test("the boon note counts what the draft can deal and names the waiting boons",
   hireWorker(g, "weaver", []);
   g.money = 20;
   pool = boonDraftPool(g);
-  assertEqual(pool.offerable, 8, "an artisan aboard opens the eighth");
+  assertEqual(pool.offerable, 10, "an artisan aboard opens the tenth");
   assertEqual(pool.waitsForArtisan, null, "no longer waiting");
   assertEqual(pool.rareLoan, null, "a thin purse makes the loan common");
 });

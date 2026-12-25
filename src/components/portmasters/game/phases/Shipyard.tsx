@@ -8,8 +8,10 @@ import {
   canPay,
   finalizeModuleSwap,
   handleModuleSelect,
+  maxShipLevel,
   moduleDraftPool,
   moduleDraftSize,
+  moduleSlots,
   moduleSwapFreshCount,
   shipUpgradePrice,
   skipUpgrade,
@@ -49,14 +51,15 @@ export function Shipyard({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const canUpgrade = game.shipLevel < 3;
+  const topLevel = maxShipLevel(game);
+  const canUpgrade = game.shipLevel < topLevel;
   // [HORIZON 02] The same helper upgradeShip charges through, so the
   // Shipyard trait's discount shows on the button and in the charge alike.
   const upgCost = canUpgrade ? shipUpgradePrice(game) : 0;
   const affordable = canPay(game, upgCost);
-  const canDraft = game.shipLevel > 0;
-  const slotsFull =
-    game.equippedModules.length >= game.shipLevel && game.shipLevel > 0;
+  const slots = moduleSlots(game);
+  const canDraft = slots > 0;
+  const slotsFull = canDraft && game.equippedModules.length >= slots;
   const gold = uiString("gold", locale);
   return (
     <div className="pm-phase">
@@ -87,7 +90,7 @@ export function Shipyard({
           tone="gold"
           icon="🔌"
           label={uiString("module_slots", locale)}
-          value={`${game.equippedModules.length} / ${game.shipLevel}`}
+          value={`${game.equippedModules.length} / ${slots}`}
         />
       </Grid>
 
@@ -96,6 +99,14 @@ export function Shipyard({
           {zh
             ? "船坞港口：本回合升级费用减免25%，船只模块抽选给4个选项。"
             : "Shipyard: upgrades cost 25% less this round, and the module draft offers four choices."}
+        </Notice>
+      )}
+
+      {!canUpgrade && topLevel < 3 && (
+        <Notice tone="teal" icon="🎐">
+          {zh
+            ? `守风人的船最高只能升至 ${topLevel} 级。`
+            : `The Wind Keeper's ship can never pass level ${topLevel}.`}
         </Notice>
       )}
 
@@ -163,9 +174,7 @@ export function Shipyard({
       </Grid>
 
       <section className="grid gap-1.5">
-        <SectionLabel
-          trailing={`${game.equippedModules.length}/${game.shipLevel}`}
-        >
+        <SectionLabel trailing={`${game.equippedModules.length}/${slots}`}>
           {uiString("equipped_modules", locale)}
         </SectionLabel>
         {game.equippedModules.length ? (
@@ -299,7 +308,7 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
                     className="w-full"
                     onClick={() => act((g, l) => handleModuleSelect(g, i, l))}
                   >
-                    {game.equippedModules.length < game.shipLevel
+                    {game.equippedModules.length < moduleSlots(game)
                       ? uiString("equip", locale)
                       : uiString("swap", locale)}
                   </Button>

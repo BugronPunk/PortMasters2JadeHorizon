@@ -361,6 +361,17 @@ function Terms({
           {b.amount >= 0 ? `+${b.amount}` : `−${-b.amount}`}
         </span>
       ))}
+      {quote.extraReputation > 0 && (
+        <span className="text-jade-ink">
+          {comma}
+          <Term term="Chicken Cup">
+            {zh ? entityNameZh("Chicken Cup") : "Chicken Cup"}
+          </Term>{" "}
+          {zh
+            ? `+${quote.extraReputation} 声望`
+            : `+${quote.extraReputation} Reputation`}
+        </span>
+      )}
     </>
   );
 }

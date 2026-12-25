@@ -21,6 +21,7 @@ import {
   CURIOS,
   MODULES,
   ORIGINS,
+  originSummary,
   PORT_NAMES_ZH,
 } from "@/lib/game/constants";
 import { TIDINGS, tidingText, tidingTitle } from "@/lib/game/tidings";
@@ -109,7 +110,7 @@ function entryText(entry: AlmanacPageEntry, locale: Locale) {
       if (o)
         return {
           name: tn(o, "name", locale),
-          summary: `${tn(o, "loadout", locale)}。${tn(o, "rule", locale)}`,
+          summary: originSummary(o, locale),
         };
       break;
     }

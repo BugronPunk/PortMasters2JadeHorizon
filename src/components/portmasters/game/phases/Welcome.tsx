@@ -99,6 +99,7 @@ export function Welcome({
   phaseSync,
   members,
   isHost,
+  fleet,
   onShowTutorial,
 }: {
   game: GameState;
@@ -106,6 +107,8 @@ export function Welcome({
   phaseSync: PhaseSync;
   members: PublicUser[];
   isHost: boolean;
+  // Whether this harbor may still sail as a fleet.
+  fleet: boolean;
   onShowTutorial: () => void;
 }) {
   const { locale } = useLocale();
@@ -199,6 +202,7 @@ export function Welcome({
           }
           renownLevel={game.renownLevel}
           funds={game.money}
+          fleet={fleet}
         />
       )}
       <Grid min="15rem" className="gap-2.5" data-flow>

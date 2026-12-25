@@ -275,9 +275,9 @@ test("unlockedPorts/Products/Boons/Modules grow in lockstep with the same tier s
     ["open_waters", 8, 2],
   ];
   for (const [diff, round, tier] of roundsAndTiers) {
-    const expectedPortCount = tier === 0 ? 7 : tier === 1 ? 9 : 12;
-    const expectedBoonCount = tier === 0 ? 8 : tier === 1 ? 11 : 14;
-    const expectedModuleCount = tier === 0 ? 8 : tier === 1 ? 11 : 14;
+    const expectedPortCount = tier === 0 ? 8 : tier === 1 ? 11 : 15;
+    const expectedBoonCount = tier === 0 ? 10 : tier === 1 ? 14 : 18;
+    const expectedModuleCount = tier === 0 ? 9 : tier === 1 ? 13 : 17;
     assertEqual(
       unlockedPorts(diff, round).length,
       expectedPortCount,

@@ -18,6 +18,8 @@ import {
 import {
   APP_NAME,
   APP_NAME_ZH,
+  BOONS_TIER0,
+  PORT_NAMES_ZH,
   RESOURCES_TIER0,
   RESOURCES_TIER1,
   RESOURCES_TIER2,
@@ -39,6 +41,7 @@ import {
   CONVOY_VENTURE_FAILURE_REFUND_RATE,
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
 } from "./constants";
+import { CHART_TRAIT_INFO, STANDING_TRAITS } from "./types";
 
 // "a 20% chance", or "a 22% chance that rises to 30% past the midpoint" on a
 // tier whose raid odds step up at the halfway mark.
@@ -58,6 +61,25 @@ function mandateRounds(cfg: DifficultyConfig): number[] {
   return Object.keys(cfg.mandates)
     .map(Number)
     .sort((a, b) => a - b);
+}
+
+// The ports that keep one trait of their own, as list items for the tutorial or
+// bullets for the rules, worded by the trait table itself.
+function standingTraits(locale: "en" | "zh", html = false): string {
+  return Object.entries(STANDING_TRAITS)
+    .map(([port, trait]) => {
+      const t = CHART_TRAIT_INFO[trait];
+      const zh = locale === "zh";
+      const name = zh ? (t.nameZh ?? t.name) : t.name;
+      const at = zh ? (PORT_NAMES_ZH[port] ?? port) : port;
+      const desc = zh ? (t.descZh ?? t.desc) : t.desc;
+      const colon = zh ? "：" : ": ";
+      const where = zh ? `（${at}）` : ` (${at})`;
+      return html
+        ? `  <li>${t.icon} <strong>${name}</strong>${where}${colon}${desc}</li>`
+        : `• ${name}${where}${colon}${desc}`;
+    })
+    .join("\n");
 }
 
 // The cheapest and dearest wage among every artisan this tier opens before its
@@ -323,7 +345,7 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
   <strong>🧭 Charting, round by round</strong><br>
   Pick one port of call, then Set Sail. The port holds that round's market, and if it carries a trait, the trait applies until the round closes. The Boon draft follows the chart. A card marked with a Tiding holds a short story at that stop, answered after the port is chosen and before the helm is free.
 </div>
-<p>Some ports carry a <strong>trait</strong>. Traits are rolled per port per leg, so read the card before committing:</p>
+<p>Some ports carry a <strong>trait</strong>. Most are rolled per port per leg, so read the card before committing:</p>
 <ul>
   <li>🎪 <strong>Market Day</strong>: two extra cargo lots in the market.</li>
   <li>🛠️ <strong>Shipyard</strong>: upgrades cost a quarter less, and the module draft offers four choices.</li>
@@ -331,6 +353,10 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
   <li>🧾 <strong>Customs House</strong>: rumors are free, and income tax is five points higher at settlement.</li>
   <li>🏴‍☠️ <strong>Pirate Waters</strong>: orders pay twenty percent more, and the pirate raid roll is ten points higher before other raid reductions.</li>
   <li>⛩️ <strong>Temple</strong>: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both. Both prices rise each leg.</li>
+</ul>
+<p>Three ports keep one trait of their own on every voyage:</p>
+<ul>
+${standingTraits("en", true)}
 </ul>
 <p>The waters ahead line under the cards previews the coming rounds, so a trait worth a detour is worth planning for now.</p>`,
           },
@@ -344,6 +370,7 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
 </ul>
 <p>Every Assessment also carries an <strong>Edict</strong> for the whole round, announced in advance. Edicts cover doubled freight, doubled VAT, two fewer cargo lots, no escorts, lower paying Silk orders, or a round with no boon at all.</p>
 <p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""} A Tribute you could not pay is not forgiven either: it falls due in full at your next Assessment, on top of that demand. On the final leg, a failed Assessment still completes the voyage without the Emperor's commendation.`}</p>
+<p>Four origins meet an Assessment differently. The Dragon King's Debtor pays him 50 Gold more at each one, the Exiled Minister's Burdens outlast it, the Fallen Prince gives up a curio for passing, and the Uncrowned Emperor chooses the demand on the Sea Chart and answers to no Edict.</p>
 <p>Check the status panel or the settlement screen any time. Both read the same demand the assessor will check, every adjustment included.</p>`,
           },
           {
@@ -355,10 +382,10 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
           },
           {
             title: "🧵 Trade Lines",
-            content: `<p>Every boon and module belongs to one of seven <strong>Trade Lines</strong>: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. Fourteen of the sixteen curios do as well; the Jade Cicada and the Imperial Writ owe no line.</p>
+            content: `<p>Every boon and module belongs to one of seven <strong>Trade Lines</strong>: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. Every curio does as well, except the Jade Cicada and the Imperial Writ, which owe no line.</p>
 <ul>
   <li>Every equipped module counts for the rest of the voyage, and so does every curio that belongs to a line.</li>
-  <li>The boon you draft counts for its round only.</li>
+  <li>The boon you draft counts for as long as it lasts: its round only, or two rounds for the Wind Keeper.</li>
   <li>Two pieces of a line light its first bonus; a third lights its capstone, unless an origin lowers them.</li>
   <li>Horizon drafts lean toward lines you are one piece short of.</li>
   <li>Percentage bonuses, discounts, and cuts from every source stack one after another, each taking its share of the total so far. A 20% gain followed by a 20% cut leaves 4% less, not an even price.</li>
@@ -373,6 +400,7 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
   <li>An outcome can pay Gold or cargo, or cost you either.</li>
   <li>It can hire a skilled artisan, or grant a Jade Curio.</li>
   <li>It can lay a Burden, such as Owed a Favor or Ill Repute, or lift the first Burden you carry.</li>
+  <li>A few stories keep one more answer for a single Captain Origin, and only that captain is shown it.</li>
 </ul>
 <p>The outcome is rolled once and recorded. The resolved card stays on the chart screen for the round, and a reload shows the same result rather than rolling again. Set Sail stays closed until the Tiding is answered.</p>`,
           },
@@ -567,7 +595,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
   <strong>🧭 逐回合绘图</strong><br>
   选定一处停靠港，然后扬帆。港口坐拥本回合的市场；若它带有特质，特质会持续到本回合结束。绘图之后便是福缘抽取。带见闻标记的卡片在该站藏着一则短故事，选港之后、掌舵之前作答。
 </div>
-<p>有些港口带有<strong>特质</strong>。特质按航段逐港随机，落笔之前先读卡：</p>
+<p>有些港口带有<strong>特质</strong>。多数特质按航段逐港随机，落笔之前先读卡：</p>
 <ul>
   <li>🎪 <strong>集市日</strong>：市场上多出两批货物。</li>
   <li>🛠️ <strong>船坞</strong>：升级费用便宜四分之一，船只模块抽取提供四个选项。</li>
@@ -575,6 +603,10 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
   <li>🧾 <strong>税关</strong>：密语免费，但结算时所得税高出五个百分点。</li>
   <li>🏴‍☠️ <strong>海盗水域</strong>：订单报酬多两成，海盗袭扰概率在各项减免之前高出十个百分点。</li>
   <li>⛩️ <strong>庙宇</strong>：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。两样价格都随航段递增。</li>
+</ul>
+<p>另有三座港口，每次航程都带着自己独有的特质：</p>
+<ul>
+${standingTraits("zh", true)}
 </ul>
 <p>卡片下方的「前方水域」会预告接下来的回合，值得绕道的特质，值得现在就纳入盘算。</p>`,
           },
@@ -588,6 +620,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
 </ul>
 <p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、市场少两批货物、禁止护航、丝绸订单报酬下降，或整整一回合没有福缘。</p>
 <p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}</p>
+<p>四种出身面对考核时有所不同。龙王债客每次考核须另付龙王50金币；贬谪重臣的负担不会因考核而解除；落难王孙通过考核后须交出一件珍玩；无冕之君可在海图上选择考核要求，敕令也对其无效。</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
@@ -599,10 +632,10 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
           },
           {
             title: "🧵 商路",
-            content: `<p>每一份福缘与船只模块，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。十六件珍玩中有十四件也是如此；翠玉金蝉与皇命恩诏则不属于任何商路。</p>
+            content: `<p>每一份福缘与船只模块，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。珍玩也是如此，唯有翠玉金蝉与皇命恩诏不属于任何商路。</p>
 <ul>
   <li>每件已装配的船只模块，以及每件属于商路的随身珍玩，都在余下的航程中计入。</li>
-  <li>每回合抽取的福缘，只计当回合。</li>
+  <li>抽取的福缘在生效期间计入：通常只计当回合，守风人则计两个回合。</li>
   <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
   <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
   <li>百分比加成、折扣与削减，无论来自何处，都依次叠加，每次按当时的总额计算。先得20%再减20%，结果少4%，而非持平。</li>
@@ -617,6 +650,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
   <li>结局可能奉上金币或货物，也可能让你失去其中一样。</li>
   <li>可能雇得一位熟练匠人，或赠你一件玉制珍玩。</li>
   <li>可能落下一重负担，如「欠下人情」或「名声不佳」，也可能卸下你身上的第一重负担。</li>
+  <li>有几则故事另藏着一个答案，只留给某一种船长出身，也只有那位船长看得到。</li>
 </ul>
 <p>结局只掷一次，并会记录在案。尘埃落定的卡片会在海图上留到本回合结束，刷新之后仍是同一结果，不会重掷。见闻未作答之前，扬帆按钮不会开启。</p>`,
           },
@@ -681,7 +715,7 @@ ${
 🏛️ Horizon Voyage:
 • The ${cfg.rounds} rounds are cut into ${legs.legs.length} legs: ${legs.legs.map((n, i) => `leg ${i + 1} runs ${n} rounds`).join(", ")}
 • Every round opens on the Sea Chart: choose a port of call before the boon draft
-• The port of call holds that round's market, and some ports carry a trait: Market Day, Shipyard, Guild Hall, Customs House, Pirate Waters or Temple
+• The port of call holds that round's market, and some ports carry a trait, listed under Port Traits below
 • Each card on the chart names the ports it leads to next round, and the leg's last column is the Assessment port alone
 • Some cards carry a Tiding: a short story at that stop, answered after choosing the port and before Set Sail
 • An Imperial Assessment falls on ${assessmentRounds.length === 1 ? "round" : "rounds"} ${assessmentRounds.join(", ")}
@@ -689,7 +723,7 @@ ${
 • Each Assessment is a Tribute, a Levy, or a Feat, always with an Edict for the whole round
 • ${legs.impoundOnFail ? "A failed Assessment impounds your ship and ends the voyage" : "On any leg but the last, a failed Assessment leaves you Under Watch instead of ending the voyage; a failed final Assessment still completes the voyage, without the Emperor's commendation"}
 • Pass an earlier Assessment and choose one of three Jade Curios, or two under Seal VII; the final pass pays a Reputation commendation instead
-• Boons and modules belong to seven Trade Lines, and so do fourteen of the sixteen curios; two pieces light a line and a third lights its capstone, unless an origin lowers them
+• Boons, modules and all but two curios belong to seven Trade Lines; two pieces light a line and a third lights its capstone, unless an origin lowers them
 • Jade Seals sit above the waters: each seal stacks every lower one and adds ten percent to the Renown payout, and a completed run opens the next seal on that tier
 • Renown adds no starting Gold here: it opens Almanac pages and more Captain Origins
 • The Almanac in the Lobby records every curio, boon, module, port, Tiding, and origin you meet, plus your last fifty voyages
@@ -753,7 +787,7 @@ ${
 
 🧭 Boon Draft:
 • Choose one boon for the coming round from the tiers this voyage has opened
-• The founding tier holds eight boons; ${laterTierNote}
+• The founding tier holds ${BOONS_TIER0.length} boons; ${laterTierNote}
 • Artisan's Inspiration waits until an artisan is on your roster, and Emergency Loan is common only while you hold under ${EMERGENCY_LOAN_PURSE} Gold
 • A swap costs 10 Gold${horizon ? " unless an Origin or Seal says otherwise" : ""} and is once each round: it deals boons you were not just offered
 • The draft screen states the exact pool, every condition, and when the rest arrives
@@ -813,6 +847,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Customs House: Broker rumors are free, and income tax is five points higher
 • Pirate Waters: orders pay twenty percent more, and the raid roll is ten points higher before other raid reductions
 • Temple: pay to lift one Burden, buy one Jade Curio from a choice of two, or do both, at prices that rise each leg
+${standingTraits("en")}
 
 ⚖️ Imperial Assessments:
 • Each leg ends with one, checked after wages and maintenance at Settlement
@@ -830,7 +865,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 
 🧵 Trade Lines:
 • Seven lines: Loom, Kiln, Freight, Broker, Southern Seas, Crew, and Ledger
-• Every equipped module and held curio counts all voyage; the round's boon counts until the round ends
+• Every equipped module and held curio counts all voyage; a boon counts for as long as it lasts
 • Two pieces light the line's first bonus, and a third lights its capstone, unless an origin lowers them
 • The Ship tab lists every line, its piece count, and the bonus each lit threshold is applying
 • Horizon boon and module drafts lean toward lines you are one piece short of
@@ -846,6 +881,7 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
 • Every choice lists its stakes in plain words, with an odds word taken from the actual weights the roll uses
 • Set Sail stays closed until the Tiding is answered, and the resolved card stays on the chart for the rest of the round
 • An outcome can pay Gold or cargo, cost you either, hire a skilled artisan, grant a Jade Curio, lay a Burden, or lift one
+• A few stories keep one more answer for a single Captain Origin, shown to that captain alone
 `
       : ""
   }
@@ -903,7 +939,7 @@ ${
 🏛️ 远洋航程：
 • ${cfg.rounds} 个回合分为 ${legs.legs.length} 个航段：${legs.legs.map((n, i) => `第 ${i + 1} 段跑 ${n} 个回合`).join("，")}
 • 每回合都从海图开始：抽取福缘之前，先选定一处停靠港
-• 停靠港坐拥该回合的市场，部分港口还带着特质：集市日、船坞、会馆、税关、海盗水域或庙宇
+• 停靠港坐拥该回合的市场，部分港口还带着特质，见下文「港口特质」
 • 海图上每张卡片都写明下一回合通往哪些港口，航段的最后一列只有考核港
 • 部分卡片带着见闻：那是停靠此站的一段短故事，选港之后、扬帆之前作答
 • 朝廷考核落在第 ${assessmentRounds.join("、")} 回合
@@ -911,7 +947,7 @@ ${
 • 每场考核是一份贡金、一次征课或一桩功业，且始终附带一道贯穿全回合的敕令
 • ${legs.impoundOnFail ? "考核失败会扣押你的船只，航程就此终结" : "除最后一个航段外，考核失败只会让你处于朝廷监视之下，不会终结航程；最后一个航段失败仍会完成航程，只是得不到皇帝的嘉奖"}
 • 在较早的考核中过关，可从三件玉制珍玩中择一，玉印 VII 及以上只有两件可选；最后一次过关则以声望嘉奖相赠
-• 福缘与船只模块分属七条商路，十六件珍玩中也有十四件如此；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
+• 福缘、船只模块与除两件之外的珍玩分属七条商路；集齐两件点亮商路的第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 玉印高悬于水域之上：每枚玉印叠加所有更低的玉印，并让名望所得增加一成；在同一档完成航程，便开启下一枚玉印
 • 名望在此不带来启航资金：它开启航海宝鉴的书页与更多船长出身
 • 大厅中的航海宝鉴记录你遇见的每一件珍玩、福缘、船只模块、港口、见闻与出身，以及最近五十段航程
@@ -975,7 +1011,7 @@ ${
 
 🧭 福缘抽取：
 • 从本航程已开放的档位中，为下个回合挑选一项福缘
-• 初始档有八种福缘；${laterTierNote}
+• 初始档有 ${BOONS_TIER0.length} 种福缘；${laterTierNote}
 • 「匠人灵感」要等你雇到匠人才会出现；「紧急钱庄」只有在你手头不足 ${EMERGENCY_LOAN_PURSE} 金币时才算常见
 • 换一批要花 10 金币${horizon ? "，除非出身或玉印另有规定" : ""}，每回合限一次：只会给出刚才没有出现过的福缘
 • 抽取画面会写明确切的池子、每一项条件，以及其余内容何时到来
@@ -1035,6 +1071,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 税关：牙行密语免费，所得税高出五个百分点
 • 海盗水域：订单报酬多两成，海盗袭扰概率在各项减免之前高出十个百分点
 • 庙宇：花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办，价格随航段递增
+${standingTraits("zh")}
 
 ⚖️ 朝廷考核：
 • 每个航段收尾一场，在结算的工钱与维护之后核对
@@ -1052,7 +1089,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 
 🧵 商路：
 • 共七条：织造、窑火、航运、牙行、南洋、匠坊、账房
-• 每件已装配的船只模块与每件随身的珍玩，整个航程都计入；当回合的福缘只计到回合结束
+• 每件已装配的船只模块与每件随身的珍玩，整个航程都计入；福缘则在生效期间计入
 • 集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 「船只」页会列出每条商路、件数，以及每个已点亮的门槛正在生效的加成
 • 远洋的福缘与船只模块抽取，会倾向于你只差一件便能点亮的商路
@@ -1068,6 +1105,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 • 每个选择都以平实的语言列明得失，概率的措辞取自掷骰真正使用的权重
 • 见闻未作答之前，扬帆按钮不会开启；尘埃落定的卡片会在海图上留到本回合结束
 • 结局可能奉上金币或货物，也可能让你失去其中一样；可能雇得熟练匠人，赠你玉制珍玩，落下一重负担，或卸下一重负担
+• 有几则故事另藏着一个答案，只留给某一种船长出身，也只有那位船长看得到
 `
       : ""
   }

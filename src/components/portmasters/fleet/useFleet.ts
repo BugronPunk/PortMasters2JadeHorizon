@@ -33,6 +33,23 @@ function fetchFleetEnabled(): Promise<boolean> {
   return enabledRequest;
 }
 
+// Whether this harbor could sail as a fleet: the server's switch, asked only
+// where the answer matters. False until it is known.
+export function useFleetEnabled(eligible: boolean): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    if (!eligible) return;
+    let alive = true;
+    void fetchFleetEnabled().then((on) => {
+      if (alive) setEnabled(on);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [eligible]);
+  return eligible && enabled;
+}
+
 const FEED_LIMIT = 50;
 
 type FleetView = {
@@ -96,7 +113,7 @@ export function useFleet(
   onDeposited: (amount: number) => void,
   onDelivered: (item: string, units: number) => void,
 ): FleetView {
-  const [enabled, setEnabled] = useState(false);
+  const enabled = useFleetEnabled(eligible);
   const [chartered, setChartered] = useState(false);
   const [state, setState] = useState<FleetState | null>(null);
   const [roles, setRoles] = useState<FleetRoleMap>({});
@@ -117,17 +134,6 @@ export function useFleet(
   useEffect(() => {
     onDeliveredRef.current = onDelivered;
   }, [onDelivered]);
-
-  useEffect(() => {
-    if (!eligible) return;
-    let alive = true;
-    void fetchFleetEnabled().then((on) => {
-      if (alive) setEnabled(on);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [eligible]);
 
   // Subscribes once Fleet is on for an eligible harbor, and asks again when
   // the voyage starts, which is when the server creates the fleet state.

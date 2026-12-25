@@ -117,13 +117,14 @@ export async function run(baseUrl: string): Promise<void> {
     assertEqual(daily.board.length, 0, "expected an empty board");
     assert(daily.firstAssessment !== null, "expected the first Assessment");
     assert(
-      daily.firstAssessment.description.startsWith("Tribute:") ||
-        daily.firstAssessment.description.startsWith("Levy:") ||
-        daily.firstAssessment.description.startsWith("Feat:"),
+      daily.firstAssessment.descriptions.length > 0 &&
+        daily.firstAssessment.descriptions.every((d) =>
+          /^(Tribute|Levy|Feat): /.test(d),
+        ),
       "expected a readable demand",
     );
     assert(
-      daily.firstAssessment.edict.name.length > 0,
+      Boolean(daily.firstAssessment.edict?.name),
       "expected the first Assessment's edict",
     );
   });

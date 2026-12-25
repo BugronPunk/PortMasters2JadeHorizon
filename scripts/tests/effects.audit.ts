@@ -71,6 +71,7 @@ import {
   payMaintenance,
   quoteOrder,
   raidChance,
+  raidOutcome,
   rumorQuote,
   skipUpgrade,
   startBoonDrafting,
@@ -921,6 +922,194 @@ test("fleet_of_treasures: Foreign Balm / Pearl String freight is 3 Gold cheaper 
 });
 
 // =====================================================================
+// The boons and modules that came with the higher Renown levels
+// =====================================================================
+suite("boons and modules of the higher Renown levels");
+
+const linen = (id: number, required: number, reward: number) =>
+  order({
+    id,
+    resources: [{ type: "Linen Clothes", required }],
+    reward,
+    isProductOrder: true,
+  });
+
+test("borrowed_arrows: a raid takes nothing and leaves 40 Gold, a quiet round pays nothing", () => {
+  const s = freshState("monsoon", 1);
+  applyBoon(s, boon("borrowed_arrows"), []);
+  s.money = 100;
+  s.seedBase = seedBaseForRoll(s, "raid", (r) => r < 0.28);
+  assertEqual(raidOutcome(s).taken, 0, "the screen says nothing is taken");
+  assertEqual(raidOutcome(s).left, 40, "and what the arrows are worth");
+  const logs: LogLine[] = [];
+  resolvePirateAttack(s, logs);
+  assertEqual(s.money, 140, "the purse is whole and 40 Gold richer");
+  assert(
+    english(logs).some((l) => l.includes("sold the arrows for 40 Gold")),
+    "the ledger tells it",
+  );
+  const quiet = freshState("monsoon", 1);
+  applyBoon(quiet, boon("borrowed_arrows"), []);
+  quiet.money = 100;
+  quiet.seedBase = seedBaseForRoll(quiet, "raid", (r) => r > 0.28);
+  resolvePirateAttack(quiet, []);
+  assertEqual(quiet.money, 100, "no raid, no arrows");
+});
+
+test("borrowed_arrows: an escort keeps the raid away, so no arrows are left", () => {
+  const s = freshState("monsoon", 1);
+  applyBoon(s, boon("borrowed_arrows"), []);
+  s.money = 100;
+  s.seedBase = seedBaseForRoll(s, "raid", (r) => r < 0.28);
+  hireEscort(s, []);
+  const afterFee = s.money;
+  resolvePirateAttack(s, []);
+  assertEqual(s.money, afterFee, "the raid never happens");
+});
+
+test("borrowed_east_wind: 5 Gold off freight for each order already completed, to zero", () => {
+  const s = freshState();
+  applyBoon(s, boon("borrowed_east_wind"), []);
+  const freight = [0, 1, 2, 3, 4, 7].map((done) => {
+    s.orderCount = done;
+    return calcTransportCost(s, 5);
+  });
+  assertEqual(
+    freight.join(","),
+    "10,5,0,0,0,0",
+    "5 less each time, never below 0",
+  );
+  // Settled order by order, the second one travels cheaper than the first.
+  const t = freshState();
+  applyBoon(t, boon("borrowed_east_wind"), []);
+  t.inventory["Hemp"] = 10;
+  t.customerCards = [0, 1].map((id) =>
+    order({ id, resources: [{ type: "Hemp", required: 5 }], reward: 50 }),
+  );
+  const paid = [0, 1].map((id) => {
+    const quoted = quoteOrder(t, t.customerCards[id]).net;
+    const before = t.money;
+    completeOrder(t, id, []);
+    assertEqual(t.money - before, quoted, `order ${id} pays its quote`);
+    return t.money - before;
+  });
+  assertEqual(paid.join(","), "40,45", "the second order saves 5 Gold");
+});
+
+test("kiln_transmutation: a kiln batch doubles whole on its own roll, cloth never does", () => {
+  const smithy = (roll: (r: number) => boolean, withBoon = true) => {
+    const s = freshState("open_waters", 4);
+    if (withBoon) applyBoon(s, boon("kiln_transmutation"), []);
+    for (const [id, task] of [
+      ["potter", "Celadon Ware"],
+      ["weaver", "Linen Clothes"],
+    ])
+      s.workers[id] = [{ task, isSkilled: true, producedCount: 2 }];
+    s.seedBase = seedBaseForRoll(s, "kiln", roll);
+    const logs: LogLine[] = [];
+    processProduction(s, logs);
+    return { s, lines: english(logs) };
+  };
+  const lucky = smithy((r) => r < 0.5);
+  assertEqual(lucky.s.inventory["Celadon Ware"], 4, "a skilled pair doubled");
+  assertEqual(lucky.s.inventory["Linen Clothes"], 2, "the loom is untouched");
+  assert(
+    lucky.lines.some((l) => l.includes("Kiln Transmutation")),
+    "the ledger names it",
+  );
+  assertEqual(
+    smithy((r) => r >= 0.5).s.inventory["Celadon Ware"],
+    2,
+    "the other half of the time it does not",
+  );
+  assertEqual(
+    smithy((r) => r < 0.5, false).s.inventory["Celadon Ware"],
+    2,
+    "and never without the boon",
+  );
+});
+
+test("moonlit_auction: only the highest priced order pays 20% more, and it stays the same order", () => {
+  const s = freshState();
+  applyBoon(s, boon("moonlit_auction"), []);
+  s.inventory["Linen Clothes"] = 9;
+  s.customerCards = [linen(0, 1, 60), linen(1, 1, 100), linen(2, 1, 100)];
+  const auctioned = () =>
+    s.customerCards
+      .filter((c) =>
+        quoteOrder(s, c).bonuses.some((b) => b.name === "Moonlit Auction"),
+      )
+      .map((c) => c.id)
+      .join(",");
+  assertEqual(auctioned(), "1", "the first of two equal prices");
+  const before = s.money;
+  completeOrder(s, 1, []);
+  assertEqual(
+    s.money - before,
+    expectedProductOrderDelta(s, "Linen Clothes", 100, 1, false, [0.2]),
+    "paid after VAT, like every other bonus",
+  );
+  assertEqual(auctioned(), "1", "completing it does not pass the auction on");
+  // A captain writes a Broker's Favor, so it can never take the auction.
+  s.customerCards.push({ ...linen(3, 1, 500), isBrokerFavor: true });
+  assertEqual(auctioned(), "1", "a Broker's Favor is left out");
+});
+
+test("mulberry_deck: 1 Silk a round, one more for every 4 aboard, up to 3", () => {
+  const spun = [0, 3, 4, 7, 8, 40].map((held) => {
+    const s = freshState();
+    s.shipLevel = 1;
+    equipModule(s, mod("mulberry_deck"), null, []);
+    s.inventory["Silk"] = held;
+    processProduction(s, []);
+    return s.inventory["Silk"] - held;
+  });
+  assertEqual(spun.join(","), "1,1,2,2,3,3", "the deck's own schedule");
+});
+
+test("family_quarters: wages fall 1 Gold for each different trade, 4 at most", () => {
+  const trades = ["weaver", "master", "sachet_maker", "potter", "coppersmith"];
+  const plain = freshState("open_waters", 8);
+  const s = freshState("open_waters", 8);
+  s.shipLevel = 1;
+  equipModule(s, mod("family_quarters"), null, []);
+  assertEqual(
+    getHireCost(s, "weaver"),
+    getHireCost(plain, "weaver"),
+    "an empty crew saves nothing",
+  );
+  trades.forEach((id, i) => {
+    const hand = { task: null, isSkilled: false, producedCount: 0 };
+    // Two hands of one trade count once.
+    s.workers[id] = [{ ...hand }, { ...hand }];
+    assertEqual(
+      getHireCost(plain, "weaver") - getHireCost(s, "weaver"),
+      Math.min(4, i + 1),
+      `${i + 1} trades aboard`,
+    );
+  });
+});
+
+test("watertight_bulkheads: a raid takes half the purse, rounded down", () => {
+  for (const [purse, left] of [
+    [100, 50],
+    [101, 51],
+    [1, 1],
+    [0, 0],
+    [-20, -20],
+  ]) {
+    const s = freshState("monsoon", 1);
+    s.shipLevel = 1;
+    equipModule(s, mod("watertight_bulkheads"), null, []);
+    s.money = purse;
+    s.seedBase = seedBaseForRoll(s, "raid", (r) => r < 0.28);
+    assertEqual(purse - raidOutcome(s).taken, left, `quoted from ${purse}`);
+    resolvePirateAttack(s, []);
+    assertEqual(s.money, left, `left from ${purse}`);
+  }
+});
+
+// =====================================================================
 // What the screens quote is what the engine settles. Every figure a captain
 // reads before committing (a freight breakdown, an order's net, the odds and
 // fee on the pirate screen, the rumor button's price) comes from an engine
@@ -1349,6 +1538,10 @@ test("every BOONS id appears in the audit checklist", () => {
     "exotic_treasures",
     "deep_sea_escort_pact",
     "merchants_converge",
+    "borrowed_arrows",
+    "borrowed_east_wind",
+    "kiln_transmutation",
+    "moonlit_auction",
   ];
   const actualIds = BOONS.map((b) => b.id);
   const missing = actualIds.filter((id) => !auditedIds.includes(id));
@@ -1379,6 +1572,9 @@ test("every MODULES id appears in the audit checklist", () => {
     "foreign_quarter_pass",
     "persian_dome_compass",
     "fleet_of_treasures",
+    "mulberry_deck",
+    "family_quarters",
+    "watertight_bulkheads",
   ];
   const actualIds = MODULES.map((m) => m.id);
   const missing = actualIds.filter((id) => !auditedIds.includes(id));

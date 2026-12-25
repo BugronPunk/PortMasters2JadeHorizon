@@ -4,11 +4,8 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
-import {
-  notificationLine,
-  notificationTitle,
-} from "@/lib/i18n/notificationText";
 import type { NotificationItem } from "@/lib/useNotifications";
+import { NewsLines, NewsMark, NewsName } from "./NewsLines";
 
 /**
  * The body for every popup notification (ledger digests, harbor chat,
@@ -30,21 +27,13 @@ export function NotificationToast({
   dismiss: () => void;
 }) {
   const { locale } = useLocale();
-  const { icon, title, lines, kind, tone, onActivate } = item;
+  const { kind, tone, onActivate } = item;
   const body = (
     <>
-      <span className="pm-news-icon" aria-hidden>
-        {icon}
-      </span>
-      {title && (
-        <span className="pm-news-name">{notificationTitle(title, locale)}</span>
-      )}
+      <NewsMark item={item} />
+      <NewsName item={item} />
       <span className="pm-news-lines pm-scroll">
-        {lines.map((line, i) => (
-          <span key={i} className="pm-wrap block">
-            {notificationLine(line, locale)}
-          </span>
-        ))}
+        <NewsLines item={item} />
       </span>
     </>
   );

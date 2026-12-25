@@ -22,6 +22,7 @@ import {
   RESOURCES_TIER1,
   RESOURCES_TIER2,
   WAGES,
+  WORKER_TYPES,
   workerType,
 } from "../constants";
 import { brokersFavorCommissionForAge, type AgeId } from "../ages";
@@ -52,7 +53,8 @@ export type ExpectedPrice = {
 };
 
 // At most one boon's modifiers are ever active at a time (selecting a new
-// one replaces state.modifierFlags wholesale, see applyBoon), so finding
+// one replaces state.modifierFlags wholesale, or joins the one the Wind
+// Keeper still has blowing, see applyBoon), so finding
 // whichever boon owns a given modifier key reliably names the source of a
 // price adjustment for the breakdowns below.
 function boonNameForModifierKey(key: string): string {
@@ -157,6 +159,18 @@ export function explainTransportCost(
       delta: 10 - cost,
     });
     cost = 10;
+  }
+  // Borrowed East Wind grows with every order completed this round, and it is
+  // the one boon that can carry freight below the minimum.
+  const gust =
+    (state.modifierFlags.transport_chain_discount ?? 0) * state.orderCount;
+  if (gust > 0 && cost > 0) {
+    const next = Math.max(0, cost - gust);
+    steps.push({
+      label: `${boonNameForModifierKey("transport_chain_discount")} (${gust} Gold off)`,
+      delta: next - cost,
+    });
+    cost = next;
   }
   if (hasModule(state, "bulk_hauler")) {
     const next = Math.max(0, cost - totalItems);
@@ -504,17 +518,47 @@ export function getHireCost(state: GameState, type: string): number {
   if (lineLit(state, "crew", 2)) wage = Math.floor(wage * 0.9);
   // [HORIZON 04] Rice Wine Cask: a flat cut after every percentage.
   if (hasCurio(state, "rice_wine_cask")) wage = Math.max(0, wage - 2);
+  // Family Quarters: 1 Gold for each different trade aboard, a flat cut too.
+  if (hasModule(state, "family_quarters"))
+    wage = Math.max(0, wage - Math.min(FAMILY_CUT_MAX, tradesAboard(state)));
   return wage;
 }
 
+const FAMILY_CUT_MAX = 4;
+
+// How many different trades the crew counts.
+function tradesAboard(state: GameState): number {
+  return WORKER_TYPES.filter((w) => (state.workers[w.id] ?? []).length > 0)
+    .length;
+}
+
 // ========== Maintenance ==========
-// What this round's ship maintenance comes to: the tier's fee, plus the
-// Overdrive Engine's surcharge, less the Lacquered Hull curio's cut
-// [HORIZON 04]. payMaintenance charges exactly this and every screen that
-// shows the bill reads it, the same single source getHireCost is for wages.
+// What this round's ship maintenance comes to: the tier's fee, plus every
+// surcharge below, less the Lacquered Hull curio's cut [HORIZON 04]. The
+// Settlement screen lists the surcharges by name. payMaintenance charges
+// exactly this and every screen that shows the bill reads it, the same single
+// source getHireCost is for wages.
 export function maintenanceDue(state: GameState): number {
-  const cost = state.fixedCost + state.maintenancePenalty;
-  return hasCurio(state, "lacquered_hull") ? Math.max(0, cost - 4) : cost;
+  const cost = maintenanceExtras(state).reduce(
+    (sum, extra) => sum + extra.gold,
+    state.fixedCost,
+  );
+  return Math.max(0, cost);
+}
+
+// Everything that moves the maintenance fee away from the tier's own, each
+// named as the glossary knows it.
+export function maintenanceExtras(
+  state: GameState,
+): { name: string; gold: number }[] {
+  const extras: { name: string; gold: number }[] = [];
+  if (state.maintenancePenalty > 0)
+    extras.push({ name: "Overdrive Engine", gold: state.maintenancePenalty });
+  if (activeChartTrait(state) === "dry_island")
+    extras.push({ name: "Dry Island", gold: 5 });
+  if (hasCurio(state, "lacquered_hull"))
+    extras.push({ name: "Lacquered Hull", gold: -4 });
+  return extras;
 }
 
 // ========== Broker's Favor ==========

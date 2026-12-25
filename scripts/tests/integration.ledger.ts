@@ -78,7 +78,8 @@ function playVoyage(n: number): LogLine[] {
   const mode = patron || coin(0.6) ? "horizon" : "classic";
   const s: GameState = createInitialGameState(
     0,
-    patron ? 12 : 1 + int(12),
+    // High enough for every origin to be the captain's own.
+    patron ? 20 : 1 + int(20),
     0,
     pick(Object.keys(DIFFICULTIES) as Difficulty[]),
     {
@@ -142,8 +143,15 @@ function playVoyage(n: number): LogLine[] {
         const tiding = engine.pendingTiding(s);
         if (tiding)
           act("tiding", () =>
-            engine.resolveTiding(s, ctx, pick(tiding.choices).id, logs),
+            engine.resolveTiding(
+              s,
+              ctx,
+              pick(engine.tidingChoicesFor(s, tiding)).id,
+              logs,
+            ),
           );
+        if (engine.pendingTerms(s) && coin(0.9))
+          act("terms", () => engine.chooseTerms(s, coin() ? 1 : 0, logs));
         act("sail", () => engine.setSail(s, logs));
         break;
       }
@@ -477,13 +485,71 @@ function directCases(): LogLine[] {
   ];
   for (const demand of demands)
     for (const money of [0, 5000])
-      write("earlier Tribute", (logs) => {
+      write("earlier Assessment", (logs) => {
         const s = atAssessment();
         s.assessments[0].demand = demand;
         s.tributeArrears = 40;
         s.money = money;
         engine.settleAssessment(s, logs);
       });
+
+  write("Defaulted on a Loan", (logs) => {
+    const s = atAssessment();
+    s.phase = 4;
+    s.currentRound = s.maxRounds;
+    s.money = 10;
+    s.debts = [
+      { id: "L", counterpartyId: "u", counterpartyName: "Z", amount: 5000 },
+    ] as GameState["debts"];
+    engine.skipUpgrade(s, logs, { seedBase: "ledger:default" });
+  });
+  // The Dragon King's collector, short and able to pay.
+  for (const money of [0, 5000])
+    write("The Dragon King", (logs) => {
+      const s = atAssessment();
+      s.origin = "dragon_debtor";
+      s.money = money;
+      engine.settleAssessment(s, logs);
+    });
+  write("no working Jade Curio", (logs) => {
+    const s = atAssessment();
+    s.origin = "fallen_prince";
+    s.curios = [];
+    engine.dealCurioOffer(s, logs);
+  });
+  // The Exiled Minister meets a Burden again at sea, after a rite lifted all
+  // three, and one no Assessment will take away.
+  write("It stays until a Temple rite", (logs) => {
+    for (const story of TIDINGS)
+      for (const choice of story.choices) {
+        const s = atAssessment();
+        s.origin = "exiled_minister";
+        s.burdens = [];
+        s.phase = "chart";
+        s.portOfCall = "Quanzhou Port";
+        s.chart = {
+          leg: 1,
+          rounds: [s.currentRound],
+          columns: [[{ port: "Quanzhou Port", leads: [], tiding: story.id }]],
+          traits: {},
+        };
+        engine.resolveTiding(s, { seedBase: "ledger:stay" }, choice.id, logs);
+      }
+  });
+  write("for the temple rite", (logs) => {
+    const s = atAssessment();
+    s.phase = "chart";
+    s.portOfCall = "Quanzhou Port";
+    s.chart = {
+      leg: 1,
+      rounds: [s.currentRound],
+      columns: [[{ port: "Quanzhou Port", leads: [] }]],
+      traits: { "Quanzhou Port": "temple" },
+    };
+    s.burdens = ["ill_repute"];
+    s.money = 0;
+    engine.shedBurdenAtTemple(s, "ill_repute", logs);
+  });
 
   // Fleet's own lines.
   const fleetLeg = (
@@ -702,9 +768,12 @@ const BY_NAME: Record<string, unknown[]> = {
   burden: id(BURDENS),
   items: pairs(rows),
   materials: pairs(rows),
+  curios: pairs(id(CURIOS)),
   lots: pairs(rows),
   ports: pairs(PORTS),
   demand: DEMANDS,
+  first: DEMANDS,
+  second: DEMANDS,
   pick: TIDINGS.flatMap((t) =>
     t.choices.flatMap((c) =>
       c.outcomes.map((_, outcome) => ({ story: t.id, choice: c.id, outcome })),

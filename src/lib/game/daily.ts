@@ -29,7 +29,7 @@ function dayHash(dayKey: string, salt: string): number {
   return h >>> 0;
 }
 
-type DailyVoyage = {
+export type DailyVoyage = {
   dayKey: string;
   difficulty: Difficulty;
   origin: OriginId;

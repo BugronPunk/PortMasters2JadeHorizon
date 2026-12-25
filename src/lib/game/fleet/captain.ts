@@ -11,6 +11,7 @@
 import type { LogLine } from "../logEntry";
 import { WORKER_TYPES } from "../constants";
 import { hasCurio } from "../engine/core";
+import { layUnderWatch, liftAssessmentBurdens } from "../engine/horizon";
 import { clearRoundBoards, clearRoundLedger } from "../engine/lifecycle";
 import { getHireCost, maintenanceDue } from "../engine/pricing";
 import type { GameState } from "../types";
@@ -116,9 +117,6 @@ export function applyFleetRejoin(
     state.curiosSpent.push("imperial_writ");
     logs.push({ key: "writ.spent" });
   }
-  state.burdens = state.burdens.filter(
-    (b) => b !== "under_watch" && b !== "owed_favor",
-  );
-  if (latest.assessment?.result === "pardoned")
-    state.burdens.push("under_watch");
+  liftAssessmentBurdens(state);
+  if (latest.assessment?.result === "pardoned") layUnderWatch(state);
 }

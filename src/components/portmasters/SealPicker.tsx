@@ -1,11 +1,10 @@
 "use client";
 
 // [HORIZON 08] The Jade Seal picker. A seal is a whole voyage setting, so
-// this sits beside the waters in both room creation and Sail Alone. Every
-// seal below the chosen one is in force: the detail card spells the stack
-// out in the order the engine applies it, and the Renown line makes the
-// reward for the added hardship explicit.
-import { Lock } from "lucide-react";
+// it stands with the waters in both room creation and Sail Alone. Every seal
+// below the chosen one is in force as well, so the tray lights up to it. The
+// line under the tray gives the chosen seal's own rule, and the Renown beside
+// the name makes the reward for the added hardship explicit.
 import {
   SEALS,
   sealByLevel,
@@ -14,127 +13,90 @@ import {
 } from "@/lib/game/seals";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
-import { cn } from "@/lib/utils";
-import { Grid } from "./shared";
+import { OneOf, Pick, Picks, Setting } from "./Picks";
 import { Term } from "./Term";
+
+const renownBonus = (seal: number) =>
+  Math.round((sealRenownMultiplier(seal) - 1) * 100);
 
 export function SealPicker({
   selected,
   onSelect,
   unlocked,
   disabled,
-  className,
 }: {
   selected: number;
   onSelect: (seal: number) => void;
   // The highest seal this captain has opened on the tier currently chosen.
   unlocked: number;
   disabled?: boolean;
-  className?: string;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const chosen = sealByLevel(selected);
-  const stacking = SEALS.filter((s) => s.level <= selected);
-  const pct = Math.round((sealRenownMultiplier(selected) - 1) * 100);
-  const cell = "items-center justify-center gap-0.5 px-1.5 py-2 text-center";
+  const lockedHint = (level: number) =>
+    zh
+      ? `请先在这片水域通关玉印${sealRoman(level - 1)}`
+      : `Complete Seal ${sealRoman(level - 1)} in these waters first`;
   return (
-    <div className={cn("grid min-w-0 gap-2", className)}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <Term term="Jade Seal" className="text-sm font-bold">
-          {uiString("seal", locale)}
-        </Term>
-        <span className="text-xs text-muted-foreground">
-          {zh
-            ? "每枚玉印叠加其下所有印的效果"
-            : "Each seal adds to the ones below it"}
+    <Setting
+      label={<Term term="Jade Seal">{uiString("seal", locale)}</Term>}
+      aside={
+        <span className="pm-num font-semibold text-gold-ink">
+          +{renownBonus(selected)}% {uiString("renown", locale)}
         </span>
-      </div>
-      <Grid min="max(6.4rem, 31%)" className="gap-1.5">
-        <button
-          type="button"
+      }
+      note={
+        <OneOf shown={selected}>
+          {[
+            zh
+              ? "不加玉印，按水域原本的难度航行。通关一枚玉印，便开启下一枚。"
+              : "No Seal: the waters as they are. Completing a voyage under a seal opens the next one.",
+            ...SEALS.map((seal) => (
+              <>
+                <strong className="text-foreground">
+                  {uiString("seal", locale)} {sealRoman(seal.level)}:{" "}
+                  {tn(seal, "name", locale)}.
+                </strong>{" "}
+                {tn(seal, "rule", locale)}
+                {seal.level > 1 &&
+                  (zh
+                    ? "其下各印同时生效。"
+                    : " The seals below it apply as well.")}
+              </>
+            )),
+          ]}
+        </OneOf>
+      }
+    >
+      <Picks kind="seals">
+        <Pick
+          name={zh ? "无" : "None"}
+          chosen={selected === 0}
           disabled={disabled}
-          aria-pressed={selected === 0}
           data-seal="0"
           onClick={() => onSelect(0)}
-          className={cn("pm-card", cell)}
-        >
-          <span className="text-base leading-tight font-extrabold">
-            {zh ? "无" : "None"}
-          </span>
-          <span className="pm-balance text-2xs text-muted-foreground">
-            {zh ? "平静海域" : "Plain waters"}
-          </span>
-        </button>
+        />
         {SEALS.map((seal) => {
           const locked = seal.level > unlocked;
+          const name = `${uiString("seal", locale)} ${sealRoman(seal.level)}: ${tn(seal, "name", locale)}`;
           return (
-            <button
+            <Pick
               key={seal.level}
-              type="button"
+              name={sealRoman(seal.level)}
+              chosen={selected === seal.level}
               disabled={disabled || locked}
-              aria-pressed={selected === seal.level}
               data-seal={seal.level}
               data-seal-locked={locked ? "true" : "false"}
-              data-tone={locked ? undefined : "gold"}
-              title={
-                locked
-                  ? zh
-                    ? `请先通关玉印${sealRoman(seal.level - 1)}`
-                    : `Complete Seal ${sealRoman(seal.level - 1)} on this tier first`
-                  : tn(seal, "rule", locale)
-              }
+              // A seal under the chosen one is in force with it, and looks it.
+              data-in-force={seal.level < selected || undefined}
+              title={locked ? lockedHint(seal.level) : tn(seal, "rule", locale)}
+              aria-label={locked ? `${name} (${lockedHint(seal.level)})` : name}
               onClick={() => onSelect(seal.level)}
-              className={cn("pm-card", cell)}
-            >
-              <span className="flex items-center gap-1 text-base leading-tight font-extrabold">
-                {locked && <Lock aria-hidden className="size-[0.8em]" />}
-                {sealRoman(seal.level)}
-              </span>
-              <span className="pm-balance text-2xs text-muted-foreground">
-                {seal.icon} {tn(seal, "effect", locale)}
-              </span>
-            </button>
+            />
           );
         })}
-      </Grid>
-      <div
-        className="pm-notice block"
-        data-tone={chosen ? "gold" : "ink"}
-        aria-live="polite"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className="pm-notice-title">
-            {chosen ? (
-              <>
-                {uiString("seal", locale)} {sealRoman(chosen.level)}:{" "}
-                {tn(chosen, "name", locale)}
-              </>
-            ) : zh ? (
-              "无玉印：按原始难度航行"
-            ) : (
-              "No Seal: sail the tier as it stands"
-            )}
-          </span>
-          <span className="pm-num text-xs font-bold text-gold-ink">
-            +{pct}% {uiString("renown", locale)}
-          </span>
-        </div>
-        <p className="text-muted-foreground">
-          {chosen
-            ? tn(chosen, "rule", locale)
-            : zh
-              ? "原始难度，无额外挑战，无名望加成。"
-              : "The plain tier, with no added hardship and no Renown bonus."}
-        </p>
-        {stacking.length > 1 && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {zh ? "生效中：" : "In force: "}
-            {stacking.map((s) => tn(s, "effect", locale)).join(" · ")}
-          </p>
-        )}
-      </div>
-    </div>
+      </Picks>
+    </Setting>
   );
 }
 
@@ -147,7 +109,7 @@ export function SealTooltipContent({ seal }: { seal: number }) {
   const chosen = sealByLevel(seal);
   if (!chosen) return null;
   const active = SEALS.filter((s) => s.level <= seal);
-  const pct = Math.round((sealRenownMultiplier(seal) - 1) * 100);
+  const pct = renownBonus(seal);
   return (
     <div className="space-y-1">
       <div className="font-bold">

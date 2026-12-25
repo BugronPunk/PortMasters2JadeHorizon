@@ -1,26 +1,34 @@
 "use client";
 
-import { ORIGINS, originUnlocked, type OriginId } from "@/lib/game/constants";
+import { useState } from "react";
+import { Lock } from "lucide-react";
+import {
+  ORIGINS,
+  originById,
+  originUnlocked,
+  type OriginId,
+} from "@/lib/game/constants";
 import { originGoldDelta } from "@/lib/game/engine";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { cn } from "@/lib/utils";
-import { Lock } from "lucide-react";
-import { Grid, Pill } from "./shared";
+import { OneOf, Pick, Picks } from "./Picks";
+import { Pill } from "./shared";
 import { Term } from "./Term";
 
-// [HORIZON 07] The row of Captain Origin cards shown before a voyage
-// begins: on the Welcome screen in a room, and in the Sail Alone dialog.
-// Each card carries a name, a loadout and one lasting rule; an origin the
-// captain's Renown has not reached stays visible but disabled, with the
-// level it unlocks at in place of its loadout. The starting funds line previews
-// the purse the voyage will actually open with, so a loadout that costs
-// Gold is never a surprise after the first round.
+// [HORIZON 07] The Captain Origins shown before a voyage begins: on the
+// Welcome screen in a room, and in the Sail Alone window. One card tells the
+// story of one captain, and the tray under it holds them all by name. Pressing
+// an origin the captain's Renown has not reached opens its card without
+// choosing it, so what Renown leads to can still be read. The purse on the
+// card is the one the voyage will actually open with, so an origin that costs
+// or lends Gold is never a surprise after the first round.
 export function OriginPicker({
   selected,
   onSelect,
   renownLevel,
   funds,
+  fleet = false,
   className,
 }: {
   selected: OriginId | null;
@@ -28,85 +36,110 @@ export function OriginPicker({
   renownLevel: number;
   // The captain's starting Gold before the origin's own adjustment.
   funds: number;
+  // Whether this harbor may sail as a fleet, where a few rules read
+  // differently. Never true while the server has Fleet switched off.
+  fleet?: boolean;
   className?: string;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const current = selected ?? "free_trader";
-  const previewFunds = funds + originGoldDelta(current);
+  // A locked origin being read. The chosen one stays chosen.
+  const [reading, setReading] = useState<OriginId | null>(null);
+  const shown = reading ?? current;
+  const chosenName = tn(originById(current)!, "name", locale);
   return (
     <div
       data-origin-selected={current}
-      data-origin-funds={previewFunds}
-      className={cn("grid min-w-0 gap-2 text-left", className)}
+      data-origin-funds={funds + originGoldDelta(current)}
+      className={cn("pm-origins", className)}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="text-sm font-bold">
-          <Term term="Captain Origin">{uiString("select_origin", locale)}</Term>
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {zh ? "启航资金" : "Starting funds"}{" "}
-          <strong className="pm-num text-foreground">
-            {previewFunds} {uiString("gold", locale)}
-          </strong>
-          {previewFunds !== funds && (
-            <span className="font-semibold text-amber-ink">
-              {" "}
-              (
-              {zh
-                ? `消耗 ${Math.abs(originGoldDelta(current))} 金币`
-                : `costs ${Math.abs(originGoldDelta(current))} Gold`}
-              )
-            </span>
-          )}
-        </span>
-      </div>
-      <Grid min="14rem" className="gap-2">
+      <h3 className="text-sm font-bold">
+        <Term term="Captain Origin">{uiString("select_origin", locale)}</Term>
+      </h3>
+      <OneOf
+        shown={ORIGINS.findIndex((o) => o.id === shown)}
+        className="pm-origin"
+      >
+        {ORIGINS.map((o) => {
+          const locked = !originUnlocked(o.id, renownLevel);
+          const delta = originGoldDelta(o.id);
+          return (
+            <div key={o.id} className="pm-origin-card">
+              <span className="pm-icon" data-tone="gold" aria-hidden>
+                {o.icon}
+              </span>
+              <div className="min-w-0">
+                <strong className="pm-serif pm-wrap block text-lg leading-tight font-semibold">
+                  {tn(o, "name", locale)}
+                </strong>
+                <span className="pm-wrap block text-xs text-muted-foreground">
+                  {tn(o, "loadout", locale)}
+                </span>
+              </div>
+              <span className="pm-origin-purse">
+                <strong className="pm-num">{funds + delta}</strong>
+                <span>{uiString("gold", locale)}</span>
+              </span>
+              <p className="pm-wrap col-span-full text-sm leading-snug">
+                {tn(o, "rule", locale)}
+              </p>
+              {fleet && o.fleetRule && (
+                <p className="pm-wrap col-span-full text-xs text-muted-foreground">
+                  {zh ? "同舟航程中：" : "In a Fleet Voyage: "}
+                  {tn(o, "fleetRule", locale)}
+                </p>
+              )}
+              {locked && (
+                <p className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <Pill tone="amber">
+                    <Lock aria-hidden />
+                    {zh
+                      ? `名望 ${o.unlockLevel} 级解锁`
+                      : `Unlocks at Renown ${o.unlockLevel}`}
+                  </Pill>
+                  {zh
+                    ? `你仍以「${chosenName}」出航。`
+                    : `You still sail as ${chosenName}.`}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </OneOf>
+      <Picks kind="captains">
         {ORIGINS.map((o) => {
           const locked = !originUnlocked(o.id, renownLevel);
           return (
-            <button
+            <Pick
               key={o.id}
-              type="button"
+              icon={o.icon}
+              // The card says the full name. "The" twelve times over is noise.
+              name={tn(o, "name", locale).replace(/^The /, "")}
+              detail={
+                locked && (
+                  <>
+                    <Lock aria-hidden />
+                    {o.unlockLevel}
+                    <span className="sr-only">
+                      {zh ? "级名望解锁" : " Renown to unlock"}
+                    </span>
+                  </>
+                )
+              }
+              chosen={current === o.id}
               data-origin-id={o.id}
               data-origin-locked={locked ? "true" : undefined}
-              aria-pressed={current === o.id}
-              disabled={locked}
-              onClick={() => onSelect(o.id)}
-              title={
-                locked
-                  ? zh
-                    ? `名望${o.unlockLevel}级解锁`
-                    : `Unlocks at Renown ${o.unlockLevel}`
-                  : tn(o, "rule", locale)
-              }
-              className="pm-card gap-1 px-3 py-2.5"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="text-lg leading-none" aria-hidden>
-                  {o.icon}
-                </span>
-                <strong className="pm-wrap min-w-0 flex-1 text-sm">
-                  {tn(o, "name", locale)}
-                </strong>
-              </span>
-              {locked ? (
-                <Pill className="self-start">
-                  <Lock aria-hidden />
-                  {zh
-                    ? `名望 ${o.unlockLevel} 级解锁`
-                    : `Unlocks at Renown ${o.unlockLevel}`}
-                </Pill>
-              ) : (
-                <span className="pm-wrap text-xs text-muted-foreground">
-                  {tn(o, "loadout", locale)}
-                </span>
-              )}
-              <span className="pm-wrap text-xs">{tn(o, "rule", locale)}</span>
-            </button>
+              data-reading={reading === o.id || undefined}
+              aria-disabled={locked || undefined}
+              onClick={() => {
+                setReading(locked ? o.id : null);
+                if (!locked) onSelect(o.id);
+              }}
+            />
           );
         })}
-      </Grid>
+      </Picks>
     </div>
   );
 }

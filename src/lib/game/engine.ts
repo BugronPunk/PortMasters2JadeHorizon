@@ -71,8 +71,11 @@ export {
   getOwnedAmount,
   hasCurio,
   hasModule,
+  moduleSlots,
+  hasOrigin,
   lineCounts,
   lineLit,
+  sailsInFleet,
   lineThresholds,
 } from "./engine/core";
 
@@ -91,6 +94,7 @@ export {
   incomeTaxRate,
   lacquerLedgerWaives,
   maintenanceDue,
+  maintenanceExtras,
   minFreight,
   type ExpectedPrice,
   type PriceBreakdown,
@@ -157,6 +161,7 @@ export {
 export {
   applyBoon,
   boonDraftPool,
+  boonDraftSize,
   boonRerollCost,
   equipModule,
   finalizeModuleSwap,
@@ -165,6 +170,7 @@ export {
   moduleDraftSize,
   moduleSwapFreshCount,
   selectBoon,
+  maxShipLevel,
   shipUpgradePrice,
   skipBoon,
   startBoonDrafting,
@@ -183,11 +189,13 @@ export {
   escortCost,
   hireEscort,
   raidChance,
+  raidOutcome,
   resolvePirateAttack,
 } from "./engine/pirates";
 
 // ========== Horizon Voyages: Sea Chart, Assessments, Jade Curios ==========
 export {
+  DRAGON_KING_TOLL,
   FINAL_ASSESSMENT_REPUTATION,
   IMPERIAL_WRIT_SCALE,
   MARKET_DAY_EXTRA_LOTS,
@@ -196,22 +204,28 @@ export {
   UNDER_WATCH_SCALE,
   activeChartTrait,
   arrearsDue,
+  assessmentDues,
   assessmentGoldNeeded,
   assessorPortForLeg,
+  chartLeads,
   chartNewPortsForLeg,
   chartOptions,
   chartPortsForLeg,
   chartPreview,
   choosePortOfCall,
+  chooseTerms,
   courseLockedThisRound,
   currentAssessment,
   dealCurioOffer,
   demandScale,
-  describeArrears,
   describeDemand,
+  describeDues,
+  dragonKingDue,
   ensureChart,
   isAssessmentChartRound,
   nextAssessment,
+  openTerms,
+  pendingTerms,
   pendingTiding,
   portGoods,
   resolveTiding,
@@ -223,13 +237,16 @@ export {
   takeTempleCurio,
   templeCurioCost,
   templeShedCost,
+  termsOffered,
   tidingDoneThisRound,
+  tidingChoicesFor,
   tidingDraws,
 } from "./engine/horizon";
 
 // ========== Captain Origins ==========
 export {
   PILGRIM_CURIO_CHOICES,
+  PRINCE_CURIOS,
   applyOrigin,
   originGoldDelta,
 } from "./engine/origins";

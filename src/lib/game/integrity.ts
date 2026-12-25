@@ -40,10 +40,11 @@ const DEAREST_PRODUCT = Math.max(
 const MAX_ORDER_QUANTITY = 3;
 
 // Order rewards stack several multipliers in completeOrder: boons, Jade
-// Curios, both Trade Lines and the port's own waters. The best stack in the
-// game today, a Celadon order with everything behind it, pays about two and
-// a half times its price, so three stays above every combination.
-const MODIFIER_STACK_CEILING = 3;
+// Curios, both Trade Lines, the port's own waters and the Exiled Minister's
+// Burdens. The best stack in the game today, a Celadon order with everything
+// behind it, pays about 3.6 times its price, so four stays above every
+// combination.
+const MODIFIER_STACK_CEILING = 4;
 
 // Buyers that join a board on top of what the tier deals: one from Merchants
 // Converge and one from the Teahouse Token.

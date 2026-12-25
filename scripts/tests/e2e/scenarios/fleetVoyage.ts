@@ -60,6 +60,16 @@ export async function runOff(fleetOffUrl: string): Promise<void> {
           .count()) === 0,
         "expected no Charter as a Fleet button when Fleet is switched off",
       );
+      assertEqual(
+        await page.locator('[data-origin-id="dragon_debtor"]').count(),
+        1,
+        "expected the origin picker to be on screen",
+      );
+      assertEqual(
+        await page.getByText("In a Fleet Voyage").count(),
+        0,
+        "expected no origin to speak of a Fleet Voyage",
+      );
     });
   } finally {
     await context.close();
@@ -337,6 +347,11 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
           .getByRole("button", { name: "Charter as a Fleet" })
           .count()) === 0,
         "expected no Charter as a Fleet button without the Shared Sea Chart",
+      );
+      assertEqual(
+        await page.getByText("In a Fleet Voyage").count(),
+        2,
+        "expected the two origins a fleet changes to say so",
       );
     } finally {
       await context.close();

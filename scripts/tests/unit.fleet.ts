@@ -20,6 +20,7 @@ import {
   ITEM_NAMES_ZH,
   MODULES,
   ORIGINS,
+  type OriginId,
   PRODUCT_PRICES,
   TRADE_LINES,
   WORKER_TYPES,
@@ -301,6 +302,7 @@ import {
   type GameState,
 } from "../../src/lib/game/types";
 import {
+  activeEdict,
   assessorPortForLeg,
   beginVoyage,
   boonRerollCost,
@@ -314,6 +316,7 @@ import {
   finishSettlement,
   hireWorker,
   minFreight,
+  pendingTerms,
   raidChance,
   resolvePirateAttack,
   startBoonDrafting,
@@ -1037,6 +1040,67 @@ test("a passed verdict settles the captain's own Assessment and offers a curio, 
     s.curiosSpent.includes("imperial_writ") &&
       !s.burdens.includes("owed_favor"),
     "the Writ is spent and Owed a Favor lifted",
+  );
+});
+
+// A save born with one origin, aligned to its fleet.
+function originSave(roomId: string, origin: OriginId): GameState {
+  const seedBase = `${roomId}:${origin}`;
+  const s = createInitialGameState(0, 21, 0, "open_waters", {
+    mode: "horizon",
+    seedBase,
+    origin,
+  });
+  beginVoyage(s, { seedBase }, []);
+  alignFleetAssessments(s, roomId);
+  return s;
+}
+
+test("the later origins keep their rules under the fleet's one Tribute", () => {
+  const share = (s: GameState) => fleetShare(s, s.assessments[0].round);
+  assertSame(share(originSave("R9", "free_trader")), 70, "the plain share");
+  assertSame(
+    share(originSave("R9", "dragon_debtor")),
+    120,
+    "the Dragon King's 50 Gold joins the Debtor's",
+  );
+  assertSame(
+    share(originSave("R9", "exiled_minister")),
+    105,
+    "the Minister's Burdens raise theirs",
+  );
+  const emperor = originSave("R9", "uncrowned_emperor");
+  assertSame(share(emperor), 70, "the Emperor's is not raised");
+  assert(
+    pendingTerms(emperor) === undefined &&
+      emperor.assessments.every((a) => a.terms === undefined),
+    "since the fleet leaves no demand to choose",
+  );
+  emperor.currentRound = emperor.assessments[0].round;
+  assertSame(activeEdict(emperor), null, "but still no Edict binds them");
+
+  for (const result of ["passed", "pardoned"] as const) {
+    const minister = originSave("R9", "exiled_minister");
+    atSettlement(minister, 1, 200);
+    settleWith(verdict(minister, 1, result))(minister, []);
+    assertSame(minister.burdens.length, 3, `${result}: every Burden stays`);
+  }
+
+  const prince = originSave("R9", "fallen_prince");
+  atSettlement(prince, 1, 200);
+  settleWith(verdict(prince, 1, "passed"))(prince, []);
+  assertSame(
+    [String(prince.phase), prince.curioTribute, prince.curioChoices],
+    ["curio_draft", true, prince.curios],
+    "a pass asks the Prince for one of the four",
+  );
+  const pardoned = originSave("R9", "fallen_prince");
+  atSettlement(pardoned, 1, 200);
+  settleWith(verdict(pardoned, 1, "pardoned"))(pardoned, []);
+  assertSame(
+    [String(pardoned.phase), pardoned.curios.length],
+    ["4", 4],
+    "a pardon takes nothing",
   );
 });
 

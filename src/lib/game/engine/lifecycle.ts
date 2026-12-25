@@ -32,19 +32,21 @@ import {
   type GameState,
 } from "../types";
 import { settleOutstandingDebts } from "./aid";
-import { startBoonDrafting } from "./boons";
+import { carryWind, startBoonDrafting } from "./boons";
 import {
   chartOptions,
   choosePortOfCall,
   currentAssessment,
   dealCurioOffer,
   impoundsOnFail,
+  pendingTerms,
   pendingTiding,
   rollHorizonVoyage,
   settleAssessment,
   spendJadeCicada,
   startCharting,
   takeCurio,
+  termsOffered,
 } from "./horizon";
 import { completePhase1, startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
@@ -113,6 +115,7 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   if (state.vatPaid > 0)
     logs.push({ key: "tax.vatSoFar", params: { gold: state.vatPaid } });
 
+  const blowing = state.activeBoonId;
   clearRoundLedger(state);
   state.currentRound++;
   if (state.currentRound > state.maxRounds) {
@@ -121,6 +124,7 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
     return;
   }
   logs.push({ key: "round.preparing", params: { round: state.currentRound } });
+  carryWind(state, blowing);
   state.phase = 0;
   clearRoundBoards(state);
   // [HORIZON 02] A Horizon round opens on the Sea Chart; choosing the port
@@ -135,6 +139,7 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
 export function clearRoundLedger(state: GameState): void {
   state.modifierFlags = {};
   state.activeBoonId = null;
+  state.windBoonId = null;
   state.phase2DemandTags = [];
   state.revealedIntel = [];
   state.roundRevenue = 0;
@@ -408,9 +413,17 @@ export function beginVoyage(
     // [HORIZON 07] The chosen origin's loadout and rule take effect before
     // the first chart is drawn, so its starting goods and Gold are already
     // aboard when the first port is picked.
-    applyOrigin(state, logs);
+    applyOrigin(state, logs, ctx);
     logs.push({ key: "assessments.title" });
     for (const a of state.assessments) {
+      if (a.terms?.other) {
+        const [first, second] = termsOffered(state, a);
+        logs.push({
+          key: "assessments.termsLine",
+          params: { round: a.round, final: a.final, first, second },
+        });
+        continue;
+      }
       logs.push({
         key: "assessments.line",
         params: { round: a.round, final: a.final, demand: a.demand },
@@ -440,7 +453,8 @@ export function showWelcome(state: GameState, logs: LogLine[]) {
 // a phase whose only exit is a choice.
 // [HORIZON 06] A stop's Tiding is answered before the ship sails: a pending
 // story holds the helm, because its card is the one thing on this screen a
-// captain must read before the round begins.
+// captain must read before the round begins. [HORIZON 07] The Uncrowned
+// Emperor's choice of demand holds it the same way.
 export function setSail(state: GameState, logs: LogLine[]) {
   if (state.phase !== "chart") return;
   if (!state.portOfCall) {
@@ -452,7 +466,7 @@ export function setSail(state: GameState, logs: LogLine[]) {
       logs.push({ key: "chart.noPortChosen", params: { port: first.port } });
     if (first) choosePortOfCall(state, first.port, logs);
   }
-  if (!state.portOfCall || pendingTiding(state)) return;
+  if (!state.portOfCall || pendingTiding(state) || pendingTerms(state)) return;
   startBoonDrafting(state, logs);
 }
 
@@ -488,7 +502,7 @@ export function snapToCheckpoint(
   // Apply the captain's starting Origin once so late joiners receive their
   // starting Gold/equipment just like captains who launched from phase 0.
   if (state.mode === "horizon" && !state.originApplied) {
-    applyOrigin(state, logs);
+    applyOrigin(state, logs, ctx);
   }
   enterCheckpointPhase(state, ctx, phaseStr, logs);
   // [HORIZON 07] The Pilgrim's opening choice was dealt by the origin above.

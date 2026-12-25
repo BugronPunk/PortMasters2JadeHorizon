@@ -100,10 +100,10 @@ export type AlmanacResponse = {
 type DailyAssessmentPreview = {
   round: number;
   leg: number;
-  demand: unknown;
-  description: string;
-  descriptionZh?: string;
-  edict: {
+  // One demand, or the two the Uncrowned Emperor chooses from.
+  descriptions: string[];
+  descriptionsZh: string[];
+  edict?: {
     id: string;
     name: string;
     nameZh?: string;
@@ -111,6 +111,8 @@ type DailyAssessmentPreview = {
     desc: string;
     descZh?: string;
   };
+  // False for the Uncrowned Emperor, whom no Edict binds.
+  edictBinds: boolean;
 };
 
 export type DailyBoardRow = {
