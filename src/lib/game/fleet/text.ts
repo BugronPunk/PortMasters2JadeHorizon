@@ -43,7 +43,6 @@ export const FLEET_UI = {
     zh: "本港将结成船队出海。",
   },
   treasury: FLEET_TERMS.treasury,
-  pardons: { en: "Pardons", zh: "宽限次数" },
   tributeDue: { en: "Fleet Tribute this leg", zh: "本航段船队贡金" },
   pardonsLeft: { en: "Pardons left", zh: "剩余宽限" },
   unlimited: { en: "Unlimited", zh: "不限" },
@@ -51,19 +50,25 @@ export const FLEET_UI = {
   gold: { en: "Gold", zh: "金币" },
   openFleet: { en: "Fleet", zh: "船队" },
   guide: { en: "How a fleet sails", zh: "船队怎么玩" },
-  briefing: { en: "Fleet briefing", zh: "船队简报" },
+  // [FLEET 13] The pages of the Fleet window, and the mark on the ones with
+  // something this captain can do now.
+  ordersPage: { en: "Orders", zh: "号令" },
+  tradePage: { en: "Trade", zh: "订单" },
+  councilPage: { en: "Council", zh: "会议" },
+  logPage: { en: "Log", zh: "日志" },
+  waiting: { en: "Something here is waiting for you", zh: "这里有事等你处理" },
+  purse: { en: "You carry", zh: "你身上有" },
+  tributeCovered: { en: "The Tribute is covered.", zh: "贡金已经备齐。" },
   captains: { en: "Captains", zh: "船长" },
   sailing: { en: "Sailing", zh: "航行中" },
   laidUp: FLEET_TERMS.laidUp,
   departed: { en: "Departed", zh: "已离队" },
   feed: { en: "Fleet log", zh: "船队日志" },
   noEvents: { en: "Nothing has happened yet.", zh: "暂时还没有记录。" },
-  result: { en: "Result", zh: "结果" },
   voyageEnded: {
     en: "The voyage is over. The harbor's standings and the merits this fleet earned appear on the room's end screen.",
     zh: "航程已经结束。港内排名与船队赢得的功绩，会出现在航程结算画面。",
   },
-  legs: { en: "Legs", zh: "航段" },
   tributeByLeg: { en: "Tribute per captain, by leg", zh: "每位船长各航段贡金" },
   rescues: { en: "Rescues", zh: "救援" },
   waitingToStart: {
@@ -76,6 +81,7 @@ export const FLEET_UI = {
     en: "Each captain may claim one role before the voyage. Roles are unique, and a ship without one sails as an ordinary member.",
     zh: "启航之前，每位船长可以认领一项分工。分工不能重复，不认领的船就做普通的一员。",
   },
+  yourRole: { en: "Your role", zh: "你的分工" },
   noRole: { en: "No role", zh: "不担分工" },
   noRoleNote: {
     en: "This ship sails without a role this voyage.",
@@ -99,7 +105,6 @@ export const FLEET_UI = {
   scoutSight: { en: "Scout's sight", zh: "探路所见" },
   // [FLEET 07] The Red Sails.
   redSails: { en: "Red Sails", zh: "赤帆" },
-  redSailsStage: { en: "Stage", zh: "当前阶段" },
   redSailsHunt: { en: "Hunt", zh: "出海猎杀" },
   redSailsHuntNote: {
     en: "The Warship may hunt once a round, lowering the Red Sails by 2. The Treasury pays",
@@ -145,7 +150,6 @@ export const FLEET_UI = {
   commissionHistory: { en: "Past commissions", zh: "以往的订单" },
   // [FLEET 09] Fleet Talents and the Fleet Council.
   talents: FLEET_TERMS.talents,
-  council: FLEET_TERMS.council,
   councilOpen: {
     en: "The Council sits on the opening round of a leg: vote for a Talent before the fleet sets sail.",
     zh: "船队会议在航段第一回合召开：启航之前投票选出天赋。",
@@ -163,10 +167,6 @@ export const FLEET_UI = {
   councilWinner: {
     en: "The majority buys it as the fleet sets sail; the Flagship, or the host, breaks a tie.",
     zh: "启航时由多数票买下；票数相同时由领航旗舰，没有旗舰则由房主决定。",
-  },
-  councilNone: {
-    en: "No Talent has been bought yet.",
-    zh: "还没有买下任何天赋。",
   },
   // [FLEET 10] Fleet Tidings and the Imperial Audience.
   tidings: FLEET_TERMS.tidings,
@@ -238,8 +238,8 @@ export const FLEET_UI = {
   },
   ensignNone: { en: "No Ensign", zh: "不挂船旗" },
   ensignLocked: {
-    en: "Win a Fleet Triumph under the previous Ensign to open this one.",
-    zh: "先以低一级船旗赢得同舟凯旋，才能挂上这一面。",
+    en: "Win a Fleet Triumph under your highest open Ensign to open the next.",
+    zh: "以已开启的最高一级船旗赢得同舟凯旋，即可开启下一级。",
   },
   ensignRenown: { en: "Renown", zh: "名望" },
   ensignCurrent: { en: "This voyage's Ensign", zh: "本航程船旗" },
@@ -394,6 +394,40 @@ export function rescuePolicyText(
   return zh
     ? `每位船长整段航程 ${policy.count} 次`
     : `${policy.count} per captain, whole voyage`;
+}
+
+// [FLEET 13] Where the voyage stands, for the top of the Fleet window.
+export function fleetLegText(
+  leg: number,
+  legs: number,
+  locale: FleetLocale,
+): string {
+  return locale === "zh"
+    ? `第 ${leg} 航段，共 ${legs} 段`
+    : `Leg ${leg} of ${legs}`;
+}
+
+export function fleetAssessmentText(
+  round: number,
+  locale: FleetLocale,
+): string {
+  return locale === "zh"
+    ? `第 ${round} 回合考核`
+    : `Assessment in round ${round}`;
+}
+
+// What the Treasury still lacks for this leg's Tribute, and the part of the
+// Tribute that a Pardon carried over from the leg before.
+export function tributeShortText(gold: number, locale: FleetLocale): string {
+  return locale === "zh"
+    ? `还差 ${gold} 金币。`
+    : `${gold} Gold still to raise.`;
+}
+
+export function arrearsText(gold: number, locale: FleetLocale): string {
+  return locale === "zh"
+    ? `贡金里有 ${gold} 金币是宽限后结转的欠款。`
+    : `The Tribute includes ${gold} Gold carried over by a Pardon.`;
 }
 
 // "A fleet sails with two to four captains" with this harbor's count, for

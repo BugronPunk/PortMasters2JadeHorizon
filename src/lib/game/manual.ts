@@ -207,7 +207,7 @@ ${solo ? "<p>You sail alone. There are no other captains, no bartering, and nobo
     {
       title: "🏆 What you're playing for",
       content: `<p>After ${cfg.rounds} rounds, the captain with the highest Reputation among those who complete the voyage wins the title of <strong>Sea Master</strong>. Reputation comes from trade profits and fulfilled orders.</p>
-${horizon ? `<p>Each leg also closes with an <strong>Imperial Assessment</strong>, on ${assessmentRounds.length === 1 ? "round" : "rounds"} ${assessmentRounds.join(", ")} on these waters. Passing every one keeps the voyage alive and earns the Emperor's commendation at the end.</p>` : ""}
+${horizon ? `<p>Each leg also closes with an <strong>Imperial Assessment</strong>, on ${assessmentRounds.length === 1 ? "round" : "rounds"} ${assessmentRounds.join(", ")} on these waters. ${legs.impoundOnFail ? "Each one must be passed to sail on, and the last" : "The last one"} earns the Emperor's commendation.</p>` : ""}
 ${solo ? "<p>A solo voyage crowns no one, since there is no one to race. Your Reputation and Renown are recorded all the same.</p>" : ""}
 <p>One rule overrides everything else: <strong>do not go bankrupt</strong>. If you cannot cover wages or maintenance when they come due, your voyage ends on the spot. There is no coming back from it.</p>
 ${horizon ? `<p>Starting Gold begins at <strong>${cfg.startingGold}</strong> on unsealed waters. Your Renown adds no Gold in a Horizon Voyage; it opens Almanac pages and more Captain Origins instead. Jade Seals are a separate ladder: Seal I is open from the start, and completing a voyage at a seal opens the next. A seal can add its own hardship, and Seal VI takes another 20 Gold off the purse.</p>` : `<p>Starting Gold is <strong>${cfg.startingGold}</strong>, plus a small bonus as your Renown grows. That is enough to get going, but not enough to be careless with.</p>`}`,
@@ -258,8 +258,8 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
 <div class="pm-tut-note">
   📌 <strong>Finished goods</strong> (Linen Clothes, Cotton Clothes, Brocade, Sachet) pay two to three times more than raw materials. The catch is they need artisans, and artisans take a full round to deliver. That is covered next.
 </div>
-${mandates.length ? `<p>📜 On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a <strong>mandate</strong>: one large order at a fixed reward, and the only order exempt from VAT. It often asks for more than a single hold carries, so plan to barter or borrow to fill it.</p>` : ""}
-${horizon ? `<p>⚖️ On a leg whose Assessment is a <strong>Levy</strong>, the Emperor's order appears on your trade board. Completing it is what clears the Levy, and it is the only order exempt from VAT.</p>` : ""}`,
+${mandates.length ? `<p>📜 On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions a <strong>mandate</strong>: one large order at a fixed reward, with no VAT to pay even when it asks for finished goods. It often asks for more than one round's buying brings in, so start gathering early, and barter for what is missing.</p>` : ""}
+${horizon ? `<p>⚖️ On a leg whose Assessment is a <strong>Levy</strong>, the Emperor's order appears on your trade board. Completing it is what clears the Levy, and no VAT is charged on it even when it asks for finished goods.</p>` : ""}`,
     },
     {
       title: "⚠️ The artisan trap",
@@ -451,7 +451,7 @@ ${solo ? "<p>你将独自航行。没有其他船长，没有以物易物，也�
     {
       title: "🏆 你在争什么",
       content: `<p>${cfg.rounds} 个回合之后，在顺利完成航程的船长中，声望最高者将赢得<strong>海上霸主</strong>的称号。声望来自贸易利润与完成的订单。</p>
-${horizon ? `<p>每个航段还会以一场<strong>朝廷考核</strong>收尾，在这片水域落于第 ${assessmentRounds.join("、")} 回合。悉数通过，航程得以延续，终章还将赢得皇上的嘉许。</p>` : ""}
+${horizon ? `<p>每个航段还会以一场<strong>朝廷考核</strong>收尾，在这片水域落于第 ${assessmentRounds.join("、")} 回合。${legs.impoundOnFail ? "每一场都须通过，航程方能继续；通过最后一场，" : "通过最后一场，"}还将赢得皇帝的嘉奖。</p>` : ""}
 ${solo ? "<p>独自航行没有对手，也就无人称霸。你的声望与名望仍会如实记录。</p>" : ""}
 <p>有一条规矩压过一切：<strong>不要破产</strong>。若在匠人工钱或船只维护到期时无力支付，航程当场结束，无可挽回。</p>
 ${horizon ? `<p>未加盖玉印的水域，启航资金为 <strong>${cfg.startingGold}</strong> 金币。在远洋航程中，名望不会带来额外资金，而是开启航海宝鉴的书页与更多船长出身。玉印是另行攀登的阶梯：玉印 I 一开始便可选择，在某个玉印下完成一段远洋航程，便开启同一档的下一枚。每枚玉印都可能附有自己的艰难，而玉印 VI 会再从钱袋中减去 20 金币。</p>` : `<p>启航资金为 <strong>${cfg.startingGold}</strong> 金币，名望渐长还会带来些许加成。这笔钱足够起步，却经不起挥霍。</p>`}`,
@@ -487,8 +487,8 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
       : [
           {
             title: "🤝 易物",
-            content: `<p>采购刚结束，会有一小段窗口，船长们可以直接互通有无，不必绕道市场。挂出一笔报价，比如用你多余的麻，换你缺的丝，港内任何一位船长都能一键接下。</p>
-<p>抽运不佳时，这是最省力的回旋。一船茶，偏偏缺丝，而香囊的订单已经挂上交易板？港里多半有人正为相反的麻烦发愁。</p>
+            content: `<p>采购刚结束，会有一小段窗口，船长们可以直接互通有无，不必绕道市场。挂出一笔报价，比如用你多余的麻布，换你缺的丝绸，港内任何一位船长都能一键接下。</p>
+<p>抽运不佳时，这是最省力的回旋。一船茶叶，偏偏缺丝绸，而香囊的订单已经挂上交易板？港里多半有人正为相反的麻烦发愁。</p>
 <div class="pm-tut-tip">
   几条规矩：不能拿同一种物品换它自己，两边数量都必须是至少一件的整数，也永远不能报出超过现有库存的数量。报价一经挂出，那份货物便被预留，直到有人接下，或你亲自撤回。
 </div>
@@ -502,8 +502,8 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
 <div class="pm-tut-note">
   📌 <strong>成品</strong>（麻衣、布衣、绫罗绸缎、香囊）的售价是原材料的两三倍。代价是它们需要匠人，而匠人交付要整整一个回合。下一个陷阱就由此而来。
 </div>
-${mandates.length ? `<p>📜 在第 ${mandates.join("、")} 回合，皇上会下<strong>旨意</strong>：一笔报酬固定的大订单，也是唯一免征增值税的订单。它常常超过单舱的承载，需靠易物或借款来凑齐。</p>` : ""}
-${horizon ? `<p>⚖️ 若某航段的考核为<strong>征课</strong>，皇上的订单便会出现在你的交易板上。完成它，便是清缴征课的方式，也是唯一免征增值税的订单。</p>` : ""}`,
+${mandates.length ? `<p>📜 在第 ${mandates.join("、")} 回合，皇上会下<strong>旨意</strong>：一笔报酬固定的大订单，即便要的是成品也免征增值税。它要的货常常多过一回合所能备齐，不妨及早囤货，缺的再靠易物补上。</p>` : ""}
+${horizon ? `<p>⚖️ 若某航段的考核为<strong>征课</strong>，皇上的订单便会出现在你的交易板上。完成它，便是清缴征课的方式，即便要的是成品也免征增值税。</p>` : ""}`,
     },
     {
       title: "⚠️ 匠人的陷阱",
@@ -599,7 +599,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
           },
           {
             title: "🧵 商路",
-            content: `<p>每一份福缘与船只模块，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。十六件珍玩中有十四件也是如此；玉蝉与皇命恩诏则不属于任何商路。</p>
+            content: `<p>每一份福缘与船只模块，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。十六件珍玩中有十四件也是如此；翠玉金蝉与皇命恩诏则不属于任何商路。</p>
 <ul>
   <li>每件已装配的船只模块，以及每件属于商路的随身珍玩，都在余下的航程中计入。</li>
   <li>每回合抽取的福缘，只计当回合。</li>
@@ -639,7 +639,7 @@ ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会�
   ${solo ? "<li>独自航程没有借款，也没有易物。钱袋要比在港口时更厚实，并在每次结算之前想好临时筹钱的法子。</li>" : "<li>被海盗或一个糟糕的回合逼到墙角？在断定航程终结之前，先向港内开口借款。</li>"}
   ${horizon ? "<li>下一场朝廷考核与它的敕令，始终写在状态面板上。为本回合采购之前，先读一遍。</li>" : ""}
   ${horizon ? "<li>一张能凑齐商路的卡片，往往胜过一张单看更强的卡片。抽取之前，看看「船只」页。</li>" : ""}
-  ${horizon ? "<li>出身的规矩贯穿整个航程。顺势而为：为它偏爱的那条商路添砖加瓦；若你是朝圣者，就把每一则见闻都读遍。</li>" : ""}
+  ${horizon ? "<li>出身的规矩贯穿整个航程。顺势而为：为它偏爱的那条商路添砖加瓦；若你是朝圣香客，就把每一则见闻都读遍。</li>" : ""}
   ${horizon ? "<li>一枚玉印会叠加所有更低的玉印，选择之前请把详情卡片读完。航海宝鉴记得你遇见的每一页，而每日航程每天只有一次，可以续上，不能重新开始。</li>" : ""}
   <li>每次航程的最终声望，不论胜负，都会永远化作你账号上的名望。随时可从大厅查看你的船长传承。</li>
   <li><kbd>Ctrl+S</kbd> 保存航程 &nbsp;·&nbsp; <kbd>F1</kbd> 打开完整指南。</li>
@@ -762,7 +762,7 @@ ${
 • At Settlement, before the bills below: ${raidCopy(cfg)} of losing all Gold you carry
 • Hire an escort for ${escortPct(cfg)} of your current Gold to guarantee safe passage instead
 • The choice has to be made before that round's pirates are rolled for
-${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Emperor's Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• A mandate is the only order exempt from VAT\n• Every captain in the harbor is dealt the same mandate, so it is a race\n` : ""}${
+${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its round\n" : ""}${mandates.length ? `\n📜 Emperor's Mandates:\n• On round${mandates.length === 1 ? "" : "s"} ${mandates.join(", ")} the Emperor commissions one large order at a fixed reward\n• No VAT is charged on a mandate, even when it asks for finished goods\n• Every captain in the harbor is dealt the same mandate, and each fills their own\n` : ""}${
     solo
       ? ""
       : `📣 Word on the Docks:
@@ -984,7 +984,7 @@ ${
 • 结算时、下列账单之前：有 ${raidCopyZh(cfg)} 失去你随身的每一枚金币
 • 花去现有金币的 ${escortPct(cfg)} 雇一支护航，便可确保平安通过
 • 这一选择必须在该回合的袭扰判定之前做出
-${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔报酬固定的大订单\n• 旨意订单是唯一免征增值税的订单\n• 港内每位船长分到同一份旨意，因此这是一场竞逐\n` : ""}${
+${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航\n" : ""}${mandates.length ? `\n📜 朝廷旨意：\n• 在第 ${mandates.join("、")} 回合，皇上钦点一笔报酬固定的大订单\n• 旨意订单免征增值税，即便要的是成品\n• 港内每位船长分到同样的旨意，各自完成各自的一份\n` : ""}${
     solo
       ? ""
       : `📣 码头传闻：
@@ -1080,7 +1080,7 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
 
 🌊 回合阶段：
 ${horizon ? "0. 海图：选定本回合的停靠港；其特质贯穿全回合，若有见闻，须在扬帆之前作答\n" : ""}福缘抽取：为本回合挑选一项福缘
-1. 港口采购：在港口购买原材料（以及牙行密语）
+1. 港口采购：在港口购买货物（以及牙行密语）
 ${solo ? "" : "   ↳ 随后开启易物窗口，在匠人管理之前\n"}匠人管理：雇佣匠人并指派下回合的生产活计
 2. 交易阶段：完成订单
 3. 结算：海盗可能先行出手，随后工钱与维护到期${solo ? "" : "（不够就开口借款）"}${horizon ? "\n   ↳ 航段收尾的回合，朝廷考核紧随其后核对" : ""}

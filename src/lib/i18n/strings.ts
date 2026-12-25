@@ -65,7 +65,6 @@ const S: Record<string, Record<Locale, string>> = {
   vat: { en: "VAT", zh: "增值税" },
 
   // ----- Lobby -----
-  lobby_title: { en: "Lobby", zh: "大厅" },
   leave: { en: "Leave the harbor", zh: "离开港口" },
   online: { en: "Online", zh: "在线" },
   in_harbor: { en: "In a harbor", zh: "港内" },
@@ -188,8 +187,8 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "雇佣护航，或向港内船长借款",
   },
   solo_pirate_tip: {
-    en: "Hire an escort to blunt a raid. A lone captain has no harbor to borrow from.",
-    zh: "雇佣护航以抵御袭扰。独行船长无法向他人借款。",
+    en: "Hire an escort to sail past any raid. A lone captain has no harbor to borrow from.",
+    zh: "雇佣护航便可避开袭扰。独行船长无法向他人借款。",
   },
   assessment_line1: {
     en: "Due on the last round of each leg, after wages and maintenance",
@@ -210,17 +209,10 @@ const S: Record<string, Record<Locale, string>> = {
   raw_materials: { en: "Raw Materials", zh: "原材料" },
   finished_goods: { en: "Finished Goods", zh: "成品" },
   round_revenue: { en: "Round Revenue", zh: "本回合收入" },
-  ship_tab: { en: "Ship", zh: "船只" },
   cargo_tab: { en: "Hold", zh: "货舱" },
   log_tab: { en: "Ledger", zh: "日志" },
   equipped_modules: { en: "Equipped Modules", zh: "已装备船只模块" },
-  jade_curios_held: { en: "Jade Curios", zh: "持有玉制珍玩" },
   no_modules: { en: "No modules equipped", zh: "尚未装备船只模块" },
-  no_curios: { en: "No curios yet", zh: "尚无玉制珍玩" },
-  per_unit: { en: "per unit", zh: "每件" },
-  reward: { en: "Reward", zh: "报酬" },
-  product: { en: "Product", zh: "成品" },
-  raw_material: { en: "Raw Material", zh: "原材料" },
 
   // ----- Endgame -----
   final_score: { en: "Final Standings", zh: "最终排名" },
@@ -248,8 +240,6 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "水师钦差禁止本回合雇佣护航。全凭天命。",
   },
 
-  // ----- Boon draft -----
-
   // ----- Shipyard -----
   upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
   draft_module: { en: "Module Draft", zh: "船只模块抽取" },
@@ -260,8 +250,6 @@ const S: Record<string, Record<Locale, string>> = {
   request: { en: "Request", zh: "我要" },
   post_offer: { en: "Post Offer", zh: "发布报价" },
   just_for_you: { en: "Just for you", zh: "仅你可见" },
-
-  // ----- Worker management -----
 
   // ----- Curio draft -----
   curio_stays: {
@@ -295,7 +283,6 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Waiting for captains before setting sail.",
     zh: "等待各位船长选定后再行起锚。",
   },
-  port_of_call: { en: "Port of Call", zh: "停靠港" },
   cheaper_here: { en: "Cheaper here", zh: "此港更便宜" },
 
   // ----- Bankruptcy -----
@@ -347,7 +334,7 @@ const S: Record<string, Record<Locale, string>> = {
   restart: { en: "Restart", zh: "重新开始" },
   no_boon: { en: "No boon this round", zh: "本回合没有福缘" },
   select_origin: { en: "Select your Origin", zh: "选择你的出身" },
-  view_almanac: { en: "Open the Almanac", zh: "打启航海宝鉴" },
+  view_almanac: { en: "Open the Almanac", zh: "打开航海宝鉴" },
   already_checked_in: { en: "Already checked in today", zh: "今日已签到" },
   come_back_tomorrow: {
     en: "Come back tomorrow for the next reward.",
@@ -383,15 +370,11 @@ const S: Record<string, Record<Locale, string>> = {
   failed_join: { en: "Failed to join the harbor", zh: "加入港口失败" },
   open_browser_hint: {
     en: "Open the harbor in another browser to sail together.",
-    zh: "在另一个浏览器中打开港口，一启航行。",
+    zh: "在另一个浏览器中打开港口，一起航行。",
   },
   harbor_master_checking: {
     en: "The harbor master is checking the tide.",
     zh: "港务官正在查看潮汐。",
-  },
-  every_berth: {
-    en: "Every berth on the tide, refreshed as the harbor changes.",
-    zh: "潮汐上的每个泊位，随港口变化而刷新。",
   },
 
   // ----- Auth decorative -----
@@ -415,12 +398,10 @@ const S: Record<string, Record<Locale, string>> = {
   already_purchased: { en: "Purchased", zh: "已购买" },
 
   // ----- Orders phase -----
-  deliver: { en: "Deliver", zh: "交付" },
   guaranteed: { en: "Guaranteed", zh: "保底" },
   emperor_mandate: { en: "Emperor's Mandate", zh: "朝廷旨意" },
 
   // ----- GameRoom header -----
-  solo_horizon: { en: "Solo Voyage", zh: "独自航程" },
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
   linking: { en: "Linking…", zh: "连接中…" },

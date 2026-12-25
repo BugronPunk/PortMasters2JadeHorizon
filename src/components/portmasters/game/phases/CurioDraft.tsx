@@ -62,7 +62,7 @@ export function CurioDraft({
           }
           lead={
             zh
-              ? `御史的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
+              ? `考核使的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
               : `The assessor's tray is empty. Continue to the ${pilgrim ? "Sea Chart" : "Shipyard"}.`
           }
         />

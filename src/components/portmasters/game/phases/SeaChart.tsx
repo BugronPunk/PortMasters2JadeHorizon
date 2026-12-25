@@ -34,10 +34,10 @@ import {
   tidingById,
   tidingChoiceCost,
   tidingChoiceLabel,
+  tidingOutcomeZh,
   tidingText,
   tidingTitle,
 } from "@/lib/game/tidings";
-import { TIDINGS_ZH } from "@/lib/game/tidings.zh";
 import {
   CHART_TRAIT_INFO,
   type ChartPort,
@@ -276,7 +276,7 @@ export function SeaChart({
               {pilgrimOdds && (
                 <p className="text-xs font-semibold text-teal-ink">
                   {zh
-                    ? "🏺 朝圣者的目光能读出确切的概率。"
+                    ? "🏺 朝圣香客的目光能读出确切的概率。"
                     : "🏺 Your Pilgrim's eye reads the exact odds."}
                 </p>
               )}
@@ -329,8 +329,11 @@ export function SeaChart({
               <p className="pm-wrap text-sm leading-relaxed">
                 {zh
                   ? (storyRecord.resultZh ??
-                    TIDINGS_ZH[storyRecord.tiding]?.choices[storyRecord.choice]
-                      ?.outcomes[storyRecord.outcome] ??
+                    tidingOutcomeZh(
+                      storyRecord.tiding,
+                      storyRecord.choice,
+                      storyRecord.outcome,
+                    ) ??
                     storyRecord.result)
                   : storyRecord.result}
               </p>
@@ -494,14 +497,14 @@ function PortCard({
         </span>
       )}
       {info && (
-        <span className="pm-port-word">
+        <span>
           <b>{tn(info, "name", locale)}</b>
           {zh ? "：" : ": "}
           {tn(info, "desc", locale)}
         </span>
       )}
       {card.tiding && (
-        <span className="pm-port-word">
+        <span>
           <b>{zh ? "此处有见闻" : "A Tiding waits here"}</b>
           {zh
             ? "：一件需要你作出选择的事。"

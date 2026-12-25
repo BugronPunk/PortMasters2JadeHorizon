@@ -5,7 +5,7 @@ import type { BERTH, Boats } from "./ship";
 import type { Models } from "./models";
 import type { Frame, Point, Theme } from "./world";
 
-export type Job = {
+type Job = {
   boats: Boats;
   berth: typeof BERTH;
   box: number[];

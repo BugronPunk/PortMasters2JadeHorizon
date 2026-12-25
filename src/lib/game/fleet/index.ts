@@ -25,3 +25,4 @@ export * from "./audience";
 export * from "./ensigns";
 export * from "./merits";
 export * from "./almanac";
+export * from "./desk";

@@ -26,9 +26,7 @@ export async function GET() {
 export async function POST() {
   const user = await requireAuth();
   if (user instanceof NextResponse) return user;
-  return NextResponse.json(
-    await enqueueQuickStart({ id: user.id, displayName: user.displayName }),
-  );
+  return NextResponse.json(await enqueueQuickStart(user.id));
 }
 
 export async function DELETE() {

@@ -18,7 +18,7 @@ const STEPS = [
   { phase: 4, en: "Shipyard", zh: "船坞" },
 ] as const;
 
-export function stepsOf(game: Pick<GameState, "mode" | "solo">) {
+function stepsOf(game: Pick<GameState, "mode" | "solo">) {
   return STEPS.filter(
     (s) =>
       (s.phase !== "chart" || game.mode === "horizon") &&

@@ -7,7 +7,7 @@
 // them there, so a component only asks for one when it draws something with
 // it.
 
-export type TextSize = "normal" | "large" | "largest";
+type TextSize = "normal" | "large" | "largest";
 
 export const TEXT_SCALE: Record<TextSize, number> = {
   normal: 1,

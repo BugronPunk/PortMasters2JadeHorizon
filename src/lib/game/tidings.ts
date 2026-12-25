@@ -288,13 +288,13 @@ function paysBack(o: TidingOutcome): boolean {
 // chosen tongue, falling back to English when a translation is missing.
 export function tidingTitle(story: Tiding, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
-    ? (TIDINGS_ZH[story.id]?.title ?? story.titleZh ?? story.title)
+    ? (TIDINGS_ZH[story.id]?.title ?? story.title)
     : story.title;
 }
 
 export function tidingText(story: Tiding, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
-    ? (TIDINGS_ZH[story.id]?.text ?? story.textZh ?? story.text)
+    ? (TIDINGS_ZH[story.id]?.text ?? story.text)
     : story.text;
 }
 
@@ -304,19 +304,16 @@ export function tidingChoiceLabel(
   locale: "en" | "zh" = "en",
 ): string {
   return locale === "zh"
-    ? (TIDINGS_ZH[story.id]?.choices[choice.id]?.label ??
-        choice.labelZh ??
-        choice.label)
+    ? (TIDINGS_ZH[story.id]?.choices[choice.id]?.label ?? choice.label)
     : choice.label;
 }
 
-export function tidingOutcomeText(
+// The Chinese line of one resolved outcome.
+export function tidingOutcomeZh(
   storyId: string,
   choiceId: string,
   index: number,
-  locale: "en" | "zh" = "en",
 ): string | undefined {
-  if (locale !== "zh") return undefined;
   return TIDINGS_ZH[storyId]?.choices[choiceId]?.outcomes[index];
 }
 
@@ -470,7 +467,7 @@ export const TIDINGS: Tiding[] = [
       "Strip her cargo",
       out(
         100,
-        "Her hold yields two lots. Word of it will travel.",
+        "Her hold yields two pieces of cargo. Word of it will travel.",
         {
           kind: "goods",
           pool: ["Hemp", "Silk", "Tea", "Linen Clothes", "Cotton Clothes"],
@@ -983,7 +980,7 @@ export const TIDINGS: Tiding[] = [
       "Sell its secrets",
       out(
         100,
-        "The manifest's secrets fetch a price.",
+        "The manifest's secrets are paid for in pearls.",
         {
           kind: "goods",
           pool: ["Pearls"],

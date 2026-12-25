@@ -177,6 +177,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
       await dialog
         .locator('[data-fleet-ensign-state="1"]')
         .waitFor({ state: "visible", timeout: 5000 });
+      await dialog.getByRole("tab", { name: "Log" }).click();
       await dialog
         .getByText(/The fleet sails under the Rising Gale Ensign/)
         .waitFor({ timeout: 5000 });
@@ -230,6 +231,31 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         !!briefingBox && briefingBox.width > 700,
         "expected the Fleet briefing in two columns on a laptop",
       );
+      // The glance stays beside every page, and only one page shows.
+      const glance = briefing.locator("[data-fleet-status]");
+      for (const [name, part] of [
+        ["Trade", "[data-fleet-commissions]"],
+        ["Council", "[data-fleet-council]"],
+        ["Orders", "[data-fleet-red-sails-panel]"],
+      ]) {
+        await briefing.getByRole("tab", { name }).click();
+        await briefing.locator(part).waitFor({ timeout: 5000 });
+        assert(await glance.isVisible(), `expected the glance beside ${name}`);
+        assertEqual(
+          await briefing.getByRole("tabpanel").count(),
+          1,
+          `expected one page at a time on ${name}`,
+        );
+      }
+
+      // Upright, the glance is the first page instead.
+      await pageA.setViewportSize({ width: 390, height: 844 });
+      await briefing.getByRole("tab", { name: "Fleet" }).click();
+      await glance.waitFor({ state: "visible", timeout: 5000 });
+      await briefing.getByRole("tab", { name: "Orders" }).click();
+      await glance.waitFor({ state: "detached", timeout: 5000 });
+      await pageA.setViewportSize({ width: 1280, height: 800 });
+      await glance.waitFor({ state: "visible", timeout: 5000 });
 
       // The guide opens over the briefing, from its own button.
       await briefing.getByRole("button", { name: "How a fleet sails" }).click();
@@ -257,6 +283,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
         .waitFor({ state: "visible", timeout: 10_000 });
       await pageB.getByRole("button", { name: "Fleet", exact: true }).click();
       const dialog = pageB.getByRole("dialog");
+      await dialog.getByRole("tab", { name: "Log" }).click();
       await dialog
         .getByText(/The fleet sails under the Rising Gale Ensign/)
         .waitFor({ timeout: 5000 });
@@ -276,6 +303,7 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
       await dialog
         .getByText("Departed", { exact: true })
         .waitFor({ timeout: 10_000 });
+      await dialog.getByRole("tab", { name: "Log" }).click();
       await dialog
         .getByText(/Fleet Mate is laid up for the rest of the voyage/)
         .first()

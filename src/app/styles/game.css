@@ -82,10 +82,25 @@
       display: none;
     }
   }
-  /* The name of the game and of the Harbor Office are never cut short. */
-  @container game (max-width: 22.4rem) {
+  /* The name of the game and of the Harbor Office are never cut short. It is
+     set here rather than by a utility class, since the utilities would keep
+     the larger size on the narrowest phones. */
+  .pm-hud-plain h1 {
+    font-size: var(--text-xl);
+  }
+  @container game (max-width: 23.4rem) {
     [data-layout="stack"] .pm-hud-plain h1 {
       font-size: var(--text-base);
+    }
+  }
+  @container game (max-width: 28rem) {
+    [data-layout="stack"] .pm-hud-plain {
+      gap: 0.25rem 0.35rem;
+      padding-inline-start: calc(var(--edge-l) + 0.6rem);
+      padding-inline-end: calc(var(--edge-r) + 0.6rem);
+    }
+    [data-layout="stack"] .pm-hud-plain .pm-hud-id > .pm-icon {
+      display: none;
     }
   }
   /* The front of a folding phone: the name needs the room more than the

@@ -185,6 +185,28 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText(note, { exact: true })
         .waitFor({ timeout: 8000 });
     });
+
+    await test("a second tab neither arrives nor goes ashore", async () => {
+      const comings = pageB.getByText(
+        /^Captain Alice (entered the harbor|has gone ashore)$/,
+      );
+      const secondTab = await ctxA.newPage();
+      await secondTab.goto(baseUrl, { waitUntil: "networkidle" });
+      await secondTab
+        .locator("header")
+        .getByText("Live", { exact: true })
+        .waitFor({ timeout: 8000 });
+      await pageB.waitForTimeout(400);
+      assertEqual(await comings.count(), 0, "arrivals while already aboard");
+      await secondTab.close();
+      await pageB.waitForTimeout(800);
+      assertEqual(await comings.count(), 0, "departures while still aboard");
+      // The last tab to close is a real departure, and is announced.
+      await pageA.close();
+      await pageB
+        .getByText("Captain Alice has gone ashore", { exact: true })
+        .waitFor({ timeout: 8000 });
+    });
   } finally {
     await ctxA.close();
     await ctxB.close();

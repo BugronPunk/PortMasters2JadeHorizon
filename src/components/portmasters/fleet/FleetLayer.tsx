@@ -15,17 +15,7 @@
 import type { Act } from "@/lib/useGameSession";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Socket } from "socket.io-client";
-import {
-  BookOpen,
-  Flag,
-  Info,
-  Landmark,
-  Lock,
-  Medal,
-  Scale,
-  ShieldCheck,
-  Skull,
-} from "lucide-react";
+import { BookOpen, Flag, Info, Landmark, Lock, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,7 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ManualDialog } from "../ManualDialog";
-import { Grid, Notice, Pill, StatTile } from "../shared";
+import { Grid, Notice, Pill } from "../shared";
 import {
   Dialog,
   DialogBody,
@@ -54,6 +44,7 @@ import {
   FLEET_MODE_NAME,
   MAX_FLEET_ENSIGN,
   FLEET_ROLES,
+  FLEET_ROLE_PASSIVE,
   FLEET_ROLE_IDS,
   FLEET_UI,
   LAID_UP_RETURN_GOLD,
@@ -68,7 +59,6 @@ import {
   applyFleetTalentEffects,
   applyFleetTidingEffects,
   ensignRenownMultiplier,
-  ensignStageShift,
   fleetEnsignEffects,
   fleetEnsignNeeded,
   fleetEnsignRule,
@@ -76,7 +66,6 @@ import {
   fleetRedSailsNeeded,
   fleetTidingEffects,
   fleetTidingNeeded,
-  redSailsStage,
   isFinalLeg,
   laidUpNoticeText,
   settlementShortfall,
@@ -91,17 +80,17 @@ import {
   formationView,
   FLEET_FORMATIONS,
   type FleetFormationId,
-  pardonsLeft,
   captainCountText,
   fleetRefusalText,
   fleetText,
   fleetColon,
+  fleetDesk,
   savedCourse,
   type Bilingual,
   type FleetLocale,
 } from "@/lib/game/fleet";
 import { useFleet } from "./useFleet";
-import { ensignLabel, FleetDetails } from "./FleetDetails";
+import { ensignLabel, FleetDetails, WaitingDot } from "./FleetDetails";
 
 type Props = {
   socket: Socket | null;
@@ -557,7 +546,7 @@ export function FleetLayer({
                   {tx(FLEET_UI.rolePitch)}
                 </p>
               </div>
-              <Grid min="7.4rem" className="gap-2" data-flow>
+              <Grid min="14rem" className="gap-2">
                 {FLEET_ROLE_IDS.map((roleId) => {
                   const holderId = Object.entries(fleet.roles).find(
                     ([, held]) => held === roleId,
@@ -571,19 +560,20 @@ export function FleetLayer({
                       data-fleet-role-pick={roleId}
                       disabled={!!holderId && !mine}
                       onClick={() => fleet.claimRole(mine ? null : roleId)}
-                      // No narrower than its longest word, so a role's name
-                      // never breaks in the middle.
-                      className="pm-card min-w-min gap-0.5 px-3 py-2.5"
+                      className="pm-card gap-1 px-3 py-2.5"
                     >
-                      <strong className="text-sm break-words">
-                        {tx(FLEET_ROLES[roleId])}
-                      </strong>
+                      <span className="flex items-baseline justify-between gap-2 text-sm">
+                        <strong>{tx(FLEET_ROLES[roleId])}</strong>
+                        <span className="pm-wrap min-w-0 text-end text-xs font-semibold text-jade-ink">
+                          {mine
+                            ? tx(FLEET_UI.release)
+                            : holderId
+                              ? memberName(holderId)
+                              : tx(FLEET_UI.claim)}
+                        </span>
+                      </span>
                       <span className="pm-wrap text-xs text-muted-foreground">
-                        {mine
-                          ? tx(FLEET_UI.release)
-                          : holderId
-                            ? memberName(holderId)
-                            : tx(FLEET_UI.claim)}
+                        {tx(FLEET_ROLE_PASSIVE[roleId])}
                       </span>
                     </button>
                   );
@@ -623,27 +613,30 @@ export function FleetLayer({
                   })}
                 </Grid>
               )}
-              <Notice
-                tone="gold"
-                icon={<Flag />}
-                title={ensignLabel(fleet.ensign, locale)}
-              >
-                {fleet.ensign > 0 && (
-                  <p>
-                    {tx(FLEET_UI.ensignRenown)} +
-                    {Math.round(
-                      (ensignRenownMultiplier(fleet.ensign) - 1) * 100,
-                    )}
-                    %
-                  </p>
-                )}
-                {ensignRule && <p>{tx(ensignRule)}</p>}
-                {isHost && fleet.ensignsUnlocked < MAX_FLEET_ENSIGN && (
-                  <p className="text-xs text-muted-foreground">
-                    🔒 {tx(FLEET_UI.ensignLocked)}
-                  </p>
-                )}
-              </Notice>
+              {/* The picker already says so when the host has chosen none. */}
+              {(!isHost || fleet.ensign > 0) && (
+                <Notice
+                  tone="gold"
+                  icon={<Flag />}
+                  title={ensignLabel(fleet.ensign, locale)}
+                >
+                  {fleet.ensign > 0 && (
+                    <p>
+                      {tx(FLEET_UI.ensignRenown)} +
+                      {Math.round(
+                        (ensignRenownMultiplier(fleet.ensign) - 1) * 100,
+                      )}
+                      %
+                    </p>
+                  )}
+                  {ensignRule && <p>{tx(ensignRule)}</p>}
+                </Notice>
+              )}
+              {isHost && fleet.ensignsUnlocked < MAX_FLEET_ENSIGN && (
+                <p className="text-xs text-muted-foreground">
+                  🔒 {tx(FLEET_UI.ensignLocked)}
+                </p>
+              )}
             </section>
           </DialogBody>
         </DialogContent>
@@ -715,7 +708,7 @@ export function FleetLayer({
   const nameOf = (userId: string) =>
     state.captains.find((c) => c.userId === userId)?.name ?? userId;
   const due = fleet.due ?? fleetTributeDue(state);
-  const left = pardonsLeft(state);
+  const desk = fleetDesk(state, game, myUserId, fleet.checkpoint);
   const laidUpNote =
     me?.status === "laid_up"
       ? laidUpNoticeText(
@@ -725,48 +718,22 @@ export function FleetLayer({
         )
       : null;
 
-  // [FLEET 12] Everything the dock has no room for sits at the top of the
-  // Fleet dialog: every readout, this round's Formation in full, a laid up
-  // notice, the Treasury deposit, and any refusal, for every captain whether
-  // or not they hold a role.
-  const status = (
-    <section data-fleet-status className="grid gap-2.5">
-      <Grid min="7.5rem" className="gap-2" data-flow>
-        <StatTile
-          tone="gold"
-          icon={<Landmark />}
-          label={tx(FLEET_UI.treasury)}
-          value={state.treasury}
-        />
-        {state.outcome === null && (
-          <StatTile
-            tone={state.treasury < due ? "rose" : "jade"}
-            icon={<Scale />}
-            label={tx(FLEET_UI.tributeDue)}
-            value={due}
-          />
-        )}
-        <StatTile
-          tone="tide"
-          icon={<ShieldCheck />}
-          label={tx(FLEET_UI.pardonsLeft)}
-          value={left === "unlimited" ? tx(FLEET_UI.unlimited) : left}
-        />
-        <StatTile
-          tone="rose"
-          icon={<Skull />}
-          label={`${tx(FLEET_UI.redSails)} · ${tx(redSailsStage(state.redSails, ensignStageShift(state.ensign)))}`}
-          value={state.redSails}
-        />
-        <StatTile
-          tone="violet"
-          icon={<Medal />}
-          label={tx(FLEET_UI.honor)}
-          value={state.honor}
-        />
-      </Grid>
+  // [FLEET 13] What the Fleet window tells a captain first, whether or not
+  // they hold a role: a voyage that is over, a ship laid up, and this
+  // round's Formation in full, which the dock has no room for.
+  const notices = (
+    <>
       {state.outcome !== null && (
-        <Notice tone="gold" icon="🏁" data-fleet-ended-note>
+        <Notice
+          tone="gold"
+          icon="🏁"
+          title={
+            <span data-fleet-outcome={state.outcome}>
+              {tx(FLEET_ENDINGS[state.outcome])}
+            </span>
+          }
+          data-fleet-ended-note
+        >
           {tx(FLEET_UI.voyageEnded)}
         </Notice>
       )}
@@ -780,32 +747,40 @@ export function FleetLayer({
           {formationText(view, nameOf, locale)}
         </Notice>
       )}
-      {state.outcome === null && (
-        <form
-          className="pm-inset flex flex-wrap items-center gap-2 px-3 py-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
+    </>
+  );
+  const deposit = (
+    <form
+      className="grid gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <Input
+          aria-label={tx(FLEET_UI.deposit)}
+          inputMode="numeric"
+          value={amount}
+          placeholder={tx(FLEET_UI.gold)}
+          onChange={(e) => {
+            setAmount(e.target.value.replace(/[^0-9]/g, ""));
+            dismissError();
           }}
-        >
-          <Input
-            aria-label={tx(FLEET_UI.deposit)}
-            inputMode="numeric"
-            value={amount}
-            placeholder={tx(FLEET_UI.gold)}
-            onChange={(e) => {
-              setAmount(e.target.value.replace(/[^0-9]/g, ""));
-              dismissError();
-            }}
-            className="w-28 flex-1"
-          />
-          <Button type="submit" variant="gold" disabled={!amount}>
-            {tx(FLEET_UI.deposit)}
-          </Button>
-        </form>
-      )}
-      {errorLine}
-    </section>
+          className="w-20 flex-1"
+        />
+        <Button type="submit" variant="gold" disabled={!amount}>
+          {tx(FLEET_UI.deposit)}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {tx(FLEET_UI.purse)}
+        {fleetColon(locale)}
+        <span className="pm-num">
+          {game.money} {tx(FLEET_UI.gold)}
+        </span>
+      </p>
+    </form>
   );
 
   // [FLEET 12] One row in the Fleet Ticker's line: the two numbers a captain
@@ -877,8 +852,14 @@ export function FleetLayer({
           ⚓ {tx(FLEET_UI.laidUp)}
         </button>
       )}
-      <Button size="sm" variant="gold" onClick={openDetails}>
+      <Button
+        size="sm"
+        variant="gold"
+        title={desk.waiting.length > 0 ? tx(FLEET_UI.waiting) : undefined}
+        onClick={openDetails}
+      >
         {tx(FLEET_UI.openFleet)}
+        {desk.waiting.length > 0 && <WaitingDot />}
       </Button>
       <FleetDetails
         open={detailsOpen}
@@ -886,13 +867,16 @@ export function FleetLayer({
           setDetailsOpen(open);
           if (!open) setLocalError(null);
         }}
-        status={status}
         state={state}
+        desk={desk}
+        due={due}
+        deposit={deposit}
+        notices={notices}
+        error={errorLine}
         feed={fleet.feed}
         locale={locale}
         myUserId={myUserId}
         game={game}
-        checkpoint={fleet.checkpoint}
         onOrder={fleet.giveOrder}
         onHunt={fleet.hunt}
         onBounty={fleet.bounty}

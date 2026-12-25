@@ -19,7 +19,16 @@
      The name of the game stands in the painting's sky, and the card on the
      open water beside the mountain. */
   .pm-auth {
-    --auth-x: max(clamp(1.1rem, 5.4vw, 6.4rem), 50vw - 50rem);
+    /* The card is centered in the open water, which runs from the boat to the
+       edge of the window: its middle lies 19 of 100 parts in from there. The
+       name keeps the same distance on the left. */
+    --card-w: 26.6rem;
+    --auth-x: max(clamp(1.1rem, 5.4vw, 6.4rem), 19vw - var(--card-w) / 2);
+    /* As much below the page as above it, so what is centered in the page is
+       centered in the window. */
+    --head: clamp(3.7rem, 10vh - 0.7rem, 5.4rem);
+    /* The space between the lines of the card follows the window's height. */
+    --row: clamp(0.5rem, 3.6vh - 0.9rem, 1.2rem);
     position: relative;
     isolation: isolate;
     display: grid;
@@ -28,8 +37,8 @@
     min-height: 100dvh;
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    padding: max(5.4rem, var(--safe-t)) max(var(--auth-x), var(--safe-r))
-      max(2.4rem, var(--safe-b)) max(var(--auth-x), var(--safe-l));
+    padding: max(var(--head), var(--safe-t)) max(var(--auth-x), var(--safe-r))
+      max(var(--head), var(--safe-b)) max(var(--auth-x), var(--safe-l));
   }
   .pm-auth-top {
     position: absolute;
@@ -92,7 +101,9 @@
   :lang(zh) .pm-auth-edition {
     letter-spacing: 0.04em;
   }
-  /* A painter signs with a seal, pressed small at the end of the title. */
+  /* A painter signs with a seal, pressed small at the end of the title. Its
+     two characters are set one over the other with a break rather than a
+     vertical writing mode, which Safari measures short. */
   .pm-seal {
     display: inline-block;
     padding: 0.24em 0.16em;
@@ -103,7 +114,6 @@
     font-size: 0.24em;
     line-height: 1.02;
     letter-spacing: 0;
-    writing-mode: vertical-rl;
     vertical-align: 0.55em;
   }
   .pm-auth-line {
@@ -114,39 +124,19 @@
     font-weight: 500;
     color: var(--foreground);
   }
-  .pm-auth-berth {
-    display: contents;
-  }
   .pm-auth-card {
     position: relative;
     display: flex;
-    width: min(100%, 26.6rem);
+    width: min(100%, var(--card-w));
     min-width: 0;
     flex: 0 0 auto;
     flex-direction: column;
-    gap: 1.25rem;
-    padding: 2rem 2.1rem 1.9rem;
+    gap: var(--row);
+    padding: calc(var(--row) + 0.75rem) 2.1rem calc(var(--row) + 0.65rem);
     border: 1px solid var(--border);
     border-radius: var(--radius-sheet);
     background: var(--paper-solid);
     box-shadow: var(--shadow-3);
-  }
-  /* The card hangs a fixed share of the window below the header and grows
-     downward for the longer form, so nothing moves when a captain changes
-     their mind. A window too low for that gives the space up to the card. */
-  @media (orientation: landscape) and (min-width: 48.75em) {
-    :where(html:not([data-short])) .pm-auth-berth {
-      display: flex;
-      min-width: 0;
-      flex: 0 1 26.6rem;
-      align-self: stretch;
-      flex-direction: column;
-    }
-    :where(html:not([data-short])) .pm-auth-berth::before {
-      max-height: 17dvh;
-      flex: 1 1 0;
-      content: "";
-    }
   }
   .pm-auth-title {
     font-size: 1.75rem;
@@ -161,16 +151,16 @@
   .pm-auth-form {
     display: grid;
     min-width: 0;
-    gap: 1.3rem;
-    margin-top: 1.4rem;
+    gap: calc(var(--row) + 0.1rem);
+    margin-top: calc(var(--row) + 0.1rem);
   }
   .pm-auth-fields {
     display: grid;
     align-content: start;
-    gap: 1.05rem;
+    gap: calc(var(--row) - 0.15rem);
   }
   .pm-auth-fields [data-slot="input"] {
-    height: max(2.9rem, var(--control-h));
+    height: max(clamp(2.5rem, 1.1rem + 2.9vh, 2.9rem), var(--control-h));
   }
 
   /* A very wide window shows less of the sky, so the view moves up in it. */
@@ -192,33 +182,12 @@
     justify-items: center;
   }
 
-  /* A low window takes the air out of the card before anything else. */
-  @media (max-height: 43.748em) {
-    .pm-auth {
-      padding-top: max(4.2rem, var(--safe-t));
-      padding-bottom: 1.6rem;
-    }
-    .pm-auth-card {
-      gap: 0.85rem;
-      padding-block: 1.4rem 1.3rem;
-    }
-    .pm-auth-form {
-      gap: 1rem;
-      margin-top: 1rem;
-    }
-    .pm-auth-fields {
-      gap: 0.75rem;
-    }
-    .pm-auth-fields [data-slot="input"] {
-      height: var(--control-h);
-    }
-  }
-
   /* Upright, or too narrow for two: the painting hangs from the top, and the
      card rises over its water. --view is the side of the square picture. */
   @media (orientation: portrait), (max-width: 48.748em) {
     .pm-auth {
       --view: clamp(100vw, 53dvh, 114vw);
+      --row: clamp(0.55rem, 4.4vh - 1.6rem, 1rem);
     }
     /* A shorter phone has no water left above the card, so the view closes in
        and the whole boat passes behind it. */
@@ -282,28 +251,10 @@
       width: min(100%, 30rem);
       min-height: 0;
       margin-block: auto 0;
-      gap: 1rem;
-      padding: 1.5rem 1.4rem 1.4rem;
+      padding: calc(var(--row) + 0.45rem) 1.4rem calc(var(--row) + 0.35rem);
     }
     .pm-auth-title {
       font-size: clamp(1.4rem, 6.4vw, 1.75rem);
-    }
-    /* The spaces in the card follow the height of the window. */
-    .pm-auth-page .pm-auth-card,
-    .pm-auth-form,
-    .pm-auth-fields {
-      --row: clamp(0.55rem, 4.4vh - 1.6rem, 1rem);
-    }
-    .pm-auth-page .pm-auth-card {
-      gap: var(--row);
-      padding-block: calc(var(--row) + 0.45rem) calc(var(--row) + 0.35rem);
-    }
-    .pm-auth-form {
-      gap: calc(var(--row) + 0.1rem);
-      margin-top: calc(var(--row) + 0.1rem);
-    }
-    .pm-auth-fields {
-      gap: calc(var(--row) - 0.1rem);
     }
   }
 
@@ -324,7 +275,9 @@
         content: none;
       }
       .pm-auth:not(.pm-auth-single) {
-        --auth-x: 1.4rem;
+        /* Two halves, with the card in the middle of the right one. */
+        --card-w: 27rem;
+        --auth-x: max(1.4rem, 25vw - var(--card-w) / 2);
         align-items: center;
         padding-block: max(0.6rem, var(--safe-t)) max(0.6rem, var(--safe-b));
       }
@@ -351,7 +304,7 @@
         font-size: clamp(1.8rem, 5.2vw, 2.7rem);
       }
       .pm-auth-page .pm-auth-card {
-        width: min(100%, 27rem);
+        width: min(100%, var(--card-w));
         min-height: 0;
         margin: 0;
         padding: 0.8rem 1rem 1rem;
@@ -367,7 +320,7 @@
       .pm-auth-single .pm-status-mark {
         display: none;
       }
-      @media (max-height: 21.873em) {
+      @media (max-height: 23.748em) {
         .pm-auth-single {
           padding-block: max(0.2rem, var(--safe-t)) max(0.2rem, var(--safe-b));
         }
@@ -1039,6 +992,13 @@
 
   /* ---------- The Harbor Office ----------
      The roster and the log, side by side or behind two tabs. */
+  /* The narrowest phones give the way back to the lobby's name alone, which
+     frees the room the header's own name needs. */
+  @container game (max-width: 28rem) {
+    [data-layout="stack"] .pm-office-back svg {
+      display: none;
+    }
+  }
   :is([data-layout="wide"], [data-layout="split"]) .pm-office {
     grid-template-columns: minmax(0, 1fr) clamp(16rem, 27vw, 25rem);
     grid-template-rows: minmax(0, 1fr);
@@ -1130,15 +1090,20 @@
       justify-content: flex-start;
     }
   }
-  :where([data-short]) {
-    .pm-side-head.pm-office-head {
-      grid-template-columns: auto minmax(6rem, 1fr) auto;
-      grid-template-areas: "title search tools";
-      align-items: center;
-      padding-block: 0.3rem;
-    }
-    .pm-office-bar {
-      padding-block: 0.1rem;
+  /* A short screen fits the head on one line where the roster has the width
+     for it, as a phone held sideways has. An upright phone asking for larger
+     text is short as well, and there the head keeps its rows. */
+  @container side (min-width: 28rem) {
+    :where([data-short]) {
+      .pm-side-head.pm-office-head {
+        grid-template-columns: auto minmax(6rem, 1fr) auto;
+        grid-template-areas: "title search tools";
+        align-items: center;
+        padding-block: 0.3rem;
+      }
+      .pm-office-bar {
+        padding-block: 0.1rem;
+      }
     }
   }
 
@@ -1187,16 +1152,65 @@
     font-weight: 600;
     user-select: none;
   }
-  /* A narrow roster shows the icons alone. The words stay for a screen
-     reader. */
-  @container side (max-width: 38rem) {
+  .pm-office-acts {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .pm-office-pages {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: auto;
+  }
+  .pm-side-body .pm-office-pages {
+    display: none;
+    justify-content: center;
+  }
+  /* A narrow roster shows the icons alone, each as wide as it is high. The
+     words stay for a screen reader. */
+  @container side (max-width: 44rem) {
     .pm-office-bar .pm-office-word {
       @apply sr-only;
+    }
+    .pm-office-bar button:has(.pm-office-word),
+    .pm-office-tools button:has(.pm-office-word) {
+      min-width: var(--control-h-sm);
     }
     :where([data-short]) {
       .pm-office-tools .pm-office-word {
         @apply sr-only;
       }
+    }
+  }
+  /* Narrower still, the pages are turned at the end of the list. */
+  @container side (max-width: 35rem) {
+    .pm-office-bar .pm-office-pages {
+      display: none;
+    }
+    .pm-side-body .pm-office-pages {
+      display: flex;
+    }
+  }
+  /* The narrowest rosters show the count and the actions alone, the checkbox
+     stepping aside while a selection is up, so the bar still holds one line
+     and nothing under it moves. */
+  @container side (max-width: 24rem) {
+    .pm-office-bar {
+      gap: 0.25rem;
+    }
+    .pm-office-bar .pm-office-acts {
+      gap: 0.25rem;
+    }
+    .pm-office-bar-active .pm-tick-all {
+      @apply sr-only;
+    }
+    /* With no checkbox to line up, the count starts at the edge, which
+       leaves room for a selection carried over many pages. */
+    .pm-office-bar-active {
+      padding-inline-start: 0.75rem;
     }
   }
 
@@ -1285,6 +1299,16 @@
 .pm-auth-top [data-slot="button"] {
   border-color: var(--border);
   background: color-mix(in oklab, var(--paper-solid) 80%, transparent);
+}
+/* The padding of a button comes from its utility classes, so a button that
+   has given up its word gives up its padding here, square for a finger. */
+@container side (max-width: 44rem) {
+  .pm-office-bar button:has(.pm-office-word) {
+    padding-inline: 0;
+  }
+  :where([data-short]) .pm-office-tools button:has(.pm-office-word) {
+    padding-inline: 0;
+  }
 }
 
 @keyframes pm-ripple {

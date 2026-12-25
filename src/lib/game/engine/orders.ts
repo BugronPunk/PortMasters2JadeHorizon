@@ -14,7 +14,7 @@
 // payout before they commit: it used to rebuild the math itself and left out
 // the Fleet of Treasures and every percentage bonus. A past bug came from
 // reordering this sequence and paying every crane refund out twice, which is
-// why the cost ledger true up in completeOrder carries the comment it does.
+// why completeOrder hands the freight back in one place only.
 //
 // The order generators come from ./market: Phase 1 and Phase 2 draw from
 // the same seeded deck, so there is exactly one implementation of them.
@@ -295,7 +295,6 @@ export function completeOrder(
   let transport = quote.freight;
   state.money -= transport;
   state.roundCosts += transport;
-  const origTransport = transport;
   for (const bonus of quote.bonuses) logs.push(bonus.log);
   // [HORIZON 10] Both module rolls are seeded per order, so a completed order
   // reproduces on a reload and a Daily Voyage pays or audits the same way for
@@ -304,7 +303,10 @@ export function completeOrder(
     hasModule(state, "salvage_crane") &&
     streamRng(state, `order:${order.id}:salvage`)() < 0.3
   ) {
+    // The round's cost ledger is refunded with the purse, so its freight total
+    // and the income tax charged on it both reflect what was really paid.
     state.money += transport;
+    state.roundCosts -= transport;
     logs.push({ key: "orders.salvage", params: { gold: transport } });
     transport = 0;
   }
@@ -314,13 +316,6 @@ export function completeOrder(
   ) {
     state.money -= 20;
     logs.push({ key: "orders.audit" });
-  }
-  if (transport !== origTransport) {
-    // Only the Salvage Crane above can move `transport`, and it has already
-    // handed the Gold back. This trues up the cost ledger so the round's
-    // freight total reflects the refund; it used to credit state.money a
-    // second time here as well, paying every crane refund out twice.
-    state.roundCosts -= origTransport - transport;
   }
   if (order.isBrokerFavor) {
     logs.push({
@@ -530,7 +525,7 @@ export function purchaseIntel(state: GameState, logs: LogLine[]) {
   // Network used to deduct twice after one check and could drive a
   // captain's money below zero.
   const { paid, free } = rumorQuote(state);
-  if (paid > 0 && unit === 0) logs.push({ key: "broker.feeWaived" });
+  if (unit === 0) logs.push({ key: "broker.feeWaived" });
   for (let i = 0; i < paid; i++) {
     const price = lanternRumorFree(state) ? 0 : unit;
     if (!canPay(state, price)) {

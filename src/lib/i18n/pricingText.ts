@@ -1,13 +1,12 @@
 // [BILINGUAL] Price breakdown labels at render time. The explain functions
-// in engine/pricing.ts stay locale free so their math mirrors the balance
-// functions untouched; the tooltips translate the labels they return.
+// in engine/pricing.ts stay locale free; the tooltips translate the labels
+// they return.
 import type { Locale } from "./index";
 import {
   BOONS,
   BURDENS,
   CURIOS,
   EDICTS,
-  ITEM_NAMES_ZH,
   MODULES,
   TRADE_LINES,
   WORKER_TYPES,
@@ -45,7 +44,7 @@ const EXACT_ZH: Record<string, string> = {
   "Minimum freight (Tide Table curio)": "最低运费（潮汐宝图）",
   "Minimum freight (Ride the Wind Talent)": "最低运费（乘风破浪天赋）",
   "Freight line (2 Gold off)": "航运商路（减免2金币）",
-  "Freight line capstone (capped at 10 Gold)": "航运商路终章（封顶10金币）",
+  "Freight line capstone (capped at 10 Gold)": "航运商路压轴加成（封顶10金币）",
   "Bulk Hauler Rigging module": "散货索具船只模块",
   "Overdrive Engine module": "超载引擎船只模块",
   "Silk Road Monopoly module (Silk freight waived)":
@@ -57,7 +56,7 @@ const EXACT_ZH: Record<string, string> = {
   "Average material cost": "材料平均成本",
   "5% VAT on the margin": "利润增值税5%",
   "Tax Evasion Ledger module (halved)": "避税账本船只模块（减半）",
-  "Ledger line capstone (halved)": "账房商路终章（减半）",
+  "Ledger line capstone (halved)": "账房商路压轴加成（减半）",
   "Half the Duty Talent (halved)": "税负减半天赋（减半）",
   "The Customs Censor's Edict (VAT doubled)": "榷税御史敕令（增值税翻倍）",
   "The Customs Censor's Edict (halved by Friends Everywhere)":
@@ -172,17 +171,4 @@ export function priceModifier(modifier: string, locale: Locale): string {
       .replace(/ \((\d+) Gold off per unit\)$/, "（每份减免$1金币）")
       .replace(/ \((\d+)% off\)$/, "（减免$1%）")
   );
-}
-
-// A product card's recipe hint, "Hemp×2 + Silk×1", drawn in Chinese as
-// "麻布×2、丝绸×1".
-export function materialDetailsZh(details: string): string {
-  return details
-    .split(" + ")
-    .map((part) => {
-      const m = part.match(/^(.*)×(\d+)$/);
-      if (!m) return part;
-      return `${ITEM_NAMES_ZH[m[1]] ?? m[1]}×${m[2]}`;
-    })
-    .join("、");
 }

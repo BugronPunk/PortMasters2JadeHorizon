@@ -359,29 +359,24 @@ export type TidingOutcome = {
   weight: number;
   // The line the ledger records when this outcome lands.
   text: string;
-  // [BILINGUAL] The same line in Chinese, shown instead when the locale is zh.
-  textZh?: string;
   effects: TidingEffect[];
 };
 
 export type TidingChoice = {
   id: string;
   label: string;
-  // [BILINGUAL] The same label in Chinese.
-  labelZh?: string;
   outcomes: TidingOutcome[];
   // A payment that buys something its effects do not show, such as safety,
   // so it must be covered in full like any other priced choice.
   priced?: boolean;
 };
 
+// [BILINGUAL] The Chinese of every story, choice and outcome is kept in
+// tidings.zh.ts under the same ids.
 export type Tiding = {
   id: string;
   title: string;
-  // [BILINGUAL] The same title and story in Chinese.
-  titleZh?: string;
   text: string;
-  textZh?: string;
   // The legs this story may appear on, and the content tier whose goods it
   // may name. Both gates are checked when a chart rolls its markers.
   legs: readonly number[];

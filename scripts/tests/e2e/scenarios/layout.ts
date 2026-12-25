@@ -317,9 +317,11 @@ export async function run(baseUrl: string): Promise<void> {
       await tabs.getByRole("button", { name: "Chat" }).click();
       for (const size of [LAPTOP, MONITOR]) {
         await page.setViewportSize(size);
-        await chat.waitFor({ timeout: 5000 });
+        // The chat was already open, so only the crew's own arrival shows
+        // that the page has answered the new size.
+        await crew.waitFor({ timeout: 5000 }).catch(() => {});
         assert(
-          await crew.isVisible(),
+          (await crew.isVisible()) && (await chat.isVisible()),
           `expected the crew above the chat at ${size.width}x${size.height}`,
         );
         assertEqual(

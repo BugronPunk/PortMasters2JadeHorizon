@@ -23,7 +23,7 @@ import { GoodTile } from "./shared";
 
 const SAMPLE = [...RESOURCES_TIER0, ...PRODUCTS_TIER0];
 
-export type VoyageSettings = {
+type VoyageSettings = {
   onSave: () => void;
   // When the voyage was last written to the server, in words.
   savedHint: string;

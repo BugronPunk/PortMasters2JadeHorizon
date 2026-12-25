@@ -230,7 +230,7 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 | `npm run typecheck`   | `tsc --noEmit`. The compiler alone, with no lint or tests.                                                                                                            |
 | `npm run check`       | Lint, the whole test suite, and the type check, in sequence.                                                                                                          |
 | `npm run verify`      | `check` followed by a production build.                                                                                                                               |
-| `npm test`            | The whole suite, twenty three files in sequence.                                                                                                                      |
+| `npm test`            | The whole suite, twenty four files in sequence.                                                                                                                       |
 | `npm run test:e2e`    | The Playwright scenarios against an isolated instance of the app. Slower, and not part of `npm test`.                                                                 |
 | `npm run db:push`     | Syncs the schema straight to the database without recording a migration. Fastest way to a working local database.                                                     |
 | `npm run db:migrate`  | `prisma migrate dev`. The right tool once you have actually changed `schema.prisma` and want the change recorded. Prompts for a name.                                 |
@@ -244,7 +244,7 @@ Then run `npm run db:push` once. It is tempting to skip and assume the database 
 npm test
 ```
 
-That runs all twenty three suites in sequence. Each also runs on its own, as `npm run <suite>`:
+That runs all twenty four suites in sequence. Each also runs on its own, as `npm run <suite>`:
 
 | Suite                      | What it covers                                                                                                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -271,6 +271,7 @@ That runs all twenty three suites in sequence. Each also runs on its own, as `np
 | `test:ledger`              | Thousands of erratic voyages: every ledger line reads in Chinese, with no missing values or wrong plurals                                         |
 | `test:soak`                | Seeded random play across Classic, Horizon and Fleet: every rule holds, every line reads in both languages, trades conserve Gold                  |
 | `test:records`             | Hundreds of random harbors concluded by the real server code against a throwaway database: Renown, crowns and merits paid once, staff powers held |
+| `test:preferences`         | Settings marked on the page before its first paint, the ledger kept for a reload, good colors against the paper, and the step names               |
 
 They are plain `tsx` scripts sharing a small harness, with no test runner and no live server, and only `test:records` opens a database, a temporary one it builds from the migrations and deletes. The engine under test imports neither Prisma nor React, which is exactly why the Gold math for convoy and backing was pulled out of the socket closures and into their own modules: a regression there now shows up in a fast deterministic test instead of only in a live room.
 

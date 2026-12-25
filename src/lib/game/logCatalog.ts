@@ -65,6 +65,11 @@ const portZh = (name: string) => PORT_NAMES_ZH[name];
 const iconed = (name: string) => `${ICONS[name]}${name}`;
 const iconedZh = (name: string) => `${ICONS[name]}${goodZh(name)}`;
 
+// A counted good in Chinese. Every good takes the same measure word; Gold is
+// a currency and takes none.
+const countedZh = (name: string, n: number, icon = "") =>
+  name === "Gold" ? `${n} ${goodZh(name)}` : `${n} 件${icon}${goodZh(name)}`;
+
 type Quantity = { type: string; n: number };
 const quantity = shape({ type: good, n: num });
 const goodsEn = (items: Quantity[]) =>
@@ -219,7 +224,7 @@ export const LOG_CATALOG = {
   // ===== origins =====
   "origin.pilgrimCurios": fixed(
     "🏺 The Pilgrim's road begins with jade: choose one of two curios to carry from the first day.",
-    "🏺 朝圣者之路自玉而起：从两件玉制珍玩中择一件，自第一日起随身。",
+    "🏺 朝圣香客之路自玉而起：从两件玉制珍玩中择一件，自第一日起随身。",
   ),
   "origin.locked": fixed(
     "⚓ That origin is still locked. You sail as the Free Trader this voyage.",
@@ -272,39 +277,41 @@ export const LOG_CATALOG = {
     { n: num, good, have: num },
     (p) =>
       `❌ Can't offer ${p.n} ${countedGood(p.good, p.n)}, only have ${p.have}`,
-    (p) => `❌ 你只有 ${p.have}，无法挂出 ${p.n} ${goodZh(p.good)}`,
+    (p) =>
+      `❌ 你只有 ${countedZh(p.good, p.have)}，无法挂出 ${countedZh(p.good, p.n)}`,
   ),
   "barter.posted": msg(
     { n: num, good, forN: num, forGood: good },
     (p) =>
       `🤝 Posted a barter offer: ${p.n} ${countedGood(p.good, p.n)} for ${p.forN} ${countedGood(p.forGood, p.forN)}`,
     (p) =>
-      `🤝 已挂出易物报价：以 ${p.n} ${goodZh(p.good)} 换 ${p.forN} ${goodZh(p.forGood)}`,
+      `🤝 已挂出易物报价：以 ${countedZh(p.good, p.n)}换 ${countedZh(p.forGood, p.forN)}`,
   ),
   "barter.withdrawn": msg(
     { n: num, good },
     (p) =>
       `↩️ Barter offer withdrawn, ${p.n} ${countedGood(p.good, p.n)} returned`,
-    (p) => `↩️ 易物报价已撤回，${p.n} ${goodZh(p.good)} 原样退回`,
+    (p) => `↩️ 易物报价已撤回，${countedZh(p.good, p.n)}原样退回`,
   ),
   "barter.cantPay": msg(
     { n: num, good, have: num },
     (p) =>
       `❌ Can't pay ${p.n} ${countedGood(p.good, p.n)}, only have ${p.have}`,
-    (p) => `❌ 你只有 ${p.have}，付不出 ${p.n} ${goodZh(p.good)}`,
+    (p) =>
+      `❌ 你只有 ${countedZh(p.good, p.have)}，付不出 ${countedZh(p.good, p.n)}`,
   ),
   "barter.traded": msg(
     { n: num, good, forN: num, forGood: good },
     (p) =>
       `🤝 Traded ${p.n} ${countedGood(p.good, p.n)} for ${p.forN} ${countedGood(p.forGood, p.forN)}`,
     (p) =>
-      `🤝 已用 ${p.n} ${goodZh(p.good)} 换得 ${p.forN} ${goodZh(p.forGood)}`,
+      `🤝 已用 ${countedZh(p.good, p.n)}换得 ${countedZh(p.forGood, p.forN)}`,
   ),
   "barter.accepted": msg(
     { n: num, good },
     (p) =>
       `🤝 Barter offer accepted, received ${p.n} ${countedGood(p.good, p.n)}`,
-    (p) => `🤝 易物报价已被接受，收到 ${p.n} ${goodZh(p.good)}`,
+    (p) => `🤝 易物报价已被接受，收到 ${countedZh(p.good, p.n)}`,
   ),
   "barter.endedUnmatched": fixed(
     "✅ Barter ended, unmatched offers returned",
@@ -382,15 +389,15 @@ export const LOG_CATALOG = {
   ),
   "market.cantAfford": msg(
     { need: num, have: num },
-    (p) => `❌ Insufficient funds! Need ${p.need} Gold, Have ${p.have} Gold`,
+    (p) => `❌ Insufficient funds! Need ${p.need} Gold, have ${p.have} Gold`,
     (p) => `❌ 资金不足！需要 ${p.need} 金币，现有 ${p.have} 金币`,
   ),
   "market.boughtProduct": msg(
     { port, good, n: num, price: num, materials: num, total: num },
     (p) =>
-      `🛒 Bought Product at ${p.port}: ${iconed(p.good)}×${p.n} (@${p.price} Gold/item, Mat Cost ${p.materials} Gold), Total ${p.total} Gold`,
+      `🛒 Bought finished goods at ${p.port}: ${iconed(p.good)}×${p.n} (${p.price} Gold/item, material cost ${p.materials} Gold), Total ${p.total} Gold`,
     (p) =>
-      `🛒 在${portZh(p.port)}买入货物：${iconedZh(p.good)}×${p.n}（每件 ${p.price} 金币，材料成本 ${p.materials} 金币），合计 ${p.total} 金币`,
+      `🛒 在${portZh(p.port)}买入成品：${iconedZh(p.good)}×${p.n}（${p.price} 金币/件，材料成本 ${p.materials} 金币），合计 ${p.total} 金币`,
   ),
   "market.vatTip": fixed(
     "   💡 Tip: VAT applies when selling finished goods",
@@ -400,7 +407,7 @@ export const LOG_CATALOG = {
     { port, lots: list(shape({ type: good, n: num, price: num })), total: num },
     (p) => {
       const lots = p.lots
-        .map((l) => `${iconed(l.type)}×${l.n}(${l.price} Gold/item)`)
+        .map((l) => `${iconed(l.type)}×${l.n} (${l.price} Gold/item)`)
         .join(" + ");
       return `🛒 Bought at ${p.port}: ${lots}, Total ${p.total} Gold`;
     },
@@ -466,7 +473,7 @@ export const LOG_CATALOG = {
   "market.heldAt": msg(
     { port },
     (p) => `⚓ The market is held at ${p.port}, your port of call.`,
-    (p) => `⚓ 集市设在你的停靠港 ${portZh(p.port)}。`,
+    (p) => `⚓ 集市设在你的停靠港：${portZh(p.port)}。`,
   ),
   "market.skippedForFleet": fixed(
     "⏭️ Port Purchase skipped: this ship volunteered for the fleet's Tiding",
@@ -566,7 +573,7 @@ export const LOG_CATALOG = {
     (p) =>
       `✅ ${p.skilled ? "Skilled " : ""}${byId(WORKER_TYPES, p.worker).label} finished ${p.n}× ${iconed(p.good)}! (+${p.bonus} bonus)`,
     (p) =>
-      `✅ ${byId(WORKER_TYPES, p.worker).labelZh}${p.skilled ? "（熟练匠）" : " "}完成了 ${p.n} 件 ${iconedZh(p.good)}！（额外 +${p.bonus}）`,
+      `✅ ${byId(WORKER_TYPES, p.worker).labelZh}${p.skilled ? "（熟练匠）" : ""}完成了 ${p.n} 件 ${iconedZh(p.good)}！（额外 +${p.bonus}）`,
   ),
   "workers.finishedSkilled": msg(
     { worker, good },
@@ -580,14 +587,14 @@ export const LOG_CATALOG = {
     (p) =>
       `✅ ${byId(WORKER_TYPES, p.worker).label} finished ${iconed(p.good)}!`,
     (p) =>
-      `✅ ${byId(WORKER_TYPES, p.worker).labelZh} 完成了 1 件 ${iconedZh(p.good)}！`,
+      `✅ ${byId(WORKER_TYPES, p.worker).labelZh}完成了 1 件 ${iconedZh(p.good)}！`,
   ),
   "workers.promoted": msg(
     { worker },
     (p) =>
       `⭐ ${byId(WORKER_TYPES, p.worker).label} Promotion! Can now produce 2 items per round!`,
     (p) =>
-      `⭐ ${byId(WORKER_TYPES, p.worker).labelZh} 晋阶！此后每回合可制作 2 件！`,
+      `⭐ ${byId(WORKER_TYPES, p.worker).labelZh}晋阶！此后每回合可制作 2 件！`,
   ),
   "workers.paid": msg(
     { worker, count: num, gold: num },
@@ -647,12 +654,12 @@ export const LOG_CATALOG = {
     (p) =>
       `🔄 Swapped ${byId(MODULES, p.from).name} for ${byId(MODULES, p.to).name}!`,
     (p) =>
-      `🔄 已将 ${byId(MODULES, p.from).nameZh} 换成 ${byId(MODULES, p.to).nameZh}！`,
+      `🔄 已将${byId(MODULES, p.from).nameZh}换成${byId(MODULES, p.to).nameZh}！`,
   ),
   "modules.installed": msg(
     { module: module_ },
     (p) => `✅ Installed ${byId(MODULES, p.module).name}!`,
-    (p) => `✅ 已装配 ${byId(MODULES, p.module).nameZh}！`,
+    (p) => `✅ 已装配${byId(MODULES, p.module).nameZh}！`,
   ),
   "modules.full": fixed(
     "❌ No empty slots! Must swap.",
@@ -703,11 +710,11 @@ export const LOG_CATALOG = {
     (n) => `❌ 更换福缘选项需要 ${n} 金币`,
   ),
   "boons.swappedBySignal": fixed(
-    "🔄 Swapped Boon Choices free, the Flagship's Signal Flags",
+    "🔄 Swapped Boon Choices for free with the Flagship's Signal Flags",
     "🔄 福缘选项已免费更换（旗舰的旗语传令）",
   ),
   "boons.swappedByTrader": fixed(
-    "🔄 Swapped Boon Choices free, the Free Trader's first this leg",
+    "🔄 Swapped Boon Choices for free: the Free Trader's first swap this leg",
     "🔄 福缘选项已免费更换，这是自由商人本航段的第一次",
   ),
   "boons.swapped": gold(
@@ -752,18 +759,18 @@ export const LOG_CATALOG = {
   "orders.short": msg(
     { good, n: num },
     (p) => `❌ Inventory short! Need ${p.good}×${p.n}`,
-    (p) => `❌ 存货不足！需要 ${goodZh(p.good)}×${p.n}`,
+    (p) => `❌ 存货不足！需要${goodZh(p.good)}×${p.n}`,
   ),
   "orders.vat": gold(
-    (n) => `🧾 Product Sales VAT: ${n} Gold`,
-    (n) => `🧾 成品销售增值税：${n} 金币`,
+    (n) => `🧾 VAT on finished goods: ${n} Gold`,
+    (n) => `🧾 成品增值税：${n} 金币`,
   ),
   "orders.fleetFreight": gold(
     (n) => `⛵ Fleet of Treasures: freight ${n} Gold cheaper`,
     (n) => `⛵ 万宝商船：运费省下 ${n} 金币`,
   ),
   "bonus.silkMonopoly": fixed(
-    "👘 Silk Monopoly: +20% Reward!",
+    "👘 Silk Road Monopoly: +20% Reward!",
     "👘 丝路垄断：报酬 +20%！",
   ),
   "bonus.kilnGuild": msg(
@@ -844,7 +851,7 @@ export const LOG_CATALOG = {
   "orders.completed": msg(
     { port, items: list(quantity) },
     (p) => `📦 Completed Order at ${p.port}: ${goodsEn(p.items)}`,
-    (p) => `📦 在 ${portZh(p.port)} 完成订单：${goodsZh(p.items)}`,
+    (p) => `📦 在${portZh(p.port)}完成订单：${goodsZh(p.items)}`,
   ),
   "orders.reward": msg(
     { reward: num, freight: num, profit: num },
@@ -877,18 +884,19 @@ export const LOG_CATALOG = {
   "broker.noBuyer": msg(
     { good },
     (p) => `❌ The Broker can't find a buyer for ${p.good}`,
-    (p) => `❌ 牙行找不到愿意买 ${goodZh(p.good)} 的买家`,
+    (p) => `❌ 牙行找不到愿意买${goodZh(p.good)}的买家`,
   ),
   "broker.noStock": msg(
     { good },
     (p) => `❌ You have no ${p.good} in the hold for the Broker to sell`,
-    (p) => `❌ 舱里没有 ${goodZh(p.good)} 可供牙行出售`,
+    (p) => `❌ 舱里没有${goodZh(p.good)}可供牙行出售`,
   ),
   "broker.chooseAmount": msg(
     { held: num, good },
     (p) =>
-      `❌ Choose between 1 and ${p.held} ${countedGood(p.good, p.held)} for the Broker to sell`,
-    (p) => `❌ 请选择 1 到 ${p.held} 件 ${goodZh(p.good)} 交给牙行出售`,
+      `❌ Choose a whole number for the Broker to sell: at least 1, at most the ${p.held} ${countedGood(p.good, p.held)} you hold`,
+    (p) =>
+      `❌ 请选择交给牙行出售的数量：至少 1 件，至多为你现有的 ${countedZh(p.good, p.held)}`,
   ),
   "broker.favor": msg(
     { port, items: list(quantity) },
@@ -956,13 +964,13 @@ export const LOG_CATALOG = {
     (p) =>
       `⚖️ The Imperial Levy waits at ${p.port}: ${goodsEn(p.items)}, paying ${p.reward} Gold. Deliver it before settlement, or fail the Assessment.`,
     (p) =>
-      `⚖️ 朝廷征课在 ${portZh(p.port)} 等候：${goodsZh(p.items)}，报酬 ${p.reward} 金币。请在结算前送达，否则考核失败。`,
+      `⚖️ 朝廷征课在${portZh(p.port)}等候：${goodsZh(p.items)}，报酬 ${p.reward} 金币。请在结算前送达，否则考核失败。`,
   ),
 
   // ===== horizon: the temple, the chart and Tidings =====
   "temple.offer": fixed(
-    "⛩️ The temple keeper sets two jade pieces before you, for a price that rises with each leg.",
-    "⛩️ 庙祝在你面前摆出两件玉制珍玩，价钱随航段递增。",
+    "⛩️ The temple keeper sets a tray of jade before you, for a price that rises with each leg.",
+    "⛩️ 庙祝在你面前摆出一盘玉制珍玩，价钱随航段递增。",
   ),
   "chart.portSet": msg(
     { port },
@@ -988,6 +996,10 @@ export const LOG_CATALOG = {
     (n) => `💸 Lost ${n} Gold.`,
     (n) => `💸 失去 ${n} 金币。`,
   ),
+  "tiding.noGoldToLose": fixed(
+    "💸 You had no Gold to lose.",
+    "💸 你身上本无金币可失。",
+  ),
   "tiding.gainedReputation": msg(
     { reputation: num },
     (p) => `⭐ Gained ${p.reputation} Reputation.`,
@@ -1002,7 +1014,7 @@ export const LOG_CATALOG = {
     { good, n: num },
     (p) =>
       `📦 Gained ${p.n} ${ICONS[p.good] ?? ""}${countedGood(p.good, p.n)}.`,
-    (p) => `📦 获得 ${p.n} ${ICONS[p.good] ?? ""}${goodZh(p.good)}。`,
+    (p) => `📦 获得 ${countedZh(p.good, p.n, ICONS[p.good])}。`,
   ),
   "tiding.lostCargo": msg(
     { items: list(quantity) },
@@ -1013,7 +1025,7 @@ export const LOG_CATALOG = {
       return `📦 Lost cargo: ${lost}.`;
     },
     (p) => {
-      const lost = p.items.map((i) => `${i.n} ${goodZh(i.type)}`).join("、");
+      const lost = p.items.map((i) => countedZh(i.type, i.n)).join("、");
       return `📦 失去货物：${lost}。`;
     },
   ),
@@ -1102,7 +1114,7 @@ export const LOG_CATALOG = {
     { burden: text },
     (p) =>
       `⛩️ The temple rite lifts ${burdenName(p.burden)}, freely, for the Pilgrim.`,
-    (p) => `⛩️ 朝圣者免费受庙宇仪式，卸下「${burdenNameZh(p.burden)}」。`,
+    (p) => `⛩️ 朝圣香客免费受庙宇仪式，卸下「${burdenNameZh(p.burden)}」。`,
   ),
   "temple.rite": msg(
     { burden: text, cost: num },
@@ -1142,7 +1154,7 @@ export const LOG_CATALOG = {
   "chart.assessorWaits": msg(
     { port },
     (p) => `⚖️ The Emperor's assessor waits at ${p.port} this round.`,
-    (p) => `⚖️ 朝廷考核使本回合在 ${portZh(p.port)} 等候。`,
+    (p) => `⚖️ 朝廷考核使本回合在${portZh(p.port)}等候。`,
   ),
 
   // ===== horizon: the Assessment =====
@@ -1190,14 +1202,14 @@ export const LOG_CATALOG = {
   "assessment.holdAfterArrears": msg(
     { gold: num, owed: num, held: num },
     (p) =>
-      `⚖️ The assessor asks to see ${p.gold} Gold in your hold after the ${p.owed} Gold you owe, and you hold ${p.held}.`,
+      `⚖️ The assessor asks to see ${p.gold} Gold in your purse after the ${p.owed} Gold you owe, and you hold ${p.held}.`,
     (p) =>
       `⚖️ 考核使要求你在补缴欠款 ${p.owed} 金币后仍持有 ${p.gold} 金币，你现有 ${p.held}。`,
   ),
   "assessment.hold": msg(
     { gold: num, held: num },
     (p) =>
-      `⚖️ The assessor asks to see ${p.gold} Gold in your hold, and you hold ${p.held}.`,
+      `⚖️ The assessor asks to see ${p.gold} Gold in your purse, and you hold ${p.held}.`,
     (p) => `⚖️ 考核使要求你持有 ${p.gold} 金币，你现有 ${p.held}。`,
   ),
   "assessment.stillOwe": msg(
@@ -1304,9 +1316,11 @@ export const LOG_CATALOG = {
     "\n💰=== Paying Artisan Wages ===",
     "\n💰=== 支付匠人工钱 ===",
   ),
+  // Written when wages go unpaid. Reputation itself is untouched, so the line
+  // names the crew; the key is the one older saves already carry.
   "bankrupt.reputation": fixed(
-    "💥 Reputation collapsed, forced bankruptcy!",
-    "💥 声望崩塌，被迫破产！",
+    "💥 Your artisans walk out, forced bankruptcy!",
+    "💥 匠人散去，被迫破产！",
   ),
   "bankrupt.funds": fixed(
     "⚠️ Funds depleted! Cannot continue sailing…",

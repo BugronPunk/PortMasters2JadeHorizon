@@ -124,7 +124,6 @@ export {
 // ========== Marking lots and orders before paying ==========
 export {
   cargoChange,
-  deliveryHasChance,
   goodsShort,
   levyGoods,
   levyLossFrom,

@@ -12,7 +12,7 @@
 import type { LogLine } from "../logEntry";
 import type { AgeId } from "../ages";
 import type { GameState } from "../types";
-import { canPay, hasModule } from "./core";
+import { canPay } from "./core";
 import { nextAssessment, scaledDemand } from "./horizon";
 import { purchaseCard } from "./market";
 import { quoteOrder, type OrderQuote } from "./orders";
@@ -75,12 +75,6 @@ export function planDeliveries(
     return true;
   });
   return { ids, after, quotes };
-}
-
-// Whether a delivery on this ship still has a roll to come, which the trade
-// board says beside its forecast.
-export function deliveryHasChance(state: GameState): boolean {
-  return hasModule(state, "salvage_crane") || hasModule(state, "tax_evasion");
 }
 
 // How many of a good the hold is short of `needed`.

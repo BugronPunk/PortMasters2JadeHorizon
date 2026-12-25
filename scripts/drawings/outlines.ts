@@ -52,7 +52,7 @@ function pointAt([p, c, q]: Curve, t: number): Point {
 }
 
 // The stretch of a curve between two of its points, backwards if t0 > t1.
-export function stretch(curve: Curve, t0: number, t1: number): Curve {
+function stretch(curve: Curve, t0: number, t1: number): Curve {
   const [p, c, q] = curve;
   return [
     pointAt(curve, t0),

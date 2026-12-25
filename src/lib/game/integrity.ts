@@ -23,7 +23,7 @@ import {
   PRODUCT_PRICES,
   WORD_ON_THE_DOCKS_REWARD,
 } from "./constants";
-import { DIFFICULTIES } from "./difficulty";
+import { DIFFICULTIES, DIFFICULTY_ORDER, HORIZON_LEGS } from "./difficulty";
 
 // ========== Deriving the ceiling ==========
 // Every number below is read from the live game data rather than written
@@ -39,19 +39,30 @@ const DEAREST_PRODUCT = Math.max(
 // genProductOrder asks for at most three units of one good.
 const MAX_ORDER_QUANTITY = 3;
 
-// Order rewards stack several multipliers in completeOrder: Silk Monopoly's
-// flat 20%, the two charter lane payouts, and the Maritime Bureau Token.
-// Doubling is comfortably above every combination of those.
-const MODIFIER_STACK_CEILING = 2;
+// Order rewards stack several multipliers in completeOrder: boons, Jade
+// Curios, both Trade Lines and the port's own waters. The best stack in the
+// game today, a Celadon order with everything behind it, pays about two and
+// a half times its price, so three stays above every combination.
+const MODIFIER_STACK_CEILING = 3;
 
-// The widest order board any tier can reach: its base, every charter's
-// extra cards, and the one further card a Tidewatch surge adds.
+// Buyers that join a board on top of what the tier deals: one from Merchants
+// Converge and one from the Teahouse Token.
+const EXTRA_BUYERS = 2;
+
+// The widest order board any voyage can reach: a tier's base, every card its
+// charters or its legs add, and the extra buyers above.
+const total = (cards: readonly number[]) => cards.reduce((a, b) => a + b, 0);
 const WIDEST_ORDER_BOARD =
   Math.max(
-    ...Object.values(DIFFICULTIES).map(
-      (d) => d.orderCardsBase + d.cardsPerTier.reduce((a, b) => a + b, 0),
+    ...DIFFICULTY_ORDER.map(
+      (id) =>
+        DIFFICULTIES[id].orderCardsBase +
+        Math.max(
+          total(DIFFICULTIES[id].cardsPerTier),
+          total(HORIZON_LEGS[id].cardsPerTier),
+        ),
     ),
-  ) + 1;
+  ) + EXTRA_BUYERS;
 
 // The most Gold a single round could conceivably produce: every order on the
 // widest board filled at the dearest price with every modifier stacked, plus
@@ -165,10 +176,10 @@ type IntegrityVerdict = {
 // Negative values are deliberately NOT flagged. An earlier version treated
 // them as impossible, on the assumption the game never goes below zero. It
 // does: the Tax Evasion Ledger's audit deducts a flat 20 Gold with no
-// affordability check, and a trade order whose transport exceeds its reward
-// moves Reputation down by the difference. An unlucky honest captain can
-// finish a round in the red, and flagging that cost them their Renown for
-// playing badly. Nothing is gained by forging a negative number anyway.
+// affordability check, and an order whose transport exceeded its reward
+// would move Reputation down by the difference. An unlucky honest captain
+// can finish a round in the red, and flagging that cost them their Renown
+// for playing badly. Nothing is gained by forging a negative number anyway.
 export function checkSave(
   snapshot: SaveSnapshot,
   roundsElapsed: number,

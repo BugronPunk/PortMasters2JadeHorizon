@@ -30,9 +30,12 @@ import {
   MODULES_TIER0,
   MODULES_TIER1,
   MODULES_TIER2,
+  WORKER_TYPES,
   edictById,
   type Boon,
   type Module,
+  type TradeLineId,
+  type WorkerTypeId,
 } from "../constants";
 // [HORIZON 09] The Almanac's unlock schedule for modules. A Horizon Voyage
 // offers only what the captain's Renown has opened; a classic voyage keeps
@@ -48,6 +51,7 @@ import {
   canPay,
   fleetFreeBoonReroll,
   lineCounts,
+  lineThresholds,
   streamRng,
 } from "./core";
 import { activeChartTrait } from "./horizon";
@@ -58,68 +62,58 @@ import { startPhase1 } from "./market";
 // the draft entirely. draftBoons and boonDraftPool both read this, so the
 // draft and the note that explains it can never disagree.
 function boonWeights(state: GameState): Map<string, number> {
-  const gs = {
-    money: state.money,
-    inventory: state.inventory,
-    weavers: state.workers.weaver ?? [],
-    master_weavers: state.workers.master ?? [],
-    sachet_makers: state.workers.sachet_maker ?? [],
-    // Every artisan on the roster, charter artisans included.
-    artisans: Object.values(state.workers).reduce(
-      (n, list) => n + (list?.length ?? 0),
-      0,
-    ),
-  };
-  const weightFuncs: Record<string, () => number> = {
-    silk_wind: () =>
-      (gs.inventory["Silk"] || 0) > 2 || gs.master_weavers.length > 0
-        ? 2.5
-        : 0.8,
-    favorable_tides: () => 1.5,
-    merchant_charm: () => (gs.money > 40 ? 2.0 : 0.5),
+  const { money } = state;
+  const held = (good: string) => state.inventory[good] ?? 0;
+  const hired = (type: WorkerTypeId) => (state.workers[type] ?? []).length > 0;
+  const weightOf: Record<string, number> = {
+    silk_wind: held("Silk") > 2 || hired("master") ? 2.5 : 0.8,
+    favorable_tides: 1.5,
+    merchant_charm: money > 40 ? 2.0 : 0.5,
     // Weight zero takes the boon out of the draft entirely, so this has to
     // count every artisan type. It used to count only the three founding
     // ones, and a crew of nothing but potters or jewelers was never offered
     // a boon that pays every working artisan.
-    artisan_inspiration: () => (gs.artisans > 0 ? 3.0 : 0.0),
-    emergency_loan: () => (gs.money < EMERGENCY_LOAN_PURSE ? 4.0 : 0.2),
-    tax_shelter: () => 1.5,
-    hemp_monopoly: () =>
-      (gs.inventory["Hemp"] || 0) < 5 || gs.weavers.length > 0 ? 2.0 : 1.0,
-    master_apprentice: () => 1.5,
+    artisan_inspiration: WORKER_TYPES.some((w) => hired(w.id)) ? 3.0 : 0.0,
+    emergency_loan: money < EMERGENCY_LOAN_PURSE ? 4.0 : 0.2,
+    tax_shelter: 1.5,
+    hemp_monopoly: held("Hemp") < 5 || hired("weaver") ? 2.0 : 1.0,
+    master_apprentice: 1.5,
     // Tier 1 unlocks only once the first charter has opened, so a captain
     // who hasn't reached that round yet simply never sees them. Once
     // unlocked, their weights are tuned to the conditions they reward.
-    farsight: () => (gs.money < 40 ? 2.5 : 1.2),
-    kiln_and_forge_guild: () =>
-      (gs.inventory["Copper Ore"] ?? 0) > 1 ||
-      (gs.inventory["Porcelain Clay"] ?? 0) > 1
-        ? 2.8
-        : 1.0,
-    frontier_tariff_relief: () =>
-      gs.sachet_makers.length > 0 || gs.master_weavers.length > 0 ? 3.0 : 0.8,
+    farsight: money < 40 ? 2.5 : 1.2,
+    kiln_and_forge_guild:
+      held("Copper Ore") > 1 || held("Porcelain Clay") > 1 ? 2.8 : 1.0,
+    frontier_tariff_relief:
+      hired("sachet_maker") || hired("master") ? 3.0 : 0.8,
     // Tier 2 preferences, same gating contract as tier 1 above.
-    exotic_treasures: () =>
-      (gs.inventory["Spices"] ?? 0) > 1 || (gs.inventory["Pearls"] ?? 0) > 1
-        ? 3.0
-        : 1.0,
-    deep_sea_escort_pact: () => (gs.money > 60 ? 1.8 : 3.2),
-    merchants_converge: () => 1.6,
+    exotic_treasures: held("Spices") > 1 || held("Pearls") > 1 ? 3.0 : 1.0,
+    deep_sea_escort_pact: money > 60 ? 1.8 : 3.2,
+    merchants_converge: 1.6,
   };
-  // [HORIZON 05] A Horizon draft leans toward a line this captain is one
-  // piece short of, one away from lighting it or its capstone. A classic
-  // voyage gets a multiplier of exactly one on every entry, so its draft is
-  // the same weighted draw it has always been.
-  const counts = state.mode === "horizon" ? lineCounts(state) : null;
-  const lean = (b: Boon): number => {
-    if (!counts || !b.line) return 1;
-    const n = counts[b.line];
-    return n === 1 || n === 2 ? 2 : 1;
+  const lean = lineLean(state);
+  return new Map(
+    unlockedBoons(state, state.currentRound).map((b) => [
+      b.id,
+      weightOf[b.id] * lean(b.line),
+    ]),
+  );
+}
+
+// [HORIZON 05] How much a Horizon draft favors a card for the line it belongs
+// to: double when the captain is one piece short of lighting that line or its
+// capstone, and one otherwise. The counts come from lineThresholds, so the
+// Silk Heiress's Loom, which lights one piece sooner, is favored one piece
+// sooner as well. A classic voyage always reads one.
+function lineLean(state: GameState): (line?: TradeLineId | null) => number {
+  if (state.mode !== "horizon") return () => 1;
+  const counts = lineCounts(state);
+  return (line) => {
+    if (!line) return 1;
+    const need = lineThresholds(state, line);
+    const next = counts[line] + 1;
+    return next === need.first || next === need.capstone ? 2 : 1;
   };
-  const weights = new Map<string, number>();
-  for (const b of unlockedBoons(state, state.currentRound))
-    weights.set(b.id, weightFuncs[b.id]() * lean(b));
-  return weights;
 }
 
 // A swap must show the captain something new. The previous batch is passed
@@ -371,21 +365,17 @@ function drawModules(
 ): Module[] {
   const picks: Module[] = [];
   const copy = [...pool];
-  // [HORIZON 05] The module draft leans toward a line the captain is one piece
-  // short of. The classic path below stays the exact uniform draw it always
-  // was, so nothing about a classic draft moves.
-  const counts = state.mode === "horizon" ? lineCounts(state) : null;
+  const lean = lineLean(state);
   for (let i = 0; i < n; i++) {
     if (!copy.length) break;
-    if (!counts) {
+    // A classic draft stays the exact uniform draw it always was, so nothing
+    // about it moves.
+    if (state.mode !== "horizon") {
       const idx = Math.floor(rng() * copy.length);
       picks.push(copy.splice(idx, 1)[0]);
       continue;
     }
-    const weighted = copy.map((m) => {
-      const k = m.line ? counts[m.line] : 0;
-      return [m, k === 1 || k === 2 ? 2 : 1] as [Module, number];
-    });
+    const weighted = copy.map((m) => [m, lean(m.line)] as [Module, number]);
     const chosen = weightedPick(rng, weighted);
     picks.push(chosen);
     copy.splice(
@@ -535,9 +525,9 @@ export function moduleSwapFreshCount(state: GameState): number {
 
 // Only rolls a fresh pool the first time this is called for the round
 // (state._draftChoices reset to undefined by startBoonDrafting above).
-// Reopening the draft screen afterwards, including via the
-// back to the Shipyard and then drafting again loop this whole system exists to
-// close off, just reshows whatever the round already has on offer.
+// Reopening the draft screen afterwards just shows what the round already
+// has on offer, so going back to the Shipyard and in again is not a free
+// reroll.
 export function startModuleDrafting(state: GameState) {
   if (state._draftChoices === undefined) {
     state._draftChoices = rollModuleChoices(state);

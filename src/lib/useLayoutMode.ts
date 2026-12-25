@@ -49,7 +49,7 @@ export function useWiderThan(em: number): boolean {
  * The screens write the mode to data-layout, and styles/game.css draws each
  * shape from it, so the breakpoints exist only here.
  */
-export type LayoutMode = "wide" | "split" | "rail" | "stack";
+type LayoutMode = "wide" | "split" | "rail" | "stack";
 
 export function useLayoutMode(): LayoutMode {
   const wide = useAtLeast("width", 76.25);

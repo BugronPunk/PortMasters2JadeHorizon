@@ -455,9 +455,7 @@ export function Lobby({
         <div className="pm-hud-id">
           <HarborCrest className={cn(layout === "rail" && "size-7")} />
           <div className="min-w-0">
-            <h1 className="pm-name truncate text-xl leading-tight">
-              {t("app_name")}
-            </h1>
+            <h1 className="pm-name truncate leading-tight">{t("app_name")}</h1>
             <p className="pm-hud-facts" role="status">
               <span className="pm-hud-kind">{t("app_edition")}</span>
               <span className="pm-hud-live">

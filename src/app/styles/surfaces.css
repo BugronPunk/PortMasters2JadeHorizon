@@ -682,29 +682,6 @@
     }
   }
 
-  /* Cards that flow down one column and then the next, for a long run of
-     sections of very different heights. No card is split between columns. */
-  .pm-columns {
-    columns: 2 20rem;
-    column-gap: 0.8rem;
-  }
-  /* Safari splits a block between two columns whatever it is asked, and
-     never an inline one. */
-  .pm-columns > * {
-    display: inline-flex;
-    width: 100%;
-    margin-bottom: 0.8rem;
-    vertical-align: top;
-    break-inside: avoid;
-  }
-  .pm-columns > :last-child {
-    margin-bottom: 0;
-  }
-  .pm-columns > .pm-columns-span {
-    display: flex;
-    column-span: all;
-  }
-
   /* ---------- Loading and progress ---------- */
   .pm-meter {
     position: relative;

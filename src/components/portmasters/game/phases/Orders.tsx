@@ -392,9 +392,11 @@ function PurseAfter({ game, marks }: { game: GameState; marks: Marks }) {
   const left = after.money - due - tribute;
   const rolls = [
     hasModule(game, "salvage_crane") &&
-      (zh ? "打捞吊臂可能退回运费" : "the Salvage Crane may refund freight"),
+      (zh ? "沧海沉钩可能退回运费" : "the Salvage Crane may refund freight"),
     hasModule(game, "tax_evasion") &&
-      (zh ? "也可能遇到查税" : "an audit may cost more"),
+      (zh
+        ? "避税账本可能招来查账，罚 20 金币"
+        : "the Tax Evasion Ledger may cost 20 Gold in an audit"),
   ].filter(Boolean);
   return (
     <Forecast

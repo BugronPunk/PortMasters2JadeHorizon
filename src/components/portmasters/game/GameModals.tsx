@@ -125,7 +125,7 @@ export function NotificationHistoryModal({
           <DialogTitle>{uiString("notifications", locale)}</DialogTitle>
           <DialogDescription>
             {zh
-              ? "本次航行以来的每一条日志、港口消息与私信"
+              ? "本次航程以来的每一条日志、港口消息与私信"
               : "Every ledger update, harbor message, and direct message this session"}
           </DialogDescription>
         </DialogHeader>
@@ -133,7 +133,7 @@ export function NotificationHistoryModal({
           {items.length === 0 ? (
             <EmptyState
               icon={BellOff}
-              title={zh ? "本次航行尚无消息。" : "Nothing yet this voyage."}
+              title={zh ? "本次航程尚无消息。" : "Nothing yet this voyage."}
             />
           ) : (
             <ul className="grid gap-2">

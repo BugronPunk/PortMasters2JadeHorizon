@@ -86,135 +86,137 @@ export function AuthScreen({
           <p className="pm-name pm-auth-edition">
             {t("app_edition")}
             <span className="pm-seal" lang="zh" aria-hidden>
-              翡翠
+              翡
+              <br />翠
             </span>
           </p>
           <p className="pm-auth-line">{t("auth_hero")}</p>
         </div>
 
-        <div className="pm-auth-berth">
-          <section className="pm-auth-card">
-            <header className="pm-auth-heading">
-              <h1 className="pm-serif pm-auth-title pm-balance">
-                {isRegister ? t("auth_register_title") : t("auth_login_title")}
-              </h1>
-              <p className="pm-auth-hint">
-                {isRegister ? t("auth_register_hint") : t("auth_login_hint")}
-              </p>
-            </header>
+        {/* Each form is centered by its own height, so the card glides to its
+            place instead of jumping when a captain changes their mind. */}
+        <motion.section
+          layout="position"
+          transition={{ duration: 0.24, ease: "easeOut" }}
+          className="pm-auth-card"
+        >
+          <header className="pm-auth-heading">
+            <h1 className="pm-serif pm-auth-title pm-balance">
+              {isRegister ? t("auth_register_title") : t("auth_login_title")}
+            </h1>
+            <p className="pm-auth-hint">
+              {isRegister ? t("auth_register_hint") : t("auth_login_hint")}
+            </p>
+          </header>
 
-            <Tabs
-              value={mode}
-              onValueChange={(v) => {
-                setMode(v as "login" | "register");
-                setError(null);
-              }}
-              className="gap-0"
-            >
-              <TabsList>
-                <TabsTrigger value="login">{t("sign_in")}</TabsTrigger>
-                <TabsTrigger value="register">{t("register")}</TabsTrigger>
-              </TabsList>
+          <Tabs
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v as "login" | "register");
+              setError(null);
+            }}
+            className="gap-0"
+          >
+            <TabsList>
+              <TabsTrigger value="login">{t("sign_in")}</TabsTrigger>
+              <TabsTrigger value="register">{t("register")}</TabsTrigger>
+            </TabsList>
 
-              <form onSubmit={submit} className="pm-auth-form">
-                {notice && (
-                  <Notice tone="amber">
-                    {localizeServerText(notice, locale)}
-                  </Notice>
-                )}
+            <form onSubmit={submit} className="pm-auth-form">
+              {notice && (
+                <Notice tone="amber">
+                  {localizeServerText(notice, locale)}
+                </Notice>
+              )}
 
-                <TabsContent value="login">
-                  <div className="pm-auth-fields" data-mode="login">
-                    <Field label={t("captain_name")}>
-                      <Input
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder={t("captain_name")}
-                        autoFocus={autoFocus}
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                      />
-                    </Field>
-                    <Field label={t("password")}>
-                      <PasswordInput
-                        value={password}
-                        onChange={setPassword}
-                        placeholder={t("enter_password")}
-                        autoComplete="current-password"
-                      />
-                    </Field>
-                  </div>
-                </TabsContent>
+              <TabsContent value="login">
+                <div className="pm-auth-fields" data-mode="login">
+                  <Field label={t("captain_name")}>
+                    <Input
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder={t("captain_name")}
+                      autoFocus={autoFocus}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  </Field>
+                  <Field label={t("password")}>
+                    <PasswordInput
+                      value={password}
+                      onChange={setPassword}
+                      placeholder={t("enter_password")}
+                      autoComplete="current-password"
+                    />
+                  </Field>
+                </div>
+              </TabsContent>
 
-                <TabsContent value="register">
-                  <div className="pm-auth-fields" data-mode="register">
-                    <Field
-                      label={t("captain_name")}
-                      hint={t("captain_name_hint")}
-                    >
-                      <Input
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder={t("captain_name")}
-                        autoFocus={autoFocus}
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                      />
-                    </Field>
-                    <Field
-                      label={t("display_name")}
-                      hint={t("shown_to_sailors")}
-                    >
-                      <Input
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder={zh ? "例如 梅船长" : "e.g. Captain Mei"}
-                        autoComplete="nickname"
-                        maxLength={24}
-                      />
-                    </Field>
-                    <Field label={t("password")} hint={t("at_least_6")}>
-                      <PasswordInput
-                        value={password}
-                        onChange={setPassword}
-                        placeholder={t("choose_password")}
-                        autoComplete="new-password"
-                      />
-                    </Field>
-                  </div>
-                </TabsContent>
+              <TabsContent value="register">
+                <div className="pm-auth-fields" data-mode="register">
+                  <Field
+                    label={t("captain_name")}
+                    hint={t("captain_name_hint")}
+                  >
+                    <Input
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder={t("captain_name")}
+                      autoFocus={autoFocus}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  </Field>
+                  <Field label={t("display_name")} hint={t("shown_to_sailors")}>
+                    <Input
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={zh ? "例如 梅船长" : "e.g. Captain Mei"}
+                      autoComplete="nickname"
+                      maxLength={24}
+                    />
+                  </Field>
+                  <Field label={t("password")} hint={t("at_least_6")}>
+                    <PasswordInput
+                      value={password}
+                      onChange={setPassword}
+                      placeholder={t("choose_password")}
+                      autoComplete="new-password"
+                    />
+                  </Field>
+                </div>
+              </TabsContent>
 
-                {error != null && (
-                  <Notice ref={showNotice} tone="rose">
-                    {apiErrorText(
-                      error,
-                      locale,
-                      "Something went wrong. Please try again.",
-                      "出了点问题，请再试一次。",
-                    )}
-                  </Notice>
-                )}
-
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={loading || !username.trim() || !password}
-                  className="w-full"
-                >
-                  {loading ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <>
-                      {isRegister ? t("register") : t("sign_in")} <ArrowRight />
-                    </>
+              {error != null && (
+                <Notice ref={showNotice} tone="rose">
+                  {apiErrorText(
+                    error,
+                    locale,
+                    "Something went wrong. Please try again.",
+                    "出了点问题，请再试一次。",
                   )}
-                </Button>
-              </form>
-            </Tabs>
-          </section>
-        </div>
+                </Notice>
+              )}
+
+              <Button
+                type="submit"
+                size="lg"
+                disabled={loading || !username.trim() || !password}
+                className="w-full"
+              >
+                {loading ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <>
+                    {isRegister ? t("register") : t("sign_in")} <ArrowRight />
+                  </>
+                )}
+              </Button>
+            </form>
+          </Tabs>
+        </motion.section>
       </motion.div>
     </main>
   );

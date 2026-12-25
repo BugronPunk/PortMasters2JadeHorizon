@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 // the parts are told apart without their colors too.
 type Fill = "gold" | "due" | "tribute" | "jade";
 
-export type ForecastPart = {
+type ForecastPart = {
   fill: Fill;
   amount: number;
   // A part without a label is drawn in the bar and named by the result.
@@ -58,7 +58,7 @@ export function Forecast({
         )}
         <strong
           className={cn(
-            "pm-forecast-result pm-num",
+            "pm-num",
             good ? "text-jade-ink" : "text-vermilion-ink",
           )}
         >

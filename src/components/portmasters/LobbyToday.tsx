@@ -99,7 +99,7 @@ function Waters({ daily }: { daily: DailyResponse }) {
     );
   const demand = first && zh ? first.descriptionZh : first?.description;
   return (
-    <div className="pm-today-waters pm-wrap">
+    <div className="pm-wrap">
       <p>
         <strong>{waters}</strong>
         {zh ? "，身份：" : ", as "}

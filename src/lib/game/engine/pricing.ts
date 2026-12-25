@@ -8,8 +8,9 @@
 // RNG, which is what makes it the safest part of the engine to reason
 // about and the natural first real subsystem to stand on its own.
 //
-// calc* helpers share the discount, bonus, and margin rules with the explain*
-// helpers below so UI price tooltips stay aligned with actual transactions.
+// Each price is worked out once, by its explain* function, as a list of named
+// steps. The calc* function beside it returns that list's final figure, so a
+// tooltip and the charge it explains are always the same sum.
 // =====================================================================
 import {
   BOONS,
@@ -18,6 +19,8 @@ import {
   PRODUCT_PRICES,
   RECIPES,
   RESOURCES,
+  RESOURCES_TIER1,
+  RESOURCES_TIER2,
   WAGES,
   workerType,
 } from "../constants";
@@ -70,8 +73,6 @@ export function carriesSilk(resources: readonly { type: string }[]): boolean {
 
 // The floor every freight discount stops at: 5 Gold, or 3 with the Tide Table
 // curio aboard [HORIZON 04], and 3 with the Seamanship III Talent [FLEET 09].
-// Both calcTransportCost and its explain mirror read it from here, so the two
-// floors can never drift apart.
 export function minFreight(state: GameState): number {
   const base = hasCurio(state, "tide_table") ? 3 : 5;
   const talent = fleetFreightFloor(state);
@@ -86,8 +87,6 @@ export function calcTransportCost(
   return explainTransportCost(state, totalItems, hasSilk).final;
 }
 
-// Single source of truth for freight pricing: used both by calcTransportCost
-// at settlement and by the order breakdown tooltip.
 export function explainTransportCost(
   state: GameState,
   totalItems: number,
@@ -98,18 +97,10 @@ export function explainTransportCost(
   let cost = base;
   const floor = minFreight(state);
 
-  const shipDiscount = state.shipLevel * 5;
-  if (shipDiscount > 0) {
-    const next = Math.max(floor, cost - shipDiscount);
-    steps.push({
-      label: `Ship Level ${state.shipLevel} discount`,
-      delta: next - cost,
-    });
-    cost = next;
-  } else if (cost < floor) {
-    // calcTransportCost floors freight at 5 Gold even with no discount to
-    // apply, which a level 0 ship moving one or two items always hits. Left
-    // out, the breakdown quoted 2 or 4 Gold under a charge of 5.
+  // An order of one or two items starts below the floor and is raised to it
+  // first. The ship's discount used to be applied before this, which listed
+  // the raise under "Ship Level 1 discount" as if a better ship cost more.
+  if (cost < floor) {
     steps.push({
       label:
         floor === 5
@@ -120,6 +111,15 @@ export function explainTransportCost(
       delta: floor - cost,
     });
     cost = floor;
+  }
+  const shipDiscount = state.shipLevel * 5;
+  if (shipDiscount > 0) {
+    const next = Math.max(floor, cost - shipDiscount);
+    steps.push({
+      label: `Ship Level ${state.shipLevel} discount`,
+      delta: next - cost,
+    });
+    cost = next;
   }
   if (state.modifierFlags.transport_flat_discount) {
     const next = Math.max(
@@ -143,7 +143,7 @@ export function explainTransportCost(
     });
     cost = next;
   }
-  // [HORIZON 05] The same two Freight line steps calcTransportCost applies.
+  // [HORIZON 05] The Freight line's first bonus, then its capstone.
   if (lineLit(state, "freight", 2)) {
     const next = Math.max(floor, cost - 2);
     if (next !== cost) {
@@ -201,8 +201,6 @@ export function calcVAT(
   return explainVAT(state, product, sellingPrice).final;
 }
 
-// Single source of truth for VAT pricing: used both by calcVAT at settlement
-// and by the order breakdown tooltip.
 export function explainVAT(
   state: GameState,
   product: string,
@@ -245,7 +243,7 @@ export function explainVAT(
     });
     vat = next;
   }
-  // [HORIZON 05] The same capstone halving calcVAT applies.
+  // [HORIZON 05] The Ledger line's capstone.
   if (lineLit(state, "ledger", 3)) {
     const next = Math.floor(vat * 0.5);
     steps.push({ label: "Ledger line capstone (halved)", delta: next - vat });
@@ -330,9 +328,71 @@ export function lacquerLedgerWaives(state: GameState): boolean {
 }
 
 // ========== Market card pricing ==========
-// The same math as getCardFinalCost, but reported as a step by step
-// breakdown so the buying phase tooltip can show exactly where a price
-// came from: base cost, then whatever boon or module touched it.
+// The flat cuts on named raw goods: how much Gold comes off each unit, and
+// who takes it off. The price of a market card and the expected price of a
+// good both read this one list, in this order, so a new cut is added once and
+// neither can leave it out.
+type UnitCut = {
+  goods: readonly string[];
+  gold: number;
+  source: string;
+  // What the card's breakdown says the cut is counted per.
+  per: string;
+};
+
+function unitCuts(state: GameState): UnitCut[] {
+  const cuts: UnitCut[] = [];
+  const hemp = state.modifierFlags.hemp_price_reduction;
+  if (hemp)
+    cuts.push({
+      goods: ["Hemp"],
+      gold: hemp,
+      source: boonNameForModifierKey("hemp_price_reduction"),
+      per: "Hemp",
+    });
+  // [HORIZON 04]
+  if (hasCurio(state, "silkworm_basket"))
+    cuts.push({
+      goods: ["Silk"],
+      gold: 1,
+      source: "Silkworm Basket curio",
+      per: "Silk",
+    });
+  // [HORIZON 05]
+  if (lineLit(state, "loom", 2))
+    cuts.push({
+      goods: ["Hemp", "Silk"],
+      gold: 1,
+      source: "Loom line",
+      per: "Hemp or Silk",
+    });
+  if (hasModule(state, "kiln_cellar"))
+    cuts.push({
+      goods: RESOURCES_TIER1,
+      gold: 2,
+      source: "Kiln Cellar module",
+      per: "unit",
+    });
+  // [HORIZON 05]
+  if (lineLit(state, "kiln", 2))
+    cuts.push({
+      goods: RESOURCES_TIER1,
+      gold: 1,
+      source: "Kiln line",
+      per: "Porcelain Clay or Copper Ore",
+    });
+  if (hasModule(state, "foreign_quarter_pass"))
+    cuts.push({
+      goods: RESOURCES_TIER2,
+      gold: 3,
+      source: "Foreign Quarter Pass module",
+      per: "unit",
+    });
+  return cuts;
+}
+
+// What a market card costs, step by step: its base price, then every boon,
+// curio, line and module that touched it.
 export function explainCardPrice(
   state: GameState,
   card: ResourceCard,
@@ -348,99 +408,17 @@ export function explainCardPrice(
     });
     cost = next;
   }
-  if (state.modifierFlags.hemp_price_reduction) {
-    const reduction = card.resources.reduce(
-      (sum, r) =>
-        r.type === "Hemp"
-          ? sum + (r.quantity ?? 0) * state.modifierFlags.hemp_price_reduction
-          : sum,
+  for (const cut of unitCuts(state)) {
+    const units = card.resources.reduce(
+      (sum, r) => (cut.goods.includes(r.type) ? sum + (r.quantity ?? 0) : sum),
       0,
     );
-    if (reduction > 0) {
-      steps.push({
-        label: `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction} Gold off per Hemp)`,
-        delta: -reduction,
-      });
-      cost -= reduction;
-    }
-  }
-  // [HORIZON 04] Silkworm Basket, a per unit cut like the Hemp Monopoly's.
-  if (hasCurio(state, "silkworm_basket")) {
-    const reduction = card.resources.reduce(
-      (sum, r) => (r.type === "Silk" ? sum + (r.quantity ?? 0) : sum),
-      0,
-    );
-    if (reduction > 0) {
-      steps.push({
-        label: "Silkworm Basket curio (1 Gold off per Silk)",
-        delta: -reduction,
-      });
-      cost -= reduction;
-    }
-  }
-  // [HORIZON 05] The Loom line makes the two fibres cheaper by a coin each.
-  if (lineLit(state, "loom", 2)) {
-    const reduction = card.resources.reduce(
-      (sum, r) =>
-        r.type === "Hemp" || r.type === "Silk" ? sum + (r.quantity ?? 0) : sum,
-      0,
-    );
-    if (reduction > 0) {
-      steps.push({
-        label: "Loom line (1 Gold off per Hemp or Silk)",
-        delta: -reduction,
-      });
-      cost -= reduction;
-    }
-  }
-  if (hasModule(state, "kiln_cellar")) {
-    const reduction = card.resources.reduce(
-      (sum, r) =>
-        r.type === "Porcelain Clay" || r.type === "Copper Ore"
-          ? sum + (r.quantity ?? 0) * 2
-          : sum,
-      0,
-    );
-    if (reduction > 0) {
-      steps.push({
-        label: "Kiln Cellar module (2 Gold off per unit)",
-        delta: -reduction,
-      });
-      cost -= reduction;
-    }
-  }
-  // [HORIZON 05] The Kiln line adds a coin off each clay and ore unit.
-  if (lineLit(state, "kiln", 2)) {
-    const reduction = card.resources.reduce(
-      (sum, r) =>
-        r.type === "Porcelain Clay" || r.type === "Copper Ore"
-          ? sum + (r.quantity ?? 0)
-          : sum,
-      0,
-    );
-    if (reduction > 0) {
-      steps.push({
-        label: "Kiln line (1 Gold off per Porcelain Clay or Copper Ore)",
-        delta: -reduction,
-      });
-      cost -= reduction;
-    }
-  }
-  if (hasModule(state, "foreign_quarter_pass")) {
-    const reduction = card.resources.reduce(
-      (sum, r) =>
-        r.type === "Spices" || r.type === "Pearls"
-          ? sum + (r.quantity ?? 0) * 3
-          : sum,
-      0,
-    );
-    if (reduction > 0) {
-      steps.push({
-        label: "Foreign Quarter Pass module (3 Gold off per unit)",
-        delta: -reduction,
-      });
-      cost -= reduction;
-    }
+    if (units === 0) continue;
+    steps.push({
+      label: `${cut.source} (${cut.gold} Gold off per ${cut.per})`,
+      delta: -units * cut.gold,
+    });
+    cost -= units * cut.gold;
   }
   if (hasModule(state, "smugglers_hold")) {
     const next = Math.floor(cost * 0.85);
@@ -465,8 +443,7 @@ export function getCardFinalCost(state: GameState, card: ResourceCard): number {
 // or product, independent of any specific market card. Used for the
 // hover preview during the buying phase (Phase 1) so a captain can size
 // up the whole market, including goods that didn't happen to roll onto
-// one of this round's market cards. Ports nudge a raw
-// material's roll by
+// one of this round's market cards. Ports nudge a raw material's roll by
 // 1 Gold up or down depending on whether the port specializes in it
 // (see genResourceCard), which is why the range carries a margin note
 // instead of trying to fold that into the numbers themselves.
@@ -491,57 +468,11 @@ export function explainExpectedPrice(
       `${boonNameForModifierKey("purchase_discount")} (${Math.round(state.modifierFlags.purchase_discount * 100)}% off)`,
     );
   }
-  if (isResource) {
-    if (itemType === "Hemp" && state.modifierFlags.hemp_price_reduction) {
-      min = Math.max(0, min - state.modifierFlags.hemp_price_reduction);
-      max = Math.max(0, max - state.modifierFlags.hemp_price_reduction);
-      modifiers.push(
-        `${boonNameForModifierKey("hemp_price_reduction")} (${state.modifierFlags.hemp_price_reduction} Gold off per unit)`,
-      );
-    }
-    if (itemType === "Silk" && hasCurio(state, "silkworm_basket")) {
-      min = Math.max(0, min - 1);
-      max = Math.max(0, max - 1);
-      modifiers.push("Silkworm Basket curio (1 Gold off per unit)");
-    }
-    // [HORIZON 05] The Loom line, the same coin off Hemp and Silk the market
-    // card breakdown applies.
-    if (
-      (itemType === "Hemp" || itemType === "Silk") &&
-      lineLit(state, "loom", 2)
-    ) {
-      min = Math.max(0, min - 1);
-      max = Math.max(0, max - 1);
-      modifiers.push("Loom line (1 Gold off per unit)");
-    }
-    // The same per unit module discounts explainCardPrice applies, in the same
-    // order. This estimate used to skip both, so a captain with either module
-    // saw the undiscounted range for exactly the goods it cheapens.
-    if (
-      (itemType === "Porcelain Clay" || itemType === "Copper Ore") &&
-      hasModule(state, "kiln_cellar")
-    ) {
-      min = Math.max(0, min - 2);
-      max = Math.max(0, max - 2);
-      modifiers.push("Kiln Cellar module (2 Gold off per unit)");
-    }
-    // [HORIZON 05] The Kiln line's extra coin, on top of the module's two.
-    if (
-      (itemType === "Porcelain Clay" || itemType === "Copper Ore") &&
-      lineLit(state, "kiln", 2)
-    ) {
-      min = Math.max(0, min - 1);
-      max = Math.max(0, max - 1);
-      modifiers.push("Kiln line (1 Gold off per unit)");
-    }
-    if (
-      (itemType === "Spices" || itemType === "Pearls") &&
-      hasModule(state, "foreign_quarter_pass")
-    ) {
-      min = Math.max(0, min - 3);
-      max = Math.max(0, max - 3);
-      modifiers.push("Foreign Quarter Pass module (3 Gold off per unit)");
-    }
+  for (const cut of unitCuts(state)) {
+    if (!cut.goods.includes(itemType)) continue;
+    min = Math.max(0, min - cut.gold);
+    max = Math.max(0, max - cut.gold);
+    modifiers.push(`${cut.source} (${cut.gold} Gold off per unit)`);
   }
   // Smuggler's Hold is likewise charged on every card, products included, and
   // after the per unit cuts, so the preview applies it in the same place.
@@ -558,14 +489,11 @@ export function explainExpectedPrice(
 // The canonical per worker, per round wage for a given type, given every
 // currently active modifier. There is no separate one time "hiring fee"
 // in this game (see hireWorker, which never touches state.money);
-// the number this returns is what Phase 3 actually charges for that
-// worker, so every place that shows or charges a wage, this function,
-// payWages, and the Pending Payroll preview in WorkerMgmt (GamePhasePanel.tsx),
-// must all read from here rather than working the formula out again themselves.
-// Root cause of the Master's Apprentice bug: payWages and that preview
-// used to hardcode WAGES[type] with only the Artisan's Workshop
-// surcharge, so hire_discount silently never reduced the actual wage
-// payment even though the hiring screen's own price looked discounted.
+// the number this returns is what Settlement actually charges for that
+// worker, so every place that shows or charges a wage reads it from here
+// rather than working the formula out again. Two of them once did their own
+// sum, and the Master's Apprentice boon lowered the price on the hiring screen
+// but never the wage that was paid.
 export function getHireCost(state: GameState, type: string): number {
   let wage = WAGES[type];
   if (state.modifierFlags.hire_discount)

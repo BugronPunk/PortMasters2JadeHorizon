@@ -64,6 +64,7 @@ import {
   getHireCost,
   hireEscort,
   processProduction,
+  purchaseCard,
   purchaseIntel,
   completeOrder,
   equipModule,
@@ -958,6 +959,58 @@ test("explainTransportCost always lands on calcTransportCost, every step account
         }
       }
     }
+  }
+});
+
+test("a freight breakdown never shows a discount raising the price", () => {
+  for (let ship = 1; ship <= 3; ship++) {
+    for (let items = 1; items <= 12; items++) {
+      const s = freshState();
+      s.shipLevel = ship;
+      const where = `ship ${ship}, ${items} items`;
+      const steps = explainTransportCost(s, items, false).steps;
+      const level = steps.find((st) => st.label.startsWith("Ship Level"));
+      assert(level !== undefined, `${where}: the discount is listed`);
+      assert(level!.delta <= 0, `${where}: and it takes Gold off`);
+    }
+  }
+});
+
+test("every kind of market card says what a discount saved", () => {
+  const cards: ResourceCard[] = [
+    {
+      id: 0,
+      port: "Quanzhou Port",
+      resources: [{ type: "Silk", quantity: 4, price: 10 }],
+      totalCost: 40,
+      isProductCard: false,
+    },
+    {
+      id: 1,
+      port: "Quanzhou Port",
+      resources: [{ type: "Brocade", quantity: 1, price: 60 }],
+      totalCost: 60,
+      isProductCard: true,
+    },
+  ];
+  for (const card of cards) {
+    const s = freshState();
+    s.phase = 1;
+    s.money = 500;
+    s.shipLevel = 2;
+    applyBoon(s, boon("merchant_charm"), []);
+    s.resourceCards = [card];
+    const logs: LogLine[] = [];
+    purchaseCard(s, card.id, logs);
+    const paid = 500 - s.money;
+    const kind = card.isProductCard ? "finished goods" : "raw goods";
+    assert(paid < card.totalCost, `${kind}: the discount applies`);
+    const saved = logs.find((l) => l.key === "market.saved");
+    assertEqual(
+      saved?.params?.gold,
+      card.totalCost - paid,
+      `${kind}: the ledger names the Gold saved`,
+    );
   }
 });
 

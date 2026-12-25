@@ -3,7 +3,7 @@
 // one function.
 import type { Theme } from "./world";
 
-export type Model = {
+type Model = {
   cv: HTMLCanvasElement;
   ax: number;
   ay: number;
@@ -591,6 +591,5 @@ export function models(T: Theme): Models {
     };
   }
 
-  // ---------- the boat ----------
   return { pavilion };
 }

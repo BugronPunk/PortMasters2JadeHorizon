@@ -502,6 +502,15 @@
   .pm-usual > ul {
     gap: 0.5rem 1.2rem;
   }
+  /* On a small tablet all seven stand a little closer, and on one line. */
+  @container stage (min-width: 37rem) and (max-width: 56rem) {
+    .pm-usual > ul {
+      column-gap: 0.55rem;
+    }
+    .pm-usual li {
+      gap: 0.4rem;
+    }
+  }
   .pm-usual li {
     display: flex;
     align-items: center;
