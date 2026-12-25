@@ -1,4 +1,3 @@
-// =====================================================================
 // Every existing pure logic test (unit/effects/integration/harbor/convoy/
 // backing) simulates ONE captain's GameState with direct engine function
 // calls; none of them run the actual ready check the server owns in
@@ -7,7 +6,6 @@
 // desync bug would live (one captain's client racing ahead of, or never
 // hearing from, another's), and it's untestable without two real browser
 // sessions talking to the same live server. This scenario drives two.
-// =====================================================================
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage } from "../browser";

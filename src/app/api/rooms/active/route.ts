@@ -1,27 +1,10 @@
 // GET /api/rooms/active: the room the current captain is still seated in,
-// if any, so a page load can put them back where they actually are.
+// so a page load can restore them to it. Reads membership from the durable
+// RoomMember table (the authority src/server/realtime/phases.ts already
+// trusts) rather than persisting a room id on the client.
 //
-// Why this exists. Room membership is durable (the RoomMember table) and is
-// already the authority the realtime layer trusts: activeRosterSet in
-// src/server/realtime/phases.ts builds each checkpoint's required roster straight
-// from it. The client, however, held the active room in React state only
-// (see src/app/page.tsx), so any reload dropped a captain into the Lobby
-// while the server still counted them as seated and still waited on their
-// ready vote. That stalled every other captain in the harbor at the current
-// checkpoint until the reloaded captain happened to find and rejoin their
-// own room by hand, which needs the code and is not possible at all for a
-// private room whose code they never noted.
-//
-// Reading membership back from the database rather than persisting a room id
-// on the client keeps one source of truth. A captain who deliberately leaves
-// has no membership row, so they correctly land in the Lobby; a captain who
-// merely refreshed does, so they land back aboard.
-//
-// This returns the room only, deliberately without chat history, even though
-// GET /api/rooms/[id] bundles both: GameRoom.tsx refetches detail and recent
-// messages itself the moment it mounts, so shipping them here too would put
-// up to a hundred rows on every single page load for a caller that throws
-// them away.
+// Returns the room only, without chat history; GameRoom.tsx fetches detail
+// and recent messages itself on mount.
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/apiAuth";

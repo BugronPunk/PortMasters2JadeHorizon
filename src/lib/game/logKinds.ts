@@ -1,8 +1,6 @@
-// =====================================================================
-// [LEDGER] The kinds of value a ledger message takes. One declaration does
+// The kinds of value a ledger message takes. One declaration does
 // two jobs: it types the value the engine passes, and it checks the value
 // on a line that arrives from another captain's browser.
-// =====================================================================
 import {
   BOONS,
   BURDENS,

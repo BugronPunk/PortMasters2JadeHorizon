@@ -1,4 +1,3 @@
-// =====================================================================
 // Integration test: drives a full voyage end to end through the real
 // phase transition functions (startBoonDrafting -> selectBoon ->
 // startPhase1 -> ... -> endRound -> ...) on each of the three difficulty
@@ -10,7 +9,6 @@
 // start to finish (or fails honestly, bankrupt, without crashing).
 //
 // Run with: npx tsx scripts/tests/integration.voyage.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -303,16 +301,16 @@ test("the standard Fair Winds voyage completes all eight rounds", () => {
 });
 
 test("a captain who always escorts and keeps a healthy reserve survives Fair Winds the large majority of the time", () => {
-  // One hundred distinct seeds rather than one voyage repeated: every draw
-  // in a voyage comes from its seeded streams, so this checks the safe
-  // strategy is robust across draws rather than lucky on a single seed. The
-  // bar is statistical (75%+), not absolute: demanding literal 100% from 100
-  // independent trials would assert a stronger guarantee than this economy
-  // actually makes, even on its gentlest tier. This fixed seed set survives
-  // at 80%, and a wider 400 seed sweep lands on the same 80%, so 75% flags a
-  // real regression without pretending the bot's one track strategy never
-  // meets a bad round. See the walkthrough in playRound's comment above.
-  const trials = 100;
+  // Many distinct seeds rather than one voyage repeated: every draw in a
+  // voyage comes from its seeded streams, so this checks the safe strategy is
+  // robust across draws rather than lucky on a single seed. The bar is
+  // statistical, not absolute: this bot takes the first boon it is dealt
+  // without reading it, so it meets some bad rounds even on the gentlest
+  // tier. Over 4500 seeds it survives 78% of the time, and any 1000 of them
+  // land within about four points of that, so 72% flags a real regression
+  // without failing on the luck of the seeds. See the walkthrough in
+  // playRound's comment above.
+  const trials = 1000;
   let bankruptcies = 0;
   for (let i = 0; i < trials; i++) {
     const r = runVoyage("fair_winds", `fair-winds-trial:${i}`);
@@ -325,7 +323,7 @@ test("a captain who always escorts and keeps a healthy reserve survives Fair Win
   }
   const survivalRate = (trials - bankruptcies) / trials;
   assert(
-    survivalRate >= 0.75,
+    survivalRate >= 0.72,
     `only ${trials - bankruptcies}/${trials} (${Math.round(survivalRate * 100)}%) safe strategy voyages survived Fair Winds`,
   );
 });
@@ -489,12 +487,10 @@ test("restartGame resets state and stamps the new difficulty's rounds/gold", () 
   assertEqual(s.money, 90, "monsoon's starting gold, not the old 9999");
 });
 
-// =====================================================================
 // Broker's Whisper: one revealed rumor owns exactly one Phase 2 card.
 // These drive the real purchaseIntel -> startPhase2 path rather than
 // hand writing an intel list, so the port, the card id, and the board
 // count all come from the engine the player actually runs.
-// =====================================================================
 suite("Broker's Whisper one to one");
 
 function whisperState(round = 1): GameState {

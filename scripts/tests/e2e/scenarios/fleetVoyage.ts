@@ -1,4 +1,3 @@
-// =====================================================================
 // Fleet Voyage, end to end. Two real browser sessions in one shared
 // Horizon harbor charter a fleet, set an Ensign, start the voyage and see
 // the Fleet bar and its log. The mode only exists behind FLEET_ENABLED,
@@ -9,7 +8,6 @@
 // before starting the second. The pure suites cover the rules
 // (scripts/tests/unit.fleet.ts); what only a live server can prove is the
 // wiring: flag, charter, broadcast, and the stored log surviving a reload.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage } from "../browser";
@@ -59,6 +57,16 @@ export async function runOff(fleetOffUrl: string): Promise<void> {
           .getByRole("button", { name: "Charter as a Fleet" })
           .count()) === 0,
         "expected no Charter as a Fleet button when Fleet is switched off",
+      );
+      assertEqual(
+        await page.locator('[data-origin-id="dragon_debtor"]').count(),
+        1,
+        "expected the origin picker to be on screen",
+      );
+      assertEqual(
+        await page.getByText("In a Fleet Voyage").count(),
+        0,
+        "expected no origin to speak of a Fleet Voyage",
       );
     });
   } finally {
@@ -337,6 +345,11 @@ export async function runOn(fleetOnUrl: string): Promise<void> {
           .getByRole("button", { name: "Charter as a Fleet" })
           .count()) === 0,
         "expected no Charter as a Fleet button without the Shared Sea Chart",
+      );
+      assertEqual(
+        await page.getByText("In a Fleet Voyage").count(),
+        2,
+        "expected the two origins a fleet changes to say so",
       );
     } finally {
       await context.close();

@@ -1,4 +1,3 @@
-// =====================================================================
 // What the captain's marked lots and orders would do, worked out on a copy
 // of the voyage before anything is paid.
 //
@@ -8,12 +7,11 @@
 // order they will be charged, and the screens read the voyage that comes
 // out. That is the only way a forecast can keep up with every boon, curio
 // and module, the ones that depend on what was bought just before included.
-// =====================================================================
 import type { LogLine } from "../logEntry";
 import type { AgeId } from "../ages";
 import type { GameState } from "../types";
 import { canPay } from "./core";
-import { nextAssessment, scaledDemand } from "./horizon";
+import { nextAssessment, openTerms, scaledDemand } from "./horizon";
 import { purchaseCard } from "./market";
 import { quoteOrder, type OrderQuote } from "./orders";
 import { getCardFinalCost } from "./pricing";
@@ -68,7 +66,7 @@ export function planDeliveries(
     quotes[id] = quote;
     for (const r of order.resources) after.inventory[r.type] -= r.required!;
     after.money += quote.net;
-    after.score += Math.floor(quote.net);
+    after.score += Math.floor(quote.net) + quote.extraReputation;
     after.completedOrders.push(id);
     after.orderCount++;
     after.totalOrdersCompleted++;
@@ -112,14 +110,15 @@ export function cargoChange(
 }
 
 // What the next Levy asks for and how much of each good is aboard. Undefined
-// when the next Assessment is not a Levy, and on a classic voyage. An order
+// when the next Assessment is not a Levy, while the Uncrowned Emperor has yet
+// to choose its demand, and on a classic voyage. An order
 // that has been delivered already, the Levy's own included, is behind the
 // captain and asks for nothing.
 export function levyGoods(
   state: GameState,
 ): { good: string; needed: number; short: number }[] | undefined {
   const next = nextAssessment(state);
-  if (!next) return undefined;
+  if (!next || openTerms(state)) return undefined;
   const demand = scaledDemand(state, next);
   if (demand.kind !== "levy") return undefined;
   const delivered = state.customerCards.some(

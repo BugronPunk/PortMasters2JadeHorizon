@@ -1,8 +1,6 @@
-// =====================================================================
-// [LEDGER] A ledger line, and how to read one. The engine records a line as
+// A ledger line, and how to read one. The engine records a line as
 // a key and its values, written out from logCatalog.ts in the reader's
 // language. See docs/LEDGER_PLAN.md.
-// =====================================================================
 import type { Locale } from "@/lib/i18n";
 import { LOG_CATALOG, type LogKey, type LogMessage } from "./logCatalog";
 import type { Values } from "./logKinds";

@@ -46,13 +46,9 @@ export type SessionState = {
   game: GameState;
   logs: LogLine[];
   // The lines a single APPLY just added, before the LEDGER_LINE_CAP trim
-  // (below) drops entries off the front. GameRoom's toast effect used to
-  // infer "what's new" by diffing state.logs.length against a remembered
-  // count, which silently stopped working the moment a voyage's ledger hit
-  // that cap: once logs.length pins at the cap forever, length never grows
-  // again, so the diff read as "nothing new" for every action from then on,
-  // even though each one was still landing in the ledger. Handing the
-  // actual new lines out of the reducer sidesteps length entirely.
+  // (below) drops entries off the front. Handed out of the reducer directly
+  // rather than diffed from state.logs.length, which pins at the cap and
+  // would then read as "nothing new" forever.
   newLines: LogLine[];
   loaded: boolean;
   saving: boolean;
@@ -70,17 +66,17 @@ type Action =
       renownLevel?: number;
       voyageEpoch?: number;
       difficulty?: Difficulty;
-      // [HORIZON 01] A fresh state has to be born in the room's voyage mode,
+      // A fresh state has to be born in the room's voyage mode,
       // not the classic default, or a Horizon Voyage would start as a classic
       // one and never skip barter, roll Assessments, or show a curio.
       mode?: VoyageMode;
       solo?: boolean;
-      // [HORIZON 07] The room's origin, for a solo voyage. A multiplayer
+      // The room's origin, for a solo voyage. A multiplayer
       // captain's own save carries their choice instead.
       origin?: OriginId;
-      // [HORIZON 08] The room's Jade Seal.
+      // The room's Jade Seal.
       seal?: number;
-      // [HORIZON 10] The UTC day key when this is a Daily Voyage.
+      // The UTC day key when this is a Daily Voyage.
       dailyKey?: string | null;
     }
   | { type: "SET_SAVING"; saving: boolean; at: number };
@@ -106,7 +102,7 @@ export function reducer(state: SessionState, action: Action): SessionState {
           solo: action.solo,
           origin: action.origin,
           seal: action.seal,
-          // [HORIZON 09, 10] A fresh state carries the same seed identity the
+          // A fresh state carries the same seed identity the
           // context does, so the engine draws that have no context in hand
           // still reproduce this voyage exactly. The daily key rides along so
           // the day's granted origin is honoured even when it is normally
@@ -154,11 +150,11 @@ function statusOf(roomId: string, game: GameState) {
     reputation: game.score,
     shipLevel: game.shipLevel,
     gameOver: game.gameOver,
-    // [HORIZON 03] How the voyage ended, so the server can tell a completed
+    // How the voyage ended, so the server can tell a completed
     // run from a bankruptcy, a default, or an impounded ship. Without this a
     // captain who defaulted on a loan would still be crowned Sea Master.
     outcome: game.outcome,
-    // [MANIFEST 09: House Rally] The saved origin, so captains in the
+    // The saved origin, so captains in the
     // same harbor can see a shared origin majority while they sail. An
     // unknown value stays invalid rather than becoming the Free Trader.
     origin: game.mode === "horizon" ? (game.origin ?? null) : null,
@@ -181,27 +177,24 @@ export function useGameSession(
     seal?: number;
     seedBase?: string;
     chartSeedBase?: string;
-    // [HORIZON 10] Present only for a Daily Voyage.
+    // Present only for a Daily Voyage.
     dailyKey?: string | null;
   } = {},
 ) {
   const voyageMode = voyage.mode;
   const voyageSolo = voyage.solo;
-  // [HORIZON 07] A solo room's origin, normalized once so every fresh state
+  // A solo room's origin, normalized once so every fresh state
   // this hook builds is born with the captain's choice already aboard.
   const voyageOrigin: OriginId | undefined = voyage.origin
     ? normalizeOrigin(voyage.origin)
     : undefined;
-  // [HORIZON 08] The room's Jade Seal, normalized once for the same reason.
+  // The room's Jade Seal, normalized once for the same reason.
   const voyageSeal = normalizeSeal(voyage.seal ?? 0);
-  // [HORIZON 10] A Daily Voyage's day key, normalized to null everywhere else.
+  // A Daily Voyage's day key, normalized to null everywhere else.
   const voyageDailyKey = voyage.dailyKey ?? null;
-  // [HORIZON 09, 10] The captain's deterministic seed identity. Folding
-  // userId in is what gives every captain their own market, orders, and
-  // Broker intel instead of the room wide identical economy this used to
-  // derive from roomId alone. A Daily Voyage passes a day key base instead,
-  // and a shared chart passes a chart only override, so those two settings
-  // reproduce the voyage they promise without changing anything else.
+  // The captain's deterministic seed identity. Folding userId in gives every
+  // captain their own market, orders and Broker intel. A Daily Voyage passes
+  // a day key base instead, and a shared chart passes a chart only override.
   const seedBase = voyage.seedBase ?? `${roomId}:${userId}`;
   const chartSeedBase = voyage.chartSeedBase;
   const ctx: GameContext = useMemo(
@@ -319,9 +312,8 @@ export function useGameSession(
           game.debts = game.debts ?? [];
           game.loansGiven = game.loansGiven ?? [];
           game.defaultedDebt = game.defaultedDebt ?? false;
-          // A save written before the ledger split out non freight Horizon
-          // costs has no tally; without this it would read as undefined and
-          // poison the next round's settlement arithmetic.
+          // A save written before otherCosts existed has no tally; default it
+          // so it cannot poison the next round's settlement arithmetic.
           game.otherCosts = Number.isFinite(game.otherCosts)
             ? game.otherCosts
             : 0;
@@ -339,7 +331,7 @@ export function useGameSession(
           // score is not merely wrong, it reads as impossible to the Ledger
           // Integrity Pass and would cost an innocent captain their Renown.
           game.helperReputationEarned = game.helperReputationEarned ?? 0;
-          // [MANIFEST 10: Ages of the Ledger] Saves from before Ages have
+          // Saves from before Ages have
           // neither tally; clamp both so a damaged or forged value cannot
           // exceed the per voyage caps.
           game.ageLenderRenown = clampAgeLenderRenown(game.ageLenderRenown);
@@ -354,7 +346,7 @@ export function useGameSession(
           game.difficulty = normalizeDifficulty(
             roomDifficulty ?? game.difficulty,
           );
-          // [HORIZON 01] The room is the source of truth for the mode and the
+          // The room is the source of truth for the mode and the
           // solo flag, exactly as it is for difficulty. A save written before
           // Horizon Voyages existed carries neither and heals into a classic
           // state unless the room says otherwise; a damaged Horizon save keeps

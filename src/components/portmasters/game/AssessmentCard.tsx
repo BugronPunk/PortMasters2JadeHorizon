@@ -2,11 +2,15 @@
 
 import { ITEM_NAMES_ZH, PORT_NAMES_ZH, edictById } from "@/lib/game/constants";
 import {
-  arrearsDue,
-  describeArrears,
+  assessmentDues,
+  describeDemand,
+  describeDues,
+  hasOrigin,
   levyGoods,
   nextAssessment,
+  openTerms,
   scaledDemand,
+  termsOffered,
 } from "@/lib/game/engine";
 import type { AssessmentDemand, GameState } from "@/lib/game/types";
 import { localeName, tn, useLocale } from "@/lib/i18n";
@@ -15,7 +19,7 @@ import { Term } from "../Term";
 import { roundDues } from "./roundDues";
 
 /**
- * [HORIZON 03] What the assessor will ask for next, and how the captain stands
+ * What the assessor will ask for next, and how the captain stands
  * against it. The demand is scaledDemand's, every adjustment already applied,
  * so the figure here is the one the captain is held to.
  *
@@ -33,7 +37,7 @@ export function AssessmentCard({ after }: { after: GameState }) {
   const now = upcoming.round === after.currentRound;
   const goods = levyGoods(after);
   const edict = edictById(upcoming.edict);
-  const owed = arrearsDue(after);
+  const open = openTerms(after);
   return (
     <section className="pm-assessment" data-now={now || undefined}>
       <div className="pm-assessment-head">
@@ -52,9 +56,24 @@ export function AssessmentCard({ after }: { after: GameState }) {
                   : `Round ${upcoming.round} Assessment`}
             </Term>
           </h2>
-          <p>{asks(demand, zh)}</p>
+          <p>
+            {open
+              ? zh
+                ? "二选一，在海图上选定"
+                : "Your choice of two, on the Sea Chart"
+              : asks(demand, zh)}
+          </p>
         </div>
       </div>
+      {open && (
+        <ul>
+          {termsOffered(after, open).map((offered, i) => (
+            <li key={i}>
+              <span>{describeDemand(offered, locale)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {goods && (
         <ul>
           {goods.map(({ good, needed, short }) => (
@@ -74,18 +93,28 @@ export function AssessmentCard({ after }: { after: GameState }) {
           ))}
         </ul>
       )}
-      {!goods && <Standing game={after} demand={demand} now={now} />}
-      {owed > 0 && (
-        <p className="font-bold text-vermilion-ink">
-          {describeArrears(owed, locale)}
+      {!goods && !open && <Standing game={after} demand={demand} now={now} />}
+      {describeDues(after, locale).map((line) => (
+        <p key={line} className="font-bold text-vermilion-ink">
+          {line}
         </p>
-      )}
+      ))}
       {edict && (
         <p className="pm-assessment-edict">
           <span aria-hidden>{edict.icon}</span>{" "}
           <Term term={edict.name}>{tn(edict, "name", locale)}</Term>
-          {zh ? "：" : ": "}
-          {tn(edict, "desc", locale)}
+          {hasOrigin(after, "uncrowned_emperor") ? (
+            zh ? (
+              "：此敕令对你无效。"
+            ) : (
+              ": this Edict does not bind you."
+            )
+          ) : (
+            <>
+              {zh ? "：" : ": "}
+              {tn(edict, "desc", locale)}
+            </>
+          )}
         </p>
       )}
     </section>
@@ -142,7 +171,7 @@ function Standing({
         : `${done} of ${demand.count} delivered`;
   } else {
     const left = game.money - roundDues(game).total;
-    const lacks = demand.gold + arrearsDue(game) - left;
+    const lacks = demand.gold + assessmentDues(game) - left;
     met = lacks <= 0;
     text = met
       ? zh

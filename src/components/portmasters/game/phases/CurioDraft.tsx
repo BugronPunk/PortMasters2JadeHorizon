@@ -18,14 +18,15 @@ import {
   PhaseMark,
 } from "./PhaseShared";
 
-// [HORIZON 04] The curios an Imperial Assessment pass leaves on the
+// The curios an Imperial Assessment pass leaves on the
 // assessor's tray, three or two under Seal VII. One is kept for the rest of
 // the voyage; every curio in the offer leaves the deck with the choice, so a
 // voyage never repeats an offer. Personal like ModuleDraft, not a room
 // checkpoint: each captain draws from their own seeded deck.
-// [HORIZON 07] The Pilgrim opens the voyage on the same screen with two
+// The Pilgrim opens the voyage on the same screen with two
 // pieces instead of three, and the choice leads to the Sea Chart rather
-// than the Shipyard, since nothing has been sailed yet.
+// than the Shipyard, since nothing has been sailed yet. The Fallen Prince
+// sees the pieces already aboard and hands one of them over.
 export function CurioDraft({
   game,
   act,
@@ -41,6 +42,7 @@ export function CurioDraft({
     .map((id) => curioById(id))
     .filter((c): c is Curio => Boolean(c));
   const pilgrim = game.originCurioDraft;
+  const tribute = game.curioTribute;
 
   if (picks.length === 0) {
     // A save that landed here without an offer (a damaged save, or a reload
@@ -96,18 +98,21 @@ export function CurioDraft({
             ? zh
               ? "香客之玉"
               : "The Pilgrim's Jade"
-            : zh
-              ? "珍玩抽选"
-              : "Curio Draft"
+            : tribute
+              ? zh
+                ? "交出珍玩"
+                : "The Court's Price"
+              : zh
+                ? "珍玩抽选"
+                : "Curio Draft"
         }
-        hint={
-          pilgrim
-            ? uiString("curio_pilgrim", locale)
-            : uiString("curio_stays", locale)
-        }
+        hint={uiString(
+          pilgrim ? "curio_pilgrim" : tribute ? "curio_tribute" : "curio_stays",
+          locale,
+        )}
       />
       {/* The tray holds two or three pieces, and a nearly empty deck can
-          leave one. The row centers whatever is on it. */}
+ leave one. The row centers whatever is on it. */}
       <ChoiceRow>
         {picks.map((c) => (
           <ChoiceCard
@@ -124,11 +129,17 @@ export function CurioDraft({
             }
             action={
               <Button
-                variant="gold"
+                variant={tribute ? "secondary" : "gold"}
                 className="w-full"
                 onClick={() => act((g, l) => chooseCurio(g, c.id, l, ctx))}
               >
-                {zh ? "选此玉制珍玩" : "Take this Curio"}
+                {tribute
+                  ? zh
+                    ? "交出这件"
+                    : "Hand this over"
+                  : zh
+                    ? "选此玉制珍玩"
+                    : "Take this Curio"}
               </Button>
             }
           >
@@ -136,9 +147,11 @@ export function CurioDraft({
           </ChoiceCard>
         ))}
       </ChoiceRow>
-      <p className="pm-wrap text-xs text-muted-foreground">
-        {uiString("curio_choose_hint", locale)}
-      </p>
+      {!tribute && (
+        <p className="pm-wrap text-xs text-muted-foreground">
+          {uiString("curio_choose_hint", locale)}
+        </p>
+      )}
     </div>
   );
 }

@@ -71,7 +71,7 @@ export function moved(curves: Curve[], [a, b, c, d, e, f]: Matrix): Curve[] {
 export const shifted = (curves: Curve[], x: number, y: number) =>
   moved(curves, [1, 0, 0, 1, x, y]);
 
-// ---------- Reading paths ----------
+// Reading paths
 
 function cubic(p: Point, a: Point, b: Point, q: Point): Curve[] {
   const wobble = Math.hypot(
@@ -169,7 +169,7 @@ export function parsePath(data: string): Path {
   return path;
 }
 
-// ---------- Flattening ----------
+// Flattening
 
 type Edge = {
   a: Point;
@@ -197,7 +197,7 @@ function flatten(curves: Curve[]): Edge[] {
   });
 }
 
-// ---------- Asking about a point ----------
+// Asking about a point
 
 const REACH = 8; // the widest half of a line, and a little more
 const CELL = 2;
@@ -265,7 +265,7 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
   else map.set(key, [value]);
 }
 
-// ---------- Curves beside curves ----------
+// Curves beside curves
 
 function heading([p, c, q]: Curve, end: boolean): Point {
   const [from, to] = end
@@ -374,7 +374,7 @@ export function sides(
   });
 }
 
-// ---------- Laying curves over each other ----------
+// Laying curves over each other
 
 // Cuts edges wherever they meet.
 function split(edges: Edge[]): Edge[] {

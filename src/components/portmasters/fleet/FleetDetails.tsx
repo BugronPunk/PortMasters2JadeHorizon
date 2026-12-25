@@ -1,12 +1,9 @@
 "use client";
 
-// =====================================================================
-// [FLEET 13] The Fleet window the dock's Fleet button opens: the fleet at a
-// glance, and beside it one page for each kind of fleet business, which live
-// in FleetPages.tsx. Where there is no width for both, the glance becomes
-// the first page. Split out of FleetLayer.tsx, which keeps the dock, the
-// setup window and the hooks that write Fleet onto the save.
-// =====================================================================
+// The Fleet window the dock's Fleet button opens: the fleet at a glance,
+// and beside it one page for each kind of fleet business, which live in
+// FleetPages.tsx. Where there is no width for both, the glance becomes the
+// first page.
 import { useRef, useState, type ReactNode } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { BookOpen, Landmark } from "lucide-react";

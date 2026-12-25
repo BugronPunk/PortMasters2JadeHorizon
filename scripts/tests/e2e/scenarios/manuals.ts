@@ -1,4 +1,3 @@
-// =====================================================================
 // The manuals: the tutorial, the Navigation Guide and the Almanac.
 //
 // Each used to size itself to its page and recentre, so turning a page or
@@ -6,7 +5,6 @@
 // far enough to slide a button out from under the pointer. These pin the
 // frame in place across every page, keep the tutorial's markup on the
 // shared reading style, and keep the Daily Check In in the reward gold.
-// =====================================================================
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

@@ -1,4 +1,3 @@
-// =====================================================================
 // Regression test for the bug this scenario suite exists because of: the
 // "Captain's Ledger" toast used to infer "is there anything new?" by
 // diffing state.logs.length against a remembered count, which silently
@@ -11,7 +10,6 @@
 // This scenario proves it end to end: push the ledger well past 500
 // entries via real button clicks in a real browser, then attempt an
 // action that should log a message, and confirm the toast still fires.
-// =====================================================================
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

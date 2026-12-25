@@ -1,22 +1,14 @@
-// =====================================================================
-// PortMasters 2: Jade Horizon: the captain roster file
-// What the admin's export writes and the import reads back: every
-// account's captain name, display name, password hash and Renown level,
-// in one JSON document. Pure functions with no database, React or Next
-// import, so the console checks a file the moment it is chosen, the
-// import route checks it again before anything is written, and the unit
-// tests cover both through the same code (see scripts/tests/unit.admin.ts).
+// The captain roster file: what admin export writes and import reads back.
+// Every account's captain name, display name, password hash and Renown level
+// in one JSON document. Pure functions, no database, React or Next imports;
+// see scripts/tests/unit.admin.ts.
 //
-// Passwords are only ever stored as salted scrypt hashes (see
-// src/lib/auth.ts), so the file carries the hash, never the password.
-// Written back as it is, the hash signs the captain in with the password
-// they already had, on this server or on any other running this game.
+// Passwords are stored as salted scrypt hashes (see src/lib/auth.ts), so the
+// file carries the hash, never the password.
 //
-// Roles and bans are deliberately not in the file. An import creates
-// ordinary captains and corrects names and Renown, but it never hands out
-// authority and never imposes or lifts a ban; those stay with the
-// console's own buttons, where each one is judged and logged on its own.
-// =====================================================================
+// Roles and bans are deliberately excluded: import creates ordinary captains
+// and corrects names and Renown, but never grants authority or imposes or
+// lifts a ban.
 import { levelForRenownXP, xpRequiredForLevel } from "../game/legacy";
 
 export const CAPTAIN_FILE_FORMAT = "portmasters_captains";
@@ -93,7 +85,7 @@ export function buildCaptainFile(
   };
 }
 
-// ========== Reading a file ==========
+// Reading a file
 
 export type ProblemCode =
   // The console's own checks, made before anything reaches the server.
@@ -319,7 +311,7 @@ export function describeProblem(
   }
 }
 
-// ========== Planning an import ==========
+// Planning an import
 
 // What the server already holds for a captain name, read in the same
 // transaction the import writes in.
@@ -404,7 +396,7 @@ export function planCaptainImport(
   return plan;
 }
 
-// ========== What the console is told ==========
+// What the console is told
 
 type CaptainSummary = {
   username: string;

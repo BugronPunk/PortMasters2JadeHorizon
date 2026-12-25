@@ -1,5 +1,4 @@
-// =====================================================================
-// [HORIZON 10] The Daily Voyage: one seeded voyage a day, the same for
+// The Daily Voyage: one seeded voyage a day, the same for
 // everyone, sailed once.
 //
 // Everything in this module is pure so the Lobby card, the API route, and
@@ -12,7 +11,6 @@
 // answer; Fair Winds and Monsoon Season take the remaining days, and the
 // origin walks the ORIGINS table evenly. There are no seals on a daily: the
 // day is the difficulty, and every captain gets the same one.
-// =====================================================================
 import { ORIGINS, type OriginId } from "./constants";
 import type { Difficulty } from "./difficulty";
 import { utcDayKey } from "./checkin";
@@ -29,7 +27,7 @@ function dayHash(dayKey: string, salt: string): number {
   return h >>> 0;
 }
 
-type DailyVoyage = {
+export type DailyVoyage = {
   dayKey: string;
   difficulty: Difficulty;
   origin: OriginId;
@@ -92,10 +90,9 @@ export function dailyDateLabel(
   return `${day} ${name} ${year}`.trim();
 }
 
-// ========== The day's board ==========
-// Ranked by legs cleared, then Reputation, then Gold, exactly as the plan
-// states. The captain id is the final tie break so two equal runs always
-// print in the same order, which keeps the board stable between reads.
+// The day's board. Ranked by legs cleared, then Reputation, then Gold. The
+// captain id is the final tie break so two equal runs always print in the
+// same order.
 type DailyRankFields = {
   legsCleared: number;
   reputation: number;

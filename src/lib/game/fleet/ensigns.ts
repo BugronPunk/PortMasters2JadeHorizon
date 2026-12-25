@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 11] Fleet Ensigns 船旗 (docs/FLEET_PLAN.md, section 11).
+// Fleet Ensigns 船旗.
 //
 // An Ensign is a hardship the host may set for the whole fleet before the
 // voyage. Ensigns stack like Jade Seals: every lower Ensign still applies,
@@ -11,7 +10,6 @@
 // Nothing in the engine imports it: the only effect that reaches a
 // captain's own save is the Thin Purses starting Gold, carried by the
 // fleetEnsign hook (see applyFleetEnsignEffects below).
-// =====================================================================
 import type { GameState } from "../types";
 import type { StatsByDifficulty } from "../legacy";
 import { FLEET_ENSIGNS, type Bilingual } from "./names";
@@ -97,7 +95,7 @@ export function fleetEnsignRule(level: number): Bilingual | null {
   return FLEET_ENSIGN_RULES[normalizeFleetEnsign(level)] ?? null;
 }
 
-// ========== What each Ensign does ==========
+// What each Ensign does
 // A level of 0, and every level below an Ensign's own, changes nothing.
 export const ensignRedSailsStart = (level: number) =>
   normalizeFleetEnsign(level) >= 1 ? FLEET_ENSIGN_START_RED_SAILS : 0;
@@ -144,7 +142,7 @@ export const ensignLordStrikes = (level: number) =>
 export const ensignRenownMultiplier = (level: number) =>
   1 + normalizeFleetEnsign(level) * FLEET_ENSIGN_RENOWN_STEP;
 
-// ========== The unlock ladder ==========
+// The unlock ladder
 // A Fleet Triumph under an Ensign is what opens the next one on that tier.
 // No recorded triumph still leaves Ensign I open, exactly as no completed
 // seal leaves Seal I open.
@@ -167,7 +165,7 @@ export function fleetEnsignsUnlockedFor(
   );
 }
 
-// ========== The Thin Purses hook ==========
+// The Thin Purses hook
 // The one Ensign rule that lands on a captain's own save: starting with
 // less Gold. Every other rule lives in the fleet's shared state, so this is
 // the only reader the client needs. It is applied once per voyage epoch,

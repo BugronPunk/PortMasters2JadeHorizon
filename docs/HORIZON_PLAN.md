@@ -2,7 +2,7 @@
 
 Status: approved on 29 November 2026. All ten features are built: Wave One (01 Solo Voyages, 03 Imperial Assessments, 04 Jade Curios), Wave Two (02 The Sea Chart, 05 Trade Lines, 06 Tidings, 07 Captain Origins), and Wave Three (08 Jade Seals, 09 The Almanac, 10 Daily Voyage).
 
-This is the design source for the Horizon Voyage, a roguelike way to play Jade Horizon that sits beside the classic voyage. For each of the ten features it records what the player sees, the rules with first numbers, the existing code it builds on, and what its tests must pin. [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) stays the design source for the harbor systems, and [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) stays the player guide: a feature from this plan joins the guide only once it is playable. Code written for an entry carries a `[HORIZON nn]` comment tag, the way harbor systems carry `[MANIFEST nn]`.
+This is the design source for the Horizon Voyage, a roguelike way to play Jade Horizon that sits beside the classic voyage. For each of the ten features it records what the player sees, the rules with first numbers, the existing code it builds on, and what its tests must pin. [HARBOR_MANIFEST.md](HARBOR_MANIFEST.md) stays the design source for the harbor systems, and [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) stays the player guide: a feature from this plan joins the guide only once it is playable.
 
 Every number here is a first draft, there to make the design concrete. Each wave gets a balance pass before it ships.
 
@@ -61,11 +61,11 @@ The horizon widens as the voyage goes on. The first leg works the home coast (Qu
 
 ### Legs
 
-| Tier           | Rounds | Legs    | Assessments on rounds | The horizon                                                               |
-| -------------- | ------ | ------- | --------------------- | ------------------------------------------------------------------------- |
-| Fair Winds     | 8      | 4, 4    | 4, 8                  | Leg two reaches Fuzhou and Goryeo                                         |
-| Open Waters    | 12     | 4, 4, 4 | 4, 8, 12              | Leg two reaches Fuzhou and Goryeo, leg three Srivijaya, Dashi and Calicut |
-| Monsoon Season | 16     | 6, 6, 4 | 6, 12, 16             | As on Open Waters                                                         |
+| Tier           | Rounds | Legs    | Assessments on rounds | The horizon                                                                               |
+| -------------- | ------ | ------- | --------------------- | ----------------------------------------------------------------------------------------- |
+| Fair Winds     | 8      | 4, 4    | 4, 8                  | Leg two reaches Fuzhou, Goryeo and Hakata                                                 |
+| Open Waters    | 12     | 4, 4, 4 | 4, 8, 12              | Leg two reaches Fuzhou, Goryeo and Hakata, leg three Srivijaya, Dashi, Calicut and Hormuz |
+| Monsoon Season | 16     | 6, 6, 4 | 6, 12, 16             | As on Open Waters                                                                         |
 
 The Assessment rounds are the rounds on which Open Waters and Monsoon Season already schedule the Emperor's commissions (`mandates` in `src/lib/game/difficulty.ts`). The leg table lives in a new `HORIZON_LEGS` record beside `DIFFICULTIES`. In a Horizon Voyage it decides which tier is open, in place of the classic charter schedule: each new tier opens on the first round of its leg, and the market widens then, just as it does when a charter opens. Rounds, starting Gold, maintenance and raid odds still come from the tier.
 
@@ -133,12 +133,12 @@ Wave Two. Effort: substantial.
 **Rules.**
 
 - Each leg's chart is rolled when the leg begins, on the `chart` stream: one column of two or three ports per round, each port leading to one or two ports in the next column, and the leg's last column holding the Assessment port alone.
-- A leg charts every port the voyage has opened, so the horizon widens rather than moves: the home coast in the first leg, with Fuzhou and Goryeo joining in the second and Srivijaya, Dashi and Calicut in the third. The ports a leg opens weigh double, and its first column always shows at least one of them.
+- A leg charts every port the voyage has opened, so the horizon widens rather than moves: the home coast in the first leg, with Fuzhou, Goryeo and Hakata joining in the second and Srivijaya, Dashi, Calicut and Hormuz in the third. The ports a leg opens weigh double, and its first column always shows at least one of them.
 - A port is not offered two rounds running unless the pool is too thin to deal two ports without a repeat, and the round before the Assessment never offers the assessor's port. The assessor's port is drawn on its own stream of the chart seed, so a shared chart puts every captain's assessor in the same place.
 - A round with a single card says the course is set rather than asking for a choice, and if a captain sails without choosing on a round that had several cards, the log says the first card was taken by default.
 - The port of call sets the market. Resource cards are bought at that port, so its own goods carry the home port price, and the draw leans toward them (first number: the port's goods weigh double). Other goods and finished products still appear, so no port is a dead end.
 - Order boards are unchanged: buyers still come from every open port.
-- Each port may carry one trait, rolled when that leg's chart is rolled. Most ports carry none.
+- Each port may carry one trait, rolled when that leg's chart is rolled. Most ports carry none. Three ports always carry a trait of their own, which no other port can have.
 
 | Trait         | Effect for the round spent at that port                                                                           |
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -148,6 +148,9 @@ Wave Two. Effort: substantial.
 | Customs House | Rumors are free, and income tax is 5 points higher                                                                |
 | Pirate Waters | Raid odds 10 points higher, and orders pay 20% more                                                               |
 | Temple        | Pay to shed one Burden (06), buy a Jade Curio from a choice of two (04), or do both, at prices that rise each leg |
+| The Mirage    | Dengzhou only. A Tiding always waits here                                                                         |
+| Divine Wind   | Hakata only. No pirate raid can reach the ship                                                                    |
+| Dry Island    | Hormuz only. Maintenance costs 5 Gold more, and orders pay 10% more                                               |
 
 - In a Horizon room each captain charts their own course, since every market is already per captain.
 
@@ -160,7 +163,7 @@ Wave Two. Effort: substantial.
 - Trait effects go through `modifierFlags` and the quote functions, the way boons already do.
 - The crowded port rule was not built: the pulse tally (`addPulseReport`) still counts goods, not ports.
 
-**Tests.** A chart is identical for the same seed, and every port in it is reachable. Every trait's quote matches its settlement. The market tilt at a port of call is not yet covered by a test.
+**Tests.** A chart is identical for the same seed, and every port in it is reachable. Every trait's quote matches its settlement. `scripts/tests/unit.horizon.ts` covers the market at the port of call, including Market Day's extra lots.
 
 ### 03. Imperial Assessments
 
@@ -242,6 +245,18 @@ Wave One. Effort: moderate, mostly content.
 | Jade Cicada       | none          | The first time you would go bankrupt, you survive with 0 Gold. Once.    |
 | Imperial Writ     | none          | Your next Assessment demands 20% less. Spent when that Assessment ends. |
 
+Seven more came later, one at every second Renown level from 7 to 19:
+
+| Curio              | Line          | Effect                                                              |
+| ------------------ | ------------- | ------------------------------------------------------------------- |
+| Hundred Patch Robe | Loom          | Linen Clothes and Cotton Clothes orders pay 25% more                |
+| Empty Gourd        | Ledger        | An order that uses the last of any good in your hold pays 10% more  |
+| Twin Carp Casket   | Broker        | Every Tiding you answer also brings 12 Gold                         |
+| Cricket Cage       | Southern Seas | 8 Gold for each round without an escort in which no raid comes      |
+| Incense Clock      | Crew          | Every boon draft offers four boons                                  |
+| Chicken Cup        | Kiln          | Every Celadon Ware or Bronze Mirror order earns 12 extra Reputation |
+| Luban's Rule       | Freight       | One module more than the ship's level                               |
+
 **Built on.**
 
 - A `CURIOS` table in `src/lib/game/constants.ts` shaped like `MODULES`, a `curios` list on `GameState`, and `hasCurio` beside `hasModule` in `src/lib/game/engine/core.ts`.
@@ -257,7 +272,7 @@ _Families of boons, modules and curios that reward building toward a plan._
 
 Wave Two. Effort: light to moderate. Built.
 
-**The situation today.** The 28 boons and modules stand alone. Choosing a module is a comparison of numbers, and nothing rewards collecting pieces that belong together.
+**The situation then.** The 28 boons and modules of the time stood alone. Choosing a module is a comparison of numbers, and nothing rewards collecting pieces that belong together.
 
 **What the player sees.** Every boon and module card carries a line badge, and so does every curio card that belongs to a line. The status panel shows each line's count, and a line lights up at two pieces and again at three, naming its bonus.
 
@@ -265,15 +280,15 @@ Wave Two. Effort: light to moderate. Built.
 
 - There are seven lines, and the existing content already falls into them:
 
-| Line          | Boons                                                                 | Modules                                                        |
-| ------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Loom          | Silk Winds, Hemp Monopoly                                             | Silk Road Monopoly                                             |
-| Kiln          | Kiln and Forge Guild                                                  | Maritime Bureau Token, Kiln Cellar                             |
-| Freight       | Favorable Tides                                                       | Bulk Hauler Rigging, Overdrive Engine, Salvage Crane           |
-| Broker        | Farsight, Merchants Converge                                          | Broker's Network, Ocean Interpreter                            |
-| Southern Seas | Exotic Treasures, Deep Sea Escort Pact                                | Foreign Quarter Pass, Persian Dome Compass, Fleet of Treasures |
-| Crew          | Artisan's Inspiration, Master's Apprentice                            | Artisan's Workshop                                             |
-| Ledger        | Merchant's Charm, Emergency Loan, Tax Shelter, Frontier Tariff Relief | Smuggler's Hold, Tax Evasion Ledger                            |
+| Line          | Boons                                                                 | Modules                                                                    |
+| ------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Loom          | Silk Winds, Hemp Monopoly                                             | Silk Road Monopoly, Mulberry Deck                                          |
+| Kiln          | Kiln and Forge Guild, Kiln Transmutation                              | Maritime Bureau Token, Kiln Cellar                                         |
+| Freight       | Favorable Tides, Borrowed East Wind                                   | Bulk Hauler Rigging, Overdrive Engine, Salvage Crane, Watertight Bulkheads |
+| Broker        | Farsight, Merchants Converge, Moonlit Auction                         | Broker's Network, Ocean Interpreter                                        |
+| Southern Seas | Exotic Treasures, Deep Sea Escort Pact, Borrowed Arrows               | Foreign Quarter Pass, Persian Dome Compass, Fleet of Treasures             |
+| Crew          | Artisan's Inspiration, Master's Apprentice                            | Artisan's Workshop, Family Quarters                                        |
+| Ledger        | Merchant's Charm, Emergency Loan, Tax Shelter, Frontier Tariff Relief | Smuggler's Hold, Tax Evasion Ledger                                        |
 
 - Equipped modules and curios count for the whole voyage. The round's boon counts during its round.
 - First bonuses:
@@ -342,9 +357,24 @@ Wave Two. Effort: moderate. Built.
 | The Imperial Clerk        | 20 Gold less                                           | Assessments demand 15% less                                                                        | Renown 6   |
 | The Pilgrim               | A Jade Curio chosen from two, 30 Gold less             | Tidings show exact odds, and Temples shed Burdens for free                                         | Renown 8   |
 
+A second set, for captains past Renown 8, bends one rule of the voyage each:
+
+| Origin                   | Loadout                 | Rule                                                                                        | Unlocks at |
+| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------- | ---------- |
+| The Star Reader          | 20 extra Gold           | Sail to any port in the next column of the Sea Chart, even if no route leads there          | Renown 10  |
+| The Dragon King's Debtor | 100 extra Gold          | The Dragon King collects 50 Gold at every Assessment, on top of its demand                  | Renown 12  |
+| The Wind Keeper          | 20 Gold less            | Each boon lasts two rounds, so two can blow at once, but the ship can never pass level 2    | Renown 14  |
+| The Exiled Minister      | All three Burdens       | Each Burden carried makes orders pay 10% more, and only a Temple or a Tiding can lift one   | Renown 16  |
+| The Fallen Prince        | Four random Jade Curios | Each Assessment passed takes one of the captain's curios instead of offering a new one      | Renown 18  |
+| The Uncrowned Emperor    | 30 extra Gold           | Choose each Assessment's demand from two, and Edicts never bind, but demands are 25% higher | Renown 20  |
+
 In a Horizon room each captain picks their own origin, and two captains may share one.
 
 **Built on.** `createInitialGameState` already takes starting adjustments from Renown. An `ORIGINS` table in `src/lib/game/constants.ts` and an `applyOrigin` function in `src/lib/game/engine/origins.ts` run once at the start of the voyage from `beginVoyage`, guarded by `originApplied`, so a reconnect never applies the same loadout twice. A solo room carries its origin on the `Room` row and a fresh save is born with it; in a room each captain's `GameState` carries their own. The Smuggler's module goes through `equipModule`, so its side effects apply as they would for a drafted one. The Silk Heiress's Loom threshold lives in `lineThresholds` in `src/lib/game/engine/core.ts`, read by both the charge and the badges. The Pilgrim drafts from two curios on the existing `curio_draft` phase, then sails straight to the chart. A Pilgrim who joins a voyage already under way gets the same choice first, and `originDraftResume` returns them to the room's phase, which was set up before the choice was laid out. `GameState` gains `origin`, and a classic voyage keeps it null.
+
+**The second set, as built.** Every rule asks `hasOrigin` in `src/lib/game/engine/core.ts`, beside the number it changes. The Star Reader's routes live in `chartOptions`. The Debtor's 50 Gold is `dragonKingDue`, charged by `settleAssessment` with the Tribute; what cannot be paid fails the Assessment like any other shortfall. The Wind Keeper's lingering boon is `windBoonId`, carried over by `carryWind` as the round ends. The Emperor's second demand is `terms` on each `Assessment`, rolled on a stream of its own so that no other captain's voyage moves, and chosen with `chooseTerms` before the leg's first port. The Prince's surrender uses the `curio_draft` phase with `curioTribute` set. On a Fleet Voyage the Assessment is the whole fleet's: the Debtor's 50 Gold joins their share of the Fleet Tribute, and the Emperor keeps only the freedom from Edicts, with no raise.
+
+**Balance of the second set.** The first drafts were tuned by simulating whole voyages on every tier beside the first six origins. Four kept their approved numbers. The Star Reader went from 20 Gold less to 20 extra, and the Uncrowned Emperor from the standard start to 30 extra Gold, since both fell well behind the rest on Open Waters and Monsoon Season.
 
 **Tests.** Each origin's loadout and rule, including the Clerk's cut on every Levy and Feat and the Pilgrim's choice when joining late. The origin survives a reload and a restart. A locked origin cannot be chosen. A classic voyage ignores every origin rule.
 
@@ -394,26 +424,39 @@ Wave Three. Effort: moderate. Built.
 - In a Horizon Voyage, Renown unlocks content instead of starting Gold. Classic voyages keep the Gold bonus.
 - A first unlock schedule:
 
-| Renown | Unlocks                                                                                                                  |
-| ------ | ------------------------------------------------------------------------------------------------------------------------ |
-| 1      | The Free Trader and the Silk Heiress, eight curios, twelve Tidings, and every boon and module except the three held back |
-| 2      | The Shipwright's Daughter, and Salvage Crane                                                                             |
-| 3      | Four curios and six Tidings                                                                                              |
-| 4      | The Smuggler, with Smuggler's Hold and Tax Evasion Ledger                                                                |
-| 5      | Broker's Favor, as today, and four curios                                                                                |
-| 6      | The Imperial Clerk and six Tidings                                                                                       |
-| 8      | The Pilgrim                                                                                                              |
+| Renown | Unlocks                                                                                                              |
+| ------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1      | The Free Trader and the Silk Heiress, eight curios, twelve Tidings, and every boon and module except those held back |
+| 2      | The Shipwright's Daughter, and Salvage Crane                                                                         |
+| 3      | Four curios and six Tidings                                                                                          |
+| 4      | The Smuggler, with Smuggler's Hold and Tax Evasion Ledger                                                            |
+| 5      | Broker's Favor, as today, and four curios                                                                            |
+| 6      | The Imperial Clerk and six Tidings                                                                                   |
+| 7      | The Hundred Patch Robe                                                                                               |
+| 8      | The Pilgrim, and the Mulberry Deck                                                                                   |
+| 9      | The Empty Gourd                                                                                                      |
+| 10     | The Star Reader and three Tidings                                                                                    |
+| 11     | The Twin Carp Casket                                                                                                 |
+| 12     | The Dragon King's Debtor, and the Family Quarters                                                                    |
+| 13     | The Cricket Cage                                                                                                     |
+| 14     | The Wind Keeper and the last three Tidings                                                                           |
+| 15     | The Incense Clock                                                                                                    |
+| 16     | The Exiled Minister, and the Watertight Bulkheads                                                                    |
+| 17     | The Chicken Cup                                                                                                      |
+| 18     | The Fallen Prince                                                                                                    |
+| 19     | Luban's Rule                                                                                                         |
+| 20     | The Uncrowned Emperor                                                                                                |
 
-- The three held back at the start are the founding modules that lean on tax rules or chance: Smuggler's Hold, Tax Evasion Ledger and Salvage Crane. A new captain's first voyages stay readable, and the game grows as they learn it.
+- The first three held back are the founding modules that lean on tax rules or chance: Smuggler's Hold, Tax Evasion Ledger and Salvage Crane. A new captain's first voyages stay readable, and the game grows as they learn it. Above Renown 6 every level opens something, up to the last origin at 20.
 - Existing captains keep everything their level grants from the first day.
 - An entry counts as discovered the first time it is offered, and as used once chosen.
 - The voyages page keeps a captain's last fifty voyages.
 
 **Built on.** `src/lib/game/pools.ts` already gates content by tier and round (`unlockedBoons`, `unlockedModules`), and a Renown filter sits beside it for Horizon Voyages. `CaptainLegacy` gains an `almanac` JSON string, the same pattern as `statsByDifficulty`. A new `VoyageRecord` table is written from `maybeConcludeVoyage`, the checkpoint that already writes Renown and merits. Those records do the job manifest entry 12 proposed, so entry 12 is closed now that the Almanac is built. `CaptainLegacyCard` opens the book.
 
-**As built.** `src/lib/game/almanac.ts` builds the catalogue from the same content tables the engine reads, so a page cannot describe content that no longer exists. The launch book holds 16 curios, every boon, every module, every port, 24 Tidings, and 6 origins. `CaptainLegacy.almanac` stores the seen and used sets as one JSON column, and `POST /api/almanac` merges a delta and drops unknown keys. `VoyageRecord` is written from `maybeConcludeVoyage` and read back as the last fifty voyages. In a Horizon Voyage the Renown starting Gold bonus is zero, while the classic voyage keeps it. `CaptainLegacyCard` opens the book.
+**As built.** `src/lib/game/almanac.ts` builds the catalogue from the same content tables the engine reads, so a page cannot describe content that no longer exists. The book holds 23 curios, every boon, every module, every port, 30 Tidings, and 12 origins. `CaptainLegacy.almanac` stores the seen and used sets as one JSON column, and `POST /api/almanac` merges a delta and drops unknown keys. `VoyageRecord` is written from `maybeConcludeVoyage` and read back as the last fifty voyages. In a Horizon Voyage the Renown starting Gold bonus is zero, while the classic voyage keeps it. `CaptainLegacyCard` opens the book.
 
-**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, and `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog. The voyage record write is not yet covered by a test.
+**Tests.** The unlock schedule is pinned. Each discovery is recorded once. Classic starting Gold is unchanged. `scripts/tests/unit.horizon.ts` covers the catalogue and the merge, `scripts/tests/e2e/scenarios/almanac.ts` drives the endpoint and the dialog, and `scripts/tests/integration.records.ts` checks the voyage records kept per captain.
 
 ### 10. Daily Voyage
 
@@ -456,7 +499,7 @@ Every wave ships with the player guide, the glossary (`src/lib/game/glossary.ts`
 ## Risks
 
 - **Scope.** Ten features is a lot for a codebase already called overengineered. Each wave is playable on its own, every feature reuses an existing system, and nothing from a later wave starts before the wave in front of it ships.
-- **Balance.** Every number above is a first draft. Curios, line bonuses and origins stack, and the integrity ceiling in `src/lib/game/integrity.ts` assumes order bonuses never pass double the base payout. Check both in every balance pass.
+- **Balance.** Every number above is a first draft. Curios, line bonuses and origins stack, and the integrity ceiling in `src/lib/game/integrity.ts` assumes order bonuses never pass four times the base payout. Check both in every balance pass.
 - **Round length in rooms.** The chart adds a step to every round. If playtests find multiplayer rounds too slow, the chart can share a screen with the boon draft.
 - **Trust.** The engine runs on the client, so anything with a public ranking needs server replay first.
 
@@ -485,7 +528,7 @@ A review of the Assessments, the Sea Chart, the swaps and the port names led to 
 
 ## Open questions
 
-- **Fair Winds' second leg.** Opening Fuzhou and Goryeo there is new for that tier. Playtests should confirm it is not too much for a first voyage.
+- **Fair Winds' second leg.** Opening Fuzhou, Goryeo and Hakata there is new for that tier. Playtests should confirm it is not too much for a first voyage.
 - **Pooled tribute.** In a Horizon room, should captains be able to put Gold toward each other's Assessments through the Convoy Venture contribution flow?
 - **A public daily board.** When is server replay worth building?
 

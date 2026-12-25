@@ -1,68 +1,15 @@
-// =====================================================================
-// PortMasters 2: Jade Horizon: Lords of the Silk Road game engine
+// Game engine public entry point (barrel). Import from here rather than from
+// ./engine/* modules unless you are inside ./engine/.
 //
-// Ported faithfully from the original single player build. Wording, log
-// messages, balance, and phase flow follow that build wherever this project
-// has not deliberately fixed or extended them.
-//
-// [ONLINE EXTENSION] The one behavioral addition is a seedable PRNG
-// (mulberry32) used for the session economy. Port market cards, trade
-// orders, and the Broker's intel pool are generated deterministically from
-// (roomId + userId + voyageEpoch + round), so each captain has their own
-// market, orders, and intel: reproducible on reload, different from every
-// other captain, and rerolled into a brand new voyage whenever the host
-// restarts (which bumps voyageEpoch, see prisma/schema.prisma and
-// src/lib/useGameSession.ts). Each captain's gold, reputation, inventory,
-// workers, and personal luck (Salvage Crane refunds, Tax Evasion audits,
-// boon offerings) are their own too.
-//
-// One new gameplay skill, Broker's Favor, is layered on top of the faithful
-// port: a Renown gated, once per voyage guaranteed buyer (see
-// callBrokersFavor). It draws with a captain's own live randomness, so it
-// stays personal and never perturbs their seeded market.
-//
-// =====================================================================
-// This file is now a barrel. The engine itself lives in ./engine/*, one
-// module per subsystem, matching how ./backing.ts, ./convoy.ts and the
-// rest of this directory were already organized. Nothing moved between
-// subsystems and no behavior changed; the split is purely about where
-// the code sits.
-//
-// The barrel exists so that the dozens of files importing
-// `@/lib/game/engine` never had to change, and so that this stays the one
-// public entry point to the engine. Import from here, not from the
-// individual modules, unless you are inside ./engine/ yourself.
-//
-// The dependency flow is one way and worth preserving:
-//
-//   core            no dependencies, used by nearly everything
-//   pricing         core
-//   market          core, pricing
-//   orders          core, pricing, market
-//   plan            core, pricing, market, orders, horizon
-//   workers         core, pricing
-//   barter          core
-//   pirates         core
-//   aid             owns the shared helper Reputation ceiling
-//   backingState    aid
-//   convoyState     no engine dependencies
-//   boons           market
-//   horizon         core (the Sea Chart, Assessments and Jade Curios,
-//                   [HORIZON 02, 03, 04]). It NEVER imports a subsystem
-//                   back: pricing, market, orders, workers, boons and
-//                   pirates all read activeChartTrait from it, so a
-//                   horizon import of any of them would close a cycle.
-//   lifecycle       imports from nearly all of the above, and nothing
-//                   imports from it
-//
-// Only lifecycle sits at the top, because only lifecycle sequences the
-// others. Adding an import that points back down into it would create the
-// first cycle in the engine, so please don't.
-// =====================================================================
+// The engine lives in ./engine/*, one module per subsystem. Dependency flow
+// is one way: core has no dependencies; pricing builds on core; market on
+// core and pricing; orders and plan on those; workers, barter, pirates and
+// aid are leaves; horizon imports only core and the content tables, and
+// never another subsystem, since pricing, market, orders, workers, boons and
+// pirates all read activeChartTrait from it; lifecycle sits on top and is
+// imported by nothing else.
 
-// ========== Primitives ==========
-// addOwnedAmount is intentionally absent: it was private to the engine
-// before the split and stays private to it now.
+// Primitives
 export {
   activeEdict,
   canPay,
@@ -71,12 +18,15 @@ export {
   getOwnedAmount,
   hasCurio,
   hasModule,
+  moduleSlots,
+  hasOrigin,
   lineCounts,
   lineLit,
+  sailsInFleet,
   lineThresholds,
 } from "./engine/core";
 
-// ========== Pricing, taxes and wages ==========
+// Pricing, taxes and wages
 export {
   brokersFavorCommission,
   calcIncomeTax,
@@ -88,15 +38,17 @@ export {
   explainVAT,
   getCardFinalCost,
   getHireCost,
+  hireQuote,
   incomeTaxRate,
   lacquerLedgerWaives,
   maintenanceDue,
+  maintenanceExtras,
   minFreight,
   type ExpectedPrice,
   type PriceBreakdown,
 } from "./engine/pricing";
 
-// ========== Phase 1: the port market ==========
+// Phase 1: the port market
 export {
   applyHarborPulse,
   applyTidewatchSurge,
@@ -107,7 +59,7 @@ export {
   tallyPurchasesByResource,
 } from "./engine/market";
 
-// ========== Phase 2: the trade manifest ==========
+// Phase 2: the trade manifest
 export {
   callBrokersFavor,
   claimWordOnTheDocksReward,
@@ -121,7 +73,7 @@ export {
   startPhase2,
 } from "./engine/orders";
 
-// ========== Marking lots and orders before paying ==========
+// Marking lots and orders before paying
 export {
   cargoChange,
   goodsShort,
@@ -134,7 +86,7 @@ export {
   type PurchasePlan,
 } from "./engine/plan";
 
-// ========== Barter ==========
+// Barter
 export {
   acceptBarterOffer,
   completeBarterPhase,
@@ -143,7 +95,7 @@ export {
   settleBarterTrade,
 } from "./engine/barter";
 
-// ========== Artisans ==========
+// Artisans
 export {
   assignTask,
   fireWorker,
@@ -153,10 +105,11 @@ export {
   processProduction,
 } from "./engine/workers";
 
-// ========== Boons and ship modules ==========
+// Boons and ship modules
 export {
   applyBoon,
   boonDraftPool,
+  boonDraftSize,
   boonRerollCost,
   equipModule,
   finalizeModuleSwap,
@@ -165,6 +118,7 @@ export {
   moduleDraftSize,
   moduleSwapFreshCount,
   selectBoon,
+  maxShipLevel,
   shipUpgradePrice,
   skipBoon,
   startBoonDrafting,
@@ -177,17 +131,21 @@ export {
   type ModuleDraftPool,
 } from "./engine/boons";
 
-// ========== Pirates and escorts ==========
+// Pirates and escorts
 export {
   escortAvailable,
   escortCost,
   hireEscort,
   raidChance,
+  raidRisk,
+  raidsTwice,
+  raidOutcome,
   resolvePirateAttack,
 } from "./engine/pirates";
 
-// ========== Horizon Voyages: Sea Chart, Assessments, Jade Curios ==========
+// Horizon Voyages: Sea Chart, Assessments, Jade Curios
 export {
+  DRAGON_KING_TOLL,
   FINAL_ASSESSMENT_REPUTATION,
   IMPERIAL_WRIT_SCALE,
   MARKET_DAY_EXTRA_LOTS,
@@ -196,22 +154,28 @@ export {
   UNDER_WATCH_SCALE,
   activeChartTrait,
   arrearsDue,
+  assessmentDues,
   assessmentGoldNeeded,
   assessorPortForLeg,
+  chartLeads,
   chartNewPortsForLeg,
   chartOptions,
   chartPortsForLeg,
   chartPreview,
   choosePortOfCall,
+  chooseTerms,
   courseLockedThisRound,
   currentAssessment,
   dealCurioOffer,
   demandScale,
-  describeArrears,
   describeDemand,
+  describeDues,
+  dragonKingDue,
   ensureChart,
   isAssessmentChartRound,
   nextAssessment,
+  openTerms,
+  pendingTerms,
   pendingTiding,
   portGoods,
   resolveTiding,
@@ -223,18 +187,21 @@ export {
   takeTempleCurio,
   templeCurioCost,
   templeShedCost,
+  termsOffered,
   tidingDoneThisRound,
+  tidingChoicesFor,
   tidingDraws,
 } from "./engine/horizon";
 
-// ========== Captain Origins ==========
+// Captain Origins
 export {
   PILGRIM_CURIO_CHOICES,
+  PRINCE_CURIOS,
   applyOrigin,
   originGoldDelta,
 } from "./engine/origins";
 
-// ========== Cross captain Gold: loans, backing, convoy ventures ==========
+// Cross captain Gold: loans, backing, convoy ventures
 export {
   clearRedirectedLoan,
   grantLoan,
@@ -253,7 +220,7 @@ export {
   receiveVentureSettlement,
 } from "./engine/convoyState";
 
-// ========== Voyage lifecycle and phase orchestration ==========
+// Voyage lifecycle and phase orchestration
 export {
   beginVoyage,
   chooseCurio,

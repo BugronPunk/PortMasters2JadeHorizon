@@ -1,4 +1,3 @@
-// =====================================================================
 // Soak sweep: random but legal play across every mode.
 //
 // The other suites pin each rule with a hand built case. This one plays
@@ -9,22 +8,21 @@
 // stepped the way the server steps it. After every action it checks what
 // must hold for any honest voyage:
 //
-//   no rule throws, and every voyage reaches an ending
-//   Gold and Reputation stay whole numbers, the hold never goes negative,
-//     and no number anywhere in a save becomes NaN or Infinity
-//   a save reloads unchanged
-//   every ledger line, Fleet event and refusal reads in both languages,
-//     with no gap, no English left in Chinese and no Chinese in English
-//   every price label a tooltip can show has its Chinese wording
-//   a trade order pays exactly what its quote promised
-//   what the screens forecast for marked lots and orders is what the
-//     purse, the hold and the Reputation come to once they are paid
-//   the Ledger Integrity Pass never flags an honest voyage
-//   barter and loans between captains create and destroy nothing
+// no rule throws, and every voyage reaches an ending
+// Gold and Reputation stay whole numbers, the hold never goes negative,
+// and no number anywhere in a save becomes NaN or Infinity
+// a save reloads unchanged
+// every ledger line, Fleet event and refusal reads in both languages,
+// with no gap, no English left in Chinese and no Chinese in English
+// every price label a tooltip can show has its Chinese wording
+// a trade order pays exactly what its quote promised
+// what the screens forecast for marked lots and orders is what the
+// purse, the hold and the Reputation come to once they are paid
+// the Ledger Integrity Pass never flags an honest voyage
+// barter and loans between captains create and destroy nothing
 //
 // Every seed is fixed, so a failure reproduces exactly.
 // Run with: npx tsx scripts/tests/integration.soak.ts
-// =====================================================================
 import { suite, test, assert, summary } from "./harness";
 import { renderEntry, type LogLine } from "../../src/lib/game/logEntry";
 import { createRng } from "../../src/lib/game/rng";
@@ -57,7 +55,7 @@ import {
 import * as E from "../../src/lib/game/engine";
 import * as F from "../../src/lib/game/fleet";
 
-// ----- Shared checks -----
+// Shared checks
 
 type Problems = Map<string, string>;
 const record = (problems: Problems, kind: string, detail: string) => {
@@ -109,13 +107,24 @@ function checkState(s: GameState, problems: Problems, where: string) {
         "the hold holds an impossible count",
         `${where}: ${good} ${n}`,
       );
-  if (s.equippedModules.length > s.shipLevel)
+  // A Fallen Prince may hand Luban's Rule over and keeps the module it let
+  // the ship carry, so that captain is allowed one more than the slots.
+  const spare = s.origin === "fallen_prince" ? 1 : 0;
+  if (s.equippedModules.length > E.moduleSlots(s) + spare)
     record(problems, "more modules than slots", where);
   if (
     new Set(s.equippedModules.map((m) => m.id)).size !==
     s.equippedModules.length
   )
     record(problems, "a module is installed twice", where);
+  if (s.origin === "wind_keeper" && s.shipLevel > 2)
+    record(problems, "a Wind Keeper passes ship level 2", where);
+  if (s.windBoonId && s.origin !== "wind_keeper")
+    record(problems, "a boon lingers for another captain", where);
+  if (s.windBoonId && s.windBoonId === s.activeBoonId)
+    record(problems, "one boon blows twice over", where);
+  if (new Set(s.curios).size !== s.curios.length)
+    record(problems, "a curio is held twice", where);
 }
 
 // Marks every lot and order on the board, backward so that the ones that
@@ -261,7 +270,7 @@ function checkPrices(s: GameState, problems: Problems, where: string) {
       label(m, priceModifier(m, "zh"));
 }
 
-// ----- Classic and Horizon voyages -----
+// Classic and Horizon voyages
 
 const DIFFICULTIES: Difficulty[] = ["fair_winds", "open_waters", "monsoon"];
 const RANDOM_MODULES = new Set(["salvage_crane", "tax_evasion"]);
@@ -332,7 +341,7 @@ function playVoyage(n: number) {
         );
       const story = E.pendingTiding(s);
       if (story) {
-        const open = story.choices.filter((c) =>
+        const open = E.tidingChoicesFor(s, story).filter((c) =>
           E.canPay(s, tidingChoiceCost(c)),
         );
         if (!open.length)
@@ -345,6 +354,15 @@ function playVoyage(n: number) {
           step("answer Tiding", () =>
             E.resolveTiding(s, ctx, open[roll(open.length)].id, logs),
           );
+      }
+      if (E.pendingTerms(s)) {
+        const round = s.currentRound;
+        step("set sail before the terms", () => E.setSail(s, logs));
+        if (s.phase !== "chart" || s.currentRound !== round)
+          record(voyageProblems, "a ship sails with its terms open", where());
+        step("choose terms", () => E.chooseTerms(s, roll(2) as 0 | 1, logs));
+        if (E.pendingTerms(s))
+          record(voyageProblems, "chosen terms stay open", where());
       }
       if (s.templeCurioChoices.length && chance(0.5))
         step("temple curio", () =>
@@ -577,7 +595,7 @@ test("the sweep reaches every ending in both modes", () => {
     assert(seen.ending.has(ending), `no voyage ended ${ending}`);
 });
 
-// ----- Fleet Voyages -----
+// Fleet Voyages
 
 const fleetProblems: Problems = new Map();
 const fleetSeen = { event: new Set<string>(), outcome: new Set<string>() };
@@ -817,7 +835,7 @@ function playFleet(n: number) {
         );
       const story = E.pendingTiding(s);
       if (story) {
-        const open = story.choices.filter((c) =>
+        const open = E.tidingChoicesFor(s, story).filter((c) =>
           E.canPay(s, tidingChoiceCost(c)),
         );
         if (open.length)
@@ -931,6 +949,13 @@ function playFleet(n: number) {
       events([...council, ...tiding, ...plan.events, ...red], "formation");
       checkFleet("formation");
     }
+    for (const sh of sailing())
+      if (E.pendingTerms(sh.s))
+        record(
+          fleetProblems,
+          "a fleet leaves a captain terms to choose",
+          where(sh.userId),
+        );
     for (const sh of sailing())
       act(sh, "set sail", () =>
         F.withFleetFormation(
@@ -1183,7 +1208,7 @@ test("every fleet ending happens", () => {
     assert(fleetSeen.outcome.has(outcome), `no fleet ended ${outcome}`);
 });
 
-// ----- Barter and loans between captains -----
+// Barter and loans between captains
 
 suite("soak: barter and loans create and destroy nothing");
 const GOODS = ["Hemp", "Silk", "Tea", "Linen Clothes", "Brocade"];

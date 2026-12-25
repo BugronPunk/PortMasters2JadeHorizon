@@ -1,22 +1,12 @@
-// =====================================================================
-// [MANIFEST 04: Convoy Ventures] Pure decision logic, split out of
-// src/server/realtime/ventures.ts for the same reason computeHarborPulse was split
-// out into harborPulse.ts: this is real Gold math and the one exploit
-// prevention rule (one filled venture per voyage, room wide) that a
-// doctored client or a race between two captains has to actually be safe
-// against, and none of it can be unit tested while it sits nested inside
-// socket closures, where nothing outside a live server
-// with a live database could import or exercise it.
+// Pure decision logic for Convoy Ventures: parse a stored JSON blob, total a
+// contribution map, cap a contribution to what the venture can use, compute a
+// settlement payout rate and per contributor amounts, and compute the valid
+// deadline window for a new post.
 //
-// The server (src/server/realtime/ventures.ts) is still the one authority over
-// *when* each of these run and over the one check that genuinely can't be
-// pure, hasRoomClaimedVenture, which has to ask the database whether any
-// venture in this room's voyage has ever reached "filled". Everything here
-// is a plain function of its arguments: parse a stored JSON blob, total a
-// contribution map, decide how much of a contribution a venture can
-// actually use, decide a settlement's payout rate and per contributor
-// amounts, and decide the valid deadline window for a fresh post.
-// =====================================================================
+// The server (src/server/realtime/ventures.ts) remains the authority over
+// when these run and over hasRoomClaimedVenture, the one check that queries
+// the database for whether any venture in this room's voyage has reached
+// "filled".
 import {
   CONVOY_VENTURE_FAILURE_REFUND_RATE,
   CONVOY_VENTURE_PAYOUT_MULTIPLIER,
@@ -59,7 +49,7 @@ export function ventureTotal(contributions: VentureContributions): number {
   return Object.values(contributions).reduce((sum, c) => sum + c.amount, 0);
 }
 
-// [MANIFEST 04 fix] Two caps stack here, both bounding the same
+// Two caps stack here, both bounding the same
 // contribution request from above:
 //
 // The overflow cap: a contribution can never push a venture's pooled total
@@ -121,7 +111,7 @@ export function computeSettlements(
   }));
 }
 
-// [MANIFEST 04 fix] The valid deadline window for a fresh post: never
+// The valid deadline window for a fresh post: never
 // sooner than CONVOY_VENTURE_MIN_ROUNDS_AHEAD, and never later than either
 // CONVOY_VENTURE_MAX_ROUNDS_AHEAD rounds out or one round short of the
 // voyage's own final round, whichever is sooner. A venture that filled on

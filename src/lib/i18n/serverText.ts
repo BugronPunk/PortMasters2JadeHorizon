@@ -1,5 +1,4 @@
-// =====================================================================
-// [BILINGUAL] Display time localization for text the server authors:
+// Display time localization for text the server authors:
 // REST error literals, room system notices, and the few socket error
 // strings each panel renders. The server stays locale blind, so this
 // runs on the client, at render time, and only ever rewrites text for
@@ -10,7 +9,6 @@
 // Chinese sentence, and embedded game names are looked up in the same
 // content tables the rest of the Chinese UI uses, so a merit or seal is
 // always named the same way here as on its own card.
-// =====================================================================
 import type { Locale } from "./index";
 import {
   BOONS,
@@ -65,7 +63,7 @@ type Rule = { re: RegExp; zh: (m: RegExpMatchArray) => string };
 // names and numbers. Every rule is anchored so a longer server string
 // can never be half rewritten.
 const RULES: Rule[] = [
-  // ----- REST error literals -----
+  // REST error literals
   { re: /^Invalid JSON body$/, zh: () => "请求格式有误。" },
   { re: /^Invalid input$/, zh: () => "输入内容有误。" },
   { re: /^Unauthorized$/, zh: () => "请先登录。" },
@@ -189,7 +187,7 @@ const RULES: Rule[] = [
     zh: () => "今日的每日航程未能启航，请再试一次。",
   },
 
-  // ----- Socket: barters, aid, backing, ventures -----
+  // Socket: barters, aid, backing, ventures
   { re: /^Invalid barter offer$/, zh: () => "易物报价有误。" },
   {
     re: /^You can't direct an offer to yourself\.$/,
@@ -272,7 +270,7 @@ const RULES: Rule[] = [
     zh: () => "这项同舟投资已经筹足。",
   },
 
-  // ----- Socket: room control -----
+  // Socket: room control
   {
     re: /^Only the host can mute a captain\.$/,
     zh: () => "只有房主可以禁言船长。",
@@ -308,7 +306,7 @@ const RULES: Rule[] = [
   },
   { re: /^Authenticate first$/, zh: () => "请先登录。" },
 
-  // ----- Room system notices -----
+  // Room system notices
   {
     re: /^(.+)'s voyage has ended; they are no longer a member of this harbor$/,
     zh: (m) => `${m[1]} 的航程已经结束，不再属于这座港口。`,
@@ -367,7 +365,7 @@ const RULES: Rule[] = [
       "⚓ 同舟投资已取消：本港另一项同舟投资已经占用了这段航程的唯一机会。每位出资者都会收回全部本金。",
   },
 
-  // ----- Admin notices that reach players -----
+  // Admin notices that reach players
   {
     re: /^(.+) was banned from the harbor\. Reason: (.*)$/,
     zh: (m) => `${m[1]} 已被港口封禁。原因：${m[2]}。`,
@@ -458,14 +456,13 @@ const RULES: Rule[] = [
     zh: () => "你的会话已被港务人员结束。",
   },
   // The clear writes "entry" for one and "entries" for more. A plural made
-  // with "s?" would match "entrie" and miss the singular, which is how a
-  // one entry clear used to stay English in Chinese mode.
+  // with "s?" would match "entrie" and miss the singular.
   {
     re: /^removed (\d+) (?:entry|entries)$/,
     zh: (m) => `移除了 ${m[1]} 条记录`,
   },
 
-  // ----- The captain roster: export and import -----
+  // The captain roster: export and import
   {
     re: /^That file is not a valid captain roster, so nothing was imported\.$/,
     zh: () => "该文件不是有效的船长名册，因此没有导入任何内容。",
@@ -486,7 +483,7 @@ const RULES: Rule[] = [
       `新建 ${m[1]} 位，更新 ${m[2]} 位，未变 ${m[3]} 位，跳过 ${m[4]} 位`,
   },
 
-  // ----- Names the server embeds in otherwise localized payloads -----
+  // Names the server embeds in otherwise localized payloads
   { re: /^Imperial Edict$/, zh: () => "朝廷敕令" },
   { re: /^none given$/, zh: () => "未说明" },
   {

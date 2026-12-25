@@ -10,28 +10,16 @@ const MAX_DIGITS = 7;
 /**
  * A numeric field that can actually be typed into.
  *
- * Every quantity field in the game used to parse and clamp on each keystroke:
- *
- *   onChange={(e) => setAmount(Math.max(1, parseInt(e.target.value, 10) || 1))}
- *
- * which produces three separate defects from one line. Deleting the last
- * character yields "", `parseInt("")` is NaN, and `NaN || 1` restores 1 before
- * the replacement can be typed, so "delete the 1 and type 4" is impossible.
- * Where a ceiling was also applied, typing a digit above the amount held was
- * truncated immediately, putting any larger multi digit target out of reach.
- * Together those left select all and overwrite as the only workable gesture.
- *
- * So this holds a raw string draft while focused, permitting the empty field
- * and any intermediate value, and only rewrites what is on screen on commit
- * (blur, or Enter). Callers always receive a valid number and never see the
- * draft, and they receive it as it is typed: an iPhone keeps the focus in the
- * field while its captain taps the button beside it, so a number handed over
- * on blur alone would arrive after the offer had gone out with the old one.
+ * Holds a raw string draft while focused, permitting the empty field and any
+ * intermediate value, and only rewrites what is on screen on commit (blur, or
+ * Enter). Callers always receive a valid number and never see the draft, and
+ * they receive it as it is typed: an iPhone keeps the focus in the field while
+ * its captain taps the button beside it, so a number handed over on blur alone
+ * would arrive after the offer had gone out with the old one.
  *
  * type="text" with inputMode="numeric" rather than type="number": it keeps the
  * value fully under our control, avoids the browser spinner reintroducing its
- * own coercion, and still raises the numeric keypad on touch devices, which is
- * what the tablet reports needed.
+ * own coercion, and still raises the numeric keypad on touch devices.
  */
 export function QuantityInput({
   value,

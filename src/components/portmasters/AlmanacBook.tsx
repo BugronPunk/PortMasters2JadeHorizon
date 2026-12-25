@@ -21,10 +21,11 @@ import {
   CURIOS,
   MODULES,
   ORIGINS,
+  originSummary,
   PORT_NAMES_ZH,
 } from "@/lib/game/constants";
 import { TIDINGS, tidingText, tidingTitle } from "@/lib/game/tidings";
-// [FLEET 11] The Fleet pages are a reference the book shows while Fleet is
+// The Fleet pages are a reference the book shows while Fleet is
 // switched on; they never enter the discovery counts beside them.
 import {
   FLEET_ALMANAC_GROUPS,
@@ -55,7 +56,7 @@ import {
   type Tone,
 } from "./shared";
 
-// [HORIZON 09] The Almanac: the Captain's Legacy card's book. Renown opens
+// The Almanac: the Captain's Legacy card's book. Renown opens
 // its pages; each entry is blank until it has been offered, and carries a
 // jade mark once it has actually been chosen. The voyages page lists the
 // last fifty runs with their route and final build.
@@ -80,7 +81,7 @@ function entryBadge(
   return { label: zh ? "未发现" : "Undiscovered", tone: "ink" };
 }
 
-// [BILINGUAL] Page names and summaries come off the server in English. This
+// Page names and summaries come off the server in English. This
 // resolves the matching content table row so the page can speak either
 // tongue.
 function entryText(entry: AlmanacPageEntry, locale: Locale) {
@@ -109,7 +110,7 @@ function entryText(entry: AlmanacPageEntry, locale: Locale) {
       if (o)
         return {
           name: tn(o, "name", locale),
-          summary: `${tn(o, "loadout", locale)}。${tn(o, "rule", locale)}`,
+          summary: originSummary(o, locale),
         };
       break;
     }
@@ -170,7 +171,7 @@ function EntryCard({
   );
 }
 
-// [FLEET 11] One Fleet reference page. Every page is open, so there is no
+// One Fleet reference page. Every page is open, so there is no
 // lock and no badge: the card is the rule itself.
 function FleetPageCard({
   page,
@@ -329,7 +330,7 @@ export function AlmanacBook({
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const pageRef = useRef<HTMLDivElement>(null);
-  // [FLEET 11] The Fleet tab appears only while the server has Fleet on,
+  // The Fleet tab appears only while the server has Fleet on,
   // so an ordinary book looks exactly as it did before.
   const [fleetEnabled, setFleetEnabled] = useState(false);
 

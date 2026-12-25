@@ -5,7 +5,7 @@ import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "./Term";
 
-// [MANIFEST 10: Ages of the Ledger] The current Age and the days it has left,
+// The current Age and the days it has left,
 // as a line of text. The small bias it puts on the peer economy tools is in
 // its tooltip. It reads the UTC clock through the same pure helper every
 // client and the server use, so no stored state is needed.

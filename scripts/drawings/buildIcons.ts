@@ -1,7 +1,7 @@
 // Builds src/app/fonts/harbor-glyphs.woff2 from the drawings in
 // harborIcons.ts, and lists its characters in src/app/fonts/harbor-glyphs.css.
 //
-//     npm run art:icons
+// npm run art:icons
 //
 // The icons live in a color font because the game writes them inside
 // sentences: in the log, the rules, the notices and the buttons. The browser
@@ -67,7 +67,7 @@ const EM = 1200;
 const SIDE = (EM - 64 * UNIT) / 2;
 const FLOOR = 185; // how far the drawing reaches under the baseline
 
-// ---------- Shapes ----------
+// Shapes
 
 function oval(x: number, y: number, rx: number, ry: number) {
   const [i, j] = [rx * 0.5523, ry * 0.5523];
@@ -120,7 +120,7 @@ function tidy(curves: Curve[], holds: (p: Point) => boolean): Path {
   return (loops ?? []).map((loop) => ({ curves: loop, closed: true }));
 }
 
-// ---------- Painting ----------
+// Painting
 
 type Seen = { fill: number; shade: boolean; light: boolean; ink: boolean };
 // What a painted shape brings: curves that may bound something, and what it
@@ -359,8 +359,8 @@ function build() {
   writeFileSync(
     join(OUT, "harbor-glyphs.css"),
     `/* Written by scripts/drawings/buildIcons.ts. The harbor's own icons, and the
-   characters that call for them. Anything else a captain types keeps the
-   look of their own device. */
+ characters that call for them. Anything else a captain types keeps the
+ look of their own device. */
 @font-face {
   font-family: "Harbor Glyphs";
   src: url("./harbor-glyphs.woff2") format("woff2");

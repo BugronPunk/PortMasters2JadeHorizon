@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { discoveriesFromGameState } from "@/lib/game/almanac";
 import type { GameState } from "@/lib/game/types";
 
-// [HORIZON 09] The Almanac is account wide, so discoveries during play are
+// The Almanac is account wide, so discoveries during play are
 // posted as they happen rather than only at the end. The pending sets
 // accumulate across state changes, which means an offer that was shown and
 // then replaced before the debounce still reaches the book. The signature

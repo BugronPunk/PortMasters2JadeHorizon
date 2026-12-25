@@ -7,7 +7,7 @@ import type { GameState } from "@/lib/game/types";
 const RETRY_MS = 1200;
 const MAX_TRIES = 8;
 
-// [HORIZON 01] A solo voyage has no harbor to wait for: its one captain is the
+// A solo voyage has no harbor to wait for: its one captain is the
 // whole crew, so the room sets sail as soon as the state is loaded. The first
 // room:start can arrive before the socket has actually joined the channel (the
 // server drops a start from a socket it does not yet see as a member, with no

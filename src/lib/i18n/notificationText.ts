@@ -1,4 +1,4 @@
-// [BILINGUAL] Notification text at render time. Ledger notifications carry
+// Notification text at render time. Ledger notifications carry
 // engine lines, which are worded in the reader's language when the bubble
 // or the history draws them. Chat notifications carry a captain's own words
 // and are never translated, only the title's suffix is. A message written by

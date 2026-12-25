@@ -1,11 +1,9 @@
 "use client";
 
-// =====================================================================
 // Everything captains do to one another's purses in a harbor: Barter, Aid,
 // Backing, Convoy Ventures, Word on the Docks and Tidewatch Alerts. The
 // server settles who did what, and each captain's own client applies the
 // result to its own save, which is the only place that captain's Gold lives.
-// =====================================================================
 import { useCallback, useEffect, useRef } from "react";
 import type { Socket } from "socket.io-client";
 import { currentAgeId } from "@/lib/game/ages";
@@ -226,7 +224,7 @@ export function useHarborTrade({
     },
     [act],
   );
-  // [MANIFEST 07: Bequest Routing] I was the lender, but redirected this
+  // I was the lender, but redirected this
   // specific loan before it was repaid; the Gold already went to the
   // redirect target's own client via their own onAidRepaid, this only
   // stops my client from carrying a closed debt forever.
@@ -248,7 +246,7 @@ export function useHarborTrade({
   );
   const { repay: sendRepayment } = aid;
 
-  // [MANIFEST 05: Backing] The server just accepted my own pledge to back
+  // The server just accepted my own pledge to back
   // someone else's loan (see backing:offer in src/server/realtime/loans.ts);
   // escrow it immediately, same as any other cross player commitment.
   const onBackingAccepted = useCallback(
@@ -301,7 +299,7 @@ export function useHarborTrade({
     onBackingCovered,
   );
 
-  // [MANIFEST 04: Convoy Ventures] The server already confirmed this
+  // The server already confirmed this
   // contribution was accepted (see venture:contribute in
   // src/server/realtime/ventures.ts); this is the one place it actually gets
   // deducted from my own Gold, at exactly the accepted amount, which can be
@@ -350,7 +348,7 @@ export function useHarborTrade({
     });
   }, [game._pendingDebtSettlements, sendRepayment, act]);
 
-  // [MANIFEST 02: Word on the Docks] completeOrder (engine.ts) sets this the
+  // completeOrder (engine.ts) sets this the
   // instant this captain's own running total crosses the threshold; only
   // the server actually knows whether anyone else in the room got there
   // first, so this just reports the claim and clears the flag, the same
@@ -398,7 +396,7 @@ export function useHarborTrade({
     };
   }, [socket, roomId, myUserId, act, pushNews]);
 
-  // [MANIFEST 03: Tidewatch Alerts] The server has decided the room's
+  // The server has decided the room's
   // combined Reputation cleared the threshold (see the game:status handler
   // in src/server/realtime.ts). Unlike Word on the Docks there is no winner
   // here, every captain in the room applies the same flip and reads the same

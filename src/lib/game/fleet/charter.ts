@@ -1,14 +1,10 @@
-// =====================================================================
-// [FLEET 02] The server's Fleet decisions, kept pure (docs/FLEET_PLAN.md,
-// wave 02): whether Fleet is switched on, whether a harbor may be chartered
-// as a fleet, and how much a captain may deposit. Split out of the server
-// module for the same reason convoy.ts was split out of realtime.ts: so the
-// rules can be unit tested without a live server or database.
-// =====================================================================
+// The server's Fleet decisions, kept pure: whether Fleet is switched on,
+// whether a harbor may be chartered as a fleet, and how much a captain may
+// deposit.
 import { FLEET_MAX_CAPTAINS } from "./tiers";
 
 // Fleet is off unless FLEET_ENABLED is "1" or "true". Off, the server never
-// registers a Fleet event, so it behaves exactly as it did before Fleet.
+// registers a Fleet event.
 export function fleetFlagOn(value: string | undefined): boolean {
   return value === "1" || value === "true";
 }
@@ -51,7 +47,7 @@ export function charterRefusal(
   return fleetRoomRefusal(room);
 }
 
-// [FLEET 12] Harbors have no seat limit of their own, but a fleet holds at
+// Harbors have no seat limit of their own, but a fleet holds at
 // most four captains. A chartered harbor with more must not set sail: its
 // fleet could never form, and the voyage would quietly run as a plain
 // Horizon one. Too few is already refused for every shared harbor.
@@ -94,7 +90,7 @@ export function depositCap(
   return Math.min(claimed, Math.max(0, Math.floor(saved)));
 }
 
-// [FLEET 08] How many units of a good the server's stored save holds, or
+// How many units of a good the server's stored save holds, or
 // null when the save cannot be read. A commission delivery can never take
 // more than this, so a doctored client cannot deliver goods it does not
 // have.

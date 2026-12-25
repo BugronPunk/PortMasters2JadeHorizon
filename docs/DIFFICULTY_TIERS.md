@@ -42,15 +42,15 @@ Five independent dials, each derived by a pure helper rather than hardcoded into
 
 **Content breadth over time.** A content library split into three tiers, with `tierUnlock` mapping a tier to the round its charter opens:
 
-| Pool                    | Tier 0 (always)                | Tier 1                     | Tier 2                     |
-| ----------------------- | ------------------------------ | -------------------------- | -------------------------- |
-| Resources               | Hemp, Silk, Tea                | Porcelain Clay, Copper Ore | Spices, Pearls             |
-| Products                | Linen, Cotton, Brocade, Sachet | Bronze Mirror, Celadon     | Foreign Balm, Pearl String |
-| Ports                   | 7 domestic                     | Fuzhou, Goryeo             | Srivijaya, Dashi, Calicut  |
-| Artisans                | weaver, master, sachet maker   | coppersmith, potter        | perfumer, jeweler          |
-| Boons, Modules, Monsoon | tier 0 set                     | tier 1 set                 | tier 2 set                 |
+| Pool                    | Tier 0 (always)                | Tier 1                     | Tier 2                            |
+| ----------------------- | ------------------------------ | -------------------------- | --------------------------------- |
+| Resources               | Hemp, Silk, Tea                | Porcelain Clay, Copper Ore | Spices, Pearls                    |
+| Products                | Linen, Cotton, Brocade, Sachet | Bronze Mirror, Celadon     | Foreign Balm, Pearl String        |
+| Ports                   | 8 domestic                     | Fuzhou, Goryeo, Hakata     | Srivijaya, Dashi, Calicut, Hormuz |
+| Artisans                | weaver, master, sachet maker   | coppersmith, potter        | perfumer, jeweler                 |
+| Boons, Modules, Monsoon | tier 0 set                     | tier 1 set                 | tier 2 set                        |
 
-Easy never leaves tier 0. Standard opens tier 1 at round 4 and tier 2 at round 8. Hard keeps the first five rounds relaxed, then opens tier 1 at round 6 and tier 2 at round 10. Breadth also grows the market hand: 5 cards, then 8, then 11 as tiers open, and each opening is announced by a Silk Road Charter banner.
+Easy never leaves tier 0. Standard opens tier 1 at round 4 and tier 2 at round 8. Hard keeps the first five rounds relaxed, then opens tier 1 at round 6 and tier 2 at round 10. In the original, breadth also grows the market hand: 5 cards, then 8, then 11 as tiers open, with each opening announced by a charter banner.
 
 **Risk severity.** Pirate raids take a fraction of a captain's Gold: 15 percent, 25 percent or 40 percent, flat on Easy, stepping up at the voyage midpoint on the other two.
 

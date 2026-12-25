@@ -1,10 +1,8 @@
-// =====================================================================
-// [HORIZON 01] The Solo Voyages test list asks for an end to end scenario
+// The Solo Voyages test list asks for an end to end scenario
 // that sails alone into round two. The pure logic suites already prove the
 // engine's solo rules; only a real browser can show that the room starts
 // itself, the ready bar stays hidden, barter never appears, and the round
 // boundary lands back on the boon draft.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
 import { atStep, openAuthedPage, sailToFirstPort } from "../browser";
@@ -18,7 +16,7 @@ export async function run(baseUrl: string): Promise<void> {
     name: "Solitary Passage",
     difficulty: "fair_winds",
     solo: true,
-    // [HORIZON 07] Sail alone as the Silk Heiress: a Renown 1 origin whose
+    // Sail alone as the Silk Heiress: a Renown 1 origin whose
     // loadout a browser can check on the Hold and Ship tabs.
     origin: "silk_heiress",
   });
@@ -62,7 +60,7 @@ export async function run(baseUrl: string): Promise<void> {
   const page = session.page;
   try {
     await test("the voyage starts itself, with no Start button and no ready bar", async () => {
-      // [HORIZON 02] A Horizon Voyage opens on the Sea Chart, ahead of the
+      // A Horizon Voyage opens on the Sea Chart, ahead of the
       // boon draft.
       await atStep(page, "The Sea Chart").waitFor({ timeout: 30_000 });
       await page
@@ -85,7 +83,7 @@ export async function run(baseUrl: string): Promise<void> {
       await atStep(page, "The Navigator's Compass").waitFor({
         timeout: 10_000,
       });
-      // [HORIZON 05] Every boon card names its Trade Line, and a fresh
+      // Every boon card names its Trade Line, and a fresh
       // voyage holds no pieces yet.
       const lineBadges = page.locator("[data-trade-line]");
       assert(
@@ -113,10 +111,10 @@ export async function run(baseUrl: string): Promise<void> {
         0,
         "expected a solo captain never to sit on a Boon Locked In wait",
       );
-      // [HORIZON 05] The drafted boon counts as one piece of its line, and
+      // The drafted boon counts as one piece of its line, and
       // the Ship tab keeps every line on show.
       await page.getByRole("button", { name: "Ship", exact: true }).click();
-      // [HORIZON 07] The Ship tab names the origin the voyage was born with.
+      // The Ship tab names the origin the voyage was born with.
       await page
         .locator('[data-origin="silk_heiress"]')
         .waitFor({ timeout: 5_000 });
@@ -139,7 +137,7 @@ export async function run(baseUrl: string): Promise<void> {
         "expected the Ship tab to count how many lines are lit",
       );
       await page.getByRole("tab", { name: "Hold", exact: true }).click();
-      // [HORIZON 07] The Silk Heiress opens with one skilled Master Weaver.
+      // The Silk Heiress opens with one skilled Master Weaver.
       // Her six extra Silk are pinned by unit.horizon, not here: the first
       // chart card may carry a Tiding whose outcome moves cargo before the
       // Cargo tab can be read, so an exact Silk count is not stable.
@@ -179,7 +177,7 @@ export async function run(baseUrl: string): Promise<void> {
       await page.getByRole("button", { name: /Settle Bills/ }).click();
       await atStep(page, "Shipyard").waitFor({ timeout: 10_000 });
       await page.getByRole("button", { name: /Continue Voyage/i }).click();
-      // [HORIZON 02] Round two opens on the Sea Chart. Pick a port, sail,
+      // Round two opens on the Sea Chart. Pick a port, sail,
       // and the boon draft follows.
       await atStep(page, "The Sea Chart").waitFor({ timeout: 10_000 });
       await sailToFirstPort(page);
@@ -191,7 +189,7 @@ export async function run(baseUrl: string): Promise<void> {
         !!body && body.includes("2 of 8"),
         "expected the round counter to read 2 of 8 at the start of round two",
       );
-      // [HORIZON 05] The round one boon has expired and no module was taken,
+      // The round one boon has expired and no module was taken,
       // so round two opens with every line back at zero.
       const roundTwoBadges = page.locator("[data-trade-line]");
       assert(
@@ -256,11 +254,9 @@ export async function run(baseUrl: string): Promise<void> {
     await session.context.close().catch(() => {});
   }
 
-  // =====================================================================
-  // [HORIZON 07] The Sail Alone dialog is the solo captain's origin picker.
+  // The Sail Alone dialog is the solo captain's origin picker.
   // A fresh account opens at Renown 1, so it sees one locked origin, and
   // picks the Silk Heiress from the two origins it can sail.
-  // =====================================================================
   suite("E2E: the Sail Alone dialog carries the captain's origin");
   const lone = new TestClient(baseUrl);
   await lone.register(

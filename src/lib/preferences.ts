@@ -17,7 +17,6 @@ export const TEXT_SCALE: Record<TextSize, number> = {
 
 export type Preferences = {
   textSize: TextSize;
-  // [MANIFEST 16: Colorblind Safe Palette]
   safePalette: boolean;
   still: boolean;
 };

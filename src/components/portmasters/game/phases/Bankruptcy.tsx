@@ -11,7 +11,7 @@ import { Grid, Notice, StatTile } from "../../shared";
 import { DailyResultPanel } from "../DailyResultPanel";
 import { ActionBar, PhaseHeader, type Backing } from "./PhaseShared";
 
-// [MANIFEST 07: Bequest Routing] Extends the already shipped Silent
+// Extends the already shipped Silent
 // Partner panel below: at the moment bankruptcy is reached, a captain
 // with open loans still owed to them can designate one still active
 // captain in the room to receive future repayments instead of an inert

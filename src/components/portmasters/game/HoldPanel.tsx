@@ -46,14 +46,13 @@ export function HoldPanel({
   tab: HoldTab;
   onTab: (tab: HoldTab) => void;
   onRepayLoan: (debtId: string) => void;
-  // [MANIFEST 04: Convoy Ventures]
   convoy: ConvoyBoard;
   myUserId: string;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const dues = roundDues(game);
-  // [HORIZON 01] A solo voyage has no harbor to lend to or borrow from, so
+  // A solo voyage has no harbor to lend to or borrow from, so
   // the loan book and the Convoy board are not merely empty, they are not
   // part of the voyage at all.
   const hasLoans =

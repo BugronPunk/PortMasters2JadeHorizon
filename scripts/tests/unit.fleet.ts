@@ -1,12 +1,10 @@
-// =====================================================================
-// [FLEET 01] Unit tests for the Fleet Voyage core rules
+// Unit tests for the Fleet Voyage core rules
 // (docs/FLEET_PLAN.md): tiers, the Fleet Treasury and Tribute, Pardons,
 // Rescue and Laid Up, stored state, bilingual text, the Chinese naming
 // standard, and the isolation rule that nothing outside the fleet folder
 // imports it.
 //
 // Run with: npx tsx scripts/tests/unit.fleet.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +18,7 @@ import {
   ITEM_NAMES_ZH,
   MODULES,
   ORIGINS,
+  type OriginId,
   PRODUCT_PRICES,
   TRADE_LINES,
   WORKER_TYPES,
@@ -301,6 +300,7 @@ import {
   type GameState,
 } from "../../src/lib/game/types";
 import {
+  activeEdict,
   assessorPortForLeg,
   beginVoyage,
   boonRerollCost,
@@ -314,6 +314,7 @@ import {
   finishSettlement,
   hireWorker,
   minFreight,
+  pendingTerms,
   raidChance,
   resolvePirateAttack,
   startBoonDrafting,
@@ -1037,6 +1038,67 @@ test("a passed verdict settles the captain's own Assessment and offers a curio, 
     s.curiosSpent.includes("imperial_writ") &&
       !s.burdens.includes("owed_favor"),
     "the Writ is spent and Owed a Favor lifted",
+  );
+});
+
+// A save born with one origin, aligned to its fleet.
+function originSave(roomId: string, origin: OriginId): GameState {
+  const seedBase = `${roomId}:${origin}`;
+  const s = createInitialGameState(0, 21, 0, "open_waters", {
+    mode: "horizon",
+    seedBase,
+    origin,
+  });
+  beginVoyage(s, { seedBase }, []);
+  alignFleetAssessments(s, roomId);
+  return s;
+}
+
+test("the later origins keep their rules under the fleet's one Tribute", () => {
+  const share = (s: GameState) => fleetShare(s, s.assessments[0].round);
+  assertSame(share(originSave("R9", "free_trader")), 70, "the plain share");
+  assertSame(
+    share(originSave("R9", "dragon_debtor")),
+    120,
+    "the Dragon King's 50 Gold joins the Debtor's",
+  );
+  assertSame(
+    share(originSave("R9", "exiled_minister")),
+    105,
+    "the Minister's Burdens raise theirs",
+  );
+  const emperor = originSave("R9", "uncrowned_emperor");
+  assertSame(share(emperor), 70, "the Emperor's is not raised");
+  assert(
+    pendingTerms(emperor) === undefined &&
+      emperor.assessments.every((a) => a.terms === undefined),
+    "since the fleet leaves no demand to choose",
+  );
+  emperor.currentRound = emperor.assessments[0].round;
+  assertSame(activeEdict(emperor), null, "but still no Edict binds them");
+
+  for (const result of ["passed", "pardoned"] as const) {
+    const minister = originSave("R9", "exiled_minister");
+    atSettlement(minister, 1, 200);
+    settleWith(verdict(minister, 1, result))(minister, []);
+    assertSame(minister.burdens.length, 3, `${result}: every Burden stays`);
+  }
+
+  const prince = originSave("R9", "fallen_prince");
+  atSettlement(prince, 1, 200);
+  settleWith(verdict(prince, 1, "passed"))(prince, []);
+  assertSame(
+    [String(prince.phase), prince.curioTribute, prince.curioChoices],
+    ["curio_draft", true, prince.curios],
+    "a pass asks the Prince for one of the four",
+  );
+  const pardoned = originSave("R9", "fallen_prince");
+  atSettlement(pardoned, 1, 200);
+  settleWith(verdict(pardoned, 1, "pardoned"))(pardoned, []);
+  assertSame(
+    [String(pardoned.phase), pardoned.curios.length],
+    ["4", 4],
+    "a pardon takes nothing",
   );
 });
 
@@ -2406,6 +2468,42 @@ test("Sound the Shoals rerolls one chart card, connects it, and never runs twice
     [],
     "nothing is spent before the chart exists",
   );
+});
+
+test("Sound the Shoals never deals a Mirage without its Tiding, or a port that leads back to itself", () => {
+  let moved = 0;
+  for (let n = 0; n < 1500; n++) {
+    const save = createInitialGameState(
+      0,
+      20,
+      1,
+      (["fair_winds", "open_waters", "monsoon"] as const)[n % 3],
+      { mode: "horizon", seedBase: `shoals:${n}` },
+    );
+    beginVoyage(save, { seedBase: `shoals:${n}` }, []);
+    const chart = save.chart!;
+    const before = new Set(chart.columns[0].map((c) => c.port));
+    applyFleetRoleEffects(save, {
+      round: 1,
+      role: "scout",
+      extraCargoLots: 0,
+      freeReroll: false,
+      escortScale: 1,
+      shoalsRound: 1,
+    });
+    const card = chart.columns[0].find((c) => !before.has(c.port));
+    if (!card) continue;
+    moved++;
+    assert(
+      chart.traits[card.port] !== "mirage" || !!card.tiding,
+      `voyage ${n}: ${card.port} promises a Tiding it does not have`,
+    );
+    assert(
+      !card.leads.includes(card.port),
+      `voyage ${n}: ${card.port} leads back to itself`,
+    );
+  }
+  assert(moved > 1400, `only ${moved} cards moved`);
 });
 
 test("the Merchantman's lot and Open the Market add cargo lots at the quay", () => {

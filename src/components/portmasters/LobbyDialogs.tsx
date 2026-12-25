@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import {
   Anchor,
   Compass,
@@ -43,15 +43,15 @@ import {
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { cn } from "@/lib/utils";
 import { CaptainLegacyCard } from "./CaptainLegacyCard";
 import { DailyBoard } from "./DailyBoard";
 import { OriginPicker } from "./OriginPicker";
+import { OneOf, Pick, Picks, Setting } from "./Picks";
 import { SealPicker } from "./SealPicker";
-import { Grid, Notice } from "./shared";
+import { Notice } from "./shared";
 
 /**
  * The windows that open over the lobby. Each form keeps its own fields and
@@ -87,69 +87,6 @@ function FormError({
   );
 }
 
-// A named row of cards of which exactly one is chosen.
-function Choices({
-  label,
-  min,
-  children,
-}: {
-  label: string;
-  min: string;
-  children: React.ReactNode;
-}) {
-  const { locale } = useLocale();
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className="grid min-w-0 gap-1.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span id={id} className="text-sm font-bold">
-          {label}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {locale === "zh" ? "本次航程固定" : "Fixed for this voyage"}
-        </span>
-      </div>
-      <Grid min={min} className="gap-2" data-flow>
-        {children}
-      </Grid>
-    </div>
-  );
-}
-
-function ChoiceButton({
-  icon,
-  title,
-  detail,
-  meta,
-  chosen,
-  onChoose,
-}: {
-  icon: string;
-  title: string;
-  detail: string;
-  meta?: string;
-  chosen: boolean;
-  onChoose: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={chosen}
-      onClick={onChoose}
-      className="pm-card gap-0.5 px-3 py-2.5"
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <span aria-hidden>{icon}</span>
-        <strong className="pm-wrap min-w-0 text-sm">{title}</strong>
-      </span>
-      <span className="pm-wrap text-xs text-muted-foreground">{detail}</span>
-      {meta && (
-        <span className="pm-num mt-auto pt-0.5 text-xs font-bold">{meta}</span>
-      )}
-    </button>
-  );
-}
-
 function Waters({
   difficulty,
   onSelect,
@@ -160,60 +97,79 @@ function Waters({
   const { locale } = useLocale();
   const zh = locale === "zh";
   return (
-    <Choices label={zh ? "水域" : "Waters"} min="8.5rem">
-      {DIFFICULTY_ORDER.map((key) => {
-        const cfg = DIFFICULTIES[key];
-        return (
-          <ChoiceButton
-            key={key}
-            icon={cfg.icon}
-            title={tn(cfg, "badge", locale)}
-            detail={tn(cfg, "tagline", locale)}
-            meta={`${cfg.rounds} ${zh ? "回合" : "rounds"}`}
-            chosen={difficulty === key}
-            onChoose={() => onSelect(key)}
-          />
-        );
-      })}
-    </Choices>
+    <Setting
+      label={zh ? "水域" : "Waters"}
+      note={
+        <OneOf shown={DIFFICULTY_ORDER.indexOf(difficulty)}>
+          {DIFFICULTY_ORDER.map((key) =>
+            tn(DIFFICULTIES[key], "tagline", locale),
+          )}
+        </OneOf>
+      }
+    >
+      <Picks kind="waters">
+        {DIFFICULTY_ORDER.map((key) => {
+          const cfg = DIFFICULTIES[key];
+          return (
+            <Pick
+              key={key}
+              icon={cfg.icon}
+              name={tn(cfg, "badge", locale)}
+              detail={`${cfg.rounds} ${zh ? "回合" : "rounds"}`}
+              chosen={difficulty === key}
+              onClick={() => onSelect(key)}
+            />
+          );
+        })}
+      </Picks>
+    </Setting>
   );
 }
 
-function SwitchRow({
-  id,
+// A question with two answers, each with its own word of explanation.
+function Either({
   label,
-  hint,
-  checked,
+  answers,
+  second,
   onChange,
 }: {
-  id: string;
   label: string;
-  hint: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  answers: readonly [Answer, Answer];
+  // Whether the second answer is the one that stands.
+  second: boolean;
+  onChange: (second: boolean) => void;
 }) {
   return (
-    // The whole line flips the switch, so a thumb need not find it.
-    <label
-      htmlFor={id}
-      className="pm-inset flex min-w-0 cursor-pointer items-center justify-between gap-4 px-3 py-2.5"
+    <Setting
+      label={label}
+      note={<OneOf shown={second ? 1 : 0}>{answers.map((a) => a.note)}</OneOf>}
     >
-      <span className="min-w-0">
-        <span id={`${id}-name`} className="block text-sm font-semibold">
-          {label}
-        </span>
-        <span id={`${id}-note`} className="block text-xs text-muted-foreground">
-          {hint}
-        </span>
-      </span>
-      <Switch
-        id={id}
-        aria-labelledby={`${id}-name`}
-        aria-describedby={`${id}-note`}
-        checked={checked}
-        onCheckedChange={onChange}
-      />
-    </label>
+      <Picks kind="pair">
+        {answers.map((a, i) => (
+          <Pick
+            key={a.name}
+            name={a.name}
+            chosen={second === (i === 1)}
+            onClick={() => onChange(i === 1)}
+          />
+        ))}
+      </Picks>
+    </Setting>
+  );
+}
+type Answer = { name: string; note: string };
+
+// What a kind of voyage brings, a picture and a line to each.
+function Facts({ rows }: { rows: [icon: string, text: string][] }) {
+  return (
+    <ul className="pm-facts">
+      {rows.map(([icon, text]) => (
+        <li key={icon}>
+          <span aria-hidden>{icon}</span>
+          <span className="pm-wrap min-w-0">{text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -231,34 +187,57 @@ function useWaters(legacy: CaptainLegacySummary) {
   return { difficulty, chooseWaters, seal, setSeal };
 }
 
+const NAME_LENGTH = 40;
+
+// A name that starts as the captain's own, and follows the language until
+// they type one of their choosing. Clearing the field and closing the window
+// brings it back.
+function useVoyageName(own: { en: string; zh: string }) {
+  const { locale } = useLocale();
+  const [typed, setTyped] = useState<string | null>(null);
+  return {
+    name: typed ?? own[locale].slice(0, NAME_LENGTH),
+    setName: setTyped,
+    restore: () => setTyped((n) => (n?.trim() ? n : null)),
+  };
+}
+
 export function ChartHarborDialog({
   open,
   onOpenChange,
+  me,
   legacy,
   onEnterRoom,
 }: WindowProps & {
+  me: SelfUser;
   legacy: CaptainLegacySummary;
   onEnterRoom: (room: RoomSummary) => void;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const t = (k: string) => uiString(k, locale);
-  const [name, setName] = useState("");
+  const { name, setName, restore } = useVoyageName({
+    en: `${me.displayName}'s Harbor`,
+    zh: `${me.displayName}的港口`,
+  });
   const [isPublic, setIsPublic] = useState(true);
   // The host picks one tier for the whole harbor (see src/lib/game/difficulty.ts).
   // It is fixed for the life of the room; a different tier means a new room.
   const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
-  // [HORIZON 01] A harbor can be charted as a Horizon Voyage, which keeps the
+  // A harbor can be charted as a Horizon Voyage, which keeps the
   // multiplayer rules but adds Imperial Assessments and Jade Curios. The mode
   // is fixed for the life of the room, exactly like the waters.
   const [mode, setMode] = useState<VoyageMode>("classic");
-  // [HORIZON 10] A multiplayer Horizon room may share one Sea Chart.
+  // A multiplayer Horizon room may share one Sea Chart.
   const [sharedChart, setSharedChart] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   function show(next: boolean) {
-    if (!next) setError(null);
+    if (!next) {
+      setError(null);
+      restore();
+    }
     onOpenChange(next);
   }
 
@@ -272,12 +251,11 @@ export function ChartHarborDialog({
         isPublic,
         difficulty,
         mode,
-        // [HORIZON 08, 10] A classic room carries neither setting; the server
+        // A classic room carries neither setting; the server
         // normalizes them away in any case.
         seal: mode === "horizon" ? seal : 0,
         sharedChart: mode === "horizon" && sharedChart,
       });
-      setName("");
       onOpenChange(false);
       onEnterRoom(room);
     } catch (e) {
@@ -286,8 +264,6 @@ export function ChartHarborDialog({
       setBusy(false);
     }
   }
-
-  const cfg = DIFFICULTIES[difficulty];
 
   return (
     <Dialog open={open} onOpenChange={show}>
@@ -305,13 +281,13 @@ export function ChartHarborDialog({
             </DialogTitle>
             <DialogDescription>
               {zh
-                ? "为港口取名、选择水域，并决定谁可登船。"
-                : "Name the harbor, choose its waters, and decide who may come aboard."}
+                ? "与其他船长同行。以下设定在整段航程中不变。"
+                : "Sail with other captains. These settings hold for the whole voyage."}
             </DialogDescription>
           </DialogHeader>
-          <DialogBody>
-            <Grid min="19rem" className="items-start gap-x-6 gap-y-4">
-              <div className="grid min-w-0 gap-4">
+          <DialogBody className="pm-setup-body">
+            <div className="pm-setup">
+              <div className="pm-setup-form">
                 <Field
                   id="harbor-name"
                   label={zh ? "港口名称" : "Harbor Name"}
@@ -323,44 +299,108 @@ export function ChartHarborDialog({
                     placeholder={
                       zh ? "例如：丝路首航" : "e.g. Silk Run, Voyage 1"
                     }
-                    maxLength={40}
+                    maxLength={NAME_LENGTH}
                   />
                 </Field>
-                {/* [HORIZON 01] Which voyage this harbor sails. */}
-                <Choices label={zh ? "航程" : "Voyage"} min="11rem">
-                  <ChoiceButton
-                    icon="⚓"
-                    title={t("classic_name")}
-                    detail={t("classic_desc")}
-                    chosen={mode === "classic"}
-                    onChoose={() => setMode("classic")}
-                  />
-                  <ChoiceButton
-                    icon="⚖️"
-                    title={t("horizon_name")}
-                    detail={t("horizon_desc")}
-                    chosen={mode === "horizon"}
-                    onChoose={() => setMode("horizon")}
-                  />
-                </Choices>
-                <SwitchRow
-                  id="harbor-public"
-                  label={zh ? "公开港口" : "Public harbor"}
-                  hint={
-                    zh
-                      ? "公开港口对所有船长可见；私密港口需凭六位代码进入。"
-                      : "Listed for every captain; private harbors need a six character code."
-                  }
-                  checked={isPublic}
-                  onChange={setIsPublic}
+                <Waters difficulty={difficulty} onSelect={chooseWaters} />
+                <Either
+                  label={zh ? "谁可登船" : "Who May Board"}
+                  answers={[
+                    {
+                      name: zh ? "公开" : "Public",
+                      note: zh
+                        ? "港口列于大厅，所有船长皆可登船。"
+                        : "Listed in the lobby for every captain.",
+                    },
+                    {
+                      name: zh ? "私密" : "Private",
+                      note: zh
+                        ? "不列于大厅，须凭六位代码登船。"
+                        : "Not listed. Captains board with a six character code.",
+                    },
+                  ]}
+                  second={!isPublic}
+                  onChange={(second) => setIsPublic(!second)}
                 />
               </div>
-              <div className="grid min-w-0 gap-4">
-                <Waters difficulty={difficulty} onSelect={chooseWaters} />
-                {/* [HORIZON 08] A Jade Seal is a Horizon Voyage setting, so
-                    it appears only once that voyage is chosen. */}
-                {mode === "horizon" ? (
-                  <>
+              {/* Which voyage this harbor sails, and what comes
+                  with it. A Jade Seal and a shared chart are Horizon
+                  settings, so they stand under that voyage alone. */}
+              <div className="pm-setup-side">
+                <Setting label={zh ? "航程" : "Voyage"}>
+                  <Picks kind="pair">
+                    <Pick
+                      icon="⚓"
+                      name={t("classic_name")}
+                      chosen={mode === "classic"}
+                      onClick={() => setMode("classic")}
+                    />
+                    <Pick
+                      icon="⚖️"
+                      name={t("horizon_name")}
+                      chosen={mode === "horizon"}
+                      onClick={() => setMode("horizon")}
+                    />
+                  </Picks>
+                </Setting>
+                <OneOf
+                  shown={mode === "classic" ? 0 : 1}
+                  className="pm-setup-mode"
+                >
+                  <div className="pm-setup-classic">
+                    <Facts
+                      rows={
+                        zh
+                          ? [
+                              [
+                                "👑",
+                                "完成航程者中声望最高的一位获封海上霸主。",
+                              ],
+                              ["💰", "你的名望会为启航资金添上一笔。"],
+                              ["🤝", "可与其他船长易物、借贷、同舟投资。"],
+                            ]
+                          : [
+                              [
+                                "👑",
+                                "The highest Reputation among those who finish takes the Sea Master crown.",
+                              ],
+                              [
+                                "💰",
+                                "Your Renown adds Gold to your first purse.",
+                              ],
+                              [
+                                "🤝",
+                                "Barter, lend and invest with the other captains.",
+                              ],
+                            ]
+                      }
+                    />
+                    {/* The painting takes the room Horizon's settings need. */}
+                    <div className="pm-setup-view" aria-hidden />
+                  </div>
+                  <div className="grid min-w-0 gap-4">
+                    <Facts
+                      rows={
+                        zh
+                          ? [
+                              ["🧭", "每回合在海图上选择下一座港口。"],
+                              [
+                                "⚖️",
+                                "每个航段结束时有一次朝廷考核，之后可得一件玉制珍玩。",
+                              ],
+                            ]
+                          : [
+                              [
+                                "🧭",
+                                "Choose each round's port on the Sea Chart.",
+                              ],
+                              [
+                                "⚖️",
+                                "Every leg ends with an Imperial Assessment, then a Jade Curio.",
+                              ],
+                            ]
+                      }
+                    />
                     <SealPicker
                       selected={seal}
                       onSelect={setSeal}
@@ -370,30 +410,30 @@ export function ChartHarborDialog({
                       )}
                       disabled={busy}
                     />
-                    {/* [HORIZON 10] One Sea Chart for the whole harbor. */}
-                    <SwitchRow
-                      id="harbor-shared-chart"
-                      label={zh ? "共享海图" : "Shared Sea Chart"}
-                      hint={
-                        zh
-                          ? "所有船长勘测相同的港口与见闻；市场与订单仍各自独立。"
-                          : "Every captain charts the same ports and Tidings; markets stay personal."
-                      }
-                      checked={sharedChart}
+                    {/* One Sea Chart for the whole harbor. */}
+                    <Either
+                      label={zh ? "海图" : "Sea Chart"}
+                      answers={[
+                        {
+                          name: zh ? "各自海图" : "One each",
+                          note: zh
+                            ? "每位船长勘测自己的港口与见闻。"
+                            : "Every captain charts their own ports and Tidings.",
+                        },
+                        {
+                          name: zh ? "共享海图" : "Shared",
+                          note: zh
+                            ? "所有船长共用同样的港口，见闻随名望开启，市场与订单仍各自独立。"
+                            : "The same ports for all. Tidings open with Renown. Markets and orders stay personal.",
+                        },
+                      ]}
+                      second={sharedChart}
                       onChange={setSharedChart}
                     />
-                  </>
-                ) : (
-                  <Notice
-                    tone="teal"
-                    icon={cfg.icon}
-                    title={tn(cfg, "name", locale)}
-                  >
-                    {tn(cfg, "summary", locale)}
-                  </Notice>
-                )}
+                  </div>
+                </OneOf>
               </div>
-            </Grid>
+            </div>
           </DialogBody>
           <DialogFooter>
             <FormError error={error} fallback="failed_chart" />
@@ -415,7 +455,7 @@ export function ChartHarborDialog({
   );
 }
 
-// [HORIZON 01] Sail Alone: a private, one seat Horizon Voyage.
+// Sail Alone: a private, one seat Horizon Voyage.
 export function SailAloneDialog({
   open,
   onOpenChange,
@@ -430,17 +470,12 @@ export function SailAloneDialog({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const t = (k: string) => uiString(k, locale);
-  // The name starts as the captain's own, and follows the language until
-  // they type one of their choosing.
-  const [typedName, setTypedName] = useState<string | null>(null);
-  const name =
-    typedName ??
-    (zh ? `${me.displayName}的航程` : `${me.displayName}'s Voyage`).slice(
-      0,
-      40,
-    );
+  const { name, setName, restore } = useVoyageName({
+    en: `${me.displayName}'s Voyage`,
+    zh: `${me.displayName}的航程`,
+  });
   const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
-  // [HORIZON 07] The Free Trader is the one origin that changes nothing, so
+  // The Free Trader is the one origin that changes nothing, so
   // it is the safe default and the guided first voyage's fixed choice.
   const [origin, setOrigin] = useState<OriginId>("free_trader");
   const [busy, setBusy] = useState(false);
@@ -449,7 +484,7 @@ export function SailAloneDialog({
   function show(next: boolean) {
     if (!next) {
       setError(null);
-      if (!name.trim()) setTypedName(null);
+      restore();
     }
     onOpenChange(next);
   }
@@ -493,13 +528,13 @@ export function SailAloneDialog({
             <DialogTitle>{zh ? "独自启航" : "Sail Alone"}</DialogTitle>
             <DialogDescription>
               {zh
-                ? "一位船长的私密远洋航程：没有其他船长，无需等待，也没有海上霸主头衔。"
-                : "A private Horizon Voyage for one captain, with no waiting and no Sea Master crown."}
+                ? "只属于你的远洋航程：朝廷考核、玉制珍玩，无需等待他人。"
+                : "A Horizon Voyage of your own: Imperial Assessments, Jade Curios, and nobody to wait for."}
             </DialogDescription>
           </DialogHeader>
-          <DialogBody>
-            <Grid min="19rem" className="items-start gap-x-6 gap-y-4">
-              <div className="grid min-w-0 gap-4">
+          <DialogBody className="pm-setup-body">
+            <div className="pm-setup">
+              <div className="pm-setup-form">
                 <Field
                   id="solo-name"
                   label={zh ? "航程名称" : "Voyage Name"}
@@ -507,17 +542,16 @@ export function SailAloneDialog({
                 >
                   <Input
                     value={name}
-                    onChange={(e) => setTypedName(e.target.value)}
+                    onChange={(e) => setName(e.target.value)}
                     placeholder={
                       zh ? "例如：漫漫丝路" : "e.g. The Long Silk Road"
                     }
-                    maxLength={40}
+                    maxLength={NAME_LENGTH}
                   />
                 </Field>
                 <Waters difficulty={difficulty} onSelect={chooseWaters} />
-                {/* [HORIZON 08] A solo captain can add a Jade Seal to the
-                    chosen tier. Seal VI's lighter purse is already reflected
-                    in the origin preview beside it. */}
+                {/* Seal VI's lighter purse is already counted on
+                    the captain's card. */}
                 <SealPicker
                   selected={seal}
                   onSelect={setSeal}
@@ -528,25 +562,10 @@ export function SailAloneDialog({
                   disabled={busy}
                 />
               </div>
-              <div className="grid min-w-0 gap-4">
-                <Notice tone="gold" icon="⚖️">
-                  {zh ? (
-                    <>
-                      <strong>朝廷考核</strong>在每个航段末结算。
-                      <strong>玉制珍玩</strong>
-                      持续整段航程。独行船长无借贷、资助或同舟投资。
-                    </>
-                  ) : (
-                    <>
-                      <strong>Imperial Assessments</strong> fall due each leg.{" "}
-                      <strong>Jade Curios</strong> last the whole voyage. No
-                      loans, backing, or Convoy Ventures.
-                    </>
-                  )}
-                </Notice>
-                {/* [HORIZON 09] A Horizon Voyage starts without the Renown
-                    Gold bonus; Renown unlocks content instead. The preview
-                    has to match the purse the engine actually opens with. */}
+              {/* A Horizon Voyage starts without the Renown Gold
+                  bonus; Renown unlocks content instead. The card has to match
+                  the purse the engine actually opens with. */}
+              <div className="pm-setup-side">
                 <OriginPicker
                   selected={origin}
                   onSelect={setOrigin}
@@ -557,7 +576,7 @@ export function SailAloneDialog({
                   }
                 />
               </div>
-            </Grid>
+            </div>
           </DialogBody>
           <DialogFooter>
             <FormError error={error} fallback="failed_solo" />
@@ -678,7 +697,7 @@ export function JoinHarborDialog({
   );
 }
 
-// [HORIZON 10] The day's board: captains this account has sailed with,
+// The day's board: captains this account has sailed with,
 // ranked on the same voyage.
 export function DailyBoardDialog({
   open,

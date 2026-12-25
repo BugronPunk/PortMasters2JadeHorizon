@@ -1,21 +1,14 @@
-// =====================================================================
-// Phase 1, the port market: what a captain may buy this round, what it
-// costs them, and the deterministic draw that decides the board.
+// Phase 1, the port market: what a captain may buy this round, what it costs
+// and the deterministic draw that decides the board.
 //
-// The generators here are the reason this file matters. They run on a
-// seeded RNG (see ../rng) keyed to the captain, the room and the voyage
-// epoch, so every captain gets their own market that is reproducible
-// across a reload but different from everyone else's. That only holds
-// while the draw depends on nothing but the seed and the charter, which
-// is why the pools are passed in as an argument rather than read from
-// mutable state, and why genMixedOrder is deliberately a pure function of
-// the RNG alone.
+// Generators run on a seeded RNG (see ../rng) keyed to the captain, room and
+// voyage epoch, so each captain's market is reproducible across reloads and
+// different from everyone else's. The draw depends on nothing but the seed
+// and the charter, so pools are passed as arguments rather than read from
+// mutable state, and genMixedOrder is a pure function of the RNG alone.
 //
-// genRawOrder, genProductOrder and genMixedOrder are exported rather than
-// private because Phase 2 (./orders) draws the trade board with the same
-// generators. They were file private before the split purely because
-// everything lived in one file.
-// =====================================================================
+// genRawOrder, genProductOrder and genMixedOrder are exported so Phase 2
+// (./orders) draws the trade board with the same generators.
 import type { LogLine } from "../logEntry";
 import {
   COMMODITIES,
@@ -54,7 +47,7 @@ import {
 import { activeChartTrait, MARKET_DAY_EXTRA_LOTS } from "./horizon";
 import { getCardFinalCost } from "./pricing";
 
-// [ONLINE] These run on the seeded RNG handed to them, so a captain's board
+// These run on the seeded RNG handed to them, so a captain's board
 // rebuilds identically from the same seed.
 // quantityOverride is only ever set by callBrokersFavor, letting a captain
 // choose exactly how much of a filtered good the guaranteed order asks for
@@ -160,17 +153,10 @@ export function genProductOrder(
   };
 }
 
-// Deliberately a pure function of rng only. It used to also take `state`
-// so it could fold a captain's own revealed Broker's Whisper intel
-// straight into whichever order slot it was generating at the time, which
-// meant the number of rng() calls this consumed depended on
-// that captain's own purchase history. orderRng below is a fixed
-// deterministic stream (seeded per captain and per voyage, see the file
-// header), so letting the draw depend on mutable intel state made a
-// captain's own orders unreproducible: regenerating the draw after a
-// reload, with different intel state, silently shifted every order after
-// the one the intel touched. See startPhase2 for where the intel guarantee
-// happens now: entirely after, and independent of, this draw.
+// Deliberately a pure function of rng only. The number of rng() calls must
+// not depend on mutable state such as revealed Broker's Whisper intel, or a
+// captain's own orders would not be reproducible across a reload. The intel
+// guarantee is applied in startPhase2, after and independent of this draw.
 export function genMixedOrder(
   rng: Rng,
   pools: MarketPools,
@@ -225,13 +211,13 @@ export function portCheapens(port: string, good: string): boolean {
   return COMMODITIES[good]?.ports.includes(port) ?? false;
 }
 
-// [MANIFEST 01: The Harbor Pulse] pulse holds a per resource multiplier for
+// pulse holds a per resource multiplier for
 // this round, e.g. { Silk: 0.08 } meaning Silk runs 8% pricier this round
 // because the room leaned into it last round. Optional and defaulted to an
 // empty object so every existing call site (and every test of the
 // preserved verbatim economy) keeps producing identical prices when no
 // pulse is in play, which is always true on round 1.
-// [HORIZON 02] portOverride is the round's port of call. When set, every
+// portOverride is the round's port of call. When set, every
 // card is held at that port (so its own goods carry the home port price) and
 // the draw leans toward the goods that port is known for, at double weight;
 // everything else still appears, so no port is a dead end. With no port of
@@ -286,7 +272,7 @@ function genResourceCard(
   return { port, resources, totalCost: total, isProductCard: false };
 }
 
-// [MANIFEST 01: The Harbor Pulse] What this captain bought this Phase 1,
+// What this captain bought this Phase 1,
 // summed by raw good only, the same goods genResourceCard prices. Cards of
 // finished goods (genProductPurchaseCard) don't count: the pulse is about the
 // harbor leaning into a raw good, not about who bought a Sachet. Read once,
@@ -308,7 +294,7 @@ export function tallyPurchasesByResource(
   return out;
 }
 
-// [MANIFEST 01: The Harbor Pulse] Stamps the room wide pulse the server
+// Stamps the room wide pulse the server
 // computed for this round onto local state, so genResourceCard picks it up
 // the moment startPhase1 runs below. A plain setter kept as its own function,
 // the same convention purchaseIntel/receiveLoan/etc already follow, so the
@@ -321,7 +307,7 @@ export function applyHarborPulse(
   state.harborPulse = pulse;
 }
 
-// [MANIFEST 03: Tidewatch Alerts] Applied on every client in the room the
+// Applied on every client in the room the
 // instant the server confirms the combined Reputation threshold was crossed
 // (see the game:status handler in src/server/realtime.ts). A one direction
 // flip: nothing in this codebase ever sets tidewatchSurge back to false
@@ -408,7 +394,7 @@ export function startPhase1(
   state.purchasedCards = [];
   state.phase2DemandTags = [];
   state.rumorsThisRound = 0;
-  // [ONLINE] Deterministic intel pool per captain, voyage and round.
+  // Deterministic intel pool per captain, voyage and round.
   const intelRng = createRng(
     `${ctx.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:intel`,
   );
@@ -424,7 +410,7 @@ export function startPhase1(
   // been rolled. Free in every sense: no fee, and it does not consume the
   // captain's paid Broker's Whisper for the round.
   const freeIntel = state.modifierFlags.free_intel ?? 0;
-  // [HORIZON 10] Seeded like the paid rumors, so a Farsight rumor reproduces
+  // Seeded like the paid rumors, so a Farsight rumor reproduces
   // exactly on a reload and the Daily Voyage draws the same one for everyone.
   const farsightRng = streamRng(state, "farsight");
   for (let i = 0; i < freeIntel; i++) {
@@ -438,12 +424,12 @@ export function startPhase1(
   }
   logs.push({ key: "market.header", params: { round: state.currentRound } });
   logs.push({ key: "market.funds", params: { gold: state.money } });
-  // [ONLINE] Deterministic port market per captain, voyage and round.
+  // Deterministic port market per captain, voyage and round.
   const marketRng = createRng(
     `${ctx.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:market`,
   );
   state.resourceCards = [];
-  // [DIFFICULTY] Card count comes from the room's tier and the current round
+  // Card count comes from the room's tier and the current round
   // (see marketCountsFor): flat for Fair Winds, widening on the harder tiers.
   const tierPurchaseCount = marketCountsFor(state, state.currentRound).purchase;
   // Announce the charter the moment it opens, so the market getting busier
@@ -453,7 +439,7 @@ export function startPhase1(
   // banner never takes credit for a card the room itself earned.
   if (charterOpensOn(state, state.currentRound)) {
     if (state.mode === "horizon") {
-      // [HORIZON 01] On a Horizon Voyage the new tier arrives with a new leg.
+      // On a Horizon Voyage the new tier arrives with a new leg.
       const tier = unlockedTierFor(state, state.currentRound);
       const ports = [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2][tier] ?? [];
       logs.push({
@@ -468,15 +454,15 @@ export function startPhase1(
       logs.push({ key: "market.charter", params: { lots: tierPurchaseCount } });
     }
   }
-  // [MANIFEST 03: Tidewatch Alerts] Purely additive on top of whatever the
+  // Purely additive on top of whatever the
   // difficulty tier already rolls, never a substitute for it. Already
   // announced once, the moment the surge itself triggered (see
   // applyTidewatchSurge), so this stays a quiet +1 every round after that
   // rather than repeating the announcement.
-  // [HORIZON 03] The Grain Inspector's Edict holds back two lots, never the
+  // The Grain Inspector's Edict holds back two lots, never the
   // last one. Fewer draws from the same seeded stream, so the lots that do
   // appear are the ones that would have led the board anyway.
-  // [FLEET 09] Friends Everywhere halves that: one lot fewer instead of two.
+  // Friends Everywhere halves that: one lot fewer instead of two.
   const inspected = activeEdict(state) === "grain_inspector";
   const inspectedLots = inspected
     ? Math.max(1, Math.round(2 * fleetEdictScale(state)))
@@ -485,20 +471,20 @@ export function startPhase1(
     logs.push({
       key: inspectedLots === 2 ? "market.inspectorTwo" : "market.inspectorOne",
     });
-  // [HORIZON 02] Market Day adds two lots at the port that carries it.
+  // Market Day adds two lots at the port that carries it.
   const chartTrait = activeChartTrait(state);
   const marketDay = chartTrait === "market_day";
   if (marketDay)
     logs.push({ key: "market.marketDay", params: { port: state.portOfCall! } });
-  // [FLEET 05] Ships sailing together in a Fleet Voyage share the quay: one
+  // Ships sailing together in a Fleet Voyage share the quay: one
   // fewer lot each, drawn the same way as the Grain Inspector's, so the lots
   // left are the ones that would have led the board. Null outside a fleet.
   const together = sailingTogether(state);
-  // [FLEET 06] The Merchantman's own lot and an Open the Market order add to
+  // The Merchantman's own lot and an Open the Market order add to
   // the quay, drawn from the same stream after the usual lots so the rest of
   // the board is unchanged. Zero outside a Fleet Voyage.
   const roleLots = fleetExtraCargoLots(state);
-  // [FLEET 10] A captain the fleet's tiding named as its volunteer sits out
+  // A captain the fleet's tiding named as its volunteer sits out
   // the quay this round: no lots are dealt at all. Null outside a Fleet
   // Voyage and on every other round, so the usual board is untouched.
   const skipPurchase = fleetSkipPurchase(state);
@@ -513,7 +499,7 @@ export function startPhase1(
           (together ? 1 : 0) +
           roleLots,
       );
-  // [HORIZON 02] The port of call sets the market: every card is held there.
+  // The port of call sets the market: every card is held there.
   const portOfCall = state.mode === "horizon" ? state.portOfCall : null;
   if (portOfCall)
     logs.push({ key: "market.heldAt", params: { port: portOfCall } });
@@ -544,7 +530,7 @@ export function completePhase1(state: GameState, logs: LogLine[]) {
         : "market.skipped",
     });
   else logs.push({ key: "market.ended", params: { n: state.purchaseCount } });
-  // [HORIZON 01 / MANIFEST 01] A solo room files no ready votes, so the
+  // A solo room files no ready votes, so the
   // server's maybeAdvance never runs for it and can never hand back the
   // Harbor Pulse it builds at the top of a multiplayer round. The pulse is
   // meant to keep reacting to this captain's own buying, so it is computed
@@ -557,7 +543,7 @@ export function completePhase1(state: GameState, logs: LogLine[]) {
       unlockedResources(state, state.currentRound),
     );
   }
-  // [HORIZON 01] Nobody to barter with on a solo voyage, so the window is
+  // Nobody to barter with on a solo voyage, so the window is
   // skipped. The server's checkpoint already accepts any later phase a client
   // reports, so moving straight to worker_mgmt needs no protocol change.
   state.phase = state.solo ? "worker_mgmt" : "barter";

@@ -36,7 +36,6 @@ import {
   TutorialModal,
   LeaveConfirmModal,
   RestartConfirmModal,
-  NotificationHistoryModal,
 } from "./game/GameModals";
 import { MembersPanel } from "./MembersPanel";
 import { PanelNav, type PanelTab } from "./PanelNav";
@@ -46,6 +45,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { SectionLabel } from "./shared";
 import { StatusScreen } from "./StatusScreen";
 import { NotificationCenter } from "./NotificationCenter";
+import { NewsDialog } from "./game/NewsDialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -64,6 +64,7 @@ import { useLocale } from "@/lib/i18n";
 import { clockTime } from "@/lib/utils";
 import { uiString } from "@/lib/i18n/strings";
 import { FleetLayer } from "./fleet/FleetLayer";
+import { useFleetEnabled } from "./fleet/useFleet";
 import {
   completeBarterPhase,
   nextPhase,
@@ -74,6 +75,11 @@ import {
 // Browser scoped: the onboarding guide is a "you have played this before"
 // signal, not per room state, so joining a second harbor does not replay it.
 const TUTORIAL_SEEN_KEY = "portmasters_tutorial_seen";
+
+const writer = ({ sender }: ChatMessage) => ({
+  name: sender.displayName,
+  hue: sender.avatarHue,
+});
 
 // The panels of a voyage: the step at hand, what the captain has, what is at
 // work and ahead, who is aboard and what is being said. Nobody else is aboard
@@ -93,29 +99,15 @@ export function GameRoom({
   const t = (k: string) => uiString(k, locale);
   const { socket, connected, authed, authError, onlineUsers } = useRealtime(me);
 
-  // Everything the voyage has to say in passing goes through here. push is
-  // for news worth keeping in the history, notify for a word back on what
-  // the captain just did. onScreen holds what they can already read without
-  // a message, and is filled in further down, where the panels are known.
-  const notifications = useNotificationCenter();
-  const { push: pushNews } = notifications;
-  const notify = useVoyageNotify(notifications.flash);
-  const onScreen = useRef<{
-    ledgerShown?: boolean;
-    harborShown?: boolean;
-    dmShownWith?: string;
-    endingShown?: boolean;
-  }>({});
-
   const { state, act, ctx, flush, startingGoldBonus, loadError, retry } =
     useGameSession(
       room.id,
       socket,
       me.id,
-      // [HORIZON 01] The room's own mode and solo flag, so a fresh state is
+      // The room's own mode and solo flag, so a fresh state is
       // born in the right voyage even before the state endpoint answers.
-      // [HORIZON 07] A solo room's origin rides along for the same reason.
-      // [HORIZON 08, 10] So do the seal, the daily day key (which replaces the
+      // A solo room's origin rides along for the same reason.
+      // So do the seal, the daily day key (which replaces the
       // personal seed with the shared day seed), and the shared chart override.
       {
         mode: room.mode,
@@ -127,6 +119,24 @@ export function GameRoom({
         dailyKey: room.dailyKey,
       },
     );
+  // Everything the voyage has to say in passing goes through here. push is
+  // for news worth keeping in the history, notify for a word back on what
+  // the captain just did. onScreen holds what they can already read without
+  // a message, and is filled in further down, where the panels are known.
+  const notifications = useNotificationCenter(
+    state.game.phase === 0
+      ? 0
+      : Math.min(state.game.currentRound, state.game.maxRounds),
+  );
+  const { push: pushNews } = notifications;
+  const notify = useVoyageNotify(notifications.flash);
+  const onScreen = useRef<{
+    ledgerShown?: boolean;
+    harborShown?: boolean;
+    dmShownWith?: string;
+    endingShown?: boolean;
+  }>({});
+
   const phaseSync = usePhaseSync(
     room.id,
     socket,
@@ -243,6 +253,9 @@ export function GameRoom({
   const members = roster.members;
   const hostId = roster.hostId ?? room.host.id;
   const isHost = hostId === me.id;
+  const fleetOn = useFleetEnabled(
+    room.mode === "horizon" && !room.solo && !room.dailyKey,
+  );
   const amIMuted = roster.mutedUserIds.has(me.id);
 
   const dm = useDirectMessages(me.id);
@@ -364,6 +377,7 @@ export function GameRoom({
       pushNews(
         {
           icon: "⚓",
+          from: writer(data.message),
           title: `${data.message.sender.displayName} · Harbor`,
           lines: [data.message.content],
           kind: "chat",
@@ -382,6 +396,7 @@ export function GameRoom({
       pushNews(
         {
           icon: "✉️",
+          from: writer(message),
           title: `${message.sender.displayName} · Direct`,
           lines: [message.content],
           kind: "chat",
@@ -498,7 +513,7 @@ export function GameRoom({
       });
       return;
     }
-    // [HORIZON 10] The server refuses to restart a Daily Voyage. Catch it here
+    // The server refuses to restart a Daily Voyage. Catch it here
     // too, so the shortcut and every restart entry point answer immediately
     // instead of opening a confirm that can only fail.
     if (room.dailyKey) {
@@ -709,8 +724,7 @@ export function GameRoom({
         unread={notifications.unreadCount}
         onCopyCode={copyCode}
         onNews={() => {
-          setNotificationsOpen((v) => !v);
-          notifications.markAllRead();
+          setNotificationsOpen(true);
         }}
         onGuide={openGuide}
         onSettings={() => setSettingsOpen(true)}
@@ -718,7 +732,7 @@ export function GameRoom({
           underWay ? setLeaveConfirmOpen(true) : void handleLeave()
         }
       >
-        {/* [FLEET 12] The Fleet dock has the header's second line to itself.
+        {/* The Fleet dock has the header's second line to itself.
             FleetLayer renders nothing outside a fleet harbor, and the line
             then takes no room. */}
         <FleetLayer
@@ -778,6 +792,7 @@ export function GameRoom({
             members={members}
             myUserId={me.id}
             isHost={isHost}
+            fleet={fleetOn}
             phaseSync={phaseSync}
             marks={marks}
             barter={barter}
@@ -953,9 +968,13 @@ export function GameRoom({
         onOpenChange={setLeaveConfirmOpen}
         onConfirm={() => void handleLeave()}
       />
-      <NotificationHistoryModal
+      <NewsDialog
         open={notificationsOpen}
-        onOpenChange={setNotificationsOpen}
+        onOpenChange={(v) => {
+          setNotificationsOpen(v);
+          // What is new keeps its dot for as long as the window is open.
+          if (!v) notifications.markAllRead();
+        }}
         items={notifications.items}
       />
       <PlayerDetailModal

@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 11] The Fleet's five Captain's Merits (docs/FLEET_PLAN.md,
+// The Fleet's five Captain's Merits (docs/FLEET_PLAN.md,
 // section 12). Like every other merit they are one time and account wide,
 // and the server grants them at the voyage's conclusion through the same
 // CaptainMerit table as the rest (see src/server/realtime/conclusion.ts).
@@ -9,7 +8,6 @@
 // deposit and the most commission goods for the two ranking merits, a
 // Warship's guard for Red Sails Struck, and a deposit that helped fund a
 // Rescue for Lifeline.
-// =====================================================================
 import type { FleetState } from "./state";
 
 type FleetMeritId =

@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 06] Fleet Roles and Fleet Orders (docs/FLEET_PLAN.md, section 7).
+// Fleet Roles and Fleet Orders.
 //
 // A role is claimed before the voyage starts and is unique within a fleet;
 // each role brings one always on effect and one Fleet Order, usable once per
@@ -12,7 +11,6 @@
 // fleet state uses later, as a version 0 envelope. normalizeFleetState only
 // accepts version 1, so before start claims can never be mistaken for a fleet
 // that has already sailed.
-// =====================================================================
 import { normalizeFleetEnsign } from "./ensigns";
 import type { FleetRoleId } from "./names";
 
@@ -31,7 +29,7 @@ export function isFleetRole(raw: unknown): raw is FleetRoleId {
 export type FleetOrderId =
   "signal_flags" | "open_market" | "broadside" | "sound_shoals" | "open_stores";
 
-// Each role's one order, in the order of the plan's role table.
+// Each role's one order.
 export const FLEET_ROLE_ORDER: Record<FleetRoleId, FleetOrderId> = {
   flagship: "signal_flags",
   merchantman: "open_market",
@@ -96,7 +94,7 @@ export function normalizeFleetRoleMap(raw: unknown): FleetRoleMap {
 export type FleetRoster = {
   version: 0;
   roles: FleetRoleMap;
-  // [FLEET 11] The Ensign the host set for the voyage, 0 for none.
+  // The Ensign the host set for the voyage, 0 for none.
   ensign: number;
 };
 
@@ -111,7 +109,7 @@ export function normalizeFleetRoster(raw: unknown): FleetRoster | null {
   };
 }
 
-// [FLEET 11] The host's one choice of Ensign, before the voyage. The server
+// The host's one choice of Ensign, before the voyage. The server
 // checks the host, the room and the unlock before calling this; the rule
 // itself only clamps a level the picker could have offered.
 export function setFleetEnsign(roster: FleetRoster, ensign: number): void {

@@ -13,16 +13,16 @@ import { useLocale } from "@/lib/i18n";
  * scrolls, so the title, the close button and the actions stay in reach on a
  * phone held sideways, whatever the content is.
  *
- *   <Dialog open={open} onOpenChange={setOpen}>
- *     <DialogContent size="lg">
- *       <DialogHeader icon={<Ship />}>
- *         <DialogTitle>…</DialogTitle>
- *         <DialogDescription>…</DialogDescription>
- *       </DialogHeader>
- *       <DialogBody>…</DialogBody>
- *       <DialogFooter>…</DialogFooter>
- *     </DialogContent>
- *   </Dialog>
+ * <Dialog open={open} onOpenChange={setOpen}>
+ * <DialogContent size="lg">
+ * <DialogHeader icon={<Ship />}>
+ * <DialogTitle>…</DialogTitle>
+ * <DialogDescription>…</DialogDescription>
+ * </DialogHeader>
+ * <DialogBody>…</DialogBody>
+ * <DialogFooter>…</DialogFooter>
+ * </DialogContent>
+ * </Dialog>
  *
  * The sizes and the paddings live in styles/dialogs.css.
  */

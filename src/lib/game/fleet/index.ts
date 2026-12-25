@@ -1,8 +1,6 @@
-// =====================================================================
-// [FLEET 01] Fleet Voyage, the cooperative mode (docs/FLEET_PLAN.md).
+// Fleet Voyage, the cooperative mode (docs/FLEET_PLAN.md).
 // The one entry point to this folder. Nothing in Classic or Horizon imports
 // it, and unit.fleet.ts checks that this stays true.
-// =====================================================================
 export * from "./tiers";
 export * from "./names";
 export * from "./events";

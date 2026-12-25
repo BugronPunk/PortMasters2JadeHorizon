@@ -39,10 +39,10 @@ export function CaptainLegacyCard({
   legacy: CaptainLegacySummary;
   className?: string;
   compact?: boolean;
-  // [HORIZON 09] Shown where the card opens from the Lobby; the Endgame
+  // Shown where the card opens from the Lobby; the Endgame
   // screen's compact copy leaves it out.
   onOpenAlmanac?: () => void;
-  // [MANIFEST 11: Captain's Rival] The viewer's head to head record with
+  // The viewer's head to head record with
   // this captain, only supplied while both are seated in the same harbor.
   rival?: RivalStanding | null;
 }) {
@@ -74,7 +74,7 @@ export function CaptainLegacyCard({
       stats: legacy.statsByDifficulty?.[`horizon:${key}`],
     },
   ]).filter((t) => t.stats && (t.stats.crowns > 0 || t.stats.bestScore > 0));
-  // [HORIZON 08] The seal ladder per tier. The highest completed seal and the
+  // The seal ladder per tier. The highest completed seal and the
   // next one it opens, read from the Horizon records so a classic voyage on
   // the same tier never touches this row.
   const sealTiers = DIFFICULTY_ORDER.map((key) => ({

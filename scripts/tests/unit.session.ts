@@ -1,4 +1,3 @@
-// =====================================================================
 // Unit tests for the reducer in src/lib/useGameSession.ts. It's a pure
 // function with no React dependency, exported specifically so it can be
 // tested directly here rather than only through a browser (see
@@ -6,7 +5,6 @@
 // version, which proves the toast itself still fires; this file proves
 // the reducer's own contract fast, without a server or a browser).
 // Run with: npx tsx scripts/tests/unit.session.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import { reducer, type SessionState } from "../../src/lib/useGameSession";

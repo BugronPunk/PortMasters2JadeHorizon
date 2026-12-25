@@ -1,4 +1,3 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: moderation actions
 // Everything the admin console can do, as plain database logic with no
 // Next specific import, so the API routes under src/app/api/admin stay
@@ -10,7 +9,6 @@
 // bridge call is last and never awaited on, because the database is
 // already correct by then; dropping a socket is a courtesy to the rest of
 // the room, not what makes the ban real.
-// =====================================================================
 import { timingSafeEqual } from "crypto";
 import type { Prisma } from "../../../generated/prisma";
 import { db } from "../db";
@@ -55,7 +53,7 @@ export class ModerationError extends Error {
 
 type Actor = { id: string; displayName: string; role: Role };
 
-// ========== The admin key ==========
+// The admin key
 
 function configuredKey(): string {
   return (process.env.ADMIN_KEY ?? "").trim();
@@ -75,7 +73,7 @@ export function adminKeyMatches(candidate: string): boolean {
   return timingSafeEqual(expected, given);
 }
 
-// ========== Audit log ==========
+// Audit log
 
 // `client` is the transaction when the entry has to land or fail together
 // with the change it describes, as an import's does.
@@ -128,7 +126,7 @@ export async function listModerationLog(
   }));
 }
 
-// ========== Claiming the seat ==========
+// Claiming the seat
 
 export async function adminSeatTaken(): Promise<boolean> {
   const holder = await db.user.findFirst({
@@ -165,7 +163,7 @@ export async function claimAdminSeat(claimant: {
   return "claimed";
 }
 
-// ========== Reading players ==========
+// Reading players
 
 export type AdminPlayer = {
   id: string;
@@ -229,7 +227,7 @@ export async function listPlayers(opts: {
   };
 }
 
-// ========== Acting on a player ==========
+// Acting on a player
 
 type Subject = {
   id: string;
@@ -363,7 +361,7 @@ export async function deletePlayer(
   return target;
 }
 
-// ========== Acting on several captains at once ==========
+// Acting on several captains at once
 
 export type BulkOutcome = {
   done: Subject[];
@@ -445,7 +443,7 @@ export async function applyToMany(
   return outcome;
 }
 
-// ========== Clearing the log ==========
+// Clearing the log
 
 // Wipes every entry, then writes one more recording that it happened and
 // how much went. A log that can vanish without trace is not an audit log;
@@ -461,7 +459,7 @@ export async function clearModerationLog(actor: Actor): Promise<number> {
   return count;
 }
 
-// ========== Moving the captain roster out and in ==========
+// Moving the captain roster out and in
 // Admin only, enforced by the routes. The file itself, and every rule about
 // what a valid one looks like, lives in ./captainFile.
 

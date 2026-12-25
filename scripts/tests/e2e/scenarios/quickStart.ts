@@ -1,5 +1,4 @@
-// =====================================================================
-// [MANIFEST 17: Quick Start Match] The live queue, end to end.
+// The live queue, end to end.
 //
 // Runs first against a fresh instance so no other scenario's open public
 // room is sitting on the tide. Proves the queue waits alone, pairs two
@@ -7,7 +6,6 @@
 // flow, prefers an existing open harbor with room, stops at four captains,
 // cancels cleanly, and that the Lobby's button drives both the waiting
 // state and entering a matched harbor.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, type RoomSummary } from "../api";
 import { openAuthedPage } from "../browser";

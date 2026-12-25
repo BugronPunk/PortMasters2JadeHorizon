@@ -1,4 +1,3 @@
-// =====================================================================
 // The admin console, driven the way it is actually used: over HTTP with
 // three real accounts against a live instance whose environment carries
 // an ADMIN_KEY (see E2E_ADMIN_KEY in ../server.ts), then once through a
@@ -7,7 +6,6 @@
 // tested in scripts/tests/unit.admin.ts; this checks that the routes wire
 // it up, that a ban really ends a session, that the log records it, and
 // that the captain roster survives an export and an import intact.
-// =====================================================================
 import { readFileSync } from "fs";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, statusOf, uniqueUsername } from "../api";
@@ -348,7 +346,7 @@ export async function run(baseUrl: string): Promise<void> {
     );
   });
 
-  // ---------- The captain roster: export and import ----------
+  // The captain roster: export and import
   // Reads an error reply whole. The client above keeps only the message,
   // and a refused import also lists its problems.
   async function postRaw(client: TestClient, path: string, body: unknown) {

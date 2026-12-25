@@ -6,11 +6,16 @@ import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
   canPay,
+  chartLeads,
   chartOptions,
   chartPreview,
   choosePortOfCall,
+  chooseTerms,
   courseLockedThisRound,
+  describeDemand,
+  hasOrigin,
   isAssessmentChartRound,
+  pendingTerms,
   pendingTiding,
   portGoods,
   resolveTiding,
@@ -19,12 +24,15 @@ import {
   takeTempleCurio,
   templeCurioCost,
   templeShedCost,
+  termsOffered,
+  tidingChoicesFor,
   tidingDraws,
 } from "@/lib/game/engine";
 import {
   burdenById,
   curioById,
   ITEM_NAMES_ZH,
+  originById,
   PORT_NAMES_ZH,
   type Burden,
   type Curio,
@@ -46,6 +54,7 @@ import {
 } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn, localeName } from "@/lib/i18n";
+import { burdenText } from "@/lib/i18n/originText";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
 import { EmptyState, GoodTile, Grid, Notice, SectionLabel } from "../../shared";
@@ -109,7 +118,7 @@ function WatersAhead({
   );
 }
 
-// [HORIZON 02] The Sea Chart: the first screen of every Horizon round. The
+// The Sea Chart: the first screen of every Horizon round. The
 // leg is drawn on the harbor painting, one stop to a round, with a card under
 // it for each port on offer, and the captain picks the round's port of call
 // before the Boon draft opens. The
@@ -137,18 +146,21 @@ export function SeaChart({
   const traitInfo = trait ? CHART_TRAIT_INFO[trait] : null;
   const preview = chartPreview(game);
   const assessment = isAssessmentChartRound(game);
-  // [HORIZON 06] The stop's story. Pending means the card is still open;
+  // The stop's story. Pending means the card is still open;
   // resolved means this round has its record and the course is locked.
   const story = pendingTiding(game);
-  // [HORIZON 07] The Pilgrim reads every share exactly, including the draws
+  // The Pilgrim reads every share exactly, including the draws
   // inside an outcome, which depend on this captain's hold, Burdens and
   // curios.
-  const pilgrimOdds = game.origin === "pilgrim";
+  const pilgrimOdds = hasOrigin(game, "pilgrim");
   const draws = pilgrimOdds ? tidingDraws(game) : undefined;
   const storyRecord = game.tidingHistory.find(
     (r) => r.round === game.currentRound,
   );
   const courseLocked = courseLockedThisRound(game);
+  // The Uncrowned Emperor settles the leg's demand before
+  // anything else on it, so its card stands above the chart.
+  const terms = pendingTerms(game);
 
   if (phaseSync.waiting) {
     return (
@@ -227,6 +239,32 @@ export function SeaChart({
     <div className="pm-phase">
       {heading}
 
+      {terms && (
+        <section className="pm-card" data-tone="gold">
+          <h3 className="text-base font-bold">
+            {zh
+              ? `⚖️ 选定第 ${terms.round} 回合朝廷考核的要求`
+              : `⚖️ Choose what the Round ${terms.round} Assessment demands`}
+          </h3>
+          <Grid min="15rem" className="gap-2">
+            {termsOffered(game, terms).map((demand, i) => (
+              <button
+                key={i}
+                type="button"
+                data-terms-choice={i}
+                data-tone="gold"
+                onClick={() => act((g, l) => chooseTerms(g, i as 0 | 1, l))}
+                className="pm-card px-3 py-2 text-sm font-bold"
+              >
+                <span className="pm-wrap">
+                  {describeDemand(demand, locale)}
+                </span>
+              </button>
+            ))}
+          </Grid>
+        </section>
+      )}
+
       <SeaChartMap game={game} locked={courseLocked} onChoose={choose} />
 
       <ul className="pm-ports">
@@ -281,22 +319,28 @@ export function SeaChart({
                 </p>
               )}
               <div className="grid gap-2">
-                {story.choices.map((c) => {
+                {tidingChoicesFor(game, story).map((c) => {
                   const affordable = canPay(game, tidingChoiceCost(c));
                   return (
                     <button
                       key={c.id}
                       type="button"
                       data-tiding-choice={c.id}
-                      data-tone="amber"
+                      data-tone={c.origin ? "gold" : "amber"}
                       disabled={!affordable}
                       onClick={() =>
                         act((g, l) => resolveTiding(g, ctx, c.id, l))
                       }
                       className="pm-card gap-0.5 px-3 py-2"
                     >
-                      <span className="text-sm font-bold">
+                      <span className="flex flex-wrap items-center justify-between gap-x-3 text-sm font-bold">
                         {tidingChoiceLabel(story, c, locale)}
+                        {c.origin && (
+                          <span className="text-xs text-gold-ink">
+                            {originById(c.origin).icon}{" "}
+                            {tn(originById(c.origin), "name", locale)}
+                          </span>
+                        )}
                       </span>
                       <span className="pm-wrap text-xs text-muted-foreground">
                         {describeTidingChoice(c, pilgrimOdds, locale, draws)}
@@ -366,7 +410,13 @@ export function SeaChart({
 
       <ActionBar
         note={
-          story ? (
+          terms ? (
+            <strong className="text-amber-ink">
+              {zh
+                ? "先选定考核要求，方可启航。"
+                : "Choose the Assessment's demand before setting sail."}
+            </strong>
+          ) : story ? (
             <strong className="text-amber-ink">
               {zh
                 ? "先回应见闻，方可启航。"
@@ -384,7 +434,7 @@ export function SeaChart({
       >
         <ReadyBar ready={phaseSync.ready} members={members} />
         <ForwardButton
-          disabled={!selected || !!story}
+          disabled={!selected || !!story || !!terms}
           onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
         >
           {selected
@@ -425,7 +475,9 @@ function Onward({ game }: { game: GameState }) {
       </>
     );
   }
-  const next = card.leads.map(name).join(zh ? "或" : " or ");
+  const next = chartLeads(game, card)
+    .map(name)
+    .join(zh ? "或" : " or ");
   return zh ? (
     <>
       {here}，随后可前往{next}。
@@ -458,6 +510,7 @@ function PortCard({
   const trait = game.chart?.traits[card.port];
   const info = trait ? CHART_TRAIT_INFO[trait] : null;
   const goods = portGoods(game, card.port);
+  const leads = chartLeads(game, card);
   const open = selected || !locked;
   return (
     <button
@@ -512,10 +565,10 @@ function PortCard({
         </span>
       )}
       <span className="pm-port-leads">
-        {card.leads.length > 0 ? (
+        {leads.length > 0 ? (
           <>
             {zh ? "前方可达" : "Leads on to "}
-            {renderPortList(card.leads, zh ? "或" : " or ", locale)}
+            {renderPortList(leads, zh ? "或" : " or ", locale)}
           </>
         ) : (
           uiString("final_port", locale)
@@ -529,7 +582,7 @@ function bringIntoView(el: HTMLElement | null) {
   el?.scrollIntoView({ block: "nearest" });
 }
 
-// [HORIZON 02] The Temple port's two services: buy one of the two jade
+// The Temple port's two services: buy one of the two jade
 // pieces the keeper sets out, or pay a rite to lift a Burden. Both prices
 // come from the engine, so the button never quotes one figure and charges
 // another, and both are personal like the rest of the chart screen.
@@ -596,7 +649,7 @@ function TempleShop({ game, act }: { game: GameState; act: Act }) {
                   {b.icon} <Term term={b.name}>{tn(b, "name", locale)}</Term>
                 </div>
                 <div className="pm-wrap text-xs text-muted-foreground">
-                  {tn(b, "desc", locale)}
+                  {burdenText(game, b, locale)}
                 </div>
               </div>
               <Button

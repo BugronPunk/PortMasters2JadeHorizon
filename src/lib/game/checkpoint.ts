@@ -1,4 +1,3 @@
-// =====================================================================
 // The one ordered list of phases that make up a synchronized lap of a
 // round. Both the server that records checkpoints and the client that
 // decides whether it has fallen behind read this list, so a new gated
@@ -6,10 +5,9 @@
 //
 // Only these nine are gated; substates like module drafting and
 // swapping, and terminal ones like bankruptcy and endgame, are personal
-// and never become a room checkpoint. [HORIZON 02] A Horizon Voyage
+// and never become a room checkpoint. A Horizon Voyage
 // opens each round on the chart, before the boon draft; a classic
 // voyage never enters "chart", so the extra slot changes nothing for it.
-// =====================================================================
 const CHECKPOINT_PHASE_ORDER = [
   "0",
   "chart",

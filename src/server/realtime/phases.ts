@@ -1,8 +1,6 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: the harbor's phase checkpoint
 // Every captain readies up, and the whole harbor advances together. The
 // Harbor Pulse travels with the advance into the Boon Draft.
-// =====================================================================
 import { db } from "../../lib/db";
 import { roomMemberIds } from "../../lib/rooms";
 import { computeHarborPulse } from "../../lib/game/harborPulse";
@@ -156,7 +154,7 @@ export function createPhaseSync(
         if (roomCheckpoints.get(roomId) !== cp) return;
         roomRoundPulses.set(roomId, { round: cp.round, pulse: harborPulse });
       }
-      // [FLEET 04, 05] What a fleet decided as the room leaves this phase:
+      // What a fleet decided as the room leaves this phase:
       // the shared Assessment settled on a leg's last round, or the round's
       // Formation on the advance out of the Sea Chart, sent with this advance
       // the way the Harbor Pulse is. Nothing, and no field, unless

@@ -1,6 +1,6 @@
 # The Harbor Manifest: eighteen systems for PortMasters 2: Jade Horizon
 
-The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the sixteen that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent. Code comments tagged `[MANIFEST nn]` point back to the entries here.
+The design source for every numbered harbor system. Each entry records the situation the idea answered, what was proposed, why it fit this game rather than a generic one, and, for the fifteen that shipped, how the built version differs from the proposal. [NEW_FEATURES_GUIDE.md](NEW_FEATURES_GUIDE.md) is the player facing companion and covers only what is playable. When the two disagree about what exists, the guide is right about status and this file is right about intent.
 
 The "situation today" paragraphs describe the codebase as it stood when each entry was written, not as it stands now, and are kept because they explain the reasoning. Where the shipped version diverged from the proposal, an "As built" note says so.
 
@@ -317,13 +317,11 @@ New interface. Effort: light. **Shipped, since retired**, with a correction belo
 
 **Why this fits.** It still asks for no new server data. The server already computes and sends everything this needs over `game:status`, exactly as originally proposed; only the actual gap being closed changed, from "there is no glance view at all" to "the glance view that already exists is not always on screen."
 
-**System notes.** `src/components/portmasters/FleetTicker.tsx`, a new component with its own self contained `room:members`/`game:status` subscription, the same pattern `MembersPanel.tsx` already uses rather than threading a second copy of that state down from `GameRoom.tsx`; `GameRoom.tsx` passes it the roster `MembersPanel` already holds. It scrolled sideways inside its line with a fade at the edge, so any number of captains fit. No server change required at all.
-
-**Since retired.** The strip repeated the Crew panel's own figures and crowded the header. On a laptop the Crew panel is now always on screen, on smaller screens it is one tab away, and the faces beside the forward button (`game/ReadyBar.tsx`) show who is ready on every size, so the strip was removed.
+**Since retired.** The strip repeated the Crew panel's own figures and crowded the header. On a laptop the Crew panel is now always on screen, on smaller screens it is one tab away, and the faces beside the forward button (`src/components/portmasters/game/ReadyBar.tsx`) show who is ready on every size, so the strip was removed.
 
 ## Suggested order of work
 
-Every entry is now resolved. Sixteen shipped: 01 through 07, 09, 10, 11, 13 through 18. Entry 08, Trading Houses, is superseded by Captain Origins, and entry 12, Voyage Chronicle, is closed because the Almanac already keeps the voyage record it proposed. The waves and dependency table that once sequenced the remaining work are therefore retired.
+Every entry is now resolved. Fifteen shipped: 01 through 07, 09, 10, 11, and 13 through 17. Entry 08, Trading Houses, is superseded by Captain Origins; entry 12, Voyage Chronicle, is closed because the Almanac already keeps the voyage record it proposed; and entry 18, Fleet Ticker, is retired in favor of the Crew panel and the ready faces beside the forward button. The waves and dependency table that once sequenced the remaining work are therefore retired.
 
 The Ledger Integrity Pass (entry 13) shipped before Ages of the Ledger and Captain's Rival, as its ordering note asked, so both account level systems already ignore forged captains. Partial Sight followed Backing's dropped trust gate, House Rally was rebuilt on Captain Origins after Trading Houses was superseded, Ages of the Ledger settled on a two week UTC cadence, and Quick Start Match resolved its eligibility rule in favor of any open public harbor below the four captain cap.
 

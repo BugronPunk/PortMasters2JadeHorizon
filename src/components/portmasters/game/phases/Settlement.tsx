@@ -7,23 +7,29 @@ import { QuantityInput } from "@/components/ui/quantityInput";
 import { WORKER_TYPES, edictById } from "@/lib/game/constants";
 import { useLocale, tn } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
+import { entityNameZh } from "@/lib/i18n/pricingText";
 import { uiString } from "@/lib/i18n/strings";
 import { roundsFor } from "@/lib/game/difficulty";
 import {
-  arrearsDue,
   assessmentGoldNeeded,
   currentAssessment,
-  describeArrears,
+  activeChartTrait,
+  activeEdict,
   describeDemand,
+  describeDues,
   escortAvailable,
   escortCost as escortCostFor,
   finishSettlement,
   fleetEscortCoversPort,
   fleetEscortNear,
   getHireCost,
+  hasModule,
   hireEscort,
   maintenanceDue,
-  raidChance,
+  maintenanceExtras,
+  raidOutcome,
+  raidRisk,
+  raidsTwice,
   resolvePirateAttack,
   scaledDemand,
 } from "@/lib/game/engine";
@@ -50,18 +56,25 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const escortCost = escortCostFor(game);
-  const raidPct = Math.round(raidChance(game) * 100);
+  const risk = raidRisk(game);
+  const raidPct = Math.round(risk * 100);
+  // With no raid to fear, sailing on is the plain choice and says so.
+  const safe = risk === 0;
+  // Under Twice Woken the pirates look a second time.
+  const twice = !safe && raidsTwice(game);
+  const raid = raidOutcome(game);
+  const windGuards = activeChartTrait(game) === "divine_wind";
   const leak = game.brokerTippedPirates;
-  // [HORIZON 03] The Admiralty Envoy closes the harbor to escorts this round.
+  // The Admiralty Envoy closes the harbor to escorts this round.
   const canEscort = escortAvailable(game);
-  // [FLEET 07] A Warship's escort covers the ships still in port when it is
+  // A Warship's escort covers the ships still in port when it is
   // hired, so a fleetmate beside it is told to wait for it, or that it is done.
   const fleetCover = fleetEscortCoversPort(game)
     ? uiString("fleet_escort_covers", locale)
     : canEscort && fleetEscortNear(game)
       ? uiString("fleet_escort_near", locale)
       : null;
-  // [HORIZON 03] The escort is paid from the same purse the Assessment checks
+  // The escort is paid from the same purse the Assessment checks
   // once wages and maintenance are paid. Say so when the fee would decide the
   // result, or when the captain is short of it either way.
   const goldNeeded = assessmentGoldNeeded(game);
@@ -93,18 +106,29 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
         title={zh ? "前方海盗出没" : "Pirate Waters Ahead"}
         lead={
           zh
-            ? "本回合费用结算前，你的船队需要穿越险域。雇佣护航可确保安全通过，或冒险省下这笔钱。"
-            : "Before this round's bills come due, your ship has to clear open water. Hire an escort to sail through safely, or risk it and save the Gold."
+            ? safe
+              ? "本回合费用结算前，你的船队需要穿越险域。"
+              : "本回合费用结算前，你的船队需要穿越险域。雇佣护航可确保安全通过，或冒险省下这笔钱。"
+            : safe
+              ? "Before this round's bills come due, your ship has to clear open water."
+              : "Before this round's bills come due, your ship has to clear open water. Hire an escort to sail through safely, or risk it and save the Gold."
         }
       />
-      {(leak || assessmentNote || fleetCover) && (
+      {(leak || assessmentNote || fleetCover || windGuards) && (
         <div className="grid w-full max-w-[44rem] gap-2 text-left">
           {fleetCover && (
             <Notice tone="jade" icon="🛡️" data-fleet-escort>
               {fleetCover}
             </Notice>
           )}
-          {leak && (
+          {windGuards && (
+            <Notice tone="jade" icon="🌪️">
+              {zh
+                ? "神风守着这片海湾，本回合海盗袭扰不到此处，无需雇佣护航。"
+                : "The Divine Wind guards this bay. No raid can reach you this round, so there is no need for an escort."}
+            </Notice>
+          )}
+          {leak && !windGuards && (
             <Notice tone="amber" icon="🕵️">
               {zh
                 ? "有牙行暗通海盗泄露了你的位置，袭扰概率已计入。"
@@ -150,7 +174,7 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
           <Button
             size="lg"
             className="w-full"
-            variant={canEscort ? "default" : "secondary"}
+            variant={canEscort && !safe ? "default" : "secondary"}
             disabled={!canEscort}
             onClick={() => act((g, l) => hireEscort(g, l))}
           >
@@ -160,26 +184,48 @@ function PirateAttack({ game, act }: { game: GameState; act: Act }) {
               : uiString("escorts_forbidden", locale)}
           </Button>
         </div>
-        <div className="pm-card" data-tone="rose">
+        <div className="pm-card" data-tone={safe ? "jade" : "rose"}>
           <StatTile
-            tone="rose"
-            icon={<Skull />}
+            tone={safe ? "jade" : "rose"}
+            icon={safe ? <ShieldCheck /> : <Skull />}
             label={zh ? "海盗发现你的概率" : "Chance pirates find you"}
             value={`${raidPct}%`}
           />
           <p className="pm-wrap flex-1 text-xs text-muted-foreground">
-            {zh
-              ? "一旦被发现，海盗会夺走你船上的全部金币。"
-              : "If they do, they take all the Gold you have aboard."}
+            {twice &&
+              (zh
+                ? "海寇再袭：海盗会搜寻两次，两次均已计入。"
+                : "Twice Woken: they look twice, and both looks are counted. ")}
+            {safe
+              ? zh
+                ? "本回合没有海盗能找到你，金币分文无忧。"
+                : "No pirates can find you this round, so your Gold is safe."
+              : raid.left > 0
+                ? zh
+                  ? `草船借箭：海盗若来，分文夺不走，留下的箭还能卖得 ${raid.left} 金币。`
+                  : `Borrowed Arrows: if they do, they take nothing, and their arrows sell for ${raid.left} Gold.`
+                : hasModule(game, "watertight_bulkheads")
+                  ? zh
+                    ? `一旦被发现，水密隔舱只容海盗夺走你一半的金币，即 ${raid.taken} 金币。`
+                    : `If they do, your Watertight Bulkheads hold them to half your Gold: ${raid.taken}.`
+                  : zh
+                    ? "一旦被发现，海盗会夺走你船上的全部金币。"
+                    : "If they do, they take all the Gold you have aboard."}
           </p>
           <Button
             size="lg"
             className="w-full"
-            variant="secondary"
+            variant={safe ? "default" : "secondary"}
             onClick={() => act((g, l) => resolvePirateAttack(g, l))}
           >
-            <Skull />
-            {zh ? "冒险出航" : "Set Sail Anyway"}
+            {safe ? <ShieldCheck /> : <Skull />}
+            {safe
+              ? zh
+                ? "扬帆启航"
+                : "Set Sail"
+              : zh
+                ? "冒险出航"
+                : "Set Sail Anyway"}
           </Button>
         </div>
       </Grid>
@@ -202,14 +248,9 @@ function SettlementBills({
   phaseSync: PhaseSync;
   members: PublicUser[];
 }) {
-  // One pass over the whole roster, deliberately mirroring payWages in
-  // engine.ts rather than listing artisans by hand. This screen used to total
-  // only the three founding types, so once a charter opened a Coppersmith,
-  // Potter, Perfumer or Jeweler, the bill shown here was lower than the bill
-  // actually charged a moment later. That also silently gated the aid request
-  // below, since canAfford decides whether it appears at all: a captain who
-  // genuinely could not pay was told they could, never got the chance to ask
-  // the harbor for help, and went bankrupt anyway.
+  // One pass over the whole roster, mirroring payWages in engine.ts rather
+  // than listing artisans by hand. canAfford below decides whether the aid
+  // request appears, so the total must include every artisan type.
   const { locale } = useLocale();
   const zh = locale === "zh";
   const roster = WORKER_TYPES.map((w) => (game.workers[w.id] ?? []).length);
@@ -218,25 +259,26 @@ function SettlementBills({
     0,
   );
   const nWorkers = roster.reduce((sum, n) => sum + n, 0);
-  // [HORIZON 04] The figure the round actually charges: the Lacquered Hull
+  // The figure the round actually charges: the Lacquered Hull
   // curio lowers maintenance, and the bill shown has to match the bill paid.
   const maintCost = maintenanceDue(game);
+  const extras = maintenanceExtras(game);
   const totalDue = wagesDue + maintCost;
   const canAfford = game.money >= totalDue;
   const balanceAfter = game.money - totalDue;
 
-  // [HORIZON 03] The Imperial Assessment falls due after these bills, so the
+  // The Imperial Assessment falls due after these bills, so the
   // demand is shown here, where the captain can still do something about it.
   const assessment = currentAssessment(game);
   const assessmentDemand = assessment ? scaledDemand(game, assessment) : null;
-  const assessmentEdict = assessment ? edictById(assessment.edict) : undefined;
+  const assessmentEdict = edictById(activeEdict(game));
 
   const myRequest = aid.requests.find((r) => r.fromUserId === myUserId);
   const otherRequests = aid.requests.filter((r) => r.fromUserId !== myUserId);
   const shortfall = Math.max(1, totalDue - game.money);
   const [requestAmount, setRequestAmount] = useState(shortfall);
 
-  // [MANIFEST 05: Backing] Only a loan neither side of, and not already
+  // Only a loan neither side of, and not already
   // backed by someone else, is actually mine to back.
   const backableLoans = backing.loans.filter(
     (l) => l.borrowerId !== myUserId && l.lenderId !== myUserId && !l.backerId,
@@ -294,23 +336,16 @@ function SettlementBills({
             <span>
               🔧{" "}
               <Term term="Maintenance">{uiString("maintenance", locale)}</Term>
-              {game.maintenancePenalty > 0 && (
-                <span className="block text-xs">
-                  {zh ? (
-                    <>
-                      ↳ 基础 {game.fixedCost} 金币 +{" "}
-                      <Term term="Overdrive Engine">超载引擎</Term>罚金{" "}
-                      {game.maintenancePenalty} 金币
-                    </>
-                  ) : (
-                    <>
-                      ↳ Base {game.fixedCost} Gold +{" "}
-                      <Term term="Overdrive Engine">Overdrive Engine</Term>{" "}
-                      penalty {game.maintenancePenalty} Gold
-                    </>
-                  )}
+              {extras.map((extra) => (
+                <span key={extra.name} className="block text-xs">
+                  ↳{" "}
+                  <Term term={extra.name}>
+                    {zh ? (entityNameZh(extra.name) ?? extra.name) : extra.name}
+                  </Term>{" "}
+                  {extra.gold > 0 ? `+${extra.gold}` : `−${-extra.gold}`}{" "}
+                  {uiString("gold", locale)}
                 </span>
-              )}
+              ))}
             </span>
             <span className="pm-num">
               {maintCost} {uiString("gold", locale)}
@@ -373,11 +408,14 @@ function SettlementBills({
             <p className="pm-wrap text-sm font-semibold">
               {describeDemand(assessmentDemand, locale)}
             </p>
-            {arrearsDue(game) > 0 && (
-              <p className="pm-wrap text-sm font-semibold text-vermilion-ink">
-                {describeArrears(arrearsDue(game), locale)}
+            {describeDues(game, locale).map((line) => (
+              <p
+                key={line}
+                className="pm-wrap text-sm font-semibold text-vermilion-ink"
+              >
+                {line}
               </p>
-            )}
+            ))}
             <p className="pm-wrap text-xs text-muted-foreground">
               {zh
                 ? "在工钱和维护费结算后检查。"
@@ -396,7 +434,7 @@ function SettlementBills({
           </section>
         )}
 
-        {/* [HORIZON 01] A solo voyage has no harbor to ask for aid, and
+        {/* A solo voyage has no harbor to ask for aid, and
             nobody to back or be backed by, so none of these boards exist
             there. */}
         {!game.solo && !canAfford && (

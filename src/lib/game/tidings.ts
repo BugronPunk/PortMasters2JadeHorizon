@@ -1,26 +1,21 @@
-// =====================================================================
-// [HORIZON 06] Tidings: short stories at sea, each with a choice.
+// Tidings: short stories at sea, each with a choice.
 //
-// Some chart stops carry a Tiding marker. Choosing the port opens a
-// parchment card on the Sea Chart screen, before the round's Boon draft,
-// and the captain picks one of two or three answers. Every outcome is
-// written here as data: a weight, the line the ledger records, and the
-// effects the engine applies (see resolveTiding in ./engine/horizon).
-// The odds word on screen is derived from the weights, so a captain is
-// never shown a chance the roll does not use.
+// Choosing a chart port with a Tiding marker opens a parchment card on the
+// Sea Chart screen, before the round's Boon draft, and the captain picks one
+// of two or three answers. Outcomes are data here: weight, ledger line, and
+// effects applied by resolveTiding in ./engine/horizon. The odds word on
+// screen is derived from the weights.
 //
-// A story is authored for one leg, and its tier gates the goods it may
-// name: a Fair Winds voyage never meets a story about pearls. The table
-// is plain data with no engine imports, so both the engine and the screen
-// can read it without a cycle.
-// =====================================================================
+// A story is authored for one leg and its tier gates the goods it may name.
+// Plain data with no engine imports so engine and screen can both read it.
 import {
   ITEM_NAMES_ZH,
   burdenById,
   countedGood,
   workerType,
+  type OriginId,
 } from "./constants";
-// [BILINGUAL] The Chinese story text, keyed by the same ids.
+// The Chinese story text, keyed by the same ids.
 import { TIDINGS_ZH } from "./tidings.zh";
 import type {
   Tiding,
@@ -30,9 +25,8 @@ import type {
   TidingOutcome,
 } from "./types";
 
-// The odds words the card shows. Thresholds match the plan's plain
-// language rule: a likely outcome is better than even, a possible one is
-// a real chance, and a rare one is a long shot. [HORIZON 07] The Pilgrim
+// The odds words the card shows: a likely outcome is better than even, a
+// possible one is a real chance, and a rare one is a long shot. The Pilgrim
 // has read these waters before and sees the exact share instead.
 export function oddsWord(
   weight: number,
@@ -76,7 +70,7 @@ function evenShare(count: number): string {
 
 // One plain phrase per effect, built from the same data the engine applies,
 // so a card can never promise a stake the resolution does not pay.
-// [HORIZON 07] With exact set (the Pilgrim) the phrase also gives the odds of
+// With exact set (the Pilgrim) the phrase also gives the odds of
 // any draw inside the effect: which good a haul lands on, which goods a loss
 // can take, which curio is won, and which Burden a rite lifts. The last
 // three depend on the captain's own state, read from draws when given.
@@ -284,7 +278,7 @@ function paysBack(o: TidingOutcome): boolean {
   );
 }
 
-// [BILINGUAL] Story text, choice labels and resolved outcome lines in the
+// Story text, choice labels and resolved outcome lines in the
 // chosen tongue, falling back to English when a translation is missing.
 export function tidingTitle(story: Tiding, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
@@ -340,6 +334,14 @@ const choice = (
   ...outcomes: TidingOutcome[]
 ): TidingChoice => ({ id, label, outcomes });
 
+// An answer only one origin has.
+const answerOf = (
+  origin: OriginId,
+  id: string,
+  label: string,
+  ...outcomes: TidingOutcome[]
+): TidingChoice => ({ id, label, outcomes, origin });
+
 const tiding = (
   id: string,
   title: string,
@@ -349,10 +351,13 @@ const tiding = (
   ...choices: TidingChoice[]
 ): Tiding => ({ id, title, text, legs: [leg], tier, choices });
 
-// The launch set: eight stories per leg, larger stakes as the voyage goes
-// on. A choice may carry a Burden, which is the price of power at sea.
+// Ten stories per leg, larger stakes as the voyage goes on. A choice may carry
+// a Burden, which is the price of power at sea. The last two of each leg
+// belong to the higher Renown levels, and each of them keeps one answer for a
+// single Captain Origin. Every story has an answer that costs nothing, since
+// Set Sail waits until it is given.
 export const TIDINGS: Tiding[] = [
-  // ========== Leg one: the home coast ==========
+  // Leg one: the home coast
   tiding(
     "drifted_junk",
     "The Drifted Junk",
@@ -587,7 +592,82 @@ export const TIDINGS: Tiding[] = [
     choice("pass_by", "Pass by", out(100, "The bell fades behind you.")),
   ),
 
-  // ========== Leg two: the kiln coast ==========
+  tiding(
+    "falling_star",
+    "The Falling Star",
+    1,
+    0,
+    "A star falls hissing into the shallows and lies there glowing, green through the water.",
+    choice(
+      "dive",
+      "Dive for it",
+      out(50, "It is sky iron, and a swordsmith pays well for it.", {
+        kind: "gold",
+        amount: 40,
+      }),
+      out(50, "The water is near boiling, and your diver needs a healer.", {
+        kind: "gold",
+        amount: -12,
+      }),
+    ),
+    choice(
+      "chart_it",
+      "Mark where it fell",
+      out(100, "The court astronomers thank you by name.", {
+        kind: "reputation",
+        amount: 6,
+      }),
+    ),
+    answerOf(
+      "star_reader",
+      "read_it",
+      "Read its omen aloud",
+      out(
+        100,
+        "You name the star before it cools, and the whole wharf pays to hear what it means.",
+        { kind: "gold", amount: 30 },
+        { kind: "reputation", amount: 8 },
+      ),
+    ),
+  ),
+  tiding(
+    "dragon_messenger",
+    "The Dragon's Messenger",
+    1,
+    0,
+    "A turtle older than the harbor surfaces beside your hull, a red lacquered bill tied to its shell.",
+    choice(
+      "settle",
+      "Settle the bill",
+      out(
+        100,
+        "The turtle bows, and fishermen all along the coast hear that you pay what you owe.",
+        { kind: "gold", amount: -10 },
+        { kind: "reputation", amount: 24 },
+      ),
+    ),
+    choice(
+      "send_back",
+      "Send it back unopened",
+      out(75, "The turtle sighs and sinks out of sight."),
+      out(25, "A wave with a temper of its own sweeps the deck.", {
+        kind: "lose_goods",
+        pool: ["Hemp", "Silk", "Tea", "Linen Clothes", "Cotton Clothes"],
+        qty: 2,
+      }),
+    ),
+    answerOf(
+      "dragon_debtor",
+      "old_account",
+      "Greet an old creditor",
+      out(
+        100,
+        "The bill is made out to you, and for once it is a refund. The Dragon King's clerks do make mistakes.",
+        { kind: "gold", amount: 25 },
+      ),
+    ),
+  ),
+  // Leg two: the kiln coast
   tiding(
     "kiln_barge",
     "The Kiln Barge",
@@ -821,7 +901,98 @@ export const TIDINGS: Tiding[] = [
     choice("refuse", "Refuse", out(100, "She says she understands.")),
   ),
 
-  // ========== Leg three: the far waters ==========
+  tiding(
+    "paper_kite_fleet",
+    "The Paper Kite Fleet",
+    2,
+    1,
+    "Children on the breakwater fly kites built like your own ships, each one sailing better than the last.",
+    choice(
+      "buy_all",
+      "Buy every kite",
+      out(
+        100,
+        "You come into port with a sky full of paper sails, and the crowd roars.",
+        { kind: "gold", amount: -12 },
+        { kind: "reputation", amount: 10 },
+      ),
+    ),
+    choice(
+      "wager",
+      "Race them for a wager",
+      out(55, "Your kite is the last one flying, and the fathers pay up.", {
+        kind: "gold",
+        amount: 30,
+      }),
+      out(45, "A gust takes your kite, and two crates along with it.", {
+        kind: "lose_goods",
+        pool: [
+          "Hemp",
+          "Silk",
+          "Tea",
+          "Porcelain Clay",
+          "Copper Ore",
+          "Linen Clothes",
+          "Cotton Clothes",
+        ],
+        qty: 2,
+      }),
+    ),
+    answerOf(
+      "wind_keeper",
+      "lend_a_wind",
+      "Lend them a wind",
+      out(
+        100,
+        "You loosen one knot, and every kite on the coast climbs out of sight. The children tell everyone who did it.",
+        { kind: "reputation", amount: 20 },
+      ),
+    ),
+  ),
+  tiding(
+    "petition_box",
+    "The Petition Box",
+    2,
+    1,
+    "A bronze petition box stands at the harbor gate, rusted shut. A farmer asks you to carry her complaint to the capital instead.",
+    choice(
+      "carry_it",
+      "Carry it to court",
+      out(
+        100,
+        "The magistrate falls, and his friends learn your name.",
+        { kind: "reputation", amount: 18 },
+        { kind: "burden", burden: "under_watch" },
+      ),
+    ),
+    choice(
+      "sell_it",
+      "Sell it to the magistrate",
+      out(
+        100,
+        "He burns it in front of you and counts out the coins himself.",
+        { kind: "gold", amount: 35 },
+        { kind: "burden", burden: "ill_repute" },
+      ),
+    ),
+    choice(
+      "leave_it",
+      "Hand it back",
+      out(100, "She thanks you for reading it, which nobody else had done."),
+    ),
+    answerOf(
+      "exiled_minister",
+      "draft_it",
+      "Write it in proper form",
+      out(
+        100,
+        "You know whose desk it must reach, and the one phrase he cannot ignore.",
+        { kind: "gold", amount: 15 },
+        { kind: "reputation", amount: 20 },
+      ),
+    ),
+  ),
+  // Leg three: the far waters
   tiding(
     "pearl_wreck",
     "The Pearl Diver's Wreck",
@@ -1076,5 +1247,89 @@ export const TIDINGS: Tiding[] = [
       }),
     ),
     choice("decline", "Decline", out(100, "You leave the rival to the race.")),
+  ),
+  tiding(
+    "the_qilin",
+    "The Qilin",
+    3,
+    2,
+    "An envoy needs passage for a gift to the Emperor: a tall, spotted beast that eats from the masthead. He swears it is a qilin.",
+    choice(
+      "carry",
+      "Give it passage",
+      out(
+        100,
+        "It eats every awning aboard, but the whole coast turns out to see it land.",
+        { kind: "gold", amount: -25 },
+        { kind: "reputation", amount: 35 },
+      ),
+    ),
+    choice(
+      "show",
+      "Show it for coin first",
+      out(60, "The line of paying guests runs the length of the wharf.", {
+        kind: "gold",
+        amount: 60,
+      }),
+      out(
+        40,
+        "The envoy finds out, and his complaint travels faster than you do.",
+        { kind: "gold", amount: -20 },
+        { kind: "burden", burden: "ill_repute" },
+      ),
+    ),
+    answerOf(
+      "uncrowned_emperor",
+      "homage",
+      "Accept its homage",
+      out(
+        100,
+        "The beast folds its long legs and kneels to you, and nobody on that deck will ever forget it.",
+        { kind: "gold", amount: 30 },
+        { kind: "reputation", amount: 20 },
+      ),
+    ),
+  ),
+  tiding(
+    "last_heirloom",
+    "The Last Heirloom",
+    3,
+    2,
+    "An old palace servant unwraps her bundle. Inside, folded in court silk, lies the last jade of a house that no longer stands.",
+    choice(
+      "buy_it",
+      "Buy the jade",
+      out(
+        100,
+        "She counts the coins twice and does not look back.",
+        { kind: "gold", amount: -60 },
+        { kind: "curio" },
+      ),
+    ),
+    choice(
+      "pay_passage",
+      "Pay her passage home",
+      out(
+        100,
+        "She keeps the jade, and tells your name to everyone who asks about it.",
+        { kind: "gold", amount: -10 },
+        { kind: "reputation", amount: 24 },
+      ),
+    ),
+    choice(
+      "wish_well",
+      "Wish her well",
+      out(100, "She ties the bundle shut and thanks you for looking."),
+    ),
+    answerOf(
+      "fallen_prince",
+      "show_face",
+      "Let her see your face",
+      out(
+        100,
+        "She has not bowed to anyone in eleven years. She presses the jade into your hands and will not hear of payment.",
+        { kind: "curio" },
+      ),
+    ),
   ),
 ];

@@ -1,10 +1,8 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: request auth helper for API routes
 // Reads the session cookie and returns the signed in captain, or null.
 // Imports next/headers, so this is for route handlers only; the socket
 // server in src/server/realtime.ts reads the cookie off the handshake
 // itself and goes straight to getUserFromToken.
-// =====================================================================
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import type { z } from "zod";

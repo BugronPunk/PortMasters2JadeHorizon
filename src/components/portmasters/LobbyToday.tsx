@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { AgeBanner } from "./AgeBanner";
 import { Term } from "./Term";
 
-// [HORIZON 10] The day's voyage: one attempt, the same waters for everyone.
+// The day's voyage: one attempt, the same waters for everyone.
 // Under it stands the Age of the week, which holds for every voyage.
 export function DailyCard({
   daily,
@@ -97,7 +97,10 @@ function Waters({ daily }: { daily: DailyResponse }) {
           : `${waters}. ${progress.legsCleared} leg${progress.legsCleared === 1 ? "" : "s"} cleared, ${progress.reputation} Reputation.`}
       </p>
     );
-  const demand = first && zh ? first.descriptionZh : first?.description;
+  // Each one's kind, Tribute or Levy, only repeats what the demand says.
+  const demand = (zh ? first?.descriptionsZh : first?.descriptions)
+    ?.map((d) => d.replace(/^[^:：]+[:：]\s*/, ""))
+    .join(zh ? "，或 " : ", or ");
   return (
     <div className="pm-wrap">
       <p>
@@ -112,14 +115,15 @@ function Waters({ daily }: { daily: DailyResponse }) {
           {zh
             ? `第 ${first.round} 回合考核：`
             : `Round ${first.round} Assessment: `}
-          {/* Its kind, Tribute or Levy, only repeats what the demand says. */}
-          {demand.replace(/^[^:：]+[:：]\s*/, "")}
+          {demand}
         </p>
       )}
-      {first && (
+      {first?.edict && (
         <p>
           {zh ? "敕令：" : "Edict: "}
           <Term term={first.edict.name}>{tn(first.edict, "name", locale)}</Term>
+          {!first.edictBinds &&
+            (zh ? "，对你无效" : ", which does not bind you")}
         </p>
       )}
     </div>

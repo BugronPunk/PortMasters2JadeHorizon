@@ -1,8 +1,6 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: the Barter board
 // Open offers live in memory only: they are cleared the moment the harbor
 // leaves the Barter phase. A direct offer reaches just its two captains.
-// =====================================================================
 import { db } from "../../lib/db";
 import type { BarterOffer } from "../../lib/realtimeTypes";
 import {

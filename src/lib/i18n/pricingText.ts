@@ -1,4 +1,4 @@
-// [BILINGUAL] Price breakdown labels at render time. The explain functions
+// Price breakdown labels at render time. The explain functions
 // in engine/pricing.ts stay locale free; the tooltips translate the labels
 // they return.
 import type { Locale } from "./index";
@@ -8,6 +8,7 @@ import {
   CURIOS,
   EDICTS,
   MODULES,
+  ORIGINS,
   TRADE_LINES,
   WORKER_TYPES,
 } from "@/lib/game/constants";
@@ -26,6 +27,7 @@ const MODULE_NAMES = nameMap(MODULES);
 const CURIO_NAMES = nameMap(CURIOS);
 const EDICT_NAMES = nameMap(EDICTS);
 const BURDEN_NAMES = nameMap(BURDENS);
+const ORIGIN_NAMES = nameMap(ORIGINS);
 const LINE_NAMES = nameMap(TRADE_LINES);
 const TRAIT_NAMES = new Map(
   Object.values(CHART_TRAIT_INFO)
@@ -131,7 +133,7 @@ function translate(label: string): string | null {
 
 // Named content in a tooltip or quote, resolved to its Chinese name when it
 // has one. Used for order bonus rows, which name a boon, module, curio,
-// burden, chart trait, trade line or edict. Trade lines and edicts appear
+// burden, captain origin, chart trait, trade line or edict. Trade lines and edicts appear
 // with their display suffix here, so the row reads the same name as the
 // badge or status panel beside it.
 export function entityNameZh(name: string): string | undefined {
@@ -150,6 +152,7 @@ export function entityNameZh(name: string): string | undefined {
     MODULE_NAMES.get(name) ??
     CURIO_NAMES.get(name) ??
     BURDEN_NAMES.get(name) ??
+    ORIGIN_NAMES.get(name) ??
     TRAIT_NAMES.get(name) ??
     EDICT_NAMES.get(name)
   );

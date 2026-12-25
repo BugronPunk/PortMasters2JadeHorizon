@@ -94,7 +94,7 @@ export function AuthScreen({
         </div>
 
         {/* Each form is centered by its own height, so the card glides to its
-            place instead of jumping when a captain changes their mind. */}
+ place instead of jumping when a captain changes their mind. */}
         <motion.section
           layout="position"
           transition={{ duration: 0.24, ease: "easeOut" }}

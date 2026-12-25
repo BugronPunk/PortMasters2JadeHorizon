@@ -1,6 +1,4 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: REST API helpers (typed fetch wrappers)
-// =====================================================================
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import type { AlmanacEntry } from "@/lib/game/almanac";
@@ -30,14 +28,14 @@ export type RoomSummary = {
   isPublic: boolean;
   started: boolean;
   difficulty: Difficulty;
-  // [HORIZON 01] The voyage mode, and whether this is a solo voyage.
+  // The voyage mode, and whether this is a solo voyage.
   mode: VoyageMode;
   solo: boolean;
-  // [HORIZON 07] A solo room's Captain Origin, null everywhere else.
+  // A solo room's Captain Origin, null everywhere else.
   origin: string | null;
-  // [HORIZON 08] The room's Jade Seal, 0 for none.
+  // The room's Jade Seal, 0 for none.
   seal: number;
-  // [HORIZON 10] Whether every captain shares one Sea Chart, and the UTC day
+  // Whether every captain shares one Sea Chart, and the UTC day
   // key when this room is a Daily Voyage (null otherwise).
   sharedChart: boolean;
   dailyKey: string | null;
@@ -47,14 +45,14 @@ export type RoomSummary = {
   members: Array<PublicUser & { joinedAt: string }>;
 };
 
-// [MANIFEST 17: Quick Start Match] The status returned by the quick start
+// The status returned by the quick start
 // queue endpoints. "waiting" while queued, "matched" with the harbor to enter.
 type QuickStartStatus =
   | { status: "idle" }
   | { status: "waiting" }
   | { status: "matched"; room: RoomSummary };
 
-// [HORIZON 09] The Almanac's voyage page and its progress counts. The
+// The Almanac's voyage page and its progress counts. The
 // catalogue shape itself comes from the shared almanac module, so the client
 // and the server can never disagree about an entry's name or unlock level.
 export type AlmanacPageEntry = AlmanacEntry & {
@@ -90,20 +88,20 @@ export type AlmanacResponse = {
   entries: AlmanacPageEntry[];
   counts: { seen: number; used: number; total: number };
   schedule: string[];
-  // [BILINGUAL] The same schedule lines in Chinese.
+  // The same schedule lines in Chinese.
   scheduleZh?: string[];
   voyages: AlmanacVoyage[];
 };
 
-// [HORIZON 10] Today's Daily Voyage, this captain's one attempt, and the
+// Today's Daily Voyage, this captain's one attempt, and the
 // board among captains they have sailed with.
 type DailyAssessmentPreview = {
   round: number;
   leg: number;
-  demand: unknown;
-  description: string;
-  descriptionZh?: string;
-  edict: {
+  // One demand, or the two the Uncrowned Emperor chooses from.
+  descriptions: string[];
+  descriptionsZh: string[];
+  edict?: {
     id: string;
     name: string;
     nameZh?: string;
@@ -111,6 +109,8 @@ type DailyAssessmentPreview = {
     desc: string;
     descZh?: string;
   };
+  // False for the Uncrowned Emperor, whom no Edict binds.
+  edictBinds: boolean;
 };
 
 export type DailyBoardRow = {
@@ -267,7 +267,7 @@ export const api = {
     mode?: VoyageMode;
     solo?: boolean;
     origin?: string;
-    // [HORIZON 08, 10] A Horizon room's seal and, for multiplayer, whether
+    // A Horizon room's seal and, for multiplayer, whether
     // every captain shares one Sea Chart.
     seal?: number;
     sharedChart?: boolean;
@@ -286,7 +286,7 @@ export const api = {
   joinRoomByCode: (code: string) =>
     post<{ room: RoomSummary }>("/api/rooms/join", { code }),
   leaveRoom: (id: string) => post<{ ok: true }>(`/api/rooms/${id}/leave`),
-  // [MANIFEST 17: Quick Start Match] Queue for an open public harbor.
+  // Queue for an open public harbor.
   quickStartJoin: () => post<QuickStartStatus>("/api/quickstart"),
   quickStartStatus: () => jfetch<QuickStartStatus>("/api/quickstart"),
   quickStartLeave: () =>
@@ -338,21 +338,21 @@ export const api = {
       "/api/legacy/batch",
       { userIds },
     ),
-  // [MANIFEST 11: Captain's Rival] Head to head line with another captain,
+  // Head to head line with another captain,
   // only while both are seated in the same harbor.
   getRival: (roomId: string, userId: string) =>
     jfetch<{ rival: RivalStanding | null }>(
       `/api/rivals/${encodeURIComponent(userId)}?roomId=${encodeURIComponent(roomId)}`,
     ),
 
-  // [HORIZON 09] The Almanac: read the whole book, then post the
+  // The Almanac: read the whole book, then post the
   // discoveries a game state produced. The server merges them into the
   // account's stored book.
   getAlmanac: () => jfetch<AlmanacResponse>("/api/almanac"),
   discoverAlmanac: (seen: string[], used: string[]) =>
     post<{ ok: true }>("/api/almanac", { seen, used }),
 
-  // [HORIZON 10] The Daily Voyage. GET is safe to poll; POST starts the one
+  // The Daily Voyage. GET is safe to poll; POST starts the one
   // attempt and is refused once the day's row exists.
   getDaily: () => jfetch<DailyResponse>("/api/daily"),
   startDaily: () => post<{ room: RoomSummary }>("/api/daily"),

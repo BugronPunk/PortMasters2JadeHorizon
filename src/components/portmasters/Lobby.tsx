@@ -94,7 +94,7 @@ export function Lobby({
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(
     null,
   );
-  // [HORIZON 10] Today's Daily Voyage and this captain's attempt at it.
+  // Today's Daily Voyage and this captain's attempt at it.
   const [daily, setDaily] = useState<DailyResponse | null>(null);
   const [dailyBusy, setDailyBusy] = useState(false);
 
@@ -241,7 +241,7 @@ export function Lobby({
     };
   }, [day]);
 
-  // [HORIZON 10] Today's Daily Voyage card. The day is fixed by the server's
+  // Today's Daily Voyage card. The day is fixed by the server's
   // UTC clock, so one fetch a day is the whole truth until tomorrow; a
   // failed fetch simply leaves the card out rather than blocking the Lobby.
   useEffect(() => {
@@ -352,7 +352,7 @@ export function Lobby({
       uiString("harbor_master_silent", "zh"),
     );
 
-  // [HORIZON 10] Sailing the day's voyage starts its one attempt. A refusal
+  // Sailing the day's voyage starts its one attempt. A refusal
   // refreshes the card so the reason (already sailed, already under way)
   // lands with the current truth rather than a stale button.
   async function startDaily() {
@@ -726,6 +726,7 @@ export function Lobby({
 
       <ChartHarborDialog
         {...windowProps("chart")}
+        me={me}
         legacy={legacy}
         onEnterRoom={onEnterRoom}
       />
@@ -742,7 +743,7 @@ export function Lobby({
         legacy={legacy}
         onOpenAlmanac={() => setDialog("almanac")}
       />
-      {/* [HORIZON 09] The Almanac opens from the Captain's Legacy card. */}
+      {/* The Almanac opens from the Captain's Legacy card. */}
       <AlmanacBook {...windowProps("almanac")} />
       <CheckInDialog
         {...windowProps("checkin")}
@@ -755,7 +756,7 @@ export function Lobby({
   );
 }
 
-// [MANIFEST 17: Quick Start Match] An opt in queue beside the public harbor
+// An opt in queue beside the public harbor
 // list, never replacing it. While a captain waits, the same place says so and
 // offers the way out.
 function QuickStart({

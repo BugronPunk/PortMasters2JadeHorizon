@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type NotificationItem = {
   id: string;
   icon: React.ReactNode;
+  // The captain who wrote it, where a captain did.
+  from?: { name: string; hue: number };
   // Left out by a message that is a single line and speaks for itself.
   title?: string | Words;
   lines: (LogLine | Words | string)[];
@@ -18,9 +20,13 @@ export type NotificationItem = {
   // How the thing the captain just tried turned out.
   tone?: "good" | "bad";
   at: number;
+  // The round it happened in, 0 before the voyage begins.
+  round: number;
+  // Not yet seen in the News window.
+  unread: boolean;
   onActivate?: () => void;
 };
-type NewItem = Omit<NotificationItem, "id" | "at">;
+type NewItem = Omit<NotificationItem, "id" | "at" | "round" | "unread">;
 
 const HISTORY_LIMIT = 50;
 const BUBBLE_DURATION_MS = 8000;
@@ -35,12 +41,15 @@ const FLASH_DURATION_MS = 5000;
  * can expand to show. A flash (progress saved, code copied, a refusal) is
  * only of use the moment it happens, so it shows and leaves no trace.
  */
-export function useNotificationCenter() {
+export function useNotificationCenter(round: number) {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [current, setCurrent] = useState<NotificationItem | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showing = useRef(0);
+  const now = useRef(round);
+  useEffect(() => {
+    now.current = round;
+  }, [round]);
 
   useEffect(() => {
     return () => {
@@ -77,26 +86,34 @@ export function useNotificationCenter() {
       // what is on screen, and nothing left unread.
       seen = false,
     ) => {
-      const full = stamped(item);
+      const full = stamped(item, now.current, !seen);
       setItems((prev) => [full, ...prev].slice(0, HISTORY_LIMIT));
       if (seen) return;
-      setUnreadCount((n) => n + 1);
       show(full, BUBBLE_DURATION_MS);
     },
     [show],
   );
 
   const flash = useCallback(
-    (item: NewItem) => show(stamped(item), FLASH_DURATION_MS),
+    (item: NewItem) =>
+      show(stamped(item, now.current, false), FLASH_DURATION_MS),
     [show],
   );
 
-  const markAllRead = useCallback(() => setUnreadCount(0), []);
+  const markAllRead = useCallback(
+    () =>
+      setItems((prev) =>
+        prev.some((n) => n.unread)
+          ? prev.map((n) => (n.unread ? { ...n, unread: false } : n))
+          : prev,
+      ),
+    [],
+  );
 
   return {
     items,
     current,
-    unreadCount,
+    unreadCount: items.filter((n) => n.unread).length,
     push,
     flash,
     hold,
@@ -105,10 +122,16 @@ export function useNotificationCenter() {
   };
 }
 
-function stamped(item: NewItem): NotificationItem {
+function stamped(
+  item: NewItem,
+  round: number,
+  unread: boolean,
+): NotificationItem {
   return {
     ...item,
     id: `${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
     at: Date.now(),
+    round,
+    unread,
   };
 }

@@ -1,4 +1,3 @@
-// =====================================================================
 // Orchestrates the E2E scenario suite: spins up one isolated instance of
 // the app (see server.ts), runs every scenario against it with a real
 // Chromium browser, then tears both down. Slower and heavier than the
@@ -8,7 +7,6 @@
 // Fleet needs a second instance with the switch on. Next's dev server
 // allows only one per working directory, so the first instance is stopped
 // before the second starts, rather than run alongside it.
-// =====================================================================
 import { startTestServer, type TestServer } from "./server";
 import { closeBrowser } from "./browser";
 import { summary } from "./harness";
@@ -16,6 +14,8 @@ import { run as quickStart } from "./scenarios/quickStart";
 import { run as notificationCap } from "./scenarios/notificationCap";
 import { run as multiplayerReadyGate } from "./scenarios/multiplayerReadyGate";
 import { run as soloVoyage } from "./scenarios/soloVoyage";
+import { run as origins } from "./scenarios/origins";
+import { run as setupAndNews } from "./scenarios/setupAndNews";
 import { run as reloadMidVoyage } from "./scenarios/reloadMidVoyage";
 import { run as leaving } from "./scenarios/leaving";
 import { run as rapidActions } from "./scenarios/rapidActions";
@@ -48,6 +48,8 @@ async function main() {
     await notificationCap(server.baseUrl);
     await multiplayerReadyGate(server.baseUrl);
     await soloVoyage(server.baseUrl);
+    await origins(server.baseUrl);
+    await setupAndNews(server.baseUrl);
     await reloadMidVoyage(server.baseUrl);
     await leaving(server.baseUrl);
     await rapidActions(server.baseUrl);

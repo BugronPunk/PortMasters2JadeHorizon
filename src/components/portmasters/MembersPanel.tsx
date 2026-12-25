@@ -82,7 +82,7 @@ export function MembersPanel({
   const sorted = sortRosterByStanding(members, statuses, me.id);
 
   const latestNote = systemNotes[systemNotes.length - 1];
-  // [BILINGUAL] The server writes these notices once, for the whole room;
+  // The server writes these notices once, for the whole room;
   // each reader meets them in their own tongue here.
   const latestNoteText = latestNote
     ? localizeServerText(latestNote, locale)
@@ -128,8 +128,8 @@ export function MembersPanel({
                 <Avatar hue={m.avatarHue} name={m.displayName} size={32} />
                 <span className="min-w-0 flex-1">
                   {/* The name is running text with its marks after it, so a
-                      long one takes a second line instead of losing its
-                      end. */}
+ long one takes a second line instead of losing its
+ end. */}
                   <span className="pm-wrap block text-sm leading-tight font-bold">
                     {m.displayName}
                     {isHost && (
@@ -187,8 +187,8 @@ export function MembersPanel({
                   )
                 )}
               </button>
-              {/* [MANIFEST 14: Harbor Watch] Host only, never on my own row:
-                  the host can mute anyone else, never themselves. */}
+              {/* Host only, never on my own row:
+ the host can mute anyone else, never themselves. */}
               {viewerIsHost && !isMe && (
                 <Button
                   variant="secondary"

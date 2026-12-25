@@ -1,10 +1,8 @@
-// =====================================================================
 // Unit tests: pure functions in src/lib/game, difficulty selectors,
 // content pools, price/VAT/transport math, legacy XP curve, and merit
 // qualification. No GameState simulation here (see integration.voyage.ts
 // for that); every assertion targets one function in isolation.
 // Run with: npx tsx scripts/tests/unit.game.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -95,7 +93,7 @@ function freshState(
   return createInitialGameState(0, 1, 0, difficulty);
 }
 
-// ========== Difficulty selectors ==========
+// Difficulty selectors
 suite("difficulty selectors");
 
 test("normalizeDifficulty falls back to fair_winds on garbage input", () => {
@@ -237,7 +235,7 @@ test("mandateIndexFor matches each tier's schedule exactly", () => {
   assertEqual(mandateIndexFor("monsoon", 16), 2, "monsoon round 16 -> large");
 });
 
-// ========== Content pools ==========
+// Content pools
 suite("content pools");
 
 test("unlockedResources: fair_winds only ever sees the founding trio", () => {
@@ -275,9 +273,9 @@ test("unlockedPorts/Products/Boons/Modules grow in lockstep with the same tier s
     ["open_waters", 8, 2],
   ];
   for (const [diff, round, tier] of roundsAndTiers) {
-    const expectedPortCount = tier === 0 ? 7 : tier === 1 ? 9 : 12;
-    const expectedBoonCount = tier === 0 ? 8 : tier === 1 ? 11 : 14;
-    const expectedModuleCount = tier === 0 ? 8 : tier === 1 ? 11 : 14;
+    const expectedPortCount = tier === 0 ? 8 : tier === 1 ? 11 : 15;
+    const expectedBoonCount = tier === 0 ? 10 : tier === 1 ? 14 : 18;
+    const expectedModuleCount = tier === 0 ? 9 : tier === 1 ? 13 : 17;
     assertEqual(
       unlockedPorts(diff, round).length,
       expectedPortCount,
@@ -365,7 +363,7 @@ test("unlockedResourceDraw: Fair Winds keeps the exact legacy 0.40/0.35/0.25 tab
   assertClose(byItem["Tea"], 0.25, 1e-9, "Tea");
 });
 
-// ========== Price / VAT / transport math ==========
+// Price / VAT / transport math
 suite("price and tax math");
 
 test("calcTransportCost: base formula, ship level discount, floor at 5 (no modules)", () => {
@@ -652,7 +650,7 @@ test("merchantRatingForScore picks the highest threshold the score clears", () =
   );
 });
 
-// ========== Legacy / Renown ==========
+// Legacy / Renown
 suite("legacy and renown");
 
 test("xpRequiredForLevel follows the documented triangular curve", () => {
@@ -710,7 +708,7 @@ test("parseStatsByDifficulty / recordVoyageInStats round trip and degrade gracef
   assertEqual(stats.monsoon.bestScore, 400, "best score still tracks the max");
 });
 
-// ========== Merits ==========
+// Merits
 suite("difficulty scoped merits");
 
 test("open_water_captain requires open_waters and no bankruptcy", () => {
@@ -813,7 +811,7 @@ test("eye_of_the_storm requires finishing the voyage, not going bankrupt on the 
   );
 });
 
-// ========== Sanity on the config table itself ==========
+// Sanity on the config table itself
 suite("difficulty config integrity");
 
 test("every difficulty's mandate schedule only references valid MANDATE_TEMPLATES indices", () => {
@@ -838,7 +836,7 @@ test("every difficulty's tierUnlock rounds fall within its own voyage length", (
   }
 });
 
-// ========== Harbor systems (Manifests 01 to 03) ==========
+// Harbor systems (Manifests 01 to 03)
 // Pure function coverage for the three room wide harbor systems merged via
 // PR #12: The Harbor Pulse (price nudge), Word on the Docks (the race to
 // three orders), and Tidewatch Alerts (combined reputation surge). Each system's
@@ -866,7 +864,7 @@ function orderCard(
   };
 }
 
-// ========== The Harbor Pulse: computeHarborPulse ==========
+// The Harbor Pulse: computeHarborPulse
 
 const FOUNDING_GOODS = ["Hemp", "Silk", "Tea"];
 
@@ -948,7 +946,7 @@ test("computeHarborPulse: a good outside the market that round is ignored", () =
   assertClose(pulse.Hemp, 0, 1e-9, "Hemp still at baseline");
 });
 
-// ========== The Harbor Pulse: tallyPurchasesByResource ==========
+// The Harbor Pulse: tallyPurchasesByResource
 
 test("tallyPurchasesByResource: sums only purchased, raw resource cards", () => {
   const s = freshState();
@@ -1037,7 +1035,7 @@ test("tallyPurchasesByResource: nothing purchased yields an empty tally", () => 
   );
 });
 
-// ========== The Harbor Pulse: applyHarborPulse ==========
+// The Harbor Pulse: applyHarborPulse
 
 test("applyHarborPulse replaces state.harborPulse wholesale, not a merge", () => {
   const s = freshState();
@@ -1047,7 +1045,7 @@ test("applyHarborPulse replaces state.harborPulse wholesale, not a merge", () =>
   assertEqual(s.harborPulse.Silk, undefined, "prior round's pulse is gone");
 });
 
-// ========== Tidewatch Alerts: applyTidewatchSurge ==========
+// Tidewatch Alerts: applyTidewatchSurge
 
 test("applyTidewatchSurge: flips the flag once and logs exactly once", () => {
   const s = freshState();
@@ -1068,7 +1066,7 @@ test("applyTidewatchSurge: idempotent once already flipped, never a repeat annou
   assertEqual(s.tidewatchSurge, true, "flag stays true");
 });
 
-// ========== Word on the Docks: claimWordOnTheDocksReward ==========
+// Word on the Docks: claimWordOnTheDocksReward
 
 test("claimWordOnTheDocksReward: pays the reward exactly once per call and logs it", () => {
   const s = freshState();
@@ -1083,7 +1081,7 @@ test("claimWordOnTheDocksReward: pays the reward exactly once per call and logs 
   );
 });
 
-// ========== Word on the Docks: completeOrder's one shot claim signal ==========
+// Word on the Docks: completeOrder's one shot claim signal
 
 test("completeOrder: _pendingDocksClaim is unset before the threshold, set exactly at it", () => {
   const s = freshState();
@@ -1133,7 +1131,7 @@ test("completeOrder: never sets _pendingDocksClaim a second time past the thresh
   );
 });
 
-// ========== Constant sanity: guards silent balance drift ==========
+// Constant sanity: guards silent balance drift
 // These numbers are load bearing in guideText()/tipsText() copy and in the
 // server's arbitration logic; a change here should be a deliberate design
 // decision, not a typo that silently desyncs the rules text from the code.
@@ -1144,7 +1142,7 @@ test("harbor system constants match the documented design", () => {
   assertEqual(TIDEWATCH_SURGE_THRESHOLD, 500, "combined Reputation past 500");
 });
 
-// ========== Bequest Routing (Manifest 07) ==========
+// Bequest Routing (Manifest 07)
 suite("Bequest Routing");
 
 function stateWithLoanGiven(): GameState {
@@ -1205,7 +1203,7 @@ test("clearRedirectedLoan only removes the matching debt, leaving any other outs
   assertEqual(s.loansGiven[0].id, "debt2", "debt2 is still tracked");
 });
 
-// ========== [MANIFEST 13] Ledger Integrity Pass ==========
+// Ledger Integrity Pass
 // The guard only ever flags, never rejects, so the property that actually
 // matters is that ordinary play can never trip it. These pin both ends: a
 // real voyage's numbers stay plausible, and a forged one does not.

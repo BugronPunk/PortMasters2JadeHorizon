@@ -1,4 +1,3 @@
-// =====================================================================
 // Unit tests for the Harbor Manifest features as they are built.
 //
 // Each suite covers the pure rules behind one remaining manifest entry,
@@ -7,7 +6,6 @@
 // covered end to end in scripts/tests/e2e/scenarios/quickStart.ts.
 //
 // Run with: npx tsx scripts/tests/unit.manifest.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {

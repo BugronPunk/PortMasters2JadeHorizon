@@ -1,30 +1,29 @@
-// =====================================================================
-// [FLEET 04] The shared Assessment, as it reaches each captain's own save
-// (docs/FLEET_PLAN.md, section 5).
+// The shared Assessment, as it reaches each captain's own save.
 //
-// A fleet captain's save is a genuine Horizon voyage, so it carries its own
-// Assessments. In a fleet they are aligned to the fleet's: every leg is a
-// Tribute of the per captain share, and the edicts come from the room rather
-// than the captain, so every captain faces the same rule on the same round.
+// A fleet captain's save is a Horizon voyage carrying its own Assessments.
+// In a fleet they are aligned to the fleet's: every leg is a Tribute of the
+// per captain share, and edicts come from the room so every captain faces
+// the same rule on the same round.
 //
 // The server settles the Fleet Tribute once, as the room leaves Settlement
 // on a leg's last round, and sends the verdict with that phase advance.
-// Each client then applies it around its own finishSettlement: before, the
-// captain's own Assessment is marked resolved so the Horizon check does not
-// also run; after, the captain's save gets exactly what a Horizon Assessment
-// would have given: a curio offer on a pass, Under Watch on a Pardon, an
-// impounding on a final failure, the Emperor's commendation on a triumph.
-// Only exported engine functions and existing ledger lines are used, so the
-// engine itself is unchanged.
-// =====================================================================
+// Each client applies it around its own finishSettlement: before, the
+// captain's own Assessment is marked resolved; after, the save gets what a
+// Horizon Assessment would have given (a curio offer on a pass, Under Watch
+// on a Pardon, an impounding on a final failure, the Emperor's commendation
+// on a triumph).
 import type { LogLine } from "../logEntry";
-import { hasCurio } from "../engine/core";
+import { hasCurio, hasOrigin } from "../engine/core";
 import {
+  DRAGON_KING_TOLL,
   FINAL_ASSESSMENT_REPUTATION,
   currentAssessment,
   dealCurioOffer,
+  layUnderWatch,
+  liftAssessmentBurdens,
   rollAssessmentSchedule,
   scaledDemand,
+  underWatchLine,
 } from "../engine/horizon";
 import { impound } from "../engine/lifecycle";
 import type { GameState } from "../types";
@@ -50,19 +49,19 @@ export type FleetAdvance = {
   rescues: Record<string, number>;
   laidUp: string[];
   outcome: FleetOutcome | null;
-  // [FLEET 06] Gold the Treasury pays toward a captain's wages (Open the
+  // Gold the Treasury pays toward a captain's wages (Open the
   // Stores), by user id. Absent outside the order and on verdicts stored
   // before it.
   credits?: Record<string, number>;
-  // [FLEET 07] What the Lord of the Red Sails took at the round's end, and
+  // What the Lord of the Red Sails took at the round's end, and
   // from whom. Absent unless he struck this round. Kept for verdicts stored
-  // before [FLEET 11], when he could strike only once.
+  // before , when he could strike only once.
   theft?: { userId: string; amount: number };
-  // [FLEET 11] Every strike the Lord made this round, one per captain. The
+  // Every strike the Lord made this round, one per captain. The
   // Wrath of the Red Sails Ensign has him strike twice. Absent on every
   // other verdict.
   thefts?: { userId: string; amount: number }[];
-  // [FLEET 08] What the Treasury refunds for goods delivered to a commission
+  // What the Treasury refunds for goods delivered to a commission
   // that expired unfinished, by user id, paid as the leg settles. Absent
   // unless a commission expired this round.
   commissionRefunds?: Record<string, number>;
@@ -75,7 +74,9 @@ function fleetScheduleSeed(roomId: string): string {
 }
 
 // The fleet's version of each of this captain's unsettled Assessments: a
-// Tribute of the per captain share, under the room's Edict for that leg.
+// Tribute of the per captain share, under the room's Edict for that leg. It
+// leaves the Uncrowned Emperor nothing to choose, so the second demand goes,
+// and the rise that pays for the choice goes with it.
 function alignedAssessments(state: GameState, roomId: string) {
   const schedule = rollAssessmentSchedule(
     fleetScheduleSeed(roomId),
@@ -90,10 +91,17 @@ function alignedAssessments(state: GameState, roomId: string) {
     if (
       a.demand.kind === "tribute" &&
       a.demand.gold === gold &&
-      a.edict === edict
+      a.edict === edict &&
+      !a.terms
     )
       return a;
-    return { ...a, demand: { kind: "tribute" as const, gold }, edict };
+    const aligned = {
+      ...a,
+      demand: { kind: "tribute" as const, gold },
+      edict,
+    };
+    delete aligned.terms;
+    return aligned;
   });
 }
 
@@ -122,7 +130,8 @@ export function alignFleetAssessments(
 
 // This captain's share of the Fleet Tribute on the Assessment that falls on
 // this round: the Tribute as their own Assessment card shows it, through
-// every one of their own demand modifiers. Read by round rather than as "the
+// every one of their own demand modifiers, and the Dragon King's toll for his
+// debtor. Read by round rather than as "the
 // next one", so a save that has not yet caught up with the fleet's verdict
 // still gives the right leg's figure. Null when that Assessment is not an
 // aligned Tribute, or the save cannot be read.
@@ -130,12 +139,15 @@ export function fleetShare(state: GameState, round: number): number | null {
   const a = state.assessments?.find((x) => x.round === round);
   if (!a) return null;
   const demand = scaledDemand(state, a);
-  return demand.kind === "tribute" ? demand.gold : null;
+  if (demand.kind !== "tribute") return null;
+  return (
+    demand.gold + (hasOrigin(state, "dragon_debtor") ? DRAGON_KING_TOLL : 0)
+  );
 }
 
-// Before finishSettlement: [FLEET 04b] hands this captain any Gold the
+// Before finishSettlement: hands this captain any Gold the
 // Treasury pays toward their bills, so their own settlement pays in full;
-// [FLEET 06] the same for the wages an Open the Stores paid for them; and
+// the same for the wages an Open the Stores paid for them; and
 // marks this round's own Assessment as settled by the fleet, so the Horizon
 // check inside finishSettlement steps aside. Returns whether an Assessment
 // was settled, which is when applyFleetVerdictAfter must follow.
@@ -150,7 +162,7 @@ export function applyFleetVerdictBefore(
   if (rescue > 0) state.money += rescue;
   const credit = verdict.credits?.[userId] ?? 0;
   if (credit > 0) state.money += credit;
-  // [FLEET 08] A commission that expired unfinished pays its delivered goods
+  // A commission that expired unfinished pays its delivered goods
   // back at base price before the captain's own settlement runs.
   const refund = verdict.commissionRefunds?.[userId] ?? 0;
   if (refund > 0) state.money += refund;
@@ -186,9 +198,7 @@ function applyFleetVerdictAfter(
     state.curiosSpent.push("imperial_writ");
     logs.push({ key: "writ.spent" });
   }
-  state.burdens = state.burdens.filter(
-    (b) => b !== "under_watch" && b !== "owed_favor",
-  );
+  liftAssessmentBurdens(state);
   if (verdict.outcome === "impounded") {
     impound(state, logs);
     return;
@@ -199,8 +209,8 @@ function applyFleetVerdictAfter(
   } else if (verdict.outcome === "completed") {
     logs.push({ key: "assessment.completes" });
   } else if (verdict.assessment?.result === "pardoned") {
-    state.burdens.push("under_watch");
-    logs.push({ key: "assessment.underWatch" });
+    layUnderWatch(state);
+    logs.push(underWatchLine(state));
   } else if (
     verdict.assessment?.result === "passed" &&
     !verdict.assessment.final &&
@@ -211,7 +221,7 @@ function applyFleetVerdictAfter(
   if (shipyardHeader !== undefined) logs.push(shipyardHeader);
 }
 
-// [FLEET 07] The Lord of the Red Sails takes half the purse from the
+// The Lord of the Red Sails takes half the purse from the
 // richest ship at the round's end. Applied after the transition, once the
 // settlement has paid every bill, so the share is of the purse the captain
 // actually ends the round with. A captain he did not strike is untouched.
@@ -221,7 +231,7 @@ export function applyFleetTheft(
   userId: string,
   logs?: LogLine[],
 ): void {
-  // [FLEET 11] A verdict may carry several strikes, one per captain; a row
+  // A verdict may carry several strikes, one per captain; a row
   // from before them carries the single theft.
   const strikes =
     verdict.thefts && verdict.thefts.length > 0

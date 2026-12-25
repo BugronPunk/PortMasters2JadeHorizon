@@ -1,7 +1,6 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: game state types
-// =====================================================================
 import {
+  BOONS,
   BURDENS,
   CURIOS,
   EDICTS,
@@ -39,20 +38,20 @@ type Phase =
   | 3 // maintenance / settlement
   | 4 // shipyard
   | 5 // boon drafting
-  // [HORIZON 02] The Sea Chart: the choice of port of call that opens every
+  // The Sea Chart: the choice of port of call that opens every
   // round of a Horizon Voyage. A classic voyage never reaches it.
   | "chart"
   | "barter"
   | "worker_mgmt"
   | "module_draft"
   | "module_swap"
-  // [HORIZON 04] The choice of three Jade Curios after a passed Assessment.
+  // The choice of three Jade Curios after a passed Assessment.
   // Personal, like module_draft: never a room checkpoint.
   | "curio_draft"
   | "bankruptcy"
   | "endgame";
 
-// [HORIZON 07] The phases a captain can step aside from for the Pilgrim's
+// The phases a captain can step aside from for the Pilgrim's
 // opening curio choice and come back to exactly as they were: every phase
 // of a round under way. Not the lobby, a curio choice itself, or a voyage
 // that is already over.
@@ -73,7 +72,7 @@ export function isResumablePhase(value: unknown): value is Phase {
   return (RESUMABLE_PHASES as readonly unknown[]).includes(value);
 }
 
-// [HORIZON 03] How a voyage ended, carried to the server on the game:status
+// How a voyage ended, carried to the server on the game:status
 // heartbeat so the voyage conclusion crowns and grants merits from it rather
 // than guessing from the phase. Null while the voyage is still sailing.
 // "completed" is the only ending that can be crowned or counts as solvent; a
@@ -95,7 +94,7 @@ export function normalizeVoyageOutcome(value: unknown): VoyageOutcome | null {
     : null;
 }
 
-// [HORIZON 03] What an Imperial Assessment asks for. Stored as rolled, before
+// What an Imperial Assessment asks for. Stored as rolled, before
 // Under Watch or the Imperial Writ adjust it; scaledDemand in
 // ./engine/horizon applies those at the moment they matter.
 export type AssessmentDemand =
@@ -116,25 +115,47 @@ export type Assessment = {
   demand: AssessmentDemand;
   edict: EdictId;
   result?: "passed" | "failed";
+  // Only on the Uncrowned Emperor's own Assessments: the second
+  // demand on offer, or null once the captain has chosen. Its presence is
+  // also what raises the demand (see scaledDemand in ./engine/horizon), so a
+  // Fleet Voyage, whose Tribute offers no choice, drops the field whole.
+  terms?: { other: AssessmentDemand | null };
 };
 
-// [HORIZON 02] The one trait a chart port may carry for the voyage, read by
-// the functions that price what it touches. Most ports carry none.
+// The one trait a chart port may carry for the voyage, read by
+// the functions that price what it touches. The first six wander: a leg deals
+// them to its ports afresh, and most ports get none. The last three belong to
+// one port each and are always in force there (see STANDING_TRAITS).
 export type ChartTrait =
   | "market_day"
   | "shipyard"
   | "guild_hall"
   | "customs_house"
   | "pirate_waters"
-  | "temple";
+  | "temple"
+  | "mirage"
+  | "divine_wind"
+  | "dry_island";
 
-export const CHART_TRAITS: readonly ChartTrait[] = [
+export const WANDERING_TRAITS: readonly ChartTrait[] = [
   "market_day",
   "shipyard",
   "guild_hall",
   "customs_house",
   "pirate_waters",
   "temple",
+];
+
+// The ports whose trait never changes, whichever leg charts them.
+export const STANDING_TRAITS: Readonly<Record<string, ChartTrait>> = {
+  "Dengzhou Port": "mirage",
+  "Hakata Port": "divine_wind",
+  "Hormuz Port": "dry_island",
+};
+
+export const CHART_TRAITS: readonly ChartTrait[] = [
+  ...WANDERING_TRAITS,
+  ...Object.values(STANDING_TRAITS),
 ];
 
 // Display copy for the chart cards and the log. The effects themselves live
@@ -185,15 +206,36 @@ export const CHART_TRAIT_INFO: Record<
     nameZh: "庙宇",
     descZh: "花些钱卸下一重负担，买下两件玉制珍玩之一，或两样都办。",
   },
+  mirage: {
+    name: "The Mirage",
+    icon: "🌁",
+    desc: "A city shimmers above the sea, and a Tiding always waits here.",
+    nameZh: "海市蜃楼",
+    descZh: "海上浮现楼阁幻影，此港必有一则见闻等候。",
+  },
+  divine_wind: {
+    name: "Divine Wind",
+    icon: "🌪️",
+    desc: "The storm that sank two invasion fleets still guards this bay: no pirate raid can reach you here.",
+    nameZh: "神风",
+    descZh: "昔日倾覆两支远征舰队的风暴仍守着这片海湾，海盗袭扰不到此处。",
+  },
+  dry_island: {
+    name: "Dry Island",
+    icon: "🏜️",
+    desc: "Every jar of water is shipped in, so maintenance costs 5 Gold more, and orders pay 10% more.",
+    nameZh: "无水之岛",
+    descZh: "岛上滴水皆由船运，维护费多5金币，订单报酬多一成。",
+  },
 };
 
-// [HORIZON 02] One card of a chart column: the port, the ports reachable
+// One card of a chart column: the port, the ports reachable
 // from it next round, and the Tiding that waits there, if one does. The
 // chart draws where a port leads, and always says it in words as well.
 export type ChartPort = {
   port: string;
   leads: string[];
-  // [HORIZON 06] The Tiding at this stop, by id (see ./tidings). Rolled with
+  // The Tiding at this stop, by id (see ./tidings). Rolled with
   // the chart on the same stream, so a reload never moves or rerolls it.
   tiding?: string;
 };
@@ -214,7 +256,7 @@ type RouteStep = {
   port: string;
 };
 
-// [FLEET 05] The Formation hook (docs/FLEET_PLAN.md, section 6). Only a
+// The Formation hook. Only a
 // Fleet Voyage sets it, once a round as the fleet sets sail; Classic and
 // Horizon never do, and every reader (sailingTogether and fleetSpreadWide in
 // ./engine/core) treats a missing hook as a lone ship, so nothing changes for
@@ -232,7 +274,7 @@ export type FormationHook = {
   wide: boolean;
 };
 
-// [FLEET 06] The Fleet Role hook (docs/FLEET_PLAN.md, section 7). Only a
+// The Fleet Role hook. Only a
 // Fleet Voyage sets it, once a round from the fleet's roster and orders;
 // Classic and Horizon never do, and every reader treats a missing hook as no
 // role at all, so nothing changes for them. It holds the round's effects
@@ -253,12 +295,11 @@ export type FleetRoleHook = {
   appliedOrders: string[];
 };
 
-// [FLEET 07] The Red Sails hook (docs/FLEET_PLAN.md, section 8). Only a Fleet
-// Voyage sets it, once a round from the shared level the server keeps. It
-// carries the round's consequences, not the level itself, so the engine only
-// asks whether raids happen, which port a Blockade closed and whether an
-// escort covers the port. Missing outside Fleet, where every reader keeps the
-// behaviour it had before the Red Sails existed.
+// The Red Sails hook. Only a Fleet Voyage sets it, once a round from the
+// shared level the server keeps. It carries the round's consequences, not the
+// level itself, so the engine only asks whether raids happen, which port a
+// Blockade closed and whether an escort covers the port. Missing outside
+// Fleet, where every reader gets the default answers.
 export type FleetRedSailsHook = {
   epoch: number;
   round: number;
@@ -275,13 +316,12 @@ export type FleetRedSailsHook = {
   escortNear?: boolean;
 };
 
-// [FLEET 09] The Fleet Talents hook (docs/FLEET_PLAN.md, section 9). Only a
-// Fleet Voyage sets it, once a round from the Talents the fleet has bought;
-// Classic and Horizon never do, and every reader keeps the answer the engine
-// gave before the Talents existed. It carries the round's effects rather
-// than the Talents' names, so the engine never needs to know what a branch
-// is called. It carries the voyage epoch for the same reason as the hooks
-// above.
+// The Fleet Talents hook. Only a Fleet Voyage sets it, once a round from the
+// Talents the fleet has bought; Classic and Horizon never do, and every
+// reader gets the default answer. It carries the round's effects rather than
+// the Talents' names, so the engine never needs to know what a branch is
+// called. It carries the voyage epoch for the same reason as the other
+// Fleet hooks.
 export type FleetTalentHook = {
   epoch: number;
   round: number;
@@ -300,7 +340,7 @@ export type FleetTalentHook = {
   edictScale: number;
 };
 
-// [FLEET 10] The Fleet Tidings hook (docs/FLEET_PLAN.md, section 10). Only a
+// The Fleet Tidings hook. Only a
 // Fleet Voyage sets it, and only on the captain the fleet's tiding named as
 // its volunteer. It carries the one consequence the engine needs, whether
 // this round's Port Purchase is skipped; missing everywhere else, where the
@@ -312,7 +352,7 @@ export type FleetTidingsHook = {
   skipPurchase: boolean;
 };
 
-// [FLEET 11] The Fleet Ensign hook (docs/FLEET_PLAN.md, section 11). Only a
+// The Fleet Ensign hook. Only a
 // Fleet Voyage under the Thin Purses Ensign sets it, and only once per
 // voyage: the starting Gold its rule takes. The epoch guards against a
 // second deduction after a restart, and its absence reads as no Ensign,
@@ -322,7 +362,7 @@ type FleetEnsignHook = {
   startPenalty: number;
 };
 
-// ========== [HORIZON 06] Tidings ==========
+// Tidings
 // A Tiding is a short story at a chart stop with a choice, resolved before
 // the round's Boon draft opens. Its content lives in ./tidings; these types
 // describe the effect language the engine applies, and the record kept so a
@@ -343,7 +383,7 @@ export type TidingEffect =
   // A Jade Curio not yet aboard, drawn from the voyage's own tier.
   | { kind: "curio" };
 
-// [HORIZON 07] What the draws inside an outcome would read at this moment,
+// What the draws inside an outcome would read at this moment,
 // for the Pilgrim's exact odds (see tidingDraws in ./engine/horizon): the
 // hold a loss is taken from, the Burdens carried oldest first, and how many
 // Jade Curios a won curio is drawn from.
@@ -369,9 +409,12 @@ export type TidingChoice = {
   // A payment that buys something its effects do not show, such as safety,
   // so it must be covered in full like any other priced choice.
   priced?: boolean;
+  // An answer only this origin has. Nobody else is shown it, and
+  // the engine refuses it from anyone else.
+  origin?: OriginId;
 };
 
-// [BILINGUAL] The Chinese of every story, choice and outcome is kept in
+// The Chinese of every story, choice and outcome is kept in
 // tidings.zh.ts under the same ids.
 export type Tiding = {
   id: string;
@@ -394,8 +437,8 @@ type TidingRecord = {
   outcome: number;
   // What the outcome actually did, in plain words, for the resolved card.
   result: string;
-  // [BILINGUAL] The same account in Chinese. Absent on saves written before
-  // the bilingual pass; the card then falls back to English.
+  // The same account in Chinese. Absent on older saves; the card then falls
+  // back to English.
   resultZh?: string;
 };
 
@@ -440,7 +483,7 @@ export type OrderCard = {
   // the trade board's styling; the order settles like any other, except that it
   // carries isProductOrder: false so no VAT is charged on an imperial levy.
   isMandate?: boolean;
-  // [HORIZON 03] Set only on an Assessment's Levy: the mandatory delivery the
+  // Set only on an Assessment's Levy: the mandatory delivery the
   // assessor checks at the end of settlement. It settles exactly like a
   // mandate (isMandate is set too, and it is never charged VAT); this flag is
   // what the check looks for among the round's completed orders.
@@ -486,7 +529,7 @@ export type GameState = {
   // from a single room wide source. Every captain in a room carries their own
   // copy of the same room value, which is what keeps their conclusion aligned.
   difficulty: Difficulty;
-  // [HORIZON 08] The room's Jade Seal, 0 for none (see src/lib/game/seals.ts).
+  // The room's Jade Seal, 0 for none (see src/lib/game/seals.ts).
   // Stamped on at creation and refreshed from the room on load, the same way
   // difficulty is, so every captain in a sealed room sails the same hardship.
   seal: number;
@@ -495,7 +538,7 @@ export type GameState = {
   // deterministic seed so a restart (which bumps the epoch) rerolls every
   // captain's market, orders, and Broker intel into a brand new voyage.
   voyageEpoch: number;
-  // [HORIZON 09, 10] The deterministic seed identity this voyage was born
+  // The deterministic seed identity this voyage was born
   // with: "roomId:userId" in an ordinary harbor, "daily:<dayKey>" for the
   // Daily Voyage, or a room level base for a shared chart. Kept on the state
   // itself so every draw the engine makes, including the ones that have no
@@ -503,7 +546,7 @@ export type GameState = {
   // raid rolls), reproduces exactly on a reload and matches every other
   // captain's daily run.
   seedBase: string;
-  // [HORIZON 10] The UTC day this voyage belongs to when it is a Daily
+  // The UTC day this voyage belongs to when it is a Daily
   // Voyage, null otherwise. It travels on the state so the engine can tell a
   // daily run from an ordinary one: a daily grants its rotating origin even
   // to a captain whose Renown has not opened it yet, and the endgame can ask
@@ -545,19 +588,19 @@ export type GameState = {
   // Reputation already earned this voyage from lending and backing, kept
   // so both can share one ceiling (see helperReputationCapFor).
   helperReputationEarned: number;
-  // [MANIFEST 10: Ages of the Ledger] Direct bonus Renown banked this
+  // Direct bonus Renown banked this
   // voyage from successful Age of the Lender backings. Added once at
   // voyage conclusion; zero on saves from before Ages.
   ageLenderRenown: number;
-  // [MANIFEST 10: Ages of the Ledger] Completed barter trades that have
+  // Completed barter trades that have
   // already collected the Age of the Trader Reputation bonus this voyage.
   ageTraderTrades: number;
-  // [MANIFEST 02: Word on the Docks] Trade orders completed across the whole
+  // Trade orders completed across the whole
   // voyage, never reset per round the way orderCount is, only by a fresh
   // voyage (createInitialGameState). completeOrder increments this alongside
   // orderCount; it's what the milestone race below actually watches.
   totalOrdersCompleted: number;
-  // [MANIFEST 02: Word on the Docks] Set once, by completeOrder, the instant
+  // Set once, by completeOrder, the instant
   // totalOrdersCompleted crosses WORD_ON_THE_DOCKS_THRESHOLD, since the pure
   // engine has no way to call socket.emit itself. GameRoom.tsx relays it as
   // a docks:claim report and clears it, the same convention
@@ -566,14 +609,14 @@ export type GameState = {
   _pendingDocksClaim?: { total: number };
   gameOver: boolean;
   modifierFlags: Record<string, number>;
-  // [HORIZON 05] The boon drafted for this round, kept by id so Trade Lines
+  // The boon drafted for this round, kept by id so Trade Lines
   // can count it as one piece of its line. Cleared at the end of the round
   // alongside modifierFlags, and always null on a classic voyage.
   activeBoonId: string | null;
   phase2DemandTags: string[];
   revealedIntel: IntelItem[];
   intelCost: number;
-  // [MANIFEST 01: The Harbor Pulse] A per good price nudge for this round's
+  // A per good price nudge for this round's
   // Phase 1, keyed by raw good, derived room wide from what the whole harbor
   // bought last round (see computeHarborPulse in src/lib/game/harborPulse.ts)
   // and delivered on the same phase:advance broadcast that already carries
@@ -581,7 +624,7 @@ export type GameState = {
   // ./engine/market.ts as one more multiplier; replaced every round, and
   // empty on round 1 since there is no prior round to react to.
   harborPulse: Record<string, number>;
-  // [MANIFEST 03: Tidewatch Alerts] Flips true, once, the moment the whole
+  // Flips true, once, the moment the whole
   // room's combined Reputation crosses TIDEWATCH_SURGE_THRESHOLD (see the
   // game:status handler in src/server/realtime.ts, which is where every
   // captain's Reputation is already visible). Read by startPhase1 to add one
@@ -633,13 +676,13 @@ export type GameState = {
   // of the final round still couldn't fully cover what was owed. Drives the
   // endgame screen's outcome instead of the normal merchant rank.
   defaultedDebt: boolean;
-  // [HORIZON 01] The room's voyage mode and whether it is a solo voyage,
+  // The room's voyage mode and whether it is a solo voyage,
   // stamped on at creation and refreshed from the room on every load, the
   // same way difficulty is. A solo voyage skips the barter phase and the
   // systems that need a second captain.
   mode: VoyageMode;
   solo: boolean;
-  // [HORIZON 07] The captain's chosen origin for this voyage, and whether its
+  // The captain's chosen origin for this voyage, and whether its
   // starting loadout has been applied. Every Horizon Voyage carries one; a
   // classic voyage carries none and ignores every origin rule. originApplied
   // keeps the loadout from being granted twice if a start is replayed.
@@ -654,10 +697,17 @@ export type GameState = {
   // opening choice is made, already set up for the room's checkpoint. Null
   // when the choice opens the voyage, which leads to the first Sea Chart.
   originDraftResume: Phase | null;
-  // [HORIZON 03] How the voyage ended (see VoyageOutcome above), set at the
+  // The Wind Keeper's boon from last round, still blowing beside
+  // the one drafted this round (see carryWind in ./engine/boons). Null for
+  // every other captain.
+  windBoonId: string | null;
+  // True while the Fallen Prince chooses which curio to hand
+  // over, so curioChoices lists pieces aboard rather than pieces on offer.
+  curioTribute: boolean;
+  // How the voyage ended (see VoyageOutcome above), set at the
   // moment it ends and null until then.
   outcome: VoyageOutcome | null;
-  // [HORIZON 02] The current leg's Sea Chart, rolled when the leg begins. Null
+  // The current leg's Sea Chart, rolled when the leg begins. Null
   // on a classic voyage, which never charts a course.
   chart: VoyageChart | null;
   // The port chosen from this round's chart column, cleared as each new round
@@ -665,38 +715,38 @@ export type GameState = {
   portOfCall: string | null;
   // Every port actually sailed, in round order, for the Almanac.
   route: RouteStep[];
-  // [FLEET 05] Where this ship sails relative to its fleet this round. Absent
+  // Where this ship sails relative to its fleet this round. Absent
   // from every save outside a Fleet Voyage (see FormationHook above).
   formation?: FormationHook;
-  // [FLEET 06] This ship's role and this round's Fleet Orders, as effects.
+  // This ship's role and this round's Fleet Orders, as effects.
   // Absent from every save outside a Fleet Voyage (see FleetRoleHook above).
   fleetRole?: FleetRoleHook;
-  // [FLEET 07] This round's Red Sails consequences. Absent from every save
+  // This round's Red Sails consequences. Absent from every save
   // outside a Fleet Voyage (see FleetRedSailsHook above).
   redSails?: FleetRedSailsHook;
-  // [FLEET 09] This round's Fleet Talents, as effects. Absent from every
+  // This round's Fleet Talents, as effects. Absent from every
   // save outside a Fleet Voyage (see FleetTalentHook above).
   fleetTalents?: FleetTalentHook;
-  // [FLEET 10] This round's Fleet Tiding, as its one effect on this ship.
+  // This round's Fleet Tiding, as its one effect on this ship.
   // Absent from every save outside a Fleet Voyage, and from every captain
   // the tiding did not name as its volunteer (see FleetTidingsHook above).
   fleetTidings?: FleetTidingsHook;
-  // [FLEET 11] The starting Gold this voyage's Ensign took, once per voyage.
+  // The starting Gold this voyage's Ensign took, once per voyage.
   // Absent from every save outside a Fleet Voyage, and from every voyage
   // under an Ensign that takes no starting Gold (see FleetEnsignHook above).
   fleetEnsign?: FleetEnsignHook;
-  // [HORIZON 02] The Temple's curio choice while the chart is open. Empty
+  // The Temple's curio choice while the chart is open. Empty
   // everywhere else.
   templeCurioChoices: string[];
   // The round in which the captain already committed to a Temple stop (bought
   // a curio or shed a Burden), locking the port of call for the rest of
   // that round so the captain cannot switch ports or reopen the tray.
   templeUsedRound: number | null;
-  // [HORIZON 03] The voyage's Imperial Assessments, one per leg, rolled once
+  // The voyage's Imperial Assessments, one per leg, rolled once
   // as a Horizon Voyage begins (see rollHorizonVoyage) and empty on a classic
   // voyage, which is what keeps every edict and Assessment rule off it.
   assessments: Assessment[];
-  // [HORIZON 04] Jade Curios held, by id, in the order they were won.
+  // Jade Curios held, by id, in the order they were won.
   curios: string[];
   // The voyage's seeded draw order for curio offers, rolled with the
   // Assessments. Each offer takes the first three entries not already held
@@ -708,14 +758,14 @@ export type GameState = {
   // Once per voyage curios already used up (the Jade Cicada, the Imperial
   // Writ). They stay on the shelf, marked spent.
   curiosSpent: string[];
-  // [HORIZON 03] Burdens carried, by id (see BURDENS in ./constants).
+  // Burdens carried, by id (see BURDENS in ./constants).
   burdens: string[];
-  // [HORIZON 03] Tribute a captain failed to pay on Fair Winds, where a
+  // Tribute a captain failed to pay on Fair Winds, where a
   // failure does not end the voyage. It falls due in full at the next
   // Assessment, on top of that Assessment's own demand, so letting a Tribute
   // lapse never costs less than paying it. Zero when nothing is owed.
   tributeArrears: number;
-  // [HORIZON 06] Every Tiding resolved this voyage, in order. A round's own
+  // Every Tiding resolved this voyage, in order. A round's own
   // record both keeps the chart from offering its story twice and gives the
   // chart screen the resolved card to show.
   tidingHistory: TidingRecord[];
@@ -736,9 +786,8 @@ export type GameState = {
 
 // The hold every voyage starts with: a key for every good in the catalogue,
 // carrying the founding stock where there is any and zero otherwise. Built
-// rather than hand written, because a hand written literal is what let charter
-// goods start life absent, and an absent key is what turned a purchase into
-// NaN (see normalizeInventory below and addOwnedAmount in ./engine).
+// from the catalogue so a new good can never start absent, which would turn
+// a purchase into NaN (see normalizeInventory below).
 function initialInventory(): Record<string, number> {
   const inv: Record<string, number> = {};
   for (const item of ITEMS) inv[item] = STARTING_STOCK[item] ?? 0;
@@ -746,11 +795,9 @@ function initialInventory(): Record<string, number> {
 }
 
 // Repairs a hold read back from a save. Guarantees a key for every catalogued
-// good, and coerces anything non numeric to zero: a hold damaged before the
-// catalogue existed stored NaN, which JSON writes as null and which would
-// otherwise stay poisoned for the life of the account. Unknown but valid
-// entries are preserved rather than dropped, so a good retired from the
-// catalogue never silently deletes a captain's cargo.
+// good, and coerces anything non numeric to zero. Unknown but valid entries
+// are preserved rather than dropped, so a good retired from the catalogue
+// never silently deletes a captain's cargo.
 export function normalizeInventory(raw: unknown): Record<string, number> {
   const src = (raw ?? {}) as Record<string, unknown>;
   const out: Record<string, number> = {};
@@ -772,11 +819,9 @@ function emptyWorkerRoster(): Record<WorkerTypeId, Worker[]> {
 }
 
 // Accepts whatever a save actually holds and returns a complete roster: any
-// artisan type the save predates comes back empty rather than undefined, and a
-// save written before the roster existed is read from the three separate
-// arrays it used to carry. Deliberately tolerant, since this runs on every
-// load and a malformed roster should cost a captain their artisans, not their
-// whole voyage.
+// artisan type missing from the save comes back empty, and older saves using
+// the three separate arrays are migrated. Deliberately tolerant: a malformed
+// roster should cost a captain their artisans, not their whole voyage.
 export function normalizeWorkerRoster(
   raw: unknown,
   legacy?: {
@@ -801,7 +846,7 @@ export function normalizeWorkerRoster(
   return roster;
 }
 
-// [HORIZON] Repairs the Horizon fields of a save read back from the server.
+// Repairs the Horizon fields of a save read back from the server.
 // A save written before Horizon Voyages existed carries none of them and
 // comes back as a classic voyage with every list empty; a damaged one keeps
 // whatever entries are still recognisable and drops the rest, so a bad save
@@ -828,10 +873,10 @@ export function normalizeHorizonFields(
       : [];
   game.mode = normalizeVoyageMode(room.mode ?? raw.mode);
   game.solo = Boolean(room.solo ?? raw.solo);
-  // [HORIZON 08] The room is the source of truth for the seal, the same way
+  // The room is the source of truth for the seal, the same way
   // it is for difficulty and mode. A save that predates seals reads as none.
   game.seal = normalizeSeal(room.seal ?? raw.seal);
-  // [HORIZON 09, 10] The seed identity is refreshed from the room when the
+  // The seed identity is refreshed from the room when the
   // caller knows it, so a daily room or a shared chart rewritten by a later
   // feature still reproduces its own voyage. An older save without one keeps
   // its stored base, or falls back to the local placeholder.
@@ -841,7 +886,7 @@ export function normalizeHorizonFields(
       : typeof raw.seedBase === "string" && raw.seedBase.length > 0
         ? raw.seedBase
         : "local";
-  // [HORIZON 10] The day key follows the room the same way, and a save from
+  // The day key follows the room the same way, and a save from
   // before daily voyages reads as an ordinary voyage.
   game.dailyKey =
     typeof room.dailyKey === "string" && room.dailyKey.length > 0
@@ -849,7 +894,7 @@ export function normalizeHorizonFields(
       : typeof raw.dailyKey === "string" && raw.dailyKey.length > 0
         ? raw.dailyKey
         : null;
-  // [HORIZON 07] A save written before origins existed reads as the Free
+  // A save written before origins existed reads as the Free
   // Trader, the origin whose rule costs nothing to grant mid voyage. A classic
   // voyage never carries one at all.
   game.origin = game.mode === "horizon" ? normalizeOrigin(raw.origin) : null;
@@ -863,16 +908,16 @@ export function normalizeHorizonFields(
   game.originDraftResume = isResumablePhase(raw.originDraftResume)
     ? raw.originDraftResume
     : null;
+  game.windBoonId = ids([raw.windBoonId], BOONS)[0] ?? null;
+  game.curioTribute = raw.curioTribute === true;
   game.outcome = normalizeVoyageOutcome(raw.outcome);
   game.curios = ids(raw.curios, CURIOS);
   game.curioDeck = ids(raw.curioDeck, CURIOS);
   game.curioChoices = ids(raw.curioChoices, CURIOS);
-  // [HORIZON 07] A Pilgrim who joined a voyage already under way used to
-  // have the opening choice dealt and then passed over: the Gold was paid,
-  // both pieces left the deck, and no curio came aboard. A save caught that
-  // way still holds the two pieces, so the choice is opened now and leads
-  // back to the phase the captain was on. Anything else left of it is
-  // cleared, so it can never turn a later choice toward the Sea Chart.
+  // A Pilgrim who joined a voyage already under way: if the opening choice
+  // was dealt but never made, the save still holds two pieces, so reopen the
+  // choice and lead back to the phase the captain was on. Anything else left
+  // of it is cleared.
   if (
     game.mode === "horizon" &&
     game.originCurioDraft &&
@@ -895,7 +940,7 @@ export function normalizeHorizonFields(
     raw.tributeArrears > 0
       ? Math.floor(raw.tributeArrears)
       : 0;
-  // [HORIZON 06] A record has to name a real round, a known port, and a
+  // A record has to name a real round, a known port, and a
   // plausible outcome index. Its tiding and choice ids are kept as strings:
   // the content table may grow, and an unknown story simply never resolves
   // again rather than taking the save down with it.
@@ -931,9 +976,9 @@ export function normalizeHorizonFields(
     Number.isFinite(raw.rumorsThisRound)
       ? raw.rumorsThisRound
       : 0;
-  // [HORIZON 02] A chart has to be complete to be trustworthy: every column
-  // non empty, every card a known port with known leads, every trait one of
-  // the six. Anything less is dropped, and ensureChart rerolls the same leg
+  // A chart has to be complete to be trustworthy: every column
+  // non empty, every card a known port with known leads, every trait one the
+  // game knows. Anything less is dropped, and ensureChart rerolls the same leg
   // from the same seed the next time one is needed, so a damaged save costs
   // a redraw rather than a crash.
   const isKnownPort = (value: unknown): value is string =>
@@ -999,22 +1044,9 @@ export function normalizeHorizonFields(
   // damaged save that slipped a demand with no resources, or a Tribute with
   // no figure, through this filter would crash the first screen that tried
   // to show it, so anything incomplete is dropped instead.
-  const isAssessment = (value: unknown): value is Assessment => {
+  const isDemand = (value: unknown): value is AssessmentDemand => {
     if (!value || typeof value !== "object") return false;
-    const a = value as Record<string, unknown>;
-    if (
-      typeof a.round !== "number" ||
-      !Number.isFinite(a.round) ||
-      typeof a.leg !== "number" ||
-      !Number.isFinite(a.leg) ||
-      typeof a.final !== "boolean" ||
-      !EDICTS.some((e) => e.id === a.edict) ||
-      (a.result !== undefined && a.result !== "passed" && a.result !== "failed")
-    )
-      return false;
-    const d = a.demand;
-    if (!d || typeof d !== "object") return false;
-    const demand = d as Record<string, unknown>;
+    const demand = value as Record<string, unknown>;
     if (demand.kind === "tribute")
       return typeof demand.gold === "number" && Number.isFinite(demand.gold);
     if (demand.kind === "levy") {
@@ -1045,9 +1077,31 @@ export function normalizeHorizonFields(
     }
     return false;
   };
+  const isAssessment = (value: unknown): value is Assessment => {
+    if (!value || typeof value !== "object") return false;
+    const a = value as Record<string, unknown>;
+    if (
+      typeof a.round !== "number" ||
+      !Number.isFinite(a.round) ||
+      typeof a.leg !== "number" ||
+      !Number.isFinite(a.leg) ||
+      typeof a.final !== "boolean" ||
+      !EDICTS.some((e) => e.id === a.edict) ||
+      (a.result !== undefined && a.result !== "passed" && a.result !== "failed")
+    )
+      return false;
+    return isDemand(a.demand);
+  };
   game.assessments = Array.isArray(raw.assessments)
     ? (raw.assessments as unknown[]).filter(isAssessment)
     : [];
+  // A second demand this code cannot read costs the choice, not the
+  // Assessment: the demand already standing is kept.
+  for (const a of game.assessments) {
+    if (a.terms === undefined) continue;
+    const other: unknown = (a.terms as { other?: unknown } | null)?.other;
+    if (other !== null && !isDemand(other)) a.terms = { other: null };
+  }
   // A classic voyage never carries Horizon state, whatever a save claims.
   if (game.mode === "classic") {
     // A classic voyage has no seals, no chart, and no origins, whatever a
@@ -1059,6 +1113,8 @@ export function normalizeHorizonFields(
     game.originRerollLeg = 0;
     game.originCurioDraft = false;
     game.originDraftResume = null;
+    game.windBoonId = null;
+    game.curioTribute = false;
     game.assessments = [];
     game.curios = [];
     game.curioDeck = [];
@@ -1082,32 +1138,20 @@ export type GameContext = {
   // intel, reproducible on reload but different from every other captain and
   // rerolled whenever the host restarts the voyage.
   seedBase: string;
-  // [HORIZON 10] A shared chart replaces the captain specific part of the
+  // A shared chart replaces the captain specific part of the
   // chart seed with a room level one, so every captain in the harbor sees the
-  // same ports and Tidings. Every other stream keeps using seedBase, so the
+  // same ports, and the same Tidings as anyone of equal Renown. Every other stream keeps using seedBase, so the
   // markets and order boards stay personal. Undefined is a personal chart,
   // which is how every room sailed before the setting existed.
   chartSeedBase?: string;
 };
 
 // startingGoldBonus comes from the captain's persistent Renown level (see
-// src/lib/game/legacy.ts and useGameSession.ts's START_FRESH handling)
-// so a captain with a long track record starts every fresh voyage a
-// little ahead, never behind. Defaults to 0 for any caller that doesn't
-// know the captain's Renown yet, so every existing call site keeps
-// working unchanged.
-// renownLevel defaults to 1 (Broker's Favor locked) for any caller that
-// doesn't know the captain's Renown yet, mirroring startingGoldBonus above,
-// so every existing call site keeps working unchanged.
-// voyageEpoch defaults to 0 (the room's first voyage) for the same reason;
-// callers that know the room's current epoch pass it so a fresh voyage is
-// seeded distinctly from the ones before it.
-// difficulty defaults to the entry tier (see DEFAULT_DIFFICULTY) so any caller
-// that doesn't yet know the room's tier still produces a valid state; callers
-// that know it pass it so maxRounds, starting Gold, and maintenance all follow
-// the room's chosen tier.
-// voyage defaults to a classic room voyage for the same reason: every caller
-// that predates Horizon Voyages keeps producing exactly the state it did.
+// src/lib/game/legacy.ts and useGameSession.ts's START_FRESH handling).
+// renownLevel defaults to 1 (Broker's Favor locked). voyageEpoch defaults
+// to 0 (the room's first voyage). difficulty defaults to DEFAULT_DIFFICULTY
+// and voyage to a classic room voyage, so callers that do not know the
+// room's settings still produce a valid state.
 export function createInitialGameState(
   startingGoldBonus: number = 0,
   renownLevel: number = 1,
@@ -1119,18 +1163,18 @@ export function createInitialGameState(
     origin?: OriginId;
     seal?: number;
     seedBase?: string;
-    // [HORIZON 10] Set only by a Daily Voyage, which carries its UTC day key.
+    // Set only by a Daily Voyage, which carries its UTC day key.
     dailyKey?: string | null;
   } = {},
 ): GameState {
   const cfg = difficultyConfig(difficulty);
   const mode = normalizeVoyageMode(voyage.mode ?? DEFAULT_VOYAGE_MODE);
-  // [HORIZON 08] A seal's starting Gold penalty applies before the voyage
+  // A seal's starting Gold penalty applies before the voyage
   // begins, once, and stacks with every seal below it.
   const seal = normalizeSeal(voyage.seal ?? 0);
   return {
     inventory: initialInventory(),
-    // [HORIZON 09] In a Horizon Voyage, Renown unlocks content rather than
+    // In a Horizon Voyage, Renown unlocks content rather than
     // starting Gold: the Almanac's pages are the reward for a long record, and
     // a veteran's purse opens level with a first timer's. A classic voyage
     // keeps the Gold bonus it has always paid.
@@ -1144,13 +1188,15 @@ export function createInitialGameState(
     dailyKey: mode === "horizon" ? (voyage.dailyKey ?? null) : null,
     mode,
     solo: Boolean(voyage.solo),
-    // [HORIZON 07] A Horizon Voyage always carries an origin; a classic one
+    // A Horizon Voyage always carries an origin; a classic one
     // carries none, so nothing about its start can shift.
     origin: mode === "horizon" ? normalizeOrigin(voyage.origin) : null,
     originApplied: false,
     originRerollLeg: 0,
     originCurioDraft: false,
     originDraftResume: null,
+    windBoonId: null,
+    curioTribute: false,
     outcome: null,
     chart: null,
     portOfCall: null,
@@ -1181,7 +1227,7 @@ export function createInitialGameState(
     roundRevenue: 0,
     roundCosts: 0,
     workers: emptyWorkerRoster(),
-    // [HORIZON 08] The seal's maintenance surcharge is part of the voyage's
+    // The seal's maintenance surcharge is part of the voyage's
     // fixed cost from the first round, not a settlement adjustment, so every
     // screen that quotes upkeep shows the sealed figure.
     fixedCost: cfg.maintenance + sealMaintenanceSurcharge(seal),
@@ -1218,13 +1264,11 @@ export function createInitialGameState(
     debts: [],
     loansGiven: [],
     defaultedDebt: false,
-    // Explicitly undefined, not simply omitted: restartGame resets a voyage
-    // via Object.assign(state, fresh), which only overwrites keys fresh
-    // actually has. An omitted key isn't one of those, so a transient
-    // signal left set from the voyage just abandoned (mid module draft,
-    // say) would otherwise survive the restart untouched and misread by
-    // the new voyage (startModuleDrafting treats a defined
-    // _draftChoices as "already rolled" and skips rolling a fresh pool).
+    // Explicitly undefined, not omitted: restartGame resets a voyage via
+    // Object.assign(state, fresh), which only overwrites keys fresh has, so a
+    // transient signal from the voyage just abandoned would survive and
+    // misread by the new voyage (e.g. a defined _draftChoices makes
+    // startModuleDrafting skip rolling a fresh pool).
     _pendingDocksClaim: undefined,
     _draftChoices: undefined,
     _newModule: undefined,

@@ -1,4 +1,3 @@
-// =====================================================================
 // The barter:* and chat:* socket handlers in src/server/realtime/ are
 // reached by no other suite. The unit suite (scripts/tests/unit.barter.ts)
 // proves the engine side arithmetic is right, but it calls those pure
@@ -20,7 +19,6 @@
 // barter:post handler only requires auth plus room membership, so seeding
 // the phase this way exercises exactly the same server path a captain who
 // arrived normally would take.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { openAuthedPage } from "../browser";

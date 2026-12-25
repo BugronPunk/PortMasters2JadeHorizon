@@ -1,53 +1,47 @@
-// =====================================================================
-// [FLEET 02] Fleet Voyage on the server (docs/FLEET_PLAN.md, wave 02).
+// Fleet Voyage socket handlers. Registered only when FLEET_ENABLED is set.
 //
-// Registers the fleet's own socket events, and only when FLEET_ENABLED is
-// set. With it unset, registerFleetHandlers returns before registering
-// anything, so the server behaves exactly as it did before Fleet.
-//
-// The fleet's shared state lives in its own FleetVoyage table, one row per
-// harbor and voyage, and changes only under the room's lock. Like a Convoy
-// Venture contribution, a deposit is checked and recorded here, then the
-// captain's own client takes the Gold from its own save when it hears
-// "fleet:deposited". Refusals travel as codes, never English text, so the
+// Shared fleet state lives in the FleetVoyage table, one row per harbor and
+// voyage, and changes only under the room lock. A deposit is checked and
+// recorded here, and the captain's client takes the Gold from its own save
+// on "fleet:deposited". Refusals travel as codes, never English text, so the
 // client can show them in either language.
 //
 // Events:
-//   fleet:charter  {roomId}                 host, before the voyage starts
-//   fleet:state    {roomId}                 any captain; starts the fleet
-//                                           state once the voyage has begun
-//   fleet:deposit  {roomId, amount, purse}  a sailing captain
-//   fleet:bills    {roomId, round, epoch, shortfall}  a captain in Settlement
-//                                           reporting their own shortfall
-//   fleet:courses  {roomId, round, epoch, port}  a captain on the Sea Chart
-//                                           reporting their course
-//   fleet:role     {roomId, role}           a captain, before the voyage,
-//                                           claiming or releasing a role
-//   fleet:ensign   {roomId, ensign}         the host, before the voyage,
-//                                           setting the fleet's Ensign
-//   fleet:order    {roomId, target?}        a role holder, on the Sea Chart,
-//                                           giving this leg's Fleet Order
-//   fleet:hunt     {roomId}                 the Warship, on the Sea Chart,
-//                                           hunting the Red Sails this round
-//   fleet:bounty   {roomId}                 any captain, on the Sea Chart,
-//                                           paying a bounty against them
-//   fleet:escort   {roomId, round, port}    the Warship, in Settlement,
-//                                           reporting the escort it hired
-//   fleet:deliver  {roomId, commissionId, item, units}  a sailing captain,
-//                                           in Trade Transaction, delivering
-//                                           goods to a Grand Commission
-//   fleet:vote     {roomId, talent}         a sailing captain, on the Sea
-//                                           Chart of the leg's opening round,
-//                                           voting at the Fleet Council
-//   fleet:tiding   {roomId, option}         a sailing captain, on the Sea
-//                                           Chart of the leg's opening round,
-//                                           voting on the Fleet Tiding
-//   fleet:volunteer {roomId}                a sailing captain, on the Sea
-//                                           Chart of the leg's opening round,
-//                                           claiming the tiding's volunteer
-//   fleet:levy     {roomId, item, units}    a sailing captain, in Trade
-//                                           Transaction, delivering goods to
-//                                           the Imperial Audience's Levy
+// fleet:charter {roomId} host, before the voyage starts
+// fleet:state {roomId} any captain; starts the fleet
+// state once the voyage has begun
+// fleet:deposit {roomId, amount, purse} a sailing captain
+// fleet:bills {roomId, round, epoch, shortfall} a captain in Settlement
+// reporting their own shortfall
+// fleet:courses {roomId, round, epoch, port} a captain on the Sea Chart
+// reporting their course
+// fleet:role {roomId, role} a captain, before the voyage,
+// claiming or releasing a role
+// fleet:ensign {roomId, ensign} the host, before the voyage,
+// setting the fleet's Ensign
+// fleet:order {roomId, target?} a role holder, on the Sea Chart,
+// giving this leg's Fleet Order
+// fleet:hunt {roomId} the Warship, on the Sea Chart,
+// hunting the Red Sails this round
+// fleet:bounty {roomId} any captain, on the Sea Chart,
+// paying a bounty against them
+// fleet:escort {roomId, round, port} the Warship, in Settlement,
+// reporting the escort it hired
+// fleet:deliver {roomId, commissionId, item, units} a sailing captain,
+// in Trade Transaction, delivering
+// goods to a Grand Commission
+// fleet:vote {roomId, talent} a sailing captain, on the Sea
+// Chart of the leg's opening round,
+// voting at the Fleet Council
+// fleet:tiding {roomId, option} a sailing captain, on the Sea
+// Chart of the leg's opening round,
+// voting on the Fleet Tiding
+// fleet:volunteer {roomId} a sailing captain, on the Sea
+// Chart of the leg's opening round,
+// claiming the tiding's volunteer
+// fleet:levy {roomId, item, units} a sailing captain, in Trade
+// Transaction, delivering goods to
+// the Imperial Audience's Levy
 // Replies: fleet:state {roomId, chartered, state, events, ensign}, with due
 // and roles once chartered and ensignsUnlocked only before the voyage
 // starts, to the room or the asking socket, fleet:deposited
@@ -55,16 +49,15 @@
 // item, units} to the deliverer, fleet:levied {roomId, item, units} to the
 // Levy's deliverer, and fleet:error {roomId, code} to the asking socket.
 //
-// [FLEET 04, 04b, 05] fleetAdvance, called from maybeAdvance in phases.ts,
+// fleetAdvance, called from maybeAdvance in phases.ts,
 // settles Rescues, lay ups and, on a leg's last round, the shared Assessment
 // as the room leaves Settlement, and the round's Formation as it leaves the
 // Sea Chart. It returns the payload that travels with that phase advance.
-// [FLEET 06] Roles are claimed before the voyage and kept in the same
+// Roles are claimed before the voyage and kept in the same
 // FleetVoyage.state column as a version 0 roster, until the voyage begins and
 // the fleet state (version 1) replaces it. Orders are validated against the
 // room's checkpoint, so one can only be given while the room is on the Sea
 // Chart, and are recorded in the fleet state for every client to apply.
-// =====================================================================
 import { db } from "../../lib/db";
 import { normalizeDifficulty } from "../../lib/game/difficulty";
 import { parseStatsByDifficulty } from "../../lib/game/legacy";
@@ -167,7 +160,7 @@ function isCount(value: unknown, min = 0): value is number {
 }
 
 // What each captain's client last reported for the round: their shortfall in
-// Settlement [FLEET 04b] and their course on the Sea Chart [FLEET 05]. Kept
+// Settlement and their course on the Sea Chart . Kept
 // in memory: a server that restarts mid round falls back on each captain's
 // stored save. The voyage epoch rides along, so a restarted voyage never
 // inherits the previous one's report for the same round.
@@ -286,7 +279,7 @@ async function saveRow(rowId: string, state: FleetState | FleetRoster) {
   });
 }
 
-// [FLEET 04] Every captain's share of this leg's Fleet Tribute, read from
+// Every captain's share of this leg's Fleet Tribute, read from
 // their own saves: the Tribute their own Assessment card shows, through
 // their own demand modifiers. A save that cannot be read counts the plain
 // per captain share.
@@ -320,7 +313,7 @@ async function currentDue(
   return fleetTributeDue(state, await captainShares(roomId, state));
 }
 
-// [FLEET 06] The roster as the fleet state carries it, for the client's role
+// The roster as the fleet state carries it, for the client's role
 // picker and role badges.
 function rolesFromState(state: FleetState): FleetRoleMap {
   const out: FleetRoleMap = {};
@@ -335,7 +328,7 @@ function loadRoster(raw: string | null): FleetRoster | null {
   return normalizeFleetRoster(parseJson(raw));
 }
 
-// [FLEET 11] The highest Ensign the host has unlocked on this room's tier,
+// The highest Ensign the host has unlocked on this room's tier,
 // read from their legacy record. A host who has never won a Fleet Triumph
 // still has Ensign I open.
 async function ensignsUnlockedFor(
@@ -360,7 +353,7 @@ async function broadcast(
   roster?: FleetRoster,
 ) {
   const due = await currentDue(roomId, state);
-  // [FLEET 11] The Ensign travels with every state: from the roster before
+  // The Ensign travels with every state: from the roster before
   // the voyage, from the fleet state once it has begun. Before the voyage
   // the reply also names the highest Ensign the host may set.
   const payload: Record<string, unknown> = {
@@ -386,7 +379,7 @@ async function broadcast(
   shared.io.to(`room:${roomId}`).emit("fleet:state", payload);
 }
 
-// [FLEET 04, 04b, 05] What the fleet does as the room leaves a phase,
+// What the fleet does as the room leaves a phase,
 // decided once before the advance goes out:
 //   "chart"  the round's Formation, from the courses the captains reported
 //            (see planFleetFormation), saved in the fleet state.
@@ -422,10 +415,10 @@ export async function fleetAdvance(
           fleetFormationSeed(roomId, room.voyageEpoch, round),
         );
         if (!plan) return undefined;
-        // [FLEET 09] On the opening round of a leg the Fleet Council's ballot
+        // On the opening round of a leg the Fleet Council's ballot
         // is counted as the room sets sail, before the Red Sails move, so a
         // Seamanship Talent bought at this Council can quiet the same rise.
-        // [FLEET 10] The leg's Fleet Tiding is counted at the same moment,
+        // The leg's Fleet Tiding is counted at the same moment,
         // after the Council, so a tiding that calms the Red Sails lands
         // before the round's rise as well.
         const opening =
@@ -436,7 +429,7 @@ export async function fleetAdvance(
             : [];
         const tiding = opening ? resolveFleetTiding(state, room.hostId) : [];
         state.formation = plan.formation;
-        // [FLEET 07] The Red Sails rise as the fleet leaves the chart: one
+        // The Red Sails rise as the fleet leaves the chart: one
         // for the round, one when the fleet is spread wide, and one for
         // every ship standing at Pirate Waters. The broadcast carries the
         // blockade that may follow, which closes a port next round.
@@ -462,8 +455,8 @@ export async function fleetAdvance(
         reportsFor(billReports, roomId, room.voyageEpoch, round),
       );
       if (!plan) return undefined;
-      // [FLEET 08] A new leg brings its Grand Commissions with it, drawn from
-      // the same room seed every captain shares. [FLEET 10] Its Fleet Tiding
+      // A new leg brings its Grand Commissions with it, drawn from
+      // the same room seed every captain shares. Its Fleet Tiding
       // is drawn at the same time, and on Monsoon Season's final leg so is
       // the Imperial Audience.
       const events = [...plan.events];
@@ -482,7 +475,7 @@ export async function fleetAdvance(
   }
 }
 
-// [FLEET 12] Why the host may not start a chartered harbor yet, as the
+// Why the host may not start a chartered harbor yet, as the
 // room's own error text, or null. Called from room:start after its own
 // checks; returns null without touching anything unless Fleet is switched on
 // and this harbor has been chartered as a fleet.
@@ -496,7 +489,7 @@ export async function fleetStartRefusal(
   return chartedStartRefusal(row !== null, captains);
 }
 
-// [FLEET 12] A captain who leaves the harbor during a fleet voyage stays on
+// A captain who leaves the harbor during a fleet voyage stays on
 // the roster as a ship laid up for the rest of the voyage. Called from the
 // room's own departure sync, after the membership row is gone and before the
 // ready gate is read again, so a fleet never waits on a seat that left.
@@ -581,8 +574,8 @@ export function registerFleetHandlers(
       const stored = normalizeFleetState(parseJson(row.state));
       const roster = loadRoster(row.state);
       if (stored || !room.started) {
-        // [FLEET 10] Heal a row whose leg's tiding or Audience was never
-        // drawn, such as one written before this wave: drawing here is
+        // Heal a row whose leg's tiding or Audience was never
+        // drawn, such as one written by an older build: drawing here is
         // idempotent, so a row that already has them is left alone.
         let events: FleetEvent[] = [];
         if (stored && !stored.outcome) {
@@ -614,7 +607,7 @@ export function registerFleetHandlers(
       }
       // The voyage has begun and the fleet has no state yet: start it from
       // the harbor's captains, in the order they joined, as long as the
-      // harbor is still one a fleet can sail. [FLEET 06] The roles claimed
+      // harbor is still one a fleet can sail. The roles claimed
       // before the voyage come with it.
       const roomRefusal = fleetRoomRefusal(room);
       if (roomRefusal) return refuse(roomId, roomRefusal);
@@ -627,14 +620,14 @@ export function registerFleetHandlers(
         room.difficulty,
         members.map((m) => ({ userId: m.userId, name: m.user.displayName })),
         roster?.roles,
-        // [FLEET 11] The host's Ensign comes with the roster.
+        // The host's Ensign comes with the roster.
         roster?.ensign,
       );
       if (!made.ok) return refuse(roomId, made.reason);
-      // [FLEET 08] The first leg's Grand Commissions are offered as the
+      // The first leg's Grand Commissions are offered as the
       // fleet state is created, and announced in the same broadcast.
-      // [FLEET 10] So is the first leg's Fleet Tiding, where the tier has
-      // Tidings at all. [FLEET 11] And the Ensign the fleet sails under.
+      // So is the first leg's Fleet Tiding, where the tier has
+      // Tidings at all. And the Ensign the fleet sails under.
       const seed = `${roomId}:shared`;
       const openingEvents: FleetEvent[] = [
         ...(made.value.ensign > 0
@@ -733,7 +726,7 @@ export function registerFleetHandlers(
       });
     });
 
-  // [FLEET 06] A captain claims or releases a role before the voyage. Roles
+  // A captain claims or releases a role before the voyage. Roles
   // are unique; the first claim wins and the roster is broadcast to the
   // room, so every captain's picker shows the same fleet.
   onRoster("fleet:role", ({ payload, userId, roster }) => {
@@ -742,7 +735,7 @@ export function registerFleetHandlers(
     return claimFleetRole(roster, userId, role);
   });
 
-  // [FLEET 11] The host sets the fleet's Ensign before the voyage, from the
+  // The host sets the fleet's Ensign before the voyage, from the
   // levels their own record has opened. Everyone sees the choice; only the
   // host may change it, and only before the fleet sails.
   onRoster("fleet:ensign", async ({ payload, userId, room, roster }) => {
@@ -755,7 +748,7 @@ export function registerFleetHandlers(
     return null;
   });
 
-  // [FLEET 06] A role holder gives this leg's Fleet Order. Only while the
+  // A role holder gives this leg's Fleet Order. Only while the
   // room is on the Sea Chart, only once per leg, and an Open the Stores only
   // while the Treasury holds something. The order is recorded in the fleet
   // state, which every captain's client reads and applies.
@@ -787,7 +780,7 @@ export function registerFleetHandlers(
   const councilRound = (state: FleetState) =>
     fleetLegStartRound(state.difficulty, state.leg);
 
-  // [FLEET 09] A captain votes at the Fleet Council, on the Sea Chart of the
+  // A captain votes at the Fleet Council, on the Sea Chart of the
   // leg's opening round. The ballot is counted as the room sets sail, so a
   // captain may change their vote until then. Any captain may abstain by
   // never voting; the server never needs a second event for it.
@@ -800,7 +793,7 @@ export function registerFleetHandlers(
     return result.ok ? { events: [] } : result.reason;
   });
 
-  // [FLEET 10] A captain answers this leg's Fleet Tiding, on the Sea Chart
+  // A captain answers this leg's Fleet Tiding, on the Sea Chart
   // of the leg's opening round, or claims the volunteer's place. The ballot
   // is counted as the room sets sail, so a captain may change their answer
   // until then; the first volunteer claim wins.
@@ -821,7 +814,7 @@ export function registerFleetHandlers(
     return result.ok ? { events: [] } : result.reason;
   });
 
-  // [FLEET 10] A captain delivers goods to the Imperial Audience's Levy,
+  // A captain delivers goods to the Imperial Audience's Levy,
   // while the room is in Trade Transaction. The units are capped by the
   // captain's stored save, as a commission's are, and the delivering client
   // takes them from its own save when it hears fleet:levied.
@@ -837,7 +830,7 @@ export function registerFleetHandlers(
     };
   });
 
-  // [FLEET 07] The Warship's hunt, once per round for 15 Gold from the
+  // The Warship's hunt, once per round for 15 Gold from the
   // Treasury, and a bounty any captain may pay. Both are given while the
   // room is on the Sea Chart, like a Fleet Order, and lower the Red Sails
   // for every client at once.
@@ -851,7 +844,7 @@ export function registerFleetHandlers(
     return result.ok ? { events: [result.value] } : result.reason;
   });
 
-  // [FLEET 07] The Warship reports the escort it hired this round. The
+  // The Warship reports the escort it hired this round. The
   // cover lasts for that round only, over the port its Formation holds.
   onVoyage("fleet:escort", "3", ({ payload, userId, state, round }) => {
     const { port } = payload;
@@ -861,7 +854,7 @@ export function registerFleetHandlers(
     return result.ok ? { events: [result.value] } : result.reason;
   });
 
-  // [FLEET 08] A captain delivers goods to this leg's open Grand Commission,
+  // A captain delivers goods to this leg's open Grand Commission,
   // while the room is in Trade Transaction. The units are capped by the
   // captain's stored save, so a doctored client cannot deliver goods it does
   // not have; the delivering client takes them from its own save when it
@@ -909,7 +902,7 @@ export function registerFleetHandlers(
     },
   );
 
-  // [FLEET 04b] A captain's own shortfall for this round's bills, reported by
+  // A captain's own shortfall for this round's bills, reported by
   // their client while in Settlement and ahead of their ready vote, so the
   // Rescue that settles their round pays exactly what their bills need.
   on("fleet:bills", async (payload) => {
@@ -924,7 +917,7 @@ export function registerFleetHandlers(
     });
   });
 
-  // [FLEET 05] A captain's course for the round, reported from the Sea Chart
+  // A captain's course for the round, reported from the Sea Chart
   // ahead of their ready vote, so the Formation the server settles when the
   // room sets sail knows where every ship is going.
   on("fleet:courses", async (payload) => {

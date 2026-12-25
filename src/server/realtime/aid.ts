@@ -1,9 +1,7 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: the Aid board
 // Requests live in memory only: they are cleared the moment the harbor
 // leaves Settlement. A funded request becomes a loan, which is stored
 // (see loans.ts).
-// =====================================================================
 import type { AidRequest } from "../../lib/realtimeTypes";
 import {
   removeFromListMap,

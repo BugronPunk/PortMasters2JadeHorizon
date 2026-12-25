@@ -1,12 +1,10 @@
-// =====================================================================
-// [HORIZON 10] The Daily Voyage: one seeded voyage a day, one attempt.
+// The Daily Voyage: one seeded voyage a day, one attempt.
 //
 // The pure suite proves the day's rotation, rank order, and reproducibility.
 // This scenario drives the same day through the real API, a real socket, and
 // a real browser: the lobby card, the attempt row, the refused second start,
 // the refused restart, live progress on the board, the completion write, and
 // the endgame panel that replaces the restart button.
-// =====================================================================
 import { io, type Socket } from "socket.io-client";
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
@@ -117,13 +115,14 @@ export async function run(baseUrl: string): Promise<void> {
     assertEqual(daily.board.length, 0, "expected an empty board");
     assert(daily.firstAssessment !== null, "expected the first Assessment");
     assert(
-      daily.firstAssessment.description.startsWith("Tribute:") ||
-        daily.firstAssessment.description.startsWith("Levy:") ||
-        daily.firstAssessment.description.startsWith("Feat:"),
+      daily.firstAssessment.descriptions.length > 0 &&
+        daily.firstAssessment.descriptions.every((d) =>
+          /^(Tribute|Levy|Feat): /.test(d),
+        ),
       "expected a readable demand",
     );
     assert(
-      daily.firstAssessment.edict.name.length > 0,
+      Boolean(daily.firstAssessment.edict?.name),
       "expected the first Assessment's edict",
     );
   });

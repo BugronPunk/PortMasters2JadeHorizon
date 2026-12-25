@@ -1,4 +1,3 @@
-// =====================================================================
 // Unit tests for the bartering primitives in src/lib/game/engine.ts.
 //
 // Why this file exists: bartering was the single largest hole in the test
@@ -17,7 +16,6 @@
 // exactly what a per side test would miss.
 //
 // Run with: npx tsx scripts/tests/unit.barter.ts
-// =====================================================================
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {

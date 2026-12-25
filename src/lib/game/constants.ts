@@ -1,10 +1,8 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon
 // Game constants. Balance, descriptions, and overall wording come from the
 // original PortMasters build this project branches from, with the fixes and
 // small clarity edits made since. The project's own name is updated wherever
 // it appears in the text (see README.md).
-// =====================================================================
 
 import { difficultyConfig } from "./difficulty";
 
@@ -56,7 +54,7 @@ export const COLORS: Record<string, string> = {
   "Pearl String": "#7F6FA3",
 };
 
-// [MANIFEST 16: Colorblind Safe Palette] The set above puts Silk (a
+// The set above puts Silk (a
 // crimson red) and Tea (a forest green) close enough on the color wheel
 // that a red green colorblind captain, the most common form by far, would
 // struggle to tell them apart at a glance in the same list. This is a
@@ -92,7 +90,6 @@ export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
   "Pearl String": "#7B6FA6",
 };
 
-// =====================================================================
 // Content tiers. The founding trade (tier 0) is what every voyage starts
 // with; each charter a difficulty schedules opens the next tier of goods,
 // ports, and artisans (see tierUnlock in ./difficulty). Fair Winds never
@@ -103,7 +100,6 @@ export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
 // ports, artisans, boons, and modules. Every tier is authored and priced, so
 // a difficulty that unlocks it gains a complete slice of the trade rather
 // than an empty label.
-// =====================================================================
 export const RESOURCES_TIER0 = ["Hemp", "Silk", "Tea"] as const;
 export const RESOURCES_TIER1 = ["Porcelain Clay", "Copper Ore"] as const;
 export const RESOURCES_TIER2 = ["Spices", "Pearls"] as const;
@@ -148,15 +144,21 @@ export const PORTS_TIER0 = [
   "Hangzhou Port",
   "Xiamen Port",
   "Wenzhou Port",
+  "Dengzhou Port",
 ] as const;
-export const PORTS_TIER1 = ["Fuzhou Port", "Goryeo Port"] as const;
+export const PORTS_TIER1 = [
+  "Fuzhou Port",
+  "Goryeo Port",
+  "Hakata Port",
+] as const;
 export const PORTS_TIER2 = [
   "Srivijaya Port",
   "Dashi Port",
   "Calicut Port",
+  "Hormuz Port",
 ] as const;
 
-// [BILINGUAL] Lookup maps for item and port display names. Used by
+// Lookup maps for item and port display names. Used by
 // localeName() so components can resolve a name without touching the
 // data type of every inventory key.
 export const ITEM_NAMES_ZH: Record<string, string> = {
@@ -206,6 +208,9 @@ export const PORT_NAMES_ZH: Record<string, string> = {
   "Xiamen Port": "厦门港",
   "Wenzhou Port": "温州港",
   "Calicut Port": "古里港",
+  "Dengzhou Port": "登州港",
+  "Hakata Port": "博多港",
+  "Hormuz Port": "忽鲁谟斯港",
 };
 
 export const RECIPES: Record<
@@ -251,11 +256,11 @@ export const COMMODITIES: Record<
   { ports: string[]; basePrice: [number, number] }
 > = {
   Hemp: {
-    ports: ["Quanzhou Port", "Ningbo Port", "Xiamen Port"],
+    ports: ["Quanzhou Port", "Ningbo Port", "Xiamen Port", "Dengzhou Port"],
     basePrice: [3, 6],
   },
   Silk: {
-    ports: ["Hangzhou Port", "Yangzhou Port", "Xiamen Port"],
+    ports: ["Hangzhou Port", "Yangzhou Port", "Xiamen Port", "Dengzhou Port"],
     basePrice: [6, 10],
   },
   Tea: {
@@ -267,15 +272,21 @@ export const COMMODITIES: Record<
     basePrice: [8, 12],
   },
   "Copper Ore": {
-    ports: ["Guangzhou Port", "Goryeo Port"],
+    ports: ["Guangzhou Port", "Goryeo Port", "Hakata Port"],
     basePrice: [10, 15],
   },
   Spices: {
-    ports: ["Srivijaya Port", "Dashi Port", "Calicut Port"],
+    ports: ["Srivijaya Port", "Dashi Port", "Calicut Port", "Hormuz Port"],
     basePrice: [14, 20],
   },
   Pearls: {
-    ports: ["Guangzhou Port", "Srivijaya Port", "Calicut Port"],
+    ports: [
+      "Guangzhou Port",
+      "Srivijaya Port",
+      "Calicut Port",
+      "Hakata Port",
+      "Hormuz Port",
+    ],
     basePrice: [16, 24],
   },
 };
@@ -322,9 +333,9 @@ export type WorkerTypeId =
 export type WorkerType = {
   id: WorkerTypeId;
   label: string;
-  labelZh?: string; // [BILINGUAL]
+  labelZh?: string;
   plural: string;
-  pluralZh?: string; // [BILINGUAL]
+  pluralZh?: string;
   icon: string;
   wage: number;
   tier: number;
@@ -460,7 +471,7 @@ export function helperReputationCapFor(difficulty: unknown): number {
   );
 }
 
-// [HORIZON 05] Trade Lines: seven families of boons, modules, and curios. A
+// Trade Lines: seven families of boons, modules, and curios. A
 // Horizon Voyage counts every equipped module and held curio for the whole
 // voyage, plus the boon drafted this round. Two pieces light a line and three
 // light its capstone. A classic voyage never counts or reads any of it, so
@@ -471,12 +482,12 @@ export type TradeLineId =
 type TradeLine = {
   id: TradeLineId;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   light: string;
-  lightZh?: string; // [BILINGUAL]
+  lightZh?: string;
   capstone: string;
-  capstoneZh?: string; // [BILINGUAL]
+  capstoneZh?: string;
   // The accent a lit badge wears, one per line (see styles/surfaces.css).
   tone: "rose" | "amber" | "tide" | "violet" | "teal" | "gold" | "jade";
 };
@@ -566,7 +577,7 @@ export function tradeLineById(id: TradeLineId): TradeLine {
   return TRADE_LINES.find((l) => l.id === id)!;
 }
 
-// [HORIZON 07] Captain Origins: who a captain is before the voyage begins.
+// Captain Origins: who a captain is before the voyage begins.
 // An origin is a starting loadout plus one lasting rule, chosen per captain
 // and per voyage. Every origin here is Open unless its unlock level says
 // otherwise; the Almanac (09) later turns Renown into a content ladder, but
@@ -577,17 +588,27 @@ export type OriginId =
   | "shipwrights_daughter"
   | "smuggler"
   | "imperial_clerk"
-  | "pilgrim";
+  | "pilgrim"
+  | "star_reader"
+  | "dragon_debtor"
+  | "wind_keeper"
+  | "exiled_minister"
+  | "fallen_prince"
+  | "uncrowned_emperor";
 
-type Origin = {
+export type Origin = {
   id: OriginId;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   loadout: string;
-  loadoutZh?: string; // [BILINGUAL]
+  loadoutZh?: string;
   rule: string;
-  ruleZh?: string; // [BILINGUAL]
+  ruleZh?: string;
+  // The rule in a Fleet Voyage, where the Assessment is the whole fleet's,
+  // for the origins it reads differently for.
+  fleetRule?: string;
+  fleetRuleZh?: string;
   unlockLevel: number;
 };
 
@@ -658,10 +679,94 @@ export const ORIGINS: Origin[] = [
     ruleZh: "见闻显示精确概率，庙宇卸下负担免费。",
     unlockLevel: 8,
   },
+  {
+    id: "star_reader",
+    name: "The Star Reader",
+    nameZh: "观星客",
+    icon: "🌌",
+    loadout: "20 extra Gold",
+    loadoutZh: "多20金币",
+    rule: "Sail to any port in the next column of the Sea Chart, even if no route leads there.",
+    ruleZh: "可驶向海图下一列的任意港口，无论是否有航线相通。",
+    unlockLevel: 10,
+  },
+  {
+    id: "dragon_debtor",
+    name: "The Dragon King's Debtor",
+    nameZh: "龙王债客",
+    icon: "🐉",
+    loadout: "100 extra Gold",
+    loadoutZh: "多100金币",
+    rule: "The Dragon King collects 50 Gold at every Assessment, on top of its demand.",
+    ruleZh: "每次朝廷考核，龙王都会在考核要求之外另收50金币。",
+    fleetRule:
+      "The Dragon King collects 50 Gold at every Assessment, added to your share of the Fleet Tribute.",
+    fleetRuleZh: "每次朝廷考核，龙王都会另收50金币，计入你在船队贡金中的份额。",
+    unlockLevel: 12,
+  },
+  {
+    id: "wind_keeper",
+    name: "The Wind Keeper",
+    nameZh: "守风人",
+    icon: "🎐",
+    loadout: "20 Gold less",
+    loadoutZh: "少20金币",
+    rule: "Each boon lasts two rounds, so two can blow at once, but your ship can never pass level 2.",
+    ruleZh:
+      "每份福缘持续两个回合，因此可有两份同时生效，但船只最高只能升至2级。",
+    unlockLevel: 14,
+  },
+  {
+    id: "exiled_minister",
+    name: "The Exiled Minister",
+    nameZh: "贬谪重臣",
+    icon: "🍂",
+    loadout: "All three Burdens",
+    loadoutZh: "背负全部三重负担",
+    rule: "Each Burden you carry makes orders pay 10% more, and only a Temple or a Tiding can lift one.",
+    ruleZh:
+      "每背负一重负担，订单报酬便提高10%。负担只有庙宇祈福或见闻才能解除。",
+    unlockLevel: 16,
+  },
+  {
+    id: "fallen_prince",
+    name: "The Fallen Prince",
+    nameZh: "落难王孙",
+    icon: "🥀",
+    loadout: "Four random Jade Curios",
+    loadoutZh: "随机四件玉制珍玩",
+    rule: "Each Assessment you pass takes one of your curios instead of offering a new one.",
+    ruleZh: "每通过一次朝廷考核，便要交出一件珍玩，而非获赠新的一件。",
+    unlockLevel: 18,
+  },
+  {
+    id: "uncrowned_emperor",
+    name: "The Uncrowned Emperor",
+    nameZh: "无冕之君",
+    icon: "🪑",
+    loadout: "30 extra Gold",
+    loadoutZh: "多30金币",
+    rule: "Choose each Assessment's demand from two, and Edicts never bind you, but demands are 25% higher.",
+    ruleZh: "每次朝廷考核的要求由你二选一，敕令对你无效，但考核要求提高25%。",
+    fleetRule:
+      "Edicts never bind you. The Fleet Tribute leaves no demand to choose, so yours is not raised.",
+    fleetRuleZh:
+      "敕令对你无效。船队贡金没有可选的要求，因此你的份额也不会提高。",
+    unlockLevel: 20,
+  },
 ];
 
 export function originById(id: OriginId): Origin {
   return ORIGINS.find((o) => o.id === id)!;
+}
+
+// The whole card in a line or two: what the captain starts with, then the
+// rule. How it reads in a Fleet Voyage is left to the Fleet guide, since a
+// server may have Fleet switched off.
+export function originSummary(o: Origin, locale: "en" | "zh" = "en"): string {
+  return locale === "zh"
+    ? `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule}`
+    : `${o.loadout}. ${o.rule}`;
 }
 
 export function isOriginId(value: unknown): value is OriginId {
@@ -681,10 +786,10 @@ export function originUnlocked(id: OriginId, renownLevel: number): boolean {
 export type Boon = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
   line?: TradeLineId | null;
   modifiers: Record<string, number>;
 };
@@ -772,6 +877,28 @@ export const BOONS_TIER0: Boon[] = [
     line: "crew",
     modifiers: { hire_discount: 0.5 },
   },
+  {
+    id: "borrowed_arrows",
+    name: "Borrowed Arrows",
+    nameZh: "草船借箭",
+    icon: "🏹",
+    desc: "Straw decoys line the rail. If pirates raid you this round, they take nothing, and the arrows they leave behind sell for 40 Gold.",
+    descZh:
+      "船舷立满草人。本回合若遭海盗袭扰，分文不失，拔下的箭还能卖得40金币。",
+    line: "southern_seas",
+    modifiers: { raid_decoy_gold: 40 },
+  },
+  {
+    id: "borrowed_east_wind",
+    name: "Borrowed East Wind",
+    nameZh: "巧借东风",
+    icon: "💨",
+    desc: "Each order you complete takes 5 Gold off the freight of every later order this round, even below the freight minimum.",
+    descZh:
+      "本回合每完成一笔订单，其后每笔订单的运费便再减5金币，可低于运费下限。",
+    line: "freight",
+    modifiers: { transport_chain_discount: 5 },
+  },
 ];
 
 // Drafted only once the first charter has opened, so they can lean on the
@@ -807,6 +934,17 @@ export const BOONS_TIER1: Boon[] = [
     line: "ledger",
     modifiers: { vat_discount: 0.5 },
   },
+  {
+    id: "kiln_transmutation",
+    name: "Kiln Transmutation",
+    nameZh: "窑变",
+    icon: "🌈",
+    desc: "The fire decides. Each batch of Celadon Ware or Bronze Mirrors finished this round has an even chance to come out double.",
+    descZh:
+      "入窑一色，出窑万彩。本回合每批完工的青瓷器或紫铜镜有五成机会数量翻倍。",
+    line: "kiln",
+    modifiers: { kiln_double_chance: 0.5 },
+  },
 ];
 
 export const BOONS_TIER2: Boon[] = [
@@ -840,6 +978,16 @@ export const BOONS_TIER2: Boon[] = [
     line: "broker",
     modifiers: { extra_order: 1 },
   },
+  {
+    id: "moonlit_auction",
+    name: "Moonlit Auction",
+    nameZh: "月下竞宝",
+    icon: "🌕",
+    desc: "The highest priced order on this round's board pays 20% more. A Broker's Favor does not count.",
+    descZh: "本回合交易板上标价最高的订单报酬提高20%，牙行恩惠不计在内。",
+    line: "broker",
+    modifiers: { top_order_bonus: 0.2 },
+  },
 ];
 
 export const BOONS: Boon[] = [...BOONS_TIER0, ...BOONS_TIER1, ...BOONS_TIER2];
@@ -852,10 +1000,10 @@ export const EMERGENCY_LOAN_PURSE = 30;
 export type Module = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
   line?: TradeLineId | null;
 };
 
@@ -932,6 +1080,16 @@ export const MODULES_TIER0: Module[] = [
     descZh: "运费减少5金币，维护费增加10金币。",
     line: "freight",
   },
+  {
+    id: "mulberry_deck",
+    name: "Mulberry Deck",
+    nameZh: "桑蚕甲板",
+    icon: "🐛",
+    desc: "Silkworms spin aboard. Each Settlement brings 1 Silk, and 1 more for every 4 Silk in your hold, up to 3 in all.",
+    descZh:
+      "船上养蚕吐丝。每次结算得1件丝绸，舱中每有4件丝绸再多得1件，至多共3件。",
+    line: "loom",
+  },
 ];
 
 // Drafted only once the first charter has opened, same as BOONS_TIER1.
@@ -963,6 +1121,16 @@ export const MODULES_TIER1: Module[] = [
     descZh: "每次购买额外揭示1条密语，不增加花费。",
     line: "broker",
   },
+  {
+    id: "family_quarters",
+    name: "Family Quarters",
+    nameZh: "家眷舱",
+    icon: "🏡",
+    desc: "Every artisan's wage is 1 Gold lower for each different trade in your crew, up to 4 Gold.",
+    descZh:
+      "船上每有一种不同行当的匠人，每位匠人的工钱便少1金币，至多少4金币。",
+    line: "crew",
+  },
 ];
 
 export const MODULES_TIER2: Module[] = [
@@ -993,6 +1161,15 @@ export const MODULES_TIER2: Module[] = [
     descZh: "蕃香脂与珠链每件运费降低3金币。",
     line: "southern_seas",
   },
+  {
+    id: "watertight_bulkheads",
+    name: "Watertight Bulkheads",
+    nameZh: "水密隔舱",
+    icon: "🗄️",
+    desc: "The hold is built in sealed compartments, so a pirate raid takes only half your Gold.",
+    descZh: "船舱以隔板分作数间，海盗来袭只能夺走你一半的金币。",
+    line: "freight",
+  },
 ];
 
 export const MODULES: Module[] = [
@@ -1001,7 +1178,7 @@ export const MODULES: Module[] = [
   ...MODULES_TIER2,
 ];
 
-// [HORIZON 04, 05] Jade Curios: treasures kept for a whole Horizon Voyage, won
+// Jade Curios: treasures kept for a whole Horizon Voyage, won
 // by passing an Imperial Assessment (see docs/HORIZON_PLAN.md). Shaped like
 // MODULES, plus the Trade Line each belongs to (counted by Feature 05) and the
 // content tier whose goods it needs, so a voyage that never opens that tier is
@@ -1013,10 +1190,10 @@ type CurioLine = TradeLineId;
 export type Curio = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
   line: CurioLine | null;
   tier: number;
 };
@@ -1183,13 +1360,85 @@ export const CURIOS: Curio[] = [
     line: null,
     tier: 0,
   },
+  // The seven below open one at a time through the higher Renown levels, in
+  // this order (see curioUnlockLevel in ./almanac).
+  {
+    id: "hundred_patch_robe",
+    name: "Hundred Patch Robe",
+    nameZh: "百衲衣",
+    icon: "🥋",
+    desc: "Linen Clothes and Cotton Clothes orders pay 25% more.",
+    descZh: "麻衣与布衣订单报酬提高25%。",
+    line: "loom",
+    tier: 0,
+  },
+  {
+    id: "empty_gourd",
+    name: "Empty Gourd",
+    nameZh: "空葫芦",
+    icon: "🫙",
+    desc: "An order that uses the last of any good in your hold pays 10% more.",
+    descZh: "交付时恰好用尽舱中某样货物的订单，报酬提高10%。",
+    line: "ledger",
+    tier: 0,
+  },
+  {
+    id: "twin_carp_casket",
+    name: "Twin Carp Casket",
+    nameZh: "双鲤信匣",
+    icon: "🐟",
+    desc: "Every Tiding you answer also brings 12 Gold.",
+    descZh: "每回应一则见闻，另得12金币。",
+    line: "broker",
+    tier: 0,
+  },
+  {
+    id: "cricket_cage",
+    name: "Cricket Cage",
+    nameZh: "金丝蟋蟀笼",
+    icon: "🦗",
+    desc: "Its song keeps the watch awake. Each round you sail without an escort and no raid comes, gain 8 Gold.",
+    descZh: "虫鸣伴更，守夜不眠。每回合未雇护航而平安无事，便得8金币。",
+    line: "southern_seas",
+    tier: 0,
+  },
+  {
+    id: "incense_clock",
+    name: "Incense Clock",
+    nameZh: "香篆时钟",
+    icon: "🕰️",
+    desc: "Every boon draft offers four boons instead of three.",
+    descZh: "每次福缘抽取由三选一变为四选一。",
+    line: "crew",
+    tier: 0,
+  },
+  {
+    id: "chicken_cup",
+    name: "Chicken Cup",
+    nameZh: "斗彩鸡缸杯",
+    icon: "🐓",
+    desc: "Every Celadon Ware or Bronze Mirror order earns 12 extra Reputation.",
+    descZh: "每完成一笔青瓷器或紫铜镜订单，额外获得12声望。",
+    line: "kiln",
+    tier: 1,
+  },
+  {
+    id: "lubans_rule",
+    name: "Luban's Rule",
+    nameZh: "鲁班尺",
+    icon: "📏",
+    desc: "Your ship carries one module more than its level.",
+    descZh: "船只可比等级多装一件模块。",
+    line: "freight",
+    tier: 0,
+  },
 ];
 
 export function curioById(id: string): Curio | undefined {
   return CURIOS.find((c) => c.id === id);
 }
 
-// [HORIZON 03] The edicts an Imperial Assessment can bring. Each one holds for
+// The edicts an Imperial Assessment can bring. Each one holds for
 // the whole of the Assessment's round, from the boon draft to the settlement,
 // and is read in the same functions that price what it touches (see
 // activeEdict in ./engine/core).
@@ -1201,13 +1450,13 @@ export type EdictId =
   | "silk_censor"
   | "ministry_of_rites";
 
-type Edict = {
+export type Edict = {
   id: EdictId;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
 };
 
 export const EDICTS: Edict[] = [
@@ -1265,16 +1514,14 @@ export function edictById(id: string | null | undefined): Edict | undefined {
   return EDICTS.find((e) => e.id === id);
 }
 
-// [HORIZON 03] Burdens: lasting drawbacks carried until something sheds them.
-// Under Watch was the only one in Wave One; Tidings added the other two in
-// Wave Two.
+// Burdens: lasting drawbacks carried until something sheds them.
 export type Burden = {
   id: string;
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   icon: string;
   desc: string;
-  descZh?: string; // [BILINGUAL]
+  descZh?: string;
 };
 
 export const BURDENS: Burden[] = [
@@ -1308,11 +1555,9 @@ export function burdenById(id: string): Burden | undefined {
   return BURDENS.find((b) => b.id === id);
 }
 
-// Voyage length, raid odds, the escort fee, and how many cards each board
-// rolls all used to be flat constants in this file. They vary by difficulty
-// tier now, so they live in ./difficulty instead; the fair_winds tier carries
-// the exact values this file used to hold. The starting fixed cost, ship
-// upgrade cost ladder, and intel cost still live directly on the initial
+// Voyage length, raid odds, the escort fee and the number of cards each board
+// rolls vary by difficulty tier, so they live in ./difficulty. The starting
+// fixed cost, ship upgrade cost ladder and intel cost live on the initial
 // GameState (see createInitialGameState in ./types.ts).
 
 // How a single voyage's final Reputation reads on the Endgame screen (see
@@ -1325,7 +1570,7 @@ export type MerchantRating = {
   minScore: number;
   icon: string;
   label: string;
-  labelZh?: string; // [BILINGUAL]
+  labelZh?: string;
 };
 export const MERCHANT_RATINGS: MerchantRating[] = [
   {
@@ -1356,7 +1601,7 @@ export const MERCHANT_RATINGS: MerchantRating[] = [
 export const BROKERS_FAVOR_UNLOCK_LEVEL = 5;
 export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 
-// [MANIFEST 02: Word on the Docks] A room wide race, layered alongside the
+// A room wide race, layered alongside the
 // scheduled Emperor's Mandates (see difficulty.ts) rather than replacing them:
 // whichever captain is first in the harbor to complete this many trade orders
 // across the whole voyage (cumulative, not per round, see GameState.
@@ -1367,7 +1612,7 @@ export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 export const WORD_ON_THE_DOCKS_THRESHOLD = 5;
 export const WORD_ON_THE_DOCKS_REWARD = 25;
 
-// [MANIFEST 03: Tidewatch Alerts] Deliberately not a difficulty dial: this
+// Deliberately not a difficulty dial: this
 // never changes voyage length, card count baseline, or which tier's content
 // is visible, all of which stay entirely the host's choice (see
 // difficulty.ts). Once every active captain's own reported Reputation
@@ -1379,7 +1624,7 @@ export const WORD_ON_THE_DOCKS_REWARD = 25;
 // in src/server/realtime.ts for where the combined total is actually read.
 export const TIDEWATCH_SURGE_THRESHOLD = 500;
 
-// [MANIFEST 04: Convoy Ventures] A pooled, multi captain investment: gold
+// A pooled, multi captain investment: gold
 // only (see the ConvoyVenture Prisma model), too large a target for one
 // captain to fund comfortably alone, open to contributions from anyone in
 // the room until its deadline round. Fills the instant contributions reach
@@ -1395,18 +1640,15 @@ export const CONVOY_VENTURE_MIN_ROUNDS_AHEAD = 1;
 export const CONVOY_VENTURE_MAX_ROUNDS_AHEAD = 6;
 export const CONVOY_VENTURE_PAYOUT_MULTIPLIER = 1.5;
 export const CONVOY_VENTURE_FAILURE_REFUND_RATE = 0.5;
-// [MANIFEST 04 fix] No single captain may ever fund more than this share of
-// a venture's own target, on their own. Without this, a captain could post
-// a venture and instantly fill it entirely with their own Gold, alone,
-// which is worse than the original repeat fill exploit: it still prints a
-// bounded amount of free Gold, and it burns the whole room's one shared
-// chance for the voyage in the process, locking every other captain out
-// for personal gain instead of the room's. Capping each contributor's own
-// share below half is what actually forces at least one other captain to
-// genuinely take part before a venture can ever fill.
+// No single captain may ever fund more than this share of a venture's own
+// target, on their own. Otherwise a captain could post a venture and instantly
+// fill it entirely with their own Gold, earning a bounded amount of free Gold
+// while burning the room's one shared venture for the voyage. Capping each
+// contributor's share below half forces at least one other captain to take
+// part before a venture can fill.
 export const CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE = 0.5;
 
-// [MANIFEST 05: Backing] A third captain can cosign part of an existing
+// A third captain can cosign part of an existing
 // loan between two others, pledging their own Gold as a safety net for the
 // lender. The pledge is escrowed immediately, the same moment every other
 // commitment in this game is (a barter offer, an aid loan, a Convoy

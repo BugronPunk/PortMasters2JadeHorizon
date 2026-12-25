@@ -1,17 +1,15 @@
 "use client";
 
-// =====================================================================
-// [FLEET 03] Fleet Voyage on screen (docs/FLEET_PLAN.md, wave 03): one
-// dock beside the Fleet Ticker that charters the fleet before the voyage
-// and carries its headline numbers during it, the setup dialog, the Fleet
+// Fleet Voyage on screen (docs/FLEET_PLAN.md): one dock on the voyage
+// header's second line that charters the fleet before the voyage and
+// carries its headline numbers during it, the setup dialog, the Fleet
 // guide, and the hooks that write Fleet onto the captain's save. The Fleet
 // dialog the dock opens lives in FleetDetails.tsx.
 //
-// GameRoom renders this once, in the Fleet Ticker's row. It renders nothing
+// GameRoom renders this once as VoyageHud's children. It renders nothing
 // unless Fleet is switched on (FLEET_ENABLED) and the harbor is a shared
 // Horizon harbor, so every other harbor, and every harbor when the switch
 // is off, looks exactly as before.
-// =====================================================================
 import type { Act } from "@/lib/useGameSession";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Socket } from "socket.io-client";
@@ -111,7 +109,7 @@ const FORMATION_ICONS: Record<FleetFormationId, string> = {
   spread: "🧭",
 };
 
-// [FLEET 11] Every choice the Ensign picker offers, none through VIII.
+// Every choice the Ensign picker offers, none through VIII.
 const ENSIGN_LEVELS = Array.from({ length: MAX_FLEET_ENSIGN + 1 }, (_, i) => i);
 
 export function FleetLayer({
@@ -156,7 +154,7 @@ export function FleetLayer({
   const [amount, setAmount] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
-  // [FLEET 04] Once the fleet has formed, this captain's own Assessments are
+  // Once the fleet has formed, this captain's own Assessments are
   // aligned to the fleet's: the same Tribute share and edict on every leg.
   // Asked first, so the save is written only when something changes.
   const needsAlignment =
@@ -173,7 +171,7 @@ export function FleetLayer({
       });
   }, [needsAlignment, act, room.id]);
 
-  // [FLEET 04b] While in Settlement, this captain's own shortfall for the
+  // While in Settlement, this captain's own shortfall for the
   // round's bills goes to the server on every change, ahead of their ready
   // vote on the same connection, so a Rescue pays exactly what they need.
   const { reportBills } = fleet;
@@ -188,7 +186,7 @@ export function FleetLayer({
       reportBills(game.currentRound, game.voyageEpoch, billShortfall);
   }, [billShortfall, game.currentRound, game.voyageEpoch, reportBills]);
 
-  // [FLEET 05] On the Sea Chart, this captain's chosen course goes to the
+  // On the Sea Chart, this captain's chosen course goes to the
   // server ahead of their ready vote, so the Formation it settles at Set Sail
   // knows where every ship is going. Reported again whenever the course
   // changes, so the last word before the advance is the one that counts.
@@ -202,7 +200,7 @@ export function FleetLayer({
       reportCourse(game.currentRound, game.voyageEpoch, coursePort);
   }, [coursePort, game.currentRound, game.voyageEpoch, reportCourse]);
 
-  // [FLEET 04b] A laid up ship comes back once the fleet has moved to a new
+  // A laid up ship comes back once the fleet has moved to a new
   // leg (its place is sailing again) and the room reaches a Shipyard, the
   // one point in a round a ship can join without missing a step.
   const me = fleet.state?.captains.find((c) => c.userId === myUserId) ?? null;
@@ -224,7 +222,7 @@ export function FleetLayer({
     });
   }, [rejoinRound, settled, act]);
 
-  // [FLEET 05] A captain who missed the advance out of the Sea Chart sets
+  // A captain who missed the advance out of the Sea Chart sets
   // the round's Formation as soon as the fleet state brings it back.
   const formation = fleet.state?.formation ?? null;
   const formationMissing =
@@ -238,7 +236,7 @@ export function FleetLayer({
     });
   }, [formationMissing, formation, act, myUserId]);
 
-  // [FLEET 06] The round's roles and Fleet Orders, written onto this
+  // The round's roles and Fleet Orders, written onto this
   // captain's own save as the fleetRole hook the engine reads. The chart is
   // in the dependencies so a Sound the Shoals given before the chart rolled
   // waits for it rather than spending itself on an empty column.
@@ -258,7 +256,7 @@ export function FleetLayer({
     });
   }, [roleMissing, roleEffects, act, game.chart, game.phase]);
 
-  // [FLEET 07] The round's Red Sails consequences, written onto this
+  // The round's Red Sails consequences, written onto this
   // captain's own save as the redSails hook: raids, the closed port and a
   // Warship's escort cover. The chart and phase are in the dependencies so a
   // Blockade clears a course set for the closed port before it is sailed.
@@ -278,7 +276,7 @@ export function FleetLayer({
     });
   }, [redSailsMissing, redSailsEffects, act, game.chart, game.phase]);
 
-  // [FLEET 09] The Fleet Talents' effects for the round, written onto this
+  // The Fleet Talents' effects for the round, written onto this
   // captain's own save as the fleetTalents hook: extra cargo lots, the VAT
   // halving, the deeper convoy cut, the freight floor, the warded raid and
   // the halved edicts. Phase is in the dependencies so the hook is written
@@ -299,7 +297,7 @@ export function FleetLayer({
     });
   }, [talentMissing, talentEffects, act, game.phase]);
 
-  // [FLEET 10] The volunteer's skipped Port Purchase, written onto this
+  // The volunteer's skipped Port Purchase, written onto this
   // captain's own save as the fleetTidings hook. Phase is in the
   // dependencies so the hook lands before this round's market rolls.
   const tidingEffects = useMemo(
@@ -318,7 +316,7 @@ export function FleetLayer({
     });
   }, [tidingMissing, tidingEffects, act, game.phase]);
 
-  // [FLEET 11] Thin Purses: the voyage's Ensign takes its starting Gold
+  // Thin Purses: the voyage's Ensign takes its starting Gold
   // once, written onto this captain's own save as the fleetEnsign hook.
   const ensignEffects = useMemo(
     () =>
@@ -336,7 +334,7 @@ export function FleetLayer({
     });
   }, [ensignMissing, ensignEffects, act]);
 
-  // [FLEET 07] The Warship reports the escort it hired, so every ship that
+  // The Warship reports the escort it hired, so every ship that
   // ends the round at its port is safe from raids.
   const { reportEscort } = fleet;
   const coverPort =
@@ -351,7 +349,7 @@ export function FleetLayer({
     if (coverPort !== null) reportEscort(game.currentRound, coverPort);
   }, [coverPort, game.currentRound, reportEscort]);
 
-  // [FLEET 12] The dock is one row with no room for a message under it, so
+  // The dock is one row with no room for a message under it, so
   // a refusal from the server that arrives while no Fleet dialog is open is
   // shown the way the rest of the voyage reports one, in its message slot,
   // and then cleared. An open dialog shows it inline instead.
@@ -392,7 +390,7 @@ export function FleetLayer({
   const countOff =
     memberCount < FLEET_MIN_CAPTAINS || memberCount > FLEET_MAX_CAPTAINS;
 
-  // [FLEET 12] The same book as the Navigation Guide, one page per rule,
+  // The same book as the Navigation Guide, one page per rule,
   // rather than every rule stacked in one tall column.
   const guide = (
     <ManualDialog
@@ -413,9 +411,9 @@ export function FleetLayer({
     />
   );
 
-  // [FLEET 12] The Fleet dock is one short row at the end of the Fleet
-  // Ticker's line, so it reads as part of the header rather than a panel
-  // pushed into the play area. Every state of it shares these pieces: its
+  // The Fleet dock takes the header's second line, so it reads as part of
+  // the header rather than a panel pushed into the play area. Every state
+  // of it shares these pieces: its
   // name, a short note that opens to its full sentence, the captain count
   // when it is out of range, and the guide behind an icon. Words marked
   // pm-dock-more give way first as the line narrows, then the note's text,
@@ -464,7 +462,7 @@ export function FleetLayer({
   // sees that the harbor sails as a fleet.
   if (!started) {
     if (!fleet.chartered) {
-      // [FLEET 12] Only a harbor made with the Shared Sea Chart can sail as a
+      // Only a harbor made with the Shared Sea Chart can sail as a
       // fleet, and the setting cannot change once the harbor exists. Its host
       // is told why, rather than offered a charter the server would refuse;
       // the other captains chose nothing, so they see nothing.
@@ -482,7 +480,7 @@ export function FleetLayer({
           </div>
         );
       }
-      // [FLEET 12] Every other captain learns that the host can charter, so
+      // Every other captain learns that the host can charter, so
       // the mode is not invisible to all but one seat.
       if (!isHost) {
         return (
@@ -522,7 +520,7 @@ export function FleetLayer({
       room.members.find((m) => m.id === userId)?.displayName ?? userId;
     const ensignRule = fleetEnsignRule(fleet.ensign);
     const rolesTaken = Object.keys(fleet.roles).length;
-    // [FLEET 03] The roster and Ensign pickers live in a dialog. They are set
+    // The roster and Ensign pickers live in a dialog. They are set
     // up once before the voyage, and the single row left in the header keeps
     // the voyage the height it always had.
     const setup = (
@@ -695,7 +693,7 @@ export function FleetLayer({
     setAmount("");
   };
 
-  // [FLEET 05] The settled Formation for this round, and the fleetmates'
+  // The settled Formation for this round, and the fleetmates'
   // names it speaks of.
   const view =
     state.formation && state.formation.round === game.currentRound
@@ -718,7 +716,7 @@ export function FleetLayer({
         )
       : null;
 
-  // [FLEET 13] What the Fleet window tells a captain first, whether or not
+  // What the Fleet window tells a captain first, whether or not
   // they hold a role: a voyage that is over, a ship laid up, and this
   // round's Formation in full, which the dock has no room for.
   const notices = (
@@ -783,7 +781,7 @@ export function FleetLayer({
     </form>
   );
 
-  // [FLEET 12] One row in the Fleet Ticker's line: the two numbers a captain
+  // One row on the header's second line: the two numbers a captain
   // checks every round, whatever needs their attention, and the Fleet button.
   // A chip opens the dialog, where its full sentence waits.
   const openDetails = () => setDetailsOpen(true);

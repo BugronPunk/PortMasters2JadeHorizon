@@ -1,5 +1,4 @@
-// =====================================================================
-// [FLEET 07] Red Sails 赤帆 (docs/FLEET_PLAN.md, section 8).
+// Red Sails 赤帆.
 //
 // The Red Sails are the fleet's shared pirate threat. The server raises the
 // level as the room leaves the Sea Chart, lowers it for a Warship's hunt, a
@@ -8,8 +7,7 @@
 // which the engine asks only three things: whether pirates may roll, which
 // port a Blockade closed, and whether a Warship's escort covers the port.
 // Nothing here runs outside a Fleet Voyage: without the hook every reader
-// keeps the behaviour the engine had before the Red Sails existed.
-// =====================================================================
+// gets the default answers.
 import { horizonAssessmentRounds, horizonLegFor } from "../difficulty";
 import { assessorPortForLeg, chartPortsForLeg } from "../engine/horizon";
 import { createRng, pick } from "../rng";
@@ -42,7 +40,7 @@ export const RED_SAILS_LORD_SHARE = 0.5;
 export type RedSailsStageId = "quiet" | "sighted" | "blockade" | "lord";
 
 // The stage in force at a level: the highest one whose from is reached.
-// [FLEET 11] Red Sky shifts every stage one level earlier by passing 1,
+// Red Sky shifts every stage one level earlier by passing 1,
 // which is the only value the Ensigns produce.
 export function redSailsStageId(level: number, shift = 0): RedSailsStageId {
   const l = level + Math.max(0, shift);
@@ -111,7 +109,7 @@ export function raiseRedSails(
   voyageEpoch: number,
 ): FleetEvent[] {
   if (state.outcome || state.redSailsRound >= round) return [];
-  // [FLEET 09] With the Current keeps a leg's first round quiet: the round
+  // With the Current keeps a leg's first round quiet: the round
   // still counts as risen, so no later advance can raise them twice, but the
   // level itself does not move.
   const leg = horizonLegFor(state.difficulty, round);
@@ -122,7 +120,7 @@ export function raiseRedSails(
     ? 0
     : 1 + (formation?.wide ? 1 : 0) + Math.max(0, pirateWaters);
   const before = state.redSails;
-  // [FLEET 11] Wrath of the Red Sails raises the cap to 10 on every tier.
+  // Wrath of the Red Sails raises the cap to 10 on every tier.
   state.redSails = Math.min(
     ensignRedSailsCap(state.ensign, fleetTier(state.difficulty).redSailsCap),
     before + rise,
@@ -135,7 +133,7 @@ export function raiseRedSails(
       amount: state.redSails - before,
       level: state.redSails,
     });
-  // [FLEET 11] Red Sky brings the Blockade one level early.
+  // Red Sky brings the Blockade one level early.
   if (
     state.redSails + ensignStageShift(state.ensign) >=
     RED_SAILS_BLOCKADE_FROM
@@ -186,7 +184,7 @@ export function lowerRedSails(
 // half the richest sailing capture's purse. A sailing Warship standing at
 // the same port drives him off instead: the fleet keeps its Gold and the
 // Red Sails fall by three, and the warship's captain is remembered for the
-// Red Sails Struck merit. [FLEET 11] Red Sky brings him one level early,
+// Red Sails Struck merit. Red Sky brings him one level early,
 // and Wrath of the Red Sails has him strike twice, the second strike at the
 // next richest ship unless the first already drove him off. Null when he
 // does not appear: below his stage, no ship with Gold at sea, or the voyage
@@ -294,7 +292,7 @@ export function fleetRedSailsEffects(
     : undefined;
   return {
     round,
-    // [FLEET 11] Red Sky has the pirates sailing one level early.
+    // Red Sky has the pirates sailing one level early.
     raids:
       state.redSails + ensignStageShift(state.ensign) >= RED_SAILS_RAID_FROM,
     closedPort:

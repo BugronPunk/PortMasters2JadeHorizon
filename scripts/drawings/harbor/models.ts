@@ -179,7 +179,7 @@ export function models(T: Theme): Models {
     }
   }
 
-  // ---------- the pavilion ----------
+  // the pavilion
   function pavilion(px: number) {
     const SS = 4,
       W = Math.ceil(px * 2.7) * SS,

@@ -42,7 +42,7 @@ const SAVE_BEFORE_VOTE_MS = 2000;
 /**
  * Gates the six recurring "everyone advances together" phase transitions
  * (locking in a boon, finishing buying/trading/maintenance/shipyard)
- * behind a room wide ready check. Calling `markReady` no longer runs the
+ * behind a room wide ready check. Calling `markReady` does not run the
  * transition immediately. It tells the server "I'm done here," and the
  * actual engine call only fires once every other room member has done
  * the same, via the `phase:advance` broadcast. Each client runs the exact
@@ -54,11 +54,11 @@ const SAVE_BEFORE_VOTE_MS = 2000;
  * least two members, handled by `startGame` below and answered with a
  * dedicated `room:started` broadcast rather than `phase:advance`, since
  * nobody but the host called anything and there is no per client pending
- * action to resume. Every client just runs beginVoyage() the moment they
+ * action to resume. Every client just runs beginVoyage the moment they
  * hear it, which rolls the Horizon Voyage's Assessments (if the room is on
  * one) and then starts boon drafting.
  *
- * [HORIZON 01] A solo voyage has nobody to wait for, so `markReady` runs the
+ * A solo voyage has nobody to wait for, so `markReady` runs the
  * transition immediately instead of filing a ready vote, and `room:started`
  * carries the same meaning it always did. The server also skips its ready
  * protocol for a solo room, so there is no vote to file even if we sent one.
@@ -73,13 +73,13 @@ export function usePhaseSync(
   // stand in that looks exactly like a captain waiting in the lobby.
   loaded: boolean,
   myUserId: string,
-  // [HORIZON 01] beginVoyage needs the captain's deterministic seed to roll
+  // beginVoyage needs the captain's deterministic seed to roll
   // the voyage's Assessments, so the same ctx useGameSession built is handed
   // in here rather than rebuilt from a different source.
   ctx: GameContext,
   startingGoldBonus: number = 0,
   solo: boolean = false,
-  // [FLEET 04] Saves this captain's last action now. Given only for a fleet
+  // Saves this captain's last action now. Given only for a fleet
   // voyage, whose settlement reads the stored saves of every captain.
   saveBeforeVote?: () => Promise<void>,
 ) {
@@ -92,7 +92,7 @@ export function usePhaseSync(
   // The vote still waiting for its save, which the self heal below must not
   // send early.
   const heldVote = useRef<typeof pendingFn.current>(null);
-  // [HORIZON 01] Guards the voyage opening against running twice for the same
+  // Guards the voyage opening against running twice for the same
   // epoch: room:started and the desync catch up below can both see the client
   // still in the lobby on the same tick.
   const begunEpoch = useRef<number | null>(null);
@@ -118,7 +118,7 @@ export function usePhaseSync(
   useEffect(() => {
     if (!socket) return;
 
-    // [HORIZON 01] Opens the voyage once per epoch: rolls the Horizon
+    // Opens the voyage once per epoch: rolls the Horizon
     // Voyage's Assessments (a no op on a classic voyage) and starts the
     // boon draft. A duplicate call would only reroll the same seeded picks.
     const beginOnce = () => {
@@ -133,15 +133,15 @@ export function usePhaseSync(
       setReady(data);
       const g = gameRef.current;
 
-      // ========== Desync catch up ==========
+      // Desync catch up
       // When the room's synchronized checkpoint has moved ahead of us
       // (we missed a phase:advance broadcast because of a transport
       // blip, common on tunnelled connections like ngrok), execute the
       // pending transition right now instead of staying stuck at
-      // "Waiting…" forever.  The pending function was stored by
+      // "Waiting…" forever. The pending function was stored by
       // markReady, and since every client runs the same deterministic
       // transition, executing it locally catches us up by exactly one
-      // phase, the one the room just left.  If the room somehow
+      // phase, the one the room just left. If the room somehow
       // advanced multiple phases (extremely rare), the next
       // phase:ready_update heartbeat will trigger another catch up step.
       const serverRank = checkpointRank(data.round, data.phase);
@@ -163,7 +163,7 @@ export function usePhaseSync(
         pendingFn.current = null;
         setWaiting(false);
         const pulse = String(g.phase) === "5" ? data.harborPulse : undefined;
-        // [FLEET 04, 05] What the fleet decided for the advance this captain
+        // What the fleet decided for the advance this captain
         // missed (a Settlement verdict, or the round's Formation), from the
         // fleet state.
         const run = withFleetAdvance(
@@ -180,14 +180,14 @@ export function usePhaseSync(
         return;
       }
 
-      // [HORIZON 01] A voyage that started while this captain was away (they
+      // A voyage that started while this captain was away (they
       // were reloading, or their phone had locked its screen) sent its one
       // room:started broadcast out without them. They would otherwise sit in
       // the lobby forever, and the whole harbor with them, since it waits for
       // every captain aboard. The checkpoint the server just handed us is the
       // truth: if it is already past the lobby and this client is not, run
       // the same opening every captain runs on room:started, once.
-      // [HORIZON 02] A Horizon room opens on "chart".
+      // A Horizon room opens on "chart".
       if (
         data.round === 1 &&
         (data.phase === "5" || data.phase === "chart") &&
@@ -198,16 +198,16 @@ export function usePhaseSync(
         return;
       }
 
-      // ========== Self heal a dropped ready vote ==========
+      // Self heal a dropped ready vote
       // A vote emitted the instant a flaky transport blips (common on
       // tunnelled or long polling connections) can reach the server
       // stamped against the pre reconnect socket, fail that handler's
       // `roomId === s.roomId` check, and be silently dropped, leaving
       // the room stuck one vote short of ready forever with no error and the
-      // local button still showing "Waiting…".  So whenever the server
+      // local button still showing "Waiting…". So whenever the server
       // hands us the authoritative roster: if we still intend to be
       // ready for the checkpoint the room is actually on, but we aren't
-      // in it, assert it again.  phase:ready is idempotent (a Set add),
+      // in it, assert it again. phase:ready is idempotent (a Set add),
       // so resending when we're already counted is harmless.
       if (
         pendingFn.current &&
@@ -229,7 +229,7 @@ export function usePhaseSync(
         roomId: string;
         round: number;
         phase: string;
-        // [MANIFEST 01: The Harbor Pulse] Only ever present when phase is "5",
+        // Only ever present when phase is "5",
         // meaning every captain just readied up out of boon drafting and is
         // about to run startPhase1 for this round. Computed server side from
         // last round's room wide purchase tally (see maybeAdvance in
@@ -237,7 +237,7 @@ export function usePhaseSync(
         // lands before genResourceCard runs, never as a separate race prone
         // round trip.
         harborPulse?: Record<string, number>;
-        // [FLEET 04, 05] Only in a fleet: the round's Formation on the
+        // Only in a fleet: the round's Formation on the
         // advance out of the Sea Chart, and the Settlement verdict on the
         // advance out of Settlement (see fleetAdvance in
         // src/server/realtime/fleet.ts). Absent in every other harbor.
@@ -251,7 +251,7 @@ export function usePhaseSync(
       if (advanceRank === null || clientRank === null) return;
       // Stale advance for a checkpoint we've already passed, ignore.
       if (advanceRank < clientRank) return;
-      // [MANIFEST 01: The Harbor Pulse] We are leaving Phase 1 for good this
+      // We are leaving Phase 1 for good this
       // round (purchasedCards/resourceCards are about to be cleared by the
       // pending completePhase1 below), so this is the one moment this
       // captain's own draw can still be read and handed to the server for
@@ -265,13 +265,13 @@ export function usePhaseSync(
         });
       }
       // Exact match (normal case) or advance is ahead (we missed an
-      // earlier advance, ngrok drop, etc.).  Either way, execute the
+      // earlier advance, ngrok drop, etc.). Either way, execute the
       // pending transition if one is waiting.
       const fn = pendingFn.current;
       pendingFn.current = null;
       setWaiting(false);
       if (fn) {
-        // [FLEET 04, 05] What the fleet decided for this advance, if anything.
+        // What the fleet decided for this advance, if anything.
         const run = withFleetAdvance(
           fn,
           roomId,
@@ -309,7 +309,7 @@ export function usePhaseSync(
       roomId: string;
       voyageEpoch?: number;
       difficulty?: string;
-      // [HORIZON 01] The room's voyage mode and solo flag ride along so the
+      // The room's voyage mode and solo flag ride along so the
       // fresh run is born in the same mode even if this client's save was
       // loaded before the server started reporting them.
       mode?: string;

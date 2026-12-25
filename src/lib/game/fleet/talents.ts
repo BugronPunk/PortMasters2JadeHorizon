@@ -1,6 +1,4 @@
-// =====================================================================
-// [FLEET 09] Fleet Talents 船队天赋 and the Fleet Council 船队会议
-// (docs/FLEET_PLAN.md, section 9).
+// Fleet Talents 船队天赋 and the Fleet Council 船队会议.
 //
 // Fleet Honor, earned by passing Assessments and completing Grand
 // Commissions, is spent at the Fleet Council: during the Sea Chart of the
@@ -12,10 +10,7 @@
 // Some Talents work inside the server's shared state (a richer commission,
 // Treasury interest, an extra Pardon, a lower Tribute, a quiet first round
 // of a leg). The rest reach each captain's own save through the optional
-// fleetTalents hook, the same guarded shape the Formation, Role and Red
-// Sails hooks already use, so nothing here changes a Classic or Horizon
-// voyage.
-// =====================================================================
+// fleetTalents hook, guarded like the other Fleet hooks.
 import { horizonAssessmentRounds, horizonLegFor } from "../difficulty";
 import type { GameState } from "../types";
 import type { FleetEvent } from "./events";

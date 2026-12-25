@@ -1,9 +1,7 @@
-// =====================================================================
 // The harbor's own icons, as the browser really draws them. unit.icons.ts
 // proves that every pictograph has a drawing in the font. This asks Chromium
 // which font painted each one on screen, since a pictograph that quietly
 // falls back to the device's emoji looks right to every other test.
-// =====================================================================
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

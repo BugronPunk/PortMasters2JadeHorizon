@@ -1,25 +1,10 @@
-// =====================================================================
-// PortMasters 2: Jade Horizon: difficulty modes
+// Difficulty tiers. One data record defines every tier and pure selectors
+// derive each in game dial from it. See docs/DIFFICULTY_TIERS.md.
 //
-// One data record defines every difficulty tier, and a thin layer of pure
-// selectors derives each in game dial from it. This mirrors the original
-// PortMasters 2 design (a single DIFFICULTIES record plus difficultyRules
-// helpers), rebuilt around the Parallel Release's own systems.
-//
-// Difficulty is a ROOM property (see Room.difficulty in prisma/schema.prisma):
-// the host picks it once, and every captain in the harbor resolves the same
-// tier. Because the tier and the round number are the only inputs to every
-// selector here, and both are identical for everyone in a room, each
-// captain's seeded market and orders keep their own personal draw while the
-// structure (how many cards, how likely a raid) stays consistent room wide.
-//
-// The "fair_winds" tier is calibrated to the game exactly as it played before
-// difficulty existed: 8 rounds, flat 0.2 raid odds, a 0.1 escort fee, 6
-// cards on each board, no mandates and no corrupt brokers. Those numbers used
-// to be flat constants in ./constants; moving them here changed nothing for
-// the existing mode, and it is what lets the two richer tiers vary them.
-// See docs/DIFFICULTY_TIERS.md.
-// =====================================================================
+// Difficulty is a room property (Room.difficulty): the host picks it once
+// and every captain resolves the same tier. The tier and round number are the
+// only inputs here, so each captain's seeded market and orders keep their
+// personal draw while room wide structure (cards, raid odds) stays the same.
 
 export type Difficulty = "fair_winds" | "open_waters" | "monsoon";
 
@@ -30,14 +15,14 @@ export interface DifficultyConfig {
   // Display metadata, read by the lobby switch, the room card chip, and the
   // in game status chip, so copy and numbers never drift from one source.
   name: string;
-  nameZh?: string; // [BILINGUAL]
+  nameZh?: string;
   badge: string;
-  badgeZh?: string; // [BILINGUAL]
+  badgeZh?: string;
   icon: string;
   tagline: string;
-  taglineZh?: string; // [BILINGUAL]
+  taglineZh?: string;
   summary: string;
-  summaryZh?: string; // [BILINGUAL]
+  summaryZh?: string;
 
   // Voyage length. Flows into GameState.maxRounds; the endgame check already
   // reads maxRounds, so a longer voyage needs nothing else.
@@ -48,8 +33,7 @@ export interface DifficultyConfig {
 
   // Market breadth. Both boards (port purchase and trade orders) start at the
   // base count and gain the same number of extra cards once the voyage reaches
-  // each "charter" round, the same widening market the original had. An empty
-  // schedule (fair_winds) is a flat market.
+  // each "charter" round. An empty schedule (fair_winds) is a flat market.
   purchaseCardsBase: number;
   orderCardsBase: number;
   // Content tier to the round its charter opens (see the tiered pools in
@@ -61,10 +45,10 @@ export interface DifficultyConfig {
   // banner, the new goods, and the busier harbor are all the same event.
   cardsPerTier: readonly number[];
 
-  // Raid odds. One entry is a flat toll all voyage; two entries step up
-  // at the midpoint (round > floor(rounds / 2)). Severity itself is unchanged:
-  // a raid still takes every coin, faithful to the Parallel Release identity,
-  // so difficulty escalates the chance rather than the loss fraction.
+  // Raid odds. One entry is a flat toll all voyage; two entries step up at
+  // the midpoint (round > floor(rounds / 2)). Severity itself is unchanged: a
+  // raid still takes every coin, so difficulty escalates the chance rather
+  // than the loss fraction.
   pirateChance: readonly [number] | readonly [number, number];
   // Escort fee as a fraction of current gold, the guaranteed safe alternative
   // to risking the raid roll.
@@ -86,8 +70,7 @@ export interface DifficultyConfig {
   renownXpMultiplier: number;
 }
 
-// The launch tuning. fair_winds is calibrated to equal the current single
-// mode exactly; open_waters and monsoon follow docs/DIFFICULTY_TIERS.md.
+// The launch tuning. fair_winds matches the mode before tiers existed.
 export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   fair_winds: {
     key: "fair_winds",
@@ -182,8 +165,8 @@ export const DIFFICULTY_ORDER: readonly Difficulty[] = [
   "monsoon",
 ];
 
-// ========== Voyage modes ==========
-// [HORIZON 01] The two ways to sail. A classic voyage is the game as it has
+// Voyage modes
+// The two ways to sail. A classic voyage is the game as it has
 // always played. A Horizon Voyage is the roguelike run described in
 // docs/HORIZON_PLAN.md: it opens its content tiers on the legs below rather
 // than on the charter schedule, and ends each leg at an Imperial Assessment.
@@ -198,18 +181,17 @@ export function normalizeVoyageMode(value: unknown): VoyageMode {
   return value === "horizon" ? "horizon" : "classic";
 }
 
-// [HORIZON 01] One record per tier: how a Horizon Voyage on that tier is cut
+// One record per tier: how a Horizon Voyage on that tier is cut
 // into legs, how much each newly opened tier widens the boards, and the
 // Tribute the assessor asks at the end of each leg. Rounds, starting Gold,
 // maintenance and raid odds still come from DIFFICULTIES above; this only
 // replaces the charter schedule and adds the Assessments.
 //
-// The Tribute figures came out of a balance pass against a simulated captain
-// who hires artisans, feeds them, sells at the best margin, escorts every
-// round and upgrades the ship (see the Horizon Plan's balance notes). Leg one
-// lands in the early squeeze, when that captain has just paid for a crew and
-// typically holds 40 to 100 Gold, so it is set to be payable by a captain who
-// plans for it. Later legs follow the economy as it snowballs.
+// The Tribute figures come from a simulated captain who hires artisans, feeds
+// them, sells at the best margin, escorts every round and upgrades the ship.
+// Leg one lands in the early squeeze, when that captain has just paid for a
+// crew and typically holds 40 to 100 Gold, so it is set to be payable by a
+// captain who plans for it. Later legs follow the economy as it snowballs.
 interface HorizonLegs {
   // Rounds in each leg, in order. They always sum to the tier's own rounds.
   legs: readonly number[];
@@ -368,18 +350,17 @@ export const MANDATE_TEMPLATES: readonly MandateTemplate[] = [
   },
 ];
 
-// [HORIZON 03] A Levy is a mandate the captain must deliver. It asks for the
+// A Levy is a mandate the captain must deliver. It asks for the
 // goods of the template matching its leg (small for leg one, medium for leg
 // two, large for leg three) and pays a token share of that template's reward:
 // enough to cover the freight and a little more, so it reads as a duty owed
 // rather than a sale.
 export const LEVY_REWARD_SHARE = 0.25;
 
-// ========== Selectors (pure) ==========
+// Selectors (pure)
 
 // Any unknown value (a stale save, a malformed request) falls back to the
-// default tier rather than throwing, the same defensive shape the original's
-// normalize_difficulty used.
+// default tier rather than throwing.
 export function normalizeDifficulty(value: unknown): Difficulty {
   return value === "fair_winds" ||
     value === "open_waters" ||
@@ -393,12 +374,9 @@ export function difficultyConfig(value: unknown): DifficultyConfig {
 }
 
 // Voyage length is read often enough, and by the test suite in particular, to
-// justify its own accessor. There are deliberately no startingGoldFor /
-// maintenanceFor / brokerCorruptionFor twins: those existed and nothing ever
-// called them, since every consumer reads difficultyConfig(x).field directly,
-// which is just as clear and one fewer indirection to keep in step. The
-// selectors below earn their place because they compute something (a
-// midpoint, an accumulation, a normalization) rather than forwarding a field.
+// justify its own accessor. There are no per field forwarding accessors: every
+// consumer reads difficultyConfig(x).field directly. The selectors below earn
+// their place because they compute something rather than forwarding a field.
 export function roundsFor(value: unknown): number {
   return difficultyConfig(value).rounds;
 }
@@ -473,9 +451,8 @@ export function charterOpensOn(voyage: unknown, roundNo: number): boolean {
   return Object.values(scheduleOf(voyage).tierUnlock).includes(roundNo);
 }
 
-// Raid odds for this round: the flat toll, or the second half tier once
-// the voyage passes its midpoint. Same midpoint rule the original used for its
-// pirate loss curve (floor(maxRounds / 2)).
+// Raid odds for this round: the flat toll, or the second half tier once the
+// voyage passes its midpoint (floor(maxRounds / 2)).
 export function pirateChanceFor(
   value: unknown,
   roundNo: number,
@@ -490,7 +467,7 @@ export function pirateChanceFor(
 // fires. undefined (not a number) keeps "round 1 has no mandate" distinct from
 // "round with template 0".
 //
-// [HORIZON 03] A Horizon Voyage has no optional mandates. Its Assessments
+// A Horizon Voyage has no optional mandates. Its Assessments
 // fall on the very rounds the harder tiers schedule a commission, and a Levy
 // already puts the Emperor's order on the board there, so a second imperial
 // order beside it would only confuse which one is mandatory.

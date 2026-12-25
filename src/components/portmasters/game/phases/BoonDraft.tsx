@@ -6,6 +6,7 @@ import {
   boonDraftPool,
   canPay,
   boonRerollCost,
+  hasOrigin,
   selectBoon,
   skipBoon,
   swapBoonChoices,
@@ -82,11 +83,11 @@ export function BoonDraft({
       />
     );
   }
-  // [HORIZON 07] The Free Trader's first reroll each leg costs nothing, so
+  // The Free Trader's first reroll each leg costs nothing, so
   // the button's affordability and its price both read the engine's figure.
   const swapCost = boonRerollCost(game);
   const canSwap = !game.boonSwapUsed && canPay(game, swapCost);
-  // [HORIZON 07, 08] A Classic voyage always charges 10 Gold. When a Horizon
+  // A Classic voyage always charges 10 Gold. When a Horizon
   // price differs, say why: Seal IV sets every swap at its own price, and
   // the Free Trader's first swap each leg is free.
   const whim = sealBoonRerollCost(game.seal) > 0 ? sealByLevel(4) : null;
@@ -101,7 +102,7 @@ export function BoonDraft({
           ? "🧭 自由商人每个航段的第一次换福缘免费，之后每次 10 金币。"
           : "🧭 The Free Trader swaps boons free once each leg. After that a swap costs 10 Gold."
         : null;
-  // [HORIZON 03] The Ministry of Rites Edict forbids boons this round and
+  // The Ministry of Rites Edict forbids boons this round and
   // empties the draft. Without a way past it the captain would sit in front
   // of three empty slots forever.
   if (picks.length === 0) {
@@ -132,9 +133,13 @@ export function BoonDraft({
         tone="gold"
         title={zh ? "福缘罗盘" : "The Navigator's Compass"}
         hint={
-          zh
-            ? "选择一项福缘，它只在本回合生效。"
-            : "Choose one boon. It lasts for this round only."
+          hasOrigin(game, "wind_keeper")
+            ? zh
+              ? "选择一项福缘，它将在本回合与下一回合生效。"
+              : "Choose one boon. It lasts for this round and the next."
+            : zh
+              ? "选择一项福缘，它只在本回合生效。"
+              : "Choose one boon. It lasts for this round only."
         }
       >
         <ReadyBar ready={phaseSync.ready} members={members} />

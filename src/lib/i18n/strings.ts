@@ -1,14 +1,12 @@
-// =====================================================================
-// [BILINGUAL] UI string dictionary for English / Chinese bilingual UI.
+// UI string dictionary for English / Chinese bilingual UI.
 // Every player facing label, tooltip, and message that is not a game
 // data item (those live as nameZh/descZh on the data tables themselves)
 // is looked up here by a snake_case key. Falls back to English, then
 // to the key itself, so a missing entry never crashes the UI.
-// =====================================================================
 import type { Locale } from "./index";
 
 const S: Record<string, Record<Locale, string>> = {
-  // ----- App identity -----
+  // App identity
   app_name: { en: "PortMasters 2", zh: "海上丝路 2" },
   app_edition: { en: "Jade Horizon", zh: "翡翠天际" },
   document_title: {
@@ -16,21 +14,19 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "海上丝路 2：丝路霸业（翡翠天际）",
   },
 
-  // ----- Phase names -----
+  // Phase names
   phase_purchase: { en: "Port Purchase", zh: "港口采购" },
   phase_worker: { en: "Artisan Management", zh: "匠人管理" },
   phase_trade: { en: "Trade Transaction", zh: "交易阶段" },
   phase_shipyard: { en: "Shipyard", zh: "船坞" },
   phase_settlement: { en: "Settlement", zh: "结算" },
 
-  // ----- Common UI -----
-  ready: { en: "Ready", zh: "准备就绪" },
+  // Common UI
   cancel: { en: "Cancel", zh: "取消" },
   close: { en: "Close", zh: "关闭" },
   back: { en: "Back", zh: "返回" },
   start_voyage: { en: "Start the Voyage", zh: "启航" },
   set_sail: { en: "Set Sail", zh: "扬帆出海" },
-  buy: { en: "Buy", zh: "购买" },
   hire: { en: "Hire", zh: "雇佣" },
   equip: { en: "Equip", zh: "装备" },
   swap: { en: "Swap", zh: "替换" },
@@ -42,7 +38,7 @@ const S: Record<string, Record<Locale, string>> = {
   manual_contents: { en: "Contents", zh: "目录" },
   you: { en: "You", zh: "你" },
 
-  // ----- Game terms -----
+  // Game terms
   gold: { en: "Gold", zh: "金币" },
   reputation: { en: "Reputation", zh: "声望" },
   renown: { en: "Renown", zh: "名望" },
@@ -59,27 +55,18 @@ const S: Record<string, Record<Locale, string>> = {
   assessment: { en: "Imperial Assessment", zh: "朝廷考核" },
   daily_voyage: { en: "Daily Voyage", zh: "每日航程" },
   sea_chart: { en: "The Sea Chart", zh: "海图" },
-  freight: { en: "Freight", zh: "运费" },
   maintenance: { en: "Maintenance", zh: "维护费" },
   wages: { en: "Wages", zh: "工钱" },
   vat: { en: "VAT", zh: "增值税" },
 
-  // ----- Lobby -----
+  // Lobby
   leave: { en: "Leave the harbor", zh: "离开港口" },
   online: { en: "Online", zh: "在线" },
   in_harbor: { en: "In a harbor", zh: "港内" },
   in_lobby: { en: "In the Lobby", zh: "大厅中" },
   sail_alone: { en: "Sail Alone", zh: "独自启航" },
   classic_name: { en: "Classic Voyage", zh: "经典航程" },
-  classic_desc: {
-    en: "The harbor race as it has always sailed. The highest Reputation among those who finish takes the Sea Master crown.",
-    zh: "传统的港口竞赛。顺利完成航程者中声望最高的一位获封海上霸主。",
-  },
   horizon_name: { en: "Horizon Voyage", zh: "远洋航程" },
-  horizon_desc: {
-    en: "Imperial Assessments and Jade Curios over the same harbor race. Finish cleanly to stay in the running.",
-    zh: "在港口竞赛中加入朝廷考核和玉制珍玩。顺利完成方可继续角逐。",
-  },
   connecting: { en: "Connecting", zh: "连接中" },
   sign_out: { en: "Sign out", zh: "登出" },
   daily_check_in: { en: "Daily Check In", zh: "每日签到" },
@@ -121,7 +108,7 @@ const S: Record<string, Record<Locale, string>> = {
   harbor_code: { en: "Harbor code", zh: "港口代码" },
   join_it: { en: "Join", zh: "加入" },
 
-  // ----- Auth screen -----
+  // Auth screen
   auth_register_title: { en: "Chart a new name", zh: "注册新船长" },
   auth_login_title: { en: "Welcome back, Captain", zh: "欢迎回来，船长" },
   auth_register_hint: {
@@ -142,7 +129,7 @@ const S: Record<string, Record<Locale, string>> = {
   sign_in: { en: "Sign In", zh: "登录" },
   register: { en: "Register", zh: "注册" },
 
-  // ----- Welcome screen -----
+  // Welcome screen
   new_captain_tip: { en: "New Captain Tip", zh: "新手提示" },
   starting_resources: { en: "Starting Resources", zh: "初始资源" },
   production_delay: { en: "Production Delay", zh: "生产延迟" },
@@ -203,7 +190,7 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "前期依靠原材料订单。只在能承担至少2回合工钱时才雇佣匠人。始终保证金币 > 维护费 + 全部工钱。",
   },
 
-  // ----- Status panel -----
+  // Status panel
   ship_level: { en: "Ship Level", zh: "船只等级" },
   module_slots: { en: "Module Slots", zh: "船只模块槽位" },
   raw_materials: { en: "Raw Materials", zh: "原材料" },
@@ -214,7 +201,7 @@ const S: Record<string, Record<Locale, string>> = {
   equipped_modules: { en: "Equipped Modules", zh: "已装备船只模块" },
   no_modules: { en: "No modules equipped", zh: "尚未装备船只模块" },
 
-  // ----- Endgame -----
+  // Endgame
   final_score: { en: "Final Standings", zh: "最终排名" },
   voyage_complete: { en: "Voyage Complete", zh: "航程结束" },
   bankrupt_title: { en: "Bankrupt", zh: "破产" },
@@ -224,7 +211,7 @@ const S: Record<string, Record<Locale, string>> = {
   final_reputation: { en: "Final Reputation", zh: "最终声望" },
   rating: { en: "Rating", zh: "评级" },
 
-  // ----- Settlement -----
+  // Settlement
   hire_escort: { en: "Hire Escort", zh: "雇佣护航" },
   escorts_forbidden: { en: "Escorts Forbidden", zh: "禁止护航" },
   fleet_escort_covers: {
@@ -240,18 +227,18 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "水师钦差禁止本回合雇佣护航。全凭天命。",
   },
 
-  // ----- Shipyard -----
+  // Shipyard
   upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
   draft_module: { en: "Module Draft", zh: "船只模块抽取" },
 
-  // ----- Barter -----
+  // Barter
   captains_exchange: { en: "Barter", zh: "易物" },
   offer: { en: "Offer", zh: "我出" },
   request: { en: "Request", zh: "我要" },
   post_offer: { en: "Post Offer", zh: "发布报价" },
   just_for_you: { en: "Just for you", zh: "仅你可见" },
 
-  // ----- Curio draft -----
+  // Curio draft
   curio_stays: {
     en: "Choose one curio to keep for the rest of the voyage.",
     zh: "选择一件玉制珍玩，它将伴你走完余下的航程。",
@@ -260,12 +247,16 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Two jade pieces from the temple's own shelf. Choose one to carry for the whole voyage; the other stays behind.",
     zh: "庙宇供奉的两件玉制珍玩。选一件随身携带；另一件留在原处。",
   },
+  curio_tribute: {
+    en: "Choose one of your curios to hand over. The rest stay with you.",
+    zh: "选择一件交出，其余的仍归你所有。",
+  },
   curio_choose_hint: {
     en: "Choose what this voyage needs.",
     zh: "选择这段航程所需之物。",
   },
 
-  // ----- Sea Chart -----
+  // Sea Chart
   choose_port: { en: "Choose your port of call", zh: "选择本回合的停靠港" },
   chart_one_port: {
     en: "Only one port is reachable this round",
@@ -285,7 +276,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   cheaper_here: { en: "Cheaper here", zh: "此港更便宜" },
 
-  // ----- Bankruptcy -----
+  // Bankruptcy
   bankrupt_body_solo: {
     en: "Your funds ran out before this round's bills were paid.",
     zh: "你的资金在本回合费用结清前就耗尽了。",
@@ -304,7 +295,7 @@ const S: Record<string, Record<Locale, string>> = {
   },
   send_repayment: { en: "Send repayment to", zh: "偿还借款给" },
 
-  // ----- Chat -----
+  // Chat
   harbor_chat: { en: "Harbor chat", zh: "港内聊天" },
   direct_messages: { en: "Direct messages", zh: "私信" },
   message_harbor: { en: "Message the harbor…", zh: "发消息给港内…" },
@@ -324,13 +315,13 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "房主已在本航程的聊天中将你禁言。",
   },
 
-  // ----- Members panel -----
+  // Members panel
   all_quiet: { en: "All quiet in the harbor", zh: "港内一切安好" },
   mute_captain: { en: "Mute this captain", zh: "禁言此船长" },
   unmute_captain: { en: "Unmute this captain", zh: "解除禁言" },
   host_badge: { en: "Host", zh: "房主" },
 
-  // ----- Misc -----
+  // Misc
   restart: { en: "Restart", zh: "重新开始" },
   no_boon: { en: "No boon this round", zh: "本回合没有福缘" },
   select_origin: { en: "Select your Origin", zh: "选择你的出身" },
@@ -377,7 +368,7 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "港务官正在查看潮汐。",
   },
 
-  // ----- Auth decorative -----
+  // Auth decorative
   auth_hero: {
     en: "A trading game on the sea lanes of the Silk Road. Buy low, craft fine goods and deliver them port by port, with a crew or alone.",
     zh: "海上丝路的贸易游戏：低价买入，精工制作，逐港交付。可与船队同航，也可独自远征。",
@@ -387,21 +378,21 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "3到20个字符，字母、数字或下划线",
   },
 
-  // ----- Notifications -----
+  // Notifications
   new_messages: { en: "New messages", zh: "新消息" },
   to_latest: { en: "Back to the latest", zh: "回到最新" },
   notifications: { en: "News", zh: "消息" },
   dismiss_notification: { en: "Dismiss notification", zh: "关闭通知" },
 
-  // ----- Purchase phase -----
+  // Purchase phase
   broker_whisper_panel: { en: "Broker's Whisper", zh: "牙行密语" },
   already_purchased: { en: "Purchased", zh: "已购买" },
 
-  // ----- Orders phase -----
+  // Orders phase
   guaranteed: { en: "Guaranteed", zh: "保底" },
   emperor_mandate: { en: "Emperor's Mandate", zh: "朝廷旨意" },
 
-  // ----- GameRoom header -----
+  // GameRoom header
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
   linking: { en: "Linking…", zh: "连接中…" },

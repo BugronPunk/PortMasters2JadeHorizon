@@ -1,20 +1,15 @@
-// =====================================================================
-// Barter: swapping goods and Gold directly with another captain,
-// outside the market entirely.
+// Barter: swapping goods and Gold directly with another captain, outside the
+// market.
 //
-// The escrow on post design is the important part. Posting an offer takes
-// the offered goods out of the hold immediately rather than at accept
-// time, which is what stops a captain from posting the same stock in two
-// offers and having both accepted. Everything that follows (cancel,
-// expiry at the end of the phase, and the accepting side) is built around
-// that: goods are always in exactly one place, never promised twice.
+// Posting an offer escrows the offered goods immediately, so a captain
+// cannot post the same stock in two offers and have both accepted. Cancel,
+// expiry at the end of the phase, and the accepting side all move goods out
+// of that escrow.
 //
-// The offer board itself is shared room state and lives on the server
-// (see the barter:* handlers in src/server/realtime/barter.ts). These functions
-// are only the local half, moving goods on whichever client they run on.
-// Covered by scripts/tests/unit.barter.ts, including the conservation
-// invariant across both sides of a completed trade.
-// =====================================================================
+// The offer board lives on the server (see barter:* handlers in
+// src/server/realtime/barter.ts). These functions are the local half, moving
+// goods on whichever client they run on. Covered by
+// scripts/tests/unit.barter.ts.
 import type { LogLine } from "../logEntry";
 import {
   AGE_TRADER_MAX_TRADES,
@@ -25,7 +20,7 @@ import {
 import type { GameState } from "../types";
 import { addOwnedAmount, getOwnedAmount } from "./core";
 
-// [MANIFEST 10: Ages of the Ledger] Both sides of a completed trade earn
+// Both sides of a completed trade earn
 // the Age of the Trader's small Reputation sweetener, capped per voyage so
 // two captains cannot trade one Hemp back and forth indefinitely.
 function grantAgeTraderBonus(

@@ -276,6 +276,21 @@
     width: 0.55rem;
     height: 0.55rem;
   }
+  /* Where the name stands beside the picture, the count follows the name, so
+     it covers neither. */
+  @container game (min-width: 78.01rem) {
+    .pm-tool:has(.pm-tool-count) {
+      position: relative;
+    }
+    .pm-tool-icon:has(.pm-tool-count) {
+      position: static;
+    }
+    .pm-tool-count {
+      top: 0.15rem;
+      right: auto;
+      left: calc(100% - 0.65rem);
+    }
+  }
   /* The Fleet dock has a line to itself, which measures itself, and what is
      on it gives up its words before anything runs out of room. */
   .pm-hud-strip {
@@ -706,6 +721,21 @@
       "main"
       "nav";
   }
+  /* A line of news: its picture, then its words, wherever it is read. */
+  .pm-bubble,
+  .pm-news-dialog {
+    --news-mark: 1.4rem;
+  }
+  .pm-news-line {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: var(--news-mark) minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .pm-news-mark,
+  .pm-news-icon {
+    text-align: center;
+  }
   .pm-news {
     display: flex;
     min-width: 0;
@@ -718,10 +748,10 @@
     display: grid;
     min-width: 0;
     flex: 1 1 auto;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 0.1rem 0.55rem;
-    padding: 0.5rem 0 0.55rem 0.8rem;
+    grid-template-columns: var(--news-mark) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+    padding: 0.55rem 0 0.6rem 0.8rem;
     text-align: start;
   }
   .pm-news-name {
@@ -750,11 +780,22 @@
   /* A long digest scrolls. It opens at a whole number of lines, more of
      them where it does not share its column with two other panels. */
   .pm-news-lines {
-    grid-column: 2;
+    grid-column: 1 / -1;
     max-height: calc(var(--news-lines, 4) * 1lh);
     overflow-y: auto;
     font-size: var(--text-xs);
     line-height: 1.4;
+  }
+  /* A message with no name to stand under keeps to one line with its icon. */
+  .pm-news-body:not(:has(> .pm-news-name)) > .pm-news-lines {
+    grid-column: 2;
+  }
+  :is(
+      .pm-news-body:not(:has(> .pm-news-name)),
+      [data-layout="rail"] .pm-news-body
+    )
+    .pm-news-line:has(> .pm-news-mark:empty) {
+    display: block;
   }
   @media (max-height: 44em) {
     [data-layout="wide"]:not([data-low], [data-solo]) .pm-news-lines {
@@ -783,7 +824,7 @@
     align-items: center;
   }
   [data-layout="rail"] .pm-news-body {
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: var(--news-mark) auto minmax(0, 1fr);
     padding-block: 0.2rem;
   }
   [data-layout="rail"] .pm-news-icon {

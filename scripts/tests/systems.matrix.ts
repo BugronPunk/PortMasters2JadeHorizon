@@ -1,22 +1,20 @@
-// =====================================================================
 // Systems matrix: everything around the voyage, in combination.
 //
 // effects.matrix.ts covers what a captain carries aboard. This suite covers
 // what is kept ashore and what a fleet shares, again against a second,
 // separate reading of the rules in whole number arithmetic:
 //
-//   Renown: every level boundary, every payout multiplier together, the
-//     check in calendar, Seal and Ensign ladders, and every Captain's Merit
-//   the staff tools: every actor, action and target there is, one by one and
-//     in random selections
-//   the fleet: random Settlements with every Ensign, tier, leg and Captain
-//     Role, following each Gold through wages, Rescues, the Lord of the Red
-//     Sails, the Tribute, interest, and ships laid up and back
+// Renown: every level boundary, every payout multiplier together, the
+// check in calendar, Seal and Ensign ladders, and every Captain's Merit
+// the staff tools: every actor, action and target there is, one by one and
+// in random selections
+// the fleet: random Settlements with every Ensign, tier, leg and Captain
+// Role, following each Gold through wages, Rescues, the Lord of the Red
+// Sails, the Tribute, interest, and ships laid up and back
 //
 // Every case is seeded, so a failure can be rebuilt.
 //
 // Run with: npx tsx scripts/tests/systems.matrix.ts
-// =====================================================================
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import { createRng, type Rng } from "../../src/lib/game/rng";
 import {

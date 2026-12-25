@@ -6,7 +6,7 @@ import { ITEM_NAMES_ZH, RECIPES, WAGES } from "@/lib/game/constants";
 import {
   assignTask,
   fireWorker,
-  getHireCost,
+  hireQuote,
   hireWorker,
   startPhase2,
 } from "@/lib/game/engine";
@@ -32,9 +32,8 @@ function recipeText(good: string, locale: Locale) {
 }
 
 // Everything about one trade in one card: what it makes, what it costs, who
-// is aboard and what they are working on. Hiring used to sit in a block of
-// its own under the roster, so each new artisan pushed the button away from
-// the captain's finger. Here the card only ever grows below the button.
+// is aboard and what they are working on. The card grows below the hire
+// button so the button does not move as the roster grows.
 function TradeCard({
   type,
   icon,
@@ -125,9 +124,7 @@ function TradeCard({
                   </strong>
                 </span>
                 {!w.task && (
-                  // Quiet until you reach for it. Every artisan row used to
-                  // end in a solid red block, which made dismissal the
-                  // loudest thing on a screen about hiring and assigning.
+                  // Quiet until you reach for it.
                   <Button
                     size="sm"
                     variant="ghost"
@@ -241,7 +238,8 @@ export function WorkerMgmt({
   const openProducts = unlockedProducts(game, game.currentRound);
   const roster = unlockedWorkerTypes(game, game.currentRound).map((w) => {
     const list = game.workers[w.id] ?? [];
-    const cost = getHireCost(game, w.id);
+    // What a hire would draw. A trade already aboard draws the same.
+    const cost = hireQuote(game, w.id);
     return {
       ...w,
       list,

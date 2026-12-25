@@ -1,12 +1,10 @@
-// =====================================================================
-// [HORIZON 09] The Almanac: the account's book.
+// The Almanac: the account's book.
 //
 // The pure suite pins the catalogue, the Renown schedule, discovery
 // extraction and merge rules. This scenario drives the real endpoint and
 // the real dialog: a fresh book, a merge that drops unknown keys and makes
 // a used page count as seen, a refused malformed body, the lock that still
 // hides a discovery found on another voyage, and the tabs a captain reads.
-// =====================================================================
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
 import { openAuthedPage } from "../browser";

@@ -1,12 +1,10 @@
 "use client";
 
-// =====================================================================
-// [FLEET 13] The four pages of the Fleet window, one for each kind of fleet
+// The four pages of the Fleet window, one for each kind of fleet
 // business and each tied to the moment it happens in: orders and hunts on
 // the Sea Chart, deliveries in Trade Transaction, the two ballots as a leg
 // opens, and the log at any time. What a captain may do is decided once, in
 // fleetDesk (lib/game/fleet/desk.ts).
-// =====================================================================
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Check, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -137,7 +135,7 @@ function Act({
   );
 }
 
-// ---------- Orders: this captain's role, and the Red Sails ----------
+// Orders: this captain's role, and the Red Sails
 
 export function OrdersPage({
   state,
@@ -159,7 +157,7 @@ export function OrdersPage({
   const nameOf = (userId: string) => captainName(state, userId);
   const { role, order } = desk;
 
-  // [FLEET 06] Open the Stores names the captain whose wages it pays.
+  // Open the Stores names the captain whose wages it pays.
   const [target, setTarget] = useState(myUserId);
   const sailing = state.captains.filter((c) => c.status === "sailing");
   const chosenTarget = sailing.some((c) => c.userId === target)
@@ -186,7 +184,7 @@ export function OrdersPage({
         }))
       : [];
 
-  // [FLEET 07] The Red Sails: the stage in force, a Blockade's port for this
+  // The Red Sails: the stage in force, a Blockade's port for this
   // round, and the two ways to lower them.
   const shift = ensignStageShift(state.ensign);
   const blockadePort =
@@ -367,7 +365,7 @@ export function OrdersPage({
   );
 }
 
-// ---------- Trade: the Audience and the Grand Commissions ----------
+// Trade: the Audience and the Grand Commissions
 
 export function TradePage({
   state,
@@ -397,7 +395,7 @@ export function TradePage({
           onDeliver={onDeliverLevy}
         />
       )}
-      {/* [FLEET 08] The leg's Grand Commissions: the open ones to deliver to,
+      {/* The leg's Grand Commissions: the open ones to deliver to,
           and a line for each that has closed. */}
       <FleetPart
         icon="📜"
@@ -472,7 +470,7 @@ export function TradePage({
   );
 }
 
-// [FLEET 10] The Imperial Audience 进宫面圣: the final leg's Levy and Feat.
+// The Imperial Audience 进宫面圣: the final leg's Levy and Feat.
 // The Levy asks for two goods, one unit per captain of each, delivered
 // during Trade Transactions from each captain's own hold; the Feat is the
 // Gold the Treasury must still hold after the Tribute is paid.
@@ -630,7 +628,7 @@ function GoodsRow({
   );
 }
 
-// ---------- Council: the leg's Tiding, and the Fleet Talents ----------
+// Council: the leg's Tiding, and the Fleet Talents
 
 export function CouncilPage({
   state,
@@ -647,7 +645,7 @@ export function CouncilPage({
 }) {
   const tx = (entry: Bilingual) => fleetText(entry, locale);
   const zh = locale === "zh";
-  // [FLEET 09] The votes cast so far. The server counts the ballot as the
+  // The votes cast so far. The server counts the ballot as the
   // fleet sets sail.
   const myVote = state.votes[myUserId] ?? null;
   const votesFor = (id: FleetTalentId) =>
@@ -776,7 +774,7 @@ export function CouncilPage({
   );
 }
 
-// [FLEET 10] The Fleet Tiding: what has happened, the two answers and who
+// The Fleet Tiding: what has happened, the two answers and who
 // has voted for each, and the answer the fleet chose once the ballot is
 // counted. Diplomacy I turns the odds exact.
 function TidingPart({
@@ -948,7 +946,7 @@ function TidingPart({
   );
 }
 
-// ---------- Log: everything that has happened, newest first ----------
+// Log: everything that has happened, newest first
 
 export function LogPage({
   state,

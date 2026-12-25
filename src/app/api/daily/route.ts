@@ -1,4 +1,4 @@
-// [HORIZON 10] GET /api/daily: today's Daily Voyage, this captain's attempt,
+// GET /api/daily: today's Daily Voyage, this captain's attempt,
 // and the day's board among captains they have sailed with.
 // POST /api/daily: start the day's attempt, once.
 import { NextResponse } from "next/server";
@@ -16,11 +16,8 @@ import {
   dailyDateLabel,
   rankDailyResults,
 } from "@/lib/game/daily";
-import {
-  describeDemand,
-  rollAssessmentSchedule,
-} from "@/lib/game/engine/horizon";
-import { edictById, originById } from "@/lib/game/constants";
+import { dailyFirstAssessment } from "@/lib/game/dailyPreview";
+import { originById } from "@/lib/game/constants";
 import { normalizeDifficulty } from "@/lib/game/difficulty";
 
 function findUserDailyRoom(userId: string, dayKey: string) {
@@ -49,32 +46,12 @@ export async function GET() {
     findUserDailyRoom(user.id, dayKey),
   ]);
 
-  // The first Assessment, drawn from the same seed and stream the voyage
-  // itself will use, so the card names the demand the assessor will hold the
-  // captain to.
-  const first = rollAssessmentSchedule(voyage.seedBase, difficulty, 0)[0];
-  const firstEdict = first ? edictById(first.edict) : undefined;
-  const firstAssessment = first
-    ? {
-        round: first.round,
-        leg: first.leg,
-        demand: first.demand,
-        description: describeDemand(first.demand),
-        descriptionZh: describeDemand(first.demand, "zh"),
-        edict: {
-          id: first.edict,
-          name: firstEdict?.name ?? "Imperial Edict",
-          nameZh: firstEdict?.nameZh ?? "朝廷敕令",
-          icon: firstEdict?.icon ?? "📜",
-          desc: firstEdict?.desc ?? "",
-          descZh: firstEdict?.descZh ?? "",
-        },
-      }
-    : null;
+  // The first Assessment as the day's origin will meet it.
+  const firstAssessment = dailyFirstAssessment(voyage);
 
   // At launch the board only names captains this account has actually sailed
   // with, read from the Almanac's voyage records. A public board waits for
-  // server replay, which is the trust boundary the plan records.
+  // server replay.
   const sharedRooms = await db.voyageRecord.findMany({
     where: { userId: user.id },
     select: { roomId: true },

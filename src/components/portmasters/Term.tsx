@@ -19,7 +19,7 @@ export const TERM_LINE = "pm-term";
  * by a tap (see components/ui/tooltip.tsx). Looks the description up in the
  * glossary by the visible label unless `content` is given explicitly (used
  * for anything dynamic, like a price breakdown).
- * [BILINGUAL] Picks the Chinese glossary when the captain's locale is zh.
+ * Picks the Chinese glossary when the captain's locale is zh.
  *
  * `whole` hands the tooltip to the one element inside instead of a span
  * around the words, for a figure whose label is not always on screen.

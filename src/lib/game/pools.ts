@@ -1,4 +1,3 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: unlocked content pools
 //
 // What a captain can actually see this round, given the room's difficulty
@@ -11,7 +10,6 @@
 // boons, modules, and market breadth can never disagree about what has
 // arrived. On Fair Winds the tier is always 0, so every function here returns
 // exactly the founding trade and nothing else.
-// =====================================================================
 import {
   BOONS_TIER0,
   BOONS_TIER1,

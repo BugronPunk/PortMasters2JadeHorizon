@@ -1,5 +1,4 @@
-// =====================================================================
-// [MANIFEST 11: Captain's Rival] Pure rules for the head to head record
+// Pure rules for the head to head record
 // between two specific captains who keep finishing voyages together.
 //
 // The database row is keyed on an unordered pair of user ids, stored in
@@ -7,7 +6,6 @@
 // up. These helpers are shared by the voyage conclusion (writing the
 // meeting) and the room scoped endpoint (reading it back from one
 // captain's side), with no database or React imports.
-// =====================================================================
 
 export type RivalStanding = {
   meetings: number;
@@ -29,7 +27,7 @@ type RivalMeeting = RivalPair & {
 type RivalFinisher = {
   userId: string;
   reputation: number;
-  // [MANIFEST 13: Ledger Integrity Pass] A forged finisher is excluded
+  // A forged finisher is excluded
   // from rivalry records, so a doctored save cannot write a permanent
   // head to head result against an honest captain.
   forged?: boolean;

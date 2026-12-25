@@ -1,10 +1,8 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: auth and session primitives
 // Node's built in scrypt for password hashing (no extra dependency) and
 // random session tokens stored in the database. Shared by the API routes
 // (through src/lib/apiAuth.ts) and the socket server, so a rule enforced
 // here, like a ban, holds on both doors at once.
-// =====================================================================
 import { randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { db } from "./db";
 

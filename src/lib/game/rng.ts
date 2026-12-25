@@ -1,10 +1,8 @@
-// =====================================================================
 // Seedable PRNG (mulberry32) so that the port market, the trade orders and
 // the Broker's intel pool are deterministic for a given seed. The engine
 // seeds them per captain, voyage and round (see the file header of
 // ./engine.ts), so each captain's boards rebuild identically after a reload
 // while still differing from every other captain's.
-// =====================================================================
 
 // Hash an arbitrary string into a 32 bit unsigned integer (xfnv1a).
 function hashSeed(str: string): number {

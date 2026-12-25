@@ -1,19 +1,10 @@
-// =====================================================================
-// PortMasters 2: Jade Horizon: how a voyage's endings become a crown
+// Voyage endings: used by maybeConcludeVoyage in
+// src/server/realtime/conclusion.ts once a whole room has finished. Decides
+// which ending each captain reached, who may be crowned Sea Master, and who
+// counts as solvent for merits and the Iron Hull streak.
 //
-// [HORIZON 03] The rules maybeConcludeVoyage in src/server/realtime/conclusion.ts
-// applies once a whole room has finished: which ending each captain reached,
-// who may be crowned Sea Master, and who counts as solvent for merits and
-// the Iron Hull streak. Pure functions only, pulled out of the socket closure
-// for the same reason convoy.ts and backing.ts were: so the rule can be
-// pinned by a fast test rather than only exercised against a live server.
-//
-// The fix this exists for: a captain who defaulted on a loan reaches the
-// endgame screen just as a captain who finished cleanly does, and the
-// conclusion used to read only the phase, so a defaulter could be crowned.
-// Each captain now reports how their voyage ended (GameState.outcome), and
-// only a completed voyage is crowned or counted as solvent.
-// =====================================================================
+// Only a voyage whose GameState.outcome is a completed voyage is crowned or
+// counted as solvent; a captain who defaulted on a loan is not.
 import { normalizeVoyageOutcome, type VoyageOutcome } from "./types";
 
 // The ending a finished captain reached. Read from the reported outcome when

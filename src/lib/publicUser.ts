@@ -1,4 +1,3 @@
-// =====================================================================
 // PortMasters 2: Jade Horizon: the public face of a captain
 // The exact user columns that are safe to hand to another captain, as a
 // type, as a Prisma `select` fragment, and as the projection that trims a
@@ -11,7 +10,6 @@
 // and the E2E scripts all reach for it, and some of those cannot import
 // each other: realtime.ts runs outside any request and must not pull in
 // next/headers, and client code must never pull in the database.
-// =====================================================================
 
 export type PublicUser = {
   id: string;

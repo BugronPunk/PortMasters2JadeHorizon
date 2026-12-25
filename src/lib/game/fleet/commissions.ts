@@ -1,19 +1,16 @@
-// =====================================================================
-// [FLEET 08] Grand Commissions 大宗订单 (docs/FLEET_PLAN.md, section 10).
+// Grand Commissions 大宗订单.
 //
-// A Grand Commission asks the whole fleet for a handful of goods from the
-// trade lines the voyage has opened: three units per captain in all, split
-// over two or three goods. Any captain may deliver any part of it while the
-// room is in Trade Transaction, up to the leg's last round. Completing it
-// pays the Treasury about 1.3 times the goods' base value and earns the
-// fleet one Fleet Honor. A commission still open on the leg's last round
-// expires, and the Treasury pays every delivered unit back at its base
+// A Grand Commission asks the fleet for goods from the opened trade lines:
+// three units per captain, split over two or three goods. Any captain may
+// deliver while the room is in Trade Transaction, up to the leg's last
+// round. Completing it pays the Treasury about 1.3 times the goods' base
+// value and earns one Fleet Honor. An open commission on the leg's last
+// round expires and the Treasury pays every delivered unit back at base
 // price to the captain who delivered it.
 //
 // The goods live in each captain's own save, so the server records a
-// delivery against the captain's stored hold and the delivering client then
-// takes the goods from its own save, the same shape as a Treasury deposit.
-// =====================================================================
+// delivery against the stored hold and the delivering client takes the goods
+// from its own save, the same shape as a Treasury deposit.
 import { COMMODITIES, PRODUCT_PRICES } from "../constants";
 import { createRng, shuffle } from "../rng";
 import type { FleetEvent } from "./events";
@@ -198,7 +195,7 @@ export function commissionRemaining(
 
 // What completing this commission pays the Treasury: about 1.3 times the
 // goods' base value, plus the Merchantman's tenth while that ship sails,
-// plus the Commerce II Talent's share of fifteen percent [FLEET 09].
+// plus the Commerce II Talent's share of fifteen percent .
 export function commissionReward(
   state: {
     captains: { role: string | null; status: string }[];
