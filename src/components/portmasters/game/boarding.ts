@@ -2,6 +2,17 @@ import { applyOrigin } from "@/lib/game/engine";
 import type { GameContext, GameState } from "@/lib/game/types";
 import type { Locale } from "@/lib/i18n";
 
+// The Origin picker and dock share the purse after the host's current
+// Ensign. Only the formed Fleet charges the real save once the voyage starts.
+export function boardingState(
+  game: GameState,
+  startPenalty: number,
+): GameState {
+  if (game.phase !== 0 || game.mode !== "horizon" || game.solo || !startPenalty)
+    return game;
+  return { ...game, money: game.money - startPenalty };
+}
+
 // The hold and the purse the voyage will open with, its origin counted in, so
 // that nothing an origin costs or brings is a surprise once the ship has
 // sailed. The dock shows it while the crew is still coming aboard.

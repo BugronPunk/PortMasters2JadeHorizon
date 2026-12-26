@@ -1,10 +1,3 @@
-// The manuals: the tutorial, the Navigation Guide and the Almanac.
-//
-// Each used to size itself to its page and recentre, so turning a page or
-// switching a tab moved the title and the buttons up and down, sometimes
-// far enough to slide a button out from under the pointer. These pin the
-// frame in place across every page, keep the tutorial's markup on the
-// shared reading style, and keep the Daily Check In in the reward gold.
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
@@ -12,7 +5,7 @@ import { fromMenu, openAuthedPage } from "../browser";
 
 // The topmost open dialog's frame, its title and its footer, as one
 // comparable string. Equal strings mean nothing moved.
-export async function dialogFrame(page: Page): Promise<string> {
+async function dialogFrame(page: Page): Promise<string> {
   return page.evaluate(`(() => {
     const all = document.querySelectorAll('[role="dialog"]');
     const d = all[all.length - 1];
@@ -30,7 +23,7 @@ export async function dialogFrame(page: Page): Promise<string> {
 }
 
 // Waits out a dialog's opening zoom: two samples in a row that agree.
-export async function settledFrame(page: Page): Promise<string> {
+async function settledFrame(page: Page): Promise<string> {
   let last = "";
   for (let i = 0; i < 40; i++) {
     const now = await dialogFrame(page);

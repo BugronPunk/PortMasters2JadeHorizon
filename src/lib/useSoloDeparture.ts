@@ -38,7 +38,7 @@ export function useSoloDeparture(
     const attempt = () => {
       if (tries >= MAX_TRIES) return;
       tries += 1;
-      socket.emit("room:start", { roomId });
+      socket.emit("room:start", { roomId, voyageEpoch });
       timer = setTimeout(attempt, RETRY_MS);
     };
     timer = setTimeout(attempt, 0);

@@ -1,10 +1,3 @@
-// What a phase advance carries for a fleet, and how each client
-// applies it. The server adds at most one field to an advance
-// (fleetAdvance in src/server/realtime/fleet.ts): the Formation as the room
-// leaves the Sea Chart, and the Settlement verdict as it leaves Settlement.
-// usePhaseSync hands every advance to rememberFleetAdvance, and wraps the
-// transition it runs with withFleetAdvance, which returns the transition
-// itself in every harbor that is not a fleet.
 import type { LogLine } from "../logEntry";
 import type { GameState } from "../types";
 import { withFleetVerdict, type FleetAdvance } from "./assessment";
@@ -30,27 +23,31 @@ export type FleetAdvanceFields = {
 export function rememberFleetAdvance(
   roomId: string,
   data: FleetAdvanceFields,
+  epoch = 0,
 ): void {
-  if (data.fleet) rememberFleetVerdict(roomId, data.fleet);
+  if (data.fleet) rememberFleetVerdict(roomId, data.fleet, epoch);
   const formation = normalizeFleetFormation(data.fleetFormation);
-  if (formation) rememberFleetFormation(roomId, formation);
+  if (formation) rememberFleetFormation(roomId, formation, epoch);
 }
 
-// The transition that leaves `phase` on `round`, with what the fleet decided
-// for that moment applied around it.
 export function withFleetAdvance(
   transition: (state: GameState, logs: LogLine[]) => void,
   roomId: string,
   phase: string,
   round: number,
   userId: string,
+  epoch = 0,
 ): (state: GameState, logs: LogLine[]) => void {
   if (phase === "3")
-    return withFleetVerdict(transition, fleetVerdictFor(roomId, round), userId);
+    return withFleetVerdict(
+      transition,
+      fleetVerdictFor(roomId, round, epoch),
+      userId,
+    );
   if (phase === "chart")
     return withFleetFormation(
       transition,
-      fleetFormationFor(roomId, round),
+      fleetFormationFor(roomId, round, epoch),
       userId,
     );
   return transition;

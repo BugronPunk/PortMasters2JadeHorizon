@@ -7,18 +7,11 @@ import { useLocale } from "@/lib/i18n";
 export type MenuEntry = {
   icon: LucideIcon;
   label: string;
-  // What it says besides its name: a harbor's code, a key.
   note?: string;
-  // Something new waits there.
   dot?: boolean;
   onPick: () => void;
 };
 
-/**
- * Everything of a voyage that is not the voyage itself, behind one button of
- * the masthead. It opens under the button and closes at a choice, at a press
- * outside it, at Escape, and when the keyboard moves on.
- */
 export function VoyageMenu({
   groups,
   dot,

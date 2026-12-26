@@ -1,16 +1,10 @@
-// PortMasters 2: Jade Horizon: shared room logic
-// Plain database logic with no Next specific imports, so it can be called
-// from API routes, from the realtime layer (src/server/realtime.ts) and
-// from the admin actions alike. This is where "a captain leaves a room"
-// and "a captain joins a room" actually mean one thing each, and where a
-// room is turned into the summary every route hands back.
 import type { Prisma } from "../../generated/prisma";
 import { db } from "./db";
+import { fleetFlagOn } from "./game/fleet/charter";
+import { isQuickStartRoomEligible } from "./game/quickStart";
 import { PUBLIC_USER_SELECT, publicUser } from "./publicUser";
 
-// Codes
-// Six characters from an alphabet with no lookalikes (no 0/O, no 1/I),
-// so a code read aloud across a table survives the trip.
+// Exclude 0/O and 1/I when sharing codes aloud.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 6;
 
@@ -22,10 +16,6 @@ export function generateRoomCode(): string {
   return out;
 }
 
-// Summaries
-// The include every room read needs to produce a RoomSummary (see
-// src/lib/api.ts for the client side type), and the one function that
-// shapes it.
 export const ROOM_SUMMARY_INCLUDE = {
   members: { include: { user: { select: PUBLIC_USER_SELECT } } },
   host: { select: PUBLIC_USER_SELECT },
@@ -45,11 +35,7 @@ export function roomSummary(room: RoomWithRoster) {
     difficulty: room.difficulty,
     mode: room.mode,
     solo: room.solo,
-    // The solo captain's chosen origin, null everywhere else.
     origin: room.origin,
-    // The room's Jade Seal, shared chart setting, and the
-    // day key when it is a Daily Voyage. Every client needs all three before
-    // its first game state arrives.
     seal: room.seal,
     sharedChart: room.sharedChart,
     dailyKey: room.dailyKey,
@@ -63,35 +49,64 @@ export function roomSummary(room: RoomWithRoster) {
   };
 }
 
-// Joining
-// The voyage locks once it starts: someone who hadn't already joined
-// can't slip in mid voyage, but a returning member (a brief disconnect,
-// a refresh) is always welcome back to their own seat. Membership is an
-// upsert for the same reason, so joining twice is harmless.
 const VOYAGE_UNDER_WAY_MESSAGE =
   "This voyage has already set sail. Ask the host to open a new harbor.";
-// A solo voyage is one captain's alone, before it sails as well
-// as after, so nobody else is ever let in.
 const SOLO_VOYAGE_MESSAGE =
   "That is a solo voyage. Its captain sails alone, so it takes no crew.";
 
 export async function joinRoom(
   userId: string,
-  room: RoomWithRoster,
+  room: Pick<RoomWithRoster, "id">,
+  options?: { quickStart?: boolean; code?: string },
 ): Promise<
-  | { ok: true; room: ReturnType<typeof roomSummary> }
+  | { ok: true; room: ReturnType<typeof roomSummary>; reservedSeatId?: string }
   | { ok: false; error: string }
 > {
   return db.$transaction(async (tx) => {
+    const captain = await tx.user.findUnique({
+      where: { id: userId, bannedAt: null },
+      select: { id: true },
+    });
+    if (!captain) return { ok: false, error: "Captain unavailable" };
     const fresh = await tx.room.findUnique({
       where: { id: room.id },
       select: {
+        id: true,
+        code: true,
+        voyageEpoch: true,
+        createdAt: true,
+        isPublic: true,
+        dailyKey: true,
         solo: true,
         started: true,
+        _count: { select: { members: true } },
         members: { where: { userId }, select: { id: true } },
       },
     });
     if (!fresh) return { ok: false, error: "Harbor not found" };
+    // A manual join or a Fleet charter can land between the queue's
+    // search and this transaction. The cap applies to Quick Start alone.
+    if (options?.quickStart) {
+      const chartered =
+        fleetFlagOn(process.env.FLEET_ENABLED) &&
+        !!(await tx.fleetVoyage.findUnique({
+          where: {
+            roomId_voyageEpoch: {
+              roomId: room.id,
+              voyageEpoch: fresh.voyageEpoch,
+            },
+          },
+          select: { id: true },
+        }));
+      if (
+        !isQuickStartRoomEligible({
+          ...fresh,
+          memberCount: fresh._count.members,
+          chartered,
+        })
+      )
+        return { ok: false, error: "Harbor unavailable for Quick Start" };
+    }
     const alreadyMember = fresh.members.length > 0;
     if (!alreadyMember && fresh.solo) {
       return { ok: false, error: SOLO_VOYAGE_MESSAGE };
@@ -99,45 +114,72 @@ export async function joinRoom(
     if (!alreadyMember && fresh.started) {
       return { ok: false, error: VOYAGE_UNDER_WAY_MESSAGE };
     }
+    // The invitation code is needed only for a new private seat. An
+    // existing captain can restore their seat directly from the Lobby.
+    if (!alreadyMember && !fresh.isPublic && options?.code !== fresh.code) {
+      return {
+        ok: false,
+        error: "Enter the code to join this private harbor.",
+      };
+    }
+    let reservedSeatId: string | undefined;
     if (!alreadyMember) {
-      await tx.roomMember.upsert({
+      const seat = await tx.roomMember.upsert({
         where: { userId_roomId: { userId, roomId: room.id } },
         create: { userId, roomId: room.id },
         update: {},
       });
+      // Cancelling Quick Start may release a new seat, never one the
+      // captain already held through a manual join or in another tab.
+      if (options?.quickStart) reservedSeatId = seat.id;
     }
     const updated = await tx.room.findUniqueOrThrow({
       where: { id: room.id },
       include: ROOM_SUMMARY_INCLUDE,
     });
-    return { ok: true, room: roomSummary(updated) };
+    return { ok: true, room: roomSummary(updated), reservedSeatId };
   });
 }
 
-// Leaving
-// Drop their seat, hand off the host crown if they were holding it, and
-// remove the room entirely once nobody is left in it.
-export type LeaveRoomResult = { roomDeleted: boolean };
+export type LeaveRoomResult = { roomDeleted: boolean; skipped?: true };
 
 export async function leaveRoomForUser(
   userId: string,
   roomId: string,
+  client?: Prisma.TransactionClient,
 ): Promise<LeaveRoomResult> {
-  await db.roomMember.deleteMany({ where: { userId, roomId } }).catch(() => {});
-
-  const room = await db.room.findUnique({
-    where: { id: roomId },
-    include: { members: { orderBy: { joinedAt: "asc" } } },
+  // An overlapping departure must see the new host or the deleted room,
+  // never the gap between removing the host and choosing a successor.
+  if (!client)
+    return db.$transaction((tx) => leaveRoomForUser(userId, roomId, tx));
+  const removed = await client.roomMember.deleteMany({
+    where: { userId, roomId },
   });
+
+  const room = await client.room.findUnique({
+    where: { id: roomId },
+    select: {
+      hostId: true,
+      members: {
+        orderBy: { joinedAt: "asc" },
+        take: 1,
+        select: { userId: true },
+      },
+    },
+  });
+  // Moderation must also transfer an orphaned host's rooms before the
+  // account is deleted, or the cascade would erase the crew's saves.
+  if (!removed.count && room?.hostId !== userId)
+    return { roomDeleted: !room, skipped: true };
   if (!room) return { roomDeleted: true };
 
   if (room.members.length === 0) {
-    await db.room.delete({ where: { id: roomId } }).catch(() => {});
+    await client.room.deleteMany({ where: { id: roomId } });
     return { roomDeleted: true };
   }
 
   if (room.hostId === userId) {
-    await db.room.update({
+    await client.room.update({
       where: { id: roomId },
       data: { hostId: room.members[0].userId },
     });
@@ -147,22 +189,21 @@ export async function leaveRoomForUser(
 
 // Every room a user currently sits in, for cleaning up on logout, on a
 // ban, or when an account is deleted.
-export async function roomIdsForUser(userId: string): Promise<string[]> {
+export async function roomIdsForUser(
+  userId: string,
+  options?: { multiplayerOnly?: boolean },
+): Promise<string[]> {
   const memberships = await db.roomMember.findMany({
-    where: { userId },
+    where: {
+      userId,
+      ...(options?.multiplayerOnly && { room: { solo: false } }),
+    },
     select: { roomId: true },
   });
   return memberships.map((m) => m.roomId);
 }
 
-// Every userId currently seated in a room, straight from the membership
-// table. This is the one and only definition of "who's in the room" that
-// the ready check protocol and the Start Game gate both use (see
-// src/server/realtime.ts). It's deliberately the durable list of
-// members, not whoever happens to have a live socket connected right
-// now. A member whose tab is still loading, or who had a brief network
-// drop, still counts; only an actual departure (explicit leave, logout,
-// or the disconnect grace timer expiring) removes them from this list.
+// Disconnected captains keep their seats until the grace timer expires.
 export async function roomMemberIds(roomId: string): Promise<string[]> {
   const members = await db.roomMember.findMany({
     where: { roomId },

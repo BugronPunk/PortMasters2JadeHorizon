@@ -13,7 +13,7 @@ import { timingSafeEqual } from "crypto";
 import type { Prisma } from "../../../generated/prisma";
 import { db } from "../db";
 import { hueFromString } from "../publicUser";
-import { leaveRoomForUser, roomIdsForUser, roomMemberIds } from "../rooms";
+import { leaveRoomForUser } from "../rooms";
 import { realtimeModeration } from "./bridge";
 import {
   buildCaptainFile,
@@ -152,14 +152,19 @@ export async function claimAdminSeat(claimant: {
   id: string;
   displayName: string;
 }): Promise<"claimed" | "taken"> {
-  const changed = await db.$executeRaw`
+  const claimed = await db.$transaction(async (tx) => {
+    const changed = await tx.$executeRaw`
     UPDATE "User"
     SET "role" = 'admin'
     WHERE "id" = ${claimant.id}
       AND "role" <> 'admin'
       AND NOT EXISTS (SELECT 1 FROM "User" WHERE "role" = 'admin')`;
-  if (changed === 0) return "taken";
-  await record(claimant, "claim", claimant);
+    if (changed === 0) return false;
+    await record(claimant, "claim", claimant, undefined, tx);
+    return true;
+  });
+  if (!claimed) return "taken";
+  realtimeModeration()?.roleChanged(claimant.id, "admin");
   return "claimed";
 }
 
@@ -237,11 +242,24 @@ type Subject = {
 };
 
 async function subjectFor(
+  tx: Prisma.TransactionClient,
   actor: Actor,
   action: ModerationAction,
   targetId: string,
 ): Promise<Subject> {
-  const row = await db.user.findUnique({
+  // A bulk request may still be running when its moderator loses the
+  // badge. Check both accounts in the transaction that writes this action.
+  const authorized = await tx.user.findUnique({
+    where: { id: actor.id, role: actor.role, bannedAt: null },
+    select: { id: true },
+  });
+  if (!authorized) {
+    throw new ModerationError(
+      403,
+      "Only moderators and the admin can do that.",
+    );
+  }
+  const row = await tx.user.findUnique({
     where: { id: targetId },
     select: { id: true, displayName: true, role: true, bannedAt: true },
   });
@@ -256,14 +274,17 @@ async function subjectFor(
   return target;
 }
 
-// Ends every session and clears every seat, the same two things signing
-// out does, then lets the realtime layer drop whatever sockets are left.
-async function forceOffline(userId: string, notice: string) {
-  await db.session.deleteMany({ where: { userId } });
-  for (const roomId of await roomIdsForUser(userId)) {
-    await leaveRoomForUser(userId, roomId);
-  }
-  realtimeModeration()?.ejectUser(userId, notice);
+// Remove every seat before deleting a host so the room and everyone
+// else's saved games survive the cascade. Include any room still owned
+// by this captain even if its membership row is already gone.
+async function forceOffline(tx: Prisma.TransactionClient, userId: string) {
+  await tx.session.deleteMany({ where: { userId } });
+  const rooms = await tx.room.findMany({
+    where: { OR: [{ hostId: userId }, { members: { some: { userId } } }] },
+    select: { id: true },
+  });
+  for (const room of rooms) await leaveRoomForUser(userId, room.id, tx);
+  return rooms.map((room) => room.id);
 }
 
 export async function banPlayer(
@@ -271,39 +292,52 @@ export async function banPlayer(
   targetId: string,
   reason: string,
 ): Promise<Subject> {
-  const target = await subjectFor(actor, "ban", targetId);
-  if (target.bannedAt) {
-    throw new ModerationError(409, "That captain is already banned.");
-  }
-  // A banned moderator keeps no authority to come back to. The badge is
-  // the admin's to hand out again on unban if they see fit.
-  const bannedAt = new Date();
-  await db.user.update({
-    where: { id: target.id },
-    data: { bannedAt, banReason: reason, role: "player" },
+  const { target, roomIds } = await db.$transaction(async (tx) => {
+    const target = await subjectFor(tx, actor, "ban", targetId);
+    if (target.bannedAt) {
+      throw new ModerationError(409, "That captain is already banned.");
+    }
+    // Lifting a ban never restores a moderator's badge.
+    const bannedAt = new Date();
+    await tx.user.update({
+      where: { id: target.id },
+      data: { bannedAt, banReason: reason, role: "player" },
+    });
+    const roomIds = await forceOffline(tx, target.id);
+    await record(actor, "ban", target, reason, tx);
+    return {
+      target: {
+        ...target,
+        role: "player" as const,
+        bannedAt: bannedAt.toISOString(),
+      },
+      roomIds,
+    };
   });
-  await record(actor, "ban", target, reason);
-  await forceOffline(
+  realtimeModeration()?.ejectUser(
     target.id,
     `${target.displayName} was banned from the harbor. Reason: ${reason}`,
+    roomIds,
   );
-  return { ...target, role: "player", bannedAt: bannedAt.toISOString() };
+  return target;
 }
 
 export async function unbanPlayer(
   actor: Actor,
   targetId: string,
 ): Promise<Subject> {
-  const target = await subjectFor(actor, "unban", targetId);
-  if (!target.bannedAt) {
-    throw new ModerationError(409, "That captain is not banned.");
-  }
-  await db.user.update({
-    where: { id: target.id },
-    data: { bannedAt: null, banReason: null },
+  return db.$transaction(async (tx) => {
+    const target = await subjectFor(tx, actor, "unban", targetId);
+    if (!target.bannedAt) {
+      throw new ModerationError(409, "That captain is not banned.");
+    }
+    await tx.user.update({
+      where: { id: target.id },
+      data: { bannedAt: null, banReason: null },
+    });
+    await record(actor, "unban", target, undefined, tx);
+    return { ...target, bannedAt: null };
   });
-  await record(actor, "unban", target);
-  return { ...target, bannedAt: null };
 }
 
 export async function setModerator(
@@ -312,52 +346,39 @@ export async function setModerator(
   moderator: boolean,
 ): Promise<Subject> {
   const action: ModerationAction = moderator ? "promote" : "demote";
-  const target = await subjectFor(actor, action, targetId);
-  // A ban strips a moderator's badge so that they have no authority to come
-  // back to; handing one out during the ban would undo that.
-  if (moderator && target.bannedAt) {
-    throw new ModerationError(
-      409,
-      "That captain is banned. Lift the ban before making them a moderator.",
-    );
-  }
   const role: Role = moderator ? "moderator" : "player";
-  await db.user.update({ where: { id: target.id }, data: { role } });
-  await record(actor, action, target);
-  return { ...target, role };
+  const target = await db.$transaction(async (tx) => {
+    const target = await subjectFor(tx, actor, action, targetId);
+    if (moderator && target.bannedAt) {
+      throw new ModerationError(
+        409,
+        "That captain is banned. Lift the ban before making them a moderator.",
+      );
+    }
+    await tx.user.update({ where: { id: target.id }, data: { role } });
+    await record(actor, action, target, undefined, tx);
+    return { ...target, role };
+  });
+  realtimeModeration()?.roleChanged(target.id, role);
+  return target;
 }
 
-// Deleting a host outright would cascade their rooms away along with
-// every other captain's seat and saved voyage in them (Room.hostId
-// cascades on delete). So the account leaves every room first, which
-// hands the host crown on or closes an empty room, exactly as a voluntary
-// departure does, and only then is the row removed.
 export async function deletePlayer(
   actor: Actor,
   targetId: string,
 ): Promise<Subject> {
-  const target = await subjectFor(actor, "delete", targetId);
-  await forceOffline(
+  const { target, roomIds } = await db.$transaction(async (tx) => {
+    const target = await subjectFor(tx, actor, "delete", targetId);
+    const roomIds = await forceOffline(tx, target.id);
+    await tx.user.delete({ where: { id: target.id } });
+    await record(actor, "delete", target, undefined, tx);
+    return { target, roomIds };
+  });
+  realtimeModeration()?.ejectUser(
     target.id,
     `${target.displayName}'s account was removed by the admin.`,
+    roomIds,
   );
-  const stillHosting = await db.room.findMany({
-    where: { hostId: target.id },
-    select: { id: true },
-  });
-  for (const room of stillHosting) {
-    const remaining = await roomMemberIds(room.id);
-    if (remaining.length) {
-      await db.room.update({
-        where: { id: room.id },
-        data: { hostId: remaining[0] },
-      });
-    } else {
-      await db.room.delete({ where: { id: room.id } });
-    }
-  }
-  await db.user.delete({ where: { id: target.id } });
-  await record(actor, "delete", target);
   return target;
 }
 
@@ -449,14 +470,17 @@ export async function applyToMany(
 // how much went. A log that can vanish without trace is not an audit log;
 // this way the clear is itself the oldest thing anyone will ever find.
 export async function clearModerationLog(actor: Actor): Promise<number> {
-  const { count } = await db.moderationLog.deleteMany({});
-  await record(
-    actor,
-    "clear_log",
-    actor,
-    `removed ${count} ${count === 1 ? "entry" : "entries"}`,
-  );
-  return count;
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.moderationLog.deleteMany({});
+    await record(
+      actor,
+      "clear_log",
+      actor,
+      `removed ${count} ${count === 1 ? "entry" : "entries"}`,
+      tx,
+    );
+    return count;
+  });
 }
 
 // Moving the captain roster out and in

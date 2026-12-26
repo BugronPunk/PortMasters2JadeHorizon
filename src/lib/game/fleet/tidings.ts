@@ -1,17 +1,3 @@
-// Fleet Tidings 船队见闻.
-//
-// One tiding reaches the fleet on every leg of Open Waters and Monsoon
-// Season, drawn when the leg opens from the shared room seed. The fleet
-// votes while the Sea Chart of the leg's opening round is open; the majority
-// wins, a tie goes to the Flagship, then the host, then the earliest captain
-// who voted for a tied answer. Some answers ask one ship to volunteer: that
-// ship sits out Port Purchase for the round, for a reward to the Treasury or
-// to Fleet Honor.
-//
-// Effects on the Treasury, Honor and Red Sails are applied here in the
-// server's own copy. The volunteer's skipped Port Purchase reaches that
-// captain's save through the optional `fleetTidings` hook, guarded by voyage
-// epoch and round like the other Fleet hooks.
 import { createRng, pick, type Rng } from "../rng";
 import { fleetLegStartRound, fleetVoteWinner } from "./talents";
 import type { FleetEvent } from "./events";
@@ -32,8 +18,6 @@ export type FleetTidingId =
 
 export type FleetTidingOptionId = "a" | "b";
 
-// What an answer does to the fleet. Every field is optional, so an answer
-// may pay Gold, earn Honor, calm the Red Sails or ask for a volunteer.
 export type FleetTidingEffect = {
   treasury?: number;
   honor?: number;
@@ -68,9 +52,13 @@ export type FleetTiding = {
   votes: Record<string, FleetTidingOptionId>;
   // The answer the fleet chose, or null until the ballot is counted.
   choice: FleetTidingOptionId | null;
+  // No answer was cast before Set Sail. Keep this distinct from an open vote.
+  unanswered?: true;
   // The captain who volunteered, or the one named as the fleet sets sail
   // when the winning answer asks for a volunteer and nobody claimed it.
   volunteer: string | null;
+  // A reduction is capped by the level at the instant the ballot closes.
+  redSailsCut?: number;
 };
 
 export const FLEET_TIDING_IDS: readonly FleetTidingId[] = [
@@ -82,7 +70,6 @@ export const FLEET_TIDING_IDS: readonly FleetTidingId[] = [
   "kind_welcome",
 ];
 
-// All six names are four characters in Chinese, like every other named item.
 export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
   merchant_tale: {
     name: { en: "A Merchant's Tale", zh: "商旅传闻" },
@@ -120,16 +107,16 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
       a: {
         name: { en: "Shelter the Fleet", zh: "避风停泊" },
         help: {
-          en: "Anchor until the storm passes. The Red Sails fall by 1.",
-          zh: "等风浪过去再走。赤帆降 1 级。",
+          en: "Anchor until the storm passes. The Red Sails fall by up to 1 level.",
+          zh: "等风浪过去再走。赤帆最多降 1 级。",
         },
         effect: { redSails: 1 },
       },
       b: {
         name: { en: "Send a Ship Ahead", zh: "派船先行" },
         help: {
-          en: "One ship volunteers to scout ahead and sits out this round's Port Purchase. The Red Sails fall by 2.",
-          zh: "一艘船自愿先行探路，本回合不进港进货。赤帆降 2 级。",
+          en: "One ship volunteers to scout ahead and sits out this round's Port Purchase. The Red Sails fall by up to 2 levels.",
+          zh: "一艘船先行探路，本回合跳过港口采购。赤帆最多降 2 级。",
         },
         effect: { redSails: 2 },
         volunteer: true,
@@ -199,7 +186,7 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
         name: { en: "Send a Volunteer", zh: "派船相助" },
         help: {
           en: "One ship volunteers at the fair and sits out this round's Port Purchase. The Treasury gains 12 Gold.",
-          zh: "一艘船自愿去集市帮忙，本回合不进港进货。金库得 12 金币。",
+          zh: "一艘船去集市帮忙，本回合跳过港口采购。金库得 12 金币。",
         },
         effect: { treasury: 12 },
         volunteer: true,
@@ -225,7 +212,7 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
         name: { en: "Return the Kindness", zh: "派船回礼" },
         help: {
           en: "One ship volunteers to carry gifts ashore and sits out this round's Port Purchase. Fleet Honor rises by 1.",
-          zh: "一艘船自愿把回礼送上岸，本回合不进港进货。船队荣誉加 1 点。",
+          zh: "一艘船把回礼送上岸，本回合跳过港口采购。船队荣誉加 1 点。",
         },
         effect: { honor: 1 },
         volunteer: true,
@@ -233,8 +220,8 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
       b: {
         name: { en: "Accept the Escort", zh: "接受护航" },
         help: {
-          en: "The pilots see the fleet through the shallows. The Red Sails fall by 1.",
-          zh: "引水船带船队穿过浅滩。赤帆降 1 级。",
+          en: "The pilots see the fleet through the shallows. The Red Sails fall by up to 1 level.",
+          zh: "引水船带船队穿过浅滩。赤帆最多降 1 级。",
         },
         effect: { redSails: 1 },
       },
@@ -242,7 +229,7 @@ export const FLEET_TIDINGS: Record<FleetTidingId, FleetTidingDef> = {
   },
 };
 
-function isFleetTidingId(raw: unknown): raw is FleetTidingId {
+export function isFleetTidingId(raw: unknown): raw is FleetTidingId {
   return (
     typeof raw === "string" &&
     (FLEET_TIDING_IDS as readonly string[]).includes(raw)
@@ -255,15 +242,11 @@ export function isFleetTidingOptionId(
   return raw === "a" || raw === "b";
 }
 
-// Whether an answer on this tiding asks for a volunteer.
 export function tidingAsksVolunteer(id: FleetTidingId): boolean {
   const options = FLEET_TIDINGS[id].options;
   return options.a.volunteer === true || options.b.volunteer === true;
 }
 
-// The tiding for one leg, drawn from the room seed every captain shares. Its
-// roll is drawn at the same time, so a risky answer resolves the same way on
-// every server and every reload.
 export function makeFleetTiding(
   difficulty: unknown,
   leg: number,
@@ -283,8 +266,6 @@ export function makeFleetTiding(
   };
 }
 
-// Draws the leg's tiding if the fleet does not already have one, and returns
-// the event that announces it. A repeated call can never draw twice.
 export function startFleetTidings(
   state: {
     difficulty: unknown;
@@ -321,9 +302,6 @@ type TidingRefusal =
 type FleetTidingResult<T> =
   { ok: true; value: T } | { ok: false; reason: TidingRefusal };
 
-// One captain's answer. The server checks the room is on the Sea Chart of
-// the leg's opening round; the rules here check the captain, the tiding and
-// the answer itself.
 export function voteForTiding(
   state: {
     outcome: unknown;
@@ -339,16 +317,14 @@ export function voteForTiding(
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg)
     return { ok: false, reason: "no_tiding" };
-  if (tiding.choice !== null) return { ok: false, reason: "tiding_closed" };
+  if (tiding.choice !== null || tiding.unanswered)
+    return { ok: false, reason: "tiding_closed" };
   if (!isFleetTidingOptionId(option))
     return { ok: false, reason: "unknown_tiding" };
   tiding.votes[userId] = option;
   return { ok: true, value: option };
 }
 
-// One captain claims the volunteer's place while the ballot is open. The
-// first claim wins; the ballot may still choose the other answer, in which
-// case the volunteer is not called on.
 export function volunteerForTiding(
   state: {
     outcome: unknown;
@@ -363,7 +339,8 @@ export function volunteerForTiding(
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg)
     return { ok: false, reason: "no_tiding" };
-  if (tiding.choice !== null) return { ok: false, reason: "tiding_closed" };
+  if (tiding.choice !== null || tiding.unanswered)
+    return { ok: false, reason: "tiding_closed" };
   if (!tidingAsksVolunteer(tiding.id))
     return { ok: false, reason: "no_volunteer" };
   if (tiding.volunteer && tiding.volunteer !== userId)
@@ -372,8 +349,6 @@ export function volunteerForTiding(
   return { ok: true, value: userId };
 }
 
-// The answer the fleet chose, by the same count as a Council. Null when
-// nobody voted.
 export function tidingWinner(
   votes: Readonly<Record<string, FleetTidingOptionId>>,
   captains: readonly { userId: string; role: string | null }[],
@@ -389,13 +364,17 @@ type FleetTidingOutcome = {
   succeeded: boolean | null;
 };
 
-// What the chosen answer does, with the tiding's own roll deciding a risky
-// one. Null while no answer has been chosen.
 export function tidingOutcome(tiding: FleetTiding): FleetTidingOutcome | null {
   if (tiding.choice === null) return null;
   const option = FLEET_TIDINGS[tiding.id]?.options[tiding.choice];
   if (!option) return null;
-  if (!option.odds) return { option, effect: option.effect, succeeded: null };
+  if (!option.odds) {
+    const effect =
+      tiding.redSailsCut === undefined
+        ? option.effect
+        : { ...option.effect, redSails: tiding.redSailsCut };
+    return { option, effect, succeeded: null };
+  }
   const succeeded = tiding.roll < option.odds.chance;
   return {
     option,
@@ -414,14 +393,18 @@ export function resolveFleetTiding(
 ): FleetEvent[] {
   const tiding = state.tiding;
   if (!tiding || tiding.leg !== state.leg) return [];
-  if (tiding.choice !== null) return [];
+  if (tiding.choice !== null || tiding.unanswered) return [];
   if (state.outcome) {
     tiding.votes = {};
     return [];
   }
   const winner = tidingWinner(tiding.votes, state.captains, hostId);
   tiding.votes = {};
-  if (!winner) return [];
+  if (!winner) {
+    tiding.volunteer = null;
+    tiding.unanswered = true;
+    return [];
+  }
   tiding.choice = winner;
   const outcome = tidingOutcome(tiding);
   if (!outcome) return [];
@@ -449,6 +432,7 @@ export function resolveFleetTiding(
   if (effect.redSails) {
     const falls = lowerRedSails(state, effect.redSails, "tiding");
     cut = falls[0]?.kind === "red_sails_fall" ? falls[0].amount : 0;
+    tiding.redSailsCut = cut;
     events.push(...falls);
   }
   events.unshift({
@@ -464,9 +448,6 @@ export function resolveFleetTiding(
   return events;
 }
 
-// What one captain's save needs from the tiding for a round: the volunteer
-// sits out Port Purchase on the leg's opening round. Null for every other
-// captain, every other round, and outside a Fleet Voyage.
 type FleetTidingEffects = {
   round: number;
   skipPurchase: boolean;
@@ -492,8 +473,6 @@ export function fleetTidingEffects(
   return { round, skipPurchase: true };
 }
 
-// Whether the save's hook still lacks this round's tiding, without changing
-// anything, so a screen can ask before it writes.
 export function fleetTidingNeeded(
   state: GameState,
   effects: FleetTidingEffects,
@@ -508,34 +487,18 @@ export function fleetTidingNeeded(
   );
 }
 
-// Writes the round's tiding onto the save. Keeping the same hook object when
-// nothing changed lets a caller apply this on every render without writing.
 export function applyFleetTidingEffects(
   state: GameState,
   effects: FleetTidingEffects,
 ): void {
-  if (state.mode !== "horizon") return;
-  const before = state.fleetTidings;
-  const same =
-    !!before &&
-    before.epoch === state.voyageEpoch &&
-    before.round === effects.round &&
-    before.skipPurchase === effects.skipPurchase;
-  if (same) return;
-  state.fleetTidings = {
-    epoch: state.voyageEpoch,
-    round: effects.round,
-    skipPurchase: effects.skipPurchase,
-  };
+  if (!fleetTidingNeeded(state, effects)) return;
+  state.fleetTidings = { epoch: state.voyageEpoch, ...effects };
 }
 
-// Reads a stored tiding defensively. A malformed tiding is dropped, and a
-// ballot keeps only members and the tiding's own answers, so a damaged row
-// can never decide anything the rules could not.
 export function normalizeFleetTiding(
   raw: unknown,
   legs: number,
-  captains: readonly { userId: string }[],
+  captains: readonly { userId: string; status?: string }[],
 ): FleetTiding | null {
   if (!raw || typeof raw !== "object") return null;
   const x = raw as Record<string, unknown>;
@@ -550,7 +513,12 @@ export function normalizeFleetTiding(
       ? x.roll
       : null;
   if (roll === null) return null;
-  const members = new Set(captains.map((c) => c.userId));
+  const choice = isFleetTidingOptionId(x.choice) ? x.choice : null;
+  const members = new Set(
+    captains
+      .filter((c) => choice !== null || c.status !== "laid_up")
+      .map((c) => c.userId),
+  );
   const votes: Record<string, FleetTidingOptionId> = {};
   if (x.votes && typeof x.votes === "object" && !Array.isArray(x.votes)) {
     for (const [userId, option] of Object.entries(
@@ -561,10 +529,24 @@ export function normalizeFleetTiding(
       votes[userId] = option;
     }
   }
-  const choice = isFleetTidingOptionId(x.choice) ? x.choice : null;
   const volunteer =
     typeof x.volunteer === "string" && members.has(x.volunteer)
       ? x.volunteer
       : null;
-  return { leg, id: x.id, roll, votes, choice, volunteer };
+  const tiding: FleetTiding = { leg, id: x.id, roll, votes, choice, volunteer };
+  if (choice === null && x.unanswered === true) {
+    tiding.unanswered = true;
+    tiding.votes = {};
+    tiding.volunteer = null;
+  }
+  const maxCut = choice && FLEET_TIDINGS[x.id].options[choice].effect.redSails;
+  if (
+    maxCut &&
+    typeof x.redSailsCut === "number" &&
+    Number.isInteger(x.redSailsCut) &&
+    x.redSailsCut >= 0 &&
+    x.redSailsCut <= maxCut
+  )
+    tiding.redSailsCut = x.redSailsCut;
+  return tiding;
 }

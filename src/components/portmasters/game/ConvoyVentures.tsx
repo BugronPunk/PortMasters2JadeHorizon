@@ -9,6 +9,10 @@ import {
   CONVOY_VENTURE_MIN_TARGET,
 } from "@/lib/game/constants";
 import type { GameState } from "@/lib/game/types";
+import {
+  computeAcceptedContribution,
+  computeVentureDeadlineBounds,
+} from "@/lib/game/convoy";
 import type { ConvoyVenture } from "@/lib/useConvoy";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
@@ -22,9 +26,6 @@ import { BoardError } from "./phases/PhaseShared";
 
 export type ConvoyBoard = {
   ventures: ConvoyVenture[];
-  // True once this room has already used its one
-  // Convoy Venture chance for the current voyage; posting is disabled
-  // until a fresh voyage, since a second fill is never allowed.
   locked: boolean;
   error: string | null;
   clearError: () => void;
@@ -32,12 +33,6 @@ export type ConvoyBoard = {
   contribute: (ventureId: string, amount: number) => void;
 };
 
-// Lives in the Dues tab, right beside
-// Outstanding Loans, since both are peer to peer Gold commitments a captain
-// is tracking against the rest of the harbor. Deliberately compact: a two
-// field post form, then one card per open venture with its own progress bar
-// and a one field contribute control, matching the density the rest of this
-// tab already keeps to.
 export function ConvoyVenturesSection({
   game,
   convoy,
@@ -57,48 +52,41 @@ export function ConvoyVenturesSection({
     {},
   );
 
-  // Mirrors the server's own cap (see venture:post in
-  // src/server/realtime/ventures.ts): the deadline can never land on, or past, this
-  // voyage's actual final round, so whoever contributes always has at
-  // least one full round left to spend whatever they're paid. Computed
-  // client side purely so the form can't even offer an option the server
-  // would reject; the server enforces this for real regardless.
-  const maxRoundsAhead = Math.min(
+  const sailing = game.phase !== 0 && !game.gameOver;
+  const bounds = computeVentureDeadlineBounds(
+    game.currentRound,
+    game.maxRounds,
+    CONVOY_VENTURE_MIN_ROUNDS_AHEAD,
     CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
-    game.maxRounds - 1 - game.currentRound,
   );
-  const tooLateToPost = maxRoundsAhead < CONVOY_VENTURE_MIN_ROUNDS_AHEAD;
+  const maxRoundsAhead = bounds ? bounds.maxRound - game.currentRound : 0;
+  const gold = Number(target);
+  const rounds = Number(roundsAhead);
+  const deadline = game.currentRound + rounds;
+  const validTarget =
+    Number.isSafeInteger(gold) &&
+    gold >= CONVOY_VENTURE_MIN_TARGET &&
+    gold <= CONVOY_VENTURE_MAX_TARGET;
+  const validRounds =
+    Number.isSafeInteger(rounds) &&
+    rounds >= CONVOY_VENTURE_MIN_ROUNDS_AHEAD &&
+    rounds <= maxRoundsAhead;
 
   function submitPost() {
-    const t = Math.floor(Number(target));
-    const r = Math.floor(Number(roundsAhead));
-    if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(r) || r <= 0) return;
+    if (!validTarget || !validRounds) return;
     convoy.clearError();
-    convoy.post(t, game.currentRound + r);
-    if (
-      t >= CONVOY_VENTURE_MIN_TARGET &&
-      t <= CONVOY_VENTURE_MAX_TARGET &&
-      r >= CONVOY_VENTURE_MIN_ROUNDS_AHEAD &&
-      r <= maxRoundsAhead
-    ) {
-      setTarget("");
-      setRoundsAhead(String(CONVOY_VENTURE_MIN_ROUNDS_AHEAD));
-    }
+    convoy.post(gold, deadline);
+    setTarget("");
+    setRoundsAhead(String(CONVOY_VENTURE_MIN_ROUNDS_AHEAD));
   }
 
-  function submitContribute(ventureId: string) {
-    const raw = contributions[ventureId];
-    const amount = Math.floor(Number(raw));
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    // The server records a contribution without seeing the purse, so one this
-    // captain cannot pay must never leave here.
-    if (amount > game.money) return;
+  function submitContribute(ventureId: string, amount: number) {
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > game.money)
+      return;
     convoy.clearError();
     convoy.contribute(ventureId, amount);
     setContributions((c) => ({ ...c, [ventureId]: "" }));
   }
-
-  const deadline = game.currentRound + (Math.floor(Number(roundsAhead)) || 0);
 
   return (
     <section className="grid gap-2">
@@ -113,20 +101,23 @@ export function ConvoyVenturesSection({
         />
       )}
 
-      {convoy.locked ? (
-        // This harbor's one Convoy Venture chance for
-        // this voyage is already spent (a venture somewhere in this room
-        // has already filled). Explaining why, rather than just hiding the
-        // form, is what actually stops a captain from wondering why
-        // posting silently does nothing.
+      {!sailing ? (
+        <p className="text-sm text-muted-foreground">
+          {game.gameOver
+            ? zh
+              ? "只有仍在航行的船长才能发起投资或出资。"
+              : "Only captains still sailing can post or contribute."
+            : zh
+              ? "启航后即可发起投资或出资。"
+              : "You can post or contribute once the voyage starts."}
+        </p>
+      ) : convoy.locked ? (
         <p className="text-sm text-muted-foreground">
           {zh
             ? "此港本航程的同舟投资机会已用尽，重新开始航程后方可再次发起。"
             : "This harbor has already used its one Convoy Venture for this voyage. It opens again on a fresh voyage or a restart."}
         </p>
-      ) : tooLateToPost ? (
-        // Too close to the voyage's own final round for
-        // any deadline to leave a full round free to spend the reward in.
+      ) : !bounds ? (
         <p className="text-sm text-muted-foreground">
           {zh
             ? "航程尾声已至，无法再发起同舟投资：没有剩余回合来使用收益。"
@@ -145,7 +136,7 @@ export function ConvoyVenturesSection({
                   convoy.clearError();
                   setTarget(e.target.value);
                 }}
-                placeholder={`${CONVOY_VENTURE_MIN_TARGET}+`}
+                placeholder={`${CONVOY_VENTURE_MIN_TARGET} ${zh ? "至" : "to"} ${CONVOY_VENTURE_MAX_TARGET}`}
               />
             </Field>
             <Field label={zh ? "填满期限" : "Rounds to fill"}>
@@ -157,51 +148,66 @@ export function ConvoyVenturesSection({
                 onChange={(e) => setRoundsAhead(e.target.value)}
               />
             </Field>
-            <Button onClick={submitPost}>{zh ? "发起" : "Post"}</Button>
+            <Button
+              disabled={!validTarget || !validRounds}
+              onClick={submitPost}
+            >
+              {zh ? "发起" : "Post"}
+            </Button>
           </Grid>
-          {deadline > 0 && (
+          {target && !validTarget && (
             <p className="text-sm text-muted-foreground">
               {zh
-                ? `须在第${deadline}回合前填满。若未达标，所有出资人仅获部分退还。此港每航程仅有一次同舟机会，务必慎重。`
-                : `Fills by Round ${deadline}. Miss it and every contributor only gets back a partial refund. This harbor only gets one venture per voyage, so make it count.`}
+                ? `请输入 ${CONVOY_VENTURE_MIN_TARGET} 至 ${CONVOY_VENTURE_MAX_TARGET} 之间的整数金额。`
+                : `Enter a whole amount from ${CONVOY_VENTURE_MIN_TARGET} to ${CONVOY_VENTURE_MAX_TARGET} Gold.`}
+            </p>
+          )}
+          {validRounds ? (
+            <p className="text-sm text-muted-foreground">
+              {zh
+                ? `须在第${deadline}回合结束前填满。若未达标，所有出资人仅获部分退还。此港每航程只能有一桩投资成功。`
+                : `Fill by the end of Round ${deadline}. Miss it and every contributor gets a partial refund. Only one venture can fill per voyage.`}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {zh
+                ? `请输入 ${CONVOY_VENTURE_MIN_ROUNDS_AHEAD} 至 ${maxRoundsAhead} 之间的整数回合数。`
+                : `Enter a whole number of rounds from ${CONVOY_VENTURE_MIN_ROUNDS_AHEAD} to ${maxRoundsAhead}.`}
             </p>
           )}
         </div>
       )}
 
-      {convoy.ventures.length === 0 ? (
+      {sailing && bounds && !convoy.locked && !convoy.ventures.length && (
         <p className="text-sm text-muted-foreground">
-          {convoy.locked
-            ? zh
-              ? "暂无同舟。本航程的机会已被使用。"
-              : "No ventures open. This voyage's one chance has already been used."
-            : zh
-              ? "暂无同舟。可自行发起，或等待其他船长。"
-              : "No ventures open right now. Post one, or wait for another captain to."}
+          {zh
+            ? "暂无同舟投资。可自行发起，或等待其他船长。"
+            : "No ventures are open. Post one or wait for another captain."}
         </p>
-      ) : (
+      )}
+      {convoy.ventures.length > 0 &&
         convoy.ventures.map((v) => {
           const pct = Math.min(100, Math.round((v.total / v.targetGold) * 100));
           const mine = v.contributions.find((c) => c.userId === myUserId);
-          // Mirrors the server's own per contributor cap
-          // (see computeAcceptedContribution in src/lib/game/convoy.ts):
-          // no single captain may ever hold more than
-          // CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE of a venture's target, so
-          // it can never fill from one captain's own Gold alone.
-          const myShareCap = Math.ceil(
-            v.targetGold * CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
+          const myRemainingShare = computeAcceptedContribution(
+            v.total,
+            v.targetGold,
+            v.targetGold,
+            mine?.amount ?? 0,
+            CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
           );
-          const myRemainingShare = myShareCap - (mine?.amount ?? 0);
           const atMyShareCap = myRemainingShare <= 0;
-          const short =
-            Math.floor(Number(contributions[v.id] ?? 0)) > game.money;
+          const amount = Number(contributions[v.id] ?? 0);
+          const short = amount > game.money;
+          const open =
+            sailing && !convoy.locked && game.currentRound <= v.deadlineRound;
           return (
             <div key={v.id} className="pm-inset grid gap-2 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                 <strong className="pm-wrap">
                   {v.posterId === myUserId
                     ? zh
-                      ? "你的同舟"
+                      ? "你的同舟投资"
                       : "Your venture"
                     : v.posterName}
                 </strong>
@@ -213,8 +219,8 @@ export function ConvoyVenturesSection({
               <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
                 <span>
                   {zh
-                    ? `第${v.deadlineRound}回合截止`
-                    : `By Round ${v.deadlineRound}`}
+                    ? `第${v.deadlineRound}回合结束时截止`
+                    : `By the end of Round ${v.deadlineRound}`}
                 </span>
                 {mine && (
                   <span>
@@ -224,48 +230,62 @@ export function ConvoyVenturesSection({
                   </span>
                 )}
               </div>
-              {atMyShareCap ? (
-                <p className="text-sm text-muted-foreground">
-                  {zh
-                    ? "你的出资已达单人上限，需要其他船长共同出资。"
-                    : "You've backed this as much as any single captain can. It needs another captain to fund the rest."}
-                </p>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={Math.min(myRemainingShare, Math.max(1, game.money))}
-                    value={contributions[v.id] ?? ""}
-                    onChange={(e) =>
-                      setContributions((c) => ({
-                        ...c,
-                        [v.id]: e.target.value,
-                      }))
-                    }
-                    placeholder={uiString("gold", locale)}
-                    aria-label={zh ? "出资金额" : "Gold to back it with"}
-                  />
-                  <Button
-                    variant="secondary"
-                    disabled={short}
-                    onClick={() => submitContribute(v.id)}
-                  >
-                    {zh ? "出资" : "Back it"}
-                  </Button>
-                </div>
-              )}
-              {short && !atMyShareCap && (
+              {open &&
+                (atMyShareCap ? (
+                  <p className="text-sm text-muted-foreground">
+                    {zh
+                      ? "你的出资已达单人上限，需要其他船长共同出资。"
+                      : "You've backed this as much as any single captain can. It needs another captain to fund the rest."}
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={Math.min(myRemainingShare, Math.max(1, game.money))}
+                      value={contributions[v.id] ?? ""}
+                      onChange={(e) =>
+                        setContributions((c) => ({
+                          ...c,
+                          [v.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={uiString("gold", locale)}
+                      aria-label={zh ? "出资金额" : "Gold to back it with"}
+                    />
+                    <Button
+                      variant="secondary"
+                      disabled={
+                        short || !Number.isSafeInteger(amount) || amount < 1
+                      }
+                      onClick={() =>
+                        submitContribute(
+                          v.id,
+                          Math.min(amount, myRemainingShare),
+                        )
+                      }
+                    >
+                      {zh ? "出资" : "Back it"}
+                    </Button>
+                  </div>
+                ))}
+              {open && short && !atMyShareCap && (
                 <p className="text-xs font-semibold text-vermilion-ink">
                   {zh
                     ? `你只有 ${game.money} 金币。`
                     : `You only have ${game.money} Gold.`}
                 </p>
               )}
+              {open && !short && !atMyShareCap && amount > myRemainingShare && (
+                <p className="text-xs font-semibold text-amber-ink">
+                  {zh
+                    ? `按剩余目标与个人上限，本次最多出资 ${myRemainingShare} 金币。`
+                    : `The remaining target and your share limit this contribution to ${myRemainingShare} Gold.`}
+                </p>
+              )}
             </div>
           );
-        })
-      )}
+        })}
     </section>
   );
 }

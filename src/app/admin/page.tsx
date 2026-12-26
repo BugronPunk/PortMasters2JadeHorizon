@@ -1,15 +1,14 @@
 "use client";
 
-// /admin: the Harbor Office. Three things can be on this screen depending
-// on who is looking. Nobody signed in gets the ordinary sign in form.
-// A player gets the form for presenting the admin key (and is told plainly
-// when the server has none configured). A moderator or the admin gets the
-// console itself. The server decides which of those applies on every
-// request; this page only asks and renders the answer.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { api, type SelfUser } from "@/lib/api";
-import { disconnectSocket } from "@/lib/realtime";
+import {
+  disconnectSocket,
+  onRoleChange,
+  onSessionRevoked,
+} from "@/lib/realtime";
 import { isStaff, type Role } from "@/lib/admin/rules";
 import { useLocale } from "@/lib/i18n";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
@@ -21,7 +20,7 @@ import { StatusScreen } from "@/components/portmasters/StatusScreen";
 
 type View =
   | { kind: "loading" }
-  | { kind: "signedOut" }
+  | { kind: "signedOut"; notice?: string }
   | { kind: "claim"; me: SelfUser; configured: boolean; seatTaken: boolean }
   | { kind: "console"; me: SelfUser };
 
@@ -57,20 +56,13 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    // Kicked off on a timer so the state updates inside load() never run
-    // synchronously within the effect body itself.
     const t = setTimeout(load, 0);
     return () => clearTimeout(t);
   }, [load]);
 
-  // A role can only ever move in two directions from here: a player who
-  // just claimed the empty seat becomes the admin, and a moderator who was
-  // dismissed while the console was open becomes a player again. In the
-  // second case the seat is necessarily still taken, so the claim view is
-  // a closed door rather than a form.
   const onRoleChanged = useCallback((role: Role) => {
     setView((v) =>
-      v.kind === "claim" || v.kind === "console"
+      (v.kind === "claim" || v.kind === "console") && v.me.role !== role
         ? isStaff(role)
           ? { kind: "console", me: { ...v.me, role } }
           : {
@@ -83,11 +75,28 @@ export default function AdminPage() {
     );
   }, []);
 
+  const userId = "me" in view ? view.me.id : null;
+  useEffect(() => {
+    if (!userId) return;
+    const stopRoles = onRoleChange(userId, onRoleChanged);
+    const stopRevocation = onSessionRevoked((notice) => {
+      disconnectSocket();
+      setView({ kind: "signedOut", notice });
+    });
+    return () => {
+      stopRoles();
+      stopRevocation();
+    };
+  }, [userId, onRoleChanged]);
+
   async function signOut() {
     try {
       await api.logout();
     } catch {
-      /* ignore */
+      toast.error(
+        zh ? "未能登出，请重试。" : "Could not sign out. Please try again.",
+      );
+      return;
     }
     disconnectSocket();
     setView({ kind: "signedOut" });
@@ -98,7 +107,7 @@ export default function AdminPage() {
   }
 
   if (view.kind === "signedOut") {
-    return <AuthScreen onAuthed={() => void load()} />;
+    return <AuthScreen notice={view.notice} onAuthed={() => void load()} />;
   }
 
   if (view.kind === "claim") {

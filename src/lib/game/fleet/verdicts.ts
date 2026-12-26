@@ -1,58 +1,67 @@
-// The shared Assessment verdicts this page knows of, per harbor.
-// And the latest round's Formation, kept the same way.
-//
-// A verdict normally arrives with the phase advance that settles a leg. A
-// captain whose connection dropped at that moment catches up later through
-// usePhaseSync's catch up path, which has no advance payload; it reads the
-// verdict here instead, so every captain still applies the same one. The
-// fleet state carries the full list (FleetState.settled) and replaces this
-// page's copy each time it arrives, so a restarted voyage, whose list starts
-// empty, never inherits an old verdict.
+// A captain who missed an advance can recover the verdict or Formation
+// from the Fleet's next state packet. A restart retains the harbor ID and
+// repeats round numbers, so the cache must also match the voyage.
 import type { FleetAdvance } from "./assessment";
 import type { FleetFormation } from "./formation";
 
-const known = new Map<string, Map<number, FleetAdvance>>();
-const formations = new Map<string, FleetFormation>();
+type Voyage = {
+  epoch: number;
+  verdicts: Map<number, FleetAdvance>;
+  formation?: FleetFormation | null;
+};
+const known = new Map<string, Voyage>();
 
-// Replaces what this page knows for a harbor with the fleet state's list.
+function voyage(roomId: string, epoch: number) {
+  const current = known.get(roomId);
+  if (current && current.epoch >= epoch)
+    return current.epoch === epoch ? current : null;
+  const fresh: Voyage = { epoch, verdicts: new Map() };
+  known.set(roomId, fresh);
+  return fresh;
+}
+
 export function rememberFleetVerdicts(
   roomId: string,
   verdicts: readonly FleetAdvance[],
+  epoch = 0,
 ): void {
-  known.set(roomId, new Map(verdicts.map((v) => [v.round, v])));
+  const current = voyage(roomId, epoch);
+  if (current) current.verdicts = new Map(verdicts.map((v) => [v.round, v]));
 }
 
-// Adds one verdict, as it arrives with a phase advance.
 export function rememberFleetVerdict(
   roomId: string,
   verdict: FleetAdvance,
+  epoch = 0,
 ): void {
-  const byRound = known.get(roomId) ?? new Map<number, FleetAdvance>();
-  byRound.set(verdict.round, verdict);
-  known.set(roomId, byRound);
+  voyage(roomId, epoch)?.verdicts.set(verdict.round, verdict);
 }
 
 export function fleetVerdictFor(
   roomId: string,
   round: number,
+  epoch = 0,
 ): FleetAdvance | undefined {
-  return known.get(roomId)?.get(round);
+  const current = known.get(roomId);
+  return current?.epoch === epoch ? current.verdicts.get(round) : undefined;
 }
 
-// Keeps a harbor's latest Formation, from a phase advance or the
-// fleet state. A null from the fleet state (a fresh voyage) forgets it.
 export function rememberFleetFormation(
   roomId: string,
   formation: FleetFormation | null,
+  epoch = 0,
 ): void {
-  if (formation) formations.set(roomId, formation);
-  else formations.delete(roomId);
+  const current = voyage(roomId, epoch);
+  if (current) current.formation = formation;
 }
 
 export function fleetFormationFor(
   roomId: string,
   round: number,
+  epoch = 0,
 ): FleetFormation | undefined {
-  const formation = formations.get(roomId);
-  return formation?.round === round ? formation : undefined;
+  const current = known.get(roomId);
+  return current?.epoch === epoch && current.formation?.round === round
+    ? current.formation
+    : undefined;
 }

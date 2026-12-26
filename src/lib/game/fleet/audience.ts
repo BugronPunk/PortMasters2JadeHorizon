@@ -1,17 +1,3 @@
-// Imperial Audience 进宫面圣.
-//
-// On Monsoon Season the final Assessment is not the Tribute alone: the
-// Emperor asks for three things at once, a Tribute, a Levy and a Feat. The
-// Tribute is paid from the Treasury as on every leg. The Levy asks the fleet
-// for two goods from the trade lines the voyage has opened, one unit per
-// captain of each, delivered during the final leg's Trade Transactions. The
-// Feat asks the Treasury to still hold a stated amount of Gold after the
-// Tribute is paid. Pass all three and the fleet earns its triumph; fail any
-// one and the fleet is impounded.
-//
-// The goods live in each captain's own save, so the server records a Levy
-// delivery against the captain's stored hold and the delivering client then
-// takes the goods from its own save, the same shape as a commission.
 import { createRng, shuffle } from "../rng";
 import { COMMISSION_LINE_GOODS, commissionLinesForLeg } from "./commissions";
 import type { FleetEvent } from "./events";
@@ -19,10 +5,8 @@ import { count, readDeliveries, sailingCaptain, storedLeg } from "./shared";
 import type { FleetState } from "./state";
 import { fleetTier } from "./tiers";
 
-// Two goods, one unit of each for every captain in the fleet.
 export const AUDIENCE_LEVY_GOODS = 2;
 export const AUDIENCE_LEVY_PER_CAPTAIN = 1;
-// Gold the Treasury must still hold after the Tribute is paid.
 export const AUDIENCE_FEAT_PER_CAPTAIN = 20;
 
 type FleetAudienceItem = { item: string; units: number };
@@ -43,9 +27,6 @@ function isAudienceLeg(difficulty: unknown, leg: number): boolean {
   return tier.finalTest === "imperial_audience" && leg === tier.legs.length;
 }
 
-// The Audience for one fleet, drawn from the room seed every captain shares:
-// two distinct goods from the lines the final leg has opened, one unit per
-// captain of each, and a Feat of twenty Gold per captain.
 export function makeFleetAudience(
   difficulty: unknown,
   leg: number,
@@ -73,9 +54,6 @@ export function makeFleetAudience(
   };
 }
 
-// Draws the Audience if the final leg has opened and the fleet has none yet,
-// and returns the event that announces it. A repeated call can never draw
-// twice.
 export function startFleetAudience(
   state: FleetState,
   seedBase: string,
@@ -102,7 +80,6 @@ export function startFleetAudience(
   ];
 }
 
-// How many units of one good the whole fleet has delivered to the Levy.
 export function audienceLevyDelivered(
   audience: FleetAudience,
   item: string,
@@ -113,7 +90,6 @@ export function audienceLevyDelivered(
   return units;
 }
 
-// How many units of one good are still wanted.
 export function audienceLevyRemaining(
   audience: FleetAudience,
   item: string,
@@ -123,14 +99,22 @@ export function audienceLevyRemaining(
   return Math.max(0, wanted.units - audienceLevyDelivered(audience, item));
 }
 
-// Whether every good the Levy asks for has been delivered.
 export function audienceLevyDone(audience: FleetAudience): boolean {
   return audience.levy.every(
     (g) => audienceLevyDelivered(audience, g.item) >= g.units,
   );
 }
 
-// Whether the Treasury holds the Feat after the Tribute has been paid.
+// Before the Assessment, show only Gold above the quoted Tribute. After
+// settlement, use the balance the Emperor saw, before commission refunds.
+export function audienceFeatBalance(state: FleetState, due: number): number {
+  if (!state.outcome) return Math.max(0, state.treasury - due);
+  const verdict = state.log.find(
+    (e) => e.kind === "audience_passed" || e.kind === "audience_failed",
+  );
+  return verdict?.treasury ?? 0;
+}
+
 function audienceFeatMet(
   state: Pick<FleetState, "treasury" | "audience">,
 ): boolean {
@@ -151,9 +135,6 @@ type LevyResult =
   | { ok: true; value: { events: FleetEvent[] } }
   | { ok: false; reason: LevyRefusal };
 
-// Records one captain's delivery to the Levy. The server checks the room is
-// in Trade Transaction; the rules here check the Audience, the goods and the
-// captain's hold, which the server passes from the stored save.
 export function deliverLevy(
   state: FleetState,
   userId: string,
@@ -190,11 +171,6 @@ export function deliverLevy(
   return { ok: true, value: { events } };
 }
 
-// Settles the Audience once the Tribute has been paid: the Levy must be
-// complete and the Treasury must still hold the Feat. All three passing
-// earns the fleet's triumph; anything else impounds it. Without an Audience
-// row (a voyage from an older build, or a fleet that never drew one) the
-// final Assessment stands as a plain triumph, as on every other tier.
 export function evaluateFleetAudience(state: FleetState): FleetEvent[] {
   if (state.outcome) return [];
   const audience =
@@ -228,9 +204,6 @@ export function evaluateFleetAudience(state: FleetState): FleetEvent[] {
   ];
 }
 
-// Reads a stored Audience defensively. A malformed row is dropped, and a
-// delivery keeps only members and the goods the Levy asks for, so a damaged
-// row can never ask for impossible goods or credit impossible units.
 export function normalizeFleetAudience(
   raw: unknown,
   legs: number,

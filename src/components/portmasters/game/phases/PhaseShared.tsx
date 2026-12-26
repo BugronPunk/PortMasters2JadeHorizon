@@ -20,16 +20,11 @@ import { ItemIcon, Notice, type Tone } from "../../shared";
 import { Mark, Picto } from "../../Picto";
 import { Term } from "../../Term";
 
-// Shared types and components used across multiple phase screens (see the
-// phases/ folder).
 export type PhaseSync = ReturnType<typeof usePhaseSync>;
 export type Barter = ReturnType<typeof useBarter>;
 export type Aid = ReturnType<typeof useAid>;
 export type Backing = ReturnType<typeof useBacking>;
 
-// The heading every step opens with, written straight on the painting: its
-// name, a short line on where the captain stands, and on the right whatever
-// belongs to the step as a whole. Its picture is in the masthead.
 export function PhaseHeader({
   title,
   lead,
@@ -60,12 +55,8 @@ export function PhaseHeader({
   );
 }
 
-// Why the way onward is still closed, for the button that opens it.
 const NoteContext = createContext<React.ReactNode>(undefined);
 
-// What moves the round forward. A step draws it, and it stands in the dock at
-// the bottom of the voyage (Quay.tsx), always in the same corner. A note takes
-// the second line of its button.
 export function ActionBar({
   note,
   children,
@@ -83,9 +74,6 @@ export function ActionBar({
   );
 }
 
-// The Broker's Whisper summary shown on both boards. The hint differs
-// because the market points ahead to the guaranteed order and trade points
-// at the badge on the card itself.
 export function RumorBanner({
   intel,
   hint,
@@ -115,7 +103,6 @@ export function RumorBanner({
   );
 }
 
-// What went wrong on one of the harbor's boards, with a way to put it away.
 export function BoardError({
   text,
   onClear,
@@ -142,9 +129,6 @@ export function BoardError({
   );
 }
 
-// A hand of cards to choose one from: a boon, a module, a curio. Picking one
-// only marks it. The button in the dock takes it, so a captain can weigh all
-// of them, and a slip of the finger costs nothing.
 export function DraftRow({ children }: { children: React.ReactNode }) {
   return (
     <motion.ul
@@ -174,7 +158,6 @@ export function DraftCard({
 }: {
   icon: string;
   title: React.ReactNode;
-  // What it costs or how likely it is, where that is the whole question.
   figure?: React.ReactNode;
   badge?: React.ReactNode;
   selected: boolean;
@@ -202,7 +185,6 @@ export function DraftCard({
         disabled={disabled}
         {...data}
         onClick={(e) => {
-          // A tap that opened a word's explanation is spent.
           if (!e.defaultPrevented) onSelect();
         }}
       >
@@ -224,8 +206,6 @@ export function DraftCard({
   );
 }
 
-// One line of a sum, down to the figure it comes to. A cost has a true minus
-// sign.
 export function Sum({
   label,
   value,
@@ -247,7 +227,6 @@ export function Sum({
   );
 }
 
-// One of the figures a voyage ends with.
 export function FinalFigure({
   mark,
   label,
@@ -268,8 +247,6 @@ export function FinalFigure({
   );
 }
 
-// What a captain could do better next time, offered beside the way onward
-// once a voyage is over.
 export function AdviceButton({ onClick }: { onClick: () => void }) {
   const { locale } = useLocale();
   return (
@@ -285,13 +262,10 @@ export function AdviceButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-// Small print under a hand of cards: what it can deal, and what it costs.
 export function StageNote({ children }: { children: React.ReactNode }) {
   return <div className="pm-stage-note pm-wrap">{children}</div>;
 }
 
-// A centered heading for a moment that has the whole stage to itself: a wait
-// for the crew, a raid, the end of a voyage.
 export function PhaseMark({
   icon,
   title,
@@ -316,8 +290,6 @@ export function PhaseMark({
   );
 }
 
-// A step with nothing to choose this time: one sheet that says why, and the
-// way onward in the dock.
 export function PhaseMoment({
   icon,
   title,
@@ -327,7 +299,6 @@ export function PhaseMoment({
   icon: React.ReactNode;
   title: React.ReactNode;
   lead: React.ReactNode;
-  // The way onward.
   children: React.ReactNode;
 }) {
   return (
@@ -340,8 +311,6 @@ export function PhaseMoment({
   );
 }
 
-// The quiet screen a captain waits on once their own part of a checkpoint is
-// done. It takes the place of the choices, which no longer do anything.
 export function PhaseWaiting({
   icon,
   title,
@@ -373,11 +342,6 @@ export function PhaseWaiting({
   );
 }
 
-// Shared "ready" footer.
-// Every phase component takes its data as explicit props rather than closing
-// over a parent's scope, and stays a module level export: a component
-// declared inside another component gets a new type on every rerender, which
-// makes React unmount and remount the subtree and reset its local state.
 export function ReadyFooter({
   phaseSync,
   members,
@@ -419,7 +383,6 @@ export function ReadyFooter({
   );
 }
 
-// Takes a captain's vote back while the crew is still deciding.
 function WaitingButton({
   onClick,
   children,
@@ -442,8 +405,6 @@ function WaitingButton({
   );
 }
 
-// The one button that moves the voyage on. It ends in an arrow in every phase.
-// The keys that press it are in its tooltip, and in the list in Settings.
 export function ForwardButton({
   children,
   next,
@@ -451,7 +412,6 @@ export function ForwardButton({
   "aria-keyshortcuts": keys,
   ...props
 }: Omit<React.ComponentProps<typeof Button>, "size"> & {
-  // Where it leads, where that is not simply the next step of the round.
   next?: string | null;
 }) {
   const quay = useQuay();

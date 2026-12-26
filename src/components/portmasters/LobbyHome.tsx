@@ -22,7 +22,7 @@ import type { SelfUser } from "@/lib/api";
 import { isStaff } from "@/lib/admin/rules";
 import { trackHudHeight } from "@/lib/hudHeight";
 import { useLocale } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { translate, uiString } from "@/lib/i18n/strings";
 import { Button } from "@/components/ui/button";
 import { GameName } from "./Gate";
 import { Picto } from "./Picto";
@@ -30,8 +30,6 @@ import { SettingsDialog } from "./SettingsDialog";
 import { Tool } from "./Tool";
 import { Avatar } from "./shared";
 
-// The bar in the corner of the main screen: the books, the settings and who is
-// signed in.
 export function HomeBar({
   me,
   renown,
@@ -43,7 +41,6 @@ export function HomeBar({
 }: {
   me: SelfUser;
   renown: number;
-  // Today's reward has not been taken yet.
   checkInWaiting: boolean;
   onAlmanac: () => void;
   onCheckIn: () => void;
@@ -52,7 +49,7 @@ export function HomeBar({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const caption = zh ? `名望 ${renown} 级` : `Renown ${renown}`;
   return (
@@ -61,7 +58,11 @@ export function HomeBar({
         type="button"
         className="pm-home-captain pm-pressable"
         title={t("captains_legacy")}
-        aria-label={`${t("captains_legacy")}: ${me.displayName}, ${caption}`}
+        aria-label={
+          zh
+            ? `${t("captains_legacy")}：${me.displayName}，${caption}`
+            : `${t("captains_legacy")}: ${me.displayName}, ${caption}`
+        }
         onClick={onCaptain}
       >
         <Avatar hue={me.avatarHue} name={me.displayName} size={40} />
@@ -114,8 +115,6 @@ export function HomeBar({
   );
 }
 
-// The name of the game in the painting's sky, signed with a seal, and a word
-// of welcome under it.
 export function HomeName({
   me,
   online,
@@ -123,7 +122,6 @@ export function HomeName({
 }: {
   me: SelfUser;
   online: boolean;
-  // How many harbors are waiting for captains.
   waiting: number;
 }) {
   const { locale } = useLocale();
@@ -159,8 +157,6 @@ export function HomeName({
 
 export type WayOut = "solo" | "chart" | "join" | "guide";
 
-// Every way to set out: the one that finds a crew, and the four a captain
-// steers alone.
 export function HomeWays({
   quickStart,
   joining,
@@ -169,7 +165,6 @@ export function HomeWays({
   onWay,
 }: {
   quickStart: "idle" | "waiting" | "busy";
-  // A harbor is being entered already.
   joining: boolean;
   onQuickStart: () => void;
   onCancel: () => void;
@@ -177,7 +172,7 @@ export function HomeWays({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const ways: { id: WayOut; icon: LucideIcon; name: string; line: string }[] = [
     {
       id: "solo",
@@ -195,7 +190,7 @@ export function HomeWays({
       id: "join",
       icon: KeyRound,
       name: zh ? "凭代码加入" : "Join with a code",
-      line: zh ? "朋友给你的六位代码" : "A friend's six letters",
+      line: zh ? "朋友给你的六位代码" : "A friend's harbor code",
     },
     {
       id: "guide",
@@ -206,9 +201,6 @@ export function HomeWays({
   ];
   return (
     <div className="pm-ways" data-sea-block>
-      {/* An opt in queue beside the public harbor list, never replacing it.
-          While a captain waits, the same place says so and offers the way
-          out. */}
       <div data-quick-start={quickStart} aria-live="polite">
         {quickStart === "waiting" ? (
           <div className="pm-ways-waiting pm-ink">
@@ -265,8 +257,6 @@ export function HomeWays({
 
 export type HomePage = "harbors" | "daily" | "crew";
 
-// On a phone the day, the harbors and who is about each have a page of their
-// own, and these are the doors to them.
 export function HomeDoors({
   daily,
   harbors,

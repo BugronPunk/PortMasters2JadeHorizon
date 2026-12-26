@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { inVoyage, type VoyageStamp } from "./realtimeTypes";
 import type { Socket } from "socket.io-client";
 import type {
   BackingCovered,
   BackingResolved,
+  LoanReceipt,
   OutstandingLoan,
 } from "./realtimeTypes";
 
@@ -14,58 +16,37 @@ export type {
   OutstandingLoan,
 } from "./realtimeTypes";
 
-/**
- * Room wide visibility into every outstanding loan
- * (see aid:help in src/server/realtime/aid.ts, the moment a request becomes a
- * real debt), and the one action a third captain can take on one: pledge
- * part of their own Gold as a safety net for the lender. The same thin
- * relay shape as useAid: this hook only tracks the board and tells the
- * caller when its own pledge is accepted or a loan it backed resolves; the
- * actual Gold effect is the caller's job via the engine functions in
- * src/lib/game/engine.ts.
- */
 export function useBacking(
   socket: Socket | null,
   roomId: string,
   myUserId: string,
+  voyageEpoch: number,
   onAccepted: (loan: OutstandingLoan) => void,
   onResolved: (resolved: BackingResolved) => void,
   onCovered: (covered: BackingCovered) => void,
 ) {
-  const [loans, setLoans] = useState<OutstandingLoan[]>([]);
+  type Board = VoyageStamp & { loans: OutstandingLoan[] };
+  const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const onAcceptedRef = useRef(onAccepted);
-  useEffect(() => {
-    onAcceptedRef.current = onAccepted;
-  }, [onAccepted]);
-  const onResolvedRef = useRef(onResolved);
-  useEffect(() => {
-    onResolvedRef.current = onResolved;
-  }, [onResolved]);
-  const onCoveredRef = useRef(onCovered);
-  useEffect(() => {
-    onCoveredRef.current = onCovered;
-  }, [onCovered]);
 
   useEffect(() => {
     if (!socket) return;
 
-    const onUpdate = (data: { roomId: string; loans: OutstandingLoan[] }) => {
-      if (data.roomId !== roomId) return;
-      setLoans(data.loans);
+    const onUpdate = (data: Board) => {
+      if (inVoyage(data, roomId, voyageEpoch)) setBoard(data);
     };
-    const onAcceptedEvent = (data: OutstandingLoan & { roomId: string }) => {
-      if (data.roomId !== roomId || data.backerId !== myUserId) return;
-      onAcceptedRef.current(data);
+    const onAcceptedEvent = (data: LoanReceipt<OutstandingLoan>) => {
+      if (!inVoyage(data, roomId, voyageEpoch) || data.backerId !== myUserId)
+        return;
+      onAccepted(data);
     };
-    const onResolvedEvent = (data: BackingResolved & { roomId: string }) => {
-      if (data.roomId !== roomId) return;
-      onResolvedRef.current(data);
+    const onResolvedEvent = (data: LoanReceipt<BackingResolved>) => {
+      if (!inVoyage(data, roomId, voyageEpoch)) return;
+      onResolved(data);
     };
-    const onCoveredEvent = (data: BackingCovered & { roomId: string }) => {
-      if (data.roomId !== roomId) return;
-      onCoveredRef.current(data);
+    const onCoveredEvent = (data: LoanReceipt<BackingCovered>) => {
+      if (!inVoyage(data, roomId, voyageEpoch)) return;
+      onCovered(data);
     };
     const onFail = (data: {
       roomId: string;
@@ -90,7 +71,15 @@ export function useBacking(
       socket.off("backing:covered", onCoveredEvent);
       socket.off("backing:fail", onFail);
     };
-  }, [socket, roomId, myUserId]);
+  }, [
+    socket,
+    roomId,
+    myUserId,
+    voyageEpoch,
+    onAccepted,
+    onResolved,
+    onCovered,
+  ]);
 
   const offer = useCallback(
     (debtId: string, amount: number) => {
@@ -113,8 +102,9 @@ export function useBacking(
     [socket, roomId],
   );
 
+  const current = board && inVoyage(board, roomId, voyageEpoch) ? board : null;
   return {
-    loans,
+    loans: current?.loans ?? [],
     error,
     clearError: () => setError(null),
     offer,

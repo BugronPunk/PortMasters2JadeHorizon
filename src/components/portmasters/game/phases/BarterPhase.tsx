@@ -1,6 +1,5 @@
 "use client";
 
-import type { Act } from "@/lib/useGameSession";
 import { useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,6 @@ import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
-import type { BarterOffer } from "@/lib/useBarter";
 import {
   AGE_TRADER_MAX_TRADES,
   AGE_TRADER_REPUTATION_PER_TRADE,
@@ -38,7 +36,6 @@ export function BarterPhase({
   members,
 }: {
   game: GameState;
-  act: Act;
   barter: Barter;
   myUserId: string;
   phaseSync: PhaseSync;
@@ -70,11 +67,13 @@ export function BarterPhase({
     offerAmount >= 1 &&
     Number.isInteger(requestAmount) &&
     requestAmount >= 1;
-  const canPost = !sameItem && validAmounts && offerAmount <= owned;
   const otherMembers = members.filter((m) => m.id !== myUserId);
   const targetName = otherMembers.find(
     (m) => m.id === targetUserId,
   )?.displayName;
+  const unavailable = !!targetUserId && !targetName;
+  const canPost =
+    !unavailable && !sameItem && validAmounts && offerAmount <= owned;
 
   function submitOffer() {
     if (!canPost) return;
@@ -91,21 +90,19 @@ export function BarterPhase({
     setTargetUserId("");
   }
 
-  function cancelOffer(o: BarterOffer) {
-    // Wait for server barter:canceled confirmation so concurrent accepts cannot double credit.
-    barter.cancel(o.id);
-  }
-
-  // Said once, under the form, where it explains why the button is off.
-  const problem = sameItem
+  const problem = unavailable
     ? zh
-      ? "请选择两种不同的货物。"
-      : "Pick two different items to barter."
-    : offerAmount > owned
+      ? "那位船长已离开，请重新选择报价对象。"
+      : "That captain is unavailable. Choose whom to offer the swap to."
+    : sameItem
       ? zh
-        ? `你只有 ${owned} 件${localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
-        : `You only have ${owned} ${countedGood(offerItem, owned)}.`
-      : null;
+        ? "请选择两种不同的货物。"
+        : "Pick two different items to barter."
+      : offerAmount > owned
+        ? zh
+          ? `你只有 ${owned} ${offerItem === "Gold" ? "金币" : "件" + localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
+          : `You only have ${owned} ${countedGood(offerItem, owned)}.`
+        : null;
 
   const goodName = (good: string) => localeName(good, ITEM_NAMES_ZH, locale);
   return (
@@ -249,6 +246,7 @@ export function BarterPhase({
             <ul>
               {barter.offers.map((o) => {
                 const mine = o.fromUserId === myUserId;
+                const present = otherMembers.some((m) => m.id === o.fromUserId);
                 const canAfford =
                   getOwnedAmount(game, o.requestItem) >= o.requestAmount;
                 return (
@@ -286,22 +284,26 @@ export function BarterPhase({
                     {mine ? (
                       <Button
                         variant="secondary"
-                        onClick={() => cancelOffer(o)}
+                        onClick={() => barter.cancel(o.id)}
                       >
                         {zh ? "撤回报价" : "Take it back"}
                       </Button>
                     ) : (
                       <Button
-                        disabled={!canAfford}
+                        disabled={!present || !canAfford}
                         onClick={() => barter.accept(o.id)}
                       >
-                        {canAfford
+                        {!present
                           ? zh
-                            ? "接受"
-                            : "Accept"
-                          : zh
-                            ? `${goodName(o.requestItem)}不足`
-                            : `Not enough ${countedGood(o.requestItem, 2)}`}
+                            ? "船长暂离"
+                            : "Captain away"
+                          : canAfford
+                            ? zh
+                              ? "接受"
+                              : "Accept"
+                            : zh
+                              ? `${goodName(o.requestItem)}不足`
+                              : `Not enough ${countedGood(o.requestItem, 2)}`}
                       </Button>
                     )}
                   </li>
@@ -317,16 +319,13 @@ export function BarterPhase({
         members={members}
         idleLabel={zh ? "易物结束" : "Finish barter"}
         onConfirm={() =>
-          phaseSync.markReady((g, l) =>
-            completeBarterPhase(g, barter.takeMyOpenRefunds(), l),
-          )
+          phaseSync.markReady((g, l) => completeBarterPhase(g, [], l))
         }
       />
     </div>
   );
 }
 
-// One side of the swap: which good, by its picture, and how many of it.
 function SwapSide({
   side,
   label,
@@ -346,7 +345,6 @@ function SwapSide({
   pickLabel: string;
   amountLabel: string;
   note: string;
-  // The note says why the offer cannot go out.
   bad?: boolean;
   amount: number;
   onAmount: (n: number) => void;

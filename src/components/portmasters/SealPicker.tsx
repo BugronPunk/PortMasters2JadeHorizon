@@ -1,10 +1,5 @@
 "use client";
 
-// The Jade Seal picker. A seal is a whole voyage setting, so
-// it stands with the waters in both room creation and Sail Alone. Every seal
-// below the chosen one is in force as well, so the tray lights up to it. The
-// line under the tray gives the chosen seal's own rule, and the Renown beside
-// the name makes the reward for the added hardship explicit.
 import {
   SEALS,
   sealByLevel,
@@ -12,7 +7,7 @@ import {
   sealRoman,
 } from "@/lib/game/seals";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { colon, uiString } from "@/lib/i18n/strings";
 import { OneOf, Pick, Picks, Setting } from "./Picks";
 import { Term } from "./Term";
 
@@ -27,7 +22,6 @@ export function SealPicker({
 }: {
   selected: number;
   onSelect: (seal: number) => void;
-  // The highest seal this captain has opened on the tier currently chosen.
   unlocked: number;
   disabled?: boolean;
 }) {
@@ -49,13 +43,15 @@ export function SealPicker({
         <OneOf shown={selected}>
           {[
             zh
-              ? "不加玉印，按水域原本的难度航行。通关一枚玉印，便开启下一枚。"
-              : "No Seal: the waters as they are. Completing a voyage under a seal opens the next one.",
+              ? "不加玉印，按水域原本的难度航行。在普通远洋航程中通关一枚玉印，便开启下一枚。"
+              : "No Seal: the waters as they are. Completing a standard Horizon Voyage under a seal opens the next one.",
             ...SEALS.map((seal) => (
               <>
                 <strong className="text-foreground">
-                  {uiString("seal", locale)} {sealRoman(seal.level)}:{" "}
-                  {tn(seal, "name", locale)}.
+                  {uiString("seal", locale)} {sealRoman(seal.level)}
+                  {colon(locale)}
+                  {tn(seal, "name", locale)}
+                  {zh ? "。" : "."}
                 </strong>{" "}
                 {tn(seal, "rule", locale)}
                 {seal.level > 1 &&
@@ -78,7 +74,7 @@ export function SealPicker({
         />
         {SEALS.map((seal) => {
           const locked = seal.level > unlocked;
-          const name = `${uiString("seal", locale)} ${sealRoman(seal.level)}: ${tn(seal, "name", locale)}`;
+          const name = `${uiString("seal", locale)} ${sealRoman(seal.level)}${colon(locale)}${tn(seal, "name", locale)}`;
           return (
             <Pick
               key={seal.level}
@@ -87,10 +83,15 @@ export function SealPicker({
               disabled={disabled || locked}
               data-seal={seal.level}
               data-seal-locked={locked ? "true" : "false"}
-              // A seal under the chosen one is in force with it, and looks it.
               data-in-force={seal.level < selected || undefined}
               title={locked ? lockedHint(seal.level) : tn(seal, "rule", locale)}
-              aria-label={locked ? `${name} (${lockedHint(seal.level)})` : name}
+              aria-label={
+                !locked
+                  ? name
+                  : zh
+                    ? `${name}（${lockedHint(seal.level)}）`
+                    : `${name} (${lockedHint(seal.level)})`
+              }
               onClick={() => onSelect(seal.level)}
             />
           );
@@ -100,9 +101,6 @@ export function SealPicker({
   );
 }
 
-// Reusable tooltip body for the active Jade Seal banner in ShipPanel and
-// Endgame, showing the chosen seal, its Renown multiplier, and every stacked
-// seal hardship currently in force.
 export function SealTooltipContent({ seal }: { seal: number }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -113,13 +111,16 @@ export function SealTooltipContent({ seal }: { seal: number }) {
   return (
     <div className="space-y-1">
       <div className="font-bold">
-        {chosen.icon} {uiString("seal", locale)} {sealRoman(chosen.level)}:{" "}
-        {tn(chosen, "name", locale)} ({zh ? `名望 +${pct}%` : `+${pct}% Renown`}
-        )
+        {chosen.icon} {uiString("seal", locale)} {sealRoman(chosen.level)}
+        {colon(locale)}
+        {tn(chosen, "name", locale)}
+        {zh ? `（名望 +${pct}%）` : ` (+${pct}% Renown)`}
       </div>
       {active.map((s) => (
         <div key={s.level}>
-          {sealRoman(s.level)}. {tn(s, "rule", locale)}
+          {sealRoman(s.level)}
+          {zh ? "、" : ". "}
+          {tn(s, "rule", locale)}
         </div>
       ))}
     </div>

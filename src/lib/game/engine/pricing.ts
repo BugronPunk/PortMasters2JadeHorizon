@@ -1,15 +1,3 @@
-// Every "what does this cost" question the game asks: freight, VAT,
-// income tax, the price of a market card, the wage of an artisan, and the
-// Broker's cut on a favor.
-//
-// Everything here is a pure function of state plus its arguments. Nothing
-// in this file writes to GameState, pushes a log line, or draws from the
-// RNG, which is what makes it the safest part of the engine to reason
-// about and the natural first real subsystem to stand on its own.
-//
-// Each price is worked out once, by its explain* function, as a list of named
-// steps. The calc* function beside it returns that list's final figure, so a
-// tooltip and the charge it explains are always the same sum.
 import {
   BOONS,
   BROKERS_FAVOR_PAYOUT_CAP,
@@ -25,6 +13,7 @@ import {
   type WorkerTypeId,
 } from "../constants";
 import { brokersFavorCommissionForAge, type AgeId } from "../ages";
+import { unlockedPorts } from "../pools";
 import type { GameState, ResourceCard } from "../types";
 import {
   activeEdict,
@@ -37,7 +26,9 @@ import {
 } from "./core";
 import { activeChartTrait } from "./horizon";
 
-type PriceStep = { label: string; delta: number };
+// A change of basis (from margin to VAT) displays the new subtotal
+// instead of presenting the tax itself as a discount.
+type PriceStep = { label: string; delta: number; subtotal?: number };
 export type PriceBreakdown = {
   base: number;
   steps: PriceStep[];
@@ -51,29 +42,17 @@ export type ExpectedPrice = {
   modifiers: string[];
 };
 
-// At most one boon's modifiers are ever active at a time (selecting a new
-// one replaces state.modifierFlags wholesale, or joins the one the Wind
-// Keeper still has blowing, see applyBoon), so finding
-// whichever boon owns a given modifier key reliably names the source of a
-// price adjustment for the breakdowns below.
 function boonNameForModifierKey(key: string): string {
   return BOONS.find((b) => key in b.modifiers)?.name ?? "Active boon";
 }
 
-// Transport
-// The goods Silk Winds and the Silk Road Monopoly count as Silk cargo: raw
-// Silk and the three founding goods made with it. An order carrying any of
-// them counts in full. The charter goods that also take a Silk thread (Foreign
-// Balm, Pearl String) are left out on purpose, as they always have been, and
-// both effect descriptions name these four goods so nobody has to guess.
+// Silk freight excludes both charter products even though their recipes use Silk.
 const SILK_GOODS = new Set(["Silk", "Cotton Clothes", "Brocade", "Sachet"]);
 
 export function carriesSilk(resources: readonly { type: string }[]): boolean {
   return resources.some((r) => SILK_GOODS.has(r.type));
 }
 
-// The floor every freight discount stops at: 5 Gold, or 3 with the Tide Table
-// curio aboard , and 3 with the Seamanship III Talent .
 export function minFreight(state: GameState): number {
   const base = hasCurio(state, "tide_table") ? 3 : 5;
   const talent = fleetFreightFloor(state);
@@ -98,9 +77,7 @@ export function explainTransportCost(
   let cost = base;
   const floor = minFreight(state);
 
-  // An order of one or two items starts below the floor and is raised to it
-  // first, before the ship's discount, so the raise is not listed under the
-  // ship discount.
+  // Raise small orders to the floor before showing any discount.
   if (cost < floor) {
     steps.push({
       label:
@@ -144,7 +121,6 @@ export function explainTransportCost(
     });
     cost = next;
   }
-  // The Freight line's first bonus, then its capstone.
   if (lineLit(state, "freight", 2)) {
     const next = Math.max(floor, cost - 2);
     if (next !== cost) {
@@ -159,8 +135,7 @@ export function explainTransportCost(
     });
     cost = 10;
   }
-  // Borrowed East Wind grows with every order completed this round, and it is
-  // the one boon that can carry freight below the minimum.
+  // Borrowed East Wind can cut freight below the minimum.
   const gust =
     (state.modifierFlags.transport_chain_discount ?? 0) * state.orderCount;
   if (gust > 0 && cost > 0) {
@@ -189,8 +164,6 @@ export function explainTransportCost(
     cost = 0;
   }
   if (activeEdict(state) === "salt_commissioner" && cost > 0) {
-    // Friends Everywhere halves an edict's price effect, so the
-    // Salt Commissioner's doubling becomes a rise of half.
     const scale = fleetEdictScale(state);
     const next = Math.floor(cost * (1 + scale));
     steps.push({
@@ -205,7 +178,17 @@ export function explainTransportCost(
   return { base, steps, final: Math.max(0, cost) };
 }
 
-// Taxes
+// VAT and the price of a finished lot both start from the midpoint cost
+// of the recipe's raw materials.
+function averageMaterialCost(product: string): number {
+  let cost = 0;
+  for (const [good, units] of Object.entries(RECIPES[product].materials)) {
+    const [min, max] = COMMODITIES[good].basePrice;
+    cost += ((min + max) / 2) * units;
+  }
+  return cost;
+}
+
 export function calcVAT(
   state: GameState,
   product: string,
@@ -220,26 +203,23 @@ export function explainVAT(
   sellingPrice: number,
 ): PriceBreakdown {
   const recipe = RECIPES[product];
-  let matCost = 0;
-  for (const [m, a] of Object.entries(recipe.materials)) {
-    matCost +=
-      ((COMMODITIES[m].basePrice[0] + COMMODITIES[m].basePrice[1]) / 2) * a;
-  }
+  const matCost = averageMaterialCost(product);
   const workerCost = WAGES[recipe.worker_type];
   const taxable = sellingPrice - matCost - workerCost;
   const steps: PriceStep[] = [
     { label: "Average material cost", delta: -matCost },
     {
-      // Named from the roster rather than a three way branch, which labeled
-      // every charter artisan (Coppersmith, Potter, Perfumer, Jeweler) as a
-      // Sachet Maker.
       label: `${workerType(recipe.worker_type)?.label ?? "Artisan"} wage`,
       delta: -workerCost,
     },
   ];
+  let vat = Math.max(0, Math.floor(taxable * 0.05));
+  steps.push({
+    label: "5% VAT on the margin",
+    delta: vat - taxable,
+    subtotal: vat,
+  });
   if (taxable <= 0) return { base: sellingPrice, steps, final: 0 };
-  let vat = Math.floor(taxable * 0.05);
-  steps.push({ label: "5% VAT on the margin", delta: -vat });
   if (state.modifierFlags.vat_discount) {
     const next = Math.floor(vat * (1 - state.modifierFlags.vat_discount));
     steps.push({
@@ -256,14 +236,11 @@ export function explainVAT(
     });
     vat = next;
   }
-  // The Ledger line's capstone.
   if (lineLit(state, "ledger", 3)) {
     const next = Math.floor(vat * 0.5);
     steps.push({ label: "Ledger line capstone (halved)", delta: next - vat });
     vat = next;
   }
-  // The Commerce III Talent halves what is left, after every
-  // other discount, the same place the Ledger line halves.
   const talentScale = fleetVatScale(state);
   if (talentScale < 1 && vat > 0) {
     const next = Math.floor(vat * talentScale);
@@ -285,12 +262,10 @@ export function explainVAT(
   return { base: sellingPrice, steps, final: vat };
 }
 
-// The Smuggler's Hold module raises the income tax charge by a fifth, and the
-// Tax Evasion Ledger halves it. Both scale the charge after the rate is set.
+// Apply and floor each module multiplier separately.
 const SMUGGLERS_HOLD_TAX_SCALE = 1.2;
 const TAX_EVASION_TAX_SCALE = 0.5;
 
-// The product of the module scales on the income tax charge.
 export function incomeTaxModuleFactor(state: GameState): number {
   let factor = 1;
   if (hasModule(state, "smugglers_hold")) factor *= SMUGGLERS_HOLD_TAX_SCALE;
@@ -298,23 +273,16 @@ export function incomeTaxModuleFactor(state: GameState): number {
   return factor;
 }
 
-// The nominal income tax rate, before the module scales. The
-// Customs House trait adds 5 points for its round. calcIncomeTax charges this
-// rate scaled by incomeTaxModuleFactor, and the round's closing log prints the
-// same scaled rate.
+// Nominal rate before module multipliers.
 export function incomeTaxRate(state: GameState): number {
   let rate = state.modifierFlags.income_tax_override || 0.1;
   if (activeChartTrait(state) === "customs_house") rate += 0.05;
-  // The Ledger line cuts two points off the final rate, after the
-  // port trait has had its say, and never sends it below zero.
   if (lineLit(state, "ledger", 2)) rate = Math.max(0, rate - 0.02);
   return rate;
 }
 
 export function calcIncomeTax(state: GameState, preTax: number): number {
   if (preTax <= 0) return 0;
-  // The Lacquer Ledger waives the whole bill on a busy round.
-  // orderCount still holds the round's tally when endRound asks for the tax.
   if (lacquerLedgerWaives(state)) return 0;
   if (cicadaWaives(state)) return 0;
   const rate = incomeTaxRate(state);
@@ -326,30 +294,44 @@ export function calcIncomeTax(state: GameState, preTax: number): number {
   return tax;
 }
 
-// Whether the Jade Cicada saved the captain this round, which waives the rest
-// of the round's bills. Without this a captain it had just left at 0 Gold was
-// charged income tax on the round and sailed on in debt.
 export function cicadaWaives(state: GameState): boolean {
   return Boolean(state.modifierFlags.bills_waived);
 }
 
-// Whether the Lacquer Ledger curio waives this round's income tax: held, and
-// three or more orders completed this round. Exported so the round's closing
-// log can say why no tax was charged.
 export function lacquerLedgerWaives(state: GameState): boolean {
   return hasCurio(state, "lacquer_ledger") && state.orderCount >= 3;
 }
 
-// Market card pricing
-// The flat cuts on named raw goods: how much Gold comes off each unit, and
-// who takes it off. The price of a market card and the expected price of a
-// good both read this one list, in this order, so a new cut is added once and
-// neither can leave it out.
+export function portCheapens(port: string, good: string): boolean {
+  return COMMODITIES[good]?.ports.includes(port) ?? false;
+}
+
+export function rawPurchasePrice(
+  base: number,
+  home: boolean,
+  pulse = 0,
+): number {
+  const price = home ? base - 1 : base + 1;
+  // Clear floating point noise at half a Gold (e.g. 15 × 31/30)
+  // before rounding each unit and multiplying by the lot quantity.
+  return pulse
+    ? Math.max(1, Math.round(Number((price * (1 + pulse)).toFixed(9))))
+    : price;
+}
+
+export function productPurchasePrice(product: string, roll: number) {
+  const materialCost = averageMaterialCost(product);
+  // Keep the 140% to 180% factor in fifths until the final division,
+  // so 37.5 with a 60% markup lands on 60 Gold exactly.
+  const markedUp = Math.floor((materialCost * (7 + roll * 2)) / 5);
+  const [min, max] = PRODUCT_PRICES[product];
+  return { materialCost, price: Math.max(min, Math.min(markedUp, max)) };
+}
+
 type UnitCut = {
   goods: readonly string[];
   gold: number;
   source: string;
-  // What the card's breakdown says the cut is counted per.
   per: string;
 };
 
@@ -401,11 +383,9 @@ function unitCuts(state: GameState): UnitCut[] {
   return cuts;
 }
 
-// What a market card costs, step by step: its base price, then every boon,
-// curio, line and module that touched it.
 export function explainCardPrice(
   state: GameState,
-  card: ResourceCard,
+  card: Pick<ResourceCard, "resources" | "totalCost">,
 ): PriceBreakdown {
   const steps: PriceStep[] = [];
   let cost = card.totalCost;
@@ -449,68 +429,50 @@ export function getCardFinalCost(state: GameState, card: ResourceCard): number {
   return explainCardPrice(state, card).final;
 }
 
-// A general "what does this typically cost" estimate for a raw material
-// or product, independent of any specific market card. Used for the
-// hover preview during the buying phase (Phase 1) so a captain can size
-// up the whole market, including goods that didn't happen to roll onto
-// one of this round's market cards. Ports nudge a raw material's roll by
-// 1 Gold up or down depending on whether the port specializes in it
-// (see genResourceCard), which is why the range carries a margin note
-// instead of trying to fold that into the numbers themselves.
+// Quote one unit at the current port during purchase, or a general range otherwise.
 export function explainExpectedPrice(
   state: GameState,
   itemType: string,
 ): ExpectedPrice {
   const isResource = (RESOURCES as readonly string[]).includes(itemType);
+  // Quote the two ends of the market roll without advancing its stream.
   let [min, max] = isResource
     ? COMMODITIES[itemType].basePrice
-    : PRODUCT_PRICES[itemType];
-  const modifiers: string[] = [];
+    : [
+        productPurchasePrice(itemType, 0).price,
+        productPurchasePrice(itemType, 1 - 2 ** -32).price,
+      ];
 
-  // Merchant's Charm says every port purchase, and explainCardPrice charges it
-  // on finished goods as well as raw ones, so the preview applies it to both.
-  if (state.modifierFlags.purchase_discount) {
-    const factor = 1 - state.modifierFlags.purchase_discount;
-    min = Math.floor(min * factor);
-    max = Math.floor(max * factor);
-    modifiers.push(
-      `${boonNameForModifierKey("purchase_discount")} (${Math.round(state.modifierFlags.purchase_discount * 100)}% off)`,
-    );
-  }
-  for (const cut of unitCuts(state)) {
-    if (!cut.goods.includes(itemType)) continue;
-    min = Math.max(0, min - cut.gold);
-    max = Math.max(0, max - cut.gold);
-    modifiers.push(`${cut.source} (${cut.gold} Gold off per unit)`);
-  }
-  // Smuggler's Hold is likewise charged on every card, products included, and
-  // after the per unit cuts, so the preview applies it in the same place.
-  if (hasModule(state, "smugglers_hold")) {
-    min = Math.floor(min * 0.85);
-    max = Math.floor(max * 0.85);
-    modifiers.push("Smuggler's Hold module (15% off)");
+  if (isResource && state.phase === 1) {
+    const ports =
+      state.mode === "horizon" && state.portOfCall
+        ? [state.portOfCall]
+        : unlockedPorts(state, state.currentRound);
+    const home = (port: string) => portCheapens(port, itemType);
+    const pulse = state.harborPulse?.[itemType];
+    min = rawPurchasePrice(min, ports.some(home), pulse);
+    max = rawPurchasePrice(max, ports.every(home), pulse);
   }
 
-  return { min, max, isProduct: !isResource, modifiers };
+  const resources = [{ type: itemType, quantity: 1 }];
+  const lower = explainCardPrice(state, { resources, totalCost: min });
+  const upper =
+    min === max
+      ? lower
+      : explainCardPrice(state, { resources, totalCost: max });
+  return {
+    min: lower.final,
+    max: upper.final,
+    isProduct: !isResource,
+    modifiers: lower.steps.map((step) => step.label),
+  };
 }
 
-// Wages
-// The canonical per worker, per round wage for a given type, given every
-// currently active modifier. There is no separate one time "hiring fee"
-// in this game (see hireWorker, which never touches state.money);
-// the number this returns is what Settlement actually charges for that
-// worker, so every place that shows or charges a wage reads it from here
-// rather than working the formula out again. Two of them once did their own
-// sum, and the Master's Apprentice boon lowered the price on the hiring screen
-// but never the wage that was paid.
 export function getHireCost(state: GameState, type: string): number {
   return wageFor(state, type, tradesAboard(state));
 }
 
-// The wage a new hand of this trade would draw once aboard. Family Quarters
-// counts the trade they bring, so the first of a new trade costs less than the
-// crew before them would suggest. The hiring screen quotes this and hireWorker
-// names it, which keeps both level with the wage Settlement charges.
+// Family Quarters counts the new trade when quoting its first hire.
 export function hireQuote(state: GameState, type: string): number {
   const joins = (state.workers[type as WorkerTypeId] ?? []).length === 0;
   return wageFor(state, type, tradesAboard(state) + (joins ? 1 : 0));
@@ -521,12 +483,8 @@ function wageFor(state: GameState, type: string, trades: number): number {
   if (state.modifierFlags.hire_discount)
     wage = Math.floor(wage * (1 - state.modifierFlags.hire_discount));
   if (hasModule(state, "artisans_workshop")) wage = Math.floor(wage * 1.2);
-  // The Crew line cuts wages by a tenth, after the workshop's
-  // surcharge has been folded in, so the quote matches the pay.
   if (lineLit(state, "crew", 2)) wage = Math.floor(wage * 0.9);
-  // Rice Wine Cask: a flat cut after every percentage.
   if (hasCurio(state, "rice_wine_cask")) wage = Math.max(0, wage - 2);
-  // Family Quarters: 1 Gold for each different trade aboard, a flat cut too.
   if (hasModule(state, "family_quarters"))
     wage = Math.max(0, wage - Math.min(FAMILY_CUT_MAX, trades));
   return wage;
@@ -534,18 +492,11 @@ function wageFor(state: GameState, type: string, trades: number): number {
 
 const FAMILY_CUT_MAX = 4;
 
-// How many different trades the crew counts.
 function tradesAboard(state: GameState): number {
   return WORKER_TYPES.filter((w) => (state.workers[w.id] ?? []).length > 0)
     .length;
 }
 
-// Maintenance
-// What this round's ship maintenance comes to: the tier's fee, plus every
-// surcharge below, less the Lacquered Hull curio's cut . The
-// Settlement screen lists the surcharges by name. payMaintenance charges
-// exactly this and every screen that shows the bill reads it, the same single
-// source getHireCost is for wages.
 export function maintenanceDue(state: GameState): number {
   const cost = maintenanceExtras(state).reduce(
     (sum, extra) => sum + extra.gold,
@@ -554,8 +505,6 @@ export function maintenanceDue(state: GameState): number {
   return Math.max(0, cost);
 }
 
-// Everything that moves the maintenance fee away from the tier's own, each
-// named as the glossary knows it.
 export function maintenanceExtras(
   state: GameState,
 ): { name: string; gold: number }[] {
@@ -569,14 +518,6 @@ export function maintenanceExtras(
   return extras;
 }
 
-// Broker's Favor
-// The Broker's cut on a Broker's Favor order, a saturating curve rather
-// than a flat rate. Net payout climbs almost one for one with reward at
-// first (a small order keeps the feel of a low flat rate) but bends hard as
-// reward grows, approaching BROKERS_FAVOR_PAYOUT_CAP without ever reaching
-// it. That gives callBrokersFavor a hard ceiling on what a single favor can
-// pay out regardless of how large a quantity a captain asks for, instead of
-// needing to cap the quantity itself.
 export function brokersFavorCommission(
   reward: number,
   age: AgeId | null = null,
@@ -584,8 +525,8 @@ export function brokersFavorCommission(
   const net =
     BROKERS_FAVOR_PAYOUT_CAP *
     (1 - Math.exp(-reward / BROKERS_FAVOR_PAYOUT_CAP));
-  return brokersFavorCommissionForAge(
-    Math.max(0, reward - Math.floor(net)),
-    age,
-  );
+  // The curve stays strictly below its limit. From a sale of 7,486 Gold
+  // the subtraction can round to 1 before the whole-Gold payout is taken.
+  const payout = Math.min(BROKERS_FAVOR_PAYOUT_CAP - 1, Math.floor(net));
+  return brokersFavorCommissionForAge(Math.max(0, reward - payout), age);
 }

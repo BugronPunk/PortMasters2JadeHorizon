@@ -1,11 +1,5 @@
-// The Daily Voyage: one seeded voyage a day, one attempt.
-//
-// The pure suite proves the day's rotation, rank order, and reproducibility.
-// This scenario drives the same day through the real API, a real socket, and
-// a real browser: the lobby card, the attempt row, the refused second start,
-// the refused restart, live progress on the board, the completion write, and
-// the endgame panel that replaces the restart button.
 import { io, type Socket } from "socket.io-client";
+import Database from "better-sqlite3";
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
@@ -15,6 +9,7 @@ import type { OriginId } from "../../../../src/lib/game/constants";
 import { utcDayKey } from "../../../../src/lib/game/checkin";
 import { dailyDateLabel, dailyVoyageFor } from "../../../../src/lib/game/daily";
 import { createInitialGameState } from "../../../../src/lib/game/types";
+import { beginVoyage } from "../../../../src/lib/game/engine/lifecycle";
 import type { DailyResponse } from "../../../../src/lib/api";
 
 // The day's Captain Origin can be the Pilgrim, whose voyage opens on a curio
@@ -84,7 +79,7 @@ async function waitForDaily(
   return last;
 }
 
-export async function run(baseUrl: string): Promise<void> {
+export async function run(baseUrl: string, dbPath: string): Promise<void> {
   suite("E2E: the Daily Voyage is one seeded attempt a day");
 
   const captain = new TestClient(baseUrl);
@@ -197,6 +192,69 @@ export async function run(baseUrl: string): Promise<void> {
   });
 
   suite("E2E: the Lobby card starts and resumes the day");
+  await test("a delayed account read never offers the wrong check-in or reopens a paid reward", async () => {
+    const returning = new TestClient(baseUrl);
+    const user = await returning.register(
+      uniqueUsername("checkin"),
+      "testpass123",
+    );
+    const db = new Database(dbPath, { fileMustExist: true });
+    try {
+      db.prepare(
+        "INSERT INTO CaptainLegacy (id, userId, renownXP, checkInCount, updatedAt) VALUES (?, ?, 70, 1, ?)",
+      ).run(user.id, user.id, new Date().toISOString());
+    } finally {
+      db.close();
+    }
+    const { page, context } = await openAuthedPage(baseUrl, returning);
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      await page.route("**/api/legacy", async (route) => {
+        await hold;
+        await route.abort();
+      });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /Daily Check In/ }).click();
+      await page.getByRole("dialog").waitFor();
+      assertEqual(
+        await page.getByRole("button", { name: /Claim Day/ }).count(),
+        0,
+        "no guessed Day 1",
+      );
+      release();
+      const retry = page.getByRole("button", { name: "Try again" });
+      await retry.waitFor({ timeout: 5000 });
+      await page.unroute("**/api/legacy");
+      await retry.click();
+      await page
+        .getByRole("button", { name: "Claim Day 2: +30 Renown XP" })
+        .click();
+      await page.getByText("Day 2 claimed: +30 Renown XP").waitFor();
+      const spent = page.getByRole("button", { name: /Checked in today/ });
+      assert(await spent.isDisabled(), "the second claim is unavailable");
+      assert(
+        (await page.locator(".pm-home-captain").innerText()).includes(
+          "Renown 2",
+        ),
+        "level updated",
+      );
+      const { legacy } = await returning.get<{ legacy: { renownXP: number } }>(
+        "/api/legacy",
+      );
+      assertEqual(
+        legacy.renownXP,
+        100,
+        "one reward crossed the level threshold",
+      );
+    } finally {
+      release();
+      await context.close();
+    }
+  });
+
   const visitor = new TestClient(baseUrl);
   await visitor.register(
     uniqueUsername("dailyvisit"),
@@ -264,6 +322,73 @@ export async function run(baseUrl: string): Promise<void> {
   } finally {
     await session.context.close().catch(() => {});
   }
+
+  await test("signing out in the Lobby preserves the resumable Daily and a separate solo save", async () => {
+    const player = new TestClient(baseUrl);
+    const user = await player.register(
+      uniqueUsername("returning"),
+      "testpass123",
+    );
+    const { room: solo } = await player.createRoom({
+      name: "Quiet Anchorage",
+      mode: "horizon",
+      solo: true,
+      difficulty: "fair_winds",
+    });
+    const { room: daily } = await player.startDaily();
+    for (const [room, gold] of [
+      [solo, 63],
+      [daily, 65],
+    ] as const) {
+      const seedBase = room.dailyKey ? voyage.seedBase : room.id;
+      const state = createInitialGameState(0, 1, 0, room.difficulty, {
+        mode: "horizon",
+        solo: true,
+        dailyKey: room.dailyKey,
+        seedBase,
+        origin: (room.origin ?? "free_trader") as OriginId,
+      });
+      beginVoyage(state, { seedBase }, []);
+      state.money = gold;
+      await player.putGameState(room.id, state);
+    }
+    await player.createRoom({ name: "Shore Leave", mode: "classic" });
+    const { page, context } = await openAuthedPage(baseUrl, player);
+    try {
+      await fromMenu(page, "Leave");
+      await page
+        .getByRole("button", { name: /Resume today's voyage/i })
+        .waitFor();
+      await page.getByRole("button", { name: "Settings" }).click();
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.getByPlaceholder("Captain Name").fill(user.username);
+      await page.getByPlaceholder("Enter your password").fill("testpass123");
+      const active = page.waitForResponse(`${baseUrl}/api/rooms/active`);
+      await page.getByRole("button", { name: "Sign In" }).click();
+      const restored = await (await active).json();
+      assertEqual(
+        restored.room?.id,
+        daily.id,
+        "the same Daily reopens after sign-in",
+      );
+      await reachSeaChart(page);
+      const attempt: DailyResponse = await (
+        await page.request.get(`${baseUrl}/api/daily`)
+      ).json();
+      assertEqual(attempt.canStart, false, "the original attempt still counts");
+      assertEqual(attempt.progress?.gold, 65, "the Daily keeps its purse");
+      const other = await page.request.get(
+        `${baseUrl}/api/game/state?roomId=${solo.id}`,
+      );
+      assertEqual(
+        JSON.parse((await other.json()).state).money,
+        63,
+        "the other solo save survives",
+      );
+    } finally {
+      await context.close();
+    }
+  });
 
   // A second room, joined after the daily, is what the root page restores
   // first (see /api/rooms/active). Leaving it is the ordinary way back to the
@@ -337,6 +462,10 @@ export async function run(baseUrl: string): Promise<void> {
       dailyKey: daily.dayKey,
     });
     state.currentRound = 3;
+    // This fixture advances the same voyage the browser has already saved.
+    const previous = (await captain.getGameState(roomId)).state;
+    state.saveRevision =
+      (previous ? (JSON.parse(previous).saveRevision ?? 0) : 0) + 1;
     state.money = 123;
     state.score = 77;
     state.assessments = [
@@ -437,6 +566,30 @@ export async function run(baseUrl: string): Promise<void> {
   suite("E2E: a completed Daily Voyage shows its ending and no restart");
   session = await openAuthedPage(baseUrl, captain);
   try {
+    await test("reopening the ending restores the paid standings without a second payout", async () => {
+      const legacy = async () =>
+        (await captain.get<{ legacy: { renownXP: number } }>("/api/legacy"))
+          .legacy;
+      const paid = await legacy();
+      assert(paid.renownXP > 0, "the Daily paid Renown");
+      const { page } = session;
+      const payout = page
+        .locator(".pm-legacy")
+        .getByText(`+${paid.renownXP} Renown XP`, { exact: true });
+      await payout.waitFor({ timeout: 6000 });
+      await page.reload({ waitUntil: "networkidle" });
+      await payout.waitFor({ timeout: 6000 });
+      assertEqual(
+        await page.locator(".pm-standings li").count(),
+        1,
+        "one captain",
+      );
+      assertEqual(
+        (await legacy()).renownXP,
+        paid.renownXP,
+        "unchanged after reload",
+      );
+    });
     await test("the daily endgame shows the board in place of the restart", async () => {
       await session.page
         .locator("[data-daily-results]")
@@ -481,6 +634,52 @@ export async function run(baseUrl: string): Promise<void> {
       assert(
         !!body && body.includes("A Daily Voyage is one attempt"),
         "expected the endgame to say the day cannot be replayed",
+      );
+    });
+    await test("after UTC midnight the ending keeps its own board while the Lobby gets a new attempt", async () => {
+      // Move only this disposable captain's completed voyage to the previous
+      // day. The day on the room is authoritative when reloading the save.
+      const yesterday = utcDayKey(new Date(Date.parse(dayKey) - 86_400_000));
+      const prior = dailyVoyageFor(yesterday);
+      const db = new Database(dbPath, { fileMustExist: true });
+      try {
+        db.transaction(() => {
+          db.prepare(
+            "UPDATE Room SET dailyKey=?, difficulty=?, origin=?, name=? WHERE id=?",
+          ).run(yesterday, prior.difficulty, prior.origin, prior.name, roomId);
+          db.prepare(
+            "UPDATE DailyResult SET dayKey=?, difficulty=?, origin=? WHERE userId=? AND dayKey=?",
+          ).run(
+            yesterday,
+            prior.difficulty,
+            prior.origin,
+            captain.user!.id,
+            dayKey,
+          );
+        })();
+      } finally {
+        db.close();
+      }
+      await session.page.reload();
+      const panel = session.page.locator("[data-daily-results]");
+      await panel.waitFor({ timeout: 15_000 });
+      const text = await panel.innerText();
+      assert(
+        text.includes(dailyDateLabel(yesterday)),
+        "the ending still names its own date",
+      );
+      assert(
+        text.includes("77 Reputation and 123 Gold"),
+        "the ending retains its own result",
+      );
+      const today = await captain.getDaily();
+      assertEqual(today.dayKey, dayKey, "the Lobby still asks for today");
+      assertEqual(today.canStart, true, "a new attempt is available");
+      assertEqual(today.progress, null, "yesterday's result is separate");
+      assertEqual(
+        await statusOf(visitor.get(`/api/daily?dayKey=${yesterday}`)),
+        404,
+        "no past board without an attempt",
       );
     });
   } finally {

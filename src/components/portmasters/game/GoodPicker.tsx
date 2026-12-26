@@ -6,8 +6,6 @@ import { ITEM_NAMES_ZH } from "@/lib/game/constants";
 import { localeName, useLocale } from "@/lib/i18n";
 import { GoodTile } from "../shared";
 
-// One good out of several, chosen by its picture. The name of each is what a
-// screen reader hears and what a pointer finds resting on it.
 export function GoodPicker({
   label,
   goods,
@@ -41,8 +39,6 @@ export function GoodPicker({
   );
 }
 
-// How many: a press takes one more or one fewer, and the figure between can
-// be typed over.
 export function Stepper({
   value,
   onChange,

@@ -4,8 +4,8 @@ import { Bell } from "lucide-react";
 import type { RoomSummary } from "@/lib/api";
 import type { GameState } from "@/lib/game/types";
 import { useLocale } from "@/lib/i18n";
-import { localizeServerText } from "@/lib/i18n/serverText";
-import { uiString } from "@/lib/i18n/strings";
+import { localizeRoomName } from "@/lib/i18n/serverText";
+import { translate } from "@/lib/i18n/strings";
 import { trackHudHeight } from "@/lib/hudHeight";
 import { useWiderThan } from "@/lib/useLayoutMode";
 import { cn, normalizeRoomName } from "@/lib/utils";
@@ -15,14 +15,6 @@ import { Term } from "../Term";
 import { VoyageMenu, type MenuEntry } from "./VoyageMenu";
 import { VoyageTrack } from "./VoyageTrack";
 
-/**
- * The masthead of a voyage: which round it is and in what harbor, how far the
- * round has run, and what the captain is worth. The news has its bell, and
- * everything else that belongs to the voyage as a whole is in the menu.
- *
- * `children` stands under it: on a phone what the Assessment wants and who is
- * aboard, and in a fleet harbor the Fleet dock.
- */
 export function VoyageHud({
   room,
   game,
@@ -46,8 +38,8 @@ export function VoyageHud({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
-  const name = localizeServerText(normalizeRoomName(room.name), locale);
+  const t = translate(locale);
+  const name = localizeRoomName(normalizeRoomName(room.name), locale);
   const kind = room.solo
     ? zh
       ? "独自远航"
@@ -56,8 +48,6 @@ export function VoyageHud({
       ? `${memberCount} 位船长`
       : `${memberCount} ${memberCount === 1 ? "captain" : "captains"}`;
   const round = Math.min(game.currentRound, game.maxRounds);
-  // A phone held upright has no width for the bell beside the figures, so
-  // there the news is the first entry of the menu.
   const bell = useWiderThan(40);
   const newsEntry = {
     icon: Bell,
@@ -97,16 +87,11 @@ export function VoyageHud({
       <VoyageTrack game={game} />
 
       <div className="pm-mast-purse pm-ink" data-sea-block>
-        <Vital
-          term="Gold"
-          mark="💰"
-          label={uiString("gold", locale)}
-          value={game.money}
-        />
+        <Vital term="Gold" mark="💰" label={t("gold")} value={game.money} />
         <Vital
           term="Reputation"
           mark="reputation"
-          label={uiString("reputation", locale)}
+          label={t("reputation")}
           value={game.score}
         />
         <span className="pm-mast-tools">
@@ -146,8 +131,6 @@ export function VoyageHud({
   );
 }
 
-// A figure the captain checks every few seconds. The whole of it opens its
-// explanation, since the label alone is a small target on a phone.
 function Vital({
   term,
   mark,

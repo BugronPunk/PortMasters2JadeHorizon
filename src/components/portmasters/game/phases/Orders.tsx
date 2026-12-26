@@ -45,6 +45,7 @@ import { Picto } from "../../Picto";
 import { Term } from "../../Term";
 import { GoodTile, Pill } from "../../shared";
 import { GoodPicker, Stepper } from "../GoodPicker";
+import { unmetDelivery } from "../mateSays";
 import { PriceBreakdownTooltip } from "../PriceTooltips";
 import { shortPort } from "../SeaChartMap";
 import {
@@ -55,12 +56,6 @@ import {
   type PhaseSync,
 } from "./PhaseShared";
 
-/**
- * The trade board. An order is one ticket to press, like a lot at the market:
- * pressing it marks it for delivery, and the hold, the Assessment and the
- * purse show what that would leave. Everything marked goes out together when
- * the captain moves on (see useMarks).
- */
 export function Orders({
   game,
   act,
@@ -79,10 +74,15 @@ export function Orders({
   const board = useRef<HTMLUListElement>(null);
   const going = marks.delivery?.ids.length ?? 0;
   const earned = marks.after.money - game.money;
-  const cards = game.customerCards;
-  // What these modules do is only rolled once the orders are on their way.
+  const cards = game.customerCards.map((order) => ({
+    order,
+    values: standing(game, marks, order),
+  }));
   const rolls = [
     hasModule(game, "salvage_crane") &&
+      cards.some(
+        ({ values }) => values.marked && (values.quote?.freight ?? 0) > 0,
+      ) &&
       (zh ? "沧海沉钩可能退回运费。" : "The Salvage Crane may refund freight."),
     hasModule(game, "tax_evasion") &&
       (zh
@@ -98,29 +98,34 @@ export function Orders({
             : `${cards.length} ${cards.length === 1 ? "order" : "orders"} on the board`
         }
         lead={
-          zh
-            ? "利润已扣除运费和增值税。选中要交付的订单。"
-            : "Profit is after freight and VAT. Mark the orders to deliver."
+          phaseSync.waiting
+            ? zh
+              ? "正在等待其他船长。选择“暂未就绪”可再交付订单，已交付的订单无法撤回。"
+              : "Waiting for the harbor. Choose “Not ready yet” to deliver more. Completed deliveries stand."
+            : zh
+              ? "利润已扣除运费和增值税。选中要交付的订单。"
+              : "Profit is after freight and VAT. Mark the orders to deliver."
         }
       >
-        <BrokersFavor game={game} act={act} />
+        {!phaseSync.waiting && (
+          <BrokersFavor game={game} after={marks.after} act={act} />
+        )}
       </PhaseHeader>
       <RumorBanner
         intel={game.revealedIntel}
         hint={
           zh
             ? "相应的订单在下方标有“保底”。"
-            : "Its order is marked Guaranteed below."
+            : game.revealedIntel.length === 1
+              ? "Its order is marked Guaranteed below."
+              : "Their orders are marked Guaranteed below."
         }
       />
-      {/* On a phone the tickets are leafed through one by one, and this line
-          has every one of them at a glance. It repeats what they say. */}
       <div className="pm-order-tabs" aria-hidden>
-        {cards.map((order, i) => (
+        {cards.map(({ order, values }, i) => (
           <OrderTab
             key={order.id}
-            game={game}
-            marks={marks}
+            values={values}
             order={order}
             onOpen={() =>
               board.current?.children[i]?.scrollIntoView({
@@ -137,9 +142,9 @@ export function Orders({
         className="pm-orders"
         data-many={cards.length > 6 || undefined}
       >
-        {cards.map((order) => (
+        {cards.map(({ order, values }) => (
           <li key={order.id}>
-            <Order game={game} marks={marks} order={order} />
+            <Order game={game} marks={marks} order={order} values={values} />
           </li>
         ))}
       </ul>
@@ -151,6 +156,13 @@ export function Orders({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
+        note={
+          unmetDelivery(marks.after)
+            ? zh
+              ? "现在结束交易将无法通过考核"
+              : "Continue and fail the Assessment"
+            : undefined
+        }
         idleLabel={
           going > 0
             ? zh
@@ -172,8 +184,6 @@ export function Orders({
 
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
-// Where an order stands with the hold as it would find it: what is missing,
-// what it would take from the Assessment, and what it pays.
 function standing(game: GameState, marks: Marks, o: OrderCard) {
   const { after, delivery } = marks;
   const done = game.completedOrders.includes(o.id);
@@ -197,7 +207,18 @@ function standing(game: GameState, marks: Marks, o: OrderCard) {
         (sum, r) => sum + goodsShort(hold, r.type, r.required!),
         0,
       );
-  const robs = done || short > 0 ? [] : levyLossFrom(hold, o.id);
+  const robs = done || short > 0 || !delivery ? [] : levyLossFrom(hold, o.id);
+  // First-order and last-unit bonuses depend on the hold before this
+  // delivery. Use its receipt, including both rolls, even after a reload.
+  const quote = done
+    ? null
+    : marked
+      ? delivery!.quotes[o.id]
+      : quoteOrder(after, o, delivery ? delivery.age : currentAgeId());
+  const receipt = done ? o.receipt : undefined;
+  const net = receipt
+    ? receipt.payout - receipt.freight - receipt.audit
+    : quote?.net;
   return {
     done,
     marked,
@@ -205,11 +226,9 @@ function standing(game: GameState, marks: Marks, o: OrderCard) {
     short,
     robs,
     open: delivery !== null && !done && short === 0,
-    // The engine's own quote, the exact numbers completeOrder settles with,
-    // so freight and profit include every boon and module in play.
-    quote: marked
-      ? delivery!.quotes[o.id]
-      : quoteOrder(after, o, currentAgeId()),
+    quote,
+    receipt,
+    net,
     state: done
       ? "done"
       : short > 0
@@ -221,18 +240,16 @@ function standing(game: GameState, marks: Marks, o: OrderCard) {
 }
 
 function OrderTab({
-  game,
-  marks,
+  values,
   order,
   onOpen,
 }: {
-  game: GameState;
-  marks: Marks;
+  values: ReturnType<typeof standing>;
   order: OrderCard;
   onOpen: () => void;
 }) {
   const { locale } = useLocale();
-  const { marked, state, quote } = standing(game, marks, order);
+  const { marked, state, net } = values;
   return (
     <button
       type="button"
@@ -241,7 +258,13 @@ function OrderTab({
       data-state={state}
       onClick={onOpen}
     >
-      <strong className="pm-num">{signed(quote.net)}</strong>
+      <strong className="pm-num">
+        {net === undefined
+          ? locale === "zh"
+            ? "已交付"
+            : "Done"
+          : signed(net)}
+      </strong>
       <span>{shortPort(order.demandPort, locale)}</span>
     </button>
   );
@@ -251,21 +274,18 @@ function Order({
   game,
   marks,
   order: o,
+  values,
 }: {
   game: GameState;
   marks: Marks;
   order: OrderCard;
+  values: ReturnType<typeof standing>;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const { done, marked, hold, short, robs, open, quote, state } = standing(
-    game,
-    marks,
-    o,
-  );
+  const { done, marked, hold, short, robs, open, quote, receipt, net, state } =
+    values;
   return (
-    // aria-disabled for the same reason as a lot: what it pays can still be
-    // looked into.
     <button
       type="button"
       className="pm-order"
@@ -282,7 +302,11 @@ function Order({
           {shortPort(o.demandPort, locale)}
         </strong>
         <span className="pm-order-terms">
-          <Terms game={marks.after} order={o} quote={quote} />
+          {quote && <Terms game={marks.after} order={o} quote={quote} />}
+          {receipt &&
+            (zh
+              ? `实收报酬 ${receipt.payout}，运费 ${receipt.freight}${receipt.audit ? `，查账罚款 ${receipt.audit}` : ""}，声望 ${signed(receipt.reputation)}`
+              : `Paid ${receipt.payout}, freight ${receipt.freight}${receipt.audit ? `, audit ${receipt.audit}` : ""}, ${signed(receipt.reputation)} Reputation`)}
         </span>
       </span>
       <span className="pm-order-goods" data-count={o.resources.length}>
@@ -306,8 +330,20 @@ function Order({
         })}
       </span>
       <span className="pm-order-net">
-        <strong className="pm-num">{signed(quote.net)}</strong>
-        <span>{zh ? "金币利润" : "Gold profit"}</span>
+        {net !== undefined && (
+          <>
+            <strong className="pm-num">{signed(net)}</strong>
+            <span>
+              {done
+                ? zh
+                  ? "金币变动"
+                  : "Gold change"
+                : zh
+                  ? "金币利润"
+                  : "Gold profit"}
+            </span>
+          </>
+        )}
       </span>
       <span className="pm-order-says">
         {done ? (
@@ -326,7 +362,10 @@ function Order({
           <>
             {marked && <Check aria-hidden />}
             {marked && (zh ? "已标记" : "Marked")}
-            {!marked && robs.length === 0 && (zh ? "标记交付" : "Mark it")}
+            {open &&
+              !marked &&
+              robs.length === 0 &&
+              (zh ? "标记交付" : "Mark it")}
             {robs.length > 0 && (
               <span>
                 {marked && (zh ? "，" : ", ")}
@@ -342,8 +381,6 @@ function Order({
   );
 }
 
-// What sets an order apart from the rest, as a filled badge that never
-// depends on its color alone.
 function OrderBadge({ game, order: o }: { game: GameState; order: OrderCard }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -352,7 +389,11 @@ function OrderBadge({ game, order: o }: { game: GameState; order: OrderCard }) {
       <Pill tone="gold" data-solid>
         📜{" "}
         <Term term={o.isLevy ? "Levy" : "Emperor's Mandate"}>
-          {uiString("emperor_mandate", locale)}
+          {o.isLevy
+            ? zh
+              ? "征课"
+              : "Levy"
+            : uiString("emperor_mandate", locale)}
         </Term>
       </Pill>
     );
@@ -372,8 +413,6 @@ function OrderBadge({ game, order: o }: { game: GameState; order: OrderCard }) {
   return null;
 }
 
-// How an order comes to its profit, in the order it is settled: "Pays 84,
-// freight 3, VAT 2". Each part explains itself.
 function Terms({
   game,
   order: o,
@@ -433,7 +472,7 @@ function Terms({
         <span key={`${b.name}:${i}`} className="text-jade-ink">
           {comma}
           <Term term={b.name.replace(/'s Edict$/, "")}>
-            {zh ? (entityNameZh(b.name) ?? b.name) : b.name}
+            {zh ? (entityNameZh(b.name) ?? "报酬调整") : b.name}
           </Term>{" "}
           {b.amount >= 0 ? `+${b.amount}` : `−${-b.amount}`}
         </span>
@@ -463,10 +502,15 @@ function listed(goods: { good: string; short: number }[], locale: Locale) {
     .join(locale === "zh" ? "和" : " and ");
 }
 
-// The Broker's one favor a voyage: pick a good from the hold, say how much,
-// and a buyer is guaranteed for it. Its button stands beside the heading, and
-// says what opens it while the captain is not yet known well enough.
-function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
+function BrokersFavor({
+  game,
+  after,
+  act,
+}: {
+  game: GameState;
+  after: GameState;
+  act: Act;
+}) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const [open, setOpen] = useState(false);
@@ -496,6 +540,7 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
     );
   if (game.brokersFavorUsed) return null;
   const held = item ? game.inventory[item] || 0 : 0;
+  const available = item ? after.inventory[item] || 0 : 0;
   const lighter = Math.round((1 - AGE_BROKER_COMMISSION_MULTIPLIER) * 100);
   return (
     <>
@@ -547,7 +592,7 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
                   label={
                     zh
                       ? `要卖出多少${localeName(item, ITEM_NAMES_ZH, locale)}`
-                      : `How much ${item} to sell`
+                      : `Quantity to sell: ${item}`
                   }
                 />
                 <span className="text-muted-foreground">
@@ -557,10 +602,17 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
                 </span>
               </div>
             )}
+            {item && qty <= held && qty > available && (
+              <p role="status" className="pm-wrap text-amber-ink">
+                {zh
+                  ? `已标记的订单只剩下 ${available} 件可用。交付新订单前，需先取消部分标记。`
+                  : `Your marked orders leave ${available} available. Unmark a competing order before delivering this one.`}
+              </p>
+            )}
             <p className="pm-wrap text-muted-foreground">
               {zh
-                ? "要价越高收益越多，牙行的抽成也随之增长，因此一次恩惠永远无法左右整段航程。"
-                : "A bigger ask pays out more, but the Broker's cut grows with it too, so a single favor can never swing the whole voyage."}
+                ? "数量越多，牙行抽成越高，运费可能使利润反而减少。确认后即用掉本次恩惠，记得标记新订单并交付。"
+                : "The Broker’s cut grows with the sale. Extra freight can lower your profit. Calling the Favor uses it immediately. Mark the new order to deliver it."}
             </p>
             {currentAgeId() === "broker" && (
               <p data-age-broker-hint className="font-semibold text-violet-ink">
@@ -576,7 +628,7 @@ function BrokersFavor({ game, act }: { game: GameState; act: Act }) {
             </Button>
             <Button
               variant="gold"
-              disabled={!item}
+              disabled={!item || qty < 1 || qty > held}
               onClick={() => {
                 if (!item) return;
                 act((g, l) => callBrokersFavor(g, item, qty, l));

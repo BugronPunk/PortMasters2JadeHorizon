@@ -1,12 +1,3 @@
-// What every screen promises at every size: the page itself never
-// scrolls, no control hangs off the edge of the screen or lies under
-// something else, and the button that moves the captain forward is in
-// sight before they look for it.
-//
-// Nothing else would notice this breaking. The other scenarios run at one
-// desktop size, and Playwright scrolls a button into view before it clicks
-// it, so a phone's Set Sail could sit a whole screen below the fold with
-// the rest of the suite still green.
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
@@ -145,6 +136,29 @@ export async function run(baseUrl: string): Promise<void> {
   const { room } = await host.createRoom({
     name: "Fitting Out",
     difficulty: "fair_winds",
+  });
+  await test("Invite stays in reach on a sideways phone before the first guest arrives", async () => {
+    // Closing this tab starts its departure timer. Keep it independent of
+    // the two-captain harbor exercised after the full solo layout matrix.
+    const waiting = new TestClient(baseUrl);
+    await waiting.register(
+      uniqueUsername("fitD"),
+      "testpass123",
+      "Captain Fathom",
+    );
+    await waiting.createRoom({ name: "Waiting", difficulty: "fair_winds" });
+    const { page, context } = await openAuthedPage(baseUrl, waiting, {
+      viewport: { width: 568, height: 320 },
+      hasTouch: true,
+    });
+    try {
+      const invite = page.getByRole("button", { name: "Invite", exact: true });
+      await invite.waitFor();
+      assertEqual((await faults(page)).join("; "), "", "waiting harbor");
+      await invite.tap({ trial: true });
+    } finally {
+      await context.close();
+    }
   });
   await guest.joinRoomByCode(room.code);
   const { room: alone } = await loner.createRoom({

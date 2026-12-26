@@ -4,10 +4,10 @@ import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
+  canPay,
   completePhase1,
   explainCardPrice,
-  explainExpectedPrice,
-  getCardFinalCost,
+  fleetSkipPurchase,
   levyGoods,
   lotShort,
   portCheapens,
@@ -19,6 +19,7 @@ import {
   type ResourceCard,
 } from "@/lib/game/types";
 import {
+  COMMODITIES,
   ITEM_NAMES_ZH,
   PORT_NAMES_ZH,
   RECIPES,
@@ -30,7 +31,7 @@ import { uiString } from "@/lib/i18n/strings";
 import type { PublicUser } from "@/lib/api";
 import { Picto } from "../../Picto";
 import { Term } from "../../Term";
-import { GoodTile } from "../../shared";
+import { GoodTile, Notice } from "../../shared";
 import { PriceBreakdownTooltip } from "../PriceTooltips";
 import { purseAfter } from "../Purse";
 import { shortPort } from "../SeaChartMap";
@@ -42,11 +43,6 @@ import {
   type PhaseSync,
 } from "./PhaseShared";
 
-/**
- * The port's market. Every lot is one card to press: it goes into the basket,
- * the hold and the purse show at once what that would leave, and nothing is
- * paid until the captain moves on (see useMarks).
- */
 export function Purchase({
   game,
   marks,
@@ -62,15 +58,34 @@ export function Purchase({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // A Horizon board is held at the port of call, so every lot is sold there.
-  // It is named once above the board instead of on each card.
   const boardPort =
     game.mode === "horizon" && game.portOfCall ? game.portOfCall : null;
   const trait = activeChartTrait(game);
   const traitInfo = trait ? CHART_TRAIT_INFO[trait] : null;
   const { cost } = rumorQuote(game);
+  const volunteer = fleetSkipPurchase(game);
+  const canMark =
+    !volunteer &&
+    !phaseSync.waiting &&
+    game.resourceCards.some(
+      (card) =>
+        !game.purchasedCards.includes(card.id) && lotShort(game, card.id) === 0,
+    );
   const inBasket = marks.purchase?.ids.length ?? 0;
   const spend = game.money - marks.after.money;
+  let guidance;
+  if (phaseSync.waiting)
+    guidance = zh
+      ? "选择「暂未就绪」可返回集市。"
+      : "Choose “Not ready yet” to return to the market.";
+  else if (canMark)
+    guidance = zh
+      ? "选中想买的货，继续时一并付款。"
+      : "Mark the lots you want. You pay when you continue.";
+  else if (!volunteer)
+    guidance = zh
+      ? "没有可购入的货物了，可以直接继续。"
+      : "No lots are within reach. You can continue without buying more.";
   return (
     <div className="pm-phase">
       <PhaseHeader
@@ -96,47 +111,59 @@ export function Purchase({
                 {zh ? "。" : ". "}
               </>
             )}
-            {zh
-              ? "选中想买的货，继续时一并付款。"
-              : "Mark the lots you want. You pay when you continue."}
+            {guidance}
           </>
         }
       >
-        <Button size="tool" variant="ink" onClick={onShowRumors}>
+        <Button
+          size="tool"
+          variant="ink"
+          onClick={onShowRumors}
+          disabled={phaseSync.waiting}
+        >
           <Picto glyph="🔮" />
           {uiString("broker_whisper_panel", locale)}
-          {cost > 0
-            ? zh
-              ? `，${cost} 金币`
-              : `, ${cost} Gold`
-            : zh
-              ? "，免费"
-              : ", free"}
+          {game.phase2DemandTags.length > 0 &&
+            (cost > 0
+              ? zh
+                ? `，${cost} 金币`
+                : `, ${cost} Gold`
+              : zh
+                ? "，免费"
+                : ", free")}
         </Button>
       </PhaseHeader>
       <RumorBanner
         intel={game.revealedIntel}
         hint={
           zh
-            ? "交易阶段一定会出现相应的订单，可以放心备货。"
-            : "An order for it is sure to come at Trade Transaction, so buy with that in mind."
+            ? "交易阶段一定会出现相应的订单。"
+            : "A matching order is guaranteed at Trade Transaction."
         }
       />
-      <div className="pm-market">
-        <ul className="pm-lots" data-count={game.resourceCards.length}>
-          {game.resourceCards.map((card) => (
-            <li key={card.id}>
-              <Lot
-                game={game}
-                marks={marks}
-                card={card}
-                port={card.port === boardPort ? null : card.port}
-              />
-            </li>
-          ))}
-        </ul>
-        <Basket game={game} marks={marks} />
-      </div>
+      {volunteer ? (
+        <Notice>
+          {zh
+            ? "船队见闻指定本船为志愿船，本回合跳过港口采购。"
+            : "Your ship is the volunteer for the Fleet Tiding. You skip Port Purchase this round."}
+        </Notice>
+      ) : (
+        <div className="pm-market">
+          <ul className="pm-lots" data-count={game.resourceCards.length}>
+            {game.resourceCards.map((card) => (
+              <li key={card.id}>
+                <Lot
+                  game={game}
+                  marks={marks}
+                  card={card}
+                  port={card.port === boardPort ? null : card.port}
+                />
+              </li>
+            ))}
+          </ul>
+          <Basket game={game} marks={marks} canMark={canMark} />
+        </div>
+      )}
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
@@ -168,7 +195,6 @@ function Lot({
   game: GameState;
   marks: Marks;
   card: ResourceCard;
-  // Named on the card where the board gathers lots from several ports.
   port: string | null;
 }) {
   const { locale } = useLocale();
@@ -176,13 +202,11 @@ function Lot({
   const { after, purchase } = marks;
   const bought = game.purchasedCards.includes(card.id);
   const marked = purchase?.ids.includes(card.id) ?? false;
-  const short = marked || bought ? 0 : lotShort(after, card.id);
+  const breakdown = explainCardPrice(marked ? game : after, card);
+  const cost = marked ? purchase!.costs[card.id] : breakdown.final;
+  const short =
+    marked || bought || canPay(after, cost) ? 0 : cost - after.money;
   const open = purchase !== null && !bought && short === 0;
-  // A lot already in the basket costs what it will cost when its turn comes;
-  // any other is quoted as if it were added last.
-  const cost = marked
-    ? purchase!.costs[card.id]
-    : getCardFinalCost(after, card);
   return (
     // aria-disabled and not disabled, so that a lot out of reach still
     // explains its price to a pointer and to a keyboard.
@@ -193,7 +217,6 @@ function Lot({
       aria-disabled={!open || undefined}
       data-state={bought ? "bought" : short > 0 ? "short" : undefined}
       onClick={(e) => {
-        // A tap that opened the price's own explanation is spent.
         if (open && !e.defaultPrevented) marks.toggle(card.id);
       }}
     >
@@ -203,21 +226,13 @@ function Lot({
         ))}
       </span>
       <span className="pm-lot-price">
-        {!bought && (
-          <Term
-            content={
-              <PriceBreakdownTooltip
-                breakdown={explainCardPrice(marked ? game : after, card)}
-              />
-            }
-          >
-            <Picto glyph="💰" />
-            <strong className="pm-num">
-              {cost}
-              <span className="sr-only"> {uiString("gold", locale)}</span>
-            </strong>
-          </Term>
-        )}
+        <Term content={<PriceBreakdownTooltip breakdown={breakdown} />}>
+          <Picto glyph="💰" />
+          <strong className="pm-num">
+            {cost}
+            <span className="sr-only"> {uiString("gold", locale)}</span>
+          </strong>
+        </Term>
       </span>
       <span className="pm-lot-what">
         {port && (
@@ -230,7 +245,10 @@ function Lot({
       </span>
       <span className="pm-lot-state">
         {bought ? (
-          uiString("already_purchased", locale)
+          <LotSays
+            full={uiString("already_purchased", locale)}
+            brief={zh ? "已购" : "Paid"}
+          />
         ) : marked ? (
           <>
             <Check aria-hidden />
@@ -259,8 +277,6 @@ function Lot({
   );
 }
 
-// What a press on a lot does. A narrow card has room for one word of it, and a
-// screen reader reads all of it from either.
 const LotSays = ({ full, brief }: { full: string; brief: string }) => (
   <>
     <span className="pm-lot-full">{full}</span>
@@ -277,10 +293,15 @@ const lotName = (card: ResourceCard, locale: Locale) =>
     )
     .join(locale === "zh" ? "、" : ", ");
 
-// What is in the basket and what paying for it leaves, down to the last coin.
-// It needs a column of its own. Where there is none the dock says the same in
-// its bar.
-function Basket({ game, marks }: { game: GameState; marks: Marks }) {
+function Basket({
+  game,
+  marks,
+  canMark,
+}: {
+  game: GameState;
+  marks: Marks;
+  canMark: boolean;
+}) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const { purchase, after } = marks;
@@ -295,9 +316,13 @@ function Basket({ game, marks }: { game: GameState; marks: Marks }) {
       <h3 className="pm-serif">{zh ? "购物篮" : "Your basket"}</h3>
       {ids.length === 0 ? (
         <p className="pm-basket-none">
-          {zh
-            ? "篮中还没有货物。点选一批货就会放进来。"
-            : "Nothing in it yet. Press a lot to put it here."}
+          {canMark
+            ? zh
+              ? "篮中还没有货物。点选一批货就会放进来。"
+              : "Nothing in it yet. Press a lot to put it here."
+            : zh
+              ? `本回合已买下 ${game.purchaseCount} 批货物。`
+              : `Lots bought this round · ${game.purchaseCount}`}
         </p>
       ) : (
         <ul>
@@ -367,9 +392,6 @@ function Basket({ game, marks }: { game: GameState; marks: Marks }) {
   );
 }
 
-// What a captain weighs a lot by, in a few words: the price of one, whether
-// this port sells it cheaper, and for finished goods whether making them would
-// cost less.
 function lotNote(
   game: GameState,
   card: ResourceCard,
@@ -380,9 +402,10 @@ function lotNote(
   const stop = zh ? "。" : ". ";
   const notes: string[] = [];
   const [first] = card.resources;
-  const each = zh ? `每件 ${first.price}` : `${first.price} each`;
-  const { min, max } = explainExpectedPrice(game, first.type);
-  const usual = zh ? `平常 ${min} 至 ${max}` : `usually ${min} to ${max}`;
+  // A percentage discount rounds on the whole lot. Compare list prices
+  // here, since a rounded total need not split into whole Gold per item.
+  const list = cost < card.totalCost ? (zh ? "原价" : "List price ") : "";
+  const each = list + (zh ? `每件 ${first.price}` : `${first.price} each`);
   if (card.isProductCard) {
     const owner = RECIPES[first.type]?.worker_type;
     const aboard =
@@ -393,20 +416,30 @@ function lotNote(
     notes.push(
       aboard || !maker
         ? zh
-          ? `自制需 ${first.materialCost}`
-          : `${first.materialCost} each to make`
+          ? `每批材料均价 ${first.materialCost}`
+          : `Materials average ${first.materialCost} per batch`
         : zh
           ? `船上没有${maker.labelZh}`
           : `No ${maker.label} aboard`,
     );
   } else {
-    if (card.resources.length > 1)
+    if (card.resources.length > 1) {
       notes.push(
-        card.resources
-          .map((r) => `${localeName(r.type, ITEM_NAMES_ZH, locale)} ${r.price}`)
-          .join(zh ? "、" : ", "),
+        list +
+          card.resources
+            .map(
+              (r) => `${localeName(r.type, ITEM_NAMES_ZH, locale)} ${r.price}`,
+            )
+            .join(zh ? "、" : ", "),
       );
-    else notes.push(zh ? `${each}，${usual}` : `${each}, ${usual}`);
+    } else {
+      const [min, max] = COMMODITIES[first.type].basePrice;
+      notes.push(
+        zh
+          ? `${each}，基础价 ${min} 至 ${max}`
+          : `${each}, base ${min} to ${max}`,
+      );
+    }
     const cheap = card.resources.filter((r) => portCheapens(card.port, r.type));
     if (cheap.length > 0)
       notes.push(

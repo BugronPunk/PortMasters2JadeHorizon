@@ -1,12 +1,3 @@
-// Pure decision logic for Convoy Ventures: parse a stored JSON blob, total a
-// contribution map, cap a contribution to what the venture can use, compute a
-// settlement payout rate and per contributor amounts, and compute the valid
-// deadline window for a new post.
-//
-// The server (src/server/realtime/ventures.ts) remains the authority over
-// when these run and over hasRoomClaimedVenture, the one check that queries
-// the database for whether any venture in this room's voyage has reached
-// "filled".
 import {
   CONVOY_VENTURE_FAILURE_REFUND_RATE,
   CONVOY_VENTURE_PAYOUT_MULTIPLIER,
@@ -21,10 +12,6 @@ export type VentureSettlement = {
   amount: number;
 };
 
-// Deliberately defensive: this parses a JSON column written by this same
-// server, but a malformed or hand edited row should degrade to "nobody
-// contributed" rather than throw inside a socket handler every other
-// captain in the room is waiting on.
 export function parseVentureContributions(raw: string): VentureContributions {
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -36,7 +23,13 @@ export function parseVentureContributions(raw: string): VentureContributions {
     )) {
       if (!value || typeof value !== "object") continue;
       const v = value as { name?: unknown; amount?: unknown };
-      if (typeof v.name !== "string" || typeof v.amount !== "number") continue;
+      if (
+        typeof v.name !== "string" ||
+        typeof v.amount !== "number" ||
+        !Number.isSafeInteger(v.amount) ||
+        v.amount < 1
+      )
+        continue;
       out[userId] = { name: v.name, amount: v.amount };
     }
     return out;
@@ -49,28 +42,7 @@ export function ventureTotal(contributions: VentureContributions): number {
   return Object.values(contributions).reduce((sum, c) => sum + c.amount, 0);
 }
 
-// Two caps stack here, both bounding the same
-// contribution request from above:
-//
-// The overflow cap: a contribution can never push a venture's pooled total
-// past its own target. This is what keeps the settlement math exact (a
-// filled venture's contributions always sum to precisely targetGold, so
-// paying each contributor contribution times CONVOY_VENTURE_PAYOUT_
-// MULTIPLIER never needs a proportional share calculation at all) and what
-// stops a captain from being charged more Gold than a venture could
-// actually use.
-//
-// The per contributor cap: no single captain may hold more than
-// CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE of a venture's own target across
-// every contribution they've made to it. Without this, a captain could
-// post a venture and fill the entire target alone in one contribution,
-// which both prints free Gold and burns the room's one shared chance for
-// personal gain instead of the room's; requiring real headroom to remain
-// for someone else is what actually forces genuine multi captain
-// participation before a venture can ever fill. Rounded up (not down) so
-// two contributors splitting an odd targetGold in half still have exactly
-// enough combined room to reach it; rounding down would occasionally leave
-// a venture mathematically impossible to ever fill at all.
+// Round up each share so two captains can fill an odd target.
 export function computeAcceptedContribution(
   currentTotal: number,
   targetGold: number,
@@ -87,14 +59,11 @@ export function computeAcceptedContribution(
   return Math.min(requestedAmount, remainingInTarget, remainingForContributor);
 }
 
-// The payout rate for each of the three ways a venture can end. "filled"
-// pays out more than was put in; "failed" (a venture's own deadline ran
-// out short of target) and "destroyed" (a different venture in the same
-// voyage claimed the one shared chance first) both refund, "destroyed" in
-// full since the contributor did nothing wrong, "failed" only partially
-// since the venture had a real, costly attempt that simply came up short.
-export function settlementRateFor(outcome: VentureOutcome): number {
-  if (outcome === "filled") return CONVOY_VENTURE_PAYOUT_MULTIPLIER;
+export function settlementRateFor(
+  outcome: VentureOutcome,
+  payoutMultiplier = CONVOY_VENTURE_PAYOUT_MULTIPLIER,
+): number {
+  if (outcome === "filled") return payoutMultiplier;
   if (outcome === "failed") return CONVOY_VENTURE_FAILURE_REFUND_RATE;
   return 1;
 }
@@ -102,8 +71,9 @@ export function settlementRateFor(outcome: VentureOutcome): number {
 export function computeSettlements(
   contributions: VentureContributions,
   outcome: VentureOutcome,
+  payoutMultiplier?: number,
 ): VentureSettlement[] {
-  const rate = settlementRateFor(outcome);
+  const rate = settlementRateFor(outcome, payoutMultiplier);
   return Object.entries(contributions).map(([userId, c]) => ({
     userId,
     name: c.name,
@@ -111,15 +81,7 @@ export function computeSettlements(
   }));
 }
 
-// The valid deadline window for a fresh post: never
-// sooner than CONVOY_VENTURE_MIN_ROUNDS_AHEAD, and never later than either
-// CONVOY_VENTURE_MAX_ROUNDS_AHEAD rounds out or one round short of the
-// voyage's own final round, whichever is sooner. A venture that filled on
-// the true final round would hand its contributors Gold with no round left
-// in which spending it could still raise their final Reputation, so the
-// cap always leaves at least one full round free. Returns null when no
-// valid deadline remains at all, meaning a fresh post should be refused
-// outright rather than offered a window that can't actually exist.
+// Leave one full round to spend the payout.
 export function computeVentureDeadlineBounds(
   currentRound: number,
   voyageRounds: number,
@@ -132,13 +94,12 @@ export function computeVentureDeadlineBounds(
   return { minRound, maxRound };
 }
 
-// The room wide chat announcement for each outcome, kept alongside the
-// settlement math so the two can never quietly drift out of sync with each
-// other, the same reasoning WORD_ON_THE_DOCKS_REWARD and its own guide
-// copy are both derived from one constant rather than two separate numbers.
-export function ventureAnnouncementFor(outcome: VentureOutcome): string {
+export function ventureAnnouncementFor(
+  outcome: VentureOutcome,
+  payoutMultiplier = CONVOY_VENTURE_PAYOUT_MULTIPLIER,
+): string {
   if (outcome === "filled") {
-    return `⚓ A Convoy Venture filled! Every contributor is paid ${CONVOY_VENTURE_PAYOUT_MULTIPLIER} times their share. This harbor's one Convoy Venture chance for this voyage has now been used.`;
+    return `⚓ A Convoy Venture filled! Every contributor is paid ${payoutMultiplier} times their share. This harbor's one Convoy Venture chance for this voyage has now been used.`;
   }
   if (outcome === "failed") {
     return `⚓ A Convoy Venture missed its deadline. Every contributor gets back a partial refund.`;

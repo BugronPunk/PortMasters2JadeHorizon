@@ -3,16 +3,12 @@
 import { Copy } from "lucide-react";
 import type { RoomSummary } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
-import { localizeServerText } from "@/lib/i18n/serverText";
+import { localizeRoomName } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { normalizeRoomName } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Picto } from "../Picto";
 
-/**
- * The harbor while its crew comes aboard, in the corner where the Assessment
- * will stand: its name, who is there, and the code that brings a friend.
- */
 export function HarborCard({
   room,
   aboard,
@@ -35,7 +31,7 @@ export function HarborCard({
           <Picto glyph="🚩" />
           <div className="min-w-0">
             <h2 className="pm-serif pm-wrap">
-              {localizeServerText(normalizeRoomName(room.name), locale)}
+              {localizeRoomName(normalizeRoomName(room.name), locale)}
             </h2>
             <p>
               {zh
@@ -71,7 +67,6 @@ export function HarborCard({
   );
 }
 
-/** The same on one line, for a phone held upright. */
 export function HarborLine({
   room,
   onCopy,

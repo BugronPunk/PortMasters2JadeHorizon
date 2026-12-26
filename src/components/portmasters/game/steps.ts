@@ -2,8 +2,6 @@ import type { PictureWord } from "@/lib/game/pictures";
 import type { GameState } from "@/lib/game/types";
 import type { Locale } from "@/lib/i18n";
 
-// One step of a round: the word for it on a tight line, the name its screen
-// goes by, and its painted mark.
 type Step = {
   phase: GameState["phase"];
   mark: string | PictureWord;
@@ -11,7 +9,6 @@ type Step = {
   full: Record<Locale, string>;
 };
 
-// The steps in the order the engine takes them.
 const STEPS: readonly Step[] = [
   {
     phase: "chart",
@@ -65,11 +62,15 @@ const STEPS: readonly Step[] = [
 
 type Round = Pick<
   GameState,
-  "mode" | "solo" | "phase" | "currentRound" | "maxRounds"
+  | "mode"
+  | "solo"
+  | "phase"
+  | "currentRound"
+  | "maxRounds"
+  | "originCurioDraft"
+  | "originDraftResume"
 >;
 
-// A classic voyage has no Sea Chart, and a captain sailing alone has nobody
-// to barter with, so those steps are left out where they never happen.
 export function stepsOf(game: Pick<GameState, "mode" | "solo">): Step[] {
   return STEPS.filter(
     (s) =>
@@ -79,29 +80,28 @@ export function stepsOf(game: Pick<GameState, "mode" | "solo">): Step[] {
 }
 
 // Which of its steps the voyage stands at, or -1 before it sails and after it
-// ends. The drafts that interrupt a round (a module, a curio) are counted
-// with the shipyard that leads to them.
+// ends. A Curio belongs to the step it opens. The Pilgrim's first choice
+// precedes the chart, or the checkpoint a late arrival is about to resume.
 export function stepAt(game: Round): number {
-  const phase =
-    game.phase === "module_draft" ||
-    game.phase === "module_swap" ||
-    game.phase === "curio_draft"
-      ? 4
-      : game.phase;
+  let phase = game.phase;
+  if (phase === "curio_draft")
+    phase = game.originCurioDraft ? (game.originDraftResume ?? "chart") : 4;
+  if (phase === "module_draft" || phase === "module_swap") phase = 4;
   return stepsOf(game).findIndex((s) => s.phase === phase);
 }
 
 export function stepName(game: Round, locale: Locale): string | null {
+  if (game.phase === "curio_draft")
+    return locale === "zh" ? "珍玩抽选" : "Curio Draft";
   return stepsOf(game)[stepAt(game)]?.short[locale] ?? null;
 }
 
-// What the button that moves on leads to, for its second line.
 export function whatComesNext(game: Round, locale: Locale): string | null {
   const zh = locale === "zh";
   const steps = stepsOf(game);
   const at = stepAt(game);
   if (at < 0) return null;
-  const next = steps[at + 1];
+  const next = steps[game.phase === "curio_draft" ? at : at + 1];
   if (next)
     return zh ? `接下来：${next.full.zh}` : `${next.full.en} comes next`;
   if (game.currentRound >= game.maxRounds)
@@ -111,6 +111,5 @@ export function whatComesNext(game: Round, locale: Locale): string | null {
     : `Round ${game.currentRound + 1} opens at dawn`;
 }
 
-// One showing of a step: the phase, and the round it is in.
 export const stepKey = (game: Pick<GameState, "phase" | "currentRound">) =>
   `${game.phase}:${game.currentRound}`;

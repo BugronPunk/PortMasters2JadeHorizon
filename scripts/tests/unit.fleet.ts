@@ -1,10 +1,8 @@
-// Unit tests for the Fleet Voyage core rules
-// (docs/FLEET_PLAN.md): tiers, the Fleet Treasury and Tribute, Pardons,
-// Rescue and Laid Up, stored state, bilingual text, the Chinese naming
-// standard, and the isolation rule that nothing outside the fleet folder
-// imports it.
-//
-// Run with: npx tsx scripts/tests/unit.fleet.ts
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { fleetStateNeeded } from "../../src/components/portmasters/fleet/useFleet";
+import { CouncilPage } from "../../src/components/portmasters/fleet/FleetPages";
+import { Bankruptcy } from "../../src/components/portmasters/game/phases/Bankruptcy";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -53,6 +51,9 @@ import {
   createFleetState,
   depositToTreasury,
   fleetEventText,
+  fleetCaptainName,
+  fleetPortName,
+  pendingFleetEffects,
   fleetTier,
   fleetTributeDue,
   normalizeFleetState,
@@ -68,8 +69,10 @@ import {
   fleetFlagOn,
   savedPurse,
   FLEET_GUIDE,
+  FLEET_ROLE_PASSIVE,
   FLEET_UI,
   applyFleetDeposit,
+  applyFleetDebits,
   captainCountText,
   fleetRefusalText,
   fleetColon,
@@ -85,6 +88,8 @@ import {
   rememberFleetVerdicts,
   withFleetVerdict,
   applyFleetRejoin,
+  applyLaidUpAssessment,
+  pendingLaidUpAssessment,
   holdsJadeCicada,
   laidUpNoticeText,
   planFleetSettlement,
@@ -161,7 +166,6 @@ import {
   COMMISSION_UNITS_PER_CAPTAIN,
   FLEET_HONOR_PER_ASSESSMENT,
   applyFleetDelivery,
-  applyFleetVerdictBefore,
   commissionBasePrice,
   commissionDelivered,
   commissionLinesForLeg,
@@ -192,6 +196,7 @@ import {
   availableTalents,
   buyFleetTalent,
   councilWinner,
+  fleetCouncilsLeft,
   fleetLegStartRound,
   fleetTalentEffects,
   fleetTalentNeeded,
@@ -223,6 +228,7 @@ import {
   resolveFleetTiding,
   startFleetTidings,
   tidingAsksVolunteer,
+  tidingOutcome,
   tidingWinner,
   voteForTiding,
   volunteerForTiding,
@@ -230,6 +236,7 @@ import {
   AUDIENCE_FEAT_PER_CAPTAIN,
   AUDIENCE_LEVY_GOODS,
   AUDIENCE_LEVY_PER_CAPTAIN,
+  audienceFeatBalance,
   audienceLevyDelivered,
   audienceLevyDone,
   audienceLevyRemaining,
@@ -306,9 +313,11 @@ import {
   boonRerollCost,
   calcTransportCost,
   calcVAT,
+  chartNewPortsForLeg,
   chartOptions,
   chartPortsForLeg,
   completePhase1,
+  ensureChart,
   escortCost,
   explainTransportCost,
   finishSettlement,
@@ -316,6 +325,8 @@ import {
   minFreight,
   pendingTerms,
   raidChance,
+  receiveBackingOutcome,
+  receiveRepayment,
   resolvePirateAttack,
   startBoonDrafting,
   startPhase1,
@@ -724,6 +735,30 @@ test("every event reads in English and in Chinese, with no English left in Chine
   assert(left(2).endsWith("2 Pardons are left."), "two Pardons, plural");
 });
 
+test("the Empty Coffers Rescue log distinguishes the Treasury cost from the captain's credit", () => {
+  const s = fleet("open_waters");
+  s.ensign = 4;
+  fund(s, 30);
+  const rescue = rescueCaptain(s, "c2", 10);
+  assert(rescue.ok, "Rescue allowed");
+  const event = rescue.value[0];
+  assertSame(
+    event,
+    { kind: "rescued", userId: "c2", amount: 10, cost: 12, treasury: 18 },
+    "Empty Coffers adds 20% to the cost only",
+  );
+  for (const locale of ["en", "zh"] as const) {
+    const line = fleetEventText(event, locale, () =>
+      locale === "en" ? "Lin" : "林",
+    );
+    assert(
+      line.includes("10") && line.includes("12") && line.includes("18"),
+      line,
+    );
+    assert(line.includes(locale === "en" ? "Empty Coffers" : "金库空虚"), line);
+  }
+});
+
 test("Fleet names keep the Chinese standard and never repeat a name already in the game", () => {
   const len = (s: string) => [...s].length;
   for (const t of Object.values(FLEET_TERMS))
@@ -866,9 +901,10 @@ test("a deposit is capped by the purse the server last saved", () => {
   assertSame(depositCap(50, 80), 50, "the client's own purse when lower");
   assertSame(
     depositCap(70.9, null),
-    70,
-    "whole Gold only, with no save to compare",
+    0,
+    "no credit without a stored purse to debit",
   );
+  assertSame(depositCap(70.9, 80), 70, "whole Gold only");
   assertSame(
     [depositCap("x", 80), depositCap(-5, 80)],
     [0, 0],
@@ -956,6 +992,41 @@ test("the Fleet Tribute is every captain's share, and legs follow the Horizon As
   assertSame(fleetFallbackShare(s), 88, "raised by the fleet's Under Watch");
 });
 
+test("the opening ledger follows the shared schedule instead of offering personal terms", () => {
+  for (const [origin, expected] of [
+    ["uncrowned_emperor", [70, 160, 280]],
+    ["imperial_clerk", [60, 136, 238]],
+  ] as const) {
+    const s = createInitialGameState(0, 21, 0, "open_waters", {
+      mode: "horizon",
+      origin,
+    });
+    const logs: LogLine[] = [];
+    beginVoyage(s, { seedBase: "R1:a" }, logs);
+    alignFleetAssessments(s, "R1", logs);
+    assert(
+      !logs.some((l) => l.key === "assessments.termsLine"),
+      "no personal terms",
+    );
+    assert(
+      !logs.some((l) => l.key === "assessments.line"),
+      "no personal bills",
+    );
+    assertSame(
+      logs.flatMap((l) =>
+        l.key === "assessments.fleetShare" ? [l.params.gold] : [],
+      ),
+      [...expected],
+      "all three adjusted shares",
+    );
+    assertSame(
+      english(logs).filter((l) => l.includes("The Treasury pays")).length,
+      3,
+      "the ledger identifies the payer each time",
+    );
+  }
+});
+
 test("each captain's own Assessments align to the fleet's: the same Tribute share and edict on every leg", () => {
   const a = captainSave("R1", "a");
   const b = captainSave("R1", "b");
@@ -1015,6 +1086,28 @@ test("a captain's share runs through their own Assessment modifiers", () => {
     81,
     "Seal II raises it 15%",
   );
+});
+
+test("a newly opened leg previews its Pardon and consumes old modifiers before clients catch up", () => {
+  const s = captainSave("preview", "a");
+  alignFleetAssessments(s, "preview");
+  const prior = atSettlement(s, 1, 20);
+  s.curios = ["imperial_writ"];
+  s.burdens = ["owed_favor"];
+  const old = JSON.stringify(s);
+  const pardon = verdict(s, 1, "pardoned");
+  assertSame(fleetShare(s, 8, [pardon]), 200, "160 raised by 25% only");
+  assertSame(
+    fleetShare(s, 8, [verdict(s, 1, "passed")]),
+    160,
+    "old effects expired",
+  );
+  assertSame(JSON.stringify(s), old, "preview leaves the save alone");
+  prior.result = "failed";
+  s.curiosSpent = ["imperial_writ"];
+  s.currentRound = 5;
+  s.burdens = [];
+  assertSame(fleetShare(s, 8, [pardon]), 160, "a Temple may lift Under Watch");
 });
 
 test("a passed verdict settles the captain's own Assessment and offers a curio, whatever their own purse", () => {
@@ -1253,6 +1346,39 @@ test("settled verdicts are stored with the fleet, and malformed ones are dropped
 
 suite("Fleet settlement");
 
+test("private receipts catch up missed Gold and cargo once, even out of order", () => {
+  const save = captainSave("receipt", "a");
+  save.money = 100;
+  save.inventory.Silk = 3;
+  const first = { epoch: 0, sequence: 1, gold: 20, goods: {} };
+  const last = { epoch: 0, sequence: 3, gold: 45, goods: { Silk: 2 } };
+  applyFleetDebits(save, first);
+  save.money += 7;
+  applyFleetDebits(save, last);
+  applyFleetDebits(save, last);
+  applyFleetDebits(save, first);
+  applyFleetDebits(save, { ...last, epoch: 1, sequence: 4, gold: 55 });
+  assertSame([save.money, save.inventory.Silk], [62, 1], "only missing deltas");
+  const before = JSON.stringify(save);
+  applyFleetDebits(save, {
+    ...last,
+    sequence: 5,
+    gold: 65,
+    goods: { Silk: 4 },
+  });
+  applyFleetDebits(save, {
+    ...last,
+    sequence: 6,
+    gold: 110,
+    goods: { Silk: 3 },
+  });
+  assertSame(
+    JSON.stringify(save),
+    before,
+    "a conflicting action cannot stamp a partial debit",
+  );
+});
+
 // A fleet of the given captains, each with a stored save at round 2's
 // Settlement holding the given purse (round 2 settles no Assessment).
 function fleetWithSaves(difficulty: Difficulty, purses: number[], round = 2) {
@@ -1270,10 +1396,120 @@ function fleetWithSaves(difficulty: Difficulty, purses: number[], round = 2) {
   return { s, saves };
 }
 
+test("an Assessment expires the Writ even if that round's bills lay up its owner", () => {
+  for (const passed of [false, true]) {
+    const { s, saves } = fleetWithSaves("open_waters", [0, 300], 12);
+    s.leg = 3;
+    s.captains[0].rescuesThisLeg = 1;
+    if (passed) fund(s, 560);
+    const g = saves.get("c1")!;
+    g.curios = ["imperial_writ"];
+    g.burdens = ["owed_favor"];
+    const plan = planFleetSettlement(s, 12, saves, new Map())!;
+    assertSame(s.outcome, passed ? "triumph" : "impounded", "fleet outcome");
+    const logs: LogLine[] = [];
+    const settle = withFleetVerdict(finishSettlement, plan.verdict, "c1");
+    settle(g, logs);
+    settle(g, logs);
+    assertSame(
+      [g.outcome, g.money, g.score, g.curioChoices],
+      ["bankrupt", 0, 0, []],
+      "no rejoin, reward or personal impoundment",
+    );
+    assertSame(
+      [g.assessments[2].result, g.curiosSpent, g.burdens],
+      [passed ? "passed" : "failed", ["imperial_writ"], []],
+      "effects end with the demand",
+    );
+    assertSame(
+      logs.filter((l) => l.key === "writ.spent").length,
+      1,
+      "one expiry",
+    );
+    // Earlier clients saved the verdict before noticing the ship was down.
+    const legacy: GameState = {
+      ...g,
+      curiosSpent: [],
+      burdens: ["owed_favor"],
+    };
+    applyLaidUpAssessment(legacy, s, "c1", []);
+    assertSame(
+      [legacy.curiosSpent, legacy.burdens],
+      [["imperial_writ"], []],
+      "legacy verdict",
+    );
+    assert(
+      !pendingLaidUpAssessment(legacy, s, "c1"),
+      "legacy repair is idempotent",
+    );
+  }
+});
+
+test("a ship laid up earlier catches up the terminal Assessment once across reload", () => {
+  for (const minister of [false, true]) {
+    const { s, saves } = fleetWithSaves("open_waters", [0, 300], 10);
+    s.leg = 3;
+    s.captains[0].rescuesThisLeg = 1;
+    fund(s, 800);
+    const g = saves.get("c1")!;
+    g.curios = ["imperial_writ", "empty_gourd"];
+    g.burdens = ["under_watch", "owed_favor", "ill_repute"];
+    if (minister) g.origin = "exiled_minister";
+    const plan = planFleetSettlement(s, 10, saves, new Map())!;
+    withFleetVerdict(finishSettlement, plan.verdict, "c1")(g, []);
+    assert(
+      !pendingLaidUpAssessment(g, s, "c1"),
+      "layup alone does not consume the Writ",
+    );
+    planFleetSettlement(s, 12, saves, new Map());
+    const fleet = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+    const restored: GameState = JSON.parse(JSON.stringify(g));
+    assertSame(
+      fleet.outcome,
+      "triumph",
+      "another captain passed the final Assessment",
+    );
+    assert(
+      !pendingLaidUpAssessment(restored, fleet, "c2"),
+      "different captain",
+    );
+    assert(
+      !pendingLaidUpAssessment({ ...restored, currentRound: 11 }, fleet, "c1"),
+      "different layup round",
+    );
+    assert(
+      !!pendingLaidUpAssessment(restored, fleet, "c1"),
+      "missed verdict is available",
+    );
+    const logs: LogLine[] = [];
+    applyLaidUpAssessment(restored, fleet, "c1", logs);
+    assert(!pendingLaidUpAssessment(restored, fleet, "c1"), "no more writes");
+    applyLaidUpAssessment(restored, fleet, "c1", logs);
+    assertSame(
+      [restored.assessments[2].result, restored.curiosSpent, restored.burdens],
+      ["passed", ["imperial_writ"], minister ? g.burdens : ["ill_repute"]],
+      "only expired effects",
+    );
+    assertSame(
+      [
+        restored.outcome,
+        restored.currentRound,
+        restored.score,
+        restored.money,
+        logs.length,
+      ],
+      ["bankrupt", 10, 0, 0, 1],
+      "no reward, transfer or reopened voyage",
+    );
+  }
+});
+
 test("a captain's bills and shortfall are reckoned as their own settlement reckons them", () => {
   const save = captainSave("RB", "a");
   save.money = 100;
+  save.phase = "worker_mgmt";
   hireWorker(save, "weaver", []);
+  save.phase = 3;
   const bills = settlementBills(save);
   assertSame(bills, 8 + 18, "a Weaver's wage and Open Waters maintenance");
   save.money = 10;
@@ -1291,6 +1527,7 @@ test("a captain's bills and shortfall are reckoned as their own settlement recko
 
 test("the Treasury rescues a short captain, capped by their own bills, and leaves a Cicada holder to it", () => {
   const { s, saves } = fleetWithSaves("open_waters", [5, 100]);
+  saves.get("c1")!.pirateAttackResolved = false; // Report ahead of the save.
   fund(s, 50);
   const plan = planFleetSettlement(s, 2, saves, new Map([["c1", 999]]));
   assert(plan !== null, "the fleet acted");
@@ -1319,6 +1556,355 @@ test("the Treasury rescues a short captain, capped by their own bills, and leave
     "a round with nothing to do sends nothing",
   );
   assertSame(fine.s.settled, [], "and records nothing");
+});
+
+test("a settled save wins over stale pre-raid reports and a replay keeps the original verdict", () => {
+  for (const round of [2, 4, 8]) {
+    const { s, saves } = fleetWithSaves("fair_winds", [0, 100], round);
+    if (round === 8) s.leg = 2;
+    fund(s, 400);
+    const plan = planFleetSettlement(
+      s,
+      round,
+      saves,
+      new Map([
+        ["c1", 0],
+        ["c2", 15],
+      ]),
+    );
+    assert(plan !== null, "the fleet acted");
+    assertSame(plan.verdict.rescues, { c1: 15 }, "actual shortfall only");
+    const restored = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+    const before = JSON.stringify(restored);
+    const again = planFleetSettlement(restored, round, saves, new Map());
+    assertSame(
+      again,
+      { verdict: plan.verdict, events: [] },
+      "same verdict and no new events",
+    );
+    assertSame(JSON.stringify(restored), before, "no second Rescue or Tribute");
+  }
+});
+
+test("a repeated settlement cannot debit the Treasury twice", () => {
+  const { s, saves } = fleetWithSaves("fair_winds", [0, 100]);
+  fund(s, 100);
+  planFleetSettlement(s, 2, saves, new Map());
+  planFleetSettlement(s, 2, saves, new Map());
+  assertSame([s.treasury, s.settled.length], [85, 1], "one settlement");
+});
+
+test("all 4,752 simultaneous purse, Cicada and rescue budget combinations settle in crew order", () => {
+  let checks = 0;
+  for (const [tier, bill] of [
+    ["fair_winds", 15],
+    ["open_waters", 18],
+    ["monsoon", 22],
+  ] as const) {
+    for (const size of [2, 3, 4]) {
+      const template = fleetWithSaves(tier, Array(size).fill(0));
+      for (let row = 0; row < 4 ** size; row++) {
+        for (let budget = 0; budget <= size; budget++) {
+          const { s, saves } = structuredClone(template);
+          s.treasury = budget * bill;
+          const down: string[] = [];
+          const rescues: Record<string, number> = {};
+          let remaining = budget;
+          for (const [index, { userId }] of s.captains.entries()) {
+            const save = saves.get(userId)!;
+            const kind = Math.floor(row / 4 ** index) % 4;
+            // Exact affordability, empty purse, fresh Cicada, spent Cicada.
+            if (kind === 0) save.money = bill;
+            if (kind >= 2) save.curios = ["jade_cicada"];
+            if (kind === 3) save.curiosSpent = ["jade_cicada"];
+            if (kind === 0 || kind === 2) continue;
+            if (remaining > 0) {
+              remaining--;
+              rescues[userId] = bill;
+            } else down.push(userId);
+          }
+          const plan = planFleetSettlement(s, 2, saves, new Map());
+          const why = `${tier}, ${size} captains, row ${row}, budget ${budget}`;
+          assertSame(
+            [
+              s.treasury,
+              plan?.verdict.rescues ?? {},
+              plan?.verdict.laidUp ?? [],
+              s.outcome,
+            ],
+            [
+              remaining * bill,
+              rescues,
+              down,
+              down.length === size ? "lost_at_sea" : null,
+            ],
+            why,
+          );
+          for (const [userId, save] of saves) {
+            assert(save !== null, why);
+            withFleetVerdict(finishSettlement, plan?.verdict, userId)(save, []);
+            assertSame(
+              [save.gameOver, save.curiosSpent],
+              [down.includes(userId), save.curios],
+              why,
+            );
+            if (!save.gameOver) assertSame(save.money, 0, why);
+          }
+          checks++;
+        }
+      }
+    }
+  }
+  assertSame(checks, 4752, "all crew permutations checked");
+});
+
+test("the Lord strikes after bills, before impoundment settles loans and reports final Gold", () => {
+  for (const debt of [0, 78]) {
+    const { s, saves } = fleetWithSaves("monsoon", [100, 99], 16);
+    s.leg = 3;
+    s.redSails = 10;
+    const save = saves.get("c1")!;
+    if (debt)
+      save.debts.push({
+        id: "d",
+        amount: debt,
+        counterpartyId: "c2",
+        counterpartyName: "Mate",
+      });
+    const plan = planFleetSettlement(s, 16, saves, new Map());
+    assertSame(
+      plan?.verdict.thefts,
+      [{ userId: "c1", amount: 39 }],
+      "half after maintenance",
+    );
+    const logs: LogLine[] = [];
+    withFleetVerdict(finishSettlement, plan?.verdict, "c1")(save, logs);
+    const left = debt ? 0 : 39;
+    assertSame(save.money, left, "ending purse");
+    assertSame(
+      logs.find((l) => l.key === "end.funds")?.params,
+      { gold: left },
+      "final summary",
+    );
+    if (debt)
+      assertSame(
+        save._pendingDebtSettlements?.[0].amount,
+        39,
+        "only the remaining purse",
+      );
+    assert(
+      !logs.some((l) => l.key === "shipyard.header"),
+      "no Shipyard after impoundment",
+    );
+  }
+});
+
+test("a laid-up captain sees a possible return only while another leg remains", () => {
+  for (const round of [2, 10]) {
+    const { s, saves } = fleetWithSaves("open_waters", [17, 100], round);
+    s.leg = round === 2 ? 1 : 3;
+    const game = saves.get("c1")!;
+    const down = planFleetSettlement(s, round, saves, new Map());
+    withFleetVerdict(finishSettlement, down?.verdict, "c1")(game, []);
+    assertSame(game.fleetLayupPurse, 0, "empty purse still records a layup");
+    const screen = (finished: boolean) =>
+      renderToStaticMarkup(
+        createElement(Bankruptcy, {
+          game,
+          myUserId: "c1",
+          myLegacy: null,
+          onRestart() {},
+          onShowTips() {},
+          voyageResult: finished
+            ? {
+                roomId: "RR",
+                voyageEpoch: game.voyageEpoch,
+                winnerId: null,
+                standings: [],
+              }
+            : null,
+        }),
+      );
+    const waiting = screen(false);
+    assert(waiting.includes("Laid Up"), "the Fleet's status is visible");
+    assert(
+      !/Final Gold|Final Reputation|Your voyage has ended/.test(waiting),
+      "no premature final result",
+    );
+    if (round === 2) {
+      assert(waiting.includes("Shipyard"), "captain knows when to come back");
+      assert(
+        depositToTreasury(s, "c2", 200, 200).ok,
+        "sailing ship funds the Tribute",
+      );
+      planFleetSettlement(s, 4, saves, new Map());
+      applyFleetRejoin(game, 4, 30, s.settled, [], "c1");
+      assertSame(
+        [game.phase, game.money, game.gameOver],
+        [4, 30, false],
+        "rejoins at the Shipyard",
+      );
+    } else {
+      assert(
+        waiting.includes("rest of the voyage"),
+        "cannot rejoin on the final leg",
+      );
+      const final = screen(true);
+      assert(
+        final.includes("Final Gold") && final.includes("Final Reputation"),
+        "final standing",
+      );
+      assert(!final.includes("Shipyard"), "no rejoin after conclusion");
+    }
+  }
+  const game = createInitialGameState();
+  game.phase = 3;
+  game.money = 0;
+  game.pirateAttackResolved = true;
+  finishSettlement(game, []);
+  const ordinary = renderToStaticMarkup(
+    createElement(Bankruptcy, {
+      game,
+      myUserId: "c1",
+      myLegacy: null,
+      onRestart() {},
+      onShowTips() {},
+      voyageResult: null,
+    }),
+  );
+  assert(
+    ordinary.includes("Your voyage has ended"),
+    "ordinary bankruptcy remains final",
+  );
+});
+
+test("a commission refund cannot reverse a layup and reaches the returning captain once", () => {
+  for (const downRound of [2, 4]) {
+    const { s, saves } = fleetWithSaves("open_waters", [17, 100], downRound);
+    s.captains[0].rescuesThisLeg = 1;
+    startFleetCommissions(s, "room:shared", 1);
+    const commission = s.commissions[0];
+    const { item } = commission.items[0];
+    assert(
+      deliverCommission(s, "c1", commission.id, item, 2, 2).ok,
+      "delivered",
+    );
+    fund(s, 500);
+    const save = saves.get("c1")!;
+    const down = planFleetSettlement(s, downRound, saves, new Map());
+    withFleetVerdict(finishSettlement, down?.verdict, "c1")(save, []);
+    assertSame(save.outcome, "bankrupt", "bills before commission refund");
+    if (downRound < 4) planFleetSettlement(s, 4, saves, new Map());
+    applyFleetRejoin(save, 4, 30, s.settled, [], "c1");
+    assertSame(
+      save.money,
+      30 + 2 * commissionBasePrice(item),
+      "rejoining Gold and refunded goods",
+    );
+  }
+});
+
+test("repayment and backing receipts survive a layup whichever side of rejoining they arrive", () => {
+  for (const earlyLoan of [false, true])
+    for (const earlyBacking of [false, true]) {
+      const { s, saves } = fleetWithSaves("open_waters", [2, 100, 100], 2);
+      s.captains[0].rescuesThisLeg = 1;
+      startFleetCommissions(s, "room:shared", 1);
+      assert(
+        deliverCommission(s, "c1", "L1C1", "Hemp", 1, 1).ok,
+        "one Hemp delivered",
+      );
+      fund(s, 500);
+      let save = saves.get("c1")!;
+      save.workers.weaver.push({
+        task: null,
+        producedCount: 0,
+        isSkilled: false,
+      });
+      save.loansGiven.push({
+        id: "loan",
+        amount: 25,
+        counterpartyId: "c2",
+        counterpartyName: "Mate",
+      });
+      const down = planFleetSettlement(s, 2, saves, new Map());
+      withFleetVerdict(finishSettlement, down?.verdict, "c1")(save, []);
+      assertSame(
+        [save.outcome, save.money],
+        ["bankrupt", 2],
+        "unpaid wages leave the old purse",
+      );
+      const loan = () => receiveRepayment(save, "loan", 25, "Mate", []);
+      const backing = () =>
+        receiveBackingOutcome(save, 7, 0, [], null, "other");
+      if (earlyLoan) loan();
+      if (earlyBacking) backing();
+      planFleetSettlement(s, 4, saves, new Map());
+      save = JSON.parse(JSON.stringify(save));
+      const restored = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+      applyFleetRejoin(save, 4, 30, restored.settled, [], "c1");
+      // A replay after reconnect may also send both receipts again.
+      loan();
+      backing();
+      save = JSON.parse(JSON.stringify(save));
+      applyFleetRejoin(save, 4, 30, restored.settled, [], "c1");
+      loan();
+      backing();
+      assertSame(
+        save.money,
+        30 + 4 + 25 + 7,
+        "rejoin, Hemp refund, repayment and pledge once each",
+      );
+      assertSame(save.loansGiven, [], "the debt stays closed");
+    }
+});
+
+test("the last ships going down on the leg boundary still close their Grand Commission", () => {
+  const { s, saves } = fleetWithSaves("open_waters", [0, 0], 4);
+  startFleetCommissions(s, "room:shared", 1);
+  assert(
+    deliverCommission(s, "c1", "L1C1", "Hemp", 1, 1).ok,
+    "one Hemp delivered",
+  );
+  fund(s, 12); // Too little to rescue either ship. Hemp's 3–6 range refunds 4.
+  const plan = planFleetSettlement(s, 4, saves, new Map());
+  assert(plan !== null, "settled");
+  assertSame(
+    [s.outcome, s.leg, plan.verdict.assessment],
+    ["lost_at_sea", 1, null],
+    "no Assessment or rejoin",
+  );
+  assertSame(
+    [s.commissions[0].expired, plan.verdict.commissionRefunds, s.treasury],
+    [true, { c1: 4 }, 8],
+    "one refund after both layups",
+  );
+  const restored = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+  const replay = planFleetSettlement(restored, 4, saves, new Map());
+  assertSame([replay?.events, restored.treasury], [[], 8], "no second debit");
+  const save = saves.get("c1")!;
+  withFleetVerdict(finishSettlement, replay?.verdict, "c1")(save, []);
+  assertSame(
+    [save.outcome, save.money],
+    ["bankrupt", 4],
+    "refund goes into the final purse",
+  );
+});
+
+test("a terminal settlement never promises another leg to ships laid up in it", () => {
+  for (const [round, other, ending] of [
+    [2, 0, "lost_at_sea"],
+    [6, 100, "impounded"],
+  ] as const) {
+    const { s, saves } = fleetWithSaves("monsoon", [0, other], round);
+    const plan = planFleetSettlement(s, round, saves, new Map());
+    assertSame(s.outcome, ending, "terminal result");
+    assertSame(
+      plan?.events.flatMap((e) => (e.kind === "laid_up" ? [e.rejoinLeg] : [])),
+      other ? [null] : [null, null],
+      "no promised return",
+    );
+  }
 });
 
 test("a captain with no Rescue left, or too little in the Treasury, is laid up; every ship laid up loses the fleet", () => {
@@ -1567,6 +2153,63 @@ test("the server plans the round's Formation from reported courses, falling back
     fleetFormationSeed("R", 3, 5),
     "R:fleet:V3:R5",
     "the seed names the harbor, voyage and round",
+  );
+});
+
+test("a saved Set Sail vote supersedes a stale course report only for its own chart", () => {
+  const s = fleet("open_waters");
+  const save = createInitialGameState(0, 1, 0, "open_waters", {
+    mode: "horizon",
+    seedBase: "Harbor:c2",
+  });
+  beginVoyage(
+    save,
+    { seedBase: save.seedBase, chartSeedBase: "Harbor:shared" },
+    [],
+  );
+  save.portOfCall = "Hangzhou Port";
+  save.route = [{ round: 1, port: save.portOfCall }];
+  const reports = new Map([
+    ["c1", "Dengzhou Port"],
+    ["c2", "Dengzhou Port"],
+  ]);
+  const plan = () =>
+    planFleetFormation(s, 1, reports, new Map([["c2", save]]), FORM_SEED)!
+      .formation;
+  assertSame(
+    plan().ports.c2,
+    "Dengzhou Port",
+    "a live report supersedes an uncommitted save",
+  );
+  save.pendingReady = { round: 1, phase: "chart" };
+  const committed = plan();
+  assertSame(
+    committed.ports,
+    { c1: "Dengzhou Port", c2: "Hangzhou Port" },
+    "the last report was lost",
+  );
+  applyFleetFormation(save, committed, "c2");
+  assertSame(
+    sailingTogether(save),
+    null,
+    "a ship sailing alone keeps its full market",
+  );
+  assertSame(
+    save.formation?.raidSeed,
+    `${FORM_SEED}:Hangzhou Port`,
+    "the raid follows the saved course",
+  );
+  save.pendingReady = { round: 1, phase: "5" };
+  assertSame(
+    plan().ports.c2,
+    "Dengzhou Port",
+    "another phase cannot lock a course",
+  );
+  save.pendingReady = { round: 2, phase: "chart" };
+  assertSame(
+    plan().ports.c2,
+    "Dengzhou Port",
+    "another round cannot lock a course",
   );
 });
 
@@ -1896,6 +2539,53 @@ test("ships at one port have one fewer cargo lot, and a wide spread adds a chart
   );
 });
 
+test("a wide fleet can still share a quay and must meet at the assessor next round", () => {
+  const seedBase = "mixed-fleet-5:shared";
+  const save = createInitialGameState(0, 1, 1, "open_waters", {
+    mode: "horizon",
+    seedBase,
+  });
+  save.currentRound = 3;
+  const ports = ensureChart(save)!.columns[2].map((c) => c.port);
+  assertSame(ports.length, 3, "three ports before the Rendezvous");
+  const s = fleet("open_waters", 4);
+  const courses = new Map([
+    ["c1", ports[0]],
+    ["c2", ports[0]],
+    ["c3", ports[1]],
+    ["c4", ports[2]],
+  ]);
+  const { formation, events } = planFleetFormation(
+    s,
+    3,
+    courses,
+    new Map(),
+    seedBase,
+  )!;
+  const lots = ["c1", "c4"].map((id) => {
+    const game = structuredClone(save);
+    game.portOfCall = courses.get(id)!;
+    applyFleetFormation(game, formation, id);
+    startPhase1(game, { seedBase }, []);
+    game.currentRound = 4;
+    assertSame(
+      chartOptions(game).length,
+      1,
+      "only the assessor, even after a wide spread",
+    );
+    return game.resourceCards.length;
+  });
+  assertSame(lots, [5, 6], "the shared quay loses one lot");
+  const wide = events.find((e) => e.kind === "spread_wide")!;
+  const lone = formationView(formation.ports, "c4", false)!;
+  for (const locale of ["en", "zh"] as const) {
+    const log = fleetEventText(wide, locale, () => "");
+    const dock = formationText(lone, () => "", locale);
+    assert(!/full markets|各自货源充足/.test(log), log);
+    for (const text of [log, dock]) assert(/up to one|最多/.test(text), text);
+  }
+});
+
 test("a stored Formation reads back, and malformed ones read as nothing", () => {
   const f = formed(2, {
     a: "Quanzhou Port",
@@ -2120,10 +2810,15 @@ test("a Fleet Order is given once per captain per leg, only by a sailing role", 
     "a round below one",
   );
   beginNextLeg(s);
-  assert(placeFleetOrder(s, "c1", 4).ok, "a new leg allows a new order");
+  assertSame(
+    placeFleetOrder(s, "c1", 4),
+    { ok: false, reason: "invalid_round" },
+    "a stale request cannot consume the next leg's order",
+  );
+  assert(placeFleetOrder(s, "c1", 5).ok, "a new leg allows a new order");
   s.captains[1].status = "laid_up";
   assertSame(
-    placeFleetOrder(s, "c2", 4),
+    placeFleetOrder(s, "c2", 5),
     { ok: false, reason: "captain_laid_up" },
     "a laid up Warship gives nothing",
   );
@@ -2133,6 +2828,167 @@ test("a Fleet Order is given once per captain per leg, only by a sailing role", 
     { ok: false, reason: "voyage_over" },
     "nothing after the voyage ends",
   );
+});
+
+test("Sound the Shoals cannot spend a Scout's order on the fixed Assessment port", () => {
+  for (const [difficulty, rounds] of Object.entries({
+    fair_winds: [4, 8],
+    open_waters: [4, 8, 12],
+    monsoon: [6, 12, 16],
+  })) {
+    for (const [i, round] of rounds.entries()) {
+      const s = roled("scout", "merchantman");
+      s.difficulty = difficulty as FleetState["difficulty"];
+      s.leg = i + 1;
+      assert(deskAt(s, round - 1, "chart").canOrder, "prior column can reroll");
+      const desk = deskAt(s, round, "chart");
+      const before = JSON.stringify(s);
+      const result = placeFleetOrder(s, "c1", round);
+      assert(!result.ok, "the assessor's port cannot be rerolled");
+      assert(
+        !desk.canOrder && result.reason === desk.orderBlock,
+        "desk explains why",
+      );
+      assertSame(JSON.stringify(s), before, "no charge for a fixed port");
+      assert(placeFleetOrder(s, "c2", round).ok, "other orders are available");
+    }
+  }
+});
+
+test("all 668 optional role assignments preserve their recipients and expiry on reload", () => {
+  let cases = 0;
+  function visit(roles: (FleetRoleId | null)[]) {
+    if (roles.length < 4) {
+      for (const role of [null, ...FLEET_ROLE_IDS])
+        if (!role || !roles.includes(role)) visit([...roles, role]);
+    }
+    if (roles.length < 2) return;
+    cases++;
+    const s = roled(...roles);
+    s.treasury = 50;
+    s.redSails = 5;
+    for (const [i, role] of roles.entries()) {
+      const id = s.captains[i].userId;
+      const result = placeFleetOrder(s, id, 1, "c1");
+      assertSame(result.ok, !!role, "only assigned captains can issue orders");
+      if (role) assert(!placeFleetOrder(s, id, 2, "c1").ok, "once per leg");
+    }
+    const saved = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+    assertSame(
+      saved.redSails,
+      roles.includes("warship") ? 1 : 5,
+      "one broadside",
+    );
+    assertSame(saved.orders, s.orders, "every order survived");
+    for (const [i, role] of roles.entries()) {
+      for (const round of [1, 2]) {
+        assertSame(
+          fleetRoleEffects(saved, s.captains[i].userId, round),
+          {
+            round,
+            role,
+            extraCargoLots: role === "merchantman" ? (round === 1 ? 4 : 1) : 0,
+            freeReroll: roles.includes("flagship") && round === 1,
+            escortScale: role === "warship" ? 0.5 : 1,
+            shoalsRound: role === "scout" && round === 1 ? 1 : null,
+            openStores:
+              (roles.includes("quartermaster") && i === 0 && round === 1) ||
+              undefined,
+          },
+          "passive and order effects after reload",
+        );
+      }
+    }
+  }
+  visit([]);
+  assertSame(cases, 668, "every ordered roster of two, three or four");
+});
+
+test("a stale order cannot steal the real order's slot on reload", () => {
+  const state = roled("merchantman", "flagship");
+  assert(placeFleetOrder(state, "c1", 2).ok, "open the market");
+  const market = state.orders[0];
+  const damaged = {
+    ...state,
+    orders: [
+      { ...market, role: "flagship", order: "signal_flags" },
+      { ...market, round: 5 }, // Open Waters leg one ends in round four.
+      market,
+    ],
+  };
+  assertSame(
+    normalizeFleetState(damaged)?.orders,
+    [market],
+    "restore only the valid order",
+  );
+});
+
+test("laid-up Roles pause until the next leg, and only members still aboard recover", () => {
+  for (const role of FLEET_ROLE_IDS) {
+    for (const difficulty of TIERS) {
+      for (const departed of [true, false]) {
+        const s = roled(role, null);
+        s.difficulty = difficulty;
+        s.redSails = 5;
+        s.treasury = 40;
+        assert(placeFleetOrder(s, "c1", 1, "c2").ok, role);
+        if (departed) layUpCaptain(s, "c1");
+        else s.captains[0].status = "laid_up";
+        const saved = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+        const down = fleetRoleEffects(saved, "c1", 1)!;
+        assertSame(
+          [
+            down.extraCargoLots,
+            down.escortScale,
+            down.freeReroll,
+            down.shoalsRound,
+          ],
+          [0, 1, false, null],
+          `${role} has no active effect on a laid-up ship`,
+        );
+        assertSame(
+          fleetRoleEffects(saved, "c2", 1)?.freeReroll,
+          role === "flagship",
+          "an issued Signal Flags stays with the other ship",
+        );
+        beginNextLeg(saved);
+        const round = difficulty === "monsoon" ? 7 : 5;
+        saved.redSails = 4;
+        assertSame(saved.captains[0].role, role, "claim retained");
+        assertSame(fleetHasSailingRole(saved, role), !departed, "only aboard");
+        assertSame(
+          placeFleetOrder(saved, "c1", round, "c2").ok,
+          !departed,
+          "only a returning ship gets a fresh order",
+        );
+      }
+    }
+  }
+});
+
+test("a Merchantman's market keeps its order and convoy penalty across either restore sequence", () => {
+  const s = roled("merchantman", "flagship");
+  assert(placeFleetOrder(s, "c1", 1).ok, "open market");
+  assert(placeFleetOrder(s, "c2", 1).ok, "signal flags");
+  s.formation = formationAt(1, { c1: "Ningbo Port", c2: "Ningbo Port" });
+  const plain = captainSave("convoy", "c1");
+  startPhase1(plain, { seedBase: plain.seedBase }, []);
+  for (const roleFirst of [true, false]) {
+    const restored = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+    const save = captainSave("convoy", "c1");
+    const effects = fleetRoleEffects(restored, "c1", 1)!;
+    if (roleFirst) applyFleetRoleEffects(save, effects);
+    applyFleetFormation(save, restored.formation!, "c1");
+    if (!roleFirst) applyFleetRoleEffects(save, effects);
+    assert(!fleetRoleNeeded(save, effects), "no replay needed");
+    assert(fleetFreeBoonReroll(save), "formation preserved the flags");
+    startPhase1(save, { seedBase: save.seedBase }, []);
+    assertSame(
+      save.resourceCards.length,
+      plain.resourceCards.length + 3,
+      "+1, +3, -1",
+    );
+  }
 });
 
 test("Broadside lowers the Red Sails and never below none", () => {
@@ -2146,18 +3002,111 @@ test("Broadside lowers the Red Sails and never below none", () => {
   assertSame(low.redSails, 0, "never below none");
 });
 
+test("a Warship saves its order in calm seas and reports only the actual fall", () => {
+  const s = roled("warship", "scout");
+  const desk = deskAt(s, 1, "chart");
+  const before = JSON.stringify(s);
+  assertSame(
+    [desk.canOrder, desk.orderBlock],
+    [false, "red_sails_calm"],
+    "nothing to lower",
+  );
+  assertSame(
+    placeFleetOrder(s, "c1", 1),
+    { ok: false, reason: "red_sails_calm" },
+    "same refusal",
+  );
+  assertSame(JSON.stringify(s), before, "no order is lost");
+  s.redSails = 2;
+  const shot = placeFleetOrder(s, "c1", 2);
+  assert(shot.ok, "the order is available once the sails rise");
+  const restored = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+  const event: FleetEvent = {
+    kind: "order_used",
+    ...restored.orders[0],
+  };
+  assertSame(
+    [event.round, event.redSailsCut],
+    [2, 2],
+    "the original round and exact fall survive",
+  );
+  assert(
+    fleetEventText(event, "en", String).includes("Round 2"),
+    "English round",
+  );
+  assert(
+    fleetEventText(event, "zh", String).includes("第 2 回合"),
+    "Chinese round",
+  );
+  assert(
+    fleetEventText(event, "en", String).includes("fall by 2"),
+    "English actual fall",
+  );
+  assert(
+    fleetEventText(event, "zh", String).includes("降低 2 级"),
+    "Chinese actual fall",
+  );
+});
+
+test("only this leg's Warship can consume a hunt or provide cover, including after reload", () => {
+  const s = roled("warship", "scout");
+  beginNextLeg(s);
+  s.treasury = 15;
+  s.redSails = 4;
+  const before = JSON.stringify(s);
+  for (const round of [4, 9]) {
+    assertSame(
+      huntRedSails(s, "c1", round),
+      { ok: false, reason: "invalid_round" },
+      "wrong leg",
+    );
+    assertSame(
+      JSON.stringify(s),
+      before,
+      "never debit a stale or premature hunt",
+    );
+  }
+  s.formation = formationAt(5, { c1: "Ningbo Port", c2: "Ningbo Port" });
+  s.covered = { round: 5, port: "Ningbo Port", userId: "c2" };
+  s.hunts = [
+    { leg: 2, round: 5, userId: "c2" },
+    { leg: 1, round: 5, userId: "c1" },
+    { leg: 3, round: 9, userId: "c1" },
+  ];
+  const restored = normalizeFleetState(s)!;
+  assertSame(
+    [restored.hunts, restored.covered],
+    [[], null],
+    "stale claims discarded",
+  );
+  assert(huntRedSails(restored, "c1", 5).ok, "real hunt available");
+  assertSame(
+    [restored.treasury, restored.redSails],
+    [0, 2],
+    "exact cost and effect",
+  );
+});
+
 test("Open the Stores names a sailing captain and needs a Treasury that can pay", () => {
   const s = roled("quartermaster", null);
+  s.treasury = 1;
   assertSame(
     placeFleetOrder(s, "c1", 2),
     { ok: false, reason: "invalid_target" },
     "no target named",
+  );
+  s.treasury = 0;
+  assertSame(
+    placeFleetOrder(s, "c1", 2, "c2"),
+    { ok: false, reason: "not_enough_treasury" },
+    "the rule also checks the Treasury without a caller's preview",
   );
   assertSame(
     placeFleetOrder(s, "c1", 2, "c2", false),
     { ok: false, reason: "not_enough_treasury" },
     "an empty Treasury",
   );
+  s.treasury = 1;
   s.captains[1].status = "laid_up";
   assertSame(
     placeFleetOrder(s, "c1", 2, "c2", true),
@@ -2374,6 +3323,48 @@ test("the effects are written onto the save as the round's hook, and the engine 
   assertSame(fleetRoleHook(stale), null, "no hook, nothing");
 });
 
+test("a reconnect applies a simultaneous Blockade before Sound the Shoals", () => {
+  const seedBase = "shoals0";
+  const chartSeedBase = "shoals0:shared";
+  const save = createInitialGameState(0, 21, 0, "open_waters", {
+    mode: "horizon",
+    seedBase,
+  });
+  beginVoyage(save, { seedBase, chartSeedBase }, []);
+  save.currentRound = 2;
+  save.route = [{ round: 1, port: "Hangzhou Port" }];
+  const state = roled("scout", null);
+  state.redSails = 7;
+  state.blockade = { round: 2, port: "Ningbo Port" };
+  assert(placeFleetOrder(state, "c1", 2).ok, "Scout issued order");
+  const apply = pendingFleetEffects(save, state, "c1");
+  assert(apply !== null, "snapshot needs applying");
+  const later = { ...save, currentRound: 3 };
+  const restarted = { ...save, voyageEpoch: 1 };
+  apply(later);
+  apply(restarted);
+  assert(!later.fleetRole && !restarted.fleetRole, "late snapshot is ignored");
+  apply(save);
+  assertSame(
+    save.fleetShoals?.from,
+    "Quanzhou Port",
+    "reroll only an open port",
+  );
+  assertSame(
+    save.chart!.columns[1][1].port,
+    "Ningbo Port",
+    "blockade stays put",
+  );
+  assertSame(
+    pendingFleetEffects(save, state, "c1"),
+    null,
+    "no repeat on reload",
+  );
+  save.portOfCall = "Ningbo Port";
+  pendingFleetEffects(save, state, "c1")?.(save);
+  assertSame(save.portOfCall, null, "a delayed closed course is cleared");
+});
+
 test("Sound the Shoals rerolls one chart card, connects it, and never runs twice", () => {
   const save = captainSave("FS", "a");
   save.currentRound = 2;
@@ -2506,6 +3497,145 @@ test("Sound the Shoals never deals a Mirage without its Tiding, or a port that l
   assert(moved > 1400, `only ${moved} cards moved`);
 });
 
+test("a Scout in a narrow channel rerolls the other reachable card to avoid a self-loop", () => {
+  const save = captainSave("roles", "0", "fair_winds");
+  save.currentRound = 2;
+  save.route = [{ round: 1, port: "Ningbo Port" }];
+  const chart = save.chart!;
+  const oldOptions = chartOptions(save).map((c) => c.port);
+  const next = chart.columns[2].map((c) => c.port);
+  assertSame(oldOptions, ["Guangzhou Port", "Yangzhou Port"], "narrow route");
+  const s = roled("scout", "merchantman");
+  assert(placeFleetOrder(s, "c1", 2).ok, "order given");
+  applyFleetRoleEffects(save, fleetRoleEffects(s, "c1", 2)!);
+  const changed = chartOptions(save).filter(
+    (c) => !oldOptions.includes(c.port),
+  );
+  assertSame(changed.length, 1, "one new reachable port");
+  const [card] = changed;
+  assert(!next.includes(card.port), "no port repeats next round");
+  assert(
+    !card.leads.includes(card.port),
+    "the new card cannot lead back to itself",
+  );
+  assert(
+    chart.traits[card.port] !== "mirage" || !!card.tiding,
+    "Mirage keeps a Tiding",
+  );
+});
+
+test("a Scout cannot reroll a locked course or bypass a Blockade by moving the closed card", () => {
+  const s = roled("scout", null);
+  const save = captainSave("roles", "0", "fair_winds");
+  save.currentRound = 2;
+  save.route = [
+    { round: 1, port: "Ningbo Port" },
+    { round: 2, port: "Guangzhou Port" },
+  ];
+  save.portOfCall = "Guangzhou Port";
+  const desk = () => fleetDesk(s, save, "c1", { phase: "chart", round: 2 });
+  assert(desk().canOrder, "an alternative is still open");
+  save.templeUsedRound = 2;
+  assert(!desk().canOrder, "a Temple decision locks the course");
+  save.templeUsedRound = null;
+  s.blockade = { round: 2, port: "Yangzhou Port" };
+  applyFleetRedSailsEffects(save, fleetRedSailsEffects(s, "c1", 2)!);
+  assertSame(
+    chartOptions(save).map((c) => c.port),
+    ["Guangzhou Port"],
+    "only the chosen card remains",
+  );
+  assert(!desk().canOrder && desk().orderBlock !== null, "nothing to reroll");
+  const before = JSON.stringify(save.chart);
+  applyFleetRoleEffects(save, {
+    ...fleetRoleEffects(s, "c1", 2)!,
+    shoalsRound: 2,
+  });
+  assertSame(
+    JSON.stringify(save.chart),
+    before,
+    "a late order cannot open a blocked path",
+  );
+});
+
+test("Scout draws across all legs preserve chart routes or decline an exhausted pool", () => {
+  let draws = 0;
+  let exhausted = 0;
+  for (const difficulty of TIERS) {
+    for (let n = 0; n < 64; n++) {
+      const seedBase = `roles:${n}`;
+      const save = createInitialGameState(0, 20, n % 5, difficulty, {
+        mode: "horizon",
+        seedBase,
+      });
+      beginVoyage(save, { seedBase }, []);
+      const fleet = roled("scout", null);
+      fleet.difficulty = difficulty;
+      for (let round = 1; round <= save.assessments.at(-1)!.round; round++) {
+        save.currentRound = round;
+        const chart = ensureChart(save)!;
+        const offset = round - chart.rounds[0];
+        const next = chart.columns[offset + 1];
+        if (!next) {
+          save.route.push({ round, port: chart.columns[offset][0].port });
+          continue;
+        }
+        fleet.leg = chart.leg;
+        const prior = chart.columns[offset - 1] ?? [
+          { port: save.route.at(-1)?.port },
+        ];
+        for (const { port } of prior) {
+          const game = {
+            ...save,
+            chart: structuredClone(chart),
+            route: port ? [{ port, round: round - 1 }] : [],
+          };
+          const original = chartOptions(game).map((c) => c.port);
+          const desk = fleetDesk(fleet, game, "c1", { round, phase: "chart" });
+          if (!desk.canOrder) {
+            exhausted++;
+            assertSame(
+              desk.orderBlock,
+              "no_port_to_reroll",
+              "unavailable draw explained",
+            );
+            continue;
+          }
+          draws++;
+          applyFleetRoleEffects(game, {
+            ...fleetRoleEffects(fleet, "c1", round)!,
+            shoalsRound: round,
+          });
+          const added = chartOptions(game).filter(
+            (c) => !original.includes(c.port),
+          );
+          assertSame(added.length, 1, "one new reachable stop");
+          const [card] = added;
+          assert(
+            card.port !== port && !next.some((c) => c.port === card.port),
+            "no repeat",
+          );
+          assert(
+            chart.traits[card.port] !== "mirage" || !!card.tiding,
+            "story at the Mirage",
+          );
+          if (offset === 0 && chart.leg > 1) {
+            const opened = chartNewPortsForLeg(chart.leg);
+            assert(
+              game.chart.columns[0].some((c) => opened.includes(c.port)),
+              "new waters remain",
+            );
+          }
+        }
+      }
+    }
+  }
+  assert(
+    draws > 3500 && exhausted > 0,
+    "both normal and exhausted pools reached",
+  );
+});
+
 test("the Merchantman's lot and Open the Market add cargo lots at the quay", () => {
   const lone = captainSave("FM", "a");
   lone.currentRound = 2;
@@ -2589,7 +3719,7 @@ test("every role holds one order, and every order is explained in both languages
   assertSame(
     FLEET_ORDER_IDS,
     ["signal_flags", "open_market", "broadside", "sound_shoals", "open_stores"],
-    "the orders in the plan's table",
+    "the complete set of Fleet Orders",
   );
   assertSame(
     [...new Set(Object.values(FLEET_ROLE_ORDER))].sort(),
@@ -2645,11 +3775,14 @@ test("the Quartermaster's share buys a rescued captain's full shortfall from a s
 test("Open the Stores pays the target's wages from the Treasury before Rescues", () => {
   const { s, saves } = fleetWithSaves("open_waters", [100, 100]);
   const target = saves.get("c2")!;
+  target.phase = "worker_mgmt";
   hireWorker(target, "weaver", []);
+  target.phase = 3;
+  target.money = 0;
   s.captains[0].role = "quartermaster";
+  fund(s, 50);
   const record = placeFleetOrder(s, "c1", 2, "c2", true);
   assert(record.ok, "the Quartermaster opens the stores");
-  fund(s, 50);
   const bills = settlementBills(target);
   const plan = planFleetSettlement(s, 2, saves, new Map([["c2", bills]]));
   assert(plan !== null, "the fleet acted");
@@ -2672,9 +3805,18 @@ test("Open the Stores pays the target's wages from the Treasury before Rescues",
   );
 
   const broke = fleetWithSaves("open_waters", [100, 100]);
-  hireWorker(broke.saves.get("c2")!, "weaver", []);
+  const unfunded = broke.saves.get("c2")!;
+  unfunded.phase = "worker_mgmt";
+  hireWorker(unfunded, "weaver", []);
+  unfunded.phase = 3;
   broke.s.captains[0].role = "quartermaster";
+  fund(broke.s, 20);
   assert(placeFleetOrder(broke.s, "c1", 2, "c2", true).ok, "opened");
+  broke.s.redSails = 1;
+  assert(
+    bountyRedSails(broke.s, "c2").ok,
+    "a later bounty emptied the Treasury",
+  );
   assertSame(
     planFleetSettlement(broke.s, 2, broke.saves, new Map()),
     null,
@@ -2784,6 +3926,14 @@ test("a Blockade closes one chart port on the next round, never the assessor's",
     { round: 3, port: blockade.port },
     "closes next round",
   );
+  assert(
+    fleetEventText(blockade, "en", () => "").includes("round 3"),
+    "the log names the affected round",
+  );
+  assert(
+    fleetEventText(blockade, "zh", () => "").includes("第 3 回合"),
+    "海图封锁下回合才生效",
+  );
   assertSame(
     blockade.port,
     blockadePortFor("open_waters", 3, "hero:shared", 7),
@@ -2809,6 +3959,154 @@ test("a Blockade closes one chart port on the next round, never the assessor's",
   last.redSails = 7;
   raiseRedSails(last, 12, null, 0, "hero:shared", 1);
   assertSame(last.blockade, null, "no chart after the final round");
+});
+
+test("a Blockade hits a real shared chart card and leaves Rendezvous open", () => {
+  for (const difficulty of TIERS) {
+    for (let epoch = 0; epoch < 12; epoch++) {
+      const seedBase = "blockade:shared";
+      const save = createInitialGameState(0, 21, epoch, difficulty, {
+        mode: "horizon",
+        seedBase,
+      });
+      const s = fleet(difficulty);
+      s.ensign = 8;
+      s.redSails = 9;
+      for (let round = 2; round <= save.maxRounds; round++) {
+        save.currentRound = round;
+        const chart = ensureChart(save)!;
+        const cards = chart.columns[chart.rounds.indexOf(round)];
+        const assessor = chart.columns.at(-1)![0].port;
+        const events = raiseRedSails(s, round - 1, null, 0, seedBase, epoch);
+        const event = events.find((e) => e.kind === "red_sails_blockade");
+        const location = `${difficulty} epoch ${epoch} round ${round}`;
+        if (cards.length === 1) {
+          assert(
+            !event && !s.blockade,
+            `no false closure during Rendezvous at ${location}`,
+          );
+          continue;
+        }
+        assert(
+          event?.kind === "red_sails_blockade",
+          `a closure at ${location}`,
+        );
+        assert(
+          cards.some((c) => c.port === event.port),
+          `${event.port} absent at ${location}`,
+        );
+        assert(event.port !== assessor, `no assessor at ${location}`);
+        applyFleetRedSailsEffects(save, fleetRedSailsEffects(s, "c1", round)!);
+        assertSame(
+          chartOptions(save).length,
+          cards.length - 1,
+          `one card closed at ${location}`,
+        );
+      }
+      raiseRedSails(s, save.maxRounds, null, 0, seedBase, epoch);
+      assertSame(s.blockade, null, "the voyage keeps no old blockade");
+    }
+  }
+});
+
+test("convoys combine Pirate Waters, Divine Wind, Seamanship, Red Sky and Warship cover", () => {
+  const ports = ["Quanzhou Port", "Hakata Port", "Ningbo Port"];
+  for (const size of [2, 3, 4]) {
+    const crew = fleet("open_waters", size).captains;
+    const saves = new Map(
+      crew.map(({ userId }) => {
+        const save = captainSave("ports", userId);
+        save.currentRound = 10;
+        const chart = ensureChart(save)!;
+        chart.traits = {
+          [ports[0]]: "pirate_waters",
+          [ports[1]]: "divine_wind",
+        };
+        return [userId, save] as const;
+      }),
+    );
+    for (let route = 0; route < 3 ** size; route++) {
+      const courses = new Map(
+        crew.map(
+          ({ userId }, i) =>
+            [userId, ports[Math.floor(route / 3 ** i) % 3]] as const,
+        ),
+      );
+      const choices = [...courses.values()];
+      const waters = choices.filter((p) => p === ports[0]).length;
+      const wide = new Set(choices).size === 3;
+      for (const ensign of [0, 5])
+        for (const deep of [false, true]) {
+          const s = fleet("open_waters", size);
+          s.leg = 3;
+          s.ensign = ensign;
+          s.captains[0].role = "warship";
+          if (deep) s.talents = ["seamanship_1", "seamanship_2"];
+          const plan = planFleetFormation(s, 10, courses, saves, FORM_SEED)!;
+          s.formation = plan.formation;
+          const level = 1 + Number(wide) + waters;
+          raiseRedSails(
+            s,
+            10,
+            s.formation,
+            pirateWatersShips(s.formation.ports, saves),
+            "ports",
+            0,
+          );
+          assertSame(
+            s.redSails,
+            level,
+            "rise per occupied Pirate Waters port and wide spread",
+          );
+          for (const cover of [false, true]) {
+            if (cover)
+              assert(
+                reportEscortCover(s, "c1", 10, choices[0]).ok,
+                "Warship hires",
+              );
+            for (const [id, save] of saves) {
+              const port = courses.get(id)!;
+              save.portOfCall = port;
+              applyFleetFormation(save, s.formation, id);
+              applyFleetTalentEffects(save, fleetTalentEffects(s, id, 10)!);
+              applyFleetRedSailsEffects(save, fleetRedSailsEffects(s, id, 10)!);
+              const safe =
+                level < (ensign ? 2 : 3) ||
+                port === ports[1] ||
+                (cover && port === choices[0]);
+              const mates = choices.filter((p) => p === port).length - 1;
+              const risk =
+                (port === ports[0] ? 40 : 30) - mates * (deep ? 15 : 10);
+              assertClose(
+                raidChance(save),
+                safe ? 0 : Math.max(5, risk) / 100,
+                1e-9,
+                `size ${size}, route ${route}, ensign ${ensign}, deep ${deep}, cover ${cover}, ${id}`,
+              );
+            }
+          }
+        }
+    }
+  }
+});
+
+test("only a sailing captain may spend the Treasury on a bounty", () => {
+  const s = fleet("open_waters");
+  s.treasury = 40;
+  s.redSails = 5;
+  layUpCaptain(s, "c1");
+  const before = structuredClone(s);
+  assertSame(
+    bountyRedSails(s, "c1"),
+    { ok: false, reason: "captain_laid_up" },
+    "ship laid up",
+  );
+  assertSame(
+    bountyRedSails(s, "ghost"),
+    { ok: false, reason: "unknown_captain" },
+    "nonmember",
+  );
+  assertSame(s, before, "refusal leaves Gold and threat intact");
 });
 
 test("each ship at a Pirate Waters port counts once", () => {
@@ -2940,7 +4238,7 @@ test("the Warship's hunt costs 15 Gold once a round; a bounty costs 10 Gold a ca
   const bounty = fleet("open_waters");
   fund(bounty, 25);
   bounty.redSails = 4;
-  const paid = bountyRedSails(bounty);
+  const paid = bountyRedSails(bounty, "c1");
   assert(paid.ok, "a bounty is accepted");
   assertSame(
     [bounty.redSails, bounty.treasury],
@@ -2948,7 +4246,7 @@ test("the Warship's hunt costs 15 Gold once a round; a bounty costs 10 Gold a ca
     "one level, 20 Gold",
   );
   assertSame(
-    bountyRedSails(bounty),
+    bountyRedSails(bounty, "c1"),
     { ok: false, reason: "not_enough_treasury" },
     "10 Gold a captain each time",
   );
@@ -2996,6 +4294,11 @@ test("the Warship's escort covers its own port for the round, and no other", () 
     report.ok ? report.value : null,
     { kind: "escort_cover", userId: "c1", port: "Quanzhou Port" },
     "the cover is announced",
+  );
+  assertSame(
+    reportEscortCover(s, "c1", 4, "Quanzhou Port"),
+    { ok: true, value: null },
+    "reconnecting does not announce or record the same escort twice",
   );
   assertSame(
     fleetRedSailsEffects(s, "c1", 4)?.escortCover,
@@ -3254,16 +4557,17 @@ test("the Red Sails fall by three at a leg's end, and a Broadside lifts a Blocka
 });
 
 test("a stored Red Sails row round trips, and malformed entries are dropped", () => {
-  const s = fleet("open_waters");
+  const s = roled("warship", null);
   s.redSails = 7;
   s.redSailsRound = 4;
   s.blockade = { round: 5, port: "Quanzhou Port" };
   s.hunts = [{ leg: 1, round: 4, userId: "c1" }];
-  s.covered = { round: 4, userId: "c2", port: "Goryeo Port" };
+  s.covered = { round: 4, userId: "c1", port: "Ningbo Port" };
   const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
   assertSame(normalizeFleetState(raw), s, "it round trips");
   raw.blockade = { round: 5, port: "Not a Port" };
   (raw.hunts as unknown[]).push(
+    { leg: 1, round: 4, userId: "c1" },
     { leg: 1, round: 4, userId: "c2" },
     { leg: 9, round: 4, userId: "c1" },
   );
@@ -3550,6 +4854,60 @@ test("a sailing Merchantman adds a tenth to a commission's reward", () => {
   );
 });
 
+test("Merchantman and Commerce II stack on the base value, rounded once at completion", () => {
+  const items = new Set<string>();
+  for (const size of [2, 3, 4])
+    for (let epoch = 0; epoch < 20; epoch++) {
+      for (const merchant of [false, true])
+        for (const trade of [false, true]) {
+          const s = fleet("monsoon", size);
+          s.leg = 3;
+          if (merchant) s.captains[0].role = "merchantman";
+          if (trade) s.talents = ["commerce_1", "commerce_2"];
+          startFleetCommissions(s, "market:shared", epoch);
+          for (const c of s.commissions) {
+            let base = 0;
+            for (const { item, units } of c.items) {
+              items.add(item);
+              const [low, high] =
+                COMMODITIES[item]?.basePrice ?? PRODUCT_PRICES[item];
+              base += Math.floor((low + high) / 2) * units;
+            }
+            const reward = Math.floor(
+              (base * 130 * (merchant ? 110 : 100) * (trade ? 115 : 100)) /
+                1_000_000,
+            );
+            const before = s.treasury;
+            const honor = s.honor;
+            assertSame(commissionReward(s, c), reward, "exact preview");
+            for (const { item, units } of c.items)
+              for (let i = 0; i < units; i++) {
+                const id = s.captains[i % size].userId;
+                assert(
+                  deliverCommission(s, id, c.id, item, 1, 1).ok,
+                  "individual share",
+                );
+              }
+            assertSame(
+              [s.treasury - before, s.honor - honor],
+              [reward, 1],
+              "single payment and Honor",
+            );
+            assert(
+              !deliverCommission(s, "c2", c.id, c.items[0].item, 1, 1).ok,
+              "competing delivery loses",
+            );
+            assertSame(
+              [s.treasury - before, s.honor - honor],
+              [reward, 1],
+              "unchanged after race",
+            );
+          }
+        }
+    }
+  assertSame(items.size, 14, "all fourteen commission goods exercised");
+});
+
 test("an unfinished commission expires at the leg's end and refunds delivered goods", () => {
   const s = fleet("fair_winds", 2);
   startFleetCommissions(s, "room:shared", 1);
@@ -3592,6 +4950,82 @@ test("an unfinished commission expires at the leg's end and refunds delivered go
   assertSame(poor.treasury, 0, "the Treasury is emptied");
 });
 
+test("an empty Treasury explains unpaid commission refunds in either language", () => {
+  for (const gold of [0, 1]) {
+    const s = fleet("fair_winds");
+    startFleetCommissions(s, "low-funds", 1);
+    const c = s.commissions[0];
+    const { item } = c.items[0];
+    for (const id of ["c1", "c2"])
+      assert(deliverCommission(s, id, c.id, item, 1, 1).ok, "both delivered");
+    s.treasury = gold;
+    const expired = expireFleetCommissions(s, 1);
+    const event = expired.events[0];
+    const name = (id: string) => (id === "c1" ? "甲" : "乙");
+    for (const locale of ["en", "zh"] as const) {
+      const line = fleetEventText(event, locale, name);
+      assert(
+        line.includes(`乙 ${commissionBasePrice(item)}`),
+        `the second captain's shortfall in ${line}`,
+      );
+      assert(
+        line.includes(`甲 ${commissionBasePrice(item) - gold}`),
+        `the first captain's shortfall in ${line}`,
+      );
+    }
+    assertSame(
+      expired.refunds,
+      gold ? { c1: 1 } : {},
+      "only paid Gold reaches the save",
+    );
+  }
+});
+
+test("commission refunds stay with the crew when a contributor has left permanently", () => {
+  const s = fleet("open_waters", 3);
+  startFleetCommissions(s, "crew", 1);
+  const c = s.commissions[0];
+  const { item } = c.items[0];
+  for (const id of ["c1", "c2"])
+    assert(deliverCommission(s, id, c.id, item, 1, 1).ok, "both deliver");
+  layUpCaptain(s, "c1");
+  s.captains[1].status = "laid_up";
+  const base = commissionBasePrice(item);
+  s.treasury = base * 2;
+  const expired = expireFleetCommissions(s, 1);
+  assertSame(
+    [expired.refunds, s.treasury],
+    [{ c2: base }, base],
+    "only the ship that can rejoin receives Gold",
+  );
+});
+
+test("stored shared deliveries cannot exceed the target across two contributors", () => {
+  const s = audienceState(2);
+  startFleetCommissions(s, "overlap", 0);
+  const commission = s.commissions[0];
+  const audience = s.audience!;
+  for (const [target, good] of [
+    [commission, commission.items[0]],
+    [audience, audience.levy[0]],
+  ] as const) {
+    target.deliveries = {
+      c1: { [good.item]: good.units },
+      c2: { [good.item]: 1 },
+    };
+  }
+  assertSame(
+    normalizeFleetCommission(commission, 3),
+    null,
+    "commission exceeds requested quantity",
+  );
+  assertSame(
+    normalizeFleetAudience(audience, 3, s.captains),
+    null,
+    "Levy exceeds requested quantity",
+  );
+});
+
 test("a commission that expires at a leg's end rides the verdict to the captain's save", () => {
   const { s, saves } = fleetWithSaves("open_waters", [100, 100], 4);
   startFleetCommissions(s, "room:shared", 1);
@@ -3615,15 +5049,16 @@ test("a commission that expires at a leg's end rides the verdict to the captain'
   assertSame(s.leg, 2, "the fleet sails on to leg 2");
   const save = saves.get("c1")!;
   save.money = 100;
+  withFleetVerdict(finishSettlement, plan.verdict, "c1")(save, []);
   assertSame(
-    applyFleetVerdictBefore(save, plan!.verdict, "c1"),
-    true,
-    "the Assessment is settled by the fleet",
+    save.assessments[0].result,
+    "passed",
+    "the fleet settled the Assessment",
   );
   assertSame(
     save.money,
-    100 + owed,
-    "the captain's own purse receives the refund",
+    100 - 18 + owed,
+    "the captain's purse receives the refund after maintenance",
   );
 });
 
@@ -3947,6 +5382,78 @@ test("a Talent is bought only from its first step, and only with Honor to pay", 
     { ok: false, reason: "unknown_talent" },
     "an ended voyage buys nothing",
   );
+});
+
+test("Council availability counts remaining ballots, including one currently open", () => {
+  for (const difficulty of TIERS) {
+    const s = fleet(difficulty);
+    const total = difficulty === "fair_winds" ? 1 : 2;
+    assertSame(fleetCouncilsLeft(s), total, "no ballot on leg one");
+    for (let i = 0; i < total; i++) {
+      beginNextLeg(s);
+      assertSame(fleetCouncilsLeft(s), total - i, "current Council counts");
+      resolveFleetCouncil(s, null);
+      assertSame(
+        fleetCouncilsLeft(s),
+        total - i - 1,
+        "an abstention also consumes a Council",
+      );
+    }
+  }
+});
+
+test("every Council and Tiding ballot, host and optional Flagship for two to four captains", () => {
+  const branches = ["commerce_1", "seamanship_1", "diplomacy_1"] as const;
+  const answers = ["a", "b"] as const;
+  for (const size of [2, 3, 4]) {
+    const s = fleet("open_waters", size);
+    for (const host of s.captains)
+      for (const flagship of [null, ...s.captains]) {
+        for (const captain of s.captains)
+          captain.role = captain === flagship ? "flagship" : null;
+        const check = <T extends string>(
+          options: readonly T[],
+          choose: (votes: Record<string, T>) => string | null,
+        ) => {
+          const radix = options.length + 1; // abstention
+          for (let ballot = 0; ballot < radix ** size; ballot++) {
+            const picks = s.captains.map(
+              (_, i) => options[Math.floor(ballot / radix ** i) % radix],
+            );
+            // Rank by count, Flagship, host and first position. Each higher
+            // priority outweighs every lower priority combined.
+            const score = (option: string) =>
+              100 * picks.filter((v) => v === option).length +
+              20 *
+                Number(
+                  flagship !== null &&
+                    picks[s.captains.indexOf(flagship)] === option,
+                ) +
+              10 * Number(picks[s.captains.indexOf(host)] === option) -
+              picks.findIndex((v) => v === option);
+            const expected =
+              [...options]
+                .filter((o) => picks.includes(o))
+                .sort((a, b) => score(b) - score(a))[0] ?? null;
+            const votes = Object.fromEntries(
+              s.captains.flatMap(({ userId }, i) =>
+                picks[i] ? [[userId, picks[i]]] : [],
+              ),
+            );
+            const winner = choose(votes);
+            assertSame(
+              winner,
+              expected,
+              `${size} captains, ballot ${ballot}, host ${host.userId}, Flagship ${flagship?.userId}`,
+            );
+          }
+        };
+        check(branches, (votes) =>
+          councilWinner(votes, s.captains, host.userId, [], 1),
+        );
+        check(answers, (votes) => tidingWinner(votes, s.captains, host.userId));
+      }
+  }
 });
 
 test("the Council's majority buys, and the Flagship, host or earliest captain breaks a tie", () => {
@@ -4624,6 +6131,100 @@ function tidingState(
   return s;
 }
 
+test("a missed chart result fetches the Council and Tiding snapshot once", () => {
+  const receipt = { fleetFormation: formationAt(5, { c1: "Ningbo Port" }) };
+  assert(fleetStateNeeded(false, [], receipt, 4), "snapshot is behind");
+  assert(!fleetStateNeeded(false, [], receipt, 5), "snapshot matches");
+  assert(!fleetStateNeeded(false, [], receipt, 6), "ignore a stale receipt");
+});
+
+function councilText(state: FleetState, locale: "en" | "zh", phase = "chart") {
+  return renderToStaticMarkup(
+    createElement(CouncilPage, {
+      state,
+      desk: deskAt(state, 1, phase),
+      myUserId: "c1",
+      locale,
+      onVote() {},
+      onVoteTiding() {},
+      onVolunteerTiding() {},
+    }),
+  ).replace(/<[^>]+>/g, " ");
+}
+
+test("a Tiding only reports abstention after the ballot closes", () => {
+  const state = tidingState("harbor_fair");
+  for (const locale of ["en", "zh"] as const) {
+    const before = councilText(state, locale, "4");
+    assert(before.includes(FLEET_UI.tidingWinner[locale]), "show the rule");
+    assert(!before.includes(FLEET_UI.tidingNoAnswer[locale]), "still pending");
+  }
+  resolveFleetTiding(state, null);
+  for (const locale of ["en", "zh"] as const) {
+    const after = councilText(state, locale);
+    assert(
+      after.includes(FLEET_UI.tidingNoAnswer[locale]),
+      "closed even if the chart lags",
+    );
+  }
+});
+
+test("Tiding rolls use strict thresholds and Diplomacy reveals their exact odds", () => {
+  for (const [id, choice, chance, win, miss] of [
+    ["merchant_tale", "a", 0.75, 12, 0],
+    ["harvest_fleet", "a", 0.7, 15, 5],
+    ["distant_letter", "b", 0.75, 12, 3],
+  ] as const) {
+    const odds = `${chance * 100}%`;
+    for (const roll of [
+      chance - Number.EPSILON,
+      chance,
+      chance + Number.EPSILON,
+    ]) {
+      const state = tidingState(id, roll);
+      for (const locale of ["en", "zh"] as const) {
+        assert(
+          !councilText(state, locale).includes(odds),
+          "odds initially hidden",
+        );
+        state.talents = ["diplomacy_1"];
+        assert(
+          councilText(state, locale).includes(odds),
+          "Diplomacy reveals exact odds",
+        );
+        state.talents = [];
+      }
+      assert(voteForTiding(state, "c1", choice).ok, "cast the deciding vote");
+      resolveFleetTiding(state, null);
+      const expected = roll < chance ? win : miss;
+      assertSame(state.treasury, expected, `${id} at ${roll}`);
+      const saved = normalizeFleetState(structuredClone(state))!;
+      resolveFleetTiding(saved, null);
+      assertSame(saved.treasury, expected, "reload cannot pay twice");
+    }
+  }
+});
+
+test("Tiding previews and results respect the Red Sails minimum", () => {
+  const state = tidingState("gathering_storm");
+  state.redSails = 1;
+  const check = () => {
+    for (const locale of ["en", "zh"] as const) {
+      const text = councilText(state, locale);
+      const label = locale === "zh" ? "赤帆" : "Red Sails";
+      assert(
+        text.includes(`-1 ${label}`) && !text.includes(`-2 ${label}`),
+        text,
+      );
+    }
+  };
+  check();
+  assert(voteForTiding(state, "c1", "b").ok, "Scout before the storm");
+  resolveFleetTiding(state, null);
+  state.redSails = 5;
+  check();
+});
+
 test("six tidings sail on Open Waters and Monsoon, and every name is four characters", () => {
   assertSame(FLEET_TIDING_IDS.length, 6, "six tidings");
   for (const id of FLEET_TIDING_IDS) {
@@ -4840,6 +6441,87 @@ test("the majority answers, and the Flagship, host or earliest captain breaks a 
     "a stranger's answer does not count",
   );
   assertSame(tidingWinner({}, s.captains, null), null, "no answers, no choice");
+});
+
+test("a departing Flagship releases both votes and its volunteer claim before Set Sail", () => {
+  const s = tidingState("gathering_storm", 0.1, 3);
+  beginNextLeg(s);
+  s.tiding!.leg = s.leg;
+  s.honor = 1;
+  s.captains[0].role = "flagship";
+  assert(voteForTalent(s, "c1", "seamanship_1").ok, "Flagship votes");
+  assert(voteForTalent(s, "c2", "commerce_1").ok, "Merchant votes");
+  assert(voteForTiding(s, "c1", "a").ok, "Flagship answers");
+  assert(voteForTiding(s, "c2", "b").ok, "Merchant answers");
+  assert(volunteerForTiding(s, "c1").ok, "Flagship claims");
+  const oldBallot = structuredClone(s);
+  layUpCaptain(s, "c1");
+  assertSame(
+    [s.votes, s.tiding!.votes, s.tiding!.volunteer],
+    [{ c2: "commerce_1" }, { c2: "b" }, null],
+    "the live ballot releases every claim",
+  );
+  // An older save may still contain the departed votes.
+  const restored = normalizeFleetState({ ...oldBallot, captains: s.captains })!;
+  assert(volunteerForTiding(restored, "c3").ok, "a new volunteer after reload");
+  resolveFleetCouncil(restored, "c1");
+  resolveFleetTiding(restored, "c1");
+  assertSame(
+    [
+      restored.talents,
+      restored.honor,
+      restored.tiding!.choice,
+      restored.tiding!.volunteer,
+    ],
+    [["commerce_1"], 0, "b", "c3"],
+    "only the sailing votes counted",
+  );
+});
+
+test("an unanswered Tiding releases its volunteer and closes as the room leaves the chart", () => {
+  const s = tidingState("harbor_fair");
+  assert(volunteerForTiding(s, "c1").ok, "volunteer before the vote");
+  resolveFleetTiding(s, null);
+  const desk = deskAt(s, 1, "1");
+  assertSame(
+    [desk.tidingRound, desk.tidingOpen, s.tiding!.volunteer, s.treasury],
+    [false, false, null, 0],
+    "no ballot, no volunteer, no payment",
+  );
+  const restored = normalizeFleetState(structuredClone(s))!;
+  const closed = { ok: false, reason: "tiding_closed" } as const;
+  assertSame(
+    voteForTiding(restored, "c1", "a"),
+    closed,
+    "abstention stays final after reload",
+  );
+  assertSame(volunteerForTiding(restored, "c1"), closed, "late claims fail");
+  assertSame(
+    deskAt(restored, 1, "chart").tidingOpen,
+    false,
+    "a delayed chart cannot reopen it",
+  );
+  assertSame(
+    resolveFleetTiding(restored, null),
+    [],
+    "a repeated advance pays no reward",
+  );
+});
+
+test("the settled Fleet Tiding shows the real cut even after the next rise and a reload", () => {
+  for (const level of [0, 1, 2, 3]) {
+    const s = tidingState("gathering_storm");
+    s.redSails = level;
+    assert(voteForTiding(s, "c1", "b").ok, "send a ship ahead");
+    resolveFleetTiding(s, null);
+    raiseRedSails(s, 1, null, 1, "room:shared", 0);
+    const restored = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+    assertSame(
+      tidingOutcome(restored.tiding!)?.effect.redSails,
+      Math.min(level, 2),
+      `a level ${level} threat cannot fall past zero`,
+    );
+  }
 });
 
 test("the counted answer pays its effect once and clears the ballot", () => {
@@ -5201,6 +6883,98 @@ test("the Levy is delivered during Trade Transactions, from each captain's own h
     [true, second.units],
     "the whole Levy is in",
   );
+});
+
+test("the Audience Feat meter reserves the Tribute and freezes before expired commission refunds", () => {
+  const s = audienceState(2);
+  s.treasury = 720;
+  assertSame(
+    audienceFeatBalance(s, 720),
+    0,
+    "exact Tribute leaves nothing toward the Feat",
+  );
+  s.treasury += 39;
+  assertSame(audienceFeatBalance(s, 720), 39, "one Gold short");
+  s.treasury++;
+  for (const g of s.audience!.levy)
+    assert(deliverLevy(s, "c1", g.item, 2, 2).ok, "levy paid");
+  startFleetCommissions(s, "audience:shared", 1);
+  const c = s.commissions[0];
+  assert(
+    deliverCommission(s, "c1", c.id, c.items[0].item, 1, 1).ok,
+    "part commission",
+  );
+  const plan = planFleetSettlement(s, 16, new Map(), new Map())!;
+  rememberFleetEvents(s, plan.events);
+  assert(
+    s.treasury < 40 && s.outcome === "triumph",
+    "the refund follows the Feat",
+  );
+  assertSame(
+    audienceFeatBalance(s, 720),
+    40,
+    "the settled Feat still explains the triumph",
+  );
+});
+
+test("Imperial Audience results agree across the fleet, verdict and captain's ledger", () => {
+  for (const size of [2, 3, 4]) {
+    const due = 360 * size;
+    for (const treasury of [
+      due - 1,
+      due,
+      due + 20 * size - 1,
+      due + 20 * size,
+    ]) {
+      for (const delivered of [0, 1, 2]) {
+        const s = audienceState(size);
+        s.treasury = treasury;
+        for (const g of s.audience!.levy.slice(0, delivered))
+          assert(
+            deliverLevy(s, "c1", g.item, size, size).ok,
+            "deliver a Levy good",
+          );
+        const save = captainSave("audience", "c1", "monsoon");
+        alignFleetAssessments(save, "audience");
+        atSettlement(save, 3, 100);
+        const plan = planFleetSettlement(
+          s,
+          16,
+          new Map([["c1", save]]),
+          new Map(),
+        )!;
+        const passed = delivered === 2 && treasury >= due + size * 20;
+        const expected = passed ? "passed" : "failed";
+        const location = `${size} captains, ${treasury} Gold, ${delivered} Levy goods`;
+        assertSame(
+          [
+            s.outcome,
+            s.audience!.passed,
+            plan.verdict.assessment!.result,
+            s.treasury,
+          ],
+          [
+            passed ? "triumph" : "impounded",
+            passed,
+            expected,
+            treasury < due ? treasury : treasury - due,
+          ],
+          location,
+        );
+        const read = normalizeFleetState(JSON.parse(JSON.stringify(s)))!;
+        const logs: LogLine[] = [];
+        withFleetVerdict(finishSettlement, read.settled[0], "c1")(save, logs);
+        assertSame(
+          [
+            save.assessments[2].result,
+            logs.some((line) => line.key === "assessment.commends"),
+          ],
+          [expected, passed],
+          `client after reload, ${location}`,
+        );
+      }
+    }
+  }
 });
 
 test("the Audience passes only when the Levy is complete and the Feat still stands", () => {
@@ -5587,9 +7361,17 @@ test("a fleet under an Ensign starts with the rule already in force", () => {
   assertSame(rising.ensign, 1, "the level is stored");
   const pressed = ensigned(2);
   assertSame(pressed.ensign, 2, "Pressing Decree is stored");
+  pressed.arrears = 7;
+  assertSame(fleetTributeDue(plain, [41, 60]), 101, "ordinary shares");
+  assertSame(
+    fleetTributeDue(pressed, [41, 60]),
+    124,
+    "ceil(101 × 1.15) + 7 arrears",
+  );
+  const card = FLEET_ENSIGN_RULES[2];
   assert(
-    fleetTributeDue(pressed) > fleetTributeDue(plain),
-    "Pressing Decree raises the fleet's demand",
+    card.en.includes("Tribute") && card.zh.includes("贡金"),
+    "Ensign II identifies Tribute",
   );
 });
 
@@ -5614,7 +7396,27 @@ test("Scarce Mercy and Dimmed Honor reach the fleet's own rules", () => {
   assertSame(
     dimmed.honor,
     FLEET_HONOR_PER_ASSESSMENT - 1,
-    "Dimmed Honor takes one off every pass",
+    "Dimmed Honor takes one off an intermediate pass",
+  );
+  for (const fleet of [plain, dimmed]) {
+    fleet.leg = fleetTier("open_waters").legs.length;
+    const before = fleet.honor;
+    const final = settleFleetTribute(fleet);
+    assertSame(
+      final[0]?.kind,
+      "tribute_paid",
+      "the fleet paid the final Tribute",
+    );
+    assertSame(
+      fleet.honor,
+      before,
+      "no Honor from the final pass under either Ensign",
+    );
+  }
+  const card = FLEET_ENSIGN_RULES[7];
+  assert(
+    card.en.includes("before the final") && card.zh.includes("最终考核前"),
+    "Ensign VII excludes the final",
   );
 });
 
@@ -5779,6 +7581,20 @@ test("Wrath of the Red Sails lets the Lord strike twice, and a guard still drive
     "then the next richest",
   );
   assertSame(struck.events.length, 2, "a line for each strike");
+  const alone = resolveRedSailsLord(
+    s,
+    6,
+    saves,
+    new Map([
+      ["c2", 0],
+      ["c3", 0],
+    ]),
+  );
+  assertSame(
+    alone?.thefts,
+    [{ userId: "c1", amount: 50 }],
+    "one purse cannot be hit twice",
+  );
 
   const guarded = createFleetState(
     "open_waters",
@@ -5801,6 +7617,14 @@ test("Wrath of the Red Sails lets the Lord strike twice, and a guard still drive
   assert(driven !== null, "he appears");
   assertSame(driven.thefts, [], "the guard stops the whole appearance");
   assertSame(driven.events.length, 1, "one line for the guard");
+  const card = FLEET_ENSIGN_RULES[8];
+  assert(
+    card.en.includes("up to two ships") &&
+      card.en.includes("Warship") &&
+      card.zh.includes("最多") &&
+      card.zh.includes("战船"),
+    "Ensign VIII names a target limit and the Warship's defense",
+  );
   assert(
     guarded.value.lordWards.includes("c1"),
     "the guard is remembered for the merit",
@@ -6003,7 +7827,7 @@ test("a departed ship owes this leg's share, then is counted no more", () => {
   assertSame(s.audience?.feat, 2 * AUDIENCE_FEAT_PER_CAPTAIN, "the Feat");
   s.redSails = 4;
   const before = s.treasury;
-  bountyRedSails(s);
+  bountyRedSails(s, "c1");
   assertSame(before - s.treasury, 20, "a bounty costs 10 Gold for each of two");
 });
 
@@ -6031,7 +7855,24 @@ test("the Fleet log is stored with the voyage, capped and read defensively", () 
   );
   const damaged = {
     ...JSON.parse(JSON.stringify(s)),
-    log: [events[0], { kind: "not_a_fleet_event" }, null, "line"],
+    log: [
+      events[0],
+      { kind: "not_a_fleet_event" },
+      null,
+      "line",
+      { kind: "deposit" },
+      { kind: "tiding_new", tiding: "unknown", leg: 1 },
+      { kind: "order_used", role: "scout", userId: "c1", order: "broadside" },
+      { kind: "commission_new", commissionId: "L1C1", items: [null] },
+      { kind: "talent_purchased", talent: "commerce_5", cost: 5, honor: 1 },
+      { kind: "red_sails_blockade", port: "Missing Port" },
+      {
+        kind: "commission_expired",
+        commissionId: "L1C1",
+        treasury: 9,
+        refunds: null,
+      },
+    ],
   };
   assertSame(
     normalizeFleetState(damaged)?.log,
@@ -6049,12 +7890,77 @@ test("the Fleet log is stored with the voyage, capped and read defensively", () 
 
 suite("Fleet screens");
 
+test("Fleet log quantities use the same nouns in offers, deliveries and Levies", () => {
+  const fleetState = fleet("open_waters");
+  for (const [item, one, many] of [
+    ["Pearls", "Pearl", "Pearls"],
+    ["Spices", "Spice", "Spices"],
+    ["Bronze Mirror", "Bronze Mirror", "Bronze Mirrors"],
+    ["Sachet", "Sachet", "Sachets"],
+    ["Pearl String", "Pearl String", "Pearl Strings"],
+    ["Silk", "Silk", "Silk"],
+  ]) {
+    for (const units of [1, 2]) {
+      const items = [{ item, units }];
+      const delivery = {
+        item,
+        units,
+        userId: "c1",
+        delivered: units,
+        wanted: 2,
+      };
+      const commissionId = "L1C1";
+      const log: FleetEvent[] = [
+        { kind: "commission_new", commissionId, items },
+        { kind: "commission_delivered", commissionId, ...delivery },
+        { kind: "audience_new", items, feat: 40 },
+        { kind: "levy_delivered", ...delivery },
+      ];
+      const saved = normalizeFleetState({ ...fleetState, log })!;
+      assertSame(saved.log, log, "all four log entries survive reload");
+      for (const e of saved.log) {
+        const en = fleetEventText(e, "en", () => "Lin");
+        const zh = fleetEventText(e, "zh", () => "林");
+        assert(
+          new RegExp(`\\b${units} ${units === 1 ? one : many}\\b`).test(en),
+          en,
+        );
+        assert(zh.includes(ITEM_NAMES_ZH[item]) && !/[a-z]/i.test(zh), zh);
+      }
+    }
+  }
+  for (const locale of ["en", "zh"] as const) {
+    const invalid = locale === "zh" ? "Unknown" : "未知";
+    const labels = [
+      fleetCaptainName(fleetState, invalid, locale),
+      fleetPortName(invalid, locale),
+      fleetItemName(invalid, locale),
+      fleetCommissionName(invalid, locale),
+      fleetRefusalText("constructor", locale),
+    ];
+    assert(
+      labels.every((l) => !!l && !l.includes(invalid)),
+      labels.join(", "),
+    );
+  }
+});
+
 test("every screen line has both languages, and no Chinese line carries English", () => {
   const lines = [
-    ...Object.entries(FLEET_UI).map(([k, v]) => ({
-      key: `FLEET_UI.${k}`,
-      ...v,
-    })),
+    ...[
+      FLEET_UI,
+      FLEET_ROLE_PASSIVE,
+      FLEET_ORDER_HELP,
+      FLEET_TALENT_HELP,
+      RED_SAILS_STAGE_HELP,
+      FLEET_ENSIGN_RULES,
+    ].flatMap((dict) =>
+      Object.entries(dict).map(([key, value]) => ({ key, ...value })),
+    ),
+    ...FLEET_ALMANAC_PAGES.flatMap((page) => [
+      { key: page.key, ...page.name },
+      { key: page.key, ...page.summary },
+    ]),
     ...FLEET_GUIDE.flatMap((s) => [
       { key: `guide title ${s.title.en}`, ...s.title },
       { key: `guide body ${s.title.en}`, ...s.body },
@@ -6064,6 +7970,10 @@ test("every screen line has both languages, and no Chinese line carries English"
     assert(
       line.en.trim().length > 0 && line.zh.trim().length > 0,
       `${line.key} has both languages`,
+    );
+    assert(
+      !/\p{Script=Han}/u.test(line.en),
+      `${line.key} contains Chinese in English`,
     );
     assert(
       !/[A-Za-z]/.test(line.zh),
@@ -6120,11 +8030,14 @@ test("every refusal the rules or the server can send reads in both languages", (
     "role_taken",
     "no_role",
     "order_used",
+    "fixed_assessment_port",
+    "no_port_to_reroll",
     "invalid_target",
     "not_enough_treasury",
     "not_on_chart",
     "invalid_role",
     "not_warship",
+    "escort_not_hired",
     "hunt_used",
     "red_sails_calm",
     "unknown_commission",
@@ -6219,8 +8132,17 @@ function deskAt(
   );
 }
 
+test("the Fleet dock offers a return only while the next leg can still open", () => {
+  const s = fleet("open_waters");
+  rescueCaptain(s, "c1", 18);
+  assertSame(deskAt(s, 2, "3").rejoinLeg, 2, "temporary layup");
+  rescueCaptain(s, "c2", 18);
+  assertSame(deskAt(s, 2, "3").rejoinLeg, null, "no leg two after Lost at Sea");
+});
+
 test("a page waits for a captain only while they can act on it", () => {
   const s = roled("warship", "quartermaster", null);
+  s.redSails = 2;
   s.tiding = null;
   assertSame(deskAt(s, 1, "chart").waiting, ["orders"], "an order to give");
   assertSame(deskAt(s, 1, "2").waiting, [], "orders wait for the Sea Chart");
@@ -6242,6 +8164,7 @@ test("a page waits for a captain only while they can act on it", () => {
 
 test("the Council waits first, for a ballot this captain has not cast", () => {
   const s = roled("warship", null);
+  s.redSails = 2;
   s.leg = 2;
   s.councilLeg = 2;
   s.honor = 1;
@@ -6382,7 +8305,7 @@ test("on the Sea Chart the desk and the rules agree about every order, hunt and 
                 "bounty",
                 desk.canBounty,
                 desk.bountyBlock,
-                bountyRedSails(make()),
+                bountyRedSails(make(), "c1"),
               ],
             ] as const;
             const at = JSON.stringify({
@@ -6409,7 +8332,7 @@ test("on the Sea Chart the desk and the rules agree about every order, hunt and 
 
 suite("Isolation");
 
-test("only Fleet's own files import Fleet, plus its guarded entry points in the server's coordinator and phase sync, the room screen, the phase sync, the book and the conclusion", () => {
+test("only Fleet modules and their named, guarded entry points import Fleet", () => {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -6428,20 +8351,48 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
     /(from\s*|import\s*\(?\s*|require\s*\(\s*)["'][^"']*\/fleet(\/[^"']*)?["']/;
   const entryPoints = [
     {
+      file: join("src", "app", "api", "game", "state", "route.ts"),
+      from: "@/lib/game/fleet/charter",
+      names: ["fleetFlagOn", "fleetRoomRefusal"],
+      uses: [
+        [/fleetFlagOn\(/g, 1],
+        [/fleetRoomRefusal\(/g, 1],
+        [/fleetLaunch\(/g, 1],
+      ] as [RegExp, number][],
+    },
+    {
       file: join("src", "server", "realtime.ts"),
       from: "./realtime/fleet",
-      names: ["fleetDeparture", "fleetStartRefusal", "registerFleetHandlers"],
+      names: ["fleetDeparture", "fleetLaunch", "registerFleetHandlers"],
       uses: [
         [/registerFleetHandlers\(/g, 1],
         [/fleetDeparture\(/g, 1],
-        [/fleetStartRefusal\(/g, 1],
+        [/fleetLaunch\(/g, 1],
       ] as [RegExp, number][],
     },
     {
       file: join("src", "server", "realtime", "phases.ts"),
       from: "./fleet",
-      names: ["fleetAdvance"],
-      uses: [[/fleetAdvance\(/g, 1]] as [RegExp, number][],
+      names: ["clearFleetReports", "fleetAdvance", "fleetLaunch"],
+      uses: [
+        [/clearFleetReports\(/g, 1],
+        [/fleetAdvance\(/g, 1],
+        [/fleetLaunch\(/g, 1],
+      ] as [RegExp, number][],
+    },
+    // Quick Start excludes a current Fleet charter both when looking
+    // for a room and when taking the seat inside the transaction.
+    {
+      file: join("src", "server", "quickStartQueue.ts"),
+      from: "../lib/game/fleet/charter",
+      names: ["fleetFlagOn"],
+      uses: [[/fleetFlagOn\(/g, 1]] as [RegExp, number][],
+    },
+    {
+      file: join("src", "lib", "rooms.ts"),
+      from: "./game/fleet/charter",
+      names: ["fleetFlagOn"],
+      uses: [[/fleetFlagOn\(/g, 1]] as [RegExp, number][],
     },
     {
       file: join("src", "components", "portmasters", "GameRoom.tsx"),
@@ -6452,9 +8403,17 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
     {
       file: join("src", "lib", "usePhaseSync.ts"),
       from: "@/lib/game/fleet",
-      names: ["FleetAdvanceFields", "rememberFleetAdvance", "withFleetAdvance"],
+      names: [
+        "FleetAdvanceFields",
+        "alignFleetAssessments",
+        "applyFleetEnsignEffects",
+        "rememberFleetAdvance",
+        "withFleetAdvance",
+      ],
       uses: [
-        [/withFleetAdvance\(/g, 2],
+        [/alignFleetAssessments\(/g, 1],
+        [/applyFleetEnsignEffects\(/g, 1],
+        [/withFleetAdvance\(/g, 1],
         [/rememberFleetAdvance\(/g, 1],
       ] as [RegExp, number][],
     },
@@ -6474,12 +8433,16 @@ test("only Fleet's own files import Fleet, plus its guarded entry points in the 
       names: [
         "FLEET_TRIUMPH_REPUTATION",
         "ensignRenownMultiplier",
+        "fleetFlagOn",
         "fleetMeritsFor",
+        "fleetRoomRefusal",
         "normalizeFleetState",
       ],
       uses: [
         [/ensignRenownMultiplier\(/g, 1],
+        [/fleetFlagOn\(/g, 1],
         [/fleetMeritsFor\(/g, 1],
+        [/fleetRoomRefusal\(/g, 1],
       ] as [RegExp, number][],
     },
   ];

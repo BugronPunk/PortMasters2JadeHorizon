@@ -6,7 +6,7 @@
 // result to its own save, which is the only place that captain's Gold lives.
 import { useCallback, useEffect, useRef } from "react";
 import type { Socket } from "socket.io-client";
-import { currentAgeId } from "@/lib/game/ages";
+import type { AgeId } from "@/lib/game/ages";
 import { WORD_ON_THE_DOCKS_THRESHOLD } from "@/lib/game/constants";
 import {
   acceptBarterOffer,
@@ -83,10 +83,16 @@ function useCommitment(
     if (!socket) return;
     const onAnswer = (data?: {
       roomId?: string;
+      voyageEpoch?: number;
       accepterId?: string;
       helperId?: string;
     }) => {
       if (data?.roomId !== roomId) return;
+      if (
+        data.voyageEpoch !== undefined &&
+        data.voyageEpoch !== game.voyageEpoch
+      )
+        return;
       // News of somebody else's side of a trade is not this one's answer.
       if (data.accepterId && data.accepterId !== myUserId) return;
       if (data.helperId && data.helperId !== myUserId) return;
@@ -96,7 +102,7 @@ function useCommitment(
     return () => {
       for (const event of COMMITMENT_ANSWERS) socket.off(event, onAnswer);
     };
-  }, [socket, roomId, myUserId]);
+  }, [socket, roomId, myUserId, game.voyageEpoch]);
   return useCallback(
     (item: string, amount: number, send: () => void) => {
       if (getOwnedAmount(game, item) < amount) return;
@@ -113,6 +119,7 @@ export function useHarborTrade({
   roomId,
   myUserId,
   game,
+  saved,
   act,
   pushNews,
 }: {
@@ -120,12 +127,32 @@ export function useHarborTrade({
   roomId: string;
   myUserId: string;
   game: GameState;
+  saved: boolean;
   act: Act;
   pushNews: ReturnType<typeof useNotificationCenter>["push"];
 }) {
+  // A restart can replace the game before the old listeners detach.
+  // Recheck the voyage when the reducer actually applies a receipt.
+  const applyReceipt = useCallback<Act>(
+    (fn) =>
+      act((g, l) => {
+        if (g.voyageEpoch === game.voyageEpoch) fn(g, l);
+      }),
+    [act, game.voyageEpoch],
+  );
+
+  const applyBarter = useCallback<Act>(
+    (fn) =>
+      applyReceipt((g, l) => {
+        if (g.currentRound === game.currentRound && g.phase === "barter")
+          fn(g, l);
+      }),
+    [applyReceipt, game.currentRound],
+  );
+
   const onBarterPosted = useCallback(
     (offer: BarterOffer) => {
-      act((g, l) =>
+      applyBarter((g, l) =>
         postBarterOffer(
           g,
           offer.offerItem,
@@ -133,24 +160,24 @@ export function useHarborTrade({
           offer.requestItem,
           offer.requestAmount,
           l,
+          offer.id,
         ),
       );
     },
-    [act],
+    [applyBarter],
   );
   const onBarterCanceled = useCallback(
     (offer: BarterOffer) => {
-      act((g, l) =>
-        refundBarterOffer(g, offer.offerItem, offer.offerAmount, l),
+      applyBarter((g, l) =>
+        refundBarterOffer(g, offer.offerItem, offer.offerAmount, l, offer.id),
       );
     },
-    [act],
+    [applyBarter],
   );
   const onBarterFulfilled = useCallback(
-    (offer: BarterOffer, accepterId: string) => {
-      const age = currentAgeId();
+    (offer: BarterOffer, accepterId: string, age: AgeId) => {
       if (accepterId === myUserId) {
-        act((g, l) =>
+        applyBarter((g, l) =>
           acceptBarterOffer(
             g,
             offer.requestItem,
@@ -159,32 +186,54 @@ export function useHarborTrade({
             offer.offerAmount,
             l,
             age,
+            offer.id,
           ),
         );
       } else if (offer.fromUserId === myUserId) {
-        act((g, l) =>
-          settleBarterTrade(g, offer.requestItem, offer.requestAmount, l, age),
+        applyBarter((g, l) =>
+          settleBarterTrade(
+            g,
+            offer.requestItem,
+            offer.requestAmount,
+            l,
+            age,
+            offer.id,
+            offer,
+          ),
         );
       }
     },
-    [act, myUserId],
+    [applyBarter, myUserId],
   );
   const barter = useBarter(
     socket,
     roomId,
     myUserId,
+    game.currentRound,
+    game.voyageEpoch,
     onBarterFulfilled,
     onBarterPosted,
     onBarterCanceled,
   );
+  // A reload before the post was autosaved can restore an earlier hold
+  // while the room still lists the offer. Reconcile just those open IDs.
+  useEffect(() => {
+    if (game.phase !== "barter") return;
+    for (const offer of barter.offers) {
+      if (
+        offer.fromUserId === myUserId &&
+        !game.barterEscrow?.some((e) => e.id === offer.id) &&
+        !game.tradeReceipts?.includes(`barter:${offer.id}`) &&
+        getOwnedAmount(game, offer.offerItem) >= offer.offerAmount
+      )
+        onBarterPosted(offer);
+    }
+  }, [game, barter.offers, myUserId, onBarterPosted]);
 
-  // A loan involving me just resolved, on either side: as the helper
-  // (debit my Gold, the request I funded is now gone) or as the borrower
-  // (credit my Gold, record the debt). Mirrors onBarterFulfilled above.
   const onAidGranted = useCallback(
     (loan: GrantedLoan, role: "borrower" | "helper") => {
       if (role === "borrower") {
-        act((g, l) =>
+        applyReceipt((g, l) =>
           receiveLoan(
             g,
             {
@@ -197,7 +246,7 @@ export function useHarborTrade({
           ),
         );
       } else {
-        act((g, l) =>
+        applyReceipt((g, l) =>
           grantLoan(
             g,
             {
@@ -211,155 +260,178 @@ export function useHarborTrade({
         );
       }
     },
-    [act],
+    [applyReceipt],
   );
-  // I'm the lender, being repaid: either a captain paying me back early,
-  // or a forced settlement at the end of the final round (see the
-  // _pendingDebtSettlements effect below), identical from this side.
   const onAidRepaid = useCallback(
     (loan: RepaidLoan) => {
-      act((g, l) =>
+      applyReceipt((g, l) =>
         receiveRepayment(g, loan.debtId, loan.amount, loan.fromName, l),
       );
     },
-    [act],
+    [applyReceipt],
   );
-  // I was the lender, but redirected this
-  // specific loan before it was repaid; the Gold already went to the
-  // redirect target's own client via their own onAidRepaid, this only
-  // stops my client from carrying a closed debt forever.
   const onAidRedirectedClosed = useCallback(
     (closed: RedirectedLoanClosed) => {
-      act((g, l) =>
+      applyReceipt((g, l) =>
         clearRedirectedLoan(g, closed.debtId, closed.redirectedToName, l),
       );
     },
-    [act],
+    [applyReceipt],
   );
   const aid = useAid(
     socket,
     roomId,
     myUserId,
+    game.currentRound,
+    game.voyageEpoch,
     onAidGranted,
     onAidRepaid,
     onAidRedirectedClosed,
   );
   const { repay: sendRepayment } = aid;
 
-  // The server just accepted my own pledge to back
-  // someone else's loan (see backing:offer in src/server/realtime/loans.ts);
-  // escrow it immediately, same as any other cross player commitment.
   const onBackingAccepted = useCallback(
     (loan: OutstandingLoan) => {
-      if (loan.backedAmount)
-        act((g, l) => pledgeBacking(g, loan.backedAmount!, l));
+      const amount = loan.backedAmount;
+      if (amount)
+        applyReceipt((g, l) => pledgeBacking(g, amount, l, loan.debtId));
     },
-    [act],
+    [applyReceipt],
   );
-  // A loan I backed just resolved, one way or another: called on (partly
-  // or fully) or never needed at all. Mirrors onAidRepaid above.
   const onBackingResolved = useCallback(
     (resolved: BackingResolved) => {
-      const age = currentAgeId();
-      act((g, l) =>
+      applyReceipt((g, l) =>
         receiveBackingOutcome(
           g,
           resolved.refundAmount,
           resolved.calledAmount,
           l,
-          age,
+          resolved.age,
+          resolved.debtId,
         ),
       );
     },
-    [act],
+    [applyReceipt],
   );
-  // I'm the lender: a backer just covered part of a shortfall a borrower
-  // couldn't pay directly, on top of (never instead of) whatever the
-  // borrower themselves paid via onAidRepaid.
   const onBackingCovered = useCallback(
     (covered: BackingCovered) => {
-      act((g, l) =>
+      applyReceipt((g, l) =>
         receiveBackedCoverage(
           g,
           covered.amount,
           covered.backerName,
           covered.borrowerName,
           l,
+          covered.debtId,
         ),
       );
     },
-    [act],
+    [applyReceipt],
   );
   const backing = useBacking(
     socket,
     roomId,
     myUserId,
+    game.voyageEpoch,
     onBackingAccepted,
     onBackingResolved,
     onBackingCovered,
   );
 
-  // The server already confirmed this
-  // contribution was accepted (see venture:contribute in
-  // src/server/realtime/ventures.ts); this is the one place it actually gets
-  // deducted from my own Gold, at exactly the accepted amount, which can be
-  // less than what I asked to give if the venture was topped up moments
-  // earlier by someone else.
   const onVentureContributed = useCallback(
-    (_ventureId: string, accepted: number) => {
-      act((g, l) => contributeToVenture(g, accepted, l));
+    (ventureId: string, accepted: number, total: number) => {
+      applyReceipt((g, l) =>
+        contributeToVenture(g, accepted, l, ventureId, total),
+      );
     },
-    [act],
+    [applyReceipt],
   );
-  // Fires on every client the moment any venture in the room resolves, for
-  // any of the three outcomes; only apply the Gold effect if I actually
-  // contributed to this particular one. The ledger line it writes is what
-  // tells the captain, like everything else that moves their Gold.
   const onVentureSettled = useCallback(
     (
-      _ventureId: string,
+      ventureId: string,
       outcome: VentureOutcome,
       settlements: VentureSettlement[],
     ) => {
       const mine = settlements.find((s) => s.userId === myUserId);
       if (!mine) return;
-      act((g, l) => receiveVentureSettlement(g, mine.amount, l, outcome));
+      applyReceipt((g, l) =>
+        receiveVentureSettlement(g, mine.amount, l, outcome, ventureId),
+      );
     },
-    [act, myUserId],
+    [applyReceipt, myUserId],
   );
   const convoy = useConvoy(
     socket,
     roomId,
+    game.voyageEpoch,
     onVentureContributed,
     onVentureSettled,
   );
 
-  // settleOutstandingDebts (engine.ts) runs deep inside the endRound
-  // mutation, with no way to call socket.emit itself, so it leaves the
-  // settlements it made on this transient field for this effect to relay
-  // and clear, the same way _draftChoices/_newModule signal the React
-  // layer for other once per round actions.
+  // An emit before rejoining the room can be dropped. Retry when the
+  // checkpoint arrives and keep each payment until the server confirms
+  // it closed the loan. Replaying a closed debt never pays it again.
   useEffect(() => {
     const pending = game._pendingDebtSettlements;
-    if (!pending || pending.length === 0) return;
-    for (const s of pending) sendRepayment(s.lenderId, s.amount, s.debtId);
-    act((g) => {
-      g._pendingDebtSettlements = [];
-    });
-  }, [game._pendingDebtSettlements, sendRepayment, act]);
+    // Save the debit before closing the server loan and paying the lender.
+    // A crash between these steps can then only repeat the acknowledgement.
+    if (!saved || !socket || !pending?.length) return;
+    const send = () => {
+      if (!socket.connected) return;
+      for (const s of pending) sendRepayment(s.lenderId, s.amount, s.debtId);
+    };
+    const onReady = (data: { roomId: string }) => {
+      if (data.roomId === roomId) send();
+    };
+    const onAck = (data: {
+      roomId: string;
+      voyageEpoch: number;
+      debtId: string;
+    }) => {
+      if (
+        data.roomId !== roomId ||
+        data.voyageEpoch !== game.voyageEpoch ||
+        !pending.some((p) => p.debtId === data.debtId)
+      )
+        return;
+      applyReceipt((g) => {
+        g._pendingDebtSettlements = g._pendingDebtSettlements?.filter(
+          (s) => s.debtId !== data.debtId,
+        );
+      });
+    };
+    socket.on("aid:repay:ack", onAck);
+    socket.on("phase:ready_update", onReady);
+    send();
+    return () => {
+      socket.off("aid:repay:ack", onAck);
+      socket.off("phase:ready_update", onReady);
+    };
+  }, [
+    saved,
+    socket,
+    roomId,
+    game._pendingDebtSettlements,
+    game.voyageEpoch,
+    sendRepayment,
+    applyReceipt,
+  ]);
 
   // completeOrder (engine.ts) sets this the
   // instant this captain's own running total crosses the threshold; only
   // the server actually knows whether anyone else in the room got there
-  // first, so this just reports the claim and clears the flag, the same
-  // relay then clear shape as _pendingDebtSettlements above.
+  // first. Keep the claim until the server responds. A heartbeat can
+  // then recover a lost report or a lost award after reconnecting.
+  const pendingDocks = game._pendingDocksClaim?.total;
+  const epoch = game.voyageEpoch;
   useEffect(() => {
-    if (!game._pendingDocksClaim || !socket) return;
-    socket.emit("docks:claim", { roomId: roomId });
-    act((g) => {
-      g._pendingDocksClaim = undefined;
+    if (!pendingDocks || !socket) return;
+    socket.emit("docks:claim", {
+      roomId,
+      voyageEpoch: epoch,
+      total: pendingDocks,
     });
-  }, [game._pendingDocksClaim, socket, roomId, act]);
+  }, [pendingDocks, socket, roomId, epoch]);
 
   // The server has decided who, if anyone, won this voyage's Word on the
   // Docks race. Only the winner's own client actually credits the Gold
@@ -370,14 +442,22 @@ export function useHarborTrade({
     if (!socket) return;
     const onDocksWon = (data: {
       roomId: string;
+      voyageEpoch: number;
+      restored?: boolean;
       winnerId: string;
       winnerName: string;
       reward: number;
     }) => {
-      if (data.roomId !== roomId) return;
-      if (data.winnerId === myUserId) {
-        act((g, l) => claimWordOnTheDocksReward(g, l));
-      } else {
+      if (data.roomId !== roomId || data.voyageEpoch !== epoch) return;
+      const winner = data.winnerId === myUserId;
+      if (winner || pendingDocks) {
+        act((g, l) => {
+          if (g.voyageEpoch !== data.voyageEpoch) return;
+          g._pendingDocksClaim = undefined;
+          if (winner) claimWordOnTheDocksReward(g, l);
+        });
+      }
+      if (!winner && !data.restored) {
         pushNews({
           icon: "📣",
           title: { en: "Word on the Docks", zh: "码头传闻" },
@@ -394,7 +474,7 @@ export function useHarborTrade({
     return () => {
       socket.off("docks:won", onDocksWon);
     };
-  }, [socket, roomId, myUserId, act, pushNews]);
+  }, [socket, roomId, myUserId, act, pushNews, epoch, pendingDocks]);
 
   // The server has decided the room's
   // combined Reputation cleared the threshold (see the game:status handler
@@ -404,9 +484,12 @@ export function useHarborTrade({
   // announcement.
   useEffect(() => {
     if (!socket) return;
-    const onSurge = (data: { roomId: string }) => {
+    const onSurge = (data: { roomId: string; voyageEpoch: number }) => {
       if (data.roomId !== roomId) return;
-      act((g, l) => applyTidewatchSurge(g, l));
+      act((g, l) => {
+        if (g.voyageEpoch === data.voyageEpoch && !g.solo)
+          applyTidewatchSurge(g, l);
+      });
     };
     socket.on("tidewatch:surge", onSurge);
     return () => {
@@ -420,9 +503,8 @@ export function useHarborTrade({
       // repayLoan pays nothing from a purse too small, so nothing may be sent.
       if (!debt || game.money < debt.amount) return;
       act((g, l) => repayLoan(g, debtId, l));
-      sendRepayment(debt.counterpartyId, debt.amount, debtId);
     },
-    [act, sendRepayment, game.debts, game.money],
+    [act, game.debts, game.money],
   );
 
   const commit = useCommitment(socket, roomId, myUserId, game);

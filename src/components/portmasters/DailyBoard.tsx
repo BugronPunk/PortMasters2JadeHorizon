@@ -1,9 +1,5 @@
 "use client";
 
-// The day's board. Ranked by legs cleared, then Reputation,
-// then Gold (see compareDailyResults in src/lib/game/daily.ts). At launch
-// it only names captains this account has sailed with, so the Lobby card,
-// the board dialog and the endgame all read the same rows the API ranks.
 import type { DailyBoardRow } from "@/lib/api";
 import { Trophy } from "lucide-react";
 import { Avatar, EmptyState } from "./shared";
@@ -48,8 +44,6 @@ export function DailyBoard({
     );
   }
   const shown = maxRows ? rows.slice(0, maxRows) : rows;
-  // Every row borrows the columns of the one grid around it, so a figure and
-  // its heading always line up however wide the names are.
   const line = "col-span-full grid grid-cols-subgrid items-center px-2.5";
   return (
     <div className="pm-inset grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-border overflow-hidden">

@@ -14,13 +14,6 @@ import { Picto } from "../Picto";
 import { Avatar } from "../shared";
 import { stepsOf } from "./steps";
 
-/**
- * The other captains, always at the same edge of the screen: a gold ring and a
- * check on whoever is ready, and under each what they are doing and what they
- * are worth. A press on one opens that captain's card, and the buttons under
- * them open the crew's own page and, where the talk is not already in view,
- * the chat.
- */
 export function CrewRail({
   game,
   myUserId,
@@ -40,13 +33,10 @@ export function CrewRail({
   members: PublicUser[];
   statuses: RoomRosterState["statuses"];
   ready: ReadyState | null;
-  // One line of faces, for a phone held upright.
   slim?: boolean;
-  // Something new was said. Undefined where the talk is in view.
   chatDot?: boolean;
   hostId: string;
   onSelect: (id: string) => void;
-  // While the ship is at the quay there is a place for one more.
   onInvite?: () => void;
   onCrew: () => void;
   onChat?: () => void;
@@ -154,8 +144,6 @@ export function CrewRail({
           >
             <Users aria-hidden />
             <span className="sr-only">{zh ? "船员" : "Crew"}</span>
-            {/* More than some screens have room for, so the door says how many
-              there are. */}
             {crew.length > 3 && (
               <span className="pm-crew-count pm-num">{crew.length}</span>
             )}

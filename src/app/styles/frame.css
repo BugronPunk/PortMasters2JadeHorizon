@@ -1619,9 +1619,9 @@
     }
   }
   @container crew (max-height: 18.6rem) {
-    /* The menu opens the crew's page as well, so its door makes way for a
-       third face. With more captains than that, the door tells how many. */
-    .pm-crew-list:has(> :nth-child(3))
+    /* The menu opens the crew's page as well, so its door can make room
+       for the next face or the Invite button. Keep it if it shows a count. */
+    .pm-crew-list:has(> :nth-child(2))
       + .pm-crew-doors
       > :first-child:not(:last-child, :has(> .pm-crew-count)) {
       @apply sr-only;
@@ -1634,13 +1634,7 @@
       }
     }
   }
-  @container crew (max-height: 14rem) {
-    /* The code to copy is in the bar at the top as well. */
-    [data-layout="rail"]
-      .pm-crew-list
-      > :nth-child(n + 3):has(> .pm-crew-invite) {
-      display: none;
-    }
+  @container crew (max-height: 15.5rem) {
     [data-layout="rail"] .pm-crew-list:has(> :nth-child(3)) {
       gap: 0.3rem;
       .pm-crew-face {
@@ -1649,9 +1643,20 @@
       }
     }
   }
+  @container crew (max-height: 14rem) {
+    [data-layout="rail"] .pm-crew-name {
+      @apply sr-only;
+    }
+    /* The code to copy is in the bar at the top as well. */
+    [data-layout="rail"]
+      .pm-crew-list
+      > :nth-child(n + 3):has(> .pm-crew-invite) {
+      display: none;
+    }
+  }
   /* The fleet's line above it leaves the lowest phones this much. */
   @container crew (max-height: 11.8rem) {
-    [data-layout="rail"] .pm-crew-glass:has(> .pm-crew-list > :nth-child(3)) {
+    [data-layout="rail"] .pm-crew-glass:has(> .pm-crew-list > :nth-child(2)) {
       gap: 0.2rem;
       padding-block: 0.4rem 0.2rem;
       > .pm-crew-list {

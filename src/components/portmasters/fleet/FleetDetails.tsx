@@ -1,9 +1,5 @@
 "use client";
 
-// The Fleet window the dock's Fleet button opens: the fleet at a glance,
-// and beside it one page for each kind of fleet business, which live in
-// FleetPages.tsx. Where there is no width for both, the glance becomes the
-// first page.
 import { useRef, useState, type ReactNode } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { BookOpen, Landmark } from "lucide-react";
@@ -46,22 +42,19 @@ import {
   type Bilingual,
   type FleetDesk,
   type FleetDeskPage,
-  type FleetEvent,
   type FleetLocale,
   type FleetState,
   type FleetTalentId,
   type FleetTidingOptionId,
 } from "@/lib/game/fleet";
 
-// "No Ensign" or "IV · Empty Coffers", for the picker and the window.
 export function ensignLabel(level: number, locale: FleetLocale): string {
   if (level <= 0) return fleetText(FLEET_UI.ensignNone, locale);
   const name = fleetEnsignName(level);
-  return `${fleetEnsignRoman(level)} · ${name ? fleetText(name, locale) : ""}`;
+  const number = locale === "zh" ? level : fleetEnsignRoman(level);
+  return `${number} · ${name ? fleetText(name, locale) : ""}`;
 }
 
-// The mark on a page, or on the Fleet button, with something this captain
-// can do now.
 export function WaitingDot() {
   return <span aria-hidden className="pm-fleet-dot" />;
 }
@@ -71,7 +64,6 @@ type Page = "fleet" | FleetDeskPage | "log";
 type BoardProps = {
   state: FleetState;
   desk: FleetDesk;
-  feed: FleetEvent[];
   // What the fleet owes at this leg's Assessment.
   due: number;
   locale: FleetLocale;
@@ -133,7 +125,7 @@ export function FleetDetails({
 // Mounted each time the window opens, so it opens on the page where
 // something waits, and otherwise on the first.
 function FleetBoard(props: BoardProps) {
-  const { state, desk, feed, locale, myUserId, game, error } = props;
+  const { state, desk, locale, myUserId, game, error } = props;
   const tx = (entry: Bilingual) => fleetText(entry, locale);
   // Room for the glance and a page side by side: a laptop, a tablet, and a
   // phone held sideways, unless the text is set large.
@@ -205,6 +197,7 @@ function FleetBoard(props: BoardProps) {
           <TabsPrimitive.Content value="trade">
             <TradePage
               state={state}
+              due={props.due}
               game={game}
               desk={desk}
               locale={locale}
@@ -224,7 +217,7 @@ function FleetBoard(props: BoardProps) {
             />
           </TabsPrimitive.Content>
           <TabsPrimitive.Content value="log">
-            <LogPage state={state} feed={feed} locale={locale} />
+            <LogPage state={state} locale={locale} />
           </TabsPrimitive.Content>
         </div>
       </div>
@@ -232,8 +225,6 @@ function FleetBoard(props: BoardProps) {
   );
 }
 
-// How the fleet stands: the voyage's legs, the Treasury against this leg's
-// Tribute, the figures that decide the voyage, and who is sailing.
 function FleetGlance({
   state,
   due,

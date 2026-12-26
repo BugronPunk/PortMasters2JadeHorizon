@@ -8,14 +8,18 @@ import {
   RECIPES,
   WAGES,
   countedGood,
+  type WorkerTypeId,
 } from "@/lib/game/constants";
 import {
   assignTask,
   batchSize,
+  canCraft,
+  canPay,
   fireWorker,
   goodsShort,
   hireQuote,
   hireWorker,
+  kilnDoubleChance,
   startPhase2,
 } from "@/lib/game/engine";
 import { unlockedProducts, unlockedWorkerTypes } from "@/lib/game/pools";
@@ -28,18 +32,16 @@ import { Term } from "../../Term";
 import { GoodTile } from "../../shared";
 import { PhaseHeader, ReadyFooter, type PhaseSync } from "./PhaseShared";
 
-// "2 Hemp, 1 Silk": what one piece of a good takes to make.
 function recipeText(good: string, locale: Locale) {
   return Object.entries(RECIPES[good]?.materials ?? {})
-    .map(([m, a]) => `${a} ${localeName(m, ITEM_NAMES_ZH, locale)}`)
+    .map(([m, a]) =>
+      locale === "zh"
+        ? `${a} 份${ITEM_NAMES_ZH[m]}`
+        : `${a} ${countedGood(m, a)}`,
+    )
     .join(locale === "zh" ? "、" : ", ");
 }
 
-/**
- * The workshops. Each trade has one card with everything about it: what it can
- * make out of what, who is aboard, and what they are at. A recipe is the
- * button that gives the next idle artisan that task.
- */
 export function WorkerMgmt({
   game,
   ctx,
@@ -55,23 +57,14 @@ export function WorkerMgmt({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // Driven by the roster rather than three hardcoded artisans, so the
-  // Coppersmith and Potter a charter brings are hirable, payable, and
-  // assignable the moment they unlock, with no further edits here. Each
-  // type's craftable goods are derived from the recipes that name it, which
-  // is also what keeps the Master's inherited weaver goods correct.
   const openProducts = unlockedProducts(game, game.currentRound);
   const roster = unlockedWorkerTypes(game, game.currentRound).map((w) => ({
     ...w,
     list: game.workers[w.id] ?? [],
-    tasks: openProducts.filter((p) => {
-      const owner = RECIPES[p]?.worker_type;
-      return owner === w.id || (w.id === "master" && owner === "weaver");
-    }),
+    tasks: openProducts.filter((p) => canCraft(w.id, p)),
   }));
   const working = roster.some((r) => r.list.some((w) => w.task));
 
-  // Each step of the round and what it does to an artisan's work.
   const cycle = [
     {
       mark: "🧷",
@@ -101,8 +94,8 @@ export function WorkerMgmt({
         title={zh ? "工坊" : "The workshops"}
         lead={
           zh
-            ? "为每位匠人分配任务。材料立即消耗，成品和工钱都在结算时处理。"
-            : "Give each artisan a task. Materials are used now, goods arrive at Settlement."
+            ? "分配任务时立即消耗材料，成品在交易结束后入舱。结算时，空闲匠人也要领工钱。"
+            : "Assignments use materials now. Goods arrive after trade. At Settlement, even idle artisans draw wages."
         }
       />
 
@@ -123,8 +116,6 @@ export function WorkerMgmt({
         ))}
       </ul>
 
-      {/* Known by heart after the first goods have come in, and from then on
-          only there where it costs no room. */}
       <ol
         className="pm-cycle pm-ink"
         data-new={game.currentRound <= 2 || undefined}
@@ -170,7 +161,7 @@ function TradeCard({
 }: {
   game: GameState;
   act: Act;
-  type: string;
+  type: WorkerTypeId;
   icon: string;
   name: string;
   // The English label, which is the glossary's key.
@@ -180,22 +171,19 @@ function TradeCard({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // What a hire would draw. A trade already aboard draws the same.
-  const cost = hireQuote(game, type as Parameters<typeof hireQuote>[1]);
+  const cost = hireQuote(game, type);
+  const affordable = canPay(game, cost);
   const idle = list.filter((w) => !w.task);
   const skilled = list.filter((w) => w.isSkilled).length;
   // The one to let go is idle, and one still learning before a skilled one.
   const spare = list.findIndex((w) => !w.task && !w.isSkilled);
   const leaves = spare >= 0 ? spare : list.findIndex((w) => !w.task);
-  const about =
-    list.length === 0
-      ? [zh ? `每回合 ${cost} 金币` : `${cost} Gold a round`]
-      : [
-          zh ? `${list.length} 位在船` : `${list.length} aboard`,
-          skilled > 0 && (zh ? `${skilled} 位熟练` : `${skilled} skilled`),
-          idle.length > 0 &&
-            (zh ? `${idle.length} 位空闲` : `${idle.length} idle`),
-        ].filter(Boolean);
+  const about = [
+    zh ? `本回合每人 ${cost} 金币` : `${cost} Gold each this round`,
+    list.length > 0 && (zh ? `${list.length} 位在船` : `${list.length} aboard`),
+    skilled > 0 && (zh ? `${skilled} 位熟练` : `${skilled} skilled`),
+    idle.length > 0 && (zh ? `${idle.length} 位空闲` : `${idle.length} idle`),
+  ].filter(Boolean);
   return (
     <section
       className={`pm-artisan pm-sheet pm-trade pm-artisan-${type}`}
@@ -217,6 +205,7 @@ function TradeCard({
           <li key={good}>
             <Recipe
               game={game}
+              type={type}
               good={good}
               list={list}
               onStart={() => act((g, l) => assignTask(g, type, good, l))}
@@ -228,13 +217,18 @@ function TradeCard({
         <Button
           size="card"
           variant={list.length > 0 ? "secondary" : "default"}
+          disabled={!affordable}
           onClick={() => act((g, l) => hireWorker(g, type, l))}
         >
-          {list.length > 0
+          {!affordable
             ? zh
-              ? `再雇${name}，${cost} 金币`
-              : `Hire another, ${cost} Gold`
-            : `${uiString("hire", locale)}${zh ? "" : " "}${name}`}
+              ? `还差 ${cost - game.money} 金币才能雇佣`
+              : `Need ${cost - game.money} more Gold to hire`
+            : list.length > 0
+              ? zh
+                ? `再雇${name}`
+                : "Hire another"
+              : `${uiString("hire", locale)}${zh ? "" : " "}${name}`}
         </Button>
         {leaves >= 0 && (
           <Button
@@ -242,7 +236,12 @@ function TradeCard({
             variant="ghost"
             className="text-vermilion-ink hover:bg-vermilion/10 hover:text-vermilion-ink"
             disabled={game.money < WAGES[type]}
-            onClick={() => act((g, l) => fireWorker(g, type, leaves, l))}
+            onClick={() =>
+              act((g, l) => {
+                if (g.workers[type][leaves]?.task === null)
+                  fireWorker(g, type, leaves, l);
+              })
+            }
           >
             {zh ? `辞退，${WAGES[type]} 金币` : `Dismiss, ${WAGES[type]} Gold`}
           </Button>
@@ -252,15 +251,15 @@ function TradeCard({
   );
 }
 
-// What goes in, what comes out, and where it stands: at work, ready to start,
-// or what is in the way.
 function Recipe({
   game,
+  type,
   good,
   list,
   onStart,
 }: {
   game: GameState;
+  type: WorkerTypeId;
   good: string;
   list: Worker[];
   onStart: () => void;
@@ -268,6 +267,8 @@ function Recipe({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const next = list.find((w) => !w.task);
+  const amount = batchSize(game, next ?? type);
+  const chance = Math.round(kilnDoubleChance(game, good) * 100);
   const busy = list.filter((w) => w.task === good);
   const made = busy.reduce((n, w) => n + batchSize(game, w), 0);
   const materials = Object.entries(RECIPES[good].materials);
@@ -278,31 +279,27 @@ function Recipe({
   const open = next !== undefined && short.length === 0;
   const name = localeName(good, ITEM_NAMES_ZH, locale);
   const says =
-    busy.length > 0
+    short.length > 0
       ? zh
-        ? `正在制作 ${made} 件`
-        : `${made} on the way`
-      : short.length > 0
+        ? `还缺${short.map(({ m, n }) => ` ${n} 件${localeName(m, ITEM_NAMES_ZH, locale)}`).join("、")}`
+        : `Needs ${short.map(({ m, n }) => `${n} more ${countedGood(m, n)}`).join(" and ")}`
+      : list.length === 0
         ? zh
-          ? `还缺${short.map(({ m, n }) => ` ${n} 件${localeName(m, ITEM_NAMES_ZH, locale)}`).join("、")}`
-          : `Needs ${short.map(({ m, n }) => `${n} more ${countedGood(m, n)}`).join(" and ")}`
-        : list.length === 0
+          ? "雇佣匠人后即可开工"
+          : "Hire an artisan to start"
+        : next
           ? zh
-            ? "材料已备齐"
-            : "Materials are aboard"
-          : next
-            ? zh
-              ? "开始制作"
-              : "Give this task"
-            : zh
-              ? "人手都在忙"
-              : "Everyone is busy";
+            ? "开始制作"
+            : "Give this task"
+          : zh
+            ? "人手都在忙"
+            : "Everyone is busy";
   return (
     <button
       type="button"
       className="pm-recipe"
       data-busy={busy.length > 0 || undefined}
-      data-short={(short.length > 0 && busy.length === 0) || undefined}
+      data-short={short.length > 0 || undefined}
       aria-disabled={!open || undefined}
       onClick={() => open && onStart()}
     >
@@ -316,7 +313,7 @@ function Recipe({
         <ArrowRight aria-hidden />
         <span className="pm-counted">
           <GoodTile item={good} />
-          <span aria-hidden>{made || (next ? batchSize(game, next) : 1)}</span>
+          <span aria-hidden>{amount}</span>
         </span>
       </span>
       <span className="pm-recipe-what">
@@ -329,6 +326,29 @@ function Recipe({
               : `, takes ${recipeText(good, locale)}`}
           </span>
         </strong>
+        {made > 0 && (
+          <span>
+            {zh
+              ? `正在制作${chance ? "至少" : ""} ${made} 件`
+              : `${chance ? "At least " : ""}${made} on the way`}
+          </span>
+        )}
+        <span className={made || amount > 1 ? undefined : "sr-only"}>
+          {next
+            ? zh
+              ? `下一批 ${amount} 件`
+              : `Next batch makes ${amount}`
+            : zh
+              ? `新雇匠人每批 ${amount} 件`
+              : `New hire makes ${amount} per batch`}
+        </span>
+        {chance > 0 && (
+          <span>
+            {zh
+              ? `每批有 ${chance}% 概率翻倍`
+              : `${chance}% chance to double each batch`}
+          </span>
+        )}
         <span>{says}</span>
       </span>
     </button>

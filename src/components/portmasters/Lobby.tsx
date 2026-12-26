@@ -5,7 +5,6 @@ import {
   Anchor,
   CalendarDays,
   House,
-  Loader2,
   MessageCircle,
   Ship,
   Users,
@@ -35,12 +34,12 @@ import {
 } from "@/lib/game/legacy";
 import { dailyDateLabel } from "@/lib/game/daily";
 import { guideText } from "@/lib/game/manual";
-import { checkInStatus, type CheckInStatus } from "@/lib/game/checkin";
+import type { CheckInStatus } from "@/lib/game/checkin";
 import { skyOver } from "@/lib/seaView";
 import { useUtcDay } from "@/lib/useUtcDay";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { translate, uiString } from "@/lib/i18n/strings";
 import { AlmanacBook } from "./AlmanacBook";
 import { ChatPanel } from "./ChatPanel";
 import { DirectMessages } from "./DirectMessages";
@@ -61,9 +60,6 @@ import { TextModal } from "./game/GameModals";
 import { SeaView } from "./game/SeaView";
 import { Avatar, EmptyState, OnlineDot } from "./shared";
 
-// The panels of the lobby that can take turns: harbors to join, what the day
-// brings, who is about, and the conversation. On a phone the ways to set out
-// are one more.
 type LobbyTab = "home" | "harbors" | "daily" | "crew" | "chat";
 
 export function Lobby({
@@ -77,25 +73,24 @@ export function Lobby({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const { socket, connected, authed, onlineUsers } = useRealtime(me);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [roomsError, setRoomsError] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const [legacy, setLegacy] = useState(DEFAULT_LEGACY_SUMMARY);
-  const [checkIn, setCheckIn] = useState<CheckInStatus>(() =>
-    checkInStatus({ checkInCount: 0, lastCheckInDate: null }),
-  );
+  const [reward, setReward] = useState<{
+    day: string;
+    status: CheckInStatus | null;
+  }>();
   const [claiming, setClaiming] = useState(false);
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(
     null,
   );
-  // Today's Daily Voyage and this captain's attempt at it.
   const [daily, setDaily] = useState<DailyResponse | null>(null);
   const [dailyBusy, setDailyBusy] = useState(false);
 
-  // At most one window is open over the lobby at a time.
   const [dialog, setDialog] = useState<
     | "chart"
     | "solo"
@@ -112,10 +107,6 @@ export function Lobby({
     onOpenChange: (open: boolean) => setDialog(open ? name : null),
   });
 
-  // Which panels are on screen. The ways to set out always are, except on a
-  // phone, where a panel takes their place. Wherever there is height for both,
-  // the day stands over the harbors, and who is about and the chat take the
-  // harbors' turn.
   const layout = useLayoutMode();
   const low = !useTallerThan(46);
   const phone = useUprightPhone();
@@ -130,15 +121,11 @@ export function Lobby({
 
   const dm = useDirectMessages(me.id);
 
-  // Harbor wide lobby chat, alongside the direct messages above.
   const [chatTab, setChatTab] = useState<"harbor" | "direct">("harbor");
   const [lobbyMessages, setLobbyMessages] = useState<ChatMessage[]>([]);
   const [lobbyLoading, setLobbyLoading] = useState(true);
 
-  // What arrived while its conversation was not on screen: a dot on the Chat
-  // tab, and the captains whose private message has not been opened yet.
   const [chatUnread, setChatUnread] = useState(false);
-  // The last thing said in the lobby, for the foot of the harbor list.
   const [latest, setLatest] = useState<ChatMessage | null>(null);
   const [dmUnread, setDmUnread] = useState<ReadonlySet<string>>(new Set());
   const chatShown = shows("chat");
@@ -191,9 +178,6 @@ export function Lobby({
     if (name === "direct") markRead(dm.target?.id);
   }
 
-  // The list reads itself again every few seconds without a word. Only a
-  // captain who asked for it sees the button turn, or a failed list go back to
-  // looking.
   const refreshRooms = useCallback(async (asked = false) => {
     if (asked) {
       setLoadingRooms(true);
@@ -211,9 +195,6 @@ export function Lobby({
   }, []);
 
   useEffect(() => {
-    // Kicked off on a timer rather than called straight from the effect body,
-    // which would count as a setState inside an effect
-    // (react-hooks/set-state-in-effect). loadingRooms already starts true.
     const kickoff = setTimeout(() => void refreshRooms(), 0);
     const t = setInterval(() => void refreshRooms(), 8000);
     return () => {
@@ -222,31 +203,28 @@ export function Lobby({
     };
   }, [refreshRooms]);
 
-  // A captain's Renown only ever changes when a voyage concludes (see
-  // maybeConcludeVoyage in src/server/realtime/conclusion.ts), which never happens
-  // while sitting in the lobby, so one fetch is enough, with no polling like
-  // the room list above. The check in opens again with each UTC day, so a
-  // lobby left open past midnight asks once more.
+  // Let an in flight claim settle before fetching the next UTC day.
   const day = useUtcDay();
+  const checkIn = reward?.day === day ? reward.status : undefined;
   useEffect(() => {
+    if (claiming || checkIn !== undefined) return;
     let alive = true;
     api
       .getLegacy()
       .then(({ legacy, checkIn }) => {
         if (alive) {
           setLegacy(legacy);
-          setCheckIn(checkIn);
+          setReward({ day, status: checkIn });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setReward({ day, status: null });
+      });
     return () => {
       alive = false;
     };
-  }, [day]);
+  }, [day, checkIn, claiming]);
 
-  // Today's Daily Voyage card. The day is fixed by the server's
-  // UTC clock, so one fetch a day is the whole truth until tomorrow; a
-  // failed fetch simply leaves the card out rather than blocking the Lobby.
   useEffect(() => {
     let alive = true;
     api
@@ -260,8 +238,6 @@ export function Lobby({
     };
   }, [day]);
 
-  // Seed the lobby wide harbor chat with its recent history. Live messages
-  // arrive over the socket from here on.
   useEffect(() => {
     let alive = true;
     api
@@ -280,16 +256,14 @@ export function Lobby({
     };
   }, []);
 
-  // Claim today's Daily Check In. The server is the source of truth for the
-  // day math and the guard against a second claim, so we just render whatever
-  // state it returns, claimed or not, and say so in the window itself.
   async function claimCheckIn() {
+    if (!checkIn?.canClaimToday || claiming) return;
     setClaiming(true);
     setCheckInResult(null);
     try {
       const res = await api.checkIn();
       setLegacy(res.legacy);
-      setCheckIn(res.checkIn);
+      setReward({ day, status: res.checkIn });
       if (res.claimed) {
         setCheckInResult({
           tone: "gold",
@@ -316,13 +290,7 @@ export function Lobby({
     }
   }
 
-  // Renown for every other captain currently shown in "Captains Online"
-  // below, fetched as one batch rather than one request per captain (see
-  // POST /api/legacy/batch). Keyed on the *set* of online ids, not the
-  // onlineUsers array itself, since that array gets a new reference on
-  // every presence:update broadcast (anyone, anywhere, connecting or
-  // switching rooms), most of which don't actually add or remove anyone
-  // from this list.
+  // Refetch only when the set of online captains changes.
   const [otherLegacies, setOtherLegacies] = useState<
     Record<string, CaptainLegacySummary>
   >({});
@@ -357,9 +325,6 @@ export function Lobby({
       uiString("harbor_master_silent", "zh"),
     );
 
-  // Sailing the day's voyage starts its one attempt. A refusal
-  // refreshes the card so the reason (already sailed, already under way)
-  // lands with the current truth rather than a stale button.
   async function startDaily() {
     if (!daily || dailyBusy) return;
     setDailyBusy(true);
@@ -392,14 +357,14 @@ export function Lobby({
     }
   }
 
-  async function enterRoom(room: RoomSummary) {
-    // A second harbor pressed while the first is still answering would leave
-    // the captain seated in both.
+  async function enterRoom(room: RoomSummary, matched = false) {
     if (joining !== null) return;
     setJoining(room.id);
     try {
-      // Ensure membership (idempotent) then enter.
-      const { room: joined } = await api.joinRoomById(room.id);
+      // A Quick Start seat is already reserved. Joining again could undo a cancellation.
+      const { room: joined } = matched
+        ? await api.getRoom(room.id)
+        : await api.joinRoomById(room.id);
       onEnterRoom(joined);
     } catch (e) {
       toast.error(zh ? "无法进入那座港口" : "Could not enter that harbor", {
@@ -410,10 +375,12 @@ export function Lobby({
     }
   }
 
-  const quickStart = useQuickStart(enterRoom, (e) =>
-    toast.error(t("quick_start_failed"), {
-      description: noAnswer(e),
-    }),
+  const quickStart = useQuickStart(
+    (room) => enterRoom(room, true),
+    (e) =>
+      toast.error(t("quick_start_failed"), {
+        description: noAnswer(e),
+      }),
   );
 
   function openDm(user: PublicUser) {
@@ -477,17 +444,13 @@ export function Lobby({
       <HomeBar
         me={me}
         renown={renown}
-        checkInWaiting={checkIn.canClaimToday}
+        checkInWaiting={checkIn?.canClaimToday ?? false}
         onAlmanac={() => setDialog("almanac")}
         onCheckIn={openCheckIn}
         onCaptain={() => setDialog("legacy")}
         onSignOut={onLogout}
       />
 
-      {/* The name and the ways to set out at one edge, what is going on at the
-          other, and the harbor between them. A phone shows one of the two at a
-          time. Every panel stays mounted out of view, so the chat never loses
-          a message to a tab switch. */}
       <main className="pm-lobby">
         <section
           className="pm-home-lead"
@@ -540,8 +503,6 @@ export function Lobby({
             />
           </section>
 
-          {/* Where the harbors stand open beside everything else, their own
-              foot is the way to the chat. */}
           {!(paired && openPanel === "harbors") && (
             <PanelNav
               label={zh ? "大厅面板" : "Lobby panels"}
@@ -616,7 +577,6 @@ export function Lobby({
             )}
           </section>
 
-          {/* Who is about, and the two ways to talk to them. */}
           <aside
             data-slot-name="crew"
             hidden={!shows("crew")}
@@ -697,19 +657,13 @@ export function Lobby({
                 forceMount
                 className="min-h-0 data-[state=inactive]:hidden"
               >
-                {lobbyLoading ? (
-                  <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" aria-hidden />
-                    {zh ? "加载中…" : "Loading…"}
-                  </div>
-                ) : (
-                  <ChatPanel
-                    socket={socket}
-                    me={me}
-                    mode="lobby"
-                    initialMessages={lobbyMessages}
-                  />
-                )}
+                <ChatPanel
+                  socket={socket}
+                  me={me}
+                  mode="lobby"
+                  loading={lobbyLoading}
+                  initialMessages={lobbyMessages}
+                />
               </TabsContent>
               <TabsContent
                 value="direct"
@@ -759,21 +713,19 @@ export function Lobby({
         legacy={legacy}
         onOpenAlmanac={() => setDialog("almanac")}
       />
-      {/* The Almanac opens from the Captain's Legacy card. */}
       <AlmanacBook {...windowProps("almanac")} />
       <CheckInDialog
         {...windowProps("checkin")}
         checkIn={checkIn}
         claiming={claiming}
         result={checkInResult}
+        onRetry={() => setReward(undefined)}
         onClaim={() => void claimCheckIn()}
       />
     </div>
   );
 }
 
-// A captain in the online list. Every row but your own opens a private
-// conversation with that captain.
 function CaptainRow({
   captain,
   harbor,
@@ -783,7 +735,6 @@ function CaptainRow({
   onMessage,
 }: {
   captain: PublicUser & { roomId?: string | null };
-  // The harbor they are in, when it is one this list knows.
   harbor?: RoomSummary;
   isMe: boolean;
   legacy?: CaptainLegacySummary;
@@ -792,7 +743,7 @@ function CaptainRow({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const body = (
     <>
       <span className="relative shrink-0">

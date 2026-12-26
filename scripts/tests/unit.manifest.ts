@@ -1,11 +1,3 @@
-// Unit tests for the Harbor Manifest features as they are built.
-//
-// Each suite covers the pure rules behind one remaining manifest entry,
-// with no server, database or browser. Quick Start Match's harbor
-// eligibility and choice rule lives here; the live queue wiring is
-// covered end to end in scripts/tests/e2e/scenarios/quickStart.ts.
-//
-// Run with: npx tsx scripts/tests/unit.manifest.ts
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
 import {
@@ -38,7 +30,23 @@ import {
   clampAgeLenderRenown,
   clampAgeTraderTrades,
 } from "../../src/lib/game/ages";
-import { createInitialGameState } from "../../src/lib/game/types";
+import {
+  CHART_TRAIT_INFO,
+  createInitialGameState,
+} from "../../src/lib/game/types";
+import { guideText, tipsText, tutorialSteps } from "../../src/lib/game/manual";
+import { DIFFICULTY_ORDER } from "../../src/lib/game/difficulty";
+import { GLOSSARY } from "../../src/lib/game/glossary";
+import { GLOSSARY_ZH } from "../../src/lib/game/glossary.zh";
+import {
+  ALMANAC_ENTRIES,
+  ALMANAC_UNLOCK_SCHEDULE,
+  ALMANAC_UNLOCK_SCHEDULE_ZH,
+  almanacProgress,
+  almanacText,
+  mergeAlmanac,
+  parseAlmanac,
+} from "../../src/lib/game/almanac";
 import {
   acceptBarterOffer,
   brokersFavorCommission,
@@ -94,6 +102,8 @@ test("private, started, solo and daily harbors are never eligible", () => {
     [{ started: true }, "started"],
     [{ solo: true }, "solo"],
     [{ dailyKey: "2026-12-14" }, "daily"],
+    [{ chartered: true }, "chartered"],
+    [{ memberCount: 2.5 }, "invalid roster size"],
     [{ memberCount: 0 }, "empty"],
   ];
   for (const [overrides, label] of cases) {
@@ -131,6 +141,16 @@ test("the fullest eligible harbor is preferred, oldest breaks ties", () => {
     "one",
     "expected the room with fewer than four captains",
   );
+});
+
+test("tied creation times give the same Quick Start result in either query order", () => {
+  const rooms = [
+    candidate({ id: "b", createdAt: new Date(1000) }),
+    candidate({ id: "a", createdAt: 1000 }),
+    candidate({ id: "c", createdAt: "invalid" }),
+  ];
+  assertEqual(pickQuickStartRoom(rooms)?.id, "a", "first order");
+  assertEqual(pickQuickStartRoom(rooms.reverse())?.id, "a", "second order");
 });
 
 test("no eligible harbor returns null", () => {
@@ -542,6 +562,8 @@ test("Age of the Broker lightens the Broker's Favor commission by a quarter", ()
     "expected the quote without an age to stay unchanged",
   );
   const logs: LogLine[] = [];
+  a.phase = 2;
+  b.phase = 2;
   completeOrder(a, 0, logs, "broker");
   completeOrder(b, 0, logs);
   assert(
@@ -655,6 +677,107 @@ test("a row reads correctly from either captain's side, including ties", () => {
     null,
     "expected no row to render nothing",
   );
+});
+
+suite("English and Chinese reference material");
+
+test("a page recorded as used without a sighting is visible and repaired on merge", () => {
+  const key = "module:salvage_crane";
+  const raw = JSON.stringify({ used: [key, "module:obsolete"] });
+  assert(almanacProgress(raw).seen.has(key), "chosen page is visible");
+  const merged = parseAlmanac(mergeAlmanac(raw, [], []));
+  assertEqual(merged.seen.join(), key, "known page saved as seen");
+  assertEqual(merged.used.join(), key, "choice retained");
+});
+
+function checkLanguages(label: string, en: string, zh: string) {
+  const plain = (text: string) =>
+    text.replace(/<[^>]+>|&nbsp;|&amp;/g, " ").trim();
+  const english = plain(en);
+  const chinese = plain(zh);
+  const stray = chinese
+    .replace(/Ctrl\+(?:Enter|S|R)|F1|\b[IV]{1,4}\b/g, "")
+    .match(/[a-z]+/i);
+  assert(!!english && !/\p{Script=Han}/u.test(english), `${label}: ${english}`);
+  assert(!!chinese && !stray, `${label}: ${stray?.[0] ?? "empty"}`);
+  assert(
+    !/undefined|null|NaN/.test(english + chinese),
+    `${label}: missing value`,
+  );
+}
+
+test("guide, tips and tutorial match each voyage and stay in their selected language", () => {
+  for (const difficulty of DIFFICULTY_ORDER)
+    for (const mode of ["classic", "horizon"] as const)
+      for (const solo of [false, true]) {
+        const label = `${difficulty} ${mode} ${solo ? "solo" : "shared"}`;
+        for (const text of [guideText, tipsText])
+          checkLanguages(
+            label,
+            text(difficulty, mode, solo, "en"),
+            text(difficulty, mode, solo, "zh"),
+          );
+        const en = tutorialSteps(difficulty, mode, solo, "en");
+        const zh = tutorialSteps(difficulty, mode, solo, "zh");
+        assertEqual(en.length, zh.length, label);
+        en.forEach((step, i) => {
+          checkLanguages(label, step.title, zh[i].title);
+          checkLanguages(label, step.content, zh[i].content);
+          if (solo) {
+            assert(!step.content.includes("barter for"), label);
+            assert(!zh[i].content.includes("靠易物"), label);
+          }
+        });
+        for (const locale of ["en", "zh"] as const) {
+          const guide = guideText(difficulty, mode, solo, locale);
+          const threshold = locale === "en" ? "reaches 500" : "达到 500";
+          assertEqual(guide.includes(threshold), !solo, label);
+          assertEqual(
+            /\n\n📣 (Word on the Docks|码头传闻)/.test(guide),
+            !solo,
+            label,
+          );
+          if (mode !== "horizon") continue;
+          for (const trait of Object.values(CHART_TRAIT_INFO)) {
+            const desc = locale === "en" ? trait.desc : trait.descZh;
+            assert(!!desc && guide.includes(desc), `${label}: ${trait.name}`);
+          }
+          assert(
+            guide.includes(locale === "en" ? "25 Reputation" : "25 点声望"),
+            label,
+          );
+        }
+      }
+});
+
+test("every glossary term, Almanac page and unlock level has localized copy", () => {
+  for (const term of new Set([
+    ...Object.keys(GLOSSARY),
+    ...Object.keys(GLOSSARY_ZH),
+  ])) {
+    checkLanguages(term, GLOSSARY[term], GLOSSARY_ZH[term]);
+  }
+  for (const { key } of ALMANAC_ENTRIES) {
+    const en = almanacText(key, "en");
+    const zh = almanacText(key, "zh");
+    checkLanguages(key, en.name, zh.name);
+    checkLanguages(key, en.summary, zh.summary);
+    assert(zh.name !== "未知条目", key);
+  }
+  assertEqual(
+    ALMANAC_UNLOCK_SCHEDULE.length,
+    ALMANAC_UNLOCK_SCHEDULE_ZH.length,
+    "levels",
+  );
+  ALMANAC_UNLOCK_SCHEDULE.forEach((line, i) =>
+    checkLanguages(`Renown ${i + 1}`, line, ALMANAC_UNLOCK_SCHEDULE_ZH[i]),
+  );
+  assertEqual(
+    almanacText("module:obsolete", "zh").name,
+    "未知条目",
+    "old module",
+  );
+  assertEqual(almanacText("port:旧港", "en").name, "Unknown entry", "old port");
 });
 
 const ok = summary();

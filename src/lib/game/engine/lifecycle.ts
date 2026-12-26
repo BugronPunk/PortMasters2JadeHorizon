@@ -1,24 +1,10 @@
-// The voyage's spine: round end, phase transitions, and how a voyage
-// begins, concludes and restarts.
-//
-// This module orchestrates: it calls the subsystems in order and moves
-// state.phase along, which is why it imports from nearly every sibling and
-// none of them import back.
-//
-// nextPhase advances a captain one step; snapToCheckpoint drops a captain
-// straight onto a given round and phase, so a mid voyage joiner lands where
-// everyone else already is.
 import type { LogLine } from "../logEntry";
 import {
   MERCHANT_RATINGS,
   type MerchantRating,
   type OriginId,
 } from "../constants";
-import {
-  DEFAULT_DIFFICULTY,
-  type Difficulty,
-  type VoyageMode,
-} from "../difficulty";
+import type { Difficulty, VoyageMode } from "../difficulty";
 import {
   createInitialGameState,
   isResumablePhase,
@@ -40,7 +26,7 @@ import {
   spendJadeCicada,
   startCharting,
   takeCurio,
-  termsOffered,
+  openingAssessmentLine,
 } from "./horizon";
 import { startPhase1 } from "./market";
 import { startPhase2 } from "./orders";
@@ -54,19 +40,10 @@ import {
 } from "./pricing";
 import { payMaintenance, payWages, processProduction } from "./workers";
 
-// ctx is optional on the two settlement entry points so the
-// chart's seed stream can be reached from the UI without forcing every
-// existing test call site to grow an argument. Without it the chart falls
-// back to its own fixed seed, which is still deterministic.
 function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   logs.push({ key: "round.header", params: { round: state.currentRound } });
   logs.push({ key: "round.revenue", params: { gold: state.roundRevenue } });
-  // roundCosts is already the round's whole bill: every purchase, every
-  // order's freight, and the wages and maintenance paid in Phase 3 each add
-  // to it as they happen. Do not add wages and maintenance on top again: that
-  // would overstate this total and shrink the profit income tax is charged
-  // on. Freight is the part no other ledger field tracks, so it is whatever
-  // the other three leave.
+  // Wages and maintenance are included in roundCosts. Freight is the residual.
   const totalCost = state.roundCosts;
   const freight =
     totalCost -
@@ -81,8 +58,6 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   });
   logs.push({ key: "round.materials", params: { gold: state.materialCosts } });
   logs.push({ key: "round.freight", params: { gold: freight } });
-  // Only shown when a Tiding loss or a temple purchase landed this round, so
-  // the familiar four line ledger is unchanged for every other captain.
   if (state.otherCosts > 0)
     logs.push({ key: "round.otherCosts", params: { gold: state.otherCosts } });
   logs.push({ key: "round.wages", params: { gold: state.workerWages } });
@@ -92,23 +67,16 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   if (tax > 0) {
     state.money -= tax;
     state.incomeTaxPaid += tax;
-    // The rate charged: the nominal rate with the module scales applied, so a
-    // captain reads the percentage that was taken, e.g. 12% under Smuggler's
-    // Hold. Flooring the tax to whole Gold can move tax / preTax off this
-    // figure, so the log reads the rate itself rather than dividing.
-    const rate = Math.round(
-      incomeTaxRate(state) * incomeTaxModuleFactor(state) * 100,
+    // Log the actual rate before rounding the charge to whole Gold.
+    const rate = Number(
+      (incomeTaxRate(state) * incomeTaxModuleFactor(state) * 100).toFixed(1),
     );
     logs.push({ key: "tax.income", params: { percent: rate, gold: tax } });
   } else if (preTax > 0 && lacquerLedgerWaives(state))
     logs.push({ key: "tax.lacquer" });
   else if (preTax > 0 && cicadaWaives(state)) logs.push({ key: "tax.cicada" });
-  // A profit this small rounds down to no tax at all, which is not the same as
-  // having made none.
   else if (preTax > 0) logs.push({ key: "tax.tooSmall" });
   else logs.push({ key: "tax.noProfit" });
-  // vatPaid runs for the whole voyage (the endgame adds it to the total
-  // taxes paid), so it is labeled as the running total it is.
   if (state.vatPaid > 0)
     logs.push({ key: "tax.vatSoFar", params: { gold: state.vatPaid } });
 
@@ -116,6 +84,9 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   clearRoundLedger(state);
   state.currentRound++;
   if (state.currentRound > state.maxRounds) {
+    // There is no next Sea Chart to expire the final stop's Temple locks.
+    state.templeUsedRound = null;
+    state.templeRiteRound = null;
     settleOutstandingDebts(state, logs);
     endGame(state, logs);
     return;
@@ -124,15 +95,10 @@ function endRound(state: GameState, logs: LogLine[], ctx?: GameContext) {
   carryWind(state, blowing);
   state.phase = 0;
   clearRoundBoards(state);
-  // A Horizon round opens on the Sea Chart; choosing the port
-  // of call is what leads into the Boon draft.
   if (state.mode === "horizon") startCharting(state, logs, ctx);
   else startBoonDrafting(state, logs);
 }
 
-// Everything that belongs to one round alone: its Boon, its rumors and the
-// ledger its income tax is charged on. endRound closes a round with it, and a
-// laid up ship that rejoins the fleet in a later round starts clean with it.
 export function clearRoundLedger(state: GameState): void {
   state.modifierFlags = {};
   state.activeBoonId = null;
@@ -144,10 +110,10 @@ export function clearRoundLedger(state: GameState): void {
   state.maintenanceCosts = 0;
   state.materialCosts = 0;
   state.workerWages = 0;
+  state.roundProduction = {};
   state.otherCosts = 0;
 }
 
-// The round's two card boards and what was taken from each.
 export function clearRoundBoards(state: GameState): void {
   state.purchaseCount = 0;
   state.orderCount = 0;
@@ -158,6 +124,7 @@ export function clearRoundBoards(state: GameState): void {
 }
 
 export function completePhase2(state: GameState, logs: LogLine[]) {
+  if (state.phase !== 2) return;
   if (state.orderCount === 0) logs.push({ key: "trade.skipped" });
   else logs.push({ key: "trade.ended", params: { n: state.orderCount } });
   startPhase3(state, logs);
@@ -169,19 +136,9 @@ function startPhase3(state: GameState, logs: LogLine[]) {
   processProduction(state, logs);
 }
 
-// Pays wages then maintenance in one confirmed step (the financial aid
-// request, if a captain needed one, has already happened by the time this is
-// called), bankrupting only if either still can't be covered. Both bills wait
-// for the click so a captain can react before wages alone force a
-// bankruptcy.
-//
-// On a Horizon Voyage two things join the end of it. A Jade
-// Cicada aboard turns the first bankruptcy into a 0 Gold survival, covering
-// whatever is left of this settlement's bills. Then, on the last round of a
-// leg, the Imperial Assessment is settled: a failure that impounds ends the
-// voyage here, and a pass before the final leg offers a choice of curios
-// before the Shipyard.
+// Settle wages and maintenance before testing an Assessment.
 export function finishSettlement(state: GameState, logs: LogLine[]) {
+  if (state.phase !== 3 || state.gameOver) return;
   logs.push({ key: "crew.wagesHeader" });
   let saved = false;
   const wageResult = payWages(state, logs);
@@ -197,9 +154,6 @@ export function finishSettlement(state: GameState, logs: LogLine[]) {
     params: { round: state.currentRound },
   });
   if (saved) {
-    // The Cicada's creditors have already taken everything, so the round's
-    // maintenance is waived with the rest of the bills. Named in the log
-    // rather than left to a "no Gold left" line.
     logs.push({ key: "settlement.maintenanceWaived" });
   } else {
     const maintResult = payMaintenance(state, logs);
@@ -228,10 +182,7 @@ export function finishSettlement(state: GameState, logs: LogLine[]) {
   startPhase4(state, logs);
 }
 
-// Bankruptcy ends this captain's voyage immediately, exactly as an impound
-// does, so outstanding loans are settled here too. Without this call the
-// server never hears the loan close: the lender is never credited what the
-// purse could cover, and a Backer's pledge is neither returned nor called.
+// Both failure endings settle loans so lenders and backers receive the remaining funds.
 function goBankrupt(state: GameState, logs: LogLine[]) {
   settleOutstandingDebts(state, logs);
   state.gameOver = true;
@@ -239,14 +190,6 @@ function goBankrupt(state: GameState, logs: LogLine[]) {
   state.outcome = "bankrupt";
 }
 
-// A failed Assessment on Open Waters or Monsoon Season. The
-// voyage ends on the endgame screen with the impounded outcome, rather than in
-// a terminal phase of its own, so the server's roster and conclusion checks
-// (which know "endgame" and "bankruptcy") need nothing new to recognise it.
-// Loans are settled exactly as they would be at the end of the final round,
-// since the lender is owed the same either way.
-// Exported, unchanged, so a fleet that fails its shared Assessment
-// impounds each captain's ship through this same ending.
 export function impound(state: GameState, logs: LogLine[]) {
   logs.push({ key: "end.impounded" });
   settleOutstandingDebts(state, logs);
@@ -260,9 +203,6 @@ export function impound(state: GameState, logs: LogLine[]) {
   logs.push({ key: "divider" });
 }
 
-// Keeps the chosen curio and moves on to the Shipyard. A choice
-// that was never offered changes nothing. The Pilgrim's opening
-// choice is the one exception: it opens the voyage's first Sea Chart instead.
 export function chooseCurio(
   state: GameState,
   id: string,
@@ -277,10 +217,7 @@ export function chooseCurio(
   startPhase4(state, logs);
 }
 
-// Closes the Pilgrim's opening choice, whether a piece was
-// taken or the tray was empty. At the start of a voyage it opens the first
-// Sea Chart. A Pilgrim who joined a voyage already under way goes back to
-// the room's phase, which was set up before the choice was laid out.
+// A late Pilgrim resumes the room checkpoint after choosing a Curio.
 export function finishOriginDraft(
   state: GameState,
   logs: LogLine[],
@@ -292,6 +229,10 @@ export function finishOriginDraft(
   state.originDraftResume = null;
   if (resume !== null) {
     state.phase = resume;
+    if (resume === 5 && !state.boonChoices.length)
+      startBoonDrafting(state, logs);
+    if (resume === 2 && !state.customerCards.length)
+      startPhase2(state, ctx ?? { seedBase: state.seedBase }, logs);
     return;
   }
   startCharting(state, logs, ctx);
@@ -307,17 +248,12 @@ export function skipUpgrade(
   logs: LogLine[],
   ctx?: GameContext,
 ) {
+  if (state.phase !== 4 || state.gameOver) return;
   logs.push({ key: "shipyard.skipped" });
   endRound(state, logs, ctx);
 }
 
-// The single lookup behind both the Endgame log line below and the
-// Endgame screen's rating badge (see GamePhasePanel.tsx), so the two
-// never drift the way they briefly did before this was pulled out: the
-// screen was missing the "defaulted on a loan" case entirely, still
-// showing a captain's score tier as if nothing had happened.
-// MERCHANT_RATINGS is ordered highest threshold first, so the first
-// match scanning down the list is always the correct tier.
+// Ratings are ordered by descending score threshold.
 export function merchantRatingForScore(score: number): MerchantRating {
   return (
     MERCHANT_RATINGS.find((r) => score >= r.minScore) ??
@@ -328,8 +264,6 @@ export function merchantRatingForScore(score: number): MerchantRating {
 function endGame(state: GameState, logs: LogLine[]) {
   state.gameOver = true;
   state.phase = "endgame";
-  // The ending the server crowns and grants merits from. A
-  // default reaches this screen too, which is why it needs saying.
   state.outcome = state.defaultedDebt ? "defaulted" : "completed";
   logs.push({ key: "divider.spaced" });
   logs.push({ key: "end.title" });
@@ -354,9 +288,9 @@ export function restartGame(
   state: GameState,
   logs: LogLine[],
   startingGoldBonus: number = 0,
-  renownLevel: number = 1,
-  voyageEpoch: number = 0,
-  difficulty: Difficulty = DEFAULT_DIFFICULTY,
+  renownLevel: number = state.renownLevel,
+  voyageEpoch: number = state.voyageEpoch,
+  difficulty: Difficulty = state.difficulty,
   voyage: {
     mode?: VoyageMode;
     solo?: boolean;
@@ -364,71 +298,45 @@ export function restartGame(
     seal?: number;
     seedBase?: string;
     dailyKey?: string | null;
-  } = {
-    mode: state.mode,
-    solo: state.solo,
-    // A restart keeps the origin the captain sailed in with,
-    // the same way it keeps the room's tier; the lobby can change it before
-    // the next start.
-    origin: state.origin ?? undefined,
-  },
+  } = {},
 ) {
   const fresh = createInitialGameState(
     startingGoldBonus,
     renownLevel,
     voyageEpoch,
     difficulty,
-    // Preserve the captain's origin when the caller does not
-    // name a new one, so a room restart never quietly rerolls who they are.
-    // The seal and seed identity ride along for the same
-    // reason: a restart in a daily or sealed room must not quietly become an
-    // unsealed or reseeded voyage.
     {
-      ...voyage,
+      mode: voyage.mode ?? state.mode,
+      solo: voyage.solo ?? state.solo,
       origin: voyage.origin ?? state.origin ?? undefined,
       seal: voyage.seal ?? state.seal,
       seedBase: voyage.seedBase ?? state.seedBase,
-      dailyKey: voyage.dailyKey ?? state.dailyKey,
+      dailyKey:
+        voyage.dailyKey === undefined ? state.dailyKey : voyage.dailyKey,
     },
   );
+  // Optional effects (including Fleet hooks) can be absent on a fresh
+  // voyage. Drop them while keeping the state reference held by the UI.
+  for (const key of Object.keys(state))
+    if (!Object.hasOwn(fresh, key)) Reflect.deleteProperty(state, key);
   Object.assign(state, fresh);
   logs.length = 0;
   showWelcome(state, logs);
 }
 
-// The voyage setting sail: what every client runs when the room
-// starts. A Horizon Voyage rolls its Assessments and curio order first, and
-// announces where the assessor will be waiting.
 export function beginVoyage(
   state: GameState,
   ctx: GameContext,
   logs: LogLine[],
 ) {
+  if (state.phase !== 0 || state.gameOver) return;
   if (state.mode === "horizon") {
     rollHorizonVoyage(state, ctx);
-    // The chosen origin's loadout and rule take effect before
-    // the first chart is drawn, so its starting goods and Gold are already
-    // aboard when the first port is picked.
     applyOrigin(state, logs, ctx);
     logs.push({ key: "assessments.title" });
-    for (const a of state.assessments) {
-      if (a.terms?.other) {
-        const [first, second] = termsOffered(state, a);
-        logs.push({
-          key: "assessments.termsLine",
-          params: { round: a.round, final: a.final, first, second },
-        });
-        continue;
-      }
-      logs.push({
-        key: "assessments.line",
-        params: { round: a.round, final: a.final, demand: a.demand },
-      });
-    }
-    // The Pilgrim opens on a two curio choice instead of the
-    // chart; choosing one sails on into the chart below.
-    if (state.phase === "curio_draft") return;
-    // The first round opens on the chart too.
+    for (const a of state.assessments)
+      logs.push(openingAssessmentLine(state, a));
+    if (state.originCurioDraft) return;
     startCharting(state, logs, ctx);
     return;
   }
@@ -444,20 +352,12 @@ export function showWelcome(state: GameState, logs: LogLine[]) {
   logs.push({ key: "divider" });
 }
 
-// Leaves the chart for the Boon draft. With no port chosen it
-// sails with the first offered one, so a click can never strand the room on
-// a phase whose only exit is a choice.
-// A stop's Tiding is answered before the ship sails: a pending
-// story holds the helm, because its card is the one thing on this screen a
-// captain must read before the round begins. The Uncrowned
-// Emperor's choice of demand holds it the same way.
+// Use the first port if no course was chosen. Pending Tidings and terms block departure.
 export function setSail(state: GameState, logs: LogLine[]) {
   if (state.phase !== "chart") return;
   if (!state.portOfCall) {
     const options = chartOptions(state);
     const first = options[0];
-    // With a real choice on the table, say the course was taken by default
-    // rather than letting the first card look like the captain's own pick.
     if (first && options.length > 1)
       logs.push({ key: "chart.noPortChosen", params: { port: first.port } });
     if (first) choosePortOfCall(state, first.port, logs);
@@ -466,13 +366,7 @@ export function setSail(state: GameState, logs: LogLine[]) {
   startBoonDrafting(state, logs);
 }
 
-// A captain joining a room for the first time should drop into the voyage
-// wherever the room currently is rather than back at round 1, otherwise
-// they'd never be able to ready up for the same checkpoint as everyone
-// else (see the ready check protocol in src/server/realtime/phases.ts). This runs
-// the same setup calls a normal transition would, just once, up front, so
-// a fresh captain lands on a fully formed phase (cards generated, etc.)
-// instead of an empty one.
+// Initialize the current checkpoint once when joining a voyage in progress.
 export function snapToCheckpoint(
   state: GameState,
   ctx: GameContext,
@@ -481,19 +375,17 @@ export function snapToCheckpoint(
   logs: LogLine[],
 ): void {
   state.currentRound = round;
-  // A captain landing mid voyage still needs the Assessments
-  // everyone else rolled at the start; the roll is idempotent and seeded.
   rollHorizonVoyage(state, ctx);
-  // Apply the captain's starting Origin once so late joiners receive their
-  // starting Gold/equipment just like captains who launched from phase 0.
   if (state.mode === "horizon" && !state.originApplied) {
     applyOrigin(state, logs, ctx);
   }
+  // The Incense Clock changes the draft, and the Teahouse Token and
+  // Imperial Writ change the order board. Deal these after the choice.
+  if (state.originCurioDraft && (phaseStr === "5" || phaseStr === "2")) {
+    state.originDraftResume = phaseStr === "5" ? 5 : 2;
+    return;
+  }
   enterCheckpointPhase(state, ctx, phaseStr, logs);
-  // The Pilgrim's opening choice was dealt by the origin above.
-  // The room's phase is set up first, then the choice is laid out in front
-  // of it, so the curio the captain paid for comes aboard and the choice
-  // leads back to where everyone else already is.
   if (state.originCurioDraft && isResumablePhase(state.phase)) {
     state.originDraftResume = state.phase;
     state.phase = "curio_draft";
@@ -536,95 +428,48 @@ function enterCheckpointPhase(
   }
 }
 
-// Human readable label for the current phase (for the multiplayer status
-// panel and the player detail popup). Takes just the two fields it needs
-// rather than a full GameState so it can also describe the lighter weight
-// snapshot used for someone else's detail popup.
-export function phaseLabel(state: {
-  phase: GameState["phase"];
-  currentRound: GameState["currentRound"];
-}): string {
-  switch (state.phase) {
-    case 0:
-      return "In Harbor";
-    case "chart":
-      return `R${state.currentRound} · Sea Chart`;
-    case 5:
-      return "Boon Draft";
-    case 1:
-      return `R${state.currentRound} · Port Purchase`;
-    case "barter":
-      return `R${state.currentRound} · Barter`;
-    case "worker_mgmt":
-      return `R${state.currentRound} · Artisan Management`;
-    case 2:
-      return `R${state.currentRound} · Trade Transaction`;
-    case 3:
-      return `R${state.currentRound} · Settlement`;
-    case 4:
-      return `R${state.currentRound} · Shipyard`;
-    case "module_draft":
-      return "Module Draft";
-    case "module_swap":
-      return "Module Swap";
-    case "curio_draft":
-      return "Curio Draft";
-    case "bankruptcy":
-      return "Bankrupt";
-    case "endgame":
-      return "Voyage Complete";
-    default:
-      return "Sailing";
-  }
-}
+type PhaseStatus = { phase: string | number; currentRound: number };
 
-// The same label in Chinese, read by every screen that can run
-// in the harbor's other tongue. Kept beside the English one so the two
-// can never drift phase by phase.
-function phaseLabelZh(state: {
-  phase: GameState["phase"];
-  currentRound: GameState["currentRound"];
-}): string {
-  switch (state.phase) {
-    case 0:
-      return "停泊港内";
-    case "chart":
-      return `第${state.currentRound}回合 · 海图`;
-    case 5:
-      return "福缘抽取";
-    case 1:
-      return `第${state.currentRound}回合 · 港口采购`;
-    case "barter":
-      return `第${state.currentRound}回合 · 易物`;
-    case "worker_mgmt":
-      return `第${state.currentRound}回合 · 匠人管理`;
-    case 2:
-      return `第${state.currentRound}回合 · 交易阶段`;
-    case 3:
-      return `第${state.currentRound}回合 · 结算`;
-    case 4:
-      return `第${state.currentRound}回合 · 船坞`;
-    case "module_draft":
-      return "船只模块抽取";
-    case "module_swap":
-      return "船只模块更换";
-    case "curio_draft":
-      return "珍玩抽选";
-    case "bankruptcy":
-      return "破产";
-    case "endgame":
-      return "航程结束";
-    default:
-      return "航行中";
-  }
+export function phaseLabel(state: PhaseStatus): string {
+  return phaseLabelFor(state, "en");
 }
 
 export function phaseLabelFor(
-  state: {
-    phase: GameState["phase"];
-    currentRound: GameState["currentRound"];
-  },
+  { phase, currentRound }: PhaseStatus,
   locale: "en" | "zh",
 ): string {
-  return locale === "zh" ? phaseLabelZh(state) : phaseLabel(state);
+  const zh = locale === "zh";
+  const round = zh ? `第${currentRound}回合` : `R${currentRound}`;
+  switch (String(phase)) {
+    case "0":
+      return zh ? "停泊港内" : "In Harbor";
+    case "chart":
+      return `${round} · ${zh ? "海图" : "Sea Chart"}`;
+    case "5":
+      return zh ? "福缘抽取" : "Boon Draft";
+    case "1":
+      return `${round} · ${zh ? "港口采购" : "Port Purchase"}`;
+    case "barter":
+      return `${round} · ${zh ? "易物" : "Barter"}`;
+    case "worker_mgmt":
+      return `${round} · ${zh ? "匠人管理" : "Artisan Management"}`;
+    case "2":
+      return `${round} · ${zh ? "交易阶段" : "Trade Transaction"}`;
+    case "3":
+      return `${round} · ${zh ? "结算" : "Settlement"}`;
+    case "4":
+      return `${round} · ${zh ? "船坞" : "Shipyard"}`;
+    case "module_draft":
+      return zh ? "船只模块抽取" : "Module Draft";
+    case "module_swap":
+      return zh ? "船只模块更换" : "Module Swap";
+    case "curio_draft":
+      return zh ? "珍玩抽选" : "Curio Draft";
+    case "bankruptcy":
+      return zh ? "破产" : "Bankrupt";
+    case "endgame":
+      return zh ? "航程结束" : "Voyage Ended";
+    default:
+      return zh ? "航行中" : "Sailing";
+  }
 }

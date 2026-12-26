@@ -60,6 +60,7 @@ import { Picto } from "../../Picto";
 import { EmptyState, GoodTile } from "../../shared";
 import { ReadyBar } from "../ReadyBar";
 import { SeaChartMap, shortPort } from "../SeaChartMap";
+import { TradeLineBadge } from "../TradeLineBadge";
 import {
   ActionBar,
   ForwardButton,
@@ -68,12 +69,6 @@ import {
   type PhaseSync,
 } from "./PhaseShared";
 
-// The Sea Chart: the first screen of every Horizon round. The leg is drawn on
-// the harbor painting itself, one row of ports to a round, and the sheet
-// beside it names the ports on offer and tells about the chosen one. The
-// chart itself is personal (each captain charts their own seeded leg), but
-// leaving the screen is a room checkpoint like every other phase boundary,
-// so Set Sail files the same ready vote BoonDraft does.
 export function SeaChart({
   game,
   ctx,
@@ -92,12 +87,8 @@ export function SeaChart({
   const options = chartOptions(game);
   const selected = game.portOfCall;
   const assessment = isAssessmentChartRound(game);
-  // The stop's story. Pending means the card is still open;
-  // resolved means this round has its record and the course is locked.
   const story = pendingTiding(game);
   const courseLocked = courseLockedThisRound(game);
-  // The Uncrowned Emperor settles the leg's demand before
-  // anything else on it.
   const terms = pendingTerms(game);
 
   if (phaseSync.waiting) {
@@ -145,8 +136,6 @@ export function SeaChart({
   const choose = (port: string) => act((g, l) => choosePortOfCall(g, port, l));
 
   if (options.length === 0) {
-    // A save that lost its chart must not strand the captain. Sailing on
-    // without a choice is exactly what the engine fallback does.
     return (
       <div className="pm-phase">
         {heading}
@@ -232,11 +221,8 @@ export function SeaChart({
           </ul>
         </section>
 
-        {story ? (
-          <Tiding game={game} ctx={ctx} act={act} story={story} />
-        ) : (
-          <PortDetails game={game} act={act} assessment={assessment} />
-        )}
+        <PortDetails game={game} act={act} assessment={assessment} />
+        {story && <Tiding game={game} ctx={ctx} act={act} story={story} />}
       </div>
 
       <WatersAhead game={game} />
@@ -272,8 +258,6 @@ export function SeaChart({
   );
 }
 
-// One port on offer, by its name and by what is cheaper there. Pressing it
-// sets the course.
 function PortName({
   game,
   card,
@@ -313,15 +297,25 @@ function PortName({
         {goods.map((g) => (
           <GoodTile key={g} item={g} />
         ))}
-        {trait && <Picto glyph={CHART_TRAIT_INFO[trait].icon} />}
-        {card.tiding && <Picto glyph="📜" />}
+        {trait && (
+          <>
+            <Picto glyph={CHART_TRAIT_INFO[trait].icon} />
+            <span className="sr-only">
+              {tn(CHART_TRAIT_INFO[trait], "name", locale)}
+            </span>
+          </>
+        )}
+        {card.tiding && (
+          <>
+            <Picto glyph="📜" />
+            <span className="sr-only">{zh ? "见闻" : "Tiding"}</span>
+          </>
+        )}
       </span>
     </button>
   );
 }
 
-// What waits at the chosen port, in a line each: what its market leans toward,
-// what else it holds, the story already told there and where it leads.
 function PortDetails({
   game,
   act,
@@ -334,22 +328,33 @@ function PortDetails({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const card = chartOptions(game).find((c) => c.port === game.portOfCall);
+  const record = game.tidingHistory.find((r) => r.round === game.currentRound);
+  if (!card && (record || game.templeUsedRound === game.currentRound))
+    return (
+      <p className="pm-chart-hint">
+        {zh
+          ? "原定航向已关闭。请选择另一停靠港，选定即锁定。本回合已回应的见闻和已用的庙宇服务仍然生效。"
+          : "Your port is closed. Choose a replacement to lock your course. Your Tiding and Temple decisions still count."}
+      </p>
+    );
   if (!card)
     return (
       <p className="pm-chart-hint">
         {zh
-          ? "点选一个港口，看看那里有什么。启航之前都可以更换。"
-          : "Press a port to see what waits there. You can change your mind until you set sail."}
+          ? "点选港口查看详情。回应见闻、在庙宇祈福或购物，或启航后，航向即锁定。"
+          : "Press a port to explore. Answering a Tiding, using the Temple or setting sail locks your course."}
       </p>
     );
   const goods = portGoods(game, card.port);
   const trait = game.chart?.traits[card.port];
   const info = trait ? CHART_TRAIT_INFO[trait] : null;
   const leads = chartLeads(game, card);
-  const record = game.tidingHistory.find((r) => r.round === game.currentRound);
   const told = record && tidingById(record.tiding);
   return (
-    <section className="pm-chart-part">
+    <section
+      className="pm-chart-part"
+      ref={card.tiding ? bringIntoView : undefined}
+    >
       <ul className="pm-facts">
         {goods.length > 0 && (
           <li>
@@ -384,7 +389,7 @@ function PortDetails({
             <Picto glyph="📜" />
             <span>
               <strong>
-                {told ? tidingTitle(told, locale) : record.tiding}
+                {told ? tidingTitle(told, locale) : zh ? "见闻" : "Tiding"}
                 {zh ? "。" : "."}
               </strong>{" "}
               {zh
@@ -394,7 +399,7 @@ function PortDetails({
                     record.choice,
                     record.outcome,
                   ) ??
-                  record.result)
+                  "该见闻已结束。")
                 : record.result}{" "}
               {zh ? "航向已锁。" : "The course is set."}
             </span>
@@ -411,7 +416,9 @@ function PortDetails({
           </li>
         )}
       </ul>
-      {trait === "temple" && <TempleShop game={game} act={act} />}
+      {trait === "temple" && !pendingTiding(game) && (
+        <TempleShop game={game} act={act} />
+      )}
       {leads.length > 0 && (
         <p className="pm-chart-leads">
           <span>{zh ? "前方可达" : "Leads on to"}</span>
@@ -426,9 +433,8 @@ function PortDetails({
   );
 }
 
-// The story waiting at the chosen port. It is the one thing standing between
-// the captain and open water, so it takes the place of everything else that
-// could be said of the port and brings itself into view.
+// Keep the port's risks and onward routes above the answers. Choosing an
+// answer locks this course, even before the captain presses Set Sail.
 function Tiding({
   game,
   ctx,
@@ -442,21 +448,19 @@ function Tiding({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // The Pilgrim reads every share exactly, including the draws
-  // inside an outcome, which depend on this captain's hold, Burdens and
-  // curios.
   const pilgrimOdds = hasOrigin(game, "pilgrim");
-  const draws = pilgrimOdds ? tidingDraws(game) : undefined;
+  const draws = tidingDraws(game);
   return (
-    <section
-      className="pm-chart-part"
-      ref={bringIntoView}
-      aria-label={tidingTitle(story, locale)}
-    >
+    <section className="pm-chart-part" aria-label={tidingTitle(story, locale)}>
       <h3 className="pm-serif pm-chart-story">
         <Picto glyph="📜" /> {tidingTitle(story, locale)}
       </h3>
       <p className="pm-wrap">{tidingText(story, locale)}</p>
+      <p className="text-sm font-semibold text-teal-ink">
+        {zh
+          ? "回应这则见闻后航向即锁定。"
+          : "Answering this Tiding locks your course."}
+      </p>
       {pilgrimOdds && (
         <p className="text-sm font-semibold text-teal-ink">
           {zh
@@ -503,7 +507,6 @@ function Tiding({
   );
 }
 
-// The rounds still to come, for a reader who cannot see the map.
 function WatersAhead({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -530,13 +533,9 @@ function WatersAhead({ game }: { game: GameState }) {
 }
 
 function bringIntoView(el: HTMLElement | null) {
-  el?.scrollIntoView({ block: "nearest" });
+  el?.scrollIntoView({ block: "start" });
 }
 
-// The Temple port's two services: buy one of the two jade
-// pieces the keeper sets out, or pay a rite to lift a Burden. Both prices
-// come from the engine, so the button never quotes one figure and charges
-// another, and both are personal like the rest of the chart screen.
 function TempleShop({ game, act }: { game: GameState; act: Act }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -546,11 +545,19 @@ function TempleShop({ game, act }: { game: GameState; act: Act }) {
   const burdens = game.burdens
     .map((id) => burdenById(id))
     .filter((b): b is Burden => Boolean(b));
-  if (curios.length === 0 && burdens.length === 0) return null;
+  const riteUsed = game.templeRiteRound === game.currentRound;
+  if (curios.length === 0 && burdens.length === 0 && !riteUsed) return null;
   const curioCost = templeCurioCost(game);
   const shedCost = templeShedCost(game);
   return (
     <div className="pm-temple">
+      {!courseLockedThisRound(game) && (
+        <p className="pm-wrap">
+          {zh
+            ? "祈福或购买玉制珍玩后航向即锁定。"
+            : "A rite or a purchase locks your course."}
+        </p>
+      )}
       {curios.length > 0 && (
         <section>
           <h4 className="pm-serif">
@@ -561,7 +568,12 @@ function TempleShop({ game, act }: { game: GameState; act: Act }) {
               <Offering
                 key={c.id}
                 icon={c.icon}
-                name={<Term term={c.name}>{tn(c, "name", locale)}</Term>}
+                name={
+                  <span className="flex flex-wrap items-center gap-1">
+                    <Term term={c.name}>{tn(c, "name", locale)}</Term>
+                    <TradeLineBadge game={game} line={c.line} />
+                  </span>
+                }
                 does={tn(c, "desc", locale)}
                 disabled={!canPay(game, curioCost)}
                 onTake={() => act((g, l) => takeTempleCurio(g, c.id, l))}
@@ -574,17 +586,26 @@ function TempleShop({ game, act }: { game: GameState; act: Act }) {
           </ul>
         </section>
       )}
-      {burdens.length > 0 && (
+      {riteUsed && (
+        <p className="pm-wrap">
+          {zh ? "本次停靠已祈福。" : "Rite used for this visit."}
+        </p>
+      )}
+      {!riteUsed && burdens.length > 0 && (
         <section>
           <h4 className="pm-serif">
-            {zh ? "祈福卸下负担" : "Rites to lift a Burden"}
+            {zh ? "每次停靠可祈福卸下一重负担" : "Lift one Burden per visit"}
           </h4>
           <ul>
             {burdens.map((b) => (
               <Offering
                 key={b.id}
                 icon={b.icon}
-                name={<Term term={b.name}>{tn(b, "name", locale)}</Term>}
+                name={
+                  <Term content={burdenText(game, b, locale)}>
+                    {tn(b, "name", locale)}
+                  </Term>
+                }
                 does={burdenText(game, b, locale)}
                 disabled={!canPay(game, shedCost)}
                 onTake={() => act((g, l) => shedBurdenAtTemple(g, b.id, l))}
@@ -605,7 +626,6 @@ function TempleShop({ game, act }: { game: GameState; act: Act }) {
   );
 }
 
-// One thing the temple offers, and what it takes to have it.
 function Offering({
   icon,
   name,

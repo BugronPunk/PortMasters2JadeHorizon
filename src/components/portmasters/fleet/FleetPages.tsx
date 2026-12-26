@@ -1,10 +1,5 @@
 "use client";
 
-// The four pages of the Fleet window, one for each kind of fleet
-// business and each tied to the moment it happens in: orders and hunts on
-// the Sea Chart, deliveries in Trade Transaction, the two ballots as a leg
-// opens, and the log at any time. What a captain may do is decided once, in
-// fleetDesk (lib/game/fleet/desk.ts).
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Check, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +22,7 @@ import {
   FLEET_UI,
   RED_SAILS_HUNT_COST,
   RED_SAILS_STAGE_HELP,
+  audienceFeatBalance,
   audienceLevyDelivered,
   audienceLevyDone,
   commissionDelivered,
@@ -34,7 +30,9 @@ import {
   ensignStageShift,
   fleetColon,
   fleetCommissionName,
+  fleetCouncilsLeft,
   fleetEventText,
+  fleetCaptainName,
   fleetItemName,
   fleetLegRound,
   fleetNameList,
@@ -48,12 +46,12 @@ import {
   redSailsStageId,
   talentCost,
   talentId,
+  talentLevel,
   tidingAsksVolunteer,
   tidingOutcome,
   type Bilingual,
   type FleetAudience,
   type FleetDesk,
-  type FleetEvent,
   type FleetLocale,
   type FleetState,
   type FleetTalentId,
@@ -63,8 +61,6 @@ import {
 
 const fine = "text-xs text-muted-foreground";
 
-// What every page is handed: the fleet, this captain's own save, and what
-// they may do at this moment.
 type PageProps = {
   state: FleetState;
   game: GameState;
@@ -73,13 +69,6 @@ type PageProps = {
   myUserId: string;
 };
 
-function captainName(state: FleetState, userId: string): string {
-  return state.captains.find((c) => c.userId === userId)?.name ?? userId;
-}
-
-// One section of a page: its name, an optional figure at the end of the same
-// line, and what can be done there. A line between sections is all that sets
-// them apart, so the only boxes on a page are the things that can be acted on.
 function FleetPart({
   icon,
   title,
@@ -105,8 +94,6 @@ function FleetPart({
   );
 }
 
-// One thing a captain can do: what it is and what it costs, with its button
-// at the end of the line, or under it where the line is too short for both.
 function Act({
   title,
   help,
@@ -135,8 +122,6 @@ function Act({
   );
 }
 
-// Orders: this captain's role, and the Red Sails
-
 export function OrdersPage({
   state,
   game,
@@ -154,7 +139,7 @@ export function OrdersPage({
   const tx = (entry: Bilingual) => fleetText(entry, locale);
   const zh = locale === "zh";
   const colon = fleetColon(locale);
-  const nameOf = (userId: string) => captainName(state, userId);
+  const nameOf = (userId: string) => fleetCaptainName(state, userId, locale);
   const { role, order } = desk;
 
   // Open the Stores names the captain whose wages it pays.
@@ -167,7 +152,9 @@ export function OrdersPage({
 
   // The Flagship sees the next leg's Edict before the fleet reaches it.
   const nextEdictId =
-    role === "flagship" && state.leg < fleetTier(state.difficulty).legs.length
+    desk.me?.status === "sailing" &&
+    role === "flagship" &&
+    state.leg < fleetTier(state.difficulty).legs.length
       ? game.assessments.find(
           (a) => a.round === fleetLegRound(state.difficulty, state.leg + 1),
         )?.edict
@@ -177,7 +164,10 @@ export function OrdersPage({
   const chart = game.chart;
   const nextOffset = chart ? game.currentRound - chart.rounds[0] + 1 : -1;
   const scoutSight =
-    role === "scout" && chart && nextOffset >= 0
+    desk.me?.status === "sailing" &&
+    role === "scout" &&
+    chart &&
+    nextOffset >= 0
       ? (chart.columns[nextOffset] ?? []).map((c) => ({
           port: c.port,
           trait: chart.traits[c.port],
@@ -197,7 +187,7 @@ export function OrdersPage({
     game.currentRound,
   )?.escortCover;
   // A hunt is the Warship's alone, so a fleet without one is not offered it.
-  const warship = state.captains.some((c) => c.role === "warship");
+  const warship = sailing.some((c) => c.role === "warship");
   const why = (code: string | null) => code && fleetRefusalText(code, locale);
   const cost = (note: Bilingual, gold: number) =>
     `${tx(note)} ${gold} ${tx(FLEET_UI.gold)}${zh ? "。" : "."}`;
@@ -258,7 +248,7 @@ export function OrdersPage({
             {colon}
             <strong>
               {nextEdict.icon}{" "}
-              {zh ? (nextEdict.nameZh ?? nextEdict.name) : nextEdict.name}
+              {zh ? (nextEdict.nameZh ?? "未知敕令") : nextEdict.name}
             </strong>
           </p>
         )}
@@ -271,7 +261,7 @@ export function OrdersPage({
                 const info = trait ? CHART_TRAIT_INFO[trait] : undefined;
                 const name = fleetPortName(port, locale);
                 if (!info) return name;
-                const traitName = zh ? (info.nameZh ?? info.name) : info.name;
+                const traitName = zh ? (info.nameZh ?? "未知特质") : info.name;
                 return `${name} · ${info.icon} ${traitName}`;
               })
               .join(zh ? "、" : ", ")}
@@ -345,17 +335,7 @@ export function OrdersPage({
           <ul className="grid gap-1 text-sm">
             {legOrders.map((o) => (
               <li key={`${o.leg}-${o.userId}`} className="pm-wrap">
-                {fleetEventText(
-                  {
-                    kind: "order_used",
-                    userId: o.userId,
-                    role: o.role,
-                    order: o.order,
-                    ...(o.targetUserId ? { targetUserId: o.targetUserId } : {}),
-                  },
-                  locale,
-                  nameOf,
-                )}
+                {fleetEventText({ kind: "order_used", ...o }, locale, nameOf)}
               </li>
             ))}
           </ul>
@@ -365,16 +345,16 @@ export function OrdersPage({
   );
 }
 
-// Trade: the Audience and the Grand Commissions
-
 export function TradePage({
   state,
+  due,
   game,
   desk,
   locale,
   onDeliver,
   onDeliverLevy,
 }: Omit<PageProps, "myUserId"> & {
+  due: number;
   onDeliver: (commissionId: string, item: string, units: number) => void;
   onDeliverLevy: (item: string, units: number) => void;
 }) {
@@ -389,6 +369,7 @@ export function TradePage({
         <AudiencePart
           audience={audience}
           state={state}
+          due={due}
           game={game}
           locale={locale}
           canDeliver={canDeliver}
@@ -470,13 +451,10 @@ export function TradePage({
   );
 }
 
-// The Imperial Audience 进宫面圣: the final leg's Levy and Feat.
-// The Levy asks for two goods, one unit per captain of each, delivered
-// during Trade Transactions from each captain's own hold; the Feat is the
-// Gold the Treasury must still hold after the Tribute is paid.
 function AudiencePart({
   audience,
   state,
+  due,
   game,
   locale,
   canDeliver,
@@ -484,12 +462,14 @@ function AudiencePart({
 }: {
   audience: FleetAudience;
   state: FleetState;
+  due: number;
   game: GameState;
   locale: FleetLocale;
   canDeliver: boolean;
   onDeliver: (item: string, units: number) => void;
 }) {
   const tx = (entry: Bilingual) => fleetText(entry, locale);
+  const balance = audienceFeatBalance(state, due);
   return (
     <FleetPart icon="👑" title={tx(FLEET_UI.audience)} data-fleet-audience>
       {audience.passed === null ? (
@@ -529,18 +509,23 @@ function AudiencePart({
           <h4 className="text-sm font-bold">{tx(FLEET_UI.audienceFeat)}</h4>
           <p className="text-sm">
             <strong className="pm-num">
-              {state.treasury}/{audience.feat}
+              {balance}/{audience.feat}
             </strong>{" "}
             {tx(FLEET_UI.gold)}
             <span className="text-muted-foreground">
               {" "}
-              · {tx(FLEET_UI.audienceHeld)}
+              ·{" "}
+              {tx(
+                state.outcome
+                  ? FLEET_UI.audienceHeld
+                  : FLEET_UI.audienceEstimate,
+              )}
             </span>
           </p>
           <Progress
             aria-label={tx(FLEET_UI.audienceFeat)}
             data-tone="gold"
-            value={audience.feat ? (state.treasury / audience.feat) * 100 : 100}
+            value={audience.feat ? (balance / audience.feat) * 100 : 100}
           />
           <p className={fine}>{tx(FLEET_UI.audienceFeatNote)}</p>
         </div>
@@ -628,8 +613,6 @@ function GoodsRow({
   );
 }
 
-// Council: the leg's Tiding, and the Fleet Talents
-
 export function CouncilPage({
   state,
   desk,
@@ -648,10 +631,11 @@ export function CouncilPage({
   // The votes cast so far. The server counts the ballot as the
   // fleet sets sail.
   const myVote = state.votes[myUserId] ?? null;
+  const councils = fleetCouncilsLeft(state);
   const votesFor = (id: FleetTalentId) =>
     Object.entries(state.votes)
       .filter(([, talent]) => talent === id)
-      .map(([userId]) => captainName(state, userId));
+      .map(([userId]) => fleetCaptainName(state, userId, locale));
   return (
     <>
       <TidingPart
@@ -676,12 +660,16 @@ export function CouncilPage({
           {desk.councilOpen
             ? tx(FLEET_UI.councilOpen)
             : tx(FLEET_UI.councilNoCouncil)}{" "}
-          {tx(FLEET_UI.councilWinner)}
+          {tx(FLEET_UI.councilWinner)}{" "}
+          <strong>
+            {tx(FLEET_UI.councilRemaining)} {councils}
+          </strong>
         </p>
         <div className="pm-fleet-branches">
           {FLEET_TALENT_BRANCH_IDS.map((branch) => {
             const info = FLEET_TALENT_BRANCHES[branch];
             const next = nextTalentFor(state.talents, branch);
+            const bought = next ? talentLevel(next) - 1 : info.talents.length;
             return (
               <div
                 key={branch}
@@ -695,9 +683,10 @@ export function CouncilPage({
                   {info.talents.map((name, i) => {
                     const id = talentId(branch, i + 1);
                     const owned = state.talents.includes(id);
+                    const unavailable = i + 1 > bought + councils;
                     const step = owned
                       ? "owned"
-                      : next === id
+                      : !unavailable && next === id
                         ? "next"
                         : "later";
                     const votes = votesFor(id);
@@ -723,6 +712,9 @@ export function CouncilPage({
                               <strong className="whitespace-nowrap">
                                 {tx(FLEET_UI.councilCost)} {talentCost(id)}
                               </strong>
+                            )}
+                            {unavailable && (
+                              <> · {tx(FLEET_UI.councilUnavailable)}</>
                             )}
                             {step !== "next" && (
                               <span className="sr-only">
@@ -774,9 +766,6 @@ export function CouncilPage({
   );
 }
 
-// The Fleet Tiding: what has happened, the two answers and who
-// has voted for each, and the answer the fleet chose once the ballot is
-// counted. Diplomacy I turns the odds exact.
 function TidingPart({
   state,
   desk,
@@ -801,7 +790,6 @@ function TidingPart({
     );
   const outcome = tidingOutcome(tiding);
   const exactOdds = state.talents.includes("diplomacy_1");
-  // What an answer gives the fleet, in one short line.
   const effectText = (effect: FleetTidingEffect) => {
     const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
     const parts: string[] = [];
@@ -809,8 +797,8 @@ function TidingPart({
       parts.push(`${signed(effect.treasury)} ${tx(FLEET_UI.gold)}`);
     if (effect.honor)
       parts.push(`${signed(effect.honor)} ${tx(FLEET_UI.honor)}`);
-    if (effect.redSails)
-      parts.push(`-${effect.redSails} ${tx(FLEET_UI.redSails)}`);
+    if (effect.redSails !== undefined)
+      parts.push(`${-effect.redSails} ${tx(FLEET_UI.redSails)}`);
     return parts.join(zh ? "、" : ", ");
   };
   return (
@@ -829,16 +817,16 @@ function TidingPart({
       <p className={fine}>
         {tiding.choice !== null
           ? tx(FLEET_UI.tidingAnswered)
-          : tidingRound
-            ? tx(FLEET_UI.tidingWinner)
-            : tx(FLEET_UI.tidingNoAnswer)}
+          : tiding.unanswered
+            ? tx(FLEET_UI.tidingNoAnswer)
+            : tx(FLEET_UI.tidingWinner)}
       </p>
       <Grid min="11rem" className="gap-2.5">
         {(["a", "b"] as const).map((optionId) => {
           const option = def.options[optionId];
           const votes = Object.entries(tiding.votes)
             .filter(([, choice]) => choice === optionId)
-            .map(([userId]) => captainName(state, userId));
+            .map(([userId]) => fleetCaptainName(state, userId, locale));
           const mine = tiding.votes[myUserId] === optionId;
           return (
             <div
@@ -856,7 +844,6 @@ function TidingPart({
                   {fleetNameList(votes, zh)}
                 </p>
               )}
-              {/* Last, so the two buttons stand level. */}
               <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1">
                 {tidingOpen && (
                   <Button
@@ -870,9 +857,19 @@ function TidingPart({
                     {mine ? tx(FLEET_UI.tidingVoted) : tx(FLEET_UI.tidingVote)}
                   </Button>
                 )}
-                {!option.odds && (
+                {!option.odds && tidingOpen && (
                   <span className="text-xs font-bold text-jade-ink">
-                    {effectText(option.effect)}
+                    {effectText(
+                      option.effect.redSails
+                        ? {
+                            ...option.effect,
+                            redSails: Math.min(
+                              state.redSails,
+                              option.effect.redSails,
+                            ),
+                          }
+                        : option.effect,
+                    )}
                   </span>
                 )}
                 {option.odds && exactOdds && (
@@ -886,30 +883,32 @@ function TidingPart({
           );
         })}
       </Grid>
-      {tidingAsksVolunteer(tiding.id) && tiding.choice === null && (
-        <Act
-          title={
-            tiding.volunteer
-              ? `${tx(FLEET_UI.tidingVolunteerNamed)}${colon}${captainName(state, tiding.volunteer)}`
-              : tx(FLEET_UI.tidingVolunteer)
-          }
-          help={tiding.volunteer ? null : tx(FLEET_UI.tidingVolunteerNone)}
-        >
-          {tidingOpen &&
-            (!tiding.volunteer || tiding.volunteer === myUserId) && (
-              <Button
-                size="sm"
-                variant="outline"
-                data-fleet-tiding-volunteer
-                onClick={onVolunteer}
-              >
-                {tiding.volunteer === myUserId
-                  ? tx(FLEET_UI.tidingVolunteered)
-                  : tx(FLEET_UI.tidingVolunteer)}
-              </Button>
-            )}
-        </Act>
-      )}
+      {tidingRound &&
+        tidingAsksVolunteer(tiding.id) &&
+        tiding.choice === null && (
+          <Act
+            title={
+              tiding.volunteer
+                ? `${tx(FLEET_UI.tidingVolunteerNamed)}${colon}${fleetCaptainName(state, tiding.volunteer, locale)}`
+                : tx(FLEET_UI.tidingVolunteer)
+            }
+            help={tiding.volunteer ? null : tx(FLEET_UI.tidingVolunteerNone)}
+          >
+            {tidingOpen &&
+              (!tiding.volunteer || tiding.volunteer === myUserId) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  data-fleet-tiding-volunteer
+                  onClick={onVolunteer}
+                >
+                  {tiding.volunteer === myUserId
+                    ? tx(FLEET_UI.tidingVolunteered)
+                    : tx(FLEET_UI.tidingVolunteer)}
+                </Button>
+              )}
+          </Act>
+        )}
       {outcome && (
         <Notice
           tone="violet"
@@ -937,7 +936,7 @@ function TidingPart({
             <p>
               {tx(FLEET_UI.tidingVolunteerNamed)}
               {colon}
-              {captainName(state, tiding.volunteer)}
+              {fleetCaptainName(state, tiding.volunteer, locale)}
             </p>
           )}
         </Notice>
@@ -946,27 +945,25 @@ function TidingPart({
   );
 }
 
-// Log: everything that has happened, newest first
-
 export function LogPage({
   state,
-  feed,
   locale,
 }: {
   state: FleetState;
-  feed: FleetEvent[];
   locale: FleetLocale;
 }) {
   const tx = (entry: Bilingual) => fleetText(entry, locale);
   return (
     <FleetPart icon="🪶" title={tx(FLEET_UI.feed)} data-fleet-log>
-      {feed.length === 0 ? (
+      {state.log.length === 0 ? (
         <p className={fine}>{tx(FLEET_UI.noEvents)}</p>
       ) : (
         <ul className="divide-y divide-border text-sm">
-          {feed.map((event, i) => (
+          {[...state.log].reverse().map((event, i) => (
             <li key={`${event.kind}-${i}`} className="pm-wrap py-1.5">
-              {fleetEventText(event, locale, (id) => captainName(state, id))}
+              {fleetEventText(event, locale, (id) =>
+                fleetCaptainName(state, id, locale),
+              )}
             </li>
           ))}
         </ul>

@@ -1,14 +1,3 @@
-// The client side banding rule for another
-// captain's cargo while their voyage is still underway.
-//
-// A fellow member of the same harbor ("trusted partner" in the same sense
-// Backing uses: any captain sharing the room) gets a rough, rounded read
-// of another captain's hold. Nothing here touches the server: the banding
-// is a pure function applied on the viewing client's own side to the
-// detail the peer relay already provides. Exact numbers are shown only by
-// the captain themselves, or once the subject is bankrupt or at the
-// endgame screen, where the popup doubles as a spectator window.
-
 type CargoBand = {
   min: number;
   max: number | null;
@@ -16,9 +5,7 @@ type CargoBand = {
   labelZh: string;
 };
 
-// Every positive band spans at least two counts, so no band can reveal an
-// exact number when the count is positive. Zero reads as zero, and the
-// top band is open ended.
+// The relay sends band minima. Every positive band must cover at least two counts.
 export const CARGO_BANDS: readonly CargoBand[] = [
   { min: 0, max: 0, label: "0", labelZh: "0" },
   { min: 1, max: 2, label: "1 to 2", labelZh: "1至2" },
@@ -55,10 +42,6 @@ type CaptureSightInput = {
   phase: string | number | null | undefined;
 };
 
-// The one place that decides how much of a captain's detail a viewer may
-// see. The captain themselves and anyone watching a finished or bankrupt
-// voyage get exact detail; a fellow member of the same room gets Partial
-// Sight while the voyage is ongoing; anyone else gets nothing.
 export function captureSightFor(input: CaptureSightInput): CaptureSight {
   if (input.isSelf) return "exact";
   if (!input.sameRoom) return "none";

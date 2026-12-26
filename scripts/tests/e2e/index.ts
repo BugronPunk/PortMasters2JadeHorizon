@@ -1,12 +1,3 @@
-// Orchestrates the E2E scenario suite: spins up one isolated instance of
-// the app (see server.ts), runs every scenario against it with a real
-// Chromium browser, then tears both down. Slower and heavier than the
-// pure logic suites (unit/effects/integration/harbor/convoy/backing), so
-// it's wired to its own `npm run test:e2e` rather than folded into the
-// default `npm test`.
-// Fleet needs a second instance with the switch on. Next's dev server
-// allows only one per working directory, so the first instance is stopped
-// before the second starts, rather than run alongside it.
 import { startTestServer, type TestServer } from "./server";
 import { closeBrowser } from "./browser";
 import { summary } from "./harness";
@@ -18,6 +9,7 @@ import { run as origins } from "./scenarios/origins";
 import { run as setupAndNews } from "./scenarios/setupAndNews";
 import { run as reloadMidVoyage } from "./scenarios/reloadMidVoyage";
 import { run as leaving } from "./scenarios/leaving";
+import { run as membership } from "./scenarios/membership";
 import { run as rapidActions } from "./scenarios/rapidActions";
 import { run as barterAndChat } from "./scenarios/barterAndChat";
 import { run as fairDealing } from "./scenarios/fairDealing";
@@ -28,6 +20,9 @@ import { run as dailyVoyage } from "./scenarios/dailyVoyage";
 import { run as manuals } from "./scenarios/manuals";
 import { run as icons } from "./scenarios/icons";
 import { run as slips } from "./scenarios/slips";
+import { run as continuity } from "./scenarios/continuity";
+import { playVoyage } from "./scenarios/wholeVoyage";
+import { run as restartMarket } from "./scenarios/restartMarket";
 import { run as layout } from "./scenarios/layout";
 import { runOff as fleetOff, runOn as fleetOn } from "./scenarios/fleetVoyage";
 
@@ -52,18 +47,23 @@ async function main() {
     await setupAndNews(server.baseUrl);
     await reloadMidVoyage(server.baseUrl);
     await leaving(server.baseUrl);
+    await membership(server.baseUrl);
     await rapidActions(server.baseUrl);
     await barterAndChat(server.baseUrl);
     await fairDealing(server.baseUrl);
     await adminConsole(server.baseUrl);
     await almanac(server.baseUrl);
     await jadeSeals(server.baseUrl);
-    await dailyVoyage(server.baseUrl);
+    await dailyVoyage(server.baseUrl, server.dbPath);
     await manuals(server.baseUrl);
     await icons(server.baseUrl);
     await slips(server.baseUrl);
+    await continuity(server.baseUrl);
     await layout(server.baseUrl);
+    for (const mode of ["classic", "horizon", "daily"] as const)
+      await playVoyage(server.baseUrl, mode, server.dbPath);
     await fleetOff(server.baseUrl);
+    await restartMarket(server);
 
     // Next allows only one dev server per working directory, so the first
     // instance is fully stopped before the Fleet enabled one starts.
@@ -71,7 +71,8 @@ async function main() {
     server = null;
     console.log("Starting a second instance with Fleet Voyage switched on...");
     fleetServer = await startTestServer({ fleet: true, port: fleetPort });
-    await fleetOn(fleetServer.baseUrl);
+    await fleetOn(fleetServer.baseUrl, fleetServer.dbPath);
+    await playVoyage(fleetServer.baseUrl, "fleet");
   } finally {
     await closeBrowser();
     await fleetServer?.stop();

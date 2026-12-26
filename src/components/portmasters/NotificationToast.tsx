@@ -7,18 +7,6 @@ import { uiString } from "@/lib/i18n/strings";
 import type { NotificationItem } from "@/lib/useNotifications";
 import { NewsLines, NewsMark, NewsName } from "./NewsLines";
 
-/**
- * The body for every popup notification (ledger digests, harbor chat,
- * direct messages, and the outcome of what a captain just did). Built as
- * plain stacked lines rather than a single joined string, so a digest of
- * several lines never reads as one squished run on sentence.
- *
- * The close button sits beside the area that activates the notification
- * rather than inside it: activating (jumping to the chat tab a message came
- * from, say) and simply dismissing are two different things a captain
- * might want, and a notification with nothing to activate still needs a
- * way to be closed before its own timer runs out.
- */
 export function NotificationToast({
   item,
   dismiss,

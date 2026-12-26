@@ -24,10 +24,6 @@ import type { Marks } from "@/lib/useMarks";
 import { useQuay } from "./quayContext";
 import { stepKey } from "./steps";
 
-// The dispatcher for every phase screen. Each phase is a module level export
-// under ./phases: a stable component identity across renders lets React
-// rerender a phase in place instead of unmounting it and resetting its local
-// state.
 type Props = {
   game: GameState;
   ctx: GameContext;
@@ -35,8 +31,6 @@ type Props = {
   members: PublicUser[];
   myUserId: string;
   isHost: boolean;
-  // Whether this harbor may still sail as a fleet.
-  // Who gives the word to sail.
   hostName: string;
   fleet: boolean;
   phaseSync: PhaseSync;
@@ -52,7 +46,6 @@ type Props = {
   onShowTips: () => void;
 };
 
-// The old screen's fade, the new one's, and a moment to see it.
 const SETTLE_MS = 400;
 
 export function GamePhasePanel({
@@ -78,19 +71,16 @@ export function GamePhasePanel({
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const phaseKey = stepKey(game);
+  // The crossing and the bill share one room checkpoint, but each has its
+  // own confirmation. A second press on the escort must not force payment.
+  const bills = game.phase === 3 && game.pirateAttackResolved;
 
-  // A new phase always opens at its heading, never halfway down the previous
-  // screen's scroll position. No state is set here, so this stays clear of
-  // react-hooks/set-state-in-effect.
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [phaseKey]);
+  }, [phaseKey, bills]);
 
-  // The button that moves on stands in the same corner of the dock in every
-  // phase, so the tail of a double click would land on the next one and skip a phase
-  // unread, or take back the ready vote it just cast. A changed screen takes
-  // no press until it has finished coming in.
-  const settledOn = `${phaseKey}:${phaseSync.waiting}`;
+  // Block the second tap of a double click during a phase transition.
+  const settledOn = `${phaseKey}:${bills}:${phaseSync.waiting}`;
   const firstScreen = useRef(settledOn);
   const { slot } = useQuay();
   useLayoutEffect(() => {
@@ -176,7 +166,6 @@ export function GamePhasePanel({
       return (
         <BarterPhase
           game={game}
-          act={act}
           barter={barter}
           myUserId={myUserId}
           phaseSync={phaseSync}
@@ -228,6 +217,8 @@ export function GamePhasePanel({
     if (p === "bankruptcy")
       return (
         <Bankruptcy
+          voyageResult={voyageResult}
+          myLegacy={myLegacy}
           game={game}
           members={members}
           backing={backing}
@@ -250,10 +241,6 @@ export function GamePhasePanel({
       );
     if (p === "module_draft") return <ModuleDraft game={game} act={act} />;
     if (p === "module_swap") return <ModuleSwap game={game} act={act} />;
-    // Personal like the module draft above, and likewise not a
-    // room checkpoint: each captain draws from their own seeded curio deck.
-    // The Pilgrim's opening draft hands off to the chart, which
-    // needs the room context to seed it.
     if (p === "curio_draft")
       return <CurioDraft game={game} act={act} ctx={ctx} />;
     return null;

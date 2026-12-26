@@ -5,14 +5,12 @@ import type { DailyResponse } from "@/lib/api";
 import { dailyDateLabel } from "@/lib/game/daily";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { translate } from "@/lib/i18n/strings";
 import { Button } from "@/components/ui/button";
 import { AgeBanner } from "./AgeBanner";
 import { Term } from "./Term";
 import { Picto } from "./Picto";
 
-// The day's voyage: one attempt, the same waters for everyone.
-// Under it stands the Age of the week, which holds for every voyage.
 export function DailyCard({
   daily,
   busy,
@@ -20,7 +18,6 @@ export function DailyCard({
   onResume,
   onBoard,
 }: {
-  // Null while the day has not answered, which leaves only the Age.
   daily: DailyResponse | null;
   busy: boolean;
   onStart: () => void;
@@ -29,7 +26,7 @@ export function DailyCard({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   return (
     <section
       className="pm-today pm-ink"
@@ -84,8 +81,6 @@ export function DailyCard({
   );
 }
 
-// What waits on today's waters, or how far a voyage already under way has
-// come.
 function Waters({ daily }: { daily: DailyResponse }) {
   const { locale } = useLocale();
   const zh = locale === "zh";

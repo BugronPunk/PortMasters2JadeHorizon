@@ -1,9 +1,9 @@
-// GET /api/daily: today's Daily Voyage, this captain's attempt,
-// and the day's board among captains they have sailed with.
+// GET /api/daily: today's Daily Voyage, or the day of a voyage the
+// captain is still reviewing, and its board among former crewmates.
 // POST /api/daily: start the day's attempt, once.
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { isPrismaUniqueError, requireAuth } from "@/lib/apiAuth";
+import { isPrismaUniqueError, jsonError, requireAuth } from "@/lib/apiAuth";
 import { PUBLIC_USER_SELECT } from "@/lib/publicUser";
 import {
   generateRoomCode,
@@ -30,14 +30,12 @@ function findUserDailyRoom(userId: string, dayKey: string) {
 
 // The attempt row is the source of truth for "one a day". It is inserted in
 // the same transaction as the room, so a captain either has both or neither.
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await requireAuth();
   if (user instanceof NextResponse) return user;
 
-  const dayKey = utcDayKey();
-  const voyage = dailyVoyageFor(dayKey);
-  const difficulty = normalizeDifficulty(voyage.difficulty);
-  const origin = originById(voyage.origin);
+  const today = utcDayKey();
+  const dayKey = req.nextUrl.searchParams.get("dayKey") ?? today;
 
   const [result, room] = await Promise.all([
     db.dailyResult.findUnique({
@@ -45,6 +43,13 @@ export async function GET() {
     }),
     findUserDailyRoom(user.id, dayKey),
   ]);
+  // Keep the ending on the day the captain actually sailed, including a
+  // run finished past midnight. Only a seated captain can revisit that day.
+  if (dayKey !== today && (dayKey > today || !result || !room))
+    return jsonError("Daily Voyage not found", 404);
+  const voyage = dailyVoyageFor(dayKey);
+  const difficulty = normalizeDifficulty(voyage.difficulty);
+  const origin = originById(voyage.origin);
 
   // The first Assessment as the day's origin will meet it.
   const firstAssessment = dailyFirstAssessment(voyage);
@@ -66,11 +71,12 @@ export async function GET() {
         take: 200,
       })
     : [];
+  // The cap applies to former crewmates. Each account has at most one
+  // result per day, so include the captain's own row before ranking.
   const boardIds = [user.id, ...mates.map((m) => m.userId)];
   const rows = await db.dailyResult.findMany({
     where: { dayKey, userId: { in: boardIds } },
     include: { user: { select: PUBLIC_USER_SELECT } },
-    take: 200,
   });
   const ranked = rankDailyResults(
     rows.map((row) => ({

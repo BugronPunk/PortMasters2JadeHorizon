@@ -11,8 +11,14 @@ import {
   useState,
 } from "react";
 import { api } from "@/lib/api";
+import { beginRoomVoyage } from "@/lib/usePhaseSync";
 import type { Socket } from "socket.io-client";
-import { phaseLabel, showWelcome, snapToCheckpoint } from "@/lib/game/engine";
+import {
+  ensureChart,
+  phaseLabel,
+  showWelcome,
+  snapToCheckpoint,
+} from "@/lib/game/engine";
 import {
   createInitialGameState,
   normalizeHorizonFields,
@@ -31,24 +37,14 @@ import {
   type VoyageMode,
 } from "@/lib/game/difficulty";
 
-// The most log lines a session keeps around at once (see the APPLY case
-// below, the only place this is enforced). Named so the two places that
-// once used a bare 500 stay in sync by construction rather than by habit.
 const LEDGER_LINE_CAP = 500;
 
-// Applies one change to the captain's save, writing its ledger lines.
 export type Act = (fn: (g: GameState, logs: LogLine[]) => void) => void;
 
-// Exported (along with Action and reducer below) so the reducer, a pure
-// function with no React dependency, can be unit tested directly without
-// mounting a component or a browser. See scripts/tests/unit.session.ts.
 export type SessionState = {
   game: GameState;
   logs: LogLine[];
-  // The lines a single APPLY just added, before the LEDGER_LINE_CAP trim
-  // (below) drops entries off the front. Handed out of the reducer directly
-  // rather than diffed from state.logs.length, which pins at the cap and
-  // would then read as "nothing new" forever.
+  // Keep the appended slice before truncating the ledger at its cap.
   newLines: LogLine[];
   loaded: boolean;
   saving: boolean;
@@ -60,23 +56,22 @@ type Action =
   | { type: "APPLY"; fn: (g: GameState, logs: LogLine[]) => void }
   | {
       type: "START_FRESH";
-      checkpoint?: { round: number; phase: string } | null;
+      checkpoint?: {
+        round: number;
+        phase: string;
+        fleet?: { roomId: string; startPenalty: number };
+      } | null;
       ctx?: GameContext;
       startingGoldBonus?: number;
       renownLevel?: number;
       voyageEpoch?: number;
       difficulty?: Difficulty;
-      // A fresh state has to be born in the room's voyage mode,
-      // not the classic default, or a Horizon Voyage would start as a classic
-      // one and never skip barter, roll Assessments, or show a curio.
       mode?: VoyageMode;
       solo?: boolean;
       // The room's origin, for a solo voyage. A multiplayer
       // captain's own save carries their choice instead.
       origin?: OriginId;
-      // The room's Jade Seal.
       seal?: number;
-      // The UTC day key when this is a Daily Voyage.
       dailyKey?: string | null;
     }
   | { type: "SET_SAVING"; saving: boolean; at: number };
@@ -102,23 +97,23 @@ export function reducer(state: SessionState, action: Action): SessionState {
           solo: action.solo,
           origin: action.origin,
           seal: action.seal,
-          // A fresh state carries the same seed identity the
-          // context does, so the engine draws that have no context in hand
-          // still reproduce this voyage exactly. The daily key rides along so
-          // the day's granted origin is honoured even when it is normally
-          // still locked.
           seedBase: action.ctx?.seedBase,
           dailyKey: action.dailyKey,
         },
       );
       const logs: LogLine[] = [];
       showWelcome(g, logs);
-      // A genuinely new captain (no save of their own yet) joins wherever
-      // the room's checkpoint already is, instead of always at round 1.
       const cp = action.checkpoint;
-      if (cp && action.ctx && (cp.round > 1 || cp.phase !== "0")) {
+      if (cp?.fleet && action.ctx && cp.round === 1 && cp.phase === "chart") {
+        // A captain without a first save may have missed both launch events.
+        beginRoomVoyage(g, action.ctx, logs, cp.fleet.roomId, {
+          fleetChartered: true,
+          fleetStartPenalty: cp.fleet.startPenalty,
+        });
+      } else if (cp && action.ctx && (cp.round > 1 || cp.phase !== "0")) {
         snapToCheckpoint(g, action.ctx, cp.round, cp.phase, logs);
       }
+      g.saveRevision = 1;
       return { ...state, game: g, logs, newLines: [], loaded: true };
     }
     case "APPLY": {
@@ -126,6 +121,10 @@ export function reducer(state: SessionState, action: Action): SessionState {
       const logs = [...state.logs];
       const before = logs.length;
       action.fn(game, logs);
+      game.saveRevision =
+        game.voyageEpoch === state.game.voyageEpoch
+          ? (state.game.saveRevision ?? 0) + 1
+          : 1;
       const newLines = logs.slice(before);
       if (logs.length > LEDGER_LINE_CAP)
         logs.splice(0, logs.length - LEDGER_LINE_CAP);
@@ -138,25 +137,23 @@ export function reducer(state: SessionState, action: Action): SessionState {
   }
 }
 
-// The status line every captain broadcasts to the room (see the game:status
-// handler in src/server/realtime.ts), sent both on change and on a heartbeat.
 function statusOf(roomId: string, game: GameState) {
   return {
     roomId,
+    voyageEpoch: game.voyageEpoch,
+    saveRevision: game.saveRevision,
+    tradeReceipts: game.tradeReceipts ?? [],
     round: game.currentRound,
     phase: game.phase,
     phaseLabel: phaseLabel(game),
     gold: game.money,
     reputation: game.score,
+    pendingDocksClaim: game._pendingDocksClaim?.total,
+    docksRewardClaimed: Boolean(game.docksRewardClaimed),
+    tidewatchSurge: Boolean(game.tidewatchSurge),
     shipLevel: game.shipLevel,
     gameOver: game.gameOver,
-    // How the voyage ended, so the server can tell a completed
-    // run from a bankruptcy, a default, or an impounded ship. Without this a
-    // captain who defaulted on a loan would still be crowned Sea Master.
     outcome: game.outcome,
-    // The saved origin, so captains in the
-    // same harbor can see a shared origin majority while they sail. An
-    // unknown value stays invalid rather than becoming the Free Trader.
     origin: game.mode === "horizon" ? (game.origin ?? null) : null,
   };
 }
@@ -165,11 +162,6 @@ export function useGameSession(
   roomId: string,
   socket: Socket | null,
   userId: string,
-  // The room's voyage mode and solo flag, when the caller already has them
-  // (GameRoom does). The game state endpoint reports both too; these only
-  // stand in on the paths where that request never lands (timeout, network
-  // error), so a reloaded Horizon Voyage does not silently fall back to a
-  // classic state while the server is unreachable.
   voyage: {
     mode?: VoyageMode;
     solo?: boolean;
@@ -177,20 +169,15 @@ export function useGameSession(
     seal?: number;
     seedBase?: string;
     chartSeedBase?: string;
-    // Present only for a Daily Voyage.
     dailyKey?: string | null;
   } = {},
 ) {
   const voyageMode = voyage.mode;
   const voyageSolo = voyage.solo;
-  // A solo room's origin, normalized once so every fresh state
-  // this hook builds is born with the captain's choice already aboard.
   const voyageOrigin: OriginId | undefined = voyage.origin
     ? normalizeOrigin(voyage.origin)
     : undefined;
-  // The room's Jade Seal, normalized once for the same reason.
   const voyageSeal = normalizeSeal(voyage.seal ?? 0);
-  // A Daily Voyage's day key, normalized to null everywhere else.
   const voyageDailyKey = voyage.dailyKey ?? null;
   // The captain's deterministic seed identity. Folding userId in gives every
   // captain their own market, orders and Broker intel. A Daily Voyage passes
@@ -209,17 +196,6 @@ export function useGameSession(
     saving: false,
     lastSavedAt: null,
   });
-  // The captain's Renown level translates to a small starting Gold bonus
-  // (see src/lib/game/legacy.ts) applied both to a brand new voyage below
-  // and, later, to a host triggered restart (see usePhaseSync, which
-  // takes this as a parameter so its own reset stays consistent with
-  // whatever a fresh join would grant).
-  const [startingGoldBonus, setStartingGoldBonus] = useState(0);
-  // The load attempt that failed, if any: timeout or network error. The room
-  // shows a retry rather than opening a blank voyage, so a failed load can
-  // never replace an existing save with round 1. Keyed by room and attempt so
-  // a retry or a room change clears it without a synchronous state write in
-  // the loading effect.
   const [loadFailure, setLoadFailure] = useState<{
     roomId: string;
     attempt: number;
@@ -228,14 +204,10 @@ export function useGameSession(
   const loadError =
     loadFailure?.roomId === roomId && loadFailure.attempt === loadAttempt;
 
-  // Load saved state on mount / room change.
   useEffect(() => {
     let alive = true;
 
-    // Safety net: if the API call hangs (network hiccup, server spinning up),
-    // show a retry after 12 s instead of "Weighing anchor…" forever. This is
-    // deliberately not a fresh game: the save may still be there, and the
-    // captain decides when to try again. A late response is still accepted.
+    // A timeout offers Retry without discarding a late valid response.
     const LOAD_TIMEOUT_MS = 12_000;
     const timeoutId = setTimeout(() => {
       if (!alive) return;
@@ -244,49 +216,30 @@ export function useGameSession(
 
     (async () => {
       try {
-        // The voyage state is what matters. The profile lookup only adjusts
-        // the starting bonus and Renown, so it gets a short grace window
-        // after the state is in hand rather than holding the whole load.
-        const statePromise = api.getGameState(roomId);
-        const legacyPromise = api.getLegacy().catch(() => null);
+        // Starting Gold and unlocked Origins belong to this same load.
+        // A slow profile request must never start a level-one voyage.
         const {
           state: raw,
           checkpoint,
+          renownLevel,
           difficulty: roomDifficulty,
           mode: roomMode,
           solo: roomSolo,
           origin: roomOrigin,
           seal: roomSeal,
+          fleetActive,
           dailyKey: roomDailyKey,
-        } = await statePromise;
+        } = await api.getGameState(roomId);
         if (!alive) return;
         clearTimeout(timeoutId);
-        let legacyTimer: ReturnType<typeof setTimeout> | undefined;
-        const legacyResult = await Promise.race([
-          legacyPromise,
-          new Promise<null>((resolve) => {
-            legacyTimer = setTimeout(() => resolve(null), 2_500);
-          }),
-        ]);
-        if (legacyTimer) clearTimeout(legacyTimer);
-        if (!alive) return;
         setLoadFailure(null);
-        const goldBonus = legacyResult
-          ? renownStartingGoldBonus(legacyResult.legacy.renownLevel)
-          : 0;
-        const renownLevel = legacyResult ? legacyResult.legacy.renownLevel : 1;
-        setStartingGoldBonus(goldBonus);
         if (raw) {
           const game = JSON.parse(raw) as GameState;
-          // Ensure required arrays exist (compatibility).
           game.purchasedCards = game.purchasedCards ?? [];
           game.completedOrders = game.completedOrders ?? [];
           game.resourceCards = game.resourceCards ?? [];
           game.customerCards = game.customerCards ?? [];
           game.equippedModules = game.equippedModules ?? [];
-          // Rebuild the artisan roster defensively: fills in any type this
-          // save predates, and reads a pre charter save that still carried
-          // three separate weavers / masterWeavers / sachetMakers arrays.
           game.workers = normalizeWorkerRoster(
             (game as unknown as { workers?: unknown }).workers,
             game as unknown as {
@@ -299,9 +252,6 @@ export function useGameSession(
           game.phase2DemandTags = game.phase2DemandTags ?? [];
           game.modifierFlags = game.modifierFlags ?? {};
           game.activeBoonId = game.activeBoonId ?? null;
-          // Guarantees a key for every catalogued good and scrubs any value a
-          // pre catalogue save poisoned with NaN (stored as null by JSON), so
-          // a damaged hold heals on load instead of staying broken forever.
           game.inventory = normalizeInventory(game.inventory);
           game.boonChoices = game.boonChoices ?? [];
           game.boonSwapUsed = game.boonSwapUsed ?? false;
@@ -312,52 +262,31 @@ export function useGameSession(
           game.debts = game.debts ?? [];
           game.loansGiven = game.loansGiven ?? [];
           game.defaultedDebt = game.defaultedDebt ?? false;
-          // A save written before otherCosts existed has no tally; default it
-          // so it cannot poison the next round's settlement arithmetic.
           game.otherCosts = Number.isFinite(game.otherCosts)
             ? game.otherCosts
             : 0;
-          // Refresh Renown from the freshly loaded legacy so a captain who
-          // leveled up since this voyage was saved gets the current unlock
-          // state; fall back to the saved value (then 1) if legacy is missing.
-          game.renownLevel = legacyResult
-            ? renownLevel
-            : (game.renownLevel ?? 1);
+          game.renownLevel = renownLevel;
+          game.saveRevision = (game.saveRevision ?? 0) + 1;
           game.brokersFavorUsed = game.brokersFavorUsed ?? false;
-          // A save written before helping other captains had a per voyage
-          // ceiling has no tally at all, and the ceiling is arithmetic:
-          // cap minus undefined is NaN, which would then be added straight
-          // into score the first time that captain lent anyone Gold. A NaN
-          // score is not merely wrong, it reads as impossible to the Ledger
-          // Integrity Pass and would cost an innocent captain their Renown.
           game.helperReputationEarned = game.helperReputationEarned ?? 0;
-          // Saves from before Ages have
-          // neither tally; clamp both so a damaged or forged value cannot
-          // exceed the per voyage caps.
           game.ageLenderRenown = clampAgeLenderRenown(game.ageLenderRenown);
           game.ageTraderTrades = clampAgeTraderTrades(game.ageTraderTrades);
-          // Old saves predate per voyage seeding; default their epoch to 0.
-          // Their already generated cards restore from the blob untouched, so
-          // only a future round would reseed, which is fine.
           game.voyageEpoch = game.voyageEpoch ?? 0;
-          // Refresh difficulty from the room (the authoritative source), the
-          // same reason renownLevel is refreshed above; default an old save
-          // that predates difficulty to whatever tier the room is on.
           game.difficulty = normalizeDifficulty(
             roomDifficulty ?? game.difficulty,
           );
-          // The room is the source of truth for the mode and the
-          // solo flag, exactly as it is for difficulty. A save written before
-          // Horizon Voyages existed carries neither and heals into a classic
-          // state unless the room says otherwise; a damaged Horizon save keeps
-          // every curio and Assessment still recognisable and drops the rest.
           normalizeHorizonFields(game, {
+            fleetActive,
             mode: roomMode ?? voyageMode,
             solo: roomSolo ?? voyageSolo,
             seal: roomSeal ?? voyageSeal,
             seedBase: ctx.seedBase,
             dailyKey: roomDailyKey ?? voyageDailyKey,
           });
+          // Restore a missing chart without reopening the phase or resetting
+          // the captain's committed Tiding or Temple services.
+          if (game.phase === "chart" || game.originDraftResume === "chart")
+            ensureChart(game, ctx);
           const logs = recallLedger({
             roomId,
             userId,
@@ -371,10 +300,16 @@ export function useGameSession(
               ? {
                   round: checkpoint.currentRound,
                   phase: checkpoint.currentPhase,
+                  fleet: fleetActive
+                    ? {
+                        roomId,
+                        startPenalty: checkpoint.fleetStartPenalty ?? 0,
+                      }
+                    : undefined,
                 }
               : null,
             ctx,
-            startingGoldBonus: goldBonus,
+            startingGoldBonus: renownStartingGoldBonus(renownLevel),
             renownLevel,
             voyageEpoch: checkpoint?.voyageEpoch ?? 0,
             difficulty: roomDifficulty,
@@ -410,93 +345,149 @@ export function useGameSession(
     loadAttempt,
   ]);
 
-  // Every line is kept as it is written, so a reload finds all of them.
   const epoch = state.game.voyageEpoch;
   useEffect(() => {
     if (state.loaded) keepLedger({ roomId, userId, epoch }, state.logs);
   }, [state.loaded, state.logs, roomId, userId, epoch]);
 
-  // Broadcast live status to the room on every game change.
-  const broadcastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (!state.loaded || !socket) return;
-    if (broadcastTimer.current) clearTimeout(broadcastTimer.current);
-    broadcastTimer.current = setTimeout(() => {
-      socket.emit("game:status", statusOf(roomId, state.game));
-    }, 120);
-    return () => {
-      if (broadcastTimer.current) clearTimeout(broadcastTimer.current);
-    };
-  }, [state.game, state.loaded, socket, roomId]);
-
-  // Heartbeat: rebroadcast status every 8s so the server side cache stays
-  // fresh and late joiners (or reconnects after a realtime restart) hydrate.
-  useEffect(() => {
-    if (!state.loaded || !socket) return;
-    const t = setInterval(() => {
-      socket.emit("game:status", statusOf(roomId, state.game));
-    }, 8000);
-    return () => clearInterval(t);
-  }, [state.loaded, socket, roomId, state.game]);
-
-  // Autosave to the server (flushed immediately when a voyage ends so the
-  // conclusion check reads final route, build, and legsCleared).
+  // Settlement and conclusion both read the save. A response for an older
+  // snapshot cannot release a newer vote or announce the end of a voyage.
+  const [savedSnapshot, setSavedSnapshot] = useState<GameState | null>(null);
+  const saved = savedSnapshot === state.game;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestGameRef = useRef(state.game);
   const lastSavedAtRef = useRef(0);
   const dirtyRef = useRef(false);
 
-  useEffect(() => {
-    if (!state.loaded) return;
-    latestGameRef.current = state.game;
-    dirtyRef.current = true;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    dispatch({
-      type: "SET_SAVING",
-      saving: true,
-      at: lastSavedAtRef.current,
-    });
-    const delay = state.game.gameOver ? 0 : 700;
-    saveTimer.current = setTimeout(async () => {
-      const saving = latestGameRef.current;
-      try {
-        await api.saveGameState(roomId, saving);
-        // Anything done while this save was on its way still needs its own.
-        if (latestGameRef.current === saving) dirtyRef.current = false;
-        const now = Date.now();
-        lastSavedAtRef.current = now;
-        dispatch({ type: "SET_SAVING", saving: false, at: now });
-      } catch {
-        dispatch({
-          type: "SET_SAVING",
-          saving: false,
-          at: lastSavedAtRef.current,
-        });
-      }
-    }, delay);
-    return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-    };
-  }, [state.game, state.loaded, roomId]);
-
-  const flush = useCallback(async () => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    if (!dirtyRef.current) return;
+  const saveCurrent = useCallback(async () => {
     const saving = latestGameRef.current;
     try {
       await api.saveGameState(roomId, saving);
-      if (latestGameRef.current === saving) dirtyRef.current = false;
-      const now = Date.now();
-      lastSavedAtRef.current = now;
-      dispatch({ type: "SET_SAVING", saving: false, at: now });
-    } catch {
-      // Leave dirtyRef set so the unmount safety net below still tries once more.
+    } catch (error) {
+      if (latestGameRef.current !== saving) return false;
+      const { status, en } = error as { status?: number; en?: string };
+      // A newer tab or a missed restart makes this entire snapshot obsolete.
+      if (
+        status === 409 &&
+        (en?.startsWith("A newer save") ||
+          en?.startsWith("This voyage was restarted"))
+      ) {
+        dirtyRef.current = false;
+        window.location.reload();
+        return false;
+      }
+      throw error;
     }
+    if (latestGameRef.current !== saving) return false;
+    dirtyRef.current = false;
+    const now = Date.now();
+    lastSavedAtRef.current = now;
+    setSavedSnapshot(saving);
+    dispatch({ type: "SET_SAVING", saving: false, at: now });
+    return true;
   }, [roomId]);
 
-  // Safety net: if the component unmounts (or the room changes) while a save
-  // is still pending, flush it instead of silently losing the player's most
-  // recent action. Covers any future unmount path that doesn't call flush().
+  useEffect(() => {
+    if (!state.loaded) return;
+    let active = true;
+    const hadVote = !!latestGameRef.current.pendingReady;
+    latestGameRef.current = state.game;
+    dirtyRef.current = true;
+    dispatch({ type: "SET_SAVING", saving: true, at: lastSavedAtRef.current });
+    const attempt = async () => {
+      if (!active || !dirtyRef.current) return;
+      try {
+        await saveCurrent();
+      } catch (error) {
+        if (!active || !dirtyRef.current) return;
+        const failure = error as { status?: number; en?: string };
+        // A transfer can commit without its private receipt reaching this
+        // tab. Request the cumulative receipt so FleetLayer can reconcile
+        // the purse without losing a pending vote. Retry if the reply is lost.
+        if (
+          failure.status === 409 &&
+          failure.en?.startsWith("Fleet transfers changed")
+        ) {
+          if (socket?.connected) socket.emit("fleet:state", { roomId });
+          saveTimer.current = setTimeout(attempt, 2000);
+          return;
+        }
+        if (failure.status && failure.status < 500) {
+          dispatch({
+            type: "SET_SAVING",
+            saving: false,
+            at: lastSavedAtRef.current,
+          });
+          return;
+        }
+        // Retry a transient outage even when the captain has no further
+        // action to take (waiting on the crew, or at the end of a voyage).
+        saveTimer.current = setTimeout(attempt, 2000);
+      }
+    };
+    const delay =
+      state.game.gameOver ||
+      hadVote ||
+      state.game.pendingReady ||
+      state.game._pendingDebtSettlements?.length
+        ? 0
+        : 700;
+    saveTimer.current = setTimeout(attempt, delay);
+    return () => {
+      active = false;
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [state.game, state.loaded, saveCurrent, socket, roomId]);
+
+  // Heartbeats also wait for the final save. Otherwise a slow connection
+  // can settle the voyage using the previous build, route and Renown.
+  const joinedSocket = useRef<string | null>(null);
+  const reportedStep = useRef<string | null>(null);
+  const canReport = state.loaded && (!state.game.gameOver || saved);
+  useEffect(() => {
+    if (!canReport || !socket) return;
+    const step = [
+      roomId,
+      epoch,
+      state.game.currentRound,
+      state.game.phase,
+    ].join("/");
+    const report = () => {
+      reportedStep.current = step;
+      socket.emit("game:status", statusOf(roomId, state.game));
+    };
+    // Phase-specific actions can follow immediately. Only debounce changes
+    // within the same step, such as buying several lots together.
+    const first = setTimeout(report, reportedStep.current === step ? 120 : 0);
+    // A status sent before room:join finishes is ignored. The first room
+    // checkpoint confirms membership. Reply once per connection so an
+    // ordinary status broadcast cannot trigger a loop of acknowledgements.
+    const joined = (data: { roomId: string }) => {
+      if (data.roomId !== roomId || !socket.id) return;
+      const key = roomId + "/" + socket.id;
+      if (joinedSocket.current === key) return;
+      joinedSocket.current = key;
+      clearTimeout(first);
+      report();
+    };
+    socket.on("phase:ready_update", joined);
+    const heartbeat = setInterval(report, 8000);
+    return () => {
+      socket.off("phase:ready_update", joined);
+      clearTimeout(first);
+      clearInterval(heartbeat);
+    };
+  }, [state.game, canReport, socket, roomId, epoch]);
+
+  const flush = useCallback(async () => {
+    if (!dirtyRef.current) return;
+    try {
+      await saveCurrent();
+    } catch {
+      // Leave dirtyRef set and let the existing autosave retry.
+    }
+  }, [saveCurrent]);
+
   useEffect(() => {
     return () => {
       if (dirtyRef.current) {
@@ -512,15 +503,15 @@ export function useGameSession(
     [],
   );
 
-  // Fetch the voyage record again after a failed load.
   const retry = useCallback(() => setLoadAttempt((n) => n + 1), []);
 
   return {
     state,
     act,
     ctx,
+    saveCurrent,
     flush,
-    startingGoldBonus,
+    saved,
     loadError,
     retry,
   };

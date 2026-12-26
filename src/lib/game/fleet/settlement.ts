@@ -1,18 +1,3 @@
-// What the fleet does as the room leaves Settlement.
-//
-// Rescues come first, in the order the captains joined, as a captain's own
-// bills come before their Assessment: a sailing captain whose purse cannot
-// cover this round's bills is rescued by the Treasury if their tier still
-// allows a Rescue and the Treasury holds enough, and laid up otherwise. A
-// captain whose own Jade Cicada will see them through is left to it. Each
-// claimed shortfall is the one their client reported this round, or failing
-// that the one their stored save shows, and is never more than the bills
-// their stored save shows and any debt its purse is in, so a doctored client
-// cannot draw more from the Treasury than its own bills need.
-//
-// Then, on a leg's last round, the shared Assessment: the Fleet Tribute is
-// every captain's share (see fleetShare), paid from what the Treasury holds
-// after the rescues, and the fleet moves to its next leg.
 import type { GameState } from "../types";
 import {
   fleetShare,
@@ -48,6 +33,8 @@ export function planFleetSettlement(
   saves: ReadonlyMap<string, GameState | null>,
   reports: ReadonlyMap<string, number>,
 ): FleetSettlement | null {
+  const prior = state.settled.find((v) => v.round === round);
+  if (prior) return { verdict: prior, events: [] };
   if (state.outcome) return null;
   const events: FleetEvent[] = [];
   const rescues: Record<string, number> = {};
@@ -94,7 +81,13 @@ export function planFleetSettlement(
     let shortfall: number;
     try {
       if (holdsJadeCicada(save)) continue;
-      const claimed = reports.get(captain.userId) ?? settlementShortfall(save);
+      const settled =
+        save.currentRound === round &&
+        save.phase === 3 &&
+        save.pirateAttackResolved;
+      const claimed = settled
+        ? settlementShortfall(save)
+        : (reports.get(captain.userId) ?? settlementShortfall(save));
       shortfall = Math.min(
         Math.max(0, Math.floor(claimed)),
         settlementBills(save) + Math.max(0, -save.money),
@@ -148,13 +141,14 @@ export function planFleetSettlement(
   let assessment: FleetLegVerdict | null = null;
   let commissionRefunds: FleetAdvance["commissionRefunds"];
   const at = fleetLegForRound(state.difficulty, round);
-  if (!state.outcome && at && at.leg === state.leg) {
+  const endsLeg = at?.leg === state.leg;
+  if (!state.outcome && endsLeg) {
     const fallback = fleetFallbackShare(state);
     const shares = captainsThisLeg(state).map((c) => {
       const save = saves.get(c.userId);
       if (!save) return fallback;
       try {
-        return fleetShare(save, round) ?? fallback;
+        return fleetShare(save, round, state.settled) ?? fallback;
       } catch {
         return fallback;
       }
@@ -173,27 +167,36 @@ export function planFleetSettlement(
       if (!state.outcome) events.push(...evaluateFleetAudience(state));
       else if (state.audience) state.audience.passed = false;
     }
-    // The leg's open Grand Commissions expire as it ends, after
-    // the Tribute, so the Emperor is paid first. Every delivered unit is
-    // refunded at base price from what the Treasury still holds; each
-    // captain's own save receives their share with the verdict.
+    assessment = {
+      leg: at.leg,
+      final: at.final,
+      // Paying the Tribute alone does not pass the Imperial Audience.
+      result:
+        state.outcome === "impounded"
+          ? "failed"
+          : tribute.some((e) => e.kind === "tribute_paid")
+            ? "passed"
+            : tribute.some((e) => e.kind === "pardon_used")
+              ? "pardoned"
+              : "failed",
+    };
+  }
+
+  // The deadline still falls on this round if the last ship went down
+  // before the Assessment. Refund only after any Tribute and before interest.
+  if (endsLeg) {
     const expired = expireFleetCommissions(state, at.leg);
     events.push(...expired.events);
     if (Object.keys(expired.refunds).length)
       commissionRefunds = expired.refunds;
-    assessment = {
-      leg: at.leg,
-      final: at.final,
-      result: tribute.some((e) => e.kind === "tribute_paid")
-        ? "passed"
-        : tribute.some((e) => e.kind === "pardon_used")
-          ? "pardoned"
-          : "failed",
-    };
     if (!state.outcome) events.push(...beginNextLeg(state));
   }
 
   if (events.length === 0) return null;
+  if (state.outcome) {
+    for (const event of events)
+      if (event.kind === "laid_up") event.rejoinLeg = null;
+  }
   const verdict: FleetAdvance = {
     round,
     assessment,

@@ -13,15 +13,6 @@ import { mateSays } from "./mateSays";
 import { Purse } from "./Purse";
 import { stepName } from "./steps";
 
-/**
- * The dock along the bottom of a voyage. It never changes place: what is in
- * the hold, what the purse can bear, a word from the mate, and at the far end
- * the one button that moves the voyage on.
- *
- * That button belongs to the step on the stage, which draws it into `slot`
- * (ActionBar in phases/PhaseShared.tsx). While another page covers the stage
- * the way back stands in its place.
- */
 export function Quay({
   game,
   after,
@@ -33,13 +24,9 @@ export function Quay({
   slot,
 }: {
   game: GameState;
-  // The voyage as the marked lots and orders will leave it (see useMarks).
   after: GameState;
-  // What the mate says in place of a word on the bills.
   words?: string;
-  // The newest notification, while there is one.
   news: React.ReactNode;
-  // Another page covers the step.
   away: boolean;
   onBack: () => void;
   onOpenHold: (tab: HoldTab) => void;
@@ -71,7 +58,7 @@ export function Quay({
         <button
           type="button"
           className="pm-quay-purse pm-pressable"
-          title={zh ? "本回合应付" : "What this round's Settlement takes"}
+          title={zh ? "本回合结算所需金币" : "Gold needed at Settlement"}
           onClick={() => onOpenHold("dues")}
         >
           <span className="sr-only">{zh ? "钱袋：" : "Your purse: "}</span>
@@ -116,9 +103,6 @@ export function Quay({
   );
 }
 
-// Every good this voyage has opened, in the order the hold lists them, each
-// with how many there will be. One that a mark brings in or sends out wears a
-// gold edge.
 function HoldTiles({ game, after }: { game: GameState; after: GameState }) {
   const { locale } = useLocale();
   const change = cargoChange(game, after);
@@ -153,5 +137,4 @@ function HoldTiles({ game, after }: { game: GameState; after: GameState }) {
   );
 }
 
-// "Linen Clothes" under a tile is just "Linen".
 const shortName = (name: string) => name.replace(/ (Clothes|Bowls?|Tea)$/, "");

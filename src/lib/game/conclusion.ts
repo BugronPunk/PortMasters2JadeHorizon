@@ -1,16 +1,5 @@
-// Voyage endings: used by maybeConcludeVoyage in
-// src/server/realtime/conclusion.ts once a whole room has finished. Decides
-// which ending each captain reached, who may be crowned Sea Master, and who
-// counts as solvent for merits and the Iron Hull streak.
-//
-// Only a voyage whose GameState.outcome is a completed voyage is crowned or
-// counted as solvent; a captain who defaulted on a loan is not.
 import { normalizeVoyageOutcome, type VoyageOutcome } from "./types";
 
-// The ending a finished captain reached. Read from the reported outcome when
-// there is one, and otherwise from the phase, so a client that predates the
-// outcome field is still judged as it always was: bankruptcy for the
-// bankruptcy screen, a completed voyage for the endgame screen.
 export function outcomeOf(status: {
   phase: unknown;
   outcome?: unknown;
@@ -33,10 +22,6 @@ type Finisher = {
   outcome: VoyageOutcome;
 };
 
-// The Sea Master: the highest Reputation among captains whose voyage was
-// completed and not forged. Nobody is crowned on a solo voyage, where a lone
-// captain would always win it. Ties go to whoever is listed first, as they
-// always have.
 export function crownWinner(
   finishers: readonly Finisher[],
   opts: { solo: boolean; isForged: (userId: string) => boolean },

@@ -19,8 +19,8 @@ export function shipNotes(game: GameState, locale: Locale): SeaNote[] {
       text:
         game.shipLevel > 0
           ? zh
-            ? `每笔运费减 ${game.shipLevel * 5} 金币`
-            : `${game.shipLevel * 5} Gold off all freight`
+            ? `每笔运费最多减 ${game.shipLevel * 5} 金币`
+            : `Up to ${game.shipLevel * 5} Gold off freight`
           : zh
             ? "尚无运费减免"
             : "No freight discount yet",
@@ -43,13 +43,17 @@ export function shipNotes(game: GameState, locale: Locale): SeaNote[] {
       side: "right",
       title: zh ? "模块槽位" : "Module slots",
       text:
-        slots === 0
+        fitted > slots
           ? zh
-            ? "1 级时开放"
-            : "The first opens at Level 1"
-          : zh
-            ? `已装 ${fitted} / ${slots}`
-            : `${fitted} of ${slots} fitted`,
+            ? `保留 ${fitted} 件，现有 ${slots} 个槽位`
+            : `${fitted} retained, ${slots} ${slots === 1 ? "slot" : "slots"}`
+          : slots === 0
+            ? zh
+              ? "1 级时开放"
+              : "The first opens at Level 1"
+            : zh
+              ? `已装 ${fitted} / ${slots}`
+              : `${fitted} of ${slots} fitted`,
     },
   ];
 }

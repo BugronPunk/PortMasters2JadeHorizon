@@ -1,17 +1,4 @@
-// Ledger sweep: every line of the captain's ledger reads cleanly in both
-// languages (docs/LEDGER_PLAN.md).
-//
-// This suite plays a few thousand voyages with an erratic captain, who
-// overspends, borrows, skips and buys at random, to write as many different
-// lines as it can. It also checks every message in logCatalog.ts against
-// every good, port, boon and so on that it can name.
-//
-// It keeps no recorded fixture, so a balance change never breaks it. To
-// prove a change leaves the ledger's words alone, record a transcript in
-// both languages before and after, then compare the two files:
-// npm run test:ledger -- --record before.txt
-//
-// Run with: npx tsx scripts/tests/integration.ledger.ts
+// Optional bilingual transcript: npm run test:ledger -- --record before.txt
 import {
   renderEntry,
   renderLog,
@@ -21,7 +8,12 @@ import {
 import { LOG_CATALOG, type LogMessage } from "../../src/lib/game/logCatalog";
 import * as kinds from "../../src/lib/game/logKinds";
 import { writeFileSync } from "node:fs";
-import { suite, test, assert, summary, english } from "./harness";
+import { suite, test, assert, assertEqual, summary, english } from "./harness";
+import { apiErrorText, apiErrorWords } from "../../src/lib/api";
+import {
+  localizeRoomName,
+  localizeServerText,
+} from "../../src/lib/i18n/serverText";
 import {
   BOONS,
   BURDENS,
@@ -43,6 +35,7 @@ import { createRng } from "../../src/lib/game/rng";
 import { unlockedProducts, unlockedResources } from "../../src/lib/game/pools";
 import * as engine from "../../src/lib/game/engine";
 import {
+  alignFleetAssessments,
   withFleetVerdict,
   type FleetAdvance,
 } from "../../src/lib/game/fleet/assessment";
@@ -62,10 +55,7 @@ const OUTCOMES = ["filled", "failed", "destroyed"] as const;
 
 const crashes: string[] = [];
 
-// One voyage from one seed. The captain also has goods, Gold, Burdens and
-// curios dropped on it at random, so that rare rules fire often. Every third
-// captain has a wealthy patron and the highest Renown, which is what carries
-// a voyage into its last legs.
+// Extra resources let every third voyage exercise later rounds.
 function playVoyage(n: number): LogLine[] {
   const rnd = createRng(`ledger:${n}`);
   const int = (k: number) => Math.floor(rnd() * k);
@@ -394,6 +384,7 @@ function directCases(): LogLine[] {
   write("Signal Flags", (logs) => {
     const s = atAssessment();
     s.assessments = [];
+    engine.startBoonDrafting(s, []);
     s.fleetRole = {
       ...round(s),
       extraCargoLots: 0,
@@ -411,6 +402,12 @@ function directCases(): LogLine[] {
     freightFloor: 0,
     raidWard: false,
     edictScale: 0.5,
+  });
+  write("With Friends Everywhere", (logs) => {
+    const s = atAssessment();
+    s.assessments[0].edict = "salt_commissioner";
+    s.fleetTalents = friendsEverywhere(s);
+    engine.startBoonDrafting(s, logs);
   });
   write("halved by Friends Everywhere", (logs) => {
     const s = atAssessment();
@@ -438,12 +435,25 @@ function directCases(): LogLine[] {
   });
   write("volunteered for the fleet's Tiding", (logs) => {
     const s = atAssessment();
+    s.phase = 1;
     s.purchaseCount = 0;
     s.fleetTidings = { ...round(s), skipPurchase: true };
     engine.completePhase1(s, logs);
   });
+  write("Kiln Transmutation!", (logs) => {
+    const s = createInitialGameState(0, 1, 0, "open_waters");
+    s.currentRound = 4;
+    s.phase = "worker_mgmt";
+    s.inventory["Porcelain Clay"] = 3;
+    s.modifierFlags.kiln_double_chance = 1;
+    engine.hireWorker(s, "potter", logs);
+    engine.assignTask(s, "potter", "Celadon Ware", logs);
+    s.phase = 2;
+    engine.completePhase2(s, logs);
+  });
   write("This artisan was making", (logs) => {
     const s = atAssessment();
+    s.phase = "worker_mgmt";
     s.workers.weaver.push({
       task: Object.keys(RECIPES)[0],
       producedCount: 0,
@@ -474,7 +484,7 @@ function directCases(): LogLine[] {
     { kind: "tribute", gold: 100 },
     {
       kind: "levy",
-      port: "Quanzhou",
+      port: "Quanzhou Port",
       resources: [{ type: "Silk", required: 2 }],
       reward: 10,
     },
@@ -550,6 +560,14 @@ function directCases(): LogLine[] {
   });
 
   // Fleet's own lines.
+  write("The Fleet Tribute leaves no demand to choose", (logs) => {
+    const s = createInitialGameState(0, 20, 0, "open_waters", {
+      mode: "horizon",
+      origin: "uncrowned_emperor",
+    });
+    engine.beginVoyage(s, { seedBase: "ledger:emperor" }, logs);
+    alignFleetAssessments(s, "ledger", logs);
+  });
   const fleetLeg = (
     expected: string,
     verdict: Partial<FleetAdvance>,
@@ -622,12 +640,16 @@ if (record !== -1) {
 // Each distinct line once, with its Chinese.
 const ledger = new Map<string, string>();
 for (const entry of transcript) {
-  const zh = renderLog(entry, "zh").split("\n");
-  renderLog(entry, "en")
-    .split("\n")
-    .forEach((line, i) => {
-      if (line.trim()) ledger.set(line, zh[i] ?? "");
-    });
+  const localized = renderEntry(entry, "zh");
+  const original = renderEntry(entry, "en");
+  if (original === null || localized === null) {
+    crashes.push(`unrenderable entry: ${JSON.stringify(entry)}`);
+    continue;
+  }
+  const zh = localized.split("\n");
+  original.split("\n").forEach((line, i) => {
+    if (line.trim()) ledger.set(line, zh[i] ?? "");
+  });
 }
 
 // Reports one example per wording, so one broken line is one entry in the
@@ -648,8 +670,14 @@ function assertNone(
 // Every counted noun the ledger uses, as singular and plural.
 const NOUNS: (readonly [string, string])[] = [
   ...Object.values(COUNTED_GOODS),
+  ["batch", "batches"],
+  ["cargo batch", "cargo batches"],
   ...WORKER_TYPES.map((w) => [w.label, w.plural] as const),
   ...[
+    "percentage point",
+    "trade order",
+    "cargo lot",
+    "buyer",
     "round",
     "leg",
     "order",
@@ -667,7 +695,7 @@ const NOUNS: (readonly [string, string])[] = [
   ].map((word) => [word, `${word}s`] as const),
 ];
 const ONE = /(?<![\d.])1 /.source;
-const SEVERAL = /(?<![\d.])(?:[2-9]|\d{2,}) /.source;
+const SEVERAL = /(?<![\d.])(?:0|[2-9]|\d{2,}) /.source;
 // The icon a line may put between a count and its noun.
 const ICON = /[^\s\w+×⚠]{0,4}/.source;
 const WRONG_COUNTS = NOUNS.filter(([one, many]) => one !== many).flatMap(
@@ -744,13 +772,12 @@ const BY_KIND = new Map<kinds.Kind<unknown>, unknown[]>([
   [kinds.module_, id(MODULES)],
   [kinds.curio, id(CURIOS)],
   [kinds.edict, id(EDICTS)],
+  [kinds.burden, id(BURDENS)],
   [kinds.origin, id(ORIGINS)],
   [kinds.story, id(TIDINGS)],
   [kinds.trait, Object.keys(CHART_TRAIT_INFO)],
   [kinds.rating, MERCHANT_RATINGS.map((r) => r.label)],
 ]);
-// Lists and records are sampled by the name of the value, and so is a burden,
-// which some messages read as plain text to allow for an edited save.
 const DEMANDS: AssessmentDemand[] = [
   { kind: "tribute", gold: 300 },
   {
@@ -759,11 +786,11 @@ const DEMANDS: AssessmentDemand[] = [
     resources: rows.slice(0, 2).map((r) => ({ type: r.type, required: 3 })),
     reward: 1,
   },
+  { kind: "feat", feat: "orders", count: 1 },
   { kind: "feat", feat: "orders", count: 3 },
   { kind: "feat", feat: "hold_gold", gold: 540 },
 ];
 const BY_NAME: Record<string, unknown[]> = {
-  burden: id(BURDENS),
   items: pairs(rows),
   materials: pairs(rows),
   curios: pairs(id(CURIOS)),
@@ -787,10 +814,7 @@ test("every message is worded completely, whatever it names", () => {
     LOG_CATALOG as Record<string, LogMessage>,
   )) {
     const samples = Object.entries(message.params).map(([name, kind]) => {
-      const found =
-        name === "burden"
-          ? BY_NAME.burden
-          : (BY_KIND.get(kind) ?? BY_NAME[name]);
+      const found = BY_KIND.get(kind) ?? BY_NAME[name];
       assert(found !== undefined, `${key}: no samples for ${name}`);
       return [name, found!] as const;
     });
@@ -805,6 +829,8 @@ test("every message is worded completely, whatever it names", () => {
         wrong.push(`${key}: refused ${JSON.stringify(params)}`);
       else if (isBroken(`${en} ${zh}`) || hasChinese(en))
         wrong.push(`${key}: ${en}  ->  ${zh}`);
+      else if (WRONG_COUNTS.some((re) => re.test(en)))
+        wrong.push(`${key}: wrong count in ${en}`);
       else if (hasEnglish(zh.replaceAll(NAME, "")))
         wrong.push(`${key}: English left in ${zh}`);
       else continue;
@@ -817,7 +843,7 @@ test("every message is worded completely, whatever it names", () => {
   );
 });
 
-test("the sweep writes every message in the catalog", () => {
+test("the sweep reaches every message used by the current rules", () => {
   const written = new Set(transcript.map((line) => line.key));
   // No Tiding takes Reputation today, so nothing can write that one.
   const missed = Object.keys(LOG_CATALOG).filter(
@@ -829,8 +855,49 @@ test("the sweep writes every message in the catalog", () => {
   );
 });
 
-// Another captain's details carry whatever their browser sends, which may be
-// running another build.
+test("Friends Everywhere reduces four Edicts and leaves both bans intact", () => {
+  const expected: Record<string, [string, string]> = {
+    salt_commissioner: ["freight rises by 50%", "运费仅增加 50%"],
+    customs_censor: ["VAT rises by 50%", "增值税仅增加 50%"],
+    grain_inspector: ["one fewer cargo lot", "只少一批货物"],
+    silk_censor: ["10% less", "只少付 10%"],
+  };
+  for (const e of EDICTS) {
+    const entry = {
+      key: "boons.edictHalved",
+      params: { edict: e.id },
+    } as const;
+    const [en, zh] = expected[e.id] ?? [e.desc, e.descZh!];
+    assert(renderLog(entry, "en").includes(en), e.id);
+    assert(renderLog(entry, "zh").includes(zh), e.id);
+  }
+});
+
+test("every counted good and artisan agrees at zero, one and several", () => {
+  for (const n of [0, 1, 2]) {
+    for (const [good, names] of Object.entries(COUNTED_GOODS)) {
+      const entry = { key: "barter.accepted", params: { good, n } } as const;
+      assert(
+        renderLog(entry, "en").endsWith(`${n} ${names[n === 1 ? 0 : 1]}`),
+        good,
+      );
+      assert(
+        renderLog(entry, "zh").includes(`${n} 件${ITEM_NAMES_ZH[good]}`),
+        good,
+      );
+    }
+    for (const w of WORKER_TYPES) {
+      const entry = {
+        key: "workers.paid",
+        params: { worker: w.id, count: n, gold: 10 },
+      } as const;
+      const title = n === 1 ? w.label : w.plural;
+      assert(renderLog(entry, "en").includes(`${n} ${title}:`), w.id);
+      assert(renderLog(entry, "zh").includes(`${n} 位${w.labelZh}`), w.id);
+    }
+  }
+});
+
 suite("Ledger lines from another captain");
 
 const SENTENCE = "📜 The Imperial Writ is spent.";
@@ -844,7 +911,7 @@ const CATALOG: Record<string, LogMessage> = {
 const paid = (params: unknown) =>
   renderEntry({ key: "test.paid", params }, "en", CATALOG);
 
-test("an unknown key or a junk entry falls back to the sentence", () => {
+test("old shared sentences are recovered in the reader's language", () => {
   const junk = [
     undefined,
     { key: "no.such.line" },
@@ -855,11 +922,24 @@ test("an unknown key or a junk entry falls back to the sentence", () => {
     7,
     "another sentence",
   ];
-  for (const entry of junk)
-    assert(
-      renderShared(SENTENCE, entry, "zh") === SENTENCE,
-      `fell back for ${JSON.stringify(entry)}`,
+  for (const entry of junk) {
+    assertEqual(renderShared(SENTENCE, entry, "en"), SENTENCE, "English");
+    assertEqual(
+      renderShared(SENTENCE, entry, "zh"),
+      "📜 皇命恩诏已用去。",
+      "Chinese",
     );
+    assertEqual(
+      renderShared("Old custom line", entry, "zh"),
+      "无法显示这条日志。",
+      "unknown text",
+    );
+    assertEqual(
+      renderShared("无法显示", entry, "en"),
+      "This ledger entry is unavailable.",
+      "wrong language",
+    );
+  }
 });
 
 test("a keyed line is read from the entry, in the reader's language", () => {
@@ -868,8 +948,18 @@ test("a keyed line is read from the entry, in the reader's language", () => {
     clear === renderLog({ key: "pirates.clear" }, "zh") && clear !== SENTENCE,
     "the catalog wrote it, not the sentence",
   );
-  const broken = { key: "pirates.lostAll", params: { gold: "all" } };
-  assert(renderShared(SENTENCE, broken, "zh") === SENTENCE, "bad value");
+  const broken: unknown = { key: "pirates.lostAll", params: { gold: "all" } };
+  assertEqual(
+    renderShared(SENTENCE, broken, "zh"),
+    "📜 皇命恩诏已用去。",
+    "bad value",
+  );
+  assertEqual(renderShared({}, broken, "zh"), "无法显示这条日志。", "bad text");
+  assertEqual(
+    renderLog(broken as LogLine, "zh"),
+    "无法显示这条日志。",
+    "bad local data",
+  );
 });
 
 test("a keyed line is written only when every value fits", () => {
@@ -886,6 +976,87 @@ test("a keyed line is written only when every value fits", () => {
   ];
   for (const params of bad)
     assert(paid(params) === null, `refused ${JSON.stringify(params)}`);
+});
+
+test("corrupt demands and unknown burdens cannot leak internal names", () => {
+  const malformed = [
+    { kind: "feat", feat: "other", gold: 12 },
+    {
+      kind: "levy",
+      port: PORTS[0],
+      resources: [{ type: "Silk", required: 1 }],
+    },
+    { kind: "levy", port: PORTS[0], resources: [], reward: 5 },
+  ];
+  for (const demand of malformed) {
+    const entry = { key: "assessments.termsSet", params: { round: 1, demand } };
+    assertEqual(renderEntry(entry, "zh"), null, JSON.stringify(demand));
+  }
+  const lifted = {
+    key: "burden.lifted",
+    params: { burden: "untranslated_id" },
+  };
+  assertEqual(renderEntry(lifted, "zh"), null, "unknown burden");
+});
+
+suite("Server messages");
+
+test("new refusals and save conflicts survive language changes", () => {
+  const cases = [
+    "Daily Voyage not found",
+    "This voyage was restarted. Reload to rejoin it.",
+    "A newer save is available. Reload to rejoin.",
+    "Fleet transfers changed. Reload to rejoin.",
+    "Unable to settle that offer.",
+    "Check the available Gold and wait for the next save before trying again.",
+    "Captain unavailable",
+    "Harbor unavailable for Quick Start",
+    "Enter the code to join this private harbor.",
+  ];
+  for (const en of cases) {
+    const zh = localizeServerText(en, "zh", "");
+    assert(hasChinese(zh) && !hasEnglish(zh), en);
+    const error = Object.assign(new Error(en), { en, zh });
+    assertEqual(apiErrorText(error, "zh", "", ""), zh, en);
+    assertEqual(apiErrorText(error, "en", "", ""), en, en);
+  }
+});
+
+test("unknown messages use localized fallbacks without rewriting user text", () => {
+  const fallback = { en: "Cannot save", zh: "无法保存" };
+  const error = new Error("Failed to fetch");
+  assertEqual(apiErrorWords(error, fallback).zh, fallback.zh, "plain error");
+  assertEqual(
+    localizeServerText("Unknown error", "zh", fallback.zh),
+    fallback.zh,
+    "server",
+  );
+  assertEqual(
+    localizeServerText("错误", "en", fallback.en),
+    fallback.en,
+    "server",
+  );
+  assertEqual(
+    localizeRoomName("Unauthorized", "zh"),
+    "Unauthorized",
+    "custom room",
+  );
+  assertEqual(
+    localizeRoomName("Quick Start Harbor", "zh"),
+    "快速匹配港口",
+    "quick start",
+  );
+  assertEqual(
+    localizeRoomName("Daily Voyage 2026-09-01", "zh"),
+    "每日航程 2026-09-01",
+    "daily",
+  );
+  const ban = "Lee was banned from the harbor. Reason: Chat\nSpam";
+  assertEqual(
+    localizeServerText(ban, "zh"),
+    "Lee 已被港口封禁。原因：Chat\nSpam。",
+    "moderation",
+  );
 });
 
 process.exit(summary() ? 0 : 1);

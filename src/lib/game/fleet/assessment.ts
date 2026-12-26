@@ -1,17 +1,3 @@
-// The shared Assessment, as it reaches each captain's own save.
-//
-// A fleet captain's save is a Horizon voyage carrying its own Assessments.
-// In a fleet they are aligned to the fleet's: every leg is a Tribute of the
-// per captain share, and edicts come from the room so every captain faces
-// the same rule on the same round.
-//
-// The server settles the Fleet Tribute once, as the room leaves Settlement
-// on a leg's last round, and sends the verdict with that phase advance.
-// Each client applies it around its own finishSettlement: before, the
-// captain's own Assessment is marked resolved; after, the save gets what a
-// Horizon Assessment would have given (a curio offer on a pass, Under Watch
-// on a Pardon, an impounding on a final failure, the Emperor's commendation
-// on a triumph).
 import type { LogLine } from "../logEntry";
 import { hasCurio, hasOrigin } from "../engine/core";
 import {
@@ -21,6 +7,7 @@ import {
   dealCurioOffer,
   layUnderWatch,
   liftAssessmentBurdens,
+  openingAssessmentLine,
   rollAssessmentSchedule,
   scaledDemand,
   underWatchLine,
@@ -28,21 +15,17 @@ import {
 import { impound } from "../engine/lifecycle";
 import type { GameState } from "../types";
 import type { FleetOutcome } from "./names";
+import type { FleetState } from "./state";
 import { fleetTier } from "./tiers";
 
 type FleetAssessmentResult = "passed" | "pardoned" | "failed";
 
-// The shared Assessment's result for a leg.
 export type FleetLegVerdict = {
   leg: number;
   final: boolean;
   result: FleetAssessmentResult;
 };
 
-// What the server sends with the phase advance out of a fleet's Settlement,
-// on any round where the fleet acted: the Gold the Treasury pays toward each
-// rescued captain's bills, the captains laid up, and on a leg's last round
-// the shared Assessment.
 export type FleetAdvance = {
   round: number;
   assessment: FleetLegVerdict | null;
@@ -53,9 +36,7 @@ export type FleetAdvance = {
   // Stores), by user id. Absent outside the order and on verdicts stored
   // before it.
   credits?: Record<string, number>;
-  // What the Lord of the Red Sails took at the round's end, and
-  // from whom. Absent unless he struck this round. Kept for verdicts stored
-  // before , when he could strike only once.
+  // Older saves recorded only one strike.
   theft?: { userId: string; amount: number };
   // Every strike the Lord made this round, one per captain. The
   // Wrath of the Red Sails Ensign has him strike twice. Absent on every
@@ -67,8 +48,6 @@ export type FleetAdvance = {
   commissionRefunds?: Record<string, number>;
 };
 
-// The seed every captain in a fleet shares for the Assessment schedule: the
-// room's, never the captain's own.
 function fleetScheduleSeed(roomId: string): string {
   return `${roomId}:fleet`;
 }
@@ -105,8 +84,6 @@ function alignedAssessments(state: GameState, roomId: string) {
   });
 }
 
-// Whether this captain's save still needs aligning, without changing it, so
-// a screen can ask before it writes.
 export function fleetAlignmentNeeded(
   state: GameState,
   roomId: string,
@@ -117,27 +94,74 @@ export function fleetAlignmentNeeded(
   );
 }
 
-// Aligns the captain's own Assessments to the fleet's. Settled Assessments
-// are never rewritten. Returns whether anything changed.
 export function alignFleetAssessments(
   state: GameState,
   roomId: string,
+  logs?: LogLine[],
 ): boolean {
-  if (!fleetAlignmentNeeded(state, roomId)) return false;
-  state.assessments = alignedAssessments(state, roomId);
-  return true;
+  if (state.mode !== "horizon" || state.assessments.length === 0) return false;
+  const aligned = alignedAssessments(state, roomId);
+  let changed = aligned.some((a, i) => a !== state.assessments[i]);
+  if (changed) state.assessments = aligned;
+  // The personal roll can already match every shared figure. The payer
+  // still changes, and the Emperor has no personal terms to choose.
+  if (logs && state.currentRound === 1) {
+    for (const [i, line] of logs.entries()) {
+      if (line.key === "origin.chosen")
+        logs[i] = { key: "origin.fleetChosen", params: line.params };
+      if (line.key === "origin.terms") logs[i] = { key: "origin.fleetTerms" };
+      if (
+        line.key === "assessments.line" ||
+        line.key === "assessments.termsLine"
+      ) {
+        const a = state.assessments.find((x) => x.round === line.params.round);
+        if (!a || a.result) continue;
+        const opening = openingAssessmentLine(state, a);
+        if (
+          opening.key === "assessments.line" &&
+          opening.params.demand.kind === "tribute"
+        )
+          logs[i] = {
+            key: "assessments.fleetShare",
+            params: {
+              round: a.round,
+              final: a.final,
+              gold: opening.params.demand.gold,
+            },
+          };
+      }
+      if (logs[i] !== line) changed = true;
+    }
+  }
+  return changed;
 }
 
-// This captain's share of the Fleet Tribute on the Assessment that falls on
-// this round: the Tribute as their own Assessment card shows it, through
-// every one of their own demand modifiers, and the Dragon King's toll for his
-// debtor. Read by round rather than as "the
-// next one", so a save that has not yet caught up with the fleet's verdict
-// still gives the right leg's figure. Null when that Assessment is not an
-// aligned Tribute, or the save cannot be read.
-export function fleetShare(state: GameState, round: number): number | null {
+export function fleetShare(
+  state: GameState,
+  round: number,
+  settled: readonly FleetAdvance[] = [],
+): number | null {
   const a = state.assessments?.find((x) => x.round === round);
   if (!a) return null;
+  // A leg opens on the server just before clients receive its predecessor's
+  // verdict. Project that transition only until the captain catches up.
+  const prior = settled.find((v) => v.assessment?.leg === a.leg - 1);
+  if (
+    prior &&
+    state.currentRound <= prior.round &&
+    (!state.assessments.find((x) => x.round === prior.round)?.result ||
+      state.outcome === "bankrupt")
+  ) {
+    state = {
+      ...state,
+      burdens: [...state.burdens],
+      curiosSpent: [...state.curiosSpent],
+    };
+    if (hasCurio(state, "imperial_writ"))
+      state.curiosSpent.push("imperial_writ");
+    liftAssessmentBurdens(state);
+    if (prior.assessment?.result === "pardoned") layUnderWatch(state);
+  }
   const demand = scaledDemand(state, a);
   if (demand.kind !== "tribute") return null;
   return (
@@ -145,12 +169,6 @@ export function fleetShare(state: GameState, round: number): number | null {
   );
 }
 
-// Before finishSettlement: hands this captain any Gold the
-// Treasury pays toward their bills, so their own settlement pays in full;
-// the same for the wages an Open the Stores paid for them; and
-// marks this round's own Assessment as settled by the fleet, so the Horizon
-// check inside finishSettlement steps aside. Returns whether an Assessment
-// was settled, which is when applyFleetVerdictAfter must follow.
 export function applyFleetVerdictBefore(
   state: GameState,
   verdict: FleetAdvance,
@@ -161,27 +179,84 @@ export function applyFleetVerdictBefore(
   const rescue = verdict.rescues[userId] ?? 0;
   if (rescue > 0) state.money += rescue;
   const credit = verdict.credits?.[userId] ?? 0;
-  if (credit > 0) state.money += credit;
-  // A commission that expired unfinished pays its delivered goods
-  // back at base price before the captain's own settlement runs.
-  const refund = verdict.commissionRefunds?.[userId] ?? 0;
-  if (refund > 0) state.money += refund;
+  if (credit > 0) {
+    // If the unpaid balance still causes bankruptcy, only personal Gold
+    // may go to a lender. The Treasury has already paid the artisans.
+    state.workerWages += credit;
+    state.roundCosts += credit;
+  }
   const a = currentAssessment(state);
   if (!verdict.assessment || !a || a.result) return false;
   a.result = verdict.assessment.result === "passed" ? "passed" : "failed";
   return true;
 }
 
-// After finishSettlement: everything a Horizon Assessment does once it is
-// settled, driven by the fleet's verdict, in Horizon's own ledger order. A
-// captain whose own bills already ended their voyage this round is left as
-// they are.
+function expireAssessmentEffects(state: GameState, logs: LogLine[]) {
+  if (hasCurio(state, "imperial_writ")) {
+    state.curiosSpent.push("imperial_writ");
+    logs.push({ key: "writ.spent" });
+  }
+  liftAssessmentBurdens(state);
+}
+
+// A ship laid up earlier no longer receives the Settlement advance. A
+// terminal Assessment has no rejoin to close its demand on that ship.
+export function pendingLaidUpAssessment(
+  state: GameState,
+  fleet: FleetState,
+  userId: string,
+) {
+  if (
+    state.mode !== "horizon" ||
+    !state.gameOver ||
+    state.outcome !== "bankrupt" ||
+    !fleet.outcome ||
+    !fleet.captains.some(
+      (c) => c.userId === userId && c.status === "laid_up",
+    ) ||
+    !fleet.settled.some(
+      (v) => v.round === state.currentRound && v.laidUp.includes(userId),
+    )
+  )
+    return null;
+  const end = fleet.settled.find(
+    (v) => v.outcome === fleet.outcome && v.round >= state.currentRound,
+  );
+  if (!end?.assessment) return null;
+  const card = state.assessments.find(
+    (a) => a.round === end.round && a.leg === end.assessment?.leg,
+  );
+  if (!card) return null;
+  // A prior client could save the verdict without expiring its effects.
+  if (card.result && !hasCurio(state, "imperial_writ")) {
+    const after = { ...state };
+    liftAssessmentBurdens(after);
+    if (after.burdens.length === state.burdens.length) return null;
+  }
+  return { card, result: end.assessment.result };
+}
+
+export function applyLaidUpAssessment(
+  state: GameState,
+  fleet: FleetState,
+  userId: string,
+  logs: LogLine[],
+) {
+  const pending = pendingLaidUpAssessment(state, fleet, userId);
+  if (!pending) return;
+  pending.card.result ??= pending.result === "passed" ? "passed" : "failed";
+  expireAssessmentEffects(state, logs);
+}
+
+// After finishSettlement, close the demand even for a newly laid-up ship.
+// Only captains still sailing receive the reward or personal impoundment.
 function applyFleetVerdictAfter(
   state: GameState,
   verdict: FleetAdvance,
   logs: LogLine[],
+  userId: string,
+  settled: boolean,
 ): void {
-  if (state.gameOver) return;
   // finishSettlement has already opened the Shipyard, which a Horizon
   // Assessment only does once it is settled. Its header is set aside and
   // restored last, or left for the curio choice to write, as in Horizon.
@@ -192,13 +267,18 @@ function applyFleetVerdictAfter(
     last.key === "shipyard.header"
       ? logs.pop()
       : undefined;
-  // The Writ, Under Watch and Owed a Favor each last until this Assessment
-  // ends, exactly as settleAssessment lifts them.
-  if (hasCurio(state, "imperial_writ")) {
-    state.curiosSpent.push("imperial_writ");
-    logs.push({ key: "writ.spent" });
+  // Match the server's order. Neither refunds nor the final loan collection
+  // can change the purse the Lord struck, or undo a layup already decided.
+  applyFleetTheft(state, verdict, userId, logs);
+  if (!state.gameOver || verdict.outcome)
+    state.money += verdict.commissionRefunds?.[userId] ?? 0;
+  else if (state.outcome === "bankrupt" && verdict.laidUp.includes(userId))
+    state.fleetLayupPurse = state.money;
+  if (settled) expireAssessmentEffects(state, logs);
+  if (!settled || state.gameOver) {
+    if (shipyardHeader) logs.push(shipyardHeader);
+    return;
   }
-  liftAssessmentBurdens(state);
   if (verdict.outcome === "impounded") {
     impound(state, logs);
     return;
@@ -221,10 +301,6 @@ function applyFleetVerdictAfter(
   if (shipyardHeader !== undefined) logs.push(shipyardHeader);
 }
 
-// The Lord of the Red Sails takes half the purse from the
-// richest ship at the round's end. Applied after the transition, once the
-// settlement has paid every bill, so the share is of the purse the captain
-// actually ends the round with. A captain he did not strike is untouched.
 export function applyFleetTheft(
   state: GameState,
   verdict: FleetAdvance,
@@ -247,10 +323,6 @@ export function applyFleetTheft(
   logs?.push({ key: "fleet.theft", params: { gold: amount } });
 }
 
-// The one call usePhaseSync makes: wraps a pending phase transition with the
-// fleet's verdict for this captain. With no verdict it returns the
-// transition itself, so a harbor that is not a fleet runs exactly what it
-// always ran.
 export function withFleetVerdict(
   transition: (state: GameState, logs: LogLine[]) => void,
   verdict: FleetAdvance | undefined,
@@ -258,9 +330,18 @@ export function withFleetVerdict(
 ): (state: GameState, logs: LogLine[]) => void {
   if (!verdict) return transition;
   return (state, logs) => {
+    // A duplicate or late advance must not collect a second theft. Where
+    // this verdict does not apply, let the ordinary phase guard decide.
+    if (
+      state.mode !== "horizon" ||
+      state.phase !== 3 ||
+      state.gameOver ||
+      state.currentRound !== verdict.round
+    ) {
+      return transition(state, logs);
+    }
     const settled = applyFleetVerdictBefore(state, verdict, userId);
     transition(state, logs);
-    if (settled) applyFleetVerdictAfter(state, verdict, logs);
-    applyFleetTheft(state, verdict, userId, logs);
+    applyFleetVerdictAfter(state, verdict, logs, userId, settled);
   };
 }

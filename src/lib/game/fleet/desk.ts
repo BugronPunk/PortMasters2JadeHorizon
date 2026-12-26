@@ -1,15 +1,11 @@
-// The captain's desk: what one captain may do for the fleet at
-// this moment, read from the fleet, their own save and where the room
-// stands. The Fleet window draws its buttons from it and the Fleet button
-// its mark, so the two never disagree. The server has the last word on
-// every action; this only decides what is offered.
 import type { GameState } from "../types";
 import { audienceLevyDelivered, type FleetAudience } from "./audience";
 import { commissionDelivered, type FleetCommission } from "./commissions";
 import { RED_SAILS_BOUNTY_PER_CAPTAIN, RED_SAILS_HUNT_COST } from "./redsails";
 import type { FleetRoleId } from "./names";
-import { FLEET_ROLE_ORDER, type FleetOrderId } from "./roles";
-import type { FleetState } from "./state";
+import { fleetChartReroll } from "./orders";
+import { FLEET_ROLE_ORDER, fleetOrderBlock, type FleetOrderId } from "./roles";
+import { isFinalLeg, type FleetState } from "./state";
 import {
   FLEET_TALENT_BRANCH_IDS,
   fleetLegStartRound,
@@ -18,13 +14,17 @@ import {
 } from "./talents";
 import type { FleetTiding } from "./tidings";
 
-// Each kind of fleet business has a page of its own in the Fleet window.
 export type FleetDeskPage = "orders" | "trade" | "council";
 
-type FleetDeskBlock = "not_enough_treasury" | "red_sails_calm";
+type FleetDeskBlock =
+  | "not_enough_treasury"
+  | "red_sails_calm"
+  | "fixed_assessment_port"
+  | "no_port_to_reroll";
 
 export type FleetDesk = {
   me: FleetState["captains"][number] | null;
+  rejoinLeg: number | null;
   role: FleetRoleId | null;
   order: FleetOrderId | null;
   // Whether the room is on the Sea Chart, where orders, hunts, bounties and
@@ -57,7 +57,7 @@ export type FleetDesk = {
 
 export function fleetDesk(
   state: FleetState,
-  game: Pick<GameState, "currentRound" | "phase" | "inventory">,
+  game: GameState,
   userId: string,
   checkpoint: { round: number; phase: string } | null,
 ): FleetDesk {
@@ -77,11 +77,15 @@ export function fleetDesk(
     (o) => o.leg === state.leg && o.userId === userId,
   );
   const mayOrder = able && onChart && order !== null && !orderUsed;
-  // Open the Stores needs something in the Treasury to pay with.
-  const orderBlock =
-    mayOrder && order === "open_stores" && state.treasury <= 0
-      ? "not_enough_treasury"
-      : null;
+  const orderBlock = mayOrder
+    ? fleetOrderBlock(
+        order,
+        state,
+        round,
+        state.treasury > 0,
+        order !== "sound_shoals" || !game.chart || !!fleetChartReroll(game),
+      )
+    : null;
   const canOrder = mayOrder && !orderBlock;
 
   const blockFor = (cost: number): FleetDeskBlock | null =>
@@ -119,11 +123,8 @@ export function fleetDesk(
     able && opening && state.leg >= 2 && state.councilLeg === state.leg;
   const tiding =
     state.tiding && state.tiding.leg === state.leg ? state.tiding : null;
-  const tidingRound =
-    tiding !== null &&
-    round === fleetLegStartRound(state.difficulty, state.leg);
-  const tidingOpen =
-    able && opening && tiding !== null && tiding.choice === null;
+  const tidingRound = tiding !== null && !tiding.unanswered && opening;
+  const tidingOpen = able && tidingRound && tiding.choice === null;
 
   // A good counts as waiting only while this captain holds some of it.
   const holds = (item: string, wanted: number, delivered: number) =>
@@ -154,6 +155,13 @@ export function fleetDesk(
 
   return {
     me,
+    rejoinLeg:
+      me?.status === "laid_up" &&
+      me.departedLeg === null &&
+      !state.outcome &&
+      !isFinalLeg(state)
+        ? state.leg + 1
+        : null,
     role,
     order,
     onChart,

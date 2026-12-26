@@ -1,8 +1,3 @@
-// What the Fleet rule files share: who may act, and how a stored row is
-// read back without trusting it.
-
-// The captain behind a move, or why they may not make one: the voyage is
-// over, they are not of this fleet, or their ship is laid up.
 export function sailingCaptain<C extends { userId: string; status: string }>(
   state: { outcome: unknown; captains: readonly C[] },
   userId: string,
@@ -20,14 +15,12 @@ export function sailingCaptain<C extends { userId: string; status: string }>(
   return { ok: true, value: captain };
 }
 
-// A whole number of at least zero, or null.
 export function count(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0
     ? value
     : null;
 }
 
-// A leg this voyage really has, or null.
 export function storedLeg(value: unknown, legs: number): number | null {
   const leg = count(value);
   return leg !== null && leg >= 1 && leg <= legs ? leg : null;
@@ -43,6 +36,7 @@ export function readDeliveries(
 ): Record<string, Record<string, number>> | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const deliveries: Record<string, Record<string, number>> = {};
+  const remaining = new Map(wanted.map((g) => [g.item, g.units]));
   for (const [userId, rawByItem] of Object.entries(raw)) {
     if (members && !members.has(userId)) continue;
     if (!rawByItem || typeof rawByItem !== "object" || Array.isArray(rawByItem))
@@ -50,9 +44,9 @@ export function readDeliveries(
     const byItem: Record<string, number> = {};
     for (const [item, rawUnits] of Object.entries(rawByItem)) {
       const units = count(rawUnits);
-      const good = wanted.find((g) => g.item === item);
-      if (!good || units === null || units < 1 || units > good.units)
-        return null;
+      const left = remaining.get(item) ?? 0;
+      if (units === null || units < 1 || units > left) return null;
+      remaining.set(item, left - units);
       byItem[item] = units;
     }
     deliveries[userId] = byItem;

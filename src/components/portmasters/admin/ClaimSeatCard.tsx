@@ -11,11 +11,6 @@ import { useLocale } from "@/lib/i18n";
 import { useMediaQuery } from "@/lib/useLayoutMode";
 import { Avatar, Notice, showNotice } from "../shared";
 
-// What an ordinary player sees at /admin. While nobody holds the seat, it
-// is the form for presenting the admin key; once someone does, it is a
-// closed door, because the seat is claimed exactly once and the key never
-// moves it. Moderators never see this at all, since a moderator badge is
-// handed out from the console by the admin, not claimed with a key.
 export function ClaimSeatCard({
   me,
   configured,
@@ -32,7 +27,6 @@ export function ClaimSeatCard({
   const [error, setError] = useState<unknown>(null);
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // On a touch screen the keyboard waits until the field is tapped.
   const autoFocus = !useMediaQuery("(pointer: coarse)");
 
   async function submit(e: React.FormEvent) {

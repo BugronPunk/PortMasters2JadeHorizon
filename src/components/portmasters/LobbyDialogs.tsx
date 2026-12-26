@@ -34,7 +34,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { translate, uiString, type UIKey } from "@/lib/i18n/strings";
 import { CaptainLegacyCard } from "./CaptainLegacyCard";
 import { DailyBoard } from "./DailyBoard";
 import { OriginPicker } from "./OriginPicker";
@@ -43,26 +43,12 @@ import { Picto } from "./Picto";
 import { SealPicker } from "./SealPicker";
 import { Notice } from "./shared";
 
-/**
- * The windows that open over the lobby. Each form keeps its own fields and
- * its own error, so a failed join never reads like a failed harbor behind a
- * closed window, and what was typed is still there when it opens again.
- */
 type WindowProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
 
-// The error sits with the buttons in the footer, which never scrolls, so it
-// is on screen wherever in the form the captain happens to be.
-function FormError({
-  error,
-  fallback,
-}: {
-  error: unknown;
-  // A key in strings.ts for when the server gave no reason.
-  fallback: string;
-}) {
+function FormError({ error, fallback }: { error: unknown; fallback: UIKey }) {
   const { locale } = useLocale();
   if (error == null) return null;
   return (
@@ -116,7 +102,6 @@ function Waters({
   );
 }
 
-// A question with two answers, each with its own word of explanation.
 function Either({
   label,
   answers,
@@ -125,7 +110,6 @@ function Either({
 }: {
   label: string;
   answers: readonly [Answer, Answer];
-  // Whether the second answer is the one that stands.
   second: boolean;
   onChange: (second: boolean) => void;
 }) {
@@ -149,7 +133,6 @@ function Either({
 }
 type Answer = { name: string; note: string };
 
-// What a kind of voyage brings, a picture and a line to each.
 function Facts({ rows }: { rows: [icon: string, text: string][] }) {
   return (
     <ul className="pm-facts">
@@ -163,8 +146,6 @@ function Facts({ rows }: { rows: [icon: string, text: string][] }) {
   );
 }
 
-// The waters and the Jade Seal a new voyage sails under. A seal is opened tier
-// by tier, so choosing other waters brings it down to what they have open.
 function useWaters(legacy: CaptainLegacySummary) {
   const [difficulty, setDifficulty] = useState<Difficulty>("fair_winds");
   const [seal, setSeal] = useState(0);
@@ -179,9 +160,6 @@ function useWaters(legacy: CaptainLegacySummary) {
 
 const NAME_LENGTH = 40;
 
-// A name that starts as the captain's own, and follows the language until
-// they type one of their choosing. Clearing the field and closing the window
-// brings it back.
 function useVoyageName(own: { en: string; zh: string }) {
   const { locale } = useLocale();
   const [typed, setTyped] = useState<string | null>(null);
@@ -205,20 +183,14 @@ export function ChartHarborDialog({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const { name, setName, restore } = useVoyageName({
     en: `${me.displayName}'s Harbor`,
     zh: `${me.displayName}的港口`,
   });
   const [isPublic, setIsPublic] = useState(true);
-  // The host picks one tier for the whole harbor (see src/lib/game/difficulty.ts).
-  // It is fixed for the life of the room; a different tier means a new room.
   const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
-  // A harbor can be charted as a Horizon Voyage, which keeps the
-  // multiplayer rules but adds Imperial Assessments and Jade Curios. The mode
-  // is fixed for the life of the room, exactly like the waters.
   const [mode, setMode] = useState<VoyageMode>("classic");
-  // A multiplayer Horizon room may share one Sea Chart.
   const [sharedChart, setSharedChart] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -241,8 +213,6 @@ export function ChartHarborDialog({
         isPublic,
         difficulty,
         mode,
-        // A classic room carries neither setting; the server
-        // normalizes them away in any case.
         seal: mode === "horizon" ? seal : 0,
         sharedChart: mode === "horizon" && sharedChart,
       });
@@ -306,16 +276,13 @@ export function ChartHarborDialog({
                       name: zh ? "私密" : "Private",
                       note: zh
                         ? "不列于大厅，须凭六位代码登船。"
-                        : "Not listed. Captains board with a six character code.",
+                        : "Hidden from the Lobby. A code of six characters is required to board.",
                     },
                   ]}
                   second={!isPublic}
                   onChange={(second) => setIsPublic(!second)}
                 />
               </div>
-              {/* Which voyage this harbor sails, and what comes
-                  with it. A Jade Seal and a shared chart are Horizon
-                  settings, so they stand under that voyage alone. */}
               <div className="pm-setup-side">
                 <Setting label={zh ? "航程" : "Voyage"}>
                   <Picks kind="pair">
@@ -346,7 +313,10 @@ export function ChartHarborDialog({
                                 "👑",
                                 "完成航程者中声望最高的一位获封海上霸主。",
                               ],
-                              ["💰", "你的名望会为启航资金添上一笔。"],
+                              [
+                                "💰",
+                                "名望从 1 级起每升一级，起始金币增加 3 枚，最多增加 60 枚。",
+                              ],
                               ["🤝", "可与其他船长易物、借贷、同舟投资。"],
                             ]
                           : [
@@ -356,7 +326,7 @@ export function ChartHarborDialog({
                               ],
                               [
                                 "💰",
-                                "Your Renown adds Gold to your first purse.",
+                                "Each Renown level above 1 adds 3 starting Gold, up to 60 extra.",
                               ],
                               [
                                 "🤝",
@@ -365,7 +335,6 @@ export function ChartHarborDialog({
                             ]
                       }
                     />
-                    {/* The painting takes the room Horizon's settings need. */}
                     <div className="pm-setup-view" aria-hidden />
                   </div>
                   <div className="grid min-w-0 gap-4">
@@ -376,7 +345,7 @@ export function ChartHarborDialog({
                               ["🧭", "每回合在海图上选择下一座港口。"],
                               [
                                 "⚖️",
-                                "每个航段结束时有一次朝廷考核，之后可得一件玉制珍玩。",
+                                "每个航段结束时都有朝廷考核。最终考核前，过关通常可获一件玉制珍玩。",
                               ],
                             ]
                           : [
@@ -386,7 +355,7 @@ export function ChartHarborDialog({
                               ],
                               [
                                 "⚖️",
-                                "Every leg ends with an Imperial Assessment, then a Jade Curio.",
+                                "Each leg ends with an Imperial Assessment. Passing before the final can earn a Jade Curio.",
                               ],
                             ]
                       }
@@ -400,7 +369,6 @@ export function ChartHarborDialog({
                       )}
                       disabled={busy}
                     />
-                    {/* One Sea Chart for the whole harbor. */}
                     <Either
                       label={zh ? "海图" : "Sea Chart"}
                       answers={[
@@ -445,7 +413,6 @@ export function ChartHarborDialog({
   );
 }
 
-// Sail Alone: a private, one seat Horizon Voyage.
 export function SailAloneDialog({
   open,
   onOpenChange,
@@ -459,14 +426,12 @@ export function SailAloneDialog({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const { name, setName, restore } = useVoyageName({
     en: `${me.displayName}'s Voyage`,
     zh: `${me.displayName}的航程`,
   });
   const { difficulty, chooseWaters, seal, setSeal } = useWaters(legacy);
-  // The Free Trader is the one origin that changes nothing, so
-  // it is the safe default and the guided first voyage's fixed choice.
   const [origin, setOrigin] = useState<OriginId>("free_trader");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -479,8 +444,6 @@ export function SailAloneDialog({
     onOpenChange(next);
   }
 
-  // The server forces both flags itself; they are sent anyway so the request
-  // says plainly what it is asking for.
   async function begin() {
     if (busy || !name.trim()) return;
     setBusy(true);
@@ -540,8 +503,6 @@ export function SailAloneDialog({
                   />
                 </Field>
                 <Waters difficulty={difficulty} onSelect={chooseWaters} />
-                {/* Seal VI's lighter purse is already counted on
-                    the captain's card. */}
                 <SealPicker
                   selected={seal}
                   onSelect={setSeal}
@@ -552,9 +513,6 @@ export function SailAloneDialog({
                   disabled={busy}
                 />
               </div>
-              {/* A Horizon Voyage starts without the Renown Gold
-                  bonus; Renown unlocks content instead. The card has to match
-                  the purse the engine actually opens with. */}
               <div className="pm-setup-side">
                 <OriginPicker
                   selected={origin}
@@ -601,7 +559,7 @@ export function JoinHarborDialog({
 }: WindowProps & { onEnterRoom: (room: RoomSummary) => void }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -646,11 +604,10 @@ export function JoinHarborDialog({
             <Field
               id="harbor-code"
               label={t("harbor_code")}
-              hint={zh ? "六位字母与数字" : "Six letters and numbers"}
+              hint={zh ? "共六位，可用字母或数字" : "Six letters or digits"}
             >
               <Input
                 value={code}
-                // A code pasted with spaces, a dash or a full stop still works.
                 onChange={(e) =>
                   setCode(
                     e.target.value
@@ -687,8 +644,6 @@ export function JoinHarborDialog({
   );
 }
 
-// The day's board: captains this account has sailed with,
-// ranked on the same voyage.
 export function DailyBoardDialog({
   open,
   onOpenChange,
@@ -772,8 +727,6 @@ export function LegacyDialog({
   );
 }
 
-// How the claim went. It is told inside the window rather than as a toast,
-// which on a phone would lie across the window it was speaking about.
 export type CheckInResult = {
   tone: "gold" | "rose";
   title: string;
@@ -786,15 +739,43 @@ export function CheckInDialog({
   checkIn,
   claiming,
   result,
+  onRetry,
   onClaim,
 }: WindowProps & {
-  checkIn: CheckInStatus;
+  checkIn: CheckInStatus | null | undefined;
   claiming: boolean;
   result: CheckInResult | null;
+  onRetry: () => void;
   onClaim: () => void;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
+  if (!checkIn) {
+    const failed = checkIn === null;
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader icon="📅">
+            <DialogTitle>{uiString("daily_check_in", locale)}</DialogTitle>
+            <DialogDescription role="status">
+              {failed
+                ? zh
+                  ? "暂时无法载入每日签到奖励。"
+                  : "Could not load your daily rewards."
+                : zh
+                  ? "正在查询每日签到奖励…"
+                  : "Loading your daily rewards…"}
+            </DialogDescription>
+          </DialogHeader>
+          {failed && (
+            <DialogFooter>
+              <Button onClick={onRetry}>{zh ? "再试一次" : "Try again"}</Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
   const today = checkIn.currentDay;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -814,8 +795,6 @@ export function CheckInDialog({
               const claimed = day <= checkIn.claimedThisCycle;
               const isToday = day === today && !claimed;
               return (
-                // A claimed day is spent and steps back, so today's tile is
-                // the one that stands out.
                 <li
                   key={day}
                   data-day={claimed ? "claimed" : isToday ? "today" : "ahead"}

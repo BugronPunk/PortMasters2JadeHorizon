@@ -1,4 +1,3 @@
-// PortMasters 2: Jade Horizon: shared realtime server state & helpers
 import type { Server, Socket } from "socket.io";
 import type { PublicUser } from "../../lib/publicUser";
 import type { CaptainStatus } from "../../lib/realtimeTypes";
@@ -8,34 +7,34 @@ export type SocketState = {
   user: PublicUser;
   roomId: string | null;
   authed: boolean;
+  // Room membership alone does not mean the tab has loaded its saved hold.
+  awaitingStatus?: boolean;
+  // Older clients have no receipt ledger and cannot acknowledge a replay.
+  supportsPayments?: boolean;
 };
 
 export type Checkpoint = {
+  voyageEpoch: number;
+  solo: boolean;
   round: number;
   phase: string;
   readyUserIds: Set<string>;
   advancing: boolean;
+  closed?: boolean;
+  fleetChartered?: boolean;
+  fleetStartPenalty?: number;
 };
 
-// What a feature needs to answer one connected socket. Each feature file has
-// a register function that takes these and adds its own events.
 export type RoomSocketTools = {
   socket: Socket;
-  // Listens for an event. A failure inside the handler is logged, never left
-  // as an unhandled rejection that could take the whole server down.
   safeOn: <T>(
     event: string,
     handler: (payload: T) => Promise<void> | void,
   ) => void;
-  // The signed in captain, or null after telling the socket to sign in.
   ensureAuthed: () => Promise<SocketState | null>;
-  // The captain and the harbor they are sitting in, or null when the event
-  // names any other harbor.
   requireRoomSocket: (payload?: {
     roomId?: string;
   }) => Promise<{ s: SocketState; roomId: string } | null>;
-  // The harbor's row when this captain hosts it. Otherwise null, after
-  // sending `errMsg` when there is one.
   requireHost: (
     roomId: string,
     userId: string,
@@ -60,8 +59,6 @@ type PendingDelivery = {
 
 const MAX_PENDING_PER_USER = 64;
 
-// Long enough for a payment to reach a captain on a slow link, and for their
-// new figures to come back.
 const SETTLEMENT_REPORT_MS = 1500;
 
 export type RealtimeShared = {
@@ -77,10 +74,8 @@ export type RealtimeShared = {
   ) => void;
   flushPendingDeliveries: (userId: string, roomId: string) => void;
   roomMembers: (roomId: string) => PublicUser[];
-  latestSocketIdForUser: (userId: string) => string | undefined;
+  latestSocketIdForUser: (userId: string, roomId: string) => string | undefined;
   withRoomLock: <T>(roomId: string, work: () => Promise<T>) => Promise<T>;
-  // A loan or a backing just paid somebody, whose own client has yet to add
-  // it up and report back. settlingFor is how long to give them, or 0.
   noteSettlement: (roomId: string) => void;
   settlingFor: (roomId: string) => number;
   clearPendingForRoom: (roomId: string) => void;
@@ -99,19 +94,19 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     }
   }
 
-  // Delivers to every live socket immediately, or queues the room settlement
-  // event for replay when the captain reconnects to this harbor.
   function emitOrQueueToUser(
     userId: string,
     roomId: string,
     event: string,
     payload: unknown,
   ) {
-    const sids = userSockets.get(userId);
-    if (sids && sids.size > 0) {
-      for (const sid of sids) io.to(sid).emit(event, payload);
-      return;
+    let delivered = false;
+    for (const sid of userSockets.get(userId) ?? []) {
+      if (sockets.get(sid)?.roomId !== roomId) continue;
+      io.to(sid).emit(event, payload);
+      delivered = true;
     }
+    if (delivered) return;
     const queue = pendingDeliveries.get(userId) ?? [];
     queue.push({ roomId, event, payload });
     if (queue.length > MAX_PENDING_PER_USER) {
@@ -122,11 +117,11 @@ export function createRealtimeShared(io: Server): RealtimeShared {
 
   function flushPendingDeliveries(userId: string, roomId: string) {
     const queue = pendingDeliveries.get(userId);
-    if (!queue || queue.length === 0) return;
+    if (!queue?.length || !latestSocketIdForUser(userId, roomId)) return;
     const rest: PendingDelivery[] = [];
     for (const item of queue) {
       if (item.roomId === roomId) {
-        emitToUser(userId, item.event, item.payload);
+        emitOrQueueToUser(userId, roomId, item.event, item.payload);
       } else {
         rest.push(item);
       }
@@ -157,16 +152,17 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     }
   }
 
-  function latestSocketIdForUser(userId: string): string | undefined {
+  function latestSocketIdForUser(
+    userId: string,
+    roomId: string,
+  ): string | undefined {
     let latest: string | undefined;
     for (const sid of userSockets.get(userId) ?? []) {
-      latest = sid;
+      if (sockets.get(sid)?.roomId === roomId) latest = sid;
     }
     return latest;
   }
 
-  // One roster entry per captain, from their most recently connected socket
-  // in this room.
   function roomMembers(roomId: string): PublicUser[] {
     const members: PublicUser[] = [];
     for (const sids of userSockets.values()) {
@@ -180,14 +176,12 @@ export function createRealtimeShared(io: Server): RealtimeShared {
     return members;
   }
 
-  // Serializes DB read/modify/write sequences for a single room (loans,
-  // ventures) so concurrent socket requests cannot interleave or drop updates.
   async function withRoomLock<T>(
     roomId: string,
     work: () => Promise<T>,
   ): Promise<T> {
     const previous = roomLocks.get(roomId) ?? Promise.resolve();
-    const run = previous.catch(() => {}).then(work);
+    const run = previous.then(work);
     const tail = run.then(
       () => undefined,
       () => undefined,
@@ -215,7 +209,6 @@ export function createRealtimeShared(io: Server): RealtimeShared {
   };
 }
 
-// Shared map list removal helper used by Barter and Aid boards.
 export function removeFromListMap<T>(
   map: Map<string, T[]>,
   roomId: string,

@@ -1,26 +1,6 @@
-// The barter:* and chat:* socket handlers in src/server/realtime/ are
-// reached by no other suite. The unit suite (scripts/tests/unit.barter.ts)
-// proves the engine side arithmetic is right, but it calls those pure
-// functions directly and never touches a socket, so none of the handler
-// code around them is exercised: payload validation, the room membership
-// check, the offer board's shared per room state, and the broadcast fan
-// out that is the entire point of bartering being a multiplayer feature.
-//
-// This scenario drives two real browsers against one real server so the
-// full round trip runs: one captain posts, the server validates and
-// broadcasts, the other captain's board updates, they accept, and the
-// goods actually move on both sides. Chat gets the same treatment, since
-// chat:room is the other completely uncovered broadcast path.
-//
-// Both captains are seeded straight into the barter phase through the
-// save API rather than played there through boon drafting and the market,
-// which keeps the scenario about bartering instead of retesting the
-// phase gate that multiplayerReadyGate.ts already covers. The
-// barter:post handler only requires auth plus room membership, so seeding
-// the phase this way exercises exactly the same server path a captain who
-// arrived normally would take.
+import { aboard, heard } from "./fairDealing";
 import { suite, test, assert, assertEqual } from "../harness";
-import { TestClient, uniqueUsername } from "../api";
+import { TestClient, uniqueUsername, statusOf } from "../api";
 import { fromMenu, openAuthedPage } from "../browser";
 import {
   createInitialGameState,
@@ -46,6 +26,27 @@ export async function run(baseUrl: string): Promise<void> {
   const bob = new TestClient(baseUrl);
   await bob.register(uniqueUsername("btrB"), "testpass123", "Captain Bob");
   await bob.joinRoomByCode(room.code);
+
+  const host = await aboard(baseUrl, alice, room.id);
+  try {
+    const started = heard(host, "room:started");
+    host.emit("room:start", { roomId: room.id });
+    await started;
+    const ready = heard<{ phase: string }>(
+      host,
+      "phase:ready_update",
+      (d) => d.phase === "barter",
+    );
+    host.emit("game:status", {
+      roomId: room.id,
+      round: 1,
+      phase: "barter",
+      gold: 100,
+    });
+    await ready;
+  } finally {
+    host.disconnect();
+  }
 
   await alice.putGameState(room.id, barterReadyState());
   await bob.putGameState(room.id, barterReadyState());
@@ -147,6 +148,19 @@ export async function run(baseUrl: string): Promise<void> {
         a.money + b.money,
         200,
         "total Gold across the harbor must be unchanged by a trade",
+      );
+      assertEqual(a.tradeReceipts?.length, 1, "seller saved one receipt");
+      assertEqual(
+        b.tradeReceipts?.[0],
+        a.tradeReceipts?.[0],
+        "both sides saved the same trade",
+      );
+      const stale = barterReadyState();
+      stale.saveRevision = (a.saveRevision ?? 0) + 1;
+      assertEqual(
+        await statusOf(alice.putGameState(room.id, stale)),
+        409,
+        "a stale tab cannot erase a paid trade",
       );
     });
 

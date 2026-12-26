@@ -1,23 +1,13 @@
-// Effect matrix: every effect in the game, met in combination.
-//
-// effects.audit.ts pins each Boon and Module on its own. This suite asks the
-// other question: do they still do what their cards say when they are stacked?
-// It carries a second, separate reading of the rules, written from the words
-// a captain is shown and in whole number arithmetic, and compares it with the
-// engine across
-//
-// every Boon with every legal set of three Modules on every good
-// tens of thousands of random captains, each carrying a random mix of
-// Boon, Modules, Jade Curios (some spent), Trade Lines, Origin, Seal,
-// Burdens, Edict, port trait, tier, round and Fleet orders and Talents,
-// some of them left over from another round and so meant to do nothing
-//
-// Every case is seeded, so a failure names a captain that can be rebuilt.
-//
-// Run with: npx tsx scripts/tests/effects.matrix.ts
-import { suite, test, assert, summary } from "./harness";
+import { suite, test, assert, assertEqual, summary } from "./harness";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Provider as TooltipProvider } from "@radix-ui/react-tooltip";
+import { HoldPanel } from "../../src/components/portmasters/game/HoldPanel";
+import { Purse } from "../../src/components/portmasters/game/Purse";
+import { PriceBreakdownTooltip } from "../../src/components/portmasters/game/PriceTooltips";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { createRng, type Rng } from "../../src/lib/game/rng";
+import { computeHarborPulse } from "../../src/lib/game/harborPulse";
 import {
   BOONS,
   CURIOS,
@@ -39,10 +29,7 @@ import {
   type ResourceCard,
 } from "../../src/lib/game/types";
 import type { Difficulty } from "../../src/lib/game/difficulty";
-import {
-  AGE_BROKER_COMMISSION_MULTIPLIER,
-  type AgeId,
-} from "../../src/lib/game/ages";
+import type { AgeId } from "../../src/lib/game/ages";
 import * as E from "../../src/lib/game/engine";
 import {
   brokersFavorCommission,
@@ -208,7 +195,10 @@ function saleRule(s: GameState, k: Kit, o: OrderCard, tipped: boolean) {
   );
   more(
     k.curios.includes("empty_gourd") &&
-      o.resources.some((r) => (s.inventory[r.type] ?? 0) - r.required! === 0),
+      !s.completedOrders.includes(o.id) &&
+      Math.min(
+        ...o.resources.map((r) => (s.inventory[r.type] ?? 0) - r.required!),
+      ) === 0,
     10,
   );
   more(lit(k, "loom", 2) && has(["Brocade", "Sachet"]), 15);
@@ -640,19 +630,15 @@ function checkBroker(
   age: AgeId | null,
   cut: number,
 ) {
-  const plain = brokersFavorCommission(sale, null);
+  // Subtract the ceiling of the positive remainder from 200 to avoid
+  // rounding away the last fraction of a Gold on a large sale.
+  const plain =
+    sale - 200 + Math.max(1, Math.ceil(200 * Math.exp(-sale / 200)));
+  same("broker curve", n, k, brokersFavorCommission(sale, null), plain);
   same("broker sale below nothing", n, k, Math.max(0, cut - sale), 0);
   same("broker cut negative", n, k, Math.min(0, cut), 0);
   same("broker cap", n, k, Math.max(0, sale - plain - 200), 0);
-  same(
-    "broker age",
-    n,
-    k,
-    cut,
-    age === "broker"
-      ? Math.floor(plain * AGE_BROKER_COMMISSION_MULTIPLIER)
-      : plain,
-  );
+  same("broker age", n, k, cut, age === "broker" ? part(plain, 3, 4) : plain);
 }
 
 // Every Boon, with every set of Modules, on every good
@@ -665,7 +651,11 @@ for (const horizon of [false, true]) {
     sets.push([a]);
     for (let b = a + 1; b < MODULES.length; b++) {
       sets.push([a, b]);
-      for (let c = b + 1; c < MODULES.length; c++) sets.push([a, b, c]);
+      for (let c = b + 1; c < MODULES.length; c++) {
+        sets.push([a, b, c]);
+        if (horizon)
+          for (let d = c + 1; d < MODULES.length; d++) sets.push([a, b, c, d]);
+      }
     }
   }
   let n = 0;
@@ -678,9 +668,16 @@ for (const horizon of [false, true]) {
       });
       s.shipLevel = 3;
       s.orderCount = 1;
+      if (set.length === 4) s.curios = ["lubans_rule"];
       for (const i of set) E.equipModule(s, MODULES[i], null, []);
+      assertEqual(
+        s.equippedModules.length,
+        set.length,
+        "all test modules installed",
+      );
       if (boon) E.applyBoon(s, boon, []);
       const lines = NO_LINES();
+      if (set.length === 4) lines.freight++;
       if (horizon)
         for (const p of [...s.equippedModules, ...(boon ? [boon] : [])])
           if (p.line) lines[p.line]++;
@@ -688,7 +685,7 @@ for (const horizon of [false, true]) {
         boon: boon?.id ?? null,
         wind: null,
         modules: s.equippedModules.map((m) => m.id),
-        curios: [],
+        curios: [...s.curios],
         lines,
         horizon,
         origin: horizon ? "imperial_clerk" : null,
@@ -763,6 +760,7 @@ let kilnBatches = 0;
 let kilnDoubled = 0;
 for (let n = 0; n < RANDOM_CASES; n++) {
   const { s, k, rng } = captain(n);
+  const turn = `matrix:${n}:V3:R${s.currentRound}`;
   for (const id of [k.boon, ...k.modules, ...k.curios, k.edict, k.trait])
     if (id) seen.add(id);
   for (const id of [k.origin, ...k.burdens]) if (id) seen.add(id);
@@ -782,6 +780,37 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     isProductCard: FINISHED.includes(goods[0]),
   };
   same("market price", n, k, E.getCardFinalCost(s, card), cardRule(k, card));
+  {
+    // Give the captain exactly the quoted price, a coin less, or the
+    // original purse. Include duplicate marks and repeat submissions.
+    const want = cardRule(k, card);
+    const funds = [want, want - 1, s.money][n % 3];
+    // A volunteer sits out the market even if a stale lot remains.
+    const accepted = !k.skip && (want === 0 || funds >= want);
+    const spent = accepted ? want : 0;
+    const g: GameState = {
+      ...s,
+      money: funds,
+      phase: 1,
+      resourceCards: [card],
+      purchasedCards: [],
+      inventory: { ...s.inventory },
+    };
+    const plan = E.planPurchases(g, [0, 0]);
+    E.purchaseCard(g, 0, []);
+    E.purchaseCard(g, 0, []);
+    for (const snap of [plan.after, g]) {
+      same("purchase settled", n, k, snap.purchaseCount, +accepted);
+      same("purchase settled", n, k, snap.money, funds - spent);
+      same("purchase settled", n, k, snap.roundCosts, spent);
+      same("purchase settled", n, k, snap.materialCosts, spent);
+      for (const r of card.resources) {
+        const delta =
+          (snap.inventory[r.type] ?? 0) - (s.inventory[r.type] ?? 0);
+        same("purchase settled", n, k, delta, accepted ? r.quantity! : 0);
+      }
+    }
+  }
 
   // Orders: the quote against the rule, then the sale against the quote.
   const o = orderOf(rng, 5);
@@ -801,48 +830,64 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   else same("broker cut on another order", n, k, quote.commission, 0);
   {
     const g = structuredClone(s);
+    g.phase = 2;
     for (const r of o.resources)
       g.inventory[r.type] = (g.inventory[r.type] ?? 0) + r.required!;
     // With the goods aboard, the Empty Gourd may pay where it did not before.
     const rule = saleRule(g, k, o, tipped);
     const quote = E.quoteOrder(g, o, age);
+    if (o.isBrokerFavor) checkBroker(n, k, rule.pay, age, quote.commission);
     same("payout", n, k, quote.payout + quote.commission, rule.pay);
     same("save guard", n, k, +(rule.pay > 4 * o.reward), 0);
+    const refunded =
+      k.modules.includes("salvage_crane") &&
+      rule.freight > 0 &&
+      createRng(`${turn}:order:5:salvage`)() * 100 < 30;
+    const audited =
+      k.modules.includes("tax_evasion") &&
+      createRng(`${turn}:order:5:audit`)() * 100 < 15;
+    const freight = refunded ? 0 : rule.freight;
+    const payout = rule.pay - quote.commission;
+    const reputation =
+      payout -
+      freight +
+      (k.curios.includes("chicken_cup") &&
+      o.resources.some((r) => CHARTER.includes(r.type))
+        ? 12
+        : 0);
     const logs: LogLine[] = [];
     E.completeOrder(g, 5, logs, age);
-    const said = (key: string) =>
-      logs.some((l) => typeof l !== "string" && l.key === key);
-    const refunded = said("orders.salvage");
-    const audited = said("orders.audit");
+    const receipt = g.customerCards.find((c) => c.id === 5)!.receipt!;
+    same(
+      "salvage",
+      n,
+      k,
+      logs.filter((l) => l.key === "orders.salvage").length,
+      +refunded,
+    );
+    same(
+      "audit",
+      n,
+      k,
+      logs.filter((l) => l.key === "orders.audit").length,
+      +audited,
+    );
     same(
       "sale",
       n,
       k,
       g.money,
-      s.money +
-        rule.pay -
-        quote.commission -
-        (refunded ? 0 : rule.freight) -
-        (audited ? 20 : 0),
+      s.money + payout - freight - (audited ? 20 : 0),
     );
-    if (refunded && !k.modules.includes("salvage_crane"))
-      same("refund without a crane", n, k, 1, 0);
-    if (audited && !k.modules.includes("tax_evasion"))
-      same("audit without the ledger", n, k, 1, 0);
     same("sale", n, k, g.orderCount, s.orderCount + 1);
-    same(
-      "reputation",
-      n,
-      k,
-      g.score - s.score,
-      rule.pay -
-        quote.commission -
-        (refunded ? 0 : rule.freight) +
-        (k.curios.includes("chicken_cup") &&
-        o.resources.some((r) => CHARTER.includes(r.type))
-          ? 12
-          : 0),
-    );
+    same("sale", n, k, g.roundCosts - s.roundCosts, freight);
+    same("sale", n, k, g.roundRevenue - s.roundRevenue, payout);
+    same("sale", n, k, g.vatPaid - s.vatPaid, rule.vat);
+    same("reputation", n, k, g.score - s.score, reputation);
+    same("receipt", n, k, receipt.payout, payout);
+    same("receipt", n, k, receipt.reputation, reputation);
+    same("receipt", n, k, receipt.freight, freight);
+    same("receipt", n, k, receipt.audit, audited ? 20 : 0);
     for (const r of o.resources)
       same(
         "goods delivered",
@@ -856,6 +901,11 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   // Artisans: wages, what they make, and who arrives skilled.
   {
     const g = structuredClone(s);
+    // Hire every trade with the final charter open. Restore the sampled
+    // round and tier for its specific production rolls and maintenance.
+    g.difficulty = "open_waters";
+    g.currentRound = 9;
+    g.phase = "worker_mgmt";
     g.money = 5000;
     let bill = 0;
     for (const [trades, w] of WORKER_TYPES.entries()) {
@@ -874,6 +924,8 @@ for (let n = 0; n < RANDOM_CASES; n++) {
           ["potter", "coppersmith"].includes(w.id));
       same("skilled hire", n, k, +g.workers[w.id][0].isSkilled, +skilled);
     }
+    g.difficulty = s.difficulty;
+    g.currentRound = s.currentRound;
     const w = pick(rng, WORKER_TYPES);
     const hand = g.workers[w.id][0];
     hand.isSkilled = rng() < 0.5;
@@ -898,8 +950,11 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     if (blows(k, "kiln_transmutation")) {
       kilnBatches++;
       if (fired === 2 * kilnMade) kilnDoubled++;
-      else same("production", n, k, fired, kilnMade);
-    } else same("production", n, k, fired, kilnMade);
+    }
+    const doubled =
+      blows(k, "kiln_transmutation") && createRng(`${turn}:kiln`)() * 2 < 1;
+    same("production", n, k, fired, doubled ? 2 * kilnMade : kilnMade);
+    same("production", n, k, g.roundProduction?.[kiln] ?? Number.NaN, fired);
     same(
       "silk spun",
       n,
@@ -914,6 +969,7 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     const upkeep = upkeepRule(s, k);
     same("upkeep", n, k, maintenanceDue(g), upkeep);
     g.assessments = [];
+    g.phase = 3;
     E.finishSettlement(g, []);
     same("bills paid", n, k, g.money, 5000 - bill - upkeep);
   }
@@ -939,8 +995,11 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   same("escort", n, k, E.escortCost(s), escortRule(s, k));
   {
     const g = structuredClone(s);
+    g.phase = 3;
+    const barred = k.edict === "admiralty_envoy" || k.covered;
+    same("escort hired", n, k, +E.escortAvailable(g), +!barred);
     E.hireEscort(g, []);
-    const barred = k.edict === "admiralty_envoy";
+    same("escort hired", n, k, +g.escortHired, +!barred);
     same(
       "escort hired",
       n,
@@ -955,15 +1014,34 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     // Then the same captain without one.
     const bare = structuredClone(s);
     const logs: LogLine[] = [];
+    bare.phase = 3;
     E.resolvePirateAttack(bare, logs);
-    const struck = logs.some(
-      (l) => typeof l !== "string" && /^pirates\.(lost|arrows)/.test(l.key),
+    const stream = k.ships >= 2 ? `convoy:${n}` : turn;
+    const first = createRng(`${stream}:raid`)() < once;
+    const retry =
+      !first &&
+      k.seal >= 8 &&
+      s.currentRound >= lastLeg &&
+      createRng(`${stream}:raid2`)() < once;
+    const struck = logs.some((l) => /^pirates\.(lost|arrows)/.test(l.key));
+    same("raid roll", n, k, +struck, +(first || retry));
+    same(
+      "raid roll",
+      n,
+      k,
+      +logs.some((l) => l.key === "pirates.secondSail"),
+      +retry,
     );
-    if (oddsRule(s, k) === 0) same("no raid at no odds", n, k, +struck, 0);
     raidsExpected += risk;
     raidsSpread += risk * (1 - risk);
     if (struck) raidsMet++;
-    same("a raid takes the purse", n, k, bare.money, raidRule(s, k, struck));
+    same(
+      "a raid takes the purse",
+      n,
+      k,
+      bare.money,
+      raidRule(s, k, first || retry),
+    );
   }
 
   // Rumors: the price quoted, the price paid and the number that arrive.
@@ -973,6 +1051,7 @@ for (let n = 0; n < RANDOM_CASES; n++) {
   same("rumors sold", n, k, told.paid + told.free, rumor.paid + rumor.free);
   {
     const g = structuredClone(s);
+    g.phase = 1;
     g.money = 200;
     g.revealedIntel = [];
     g.phase2DemandTags = some(rng, [...RAW, ...FINISHED], int(rng, 0, 5));
@@ -999,16 +1078,35 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     }
     const paid = Math.min(waiting, rumor.paid);
     const lantern = rumor.cost < rumor.paid * rumor.each && paid > 0 ? 1 : 0;
-    same("rumors paid", n, k, 200 - g.money, (paid - lantern) * rumor.each);
+    const delivered = Math.min(waiting, rumor.paid + rumor.free);
+    let leak = false;
+    if (s.difficulty === "monsoon" && !s.brokerTippedPirates) {
+      for (let i = 0; i < delivered; i++) {
+        const draw = createRng(`${turn}:rumor:${i}`);
+        draw(); // good
+        draw(); // port
+        if (draw() * 100 < 30) leak = true;
+      }
+    }
     same(
-      "rumors heard",
+      "broker leak",
       n,
       k,
-      g.revealedIntel.length,
-      Math.min(waiting, rumor.paid + rumor.free),
+      +g.brokerTippedPirates,
+      +(s.brokerTippedPirates || leak),
     );
+    same(
+      "broker leak",
+      n,
+      k,
+      heard.filter((l) => l.key === "broker.corrupt").length,
+      +leak,
+    );
+    same("rumors paid", n, k, 200 - g.money, (paid - lantern) * rumor.each);
+    same("rumors heard", n, k, g.revealedIntel.length, delivered);
     // A thin purse buys what it can, and is never pushed below nothing.
     const thin = structuredClone(s);
+    thin.phase = 1;
     thin.money = int(rng, 0, 3);
     thin.phase2DemandTags = ["Hemp", "Tea", "Silk"];
     E.purchaseIntel(thin, []);
@@ -1030,7 +1128,18 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     same("demand scale", n, k, demandScale(s), Number(scale) / 1e10);
     const toll = k.origin === "dragon_debtor" ? 50 : 0;
     same("dragon king", n, k, E.dragonKingDue(s), toll);
-    // A demand counted in orders always moves when a rule says it does.
+    const held = scaledDemand(s, {
+      ...a,
+      demand: { kind: "feat", feat: "hold_gold", gold },
+    });
+    same(
+      "hold gold",
+      n,
+      k,
+      held.kind === "feat" && held.feat === "hold_gold" ? held.gold : -1,
+      due,
+    );
+
     const count = int(rng, 2, 6);
     const feat = scaledDemand(s, {
       ...a,
@@ -1038,16 +1147,33 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     });
     const asked =
       feat.kind === "feat" && feat.feat === "orders" ? feat.count : 0;
-    const k10 = Number(whole) / 1e12;
-    const felt = k10 >= 1.1 ? asked > count : k10 <= 0.9 ? asked < count : true;
-    same("a counted demand moves", n, k, +(felt && asked >= 1), 1);
-    same(
-      "a counted demand is close",
-      n,
-      k,
-      +(Math.abs(asked - count * k10) <= 1),
-      1,
-    );
+    // Exact half up rounding. A change of at least 10% must move one unit.
+    const nearest = Number((BigInt(count) * whole + unit / BigInt(2)) / unit);
+    const step =
+      Math.abs(Number(whole - unit)) >= 1e11
+        ? Math.sign(Number(whole - unit))
+        : 0;
+    const units = nearest === count ? count + step : nearest;
+    same("orders due", n, k, asked, Math.max(1, units));
+
+    const levy = scaledDemand(s, {
+      ...a,
+      demand: {
+        kind: "levy",
+        port: "Quanzhou Port",
+        reward: 25,
+        resources: [
+          { type: "Hemp", required: count - 1 },
+          { type: "Silk", required: 1 },
+        ],
+      },
+    });
+    const total = Math.max(2, units);
+    // With two goods a tie awards the spare unit to the first good.
+    const silk = Math.max(1, Math.ceil(total / count - 0.5));
+    const goods = levy.kind === "levy" ? levy.resources : [];
+    same("levy", n, k, goods[0]?.required ?? -1, total - silk);
+    same("levy", n, k, goods[1]?.required ?? -1, silk);
   }
 }
 
@@ -1148,6 +1274,69 @@ console.log(
 );
 
 suite("every order pays what the cards promise");
+test("VAT changes from sale margin to a positive tax subtotal before discounts", () => {
+  const s = createInitialGameState();
+  s.modifierFlags.vat_discount = 0.5;
+  const breakdown = E.explainVAT(s, "Sachet", 152);
+  const html = renderToStaticMarkup(
+    createElement(PriceBreakdownTooltip, { breakdown }),
+  );
+  assert(html.includes("= 5g"), "100 Gold of margin yields 5 Gold of VAT");
+  assert(html.includes("−3g"), "the discount takes 3 Gold off");
+  for (const good of FINISHED) {
+    for (const margin of [-1, 0, 1, 19, 20, 21, 39, 40, 41, 100]) {
+      const b = E.explainVAT(s, good, COST_TWICE[good] / 2 + margin);
+      const total = b.steps.reduce((n, step) => n + step.delta, b.base);
+      assertEqual(
+        total,
+        Math.max(0, part(margin, 1, 40)),
+        `${good} margin ${margin}`,
+      );
+      assertEqual(b.final, total, `${good} VAT steps reconcile`);
+    }
+  }
+});
+
+test("the income tax ledger preserves fractional rates after both module scales", () => {
+  const hold = MODULES.find((m) => m.id === "smugglers_hold")!;
+  const ledger = MODULES.find((m) => m.id === "tax_evasion")!;
+  const shelter = BOONS.find((b) => b.id === "tax_shelter")!;
+  // Columns are neither module, Hold, Ledger, both. In Horizon any two of
+  // those modules and the Boon also activate the Ledger line's 2-point cut.
+  const loadouts = [[], [hold], [ledger], [hold, ledger]];
+  for (const [mode, customs, sheltered, rates] of [
+    ["classic", false, false, [10, 12, 5, 6]],
+    ["classic", false, true, [5, 6, 2.5, 3]],
+    ["horizon", false, false, [10, 12, 5, 4.8]],
+    ["horizon", false, true, [5, 3.6, 1.5, 1.8]],
+    ["horizon", true, false, [15, 18, 7.5, 7.8]],
+    ["horizon", true, true, [10, 9.6, 4, 4.8]],
+  ] as const) {
+    for (const [i, mods] of loadouts.entries()) {
+      const s = createInitialGameState(0, 12, 0, "open_waters", { mode });
+      s.shipLevel = 2;
+      if (customs) {
+        s.chart = {
+          leg: 1,
+          rounds: [1],
+          columns: [],
+          traits: { [PORT]: "customs_house" },
+        };
+        s.portOfCall = PORT;
+      }
+      if (sheltered) E.applyBoon(s, shelter, []);
+      for (const mod of mods) E.equipModule(s, mod, null, []);
+      s.roundRevenue = s.money = 1000;
+      s.phase = 4;
+      const logs: LogLine[] = [];
+      E.skipUpgrade(s, logs);
+      const bill = logs.find((line) => line.key === "tax.income");
+      assert(bill !== undefined, "income tax charged");
+      assertEqual(bill.params.gold, rates[i] * 10, "Gold paid on 1,000");
+      assertEqual(bill.params.percent, rates[i], "displayed rate");
+    }
+  }
+});
 check("freight", "freight follows every discount, floor, cap and edict");
 check("vat", "VAT follows every halving and doubling");
 check("payout", "every bonus and cut lands on the goods it names, in turn");
@@ -1155,10 +1344,73 @@ check("save guard", "no stack of bonuses passes what the save guard allows");
 check("sale", "a completed order moves exactly the quoted Gold");
 check("reputation", "Reputation moves by the profit, and the Chicken Cup's 12");
 check("goods delivered", "a completed order takes exactly its goods");
-check("refund without a crane", "only a Salvage Crane refunds freight");
-check("audit without the ledger", "only a Tax Evasion Ledger is audited");
+check(
+  "salvage",
+  "each refund follows the order's 30% roll and requires positive freight",
+);
+check("audit", "each audit follows its own 15% roll");
+check(
+  "receipt",
+  "receipts record actual payout, freight, audit and Reputation",
+);
 
 suite("the Broker's Favor keeps its promises");
+test("a large Favor rounds the payout down before the Age discounts its commission", () => {
+  const g = createInitialGameState(0, 20, 0, "monsoon", {
+    mode: "horizon",
+    solo: true,
+    seedBase: "favor-cap",
+  });
+  g.currentRound = 14;
+  g.shipLevel = 3;
+  g.inventory.Sachet = 35;
+  g.portOfCall = "Quanzhou Port";
+  g.chart = {
+    leg: 3,
+    rounds: [13, 14, 15, 16],
+    columns: [],
+    traits: { [g.portOfCall]: "pirate_waters" },
+  };
+  g.curios = ["quanzhou_abacus", "empty_gourd"];
+  for (const id of ["silk_monopoly", "mulberry_deck", "artisans_workshop"])
+    E.equipModule(
+      g,
+      MODULES.find((m) => m.id === id)!,
+      null,
+      [],
+    );
+  E.applyBoon(
+    g,
+    BOONS.find((b) => b.id === "silk_wind")!,
+    [],
+  );
+  E.startPhase2(g, { seedBase: g.seedBase }, []);
+  E.callBrokersFavor(g, "Sachet", 35, []);
+  const order = g.customerCards.find((o) => o.isBrokerFavor)!;
+  // 3,990 minus 105 VAT, then Monopoly, Abacus, Gourd, Loom, Pirate Waters.
+  // 3,885 → 4,662 → 5,128 → 5,640 → 6,486 → 7,783. Freight is waived.
+  for (const [age, commission, net] of [
+    [null, 7584, 199],
+    ["broker", 5688, 2095],
+  ] as const) {
+    const quote = E.quoteOrder(g, order, age);
+    assertEqual(
+      quote.payout + quote.commission,
+      7783,
+      "sale after every bonus",
+    );
+    assertEqual(quote.commission, commission, `${age} commission`);
+    assertEqual(quote.net, net, `${age} preview`);
+    const sold = structuredClone(g);
+    E.completeOrder(sold, order.id, [], age);
+    assertEqual(sold.money - g.money, net, `${age} purse`);
+    assertEqual(sold.score - g.score, net, `${age} Reputation`);
+  }
+});
+check(
+  "broker curve",
+  "the Broker applies the 200 Gold payout curve after bonuses",
+);
 check("broker sale below nothing", "his cut never exceeds the sale");
 check("broker cut negative", "his cut is never a gift");
 check("broker cap", "no favor pays past 200 Gold outside his own Age");
@@ -1169,7 +1421,267 @@ check(
 check("broker cut on another order", "he takes nothing from any other order");
 
 suite("the market, the crew and the ship");
+test("Dues and the purse reflect marked lots, deliveries and Gold a Feat only checks", () => {
+  const game = createInitialGameState(0, 1, 0, "fair_winds", {
+    mode: "horizon",
+    solo: true,
+  });
+  const noop = () => {};
+  const dues = (after: GameState) =>
+    renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(HoldPanel, {
+          game,
+          after,
+          logs: [],
+          tab: "dues",
+          onTab: noop,
+          onRepayLoan: noop,
+          convoy: {
+            ventures: [],
+            locked: false,
+            error: null,
+            clearError: noop,
+            post: noop,
+            contribute: noop,
+          },
+          myUserId: "me",
+          assessment: false,
+          spread: true,
+        }),
+      ),
+    );
+  game.phase = 1;
+  game.money = 20;
+  game.resourceCards = [
+    {
+      id: 0,
+      port: PORT,
+      resources: [{ type: "Hemp", quantity: 2, price: 3 }],
+      totalCost: 6,
+      isProductCard: false,
+    },
+  ];
+  const bought = E.planPurchases(game, [0]).after;
+  assert(
+    dues(bought).includes("1 Gold short"),
+    "basket leaves 14 against 15 maintenance",
+  );
+  assert(
+    !dues(game).includes("Gold short"),
+    "unmarking the lot clears the shortage",
+  );
+  game.phase = 2;
+  game.money = 5;
+  game.inventory.Hemp = 2;
+  game.customerCards = [
+    {
+      id: 0,
+      demandPort: PORT,
+      resources: [{ type: "Hemp", required: 2 }],
+      reward: 20,
+      totalItems: 2,
+      isProductOrder: false,
+    },
+  ];
+  const delivered = E.planDeliveries(game, [0]).after;
+  assert(dues(game).includes("10 Gold short"), "no delivery");
+  assert(
+    dues(delivered).includes("5 free"),
+    "5 + 20 - 5 freight - 15 maintenance",
+  );
+  game.currentRound = 4;
+  game.phase = 3;
+  game.money = 69;
+  game.tributeArrears = 5;
+  game.assessments = [
+    {
+      leg: 1,
+      round: 4,
+      final: false,
+      edict: "grain_inspector",
+      demand: { kind: "feat", feat: "hold_gold", gold: 50 },
+    },
+  ];
+  const html = dues(game);
+  assert(
+    html.includes("1 Gold short"),
+    "15 maintenance, 5 arrears and 50 held",
+  );
+  assert(
+    html.includes("Hold for the Feat"),
+    "required balance is not a payment",
+  );
+  assert(!html.includes("Sell something"), "trade already closed");
+  const dock = renderToStaticMarkup(
+    createElement(Purse, { game, after: game }),
+  );
+  assert(dock.includes("needed"), "the dock never calls 70 Gold payable");
+});
+test("Harbor Pulse rounds a half Gold up before lot quantity and purchase discounts", () => {
+  const g = createInitialGameState(0, 1, 0, "open_waters");
+  g.currentRound = 6;
+  const ctx = { seedBase: "tea-price-11" };
+  E.startPhase1(g, ctx, []);
+  const lot = g.resourceCards[0].resources[0];
+  assertEqual(lot.type, "Tea", "away from its home port");
+  assertEqual(lot.quantity, 2, "two units");
+  assertEqual(lot.price, 15, "14 Gold roll + 1 Gold away");
+  E.applyBoon(
+    g,
+    BOONS.find((b) => b.id === "merchant_charm")!,
+    [],
+  );
+  g.shipLevel = 1;
+  E.equipModule(
+    g,
+    MODULES.find((m) => m.id === "smugglers_hold")!,
+    null,
+    [],
+  );
+  // 23 Tea out of 90 with five goods gives (23/90 - 1/5) x 3/5 =
+  // 1/30, exactly half a Gold on a unit of 15. Vary by one on each side.
+  for (const tea of [22, 23, 24]) {
+    const tally = {
+      Tea: tea,
+      Hemp: 43 - tea,
+      Silk: 19,
+      "Porcelain Clay": 17,
+      "Copper Ore": 11,
+    };
+    E.applyHarborPulse(g, computeHarborPulse(tally, Object.keys(tally)));
+    E.startPhase1(g, ctx, []);
+    const card = g.resourceCards[0];
+    const unit = tea === 22 ? 15 : 16;
+    assertEqual(card.resources[0].price, unit, `${tea}/90 unit price`);
+    assertEqual(card.totalCost, unit * 2, `${tea}/90 lot price`);
+    const expected = tea === 22 ? 21 : 22; // 30 → 25 → 21 vs. 32 → 27 → 22.
+    assertEqual(E.getCardFinalCost(g, card), expected, "discounted preview");
+    g.money = expected;
+    E.purchaseCard(g, card.id, []);
+    assertEqual(g.money, 0, "the price settles exactly");
+  }
+});
+test("raw price ranges include the port and Pulse before single-unit discounts", () => {
+  // Pearls roll 16 to 24. A full +12% Pulse applies to the home or away
+  // price. Classic deals from both kinds of ports on the same board.
+  for (const [port, low, high] of [
+    ["Quanzhou Port", 19, 28],
+    ["Guangzhou Port", 17, 26],
+    [null, 17, 28],
+  ] as const) {
+    const g = createInitialGameState(0, 20, 0, "monsoon", {
+      mode: port ? "horizon" : "classic",
+      solo: !!port,
+    });
+    g.currentRound = 14;
+    g.portOfCall = port;
+    E.applyHarborPulse(g, computeHarborPulse({ Pearls: 1 }, RAW));
+    E.startPhase1(g, { seedBase: "pearl-price-235" }, []);
+    const plain = E.explainExpectedPrice(g, "Pearls");
+    assertEqual(plain.min, low, `${port} Pearl minimum`);
+    assertEqual(plain.max, high, `${port} Pearl maximum`);
+    if (port === "Quanzhou Port") {
+      const lot = g.resourceCards[2];
+      assertEqual(lot.resources[0].type, "Pearls", "one Pearl on the board");
+      assertEqual(lot.totalCost, 28, "one unit reaches the advertised maximum");
+    }
+    E.applyBoon(
+      g,
+      BOONS.find((b) => b.id === "merchant_charm")!,
+      [],
+    );
+    g.shipLevel = 2;
+    for (const id of ["foreign_quarter_pass", "smugglers_hold"])
+      E.equipModule(
+        g,
+        MODULES.find((m) => m.id === id)!,
+        null,
+        [],
+      );
+    const discounted = (price: number) =>
+      part(part(price, 85, 100) - 3, 85, 100);
+    const quote = E.explainExpectedPrice(g, "Pearls");
+    assertEqual(quote.min, discounted(low), `${port} discounted minimum`);
+    assertEqual(quote.max, discounted(high), `${port} discounted maximum`);
+    if (port === "Quanzhou Port") {
+      g.money = 17; // 28 → 23 → 20 → 17
+      E.purchaseCard(g, 2, []);
+      assertEqual(g.money, 0, "exactly enough to buy the dearest Pearl");
+    }
+  }
+});
+test("finished goods quote the market's purchase range for one, before and after discounts", () => {
+  // Port lots mark up average materials by 40% to under 80% before
+  // clamping to the product range. Only Bronze Mirrors can exceed the
+  // minimum at today's prices (37.5 x 1.8 rounds down to 67).
+  const ranges: Record<string, [number, number]> = {
+    "Linen Clothes": [30, 30],
+    "Cotton Clothes": [50, 50],
+    Brocade: [70, 70],
+    Sachet: [95, 95],
+    "Bronze Mirror": [55, 67],
+    "Celadon Ware": [78, 78],
+    "Foreign Balm": [100, 100],
+    "Pearl String": [125, 125],
+  };
+  const s = createInitialGameState(0, 20, 0, "monsoon");
+  s.currentRound = 14;
+  const prices = new Map(FINISHED.map((good) => [good, new Set<number>()]));
+  for (let n = 0; n < 512; n++) {
+    E.startPhase1(s, { seedBase: `price-ranges-${n}` }, []);
+    for (const card of s.resourceCards) {
+      if (!card.isProductCard) continue;
+      const { type, price } = card.resources[0];
+      prices.get(type)!.add(price!);
+    }
+  }
+  for (const [good, observed] of prices) {
+    const [low, high] = ranges[good];
+    assertEqual(Math.min(...observed), low, `${good} cheapest lot`);
+    assertEqual(Math.max(...observed), high, `${good} dearest lot`);
+    for (let bits = 0; bits < 4; bits++) {
+      const g = createInitialGameState(0, 20, 0, "monsoon");
+      g.currentRound = 14;
+      g.shipLevel = 1;
+      if (bits & 1)
+        E.applyBoon(
+          g,
+          BOONS.find((b) => b.id === "merchant_charm")!,
+          [],
+        );
+      if (bits & 2)
+        E.equipModule(
+          g,
+          MODULES.find((m) => m.id === "smugglers_hold")!,
+          null,
+          [],
+        );
+      const discounted = (base: number) => {
+        const afterCharm = bits & 1 ? part(base, 85, 100) : base;
+        return bits & 2 ? part(afterCharm, 85, 100) : afterCharm;
+      };
+      const preview = E.explainExpectedPrice(g, good);
+      assertEqual(
+        preview.min,
+        discounted(low),
+        `${good} preview minimum, kit ${bits}`,
+      );
+      assertEqual(
+        preview.max,
+        discounted(high),
+        `${good} preview maximum, kit ${bits}`,
+      );
+    }
+  }
+});
 check("market price", "every lot costs what its discounts say");
+check(
+  "purchase settled",
+  "basket and purchase agree on funds, goods and both cost ledgers",
+);
 check("wage", "every wage follows its cuts and surcharges");
 check("hire quote", "a hire is quoted the wage it will draw");
 check("skilled hire", "hires arrive skilled only when a card says so");
@@ -1193,16 +1705,21 @@ suite("pirates and rumors");
 check("raid odds", "raid odds follow every rise and cut, in order");
 check("raid risk", "the risk shown counts both looks of Twice Woken");
 test("raids come as often as the risk shown", () => {
-  // Five standard deviations: chance alone would pass it once in millions.
   assert(
     Math.abs(raidsMet - raidsExpected) < 5 * Math.sqrt(raidsSpread),
     `${raidsMet} raids, ${raidsExpected.toFixed(1)} expected`,
   );
 });
 check("escort", "an escort costs its share, halved as promised");
-check("escort hired", "hiring charges the quote, unless the Envoy forbids it");
+check(
+  "escort hired",
+  "only an uncovered ship without the Envoy pays the quoted fee",
+);
 check("escort holds", "a hired escort means no raid");
-check("no raid at no odds", "no odds means no raid");
+check(
+  "raid roll",
+  "personal and convoy raid rolls match the active odds and eligible retries",
+);
 check(
   "a raid takes the purse",
   "a raid takes the purse, or what the ship lets it, and a quiet night pays the cricket",
@@ -1213,6 +1730,10 @@ check("rumors paid", "and charged at that price, for what the Broker had");
 check("rumors heard", "and all of them arrive");
 check("rumor quote kept", "the last rumors are quoted as they are charged");
 check("who waives the fee", "only the Customs House waives the fee");
+check(
+  "broker leak",
+  "each rumor risks a leak on Monsoon, with at most one penalty per round",
+);
 check("a thin purse", "a thin purse is never pushed into debt by a rumor");
 check("reroll", "a boon reroll costs what the seal, origin and signal say");
 
@@ -1220,11 +1741,15 @@ suite("demands and boards");
 check("demand", "a demand is scaled by every rule and rounded up once");
 check("demand scale", "the scale is the product of every rule");
 check("dragon king", "only the Debtor owes the Dragon King, 50 Gold a time");
+check("hold gold", "a Gold holding requirement rounds up once");
 check(
-  "a counted demand moves",
-  "a counted demand moves whenever a rule moves it",
+  "orders due",
+  "order counts round to the nearest whole order with a minimum step at 10%",
 );
-check("a counted demand is close", "and lands within one of the exact figure");
+check(
+  "levy",
+  "a Levy spreads its rounded total across both goods in template order",
+);
 check("cargo lots", "the market deals the right number of lots");
 check("trade orders", "the trade board deals the right number of orders");
 check("Farsight", "Farsight reveals one rumor, and nothing else does");

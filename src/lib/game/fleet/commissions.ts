@@ -1,16 +1,3 @@
-// Grand Commissions 大宗订单.
-//
-// A Grand Commission asks the fleet for goods from the opened trade lines:
-// three units per captain, split over two or three goods. Any captain may
-// deliver while the room is in Trade Transaction, up to the leg's last
-// round. Completing it pays the Treasury about 1.3 times the goods' base
-// value and earns one Fleet Honor. An open commission on the leg's last
-// round expires and the Treasury pays every delivered unit back at base
-// price to the captain who delivered it.
-//
-// The goods live in each captain's own save, so the server records a
-// delivery against the stored hold and the delivering client takes the goods
-// from its own save, the same shape as a Treasury deposit.
 import { COMMODITIES, PRODUCT_PRICES } from "../constants";
 import { createRng, shuffle } from "../rng";
 import type { FleetEvent } from "./events";
@@ -22,8 +9,6 @@ import {
 } from "./talents";
 import { fleetTier } from "./tiers";
 
-// The three goods lines a commission can draw on. They open with the legs:
-// the Loom with leg 1, the Kiln with leg 2, the Southern Seas with leg 3.
 type CommissionLineId = "loom" | "kiln" | "southern_seas";
 
 export const COMMISSION_LINES: readonly CommissionLineId[] = [
@@ -48,9 +33,6 @@ export const COMMISSION_LINE_GOODS: Record<
   southern_seas: ["Spices", "Pearls", "Foreign Balm", "Pearl String"],
 };
 
-// Three units for every captain in the fleet, and about 30% more than
-// the goods' base value on completion. The Merchantman's always on effect
-// adds a tenth to that reward.
 export const COMMISSION_UNITS_PER_CAPTAIN = 3;
 export const COMMISSION_REWARD_SCALE = 1.3;
 export const COMMISSION_MERCHANT_BONUS = 0.1;
@@ -81,8 +63,6 @@ function isCommissionLine(raw: unknown): raw is CommissionLineId {
   );
 }
 
-// The lines whose goods this leg has opened, from the Horizon tier schedule:
-// tier 1 opens with leg 2 and tier 2 with leg 3.
 export function commissionLinesForLeg(leg: number): CommissionLineId[] {
   const out: CommissionLineId[] = ["loom"];
   if (leg >= 2) out.push("kiln");
@@ -90,8 +70,6 @@ export function commissionLinesForLeg(leg: number): CommissionLineId[] {
   return out;
 }
 
-// A good's base value: the middle of its market range, so the reward is the
-// same wherever the commission was taken.
 export function commissionBasePrice(item: string): number {
   const commodity = COMMODITIES[item]?.basePrice;
   if (commodity) return Math.floor((commodity[0] + commodity[1]) / 2);
@@ -100,10 +78,6 @@ export function commissionBasePrice(item: string): number {
   return 0;
 }
 
-// The commissions for one leg, drawn from the same room seed every captain
-// shares. One or two per leg, by tier. A commission names two or three
-// distinct goods from the lines the leg has opened, splitting three units
-// per captain between them.
 export function makeFleetCommissions(
   difficulty: unknown,
   leg: number,
@@ -140,9 +114,6 @@ export function makeFleetCommissions(
   return out;
 }
 
-// Adds the leg's commissions to the fleet state, once, and returns the
-// events that announce them. A state that already has an open commission
-// for the leg is left alone, so a repeated call can never duplicate them.
 export function startFleetCommissions(
   state: {
     difficulty: unknown;
@@ -172,7 +143,6 @@ export function startFleetCommissions(
   }));
 }
 
-// How many units of one good the whole fleet has delivered.
 export function commissionDelivered(
   commission: FleetCommission,
   item: string,
@@ -183,7 +153,6 @@ export function commissionDelivered(
   return units;
 }
 
-// How many units of one good are still wanted.
 export function commissionRemaining(
   commission: FleetCommission,
   item: string,
@@ -193,9 +162,6 @@ export function commissionRemaining(
   return Math.max(0, wanted.units - commissionDelivered(commission, item));
 }
 
-// What completing this commission pays the Treasury: about 1.3 times the
-// goods' base value, plus the Merchantman's tenth while that ship sails,
-// plus the Commerce II Talent's share of fifteen percent .
 export function commissionReward(
   state: {
     captains: { role: string | null; status: string }[];
@@ -220,16 +186,12 @@ export function commissionReward(
   return Math.floor(Number((value * scale).toFixed(6)));
 }
 
-// Records one captain's delivery. The caller has checked the room is in
-// Trade Transaction; the rules here check the commission, the goods and the
-// captain's hold, which the server passes as `held` from the stored save.
 export type CommissionDelivery = {
   commission: FleetCommission;
   events: FleetEvent[];
   completed: boolean;
 };
 
-// Every refusal a delivery can meet, all of them Fleet refusal codes too.
 type CommissionRefusal =
   | "voyage_over"
   | "unknown_captain"
@@ -307,7 +269,7 @@ export function deliverToCommission(
 // the events and the Gold each captain's own save receives.
 export function expireFleetCommissions(
   state: {
-    captains: { userId: string; name: string }[];
+    captains: { userId: string; departedLeg: number | null }[];
     treasury: number;
     commissions: FleetCommission[];
   },
@@ -321,7 +283,11 @@ export function expireFleetCommissions(
   for (const commission of open) {
     commission.expired = true;
     const paidOut: Record<string, number> = {};
+    const unpaid: Record<string, number> = {};
     for (const captain of state.captains) {
+      // A permanently departed captain cannot receive the verdict. A
+      // temporarily laid-up captain can, so keep their refund in the plan.
+      if (captain.departedLeg !== null) continue;
       const delivered = commission.deliveries[captain.userId];
       if (!delivered) continue;
       const owed = commission.items.reduce(
@@ -331,6 +297,7 @@ export function expireFleetCommissions(
       );
       if (owed <= 0) continue;
       const paid = Math.min(owed, state.treasury);
+      if (paid < owed) unpaid[captain.userId] = owed - paid;
       if (paid <= 0) continue;
       state.treasury -= paid;
       paidOut[captain.userId] = paid;
@@ -340,14 +307,13 @@ export function expireFleetCommissions(
       kind: "commission_expired",
       commissionId: commission.id,
       refunds: paidOut,
+      ...(Object.keys(unpaid).length ? { unpaid } : {}),
       treasury: state.treasury,
     });
   }
   return { events, refunds };
 }
 
-// Reads a stored commission defensively. Anything malformed yields null, so
-// a damaged row can never ask for impossible goods or impossible figures.
 export function normalizeFleetCommission(
   raw: unknown,
   legs: number,

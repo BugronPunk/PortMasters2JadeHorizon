@@ -1,8 +1,3 @@
-// The Solo Voyages test list asks for an end to end scenario
-// that sails alone into round two. The pure logic suites already prove the
-// engine's solo rules; only a real browser can show that the room starts
-// itself, the ready bar stays hidden, barter never appears, and the round
-// boundary lands back on the boon draft.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
 import {
@@ -147,12 +142,15 @@ export async function run(baseUrl: string): Promise<void> {
       // Her six extra Silk are pinned by unit.horizon, not here: the first
       // chart card may carry a Tiding whose outcome moves cargo before the
       // hold can be read, so an exact Silk count is not stable.
+      const master = page.locator('[data-item="Master Weaver"]');
       assertEqual(
-        await page
-          .locator('[data-item="Master Weavers"]')
-          .getAttribute("data-count"),
+        await master.getAttribute("data-count"),
         "1",
         "expected a Master Weaver to be aboard from the first round",
+      );
+      assert(
+        (await master.innerText()).includes("1 skilled"),
+        "the Silk Heiress's Master Weaver must already be skilled",
       );
       await page.getByRole("button", { name: /^Back to / }).click();
     });

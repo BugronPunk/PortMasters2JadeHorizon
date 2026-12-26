@@ -9,6 +9,7 @@ type RoomStatusMap = Record<string, GameStatusUpdate>;
 
 export type RoomRosterState = {
   members: PublicUser[];
+  seatedUserIds: string[];
   statuses: RoomStatusMap;
   mutedUserIds: Set<string>;
   hostId: string | null;
@@ -38,6 +39,7 @@ export function useRoomRoster(
   initialHostId: string | null = null,
 ): RoomRosterState {
   const [members, setMembers] = useState<PublicUser[]>(initialMembers);
+  const [seats, setSeats] = useState<string[] | null>(null);
   const [statuses, setStatuses] = useState<RoomStatusMap>({});
   const [mutedUserIds, setMutedUserIds] = useState<Set<string>>(new Set());
   const [hostId, setHostId] = useState<string | null>(initialHostId);
@@ -55,6 +57,7 @@ export function useRoomRoster(
     const onMembers = (data: {
       roomId: string;
       members: PublicUser[];
+      seatedUserIds?: string[];
       hostId?: string | null;
       mutedUserIds?: string[];
     }) => {
@@ -66,7 +69,9 @@ export function useRoomRoster(
         seen.has(m.id) ? false : (seen.add(m.id), true),
       );
       setMembers(filtered);
-      const memberIds = new Set(filtered.map((m) => m.id));
+      const seated = data.seatedUserIds ?? filtered.map((m) => m.id);
+      setSeats(seated);
+      const memberIds = new Set(seated);
       setStatuses((prev) => {
         let changed = false;
         const next: RoomStatusMap = {};
@@ -81,14 +86,25 @@ export function useRoomRoster(
       if (u.roomId !== roomId) return;
       setStatuses((prev) => ({ ...prev, [u.user.id]: u }));
     };
+    const onRestart = (data: { roomId: string }) => {
+      if (data.roomId === roomId) setStatuses({});
+    };
 
+    socket.on("room:restarted", onRestart);
     socket.on("room:members", onMembers);
     socket.on("game:status", onStatus);
     return () => {
+      socket.off("room:restarted", onRestart);
       socket.off("room:members", onMembers);
       socket.off("game:status", onStatus);
     };
   }, [socket, roomId]);
 
-  return { members, statuses, mutedUserIds, hostId };
+  return {
+    members,
+    seatedUserIds: seats ?? members.map((m) => m.id),
+    statuses,
+    mutedUserIds,
+    hostId,
+  };
 }

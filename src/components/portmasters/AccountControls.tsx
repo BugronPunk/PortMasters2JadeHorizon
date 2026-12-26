@@ -8,16 +8,12 @@ import { Tool } from "./Tool";
 import { SettingsDialog } from "./SettingsDialog";
 import { Avatar } from "./shared";
 
-// The end of the Harbor Office's header: the settings, which also hold the way
-// out, and who is signed in. A narrow header keeps only the captain's crest,
-// and the name stays there for a screen reader.
 export function AccountControls({
   me,
   caption,
   onSignOut,
 }: {
   me: SelfUser;
-  // The line under the captain's name.
   caption: string;
   onSignOut: () => void;
 }) {

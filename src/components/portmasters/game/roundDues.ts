@@ -1,20 +1,10 @@
 import { getHireCost, maintenanceDue } from "@/lib/game/engine";
-import { unlockedWorkerTypes } from "@/lib/game/pools";
+import { WORKER_TYPES } from "@/lib/game/constants";
 import type { GameState } from "@/lib/game/types";
 
-/**
- * What the round will charge when it ends, and whether the captain can pay
- * it. The header's Due figure, the ship panel and the settlement screen all
- * read it from here, so they can never disagree.
- *
- * Wages are summed across the whole unlocked roster, not the three founding
- * trades. Counting only those left charter artisans out of the figure, which
- * understated the bill and with it the bankruptcy risk it warns about.
- * Maintenance comes from the engine for the same reason: the Lacquered Hull
- * curio lowers what is actually charged.
- */
+// payWages bills everyone aboard, including artisans retained in an older save.
 export function roundDues(game: GameState) {
-  const roster = unlockedWorkerTypes(game, game.currentRound).map((w) => {
+  const roster = WORKER_TYPES.map((w) => {
     const list = game.workers[w.id] ?? [];
     return { ...w, list, due: list.length * getHireCost(game, w.id) };
   });
@@ -28,8 +18,11 @@ export function roundDues(game: GameState) {
     wages,
     maintenance,
     total,
-    safe: game.money >= total,
-    // Nothing is owed before the voyage sails or after it is over.
-    owed: ![0, 5, "endgame", "bankruptcy"].includes(game.phase),
+    // The Shipyard and its drafts follow payment. The next round's bill
+    // starts on the chart or Boon draft, including a Pilgrim's first pick.
+    owed:
+      !game.gameOver &&
+      (["chart", 5, 1, "barter", "worker_mgmt", 2, 3].includes(game.phase) ||
+        (game.phase === "curio_draft" && game.originCurioDraft)),
   };
 }

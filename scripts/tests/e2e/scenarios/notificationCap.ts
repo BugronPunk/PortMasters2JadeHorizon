@@ -1,15 +1,3 @@
-// Regression test for the bug this scenario suite exists because of: the
-// "Captain's Ledger" toast used to infer "is there anything new?" by
-// diffing state.logs.length against a remembered count, which silently
-// broke forever once the ledger saturated its 500 entry cap (the length
-// stops growing once one entry is trimmed off the front for every one
-// pushed onto the back). See src/lib/useGameSession.ts and
-// src/components/portmasters/GameRoom.tsx for the fix (state.newLines,
-// handed out by the reducer before trimming, instead of a length diff).
-//
-// This scenario proves it end to end: push the ledger well past 500
-// entries via real button clicks in a real browser, then do one more thing
-// that writes a line, and confirm the toast still fires.
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

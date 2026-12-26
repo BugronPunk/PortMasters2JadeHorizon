@@ -1,23 +1,17 @@
-// Unit tests for the defensive "repair whatever a save actually holds"
-// functions in src/lib/game/types.ts (normalizeInventory,
-// normalizeWorkerRoster), and for restartGame's Object.assign based reset
-// in engine.ts. None of these had any coverage before: every existing
-// suite either builds a GameState fresh in memory or drives one through a
-// full voyage, never round trips a save through the same repair path a
-// real page load (src/lib/useGameSession.ts) or a real restart takes.
-// That's exactly the kind of path where a subtle gap silently corrupts a
-// captain's save rather than crashing loudly, the same failure shape as
-// the notification toast bug this whole scenario suite exists because of.
-// Run with: npx tsx scripts/tests/unit.persistence.ts
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   normalizeInventory,
+  normalizeHorizonFields,
   normalizeWorkerRoster,
   createInitialGameState,
   type Worker,
 } from "../../src/lib/game/types";
-import { restartGame, startModuleDrafting } from "../../src/lib/game/engine";
+import {
+  quoteOrder,
+  restartGame,
+  startModuleDrafting,
+} from "../../src/lib/game/engine";
 import { ITEMS, WORKER_TYPE_IDS } from "../../src/lib/game/constants";
 
 suite("normalizeInventory");
@@ -56,6 +50,82 @@ test("an unrecognized key with an invalid value is dropped, not defaulted to 0 a
   assert(
     !("Some Garbage Key" in out),
     "an unknown key that is not a number should not manufacture a new inventory line",
+  );
+});
+
+test("a hold cannot restore negative or fractional quantities", () => {
+  const hold = normalizeInventory({ Silk: -1, Hemp: 2.5, Pearl: 3 });
+  assertEqual(hold.Silk, 0, "no negative inventory");
+  assertEqual(hold.Hemp, 2, "only complete units");
+  assertEqual(hold.Pearl, 3, "valid stock survives");
+});
+
+suite("Saving an ordinary shared Harbor");
+
+test("the current charter decides whether a shared Horizon save still gives Fleet benefits", () => {
+  for (const fleetActive of [true, false]) {
+    const game = createInitialGameState(0, 1, 2, "open_waters", {
+      mode: "horizon",
+    });
+    game.redSails = {
+      epoch: 2,
+      round: 1,
+      raids: false,
+      closedPort: null,
+      escortCover: true,
+    };
+    game.fleetRole = {
+      epoch: 2,
+      round: 1,
+      extraCargoLots: 1,
+      freeReroll: true,
+      escortScale: 1,
+      appliedOrders: [],
+    };
+    game.fleetTidings = { epoch: 2, round: 1, skipPurchase: true };
+    game.fleetEnsign = { epoch: 2, startPenalty: 10 };
+    game.money = 90;
+    normalizeHorizonFields(game, { mode: "horizon", solo: false, fleetActive });
+    assertEqual(game.redSails?.escortCover === true, fleetActive, "Warship");
+    assertEqual(
+      game.fleetRole?.freeReroll === true,
+      fleetActive,
+      "Signal Flags",
+    );
+    assertEqual(
+      game.fleetTidings?.skipPurchase === true,
+      fleetActive,
+      "volunteer",
+    );
+    assertEqual(game.money, 90, "past payments stand");
+    assertEqual(
+      game.fleetEnsign?.startPenalty,
+      10,
+      "no repeated opening penalty",
+    );
+  }
+});
+
+test("the Exiled Minister restores each Burden once, oldest first", () => {
+  const game = createInitialGameState(0, 16, 0, "open_waters", {
+    mode: "horizon",
+    origin: "exiled_minister",
+  });
+  game.burdens = ["owed_favor", "under_watch", "unknown", "owed_favor"];
+  normalizeHorizonFields(game, { mode: "horizon" });
+  const sale = quoteOrder(game, {
+    id: 0,
+    demandPort: "Quanzhou Port",
+    resources: [{ type: "Hemp", required: 1 }],
+    reward: 100,
+    totalItems: 1,
+    isProductOrder: false,
+  });
+  assertEqual(sale.payout, 120, "two distinct Burdens earn two 10% bonuses");
+  assertEqual(
+    game.burdens.join(),
+    "owed_favor,under_watch",
+    "a Tiding lifts Owed a Favor first",
   );
 });
 

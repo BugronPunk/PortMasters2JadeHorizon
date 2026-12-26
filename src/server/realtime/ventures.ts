@@ -1,7 +1,5 @@
-// PortMasters 2: Jade Horizon: Convoy Ventures persistence & settlement
-// All state transitions run through withRoomLock so concurrent
-// contributions cannot overwrite one another or claim a voyage twice.
 import { db } from "../../lib/db";
+import type { Prisma } from "../../../generated/prisma";
 import {
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
   CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
@@ -21,8 +19,14 @@ import {
   type VentureOutcome,
 } from "../../lib/game/convoy";
 import type { ConvoyVentureSummary } from "../../lib/realtimeTypes";
-import type { RealtimeShared, RoomSocketTools } from "./context";
+import type { RealtimeShared, RoomSocketTools, StatusCache } from "./context";
 import { currentEpoch } from "./loans";
+import {
+  PAYMENT_UNAVAILABLE,
+  paymentParticipants,
+  rememberPayments,
+  type Payment,
+} from "./payments";
 
 function ventureSummary(v: {
   id: string;
@@ -73,6 +77,7 @@ export async function roomVentureState(roomId: string, voyageEpoch: number) {
   ]);
   return {
     roomId,
+    voyageEpoch,
     ventures: ventures.map(ventureSummary),
     locked,
   };
@@ -87,87 +92,107 @@ async function broadcastVentures(
   shared.io.to(`room:${roomId}`).emit("venture:update", state);
 }
 
-async function settleVenture(
-  shared: RealtimeShared,
-  venture: { id: string; roomId: string; contributions: string },
+function ventureResult(
+  venture: {
+    id: string;
+    roomId: string;
+    voyageEpoch: number;
+    contributions: string;
+    payoutMultiplier: number;
+  },
   outcome: VentureOutcome,
-): Promise<void> {
+) {
   const contributions = parseVentureContributions(venture.contributions);
-  const settlements = computeSettlements(contributions, outcome);
-  await db.convoyVenture.update({
-    where: { id: venture.id },
-    data: { status: outcome, resolvedAt: new Date() },
-  });
-  // Emit room wide for all connected tabs, plus queue individual settlement
-  // delivery if any contributor was offline/reconnecting during resolution.
-  shared.io.to(`room:${venture.roomId}`).emit("venture:settled", {
+  const { payoutMultiplier } = venture;
+  const settlements = computeSettlements(
+    contributions,
+    outcome,
+    payoutMultiplier,
+  );
+  return {
     roomId: venture.roomId,
+    voyageEpoch: venture.voyageEpoch,
     ventureId: venture.id,
+    payoutMultiplier,
     outcome,
     settlements,
-  });
-  for (const s of settlements) {
-    if ((shared.userSockets.get(s.userId)?.size ?? 0) === 0) {
-      shared.emitOrQueueToUser(s.userId, venture.roomId, "venture:settled", {
-        roomId: venture.roomId,
-        ventureId: venture.id,
-        outcome,
-        settlements: [s],
-      });
-    }
-  }
-  if (settlements.length) {
-    shared.io.to(`room:${venture.roomId}`).emit("room:system", {
-      roomId: venture.roomId,
-      content: ventureAnnouncementFor(outcome),
-    });
-  }
+  };
 }
 
-async function destroyOtherOpenVentures(
-  shared: RealtimeShared,
+// Omit the round at voyage end to settle every outstanding stake.
+export async function closeVoyageVentures(
+  tx: Prisma.TransactionClient,
   roomId: string,
   voyageEpoch: number,
-  exceptVentureId: string,
-): Promise<void> {
-  const others = await db.convoyVenture.findMany({
+  currentRound?: number,
+) {
+  const closed = await tx.convoyVenture.updateManyAndReturn({
     where: {
       roomId,
       voyageEpoch,
       status: "open",
-      id: { not: exceptVentureId },
+      ...(currentRound === undefined
+        ? {}
+        : { deadlineRound: { lt: currentRound } }),
     },
+    data: { status: "failed", resolvedAt: new Date() },
   });
-  for (const v of others) await settleVenture(shared, v, "destroyed");
+  const results = closed.map((v) => ventureResult(v, "failed"));
+  await rememberPayments(
+    tx,
+    roomId,
+    voyageEpoch,
+    results.flatMap(venturePayments),
+  );
+  return results;
+}
+
+function venturePayments(result: ReturnType<typeof ventureResult>): Payment[] {
+  return result.settlements.map((s) => ({
+    userId: s.userId,
+    receipt: `venture:${result.ventureId}`,
+    event: "venture:settled",
+    payload: { ...result, settlements: [s] },
+  }));
+}
+
+export function publishVentureResult(
+  shared: RealtimeShared,
+  result: ReturnType<typeof ventureResult>,
+) {
+  const { roomId, outcome, settlements } = result;
+  // Every contributor has a durable copy until their next successful save.
+  shared.io.to(`room:${roomId}`).emit("venture:settled", result);
+  if (settlements.length) {
+    shared.io.to(`room:${roomId}`).emit("room:system", {
+      roomId,
+      content: ventureAnnouncementFor(outcome, result.payoutMultiplier),
+    });
+  }
 }
 
 export async function resolveExpiredVentures(
   shared: RealtimeShared,
   roomId: string,
   voyageEpoch: number,
-  currentRound: number,
-  forceAll: boolean,
+  currentRound?: number,
 ): Promise<void> {
   await shared.withRoomLock(roomId, async () => {
-    const open = await db.convoyVenture.findMany({
-      where: { roomId, voyageEpoch, status: "open" },
-    });
-    let anyResolved = false;
-    for (const v of open) {
-      if (forceAll || currentRound > v.deadlineRound) {
-        await settleVenture(shared, v, "failed");
-        anyResolved = true;
-      }
-    }
-    if (anyResolved) await broadcastVentures(shared, roomId, voyageEpoch);
+    const failed = await db.$transaction((tx) =>
+      closeVoyageVentures(tx, roomId, voyageEpoch, currentRound),
+    );
+    if (!failed.length) return;
+    for (const result of failed) publishVentureResult(shared, result);
+    await broadcastVentures(shared, roomId, voyageEpoch);
   });
 }
 
 export function registerVentureHandlers(
   shared: RealtimeShared,
   { socket, safeOn, requireRoomSocket }: RoomSocketTools,
+  statuses: StatusCache,
 ) {
-  const { io, emitToUser, withRoomLock } = shared;
+  const { io, emitOrQueueToUser, withRoomLock } = shared;
 
   safeOn<{ roomId?: string }>("venture:state:request", async (payload) => {
     const ctx = await requireRoomSocket(payload);
@@ -177,85 +202,100 @@ export function registerVentureHandlers(
     socket.emit("venture:update", await roomVentureState(ctx.roomId, epoch));
   });
 
-  safeOn<{ roomId?: string; targetGold?: number; deadlineRound?: number }>(
-    "venture:post",
-    async (payload) => {
-      const ctx = await requireRoomSocket(payload);
-      if (!ctx) return;
-      const { s, roomId } = ctx;
-      const targetGold = Math.floor(Number(payload?.targetGold));
-      const deadlineRound = Math.floor(Number(payload?.deadlineRound));
-      if (!Number.isFinite(targetGold) || !Number.isFinite(deadlineRound)) {
+  safeOn<{
+    roomId?: string;
+    targetGold?: number;
+    deadlineRound?: number;
+    voyageEpoch?: number;
+  }>("venture:post", async (payload) => {
+    const ctx = await requireRoomSocket(payload);
+    if (!ctx) return;
+    const { s, roomId } = ctx;
+    const { targetGold, deadlineRound } = payload ?? {};
+    if (
+      typeof targetGold !== "number" ||
+      typeof deadlineRound !== "number" ||
+      !Number.isSafeInteger(targetGold) ||
+      !Number.isSafeInteger(deadlineRound)
+    ) {
+      socket.emit("venture:error", { roomId, error: "Invalid venture." });
+      return;
+    }
+    if (
+      targetGold < CONVOY_VENTURE_MIN_TARGET ||
+      targetGold > CONVOY_VENTURE_MAX_TARGET
+    ) {
+      socket.emit("venture:error", {
+        roomId,
+        error: `Target must be between ${CONVOY_VENTURE_MIN_TARGET} and ${CONVOY_VENTURE_MAX_TARGET} Gold.`,
+      });
+      return;
+    }
+
+    await withRoomLock(roomId, async () => {
+      const room = await db.room.findUnique({
+        where: { id: roomId },
+        select: {
+          started: true,
+          currentPhase: true,
+          voyageEpoch: true,
+          currentRound: true,
+          difficulty: true,
+          solo: true,
+        },
+      });
+      if (
+        !room ||
+        !room.started ||
+        room.currentPhase === "concluded" ||
+        room.voyageEpoch !== (payload.voyageEpoch ?? 0) ||
+        statuses.get(roomId)?.get(s.userId)?.gameOver
+      ) {
         socket.emit("venture:error", { roomId, error: "Invalid venture." });
         return;
       }
-      if (
-        targetGold < CONVOY_VENTURE_MIN_TARGET ||
-        targetGold > CONVOY_VENTURE_MAX_TARGET
-      ) {
+      if (room.solo) {
         socket.emit("venture:error", {
           roomId,
-          error: `Target must be between ${CONVOY_VENTURE_MIN_TARGET} and ${CONVOY_VENTURE_MAX_TARGET} Gold.`,
+          error: "Convoy Ventures are not available on a solo voyage.",
         });
         return;
       }
-
-      await withRoomLock(roomId, async () => {
-        const room = await db.room.findUnique({
-          where: { id: roomId },
-          select: {
-            started: true,
-            currentPhase: true,
-            voyageEpoch: true,
-            currentRound: true,
-            difficulty: true,
-            solo: true,
-          },
+      if (await hasRoomClaimedVenture(roomId, room.voyageEpoch)) {
+        socket.emit("venture:error", {
+          roomId,
+          error:
+            "This harbor has already used its one Convoy Venture for this voyage.",
         });
-        if (!room || !room.started || room.currentPhase === "concluded") {
-          socket.emit("venture:error", { roomId, error: "Invalid venture." });
-          return;
-        }
-        if (room.solo) {
-          socket.emit("venture:error", {
-            roomId,
-            error: "Convoy Ventures are not available on a solo voyage.",
-          });
-          return;
-        }
-        if (await hasRoomClaimedVenture(roomId, room.voyageEpoch)) {
-          socket.emit("venture:error", {
-            roomId,
-            error:
-              "This harbor has already used its one Convoy Venture for this voyage.",
-          });
-          return;
-        }
-        const bounds = computeVentureDeadlineBounds(
-          room.currentRound,
-          roundsFor(room.difficulty),
-          CONVOY_VENTURE_MIN_ROUNDS_AHEAD,
-          CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
-        );
-        if (!bounds) {
-          socket.emit("venture:error", {
-            roomId,
-            error:
-              "Too late in the voyage to post a new Convoy Venture: there's no round left that would leave time to spend the reward.",
-          });
-          return;
-        }
-        if (
-          deadlineRound < bounds.minRound ||
-          deadlineRound > bounds.maxRound
-        ) {
-          socket.emit("venture:error", {
-            roomId,
-            error: `Deadline must be between round ${bounds.minRound} and round ${bounds.maxRound}.`,
-          });
-          return;
-        }
-        await db.convoyVenture.create({
+        return;
+      }
+      const bounds = computeVentureDeadlineBounds(
+        room.currentRound,
+        roundsFor(room.difficulty),
+        CONVOY_VENTURE_MIN_ROUNDS_AHEAD,
+        CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
+      );
+      if (!bounds) {
+        socket.emit("venture:error", {
+          roomId,
+          error:
+            "Too late in the voyage to post a new Convoy Venture: there's no round left that would leave time to spend the reward.",
+        });
+        return;
+      }
+      if (deadlineRound < bounds.minRound || deadlineRound > bounds.maxRound) {
+        socket.emit("venture:error", {
+          roomId,
+          error: `Deadline must be between round ${bounds.minRound} and round ${bounds.maxRound}.`,
+        });
+        return;
+      }
+      const posted = await db.$transaction(async (tx) => {
+        const seats = await paymentParticipants(tx, roomId, room.voyageEpoch, [
+          s.userId,
+        ]);
+        if (!seats.has(s.userId)) return false;
+        await tx.convoyVenture.create({
           data: {
             roomId,
             voyageEpoch: room.voyageEpoch,
@@ -266,14 +306,19 @@ export function registerVentureHandlers(
             payoutMultiplier: CONVOY_VENTURE_PAYOUT_MULTIPLIER,
           },
         });
-        await broadcastVentures(shared, roomId, room.voyageEpoch);
-        io.to(`room:${roomId}`).emit("room:system", {
-          roomId,
-          content: `⚓ ${s.user.displayName} posted a Convoy Venture: ${targetGold} Gold needed by Round ${deadlineRound}.`,
-        });
+        return true;
       });
-    },
-  );
+      if (!posted) {
+        socket.emit("venture:error", { roomId, error: "Invalid venture." });
+        return;
+      }
+      await broadcastVentures(shared, roomId, room.voyageEpoch);
+      io.to(`room:${roomId}`).emit("room:system", {
+        roomId,
+        content: `⚓ ${s.user.displayName} posted a Convoy Venture: ${targetGold} Gold needed by Round ${deadlineRound}.`,
+      });
+    });
+  });
 
   safeOn<{ roomId?: string; ventureId?: string; amount?: number }>(
     "venture:contribute",
@@ -281,9 +326,14 @@ export function registerVentureHandlers(
       const ctx = await requireRoomSocket(payload);
       if (!ctx) return;
       const { s, roomId } = ctx;
-      const ventureId = payload?.ventureId;
-      const amount = Math.floor(Number(payload?.amount));
-      if (!ventureId || !Number.isFinite(amount) || amount <= 0) {
+      const { ventureId, amount } = payload ?? {};
+      if (
+        typeof ventureId !== "string" ||
+        !ventureId ||
+        typeof amount !== "number" ||
+        !Number.isSafeInteger(amount) ||
+        amount <= 0
+      ) {
         socket.emit("venture:error", {
           roomId,
           error: "Invalid contribution.",
@@ -296,12 +346,21 @@ export function registerVentureHandlers(
           db.convoyVenture.findUnique({ where: { id: ventureId } }),
           db.room.findUnique({
             where: { id: roomId },
-            select: { currentRound: true, voyageEpoch: true, started: true },
+            select: {
+              currentRound: true,
+              voyageEpoch: true,
+              started: true,
+              solo: true,
+              currentPhase: true,
+            },
           }),
         ]);
         if (
           !room ||
           !room.started ||
+          room.solo ||
+          room.currentPhase === "concluded" ||
+          statuses.get(roomId)?.get(s.userId)?.gameOver ||
           !venture ||
           venture.roomId !== roomId ||
           venture.voyageEpoch !== room.voyageEpoch ||
@@ -358,24 +417,66 @@ export function registerVentureHandlers(
           name: s.user.displayName,
           amount: (existing?.amount ?? 0) + accepted,
         };
-        const updated = await db.convoyVenture.update({
-          where: { id: ventureId },
-          data: { contributions: JSON.stringify(contributions) },
-        });
-        emitToUser(s.userId, "venture:contributed", {
+        const stake = {
           roomId,
+          voyageEpoch: room.voyageEpoch,
           ventureId,
           accepted,
-        });
-        if (currentTotal + accepted >= venture.targetGold) {
-          await settleVenture(shared, updated, "filled");
-          await destroyOtherOpenVentures(
-            shared,
+          total: contributions[s.userId].amount,
+        };
+        const results = await db.$transaction(async (tx) => {
+          const seats = await paymentParticipants(
+            tx,
             roomId,
-            venture.voyageEpoch,
-            venture.id,
+            room.voyageEpoch,
+            [s.userId],
+            { userId: s.userId, gold: accepted },
           );
+          if (!seats.has(s.userId)) return null;
+          const filled = currentTotal + accepted >= venture.targetGold;
+          const updated = await tx.convoyVenture.update({
+            where: { id: ventureId },
+            data: {
+              contributions: JSON.stringify(contributions),
+              ...(filled ? { status: "filled", resolvedAt: new Date() } : {}),
+            },
+          });
+          const payouts: ReturnType<typeof ventureResult>[] = [];
+          if (filled) {
+            payouts.push(ventureResult(updated, "filled"));
+            const where = {
+              roomId,
+              voyageEpoch: room.voyageEpoch,
+              status: "open",
+            };
+            const others = await tx.convoyVenture.updateManyAndReturn({
+              where,
+              data: { status: "destroyed", resolvedAt: new Date() },
+            });
+            for (const other of others)
+              payouts.push(ventureResult(other, "destroyed"));
+          }
+          // Debit first, then return the winning stake and any cancellations.
+          await rememberPayments(tx, roomId, room.voyageEpoch, [
+            {
+              userId: s.userId,
+              receipt: `stake:${ventureId}:${stake.total}`,
+              event: "venture:contributed",
+              payload: stake,
+            },
+            ...payouts.flatMap(venturePayments),
+          ]);
+          return payouts;
+        });
+        if (!results) {
+          socket.emit("venture:error", {
+            roomId,
+            error: PAYMENT_UNAVAILABLE,
+          });
+          return;
         }
+        emitOrQueueToUser(s.userId, roomId, "venture:contributed", stake);
+        for (const result of results) publishVentureResult(shared, result);
         await broadcastVentures(shared, roomId, venture.voyageEpoch);
       });
     },

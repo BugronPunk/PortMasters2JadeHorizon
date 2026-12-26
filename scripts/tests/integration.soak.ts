@@ -1,28 +1,3 @@
-// Soak sweep: random but legal play across every mode.
-//
-// The other suites pin each rule with a hand built case. This one plays
-// many whole voyages with a seeded random captain instead, so rules meet
-// in combinations nobody wrote a case for: every tier, Jade Seal, origin
-// and Renown level, Classic and Horizon, solo and shared harbors, and
-// Fleet Voyages of two to four captains sailing one shared fleet state
-// stepped the way the server steps it. After every action it checks what
-// must hold for any honest voyage:
-//
-// no rule throws, and every voyage reaches an ending
-// Gold and Reputation stay whole numbers, the hold never goes negative,
-// and no number anywhere in a save becomes NaN or Infinity
-// a save reloads unchanged
-// every ledger line, Fleet event and refusal reads in both languages,
-// with no gap, no English left in Chinese and no Chinese in English
-// every price label a tooltip can show has its Chinese wording
-// a trade order pays exactly what its quote promised
-// what the screens forecast for marked lots and orders is what the
-// purse, the hold and the Reputation come to once they are paid
-// the Ledger Integrity Pass never flags an honest voyage
-// barter and loans between captains create and destroy nothing
-//
-// Every seed is fixed, so a failure reproduces exactly.
-// Run with: npx tsx scripts/tests/integration.soak.ts
 import { suite, test, assert, summary } from "./harness";
 import { renderEntry, type LogLine } from "../../src/lib/game/logEntry";
 import { createRng } from "../../src/lib/game/rng";
@@ -47,11 +22,7 @@ import {
 } from "../../src/lib/game/types";
 import type { Difficulty } from "../../src/lib/game/difficulty";
 import { checkSave, snapshotFromSave } from "../../src/lib/game/integrity";
-import {
-  entityNameZh,
-  priceLabel,
-  priceModifier,
-} from "../../src/lib/i18n/pricingText";
+import { entityNameZh, priceLabel } from "../../src/lib/i18n/pricingText";
 import * as E from "../../src/lib/game/engine";
 import * as F from "../../src/lib/game/fleet";
 
@@ -248,7 +219,7 @@ function checkReload(
 
 function checkPrices(s: GameState, problems: Problems, where: string) {
   const label = (en: string, zh: string) => {
-    if (englishIn(zh))
+    if (englishIn(zh) || zh === "其他价格调整")
       record(
         problems,
         "a price label has no Chinese wording",
@@ -267,7 +238,7 @@ function checkPrices(s: GameState, problems: Problems, where: string) {
   }
   for (const good of Object.keys(s.inventory))
     for (const m of E.explainExpectedPrice(s, good).modifiers)
-      label(m, priceModifier(m, "zh"));
+      label(m, priceLabel(m, "zh"));
 }
 
 // Classic and Horizon voyages
@@ -327,8 +298,9 @@ function playVoyage(n: number) {
     checkLines(logs, from, voyageProblems, `${where()} after ${label}`);
     checkState(s, voyageProblems, `${where()} after ${label}`);
   };
-  if (origin) seen.origin.add(origin);
   step("beginVoyage", () => E.beginVoyage(s, ctx, logs));
+  // A locked choice falls back to the Free Trader when the voyage opens.
+  if (s.origin) seen.origin.add(s.origin);
   for (let guard = 0; !s.gameOver && guard < 900; guard++) {
     const phase = String(s.phase);
     const before = `${s.currentRound}:${phase}`;
@@ -388,7 +360,15 @@ function playVoyage(n: number) {
       );
     } else if (phase === "5") {
       if (chance(0.3)) step("reroll boons", () => E.swapBoonChoices(s, logs));
-      if (s.boonChoices.length && chance(0.85))
+      // Only an empty draft permits skipping. Exercise an invalid skip
+      // before making a legal choice, so the voyage can still progress.
+      if (s.boonChoices.length && chance(0.15)) {
+        const beforeSkip = JSON.stringify(s);
+        step("refuse skip", () => E.skipBoon(s, ctx, logs));
+        if (beforeSkip !== JSON.stringify(s))
+          record(voyageProblems, "skipped a nonempty draft", where());
+      }
+      if (s.boonChoices.length)
         step("select boon", () =>
           E.selectBoon(
             s,
@@ -531,8 +511,10 @@ suite("soak: random Classic and Horizon voyages keep every invariant");
 for (let n = 0; n < 300; n++) {
   try {
     playVoyage(n);
-  } catch {
-    // Already recorded as a rule that throws.
+  } catch (e) {
+    // Forecasts and reloads run outside step(). Keep its more specific
+    // error when one is present, but never lose an exception between steps.
+    record(voyageProblems, "a rule throws", `voyage ${n}: ${String(e)}`);
   }
 }
 for (const kind of [
@@ -609,15 +591,60 @@ type Ship = {
 };
 type FleetResultLike = { ok: boolean; reason?: string; value?: unknown };
 
-function playFleet(n: number) {
+// Round each captain's share before raising their sum under the Ensign.
+// No ship leaves these rooms, so a layup still owes a share. The Council
+// cannot reach Diplomacy IV in the one or two sittings on these routes.
+function tributeFor(
+  ships: Ship[],
+  leg: number,
+  ensign: number,
+  arrears: number,
+) {
+  const bases = {
+    fair_winds: [45, 120],
+    open_waters: [70, 160, 280],
+    monsoon: [90, 210, 360],
+  };
+  let sum = 0;
+  for (const { s } of ships) {
+    const writ =
+      s.curios.includes("imperial_writ") &&
+      !s.curiosSpent.includes("imperial_writ");
+    const amount =
+      bases[s.difficulty][leg - 1] *
+      (s.seal >= 2 ? 115 : 100) *
+      (s.origin === "imperial_clerk" ? 85 : 100) *
+      (writ ? 80 : 100) *
+      (s.burdens.includes("under_watch") ? 125 : 100) *
+      (s.burdens.includes("owed_favor") ? 120 : 100);
+    sum +=
+      Math.ceil(amount / 100 ** 5) + (s.origin === "dragon_debtor" ? 50 : 0);
+  }
+  return Math.ceil((sum * (ensign >= 2 ? 115 : 100)) / 100) + arrears;
+}
+
+const fleetStats = {
+  ships: 0,
+  layupsAtEnd: 0,
+  mixedEndings: 0,
+  topUps: 0,
+  assessments: 0,
+  bothDemandIncreases: 0,
+  rejoins: 0,
+  restoredRefunds: 0,
+  outcomes: { triumph: 0, impounded: 0, completed: 0, lost_at_sea: 0 },
+};
+
+function playFleet(n: number, pair?: { seal: number; ensign: number }) {
   const rng = createRng(`soak-fleet:${n}`);
   const roll = (k: number) => Math.floor(rng() * k);
   const chance = (p: number) => rng() < p;
   const roomId = `soak${n}`;
   const shared = `${roomId}:shared`;
-  const difficulty = DIFFICULTIES[roll(3)];
-  const count = 2 + roll(3);
-  const ensign = chance(0.5) ? roll(9) : 0;
+  const seal = pair?.seal ?? 0;
+  const difficulty = DIFFICULTIES[pair ? (seal + pair.ensign) % 3 : roll(3)];
+  const count = 2 + (pair ? (seal + 2 * pair.ensign) % 3 : roll(3));
+  const ensign = pair?.ensign ?? (chance(0.5) ? roll(9) : 0);
   const rich = chance(0.5);
   const crew = NAMES.slice(0, count).map((name, i) => ({
     userId: `u${i}`,
@@ -633,7 +660,7 @@ function playFleet(n: number) {
   const fleet = made.value;
   const nameOf = (u: string) => crew.find((c) => c.userId === u)?.name ?? u;
   const where = (extra = "") =>
-    `fleet ${n} (${difficulty} x${count} ensign ${ensign}) leg ${fleet.leg} ${extra}`;
+    `fleet ${n} (${difficulty} x${count} seal ${seal} ensign ${ensign}) leg ${fleet.leg} ${extra}`;
   const events = (list: F.FleetEvent[], label: string) => {
     for (const e of list) {
       fleetSeen.event.add(e.kind);
@@ -741,9 +768,14 @@ function playFleet(n: number) {
       mode: "horizon",
       solo: false,
       origin: ORIGINS[roll(ORIGINS.length)].id as OriginId,
-      seal: 0,
+      seal,
       seedBase,
     });
+    const purse = difficulty === "monsoon" ? 90 : 100;
+    assert(
+      s.money === purse - (seal >= 6 ? 20 : 0),
+      where("opening Seal charge"),
+    );
     return { ...c, s, logs: [], ctx: { seedBase, chartSeedBase: shared } };
   });
   const act = (ship: Ship, label: string, fn: () => void) => {
@@ -774,32 +806,14 @@ function playFleet(n: number) {
     if (fleet.outcome) return;
     act(sh, "Fleet hooks", () => {
       if (F.fleetAlignmentNeeded(s, roomId)) F.alignFleetAssessments(s, roomId);
-      const role = F.fleetRoleEffects(fleet, sh.userId, s.currentRound);
-      if (role && F.fleetRoleNeeded(s, role)) F.applyFleetRoleEffects(s, role);
-      const red = F.fleetRedSailsEffects(fleet, sh.userId, s.currentRound);
-      if (red && F.fleetRedSailsNeeded(s, red))
-        F.applyFleetRedSailsEffects(s, red);
-      const talent = F.fleetTalentEffects(fleet, sh.userId, s.currentRound);
-      if (talent && F.fleetTalentNeeded(s, talent))
-        F.applyFleetTalentEffects(s, talent);
-      const tiding = F.fleetTidingEffects(fleet, sh.userId, s.currentRound);
-      if (tiding && F.fleetTidingNeeded(s, tiding))
-        F.applyFleetTidingEffects(s, tiding);
-      const flag = F.fleetEnsignEffects(fleet, sh.userId);
-      if (flag && F.fleetEnsignNeeded(s, flag))
-        F.applyFleetEnsignEffects(s, flag);
-      if (
-        fleet.formation &&
-        F.fleetFormationMissing(s, fleet.formation, sh.userId)
-      )
-        F.applyFleetFormation(s, fleet.formation, sh.userId);
+      F.pendingFleetEffects(s, fleet, sh.userId)?.(s);
     });
     // Everything a fleet writes on a save survives a reload, or its one time
     // effects (a purse, a reroll) would be applied again.
     checkReload(s, fleetProblems, where(sh.userId), {
       mode: "horizon",
       solo: false,
-      seal: 0,
+      seal,
       seedBase: `${roomId}:${sh.userId}`,
     });
   };
@@ -825,7 +839,13 @@ function playFleet(n: number) {
     // The Sea Chart, with everything a captain may do for the fleet there.
     for (const sh of sailing()) {
       const s = sh.s;
+      const before = s.money;
       hooks(sh);
+      if (round === 1)
+        assert(
+          s.money === before - (ensign >= 6 ? 20 : 0),
+          where("opening Ensign charge"),
+        );
       if (rich && s.money < 400) s.money += 600;
       curio(sh);
       const options = E.chartOptions(s);
@@ -885,7 +905,9 @@ function playFleet(n: number) {
           v as F.FleetEvent,
         ]);
       if (chance(0.15))
-        answer(F.bountyRedSails(fleet), "bounty", (v) => [v as F.FleetEvent]);
+        answer(F.bountyRedSails(fleet, sh.userId), "bounty", (v) => [
+          v as F.FleetEvent,
+        ]);
       if (fleet.councilLeg === fleet.leg && chance(0.8))
         answer(
           F.voteForTalent(
@@ -1111,7 +1133,36 @@ function playFleet(n: number) {
       bills.set(sh.userId, F.settlementShortfall(s));
     }
     const legBefore = fleet.leg;
+    const arrears = fleet.arrears;
     const settled = F.planFleetSettlement(fleet, round, saves(), bills);
+    const assessmentRound = {
+      fair_winds: [4, 8],
+      open_waters: [4, 8, 12],
+      monsoon: [6, 12, 16],
+    }[difficulty].includes(round);
+    assert(
+      !!settled?.verdict.assessment ===
+        (assessmentRound && fleet.outcome !== "lost_at_sea"),
+      where(`round ${round} Assessment timing`),
+    );
+    if (settled?.verdict.assessment) {
+      const expected = tributeFor(ships, legBefore, ensign, arrears);
+      const charge = settled.events.find(
+        (e) =>
+          e.kind === "tribute_paid" ||
+          e.kind === "pardon_used" ||
+          e.kind === "impounded" ||
+          e.kind === "voyage_complete",
+      );
+      const actual =
+        charge?.kind === "tribute_paid" ? charge.amount : charge?.due;
+      assert(
+        actual === expected,
+        where(`round ${round}: expected Tribute ${expected}, saw ${actual}`),
+      );
+      fleetStats.assessments++;
+      if (seal >= 2 && ensign >= 2) fleetStats.bothDemandIncreases++;
+    }
     if (settled)
       events(
         [
@@ -1141,7 +1192,8 @@ function playFleet(n: number) {
         me?.status === "sailing" &&
         !fleet.outcome &&
         fleet.settled.length
-      )
+      ) {
+        const refund = settled?.verdict.commissionRefunds?.[sh.userId] ?? 0;
         act(sh, "rejoin", () =>
           F.applyFleetRejoin(
             s,
@@ -1149,8 +1201,18 @@ function playFleet(n: number) {
             F.LAID_UP_RETURN_GOLD,
             fleet.settled,
             sh.logs,
+            sh.userId,
           ),
         );
+        // There are no peer payments in these Fleet runs. A ship returns
+        // with its grant and any refund it missed while laid up.
+        assert(
+          s.money === 30 + refund,
+          where(`rejoining purse for ${sh.userId}`),
+        );
+        fleetStats.rejoins++;
+        if (refund) fleetStats.restoredRefunds++;
+      }
       if (s.gameOver) continue;
       curio(sh);
       if (String(s.phase) !== "4") {
@@ -1179,18 +1241,62 @@ function playFleet(n: number) {
     }
   }
   fleetSeen.outcome.add(String(fleet.outcome));
-  if (!fleet.outcome && sailing().length)
+  // An entirely laid-up fleet must also have an outcome (Lost at Sea).
+  if (!fleet.outcome)
     record(fleetProblems, "a fleet voyage never ends", where());
   if (new Set(sailing().map((sh) => sh.s.currentRound)).size > 1)
     record(fleetProblems, "a captain falls out of step", where("at the end"));
+  // A shared outcome alone would let one unfinished ship pass. Each
+  // personal save must reach its own ending, including a final layup.
+  const lost = fleet.captains.every((c) => c.status === "laid_up");
+  assert(lost === (fleet.outcome === "lost_at_sea"), where("all ships down"));
+  for (const { s, userId } of ships) {
+    const laidUp =
+      fleet.captains.find((c) => c.userId === userId)?.status === "laid_up";
+    const expected = laidUp
+      ? "bankrupt"
+      : fleet.outcome === "impounded"
+        ? "impounded"
+        : "completed";
+    assert(
+      s.gameOver &&
+        s.outcome === expected &&
+        s.phase === (laidUp ? "bankruptcy" : "endgame"),
+      where(`${userId} ended ${s.phase}/${s.outcome}, expected ${expected}`),
+    );
+    if (!laidUp)
+      assert(
+        s.currentRound ===
+          (expected === "completed"
+            ? s.maxRounds + 1
+            : fleet.settled.at(-1)?.round),
+        where(`${userId} ended on the wrong round`),
+      );
+    checkReload(s, fleetProblems, where(userId), {
+      mode: "horizon",
+      solo: false,
+      seal,
+      seedBase: `${roomId}:${userId}`,
+    });
+    fleetStats.ships++;
+    if (laidUp) fleetStats.layupsAtEnd++;
+  }
+  if (new Set(ships.map((sh) => sh.s.outcome)).size > 1)
+    fleetStats.mixedEndings++;
+  if (rich) fleetStats.topUps++;
+  if (fleet.outcome) fleetStats.outcomes[fleet.outcome]++;
 }
 
 suite("soak: random Fleet Voyages keep every invariant");
 for (let n = 0; n < 200; n++) {
   try {
     playFleet(n);
-  } catch {
-    // Already recorded as a rule that throws.
+  } catch (e) {
+    record(
+      fleetProblems,
+      "a rule throws in a fleet",
+      `fleet ${n}: ${String(e)}`,
+    );
   }
 }
 test("no rule throws, and every fleet voyage ends in step", () => {
@@ -1206,6 +1312,18 @@ test("every Fleet event kind happens, and every one read in both languages", () 
 test("every fleet ending happens", () => {
   for (const outcome of ["triumph", "completed", "impounded", "lost_at_sea"])
     assert(fleetSeen.outcome.has(outcome), `no fleet ended ${outcome}`);
+});
+
+// Preserve the original 200 seeds and event coverage. On each axis the
+// added 9 x 9 grid rotates through all tiers and all three legal crew sizes.
+test("all 81 Jade Seal and Fleet Ensign pairs can settle and end together", () => {
+  for (let seal = 0; seal <= 8; seal++)
+    for (let ensign = 0; ensign <= 8; ensign++)
+      playFleet(200 + 9 * seal + ensign, { seal, ensign });
+  assert(fleetProblems.size === 0, JSON.stringify([...fleetProblems]));
+  assert(fleetStats.bothDemandIncreases > 0, "no compounded Tribute");
+  assert(fleetStats.mixedEndings > 0, "no mixed personal ending");
+  console.log({ fleetStats });
 });
 
 // Barter and loans between captains

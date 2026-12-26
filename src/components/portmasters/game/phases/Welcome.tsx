@@ -31,10 +31,6 @@ import {
   type PhaseSync,
 } from "./PhaseShared";
 
-// The crew comes aboard. The voyage has not begun, and everything already
-// stands where it will be: the harbor's own card in the tracker's corner
-// (HarborCard.tsx), the crew at its edge, the first hold and purse in the
-// dock. All that is left to choose is who the captain sails as.
 export function Welcome({
   game,
   act,
@@ -51,7 +47,6 @@ export function Welcome({
   members: PublicUser[];
   isHost: boolean;
   hostName: string;
-  // Whether this harbor may still sail as a fleet.
   fleet: boolean;
   onShowTutorial: () => void;
 }) {
@@ -59,17 +54,22 @@ export function Welcome({
   const zh = locale === "zh";
   const horizon = game.mode === "horizon";
   const aboard = phaseSync.ready?.requiredUserIds.length ?? members.length;
-  // A solo voyage needs only its one captain; the two captain floor is a
-  // harbor rule. A solo room also starts itself, so its button is only there
-  // for the case that this ever fails.
   const canStart = game.solo || aboard >= 2;
-  const first = horizon
+  const pilgrim =
+    horizon &&
+    game.origin === "pilgrim" &&
+    (game.dailyKey || originUnlocked(game.origin, game.renownLevel));
+  const first = pilgrim
     ? zh
-      ? "接下来选择第一座港口"
-      : "Choose your first port next"
-    : zh
-      ? "接下来：福缘罗盘"
-      : "The Navigator's Compass comes next";
+      ? "接下来选择一件玉制珍玩"
+      : "Choose a Jade Curio next"
+    : horizon
+      ? zh
+        ? "接下来选择第一座港口"
+        : "Choose your first port next"
+      : zh
+        ? "接下来：福缘罗盘"
+        : "The Navigator's Compass comes next";
   return (
     <div className="pm-phase pm-boarding">
       <PhaseHeader
@@ -83,17 +83,21 @@ export function Welcome({
               : "The crew is coming aboard"
         }
         lead={
-          horizon && !game.solo
-            ? isHost
-              ? zh
-                ? "选择你的出身。启航后，海图上的港口便会显现。"
-                : "Choose who you sail as. The ports appear when you set sail."
+          pilgrim
+            ? zh
+              ? "朝圣香客启航后，先选一件玉制珍玩，再查看海图。"
+              : "As the Pilgrim, choose a Jade Curio before opening the Sea Chart."
+            : horizon && !game.solo
+              ? isHost
+                ? zh
+                  ? "选择你的出身。启航后，海图上的港口便会显现。"
+                  : "Choose who you sail as. The ports appear when you set sail."
+                : zh
+                  ? "选择你的出身。房主启航后，海图上的港口便会显现。"
+                  : "Choose who you sail as. The ports appear when the host sets sail."
               : zh
-                ? "选择你的出身。房主启航后，海图上的港口便会显现。"
-                : "Choose who you sail as. The ports appear when the host sets sail."
-            : zh
-              ? `前方是 ${game.maxRounds} 回合航程。`
-              : `${game.maxRounds} rounds lie ahead.`
+                ? `前方是 ${game.maxRounds} 回合航程。`
+                : `${game.maxRounds} rounds lie ahead.`
         }
       >
         <Button size="tool" variant="ink" onClick={onShowTutorial}>
@@ -163,12 +167,8 @@ export function Welcome({
   );
 }
 
-// How many origins stand on the sheet itself.
 const SHORT_LIST = 3;
 
-// Who the captain sails as: the first few origins, the chosen one always among
-// them, and a window with all twelve and what each of them changes. An origin
-// that Renown has not opened yet says when it will.
 function SailAs({
   selected,
   onSelect,
@@ -266,8 +266,6 @@ function SailAs({
   );
 }
 
-// What a voyage without origins sails into, read from the room's own tier so
-// that Open Waters and Monsoon Season show their own numbers.
 function ThisVoyage({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -292,8 +290,8 @@ function ThisVoyage({ game }: { game: GameState }) {
     [
       "🔧",
       zh
-        ? `每回合维护费 ${game.fixedCost} 金币，另付匠人工钱。`
-        : `Each round costs ${game.fixedCost} Gold in maintenance, and the artisans' wages.`,
+        ? `每回合基础维护费 ${game.fixedCost} 金币，另付匠人工钱。`
+        : `Base maintenance costs ${game.fixedCost} Gold per round, plus artisan wages.`,
     ],
     [
       "🧾",
@@ -302,8 +300,8 @@ function ThisVoyage({ game }: { game: GameState }) {
     [
       "🏴‍☠️",
       zh
-        ? `每回合有 ${pct(early)} 概率遇上海盗，失去全部金币${rises ? `，后半段升至 ${pct(late)}` : ""}。`
-        : `Pirates find a ship without an escort ${pct(early)} of the time${rises ? `, ${pct(late)} past the midpoint` : ""}, and take all its Gold.`,
+        ? `每回合遭遇海盗的基础概率为 ${pct(early)}${rises ? `，后半段升至 ${pct(late)}` : ""}。毫无防备的船只会失去全部金币。`
+        : `Base raid risk is ${pct(early)} per round${rises ? `, rising to ${pct(late)} past the midpoint` : ""}. Pirates take all Gold from an unprotected ship.`,
     ],
   ];
   return (

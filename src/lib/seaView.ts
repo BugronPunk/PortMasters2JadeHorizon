@@ -46,7 +46,7 @@ export type PaintingName = keyof typeof PAINTINGS;
 // The light over the harbor. It follows the day of a round: bright at the
 // chart and the market, gold when the orders go out, dusk when the bills come
 // due, night at the shipyard.
-export type Sky = "day" | "gold" | "dusk" | "night";
+type Sky = "day" | "gold" | "dusk" | "night";
 
 type Place = {
   sky: Sky;
@@ -181,7 +181,7 @@ export const skyOver = (place: SeaPlace): Sky => PLACES[place].sky;
 export type Rect = { left: number; top: number; right: number; bottom: number };
 // A panel in front of the painting. An open one has gaps to see through, like
 // the cards of a step or the names on the chart, so nothing hides behind it.
-export type Panel = Rect & { open?: boolean };
+type Panel = Rect & { open?: boolean };
 
 export type Camera = {
   painting: PaintingName;

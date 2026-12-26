@@ -1,14 +1,3 @@
-// Every pictograph the game shows is one of the harbor's own icons, drawn for
-// a line of text and painted for a card, and every named thing has an icon
-// that nothing else shares.
-//
-// Reads the source for pictographs and the font for the characters it
-// draws, so a new emoji without a drawing, or two boons with one picture,
-// fails here before anybody sees it. The drawings themselves are in
-// scripts/drawings/harborIcons.ts and the paintings in
-// scripts/drawings/pictures.
-//
-// Run with: npx tsx scripts/tests/unit.icons.ts
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";

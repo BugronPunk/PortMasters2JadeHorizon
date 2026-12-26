@@ -7,13 +7,6 @@ import { Avatar } from "../shared";
 import { cn } from "@/lib/utils";
 import { Check, Hourglass } from "lucide-react";
 
-/**
- * How many captains are ready for the next step. In the dock it is a count,
- * since their portraits stand at the edge of the screen (CrewRail); a screen
- * that does nothing but wait shows the faces too, a check on each who is
- * ready and an hourglass on each still deciding. With a single captain there
- * is nobody to wait for, so it draws nothing.
- */
 export function ReadyBar({
   ready,
   members,

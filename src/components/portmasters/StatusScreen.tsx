@@ -1,10 +1,6 @@
 import { Anchor, type LucideIcon } from "lucide-react";
 import { Gate } from "./Gate";
 
-// One message on a sheet over the harbor: a slow start, a voyage that could
-// not be fetched, a page that does not exist, or a crash. While `busy` there
-// is only the anchor over the water, sending out a slow ripple, and the page
-// is announced as busy.
 export function StatusScreen({
   icon: Icon = Anchor,
   busy = false,

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   api,
+  apiErrorWords,
   type ChatMessage,
   type PublicUser,
   type RoomSummary,
@@ -30,7 +31,7 @@ import { HoldPanel, type HoldTab } from "./game/HoldPanel";
 import { ShipPanel } from "./game/ShipPanel";
 import { AssessmentLine } from "./game/AssessmentCard";
 import { CrewRail } from "./game/CrewRail";
-import { asItWillSail, mateAwaits } from "./game/boarding";
+import { asItWillSail, boardingState, mateAwaits } from "./game/boarding";
 import { HarborCard, HarborLine } from "./game/HarborCard";
 import { Quay } from "./game/Quay";
 import { QuayProvider } from "./game/quayContext";
@@ -79,7 +80,7 @@ import {
 import { useMarks } from "@/lib/useMarks";
 import { useLocale } from "@/lib/i18n";
 import { clockTime, cn } from "@/lib/utils";
-import { uiString } from "@/lib/i18n/strings";
+import { translate } from "@/lib/i18n/strings";
 import { FleetLayer } from "./fleet/FleetLayer";
 import { useFleetEnabled } from "./fleet/useFleet";
 import { purchaseIntel } from "@/lib/game/engine";
@@ -93,9 +94,6 @@ const writer = ({ sender }: ChatMessage) => ({
   hue: sender.avatarHue,
 });
 
-// The panels of a voyage: the step at hand, what the captain has, what is at
-// work and ahead, who is aboard and what is being said. Nobody else is aboard
-// a solo voyage, so it has no crew.
 type DeckTab = "voyage" | "hold" | "ship" | "crew" | "chat";
 
 export function GameRoom({
@@ -108,33 +106,19 @@ export function GameRoom({
   onLeave: () => void;
 }) {
   const { locale } = useLocale();
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const { socket, connected, authed, authError, onlineUsers } = useRealtime(me);
 
-  const { state, act, ctx, flush, startingGoldBonus, loadError, retry } =
-    useGameSession(
-      room.id,
-      socket,
-      me.id,
-      // The room's own mode and solo flag, so a fresh state is
-      // born in the right voyage even before the state endpoint answers.
-      // A solo room's origin rides along for the same reason.
-      // So do the seal, the daily day key (which replaces the
-      // personal seed with the shared day seed), and the shared chart override.
-      {
-        mode: room.mode,
-        solo: room.solo,
-        origin: room.origin ?? undefined,
-        seal: room.seal,
-        seedBase: room.dailyKey ? `daily:${room.dailyKey}` : undefined,
-        chartSeedBase: room.sharedChart ? `${room.id}:shared` : undefined,
-        dailyKey: room.dailyKey,
-      },
-    );
-  // Everything the voyage has to say in passing goes through here. push is
-  // for news worth keeping in the history, notify for a word back on what
-  // the captain just did. onScreen holds what they can already read without
-  // a message, and is filled in further down, where the panels are known.
+  const { state, act, ctx, saveCurrent, flush, saved, loadError, retry } =
+    useGameSession(room.id, socket, me.id, {
+      mode: room.mode,
+      solo: room.solo,
+      origin: room.origin ?? undefined,
+      seal: room.seal,
+      seedBase: room.dailyKey ? `daily:${room.dailyKey}` : undefined,
+      chartSeedBase: room.sharedChart ? `${room.id}:shared` : undefined,
+      dailyKey: room.dailyKey,
+    });
   const notifications = useNotificationCenter(
     state.game.phase === 0
       ? 0
@@ -149,6 +133,7 @@ export function GameRoom({
     endingShown?: boolean;
   }>({});
 
+  const [startPenalty, setStartPenalty] = useState(0);
   const phaseSync = usePhaseSync(
     room.id,
     socket,
@@ -158,14 +143,11 @@ export function GameRoom({
     state.loaded,
     me.id,
     ctx,
-    startingGoldBonus,
     room.solo,
-    room.mode === "horizon" && !room.solo ? flush : undefined,
+    saved,
   );
 
-  // What the captain has marked at the market or on the trade board, paid for
-  // and delivered with the button that moves on.
-  const marks = useMarks(room.id, state.game, phaseSync.waiting);
+  const marks = useMarks(room.id, state.game, phaseSync.waiting, me.id);
 
   useAlmanacDiscoveries(state.game, state.loaded);
 
@@ -183,26 +165,18 @@ export function GameRoom({
     roomId: room.id,
     myUserId: me.id,
     game: state.game,
+    saved,
     act,
     pushNews,
   });
 
-  // Joins this room's Socket.IO channel, rerun every time `authed` goes
-  // back to true, not just on mount. The socket is a singleton (see
-  // useRealtime.ts) that survives across reconnects, but the server
-  // gives every reconnect a brand new connection with no room recorded
-  // against it. Without rejoining here, a captain whose connection so
-  // much as blips keeps looking connected, but every room scoped event
-  // they send afterward (ready votes, status, barter, aid) is silently
-  // dropped server side: the room ends up with everyone "ready" and no
-  // way to actually advance, with no error to explain why. authed (from
-  // useRealtime) flips false then back to true on every reconnect, which
-  // is exactly the signal this needs, rather than the raw socket
-  // "connect" event firing before authentication has actually completed.
+  // Rejoin after authentication on each reconnect. Joining before a solo load
+  // succeeds can delete the save when the captain switches rooms.
+  const joinSocket = authed && (!room.solo || state.loaded);
   useEffect(() => {
-    if (!socket || !authed) return;
+    if (!socket || !joinSocket) return;
     socket.emit("room:join", { roomId: room.id });
-  }, [socket, authed, room.id]);
+  }, [socket, joinSocket, room.id]);
 
   useSoloDeparture(
     socket,
@@ -211,12 +185,10 @@ export function GameRoom({
     state.game,
   );
 
-  // Everything this voyage earned, as one message. The closing screen shows
-  // the same with a banner each, so a captain already looking at it only finds
-  // this in the history.
   const { voyageResult, myLegacy } = useVoyageResult(
     socket,
     room.id,
+    state.game.voyageEpoch,
     me.id,
     (honors) =>
       pushNews(
@@ -256,6 +228,7 @@ export function GameRoom({
   const [tutOpen, setTutOpen] = useState(false);
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [leaveFailed, setLeaveFailed] = useState(false);
 
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [restMembers, setRestMembers] = useState<
@@ -272,25 +245,15 @@ export function GameRoom({
 
   const dm = useDirectMessages(me.id);
   const openDm = dm.open;
-  // Nobody shares a solo captain's harbor, so its chat opens on the direct
-  // messages, which still reach every captain online.
   const [chatTab, setChatTab] = useState<"room" | "dm">(
     room.solo ? "dm" : "room",
   );
 
-  // The step at hand has the stage to itself, and what a captain checks every
-  // few seconds stands around it on every screen: the Assessment, the crew,
-  // the hold and the purse. The pages hold the rest, and one of them at a time
-  // takes the place of the step.
   const layout = useLayoutMode();
   const roomy = layout === "wide" || layout === "split";
-  // A screen with room for it keeps the Assessment at its left edge. Any other
-  // has it on one line under the masthead, and whole on the hold's page.
   const lane = useWiderThan(50) && layout !== "stack";
-  // The crew's talk stays open under it wherever there is height for both.
   const talkDocked = useTallerThan(38) && roomy && !room.solo;
   const crew: DeckTab[] = room.solo ? [] : ["crew"];
-  // With room to spare the hold and the ship open side by side as one page.
   const turns: DeckTab[] = [
     "voyage",
     "hold",
@@ -311,10 +274,7 @@ export function GameRoom({
   const [holdTab, setHoldTab] = useState<HoldTab>("hold");
   const stageRef = useRef<HTMLElement>(null);
 
-  // A dot on the chat for a message that arrived while it was out of sight,
-  // and one on the Voyage tab once the room has sailed on to a new phase.
   const chatShown = shows("chat");
-  // The way onward is drawn by the step and stands in the dock.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const comesNext = whatComesNext(state.game, locale);
   const quay = useMemo(() => ({ slot, next: comesNext }), [slot, comesNext]);
@@ -323,24 +283,20 @@ export function GameRoom({
     chatShownRef.current = chatShown;
   }, [chatShown]);
   const [chatUnread, setChatUnread] = useState(false);
-  // What the captain can already read without a notification: the open
-  // ledger, whichever conversation is open, and the honors on the closing
-  // screen.
   const ledgerShown = shows("hold") && (holdTab === "log" || layout === "wide");
   const harborShown = chatShown && chatTab === "room";
   const dmShownWith = chatShown && chatTab === "dm" ? dm.target?.id : undefined;
-  const endingShown = state.game.phase === "endgame" && shows("voyage");
+  const endingShown = state.game.gameOver && shows("voyage");
   useEffect(() => {
     onScreen.current = { ledgerShown, harborShown, dmShownWith, endingShown };
   }, [ledgerShown, harborShown, dmShownWith, endingShown]);
-  // A notification steps aside once what it announces is on screen.
   const news = notifications.current;
   const newsAnswered =
     news?.about !== undefined &&
     ((news.about === "ledger" && ledgerShown) ||
       (news.about === "harbor" && harborShown) ||
       news.about === dmShownWith);
-  const phaseKey = `${state.game.phase}:${state.game.currentRound}`;
+  const phaseKey = stepKey(state.game);
   const [seenPhase, setSeenPhase] = useState(phaseKey);
   if (shows("voyage") && seenPhase !== phaseKey) setSeenPhase(phaseKey);
 
@@ -349,7 +305,6 @@ export function GameRoom({
     if (name === "chat") setChatUnread(false);
   }, []);
 
-  // Load room detail (members + chat history) on mount.
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -374,7 +329,6 @@ export function GameRoom({
     };
   }, [room.id, notify]);
 
-  // Show an event notification bubble for each batch of new ledger entries.
   useEffect(() => {
     if (!state.loaded) return;
     // Blank lines and round headings are left out, judged on the English.
@@ -395,7 +349,6 @@ export function GameRoom({
     );
   }, [state.newLines, state.loaded, pushNews]);
 
-  // Surface room and DM messages as event notifications when received.
   useEffect(() => {
     if (!socket) return;
     const onRoomMsg = (data: { roomId: string; message: ChatMessage }) => {
@@ -445,26 +398,28 @@ export function GameRoom({
     };
   }, [socket, room.id, me.id, pushNews, openDm, openTab]);
 
-  // Show the onboarding tutorial once on phase 0 until dismissed.
   const autoTutorialFired = useRef(false);
   useEffect(() => {
-    if (autoTutorialFired.current) return;
-    let seen: string | null = null;
+    // Solo departures pass through phase 0 while the socket connects.
+    if (
+      room.solo ||
+      !state.loaded ||
+      state.game.phase !== 0 ||
+      autoTutorialFired.current
+    )
+      return;
     try {
-      seen = localStorage.getItem(TUTORIAL_SEEN_KEY);
+      if (localStorage.getItem(TUTORIAL_SEEN_KEY)) return;
     } catch {
-      /* storage unavailable; the guide offers itself on every voyage */
+      // Without storage the guide can still open once per voyage.
     }
-    if (!seen && state.loaded && state.game.phase === 0) {
+    const timer = setTimeout(() => {
       autoTutorialFired.current = true;
-      const t = setTimeout(() => setTutOpen(true), 600);
-      return () => clearTimeout(t);
-    }
-  }, [state.loaded, state.game.phase]);
+      setTutOpen(true);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [room.solo, state.loaded, state.game.phase]);
 
-  // Dismissing the guide, however it was opened, is what marks it seen.
-  // Wrapped in try/catch because localStorage throws outright in private
-  // browsing on some engines, and a storage failure must not break the modal.
   const handleTutorialOpenChange = useCallback((open: boolean) => {
     setTutOpen(open);
     if (!open) {
@@ -477,8 +432,10 @@ export function GameRoom({
   }, []);
 
   const handleSave = useCallback(async () => {
+    // Ctrl+S is registered even on the loading and retry screens.
+    if (!state.loaded) return;
     try {
-      await api.saveGameState(room.id, state.game);
+      if (!(await saveCurrent())) return;
       notify({
         tone: "good",
         title: { en: "Progress saved", zh: "进度已保存" },
@@ -487,27 +444,27 @@ export function GameRoom({
           zh: "你的航程已记录在服务器上。",
         },
       });
-    } catch {
+    } catch (error) {
       notify({
         tone: "bad",
         title: { en: "Save failed", zh: "保存失败" },
-        text: {
-          en: "Could not reach the harbor master.",
-          zh: "无法联络港务官。",
-        },
+        text: apiErrorWords(error, {
+          en: "Could not save this voyage.",
+          zh: "未能保存这段航程。",
+        }),
       });
     }
-  }, [room.id, state.game, notify]);
+  }, [state.loaded, saveCurrent, notify]);
 
-  // Ctrl+Enter presses the button in the dock, whatever it says, so the keys
-  // can never do what the captain cannot see.
   const handleNext = useCallback(() => {
+    if (openPanel !== "voyage") return;
     slot
       ?.querySelector<HTMLButtonElement>('[aria-keyshortcuts="Control+Enter"]')
       ?.click();
-  }, [slot]);
+  }, [openPanel, slot]);
 
   const handleRestart = useCallback(() => {
+    if (!state.loaded) return;
     if (!isHost) {
       notify({
         tone: "bad",
@@ -518,9 +475,6 @@ export function GameRoom({
       });
       return;
     }
-    // The server refuses to restart a Daily Voyage. Catch it here
-    // too, so the shortcut and every restart entry point answer immediately
-    // instead of opening a confirm that can only fail.
     if (room.dailyKey) {
       notify({
         tone: "bad",
@@ -536,18 +490,17 @@ export function GameRoom({
       return;
     }
     setRestartConfirmOpen(true);
-  }, [isHost, room.dailyKey, notify]);
+  }, [state.loaded, isHost, room.dailyKey, notify, setRestartConfirmOpen]);
 
   const confirmRestart = useCallback(() => {
     phaseSync.restartVoyage();
   }, [phaseSync]);
 
-  // Nothing is lost by walking off a harbor still waiting, or a voyage that is
-  // over, so only one under way asks first.
-  const underWay =
-    state.game.phase !== 0 &&
-    state.game.phase !== "endgame" &&
-    state.game.phase !== "bankruptcy";
+  // An ending can arrive before the server has credited the voyage.
+  // The Daily attempt is also spent as soon as its room is created.
+  const rewardsPending = state.game.gameOver && !voyageResult;
+  const confirmLeave =
+    !voyageResult && (state.game.phase !== 0 || !!room.dailyKey);
   const canRestart = isHost && !room.dailyKey;
   const restartHint = room.dailyKey
     ? locale === "zh"
@@ -560,15 +513,15 @@ export function GameRoom({
     ? locale === "zh"
       ? "保存中…"
       : "Saving…"
-    : state.lastSavedAt
+    : !saved || !state.lastSavedAt
       ? locale === "zh"
-        ? `已于 ${clockTime(state.lastSavedAt, locale)} 保存`
-        : `Saved at ${clockTime(state.lastSavedAt, locale)}`
+        ? "尚未保存"
+        : "Changes not saved"
       : locale === "zh"
-        ? "已保存"
-        : "Saved";
+        ? `已于 ${clockTime(state.lastSavedAt, locale)} 保存`
+        : `Saved at ${clockTime(state.lastSavedAt, locale)}`;
 
-  const openGuide = useCallback(() => setGuideOpen(true), []);
+  const openGuide = useCallback(() => setGuideOpen(true), [setGuideOpen]);
   useVoyageShortcuts({
     onSave: handleSave,
     onNext: handleNext,
@@ -576,33 +529,27 @@ export function GameRoom({
     onGuide: openGuide,
   });
 
+  const leaveError = {
+    en: "Could not confirm your departure. Check your connection and try leaving again.",
+    zh: "未能确认离港。请检查网络，然后再试一次。",
+  };
   async function handleLeave() {
-    try {
-      await flush();
-    } catch {
-      /* ignore */
-    }
+    await flush();
     try {
       await api.leaveRoom(room.id);
-      // Only once membership is genuinely gone. The REST route above runs in a
-      // Next request and cannot reach the socket server, so this is what tells
-      // the harbor to drop this captain from the live roster and clear their
-      // open barter offers and aid request; without it they linger on everyone
-      // else's roster until their socket happens to drop.
-      //
-      // Deliberately inside the try, after the await: if the leave failed, the
-      // captain is still a member and the room's ready check still counts them,
-      // so announcing a departure that did not happen would be worse than
-      // staying quiet.
-      socket?.emit("room:leave", { roomId: room.id });
     } catch {
-      /* ignore */
+      // A seated captain must still be able to vote. Retrying is safe even
+      // when the server removed the seat but the response never arrived.
+      setLeaveFailed(true);
+      notify({ tone: "bad", text: leaveError });
+      return;
     }
+    // REST normally updates the crew through the realtime bridge. This
+    // fallback also checks membership before clearing the room socket.
+    socket?.emit("room:leave", { roomId: room.id });
     onLeave();
   }
 
-  // A browser only offers the clipboard over https, and may refuse even then.
-  // The code is on the notice either way, ready to be read out or typed.
   async function copyCode() {
     let copied = true;
     try {
@@ -625,6 +572,37 @@ export function GameRoom({
   const onlineInLobby = onlineUsers.filter((u) => u.id !== me.id && !u.roomId);
 
   if (!state.loaded) {
+    if (loadError && leaveConfirmOpen) {
+      const zh = locale === "zh";
+      return (
+        <StatusScreen
+          icon={LogOut}
+          tone="amber"
+          title={zh ? "放弃船位？" : "Give up your seat?"}
+          detail={
+            zh
+              ? "离港后，其他船长无需等你投票。若航程已经开始，你将无法归队或领取本次航程的奖励。"
+              : "The crew can continue without your vote. If the voyage has started, you cannot rejoin or claim pending rewards."
+          }
+          actions={
+            <>
+              <Button onClick={() => setLeaveConfirmOpen(false)}>
+                {zh ? "留在船上" : "Stay aboard"}
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setLeaveConfirmOpen(false);
+                  void handleLeave();
+                }}
+              >
+                {zh ? "放弃船位" : "Give up my seat"}
+              </Button>
+            </>
+          }
+        />
+      );
+    }
     return loadError ? (
       <StatusScreen
         icon={CloudOff}
@@ -635,18 +613,29 @@ export function GameRoom({
             : "Your voyage record could not be fetched"
         }
         detail={
-          locale === "zh"
-            ? "请检查网络，然后再试一次。"
-            : "Check your connection and try again."
+          leaveFailed
+            ? leaveError[locale]
+            : locale === "zh"
+              ? "请检查网络，然后再试一次。"
+              : "Check your connection and try again."
         }
         actions={
           <>
             <Button onClick={retry}>
               {locale === "zh" ? "再试一次" : "Try again"}
             </Button>
-            <Button variant="outline" onClick={onLeave}>
-              {locale === "zh" ? "返回大厅" : "Back to the Lobby"}
-            </Button>
+            {room.solo ? (
+              <Button variant="outline" onClick={onLeave}>
+                {locale === "zh" ? "返回大厅" : "Back to the Lobby"}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => setLeaveConfirmOpen(true)}
+              >
+                {locale === "zh" ? "离开港口" : "Leave harbor"}
+              </Button>
+            )}
           </>
         }
       />
@@ -693,8 +682,6 @@ export function GameRoom({
     />
   );
 
-  // The pages change places along one strip, under the name of the open one
-  // where there is room for it.
   const cabin = openPanel === "hold" && layout === "wide";
   const nav = openPanel !== "voyage" && (
     <div className="pm-pages" data-sea-block>
@@ -752,18 +739,17 @@ export function GameRoom({
         icon: LogOut,
         label: locale === "zh" ? "离开" : "Leave",
         onPick: () =>
-          underWay ? setLeaveConfirmOpen(true) : void handleLeave(),
+          confirmLeave ? setLeaveConfirmOpen(true) : void handleLeave(),
       },
     ],
   ];
 
   const place = seaPlaceOf(state.game);
-  // Until the ship sails, the dock and the hold show what it will sail with.
   const boarding = state.game.phase === 0;
-  // Once it is over there is nothing left to work toward.
   const over = ["endgame", "bankruptcy"].includes(String(state.game.phase));
   const side = lane && (!over || talkDocked);
-  const after = boarding ? asItWillSail(state.game, ctx) : marks.after;
+  const phaseGame = boardingState(state.game, startPenalty);
+  const after = boarding ? asItWillSail(phaseGame, ctx) : marks.after;
   const aboard = phaseSync.ready?.requiredUserIds.length ?? members.length;
   const crewRail = (slim: boolean) =>
     !room.solo && (
@@ -795,7 +781,7 @@ export function GameRoom({
     >
       <SeaView
         place={place}
-        step={stepKey(state.game)}
+        step={phaseKey}
         shape={`${layout}${lane}`}
         notes={
           state.game.phase === 4 && openPanel === "voyage"
@@ -804,7 +790,6 @@ export function GameRoom({
         }
       />
 
-      {/* Straight to the step at hand, past the masthead and the bearings. */}
       <button
         type="button"
         className="pm-skip"
@@ -838,11 +823,12 @@ export function GameRoom({
             {layout === "stack" && crewRail(true)}
           </div>
         )}
-        {/* The Fleet dock has a line to itself. FleetLayer renders nothing
-            outside a fleet harbor, and the line then takes no room. */}
         <div className="pm-mast-strip">
           <FleetLayer
+            key={state.game.voyageEpoch}
+            onStartPenalty={setStartPenalty}
             socket={socket}
+            flush={flush}
             room={room}
             isHost={isHost}
             memberCount={members.length}
@@ -855,11 +841,6 @@ export function GameRoom({
         </div>
       </VoyageHud>
 
-      {/* One frame in every shape (see useLayoutMode): the bearings at the
-          left edge, the crew at the right, the stage between them and the dock
-          below. Every page stays mounted while it is out of view, so chat
-          history and roster listeners are never torn down by opening another
-          or by turning a tablet. */}
       <main className="pm-deck" data-open={openPanel}>
         {lane &&
           !over &&
@@ -889,10 +870,15 @@ export function GameRoom({
         >
           <QuayProvider value={quay}>
             <GamePhasePanel
-              game={state.game}
+              game={phaseGame}
               ctx={ctx}
               act={act}
-              members={members}
+              members={
+                state.game.phase === "barter" ||
+                state.game.phase === "bankruptcy"
+                  ? members.filter((m) => !roster.statuses[m.id]?.gameOver)
+                  : members
+              }
               myUserId={me.id}
               isHost={isHost}
               hostName={
@@ -915,8 +901,6 @@ export function GameRoom({
           </QuayProvider>
         </section>
 
-        {/* What the captain has. Each part scrolls inside itself, so a
-            growing hold, loan list or ledger never moves anything else. */}
         <aside
           data-slot-name="hold"
           hidden={!shows("hold")}
@@ -944,7 +928,7 @@ export function GameRoom({
           <ShipPanel
             game={state.game}
             myUserId={me.id}
-            memberIds={members.map((m) => m.id)}
+            memberIds={roster.seatedUserIds}
             statuses={roster.statuses}
             titled={roomy}
           />
@@ -1106,6 +1090,7 @@ export function GameRoom({
       <RestartConfirmModal
         open={restartConfirmOpen}
         solo={room.solo}
+        rewardsPending={rewardsPending}
         onOpenChange={setRestartConfirmOpen}
         onConfirm={confirmRestart}
       />
@@ -1113,6 +1098,7 @@ export function GameRoom({
         open={leaveConfirmOpen}
         solo={room.solo}
         daily={Boolean(room.dailyKey)}
+        rewardsPending={rewardsPending}
         onOpenChange={setLeaveConfirmOpen}
         onConfirm={() => void handleLeave()}
       />
@@ -1120,7 +1106,6 @@ export function GameRoom({
         open={notificationsOpen}
         onOpenChange={(v) => {
           setNotificationsOpen(v);
-          // What is new keeps its dot for as long as the window is open.
           if (!v) notifications.markAllRead();
         }}
         items={notifications.items}

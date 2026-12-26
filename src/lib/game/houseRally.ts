@@ -1,9 +1,3 @@
-// Harbor wide Captain Origin rally: a rally happens when a strict majority
-// of a multiplayer harbor sails the same origin. The bonus is applied at the
-// voyage conclusion from each captain's final saved origin. Unknown or
-// invalid origins are not treated as the default; they count only toward the
-// room total, so a majority always means more than half of every captain
-// seated.
 import { isOriginId, type OriginId } from "./constants";
 
 export const HOUSE_RALLY_RENOWN_MULTIPLIER = 1.1;
@@ -44,10 +38,6 @@ export function houseRallyBonusMultiplier(
   return asOriginId(origin) === rallyOrigin ? HOUSE_RALLY_RENOWN_MULTIPLIER : 1;
 }
 
-// Builds the live rally from the roster and the origin each captain last
-// broadcast. The local captain's own origin leads so the banner updates
-// the instant they pick an origin in the Welcome screen, before their
-// next status broadcast reaches the server.
 export function houseRallyFromStatuses(params: {
   memberIds: readonly string[];
   myUserId: string;

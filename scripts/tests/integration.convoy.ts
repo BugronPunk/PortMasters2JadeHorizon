@@ -1,29 +1,7 @@
-// Integration test: Convoy Ventures (Manifest 04), merged as its own
-// commit after the three room wide harbor systems in integration.harbor.ts.
-//
-// This feature's server side (src/server/realtime/ventures.ts) went through three
-// real bugs before this suite existed: an infinite Gold duplication
-// exploit (two captains could fund the same venture repeatedly, each fill
-// paying out more than was put in with nothing offsetting it), a deadline
-// that could land on or past a voyage's own final round, handing out Gold
-// with no round left to spend it, and a solo self fulfillment exploit (one
-// captain alone could post a venture and instantly fund the whole target
-// themselves, printing Gold and burning the room's one shared chance for
-// personal gain instead of the room's). All three fixes live in the pure
-// functions this suite imports from src/lib/game/convoy.ts, extracted out
-// of the socket closures for exactly this reason: so a
-// regression in any one of them shows up here, in a few seconds, instead
-// of only being catchable by a live multi captain run against a real
-// server.
-//
-// hasRoomClaimedVenture and destroyOtherOpenVentures themselves stay in
-// src/server/realtime/ventures.ts, since they genuinely need a live database (asking "has any
-// venture in this room's voyage ever reached filled") the way
-// computeHarborPulse's own room wide tally accumulation does; this suite
-// covers everything that can be a pure function of its arguments, which is
-// where all three real bugs actually lived.
-//
-// Run with: npx tsx scripts/tests/integration.convoy.ts
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ConvoyVenturesSection } from "../../src/components/portmasters/game/ConvoyVentures";
+import { guideText } from "../../src/lib/game/manual";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
@@ -32,9 +10,11 @@ import {
   computeVentureDeadlineBounds,
   parseVentureContributions,
   settlementRateFor,
+  ventureAnnouncementFor,
   ventureTotal,
   type VentureContributions,
 } from "../../src/lib/game/convoy";
+import { localizeServerText } from "../../src/lib/i18n/serverText";
 import {
   CONVOY_VENTURE_FAILURE_REFUND_RATE,
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
@@ -49,7 +29,6 @@ import {
 } from "../../src/lib/game/engine";
 import { createInitialGameState } from "../../src/lib/game/types";
 
-// parseVentureContributions / ventureTotal
 suite("Convoy Ventures: contribution parsing is defensive");
 
 test("a well formed contributions blob round trips exactly", () => {
@@ -83,10 +62,6 @@ test("malformed input degrades to an empty map instead of throwing", () => {
   }
 });
 
-// computeAcceptedContribution: the overflow cap
-// Isolated from the per contributor share cap below by passing
-// maxContributorShare 1 (effectively no per captain limit), so these
-// suites each test exactly one of the two stacked caps at a time.
 suite(
   "Convoy Ventures: the overflow cap never lets a venture take more than it needs",
 );
@@ -125,13 +100,6 @@ test("a venture already at or past target accepts nothing further", () => {
   );
 });
 
-// computeAcceptedContribution: the per contributor share cap
-// The solo self fulfillment fix: reported after the
-// repeat fill exploit was closed, a single captain could still post a
-// venture and instantly fund the entire target alone, printing Gold and
-// burning the room's one shared chance for personal gain. Isolated from
-// the overflow cap above by passing a very large targetGold headroom, so
-// these tests exercise only the per contributor share limit.
 suite(
   "Convoy Ventures: no single captain can ever fund more than their own share of a venture, alone",
 );
@@ -201,7 +169,7 @@ test("two captains splitting evenly can always reach an odd target exactly, the 
   }
 });
 
-test("the reported repro, closed: two captains funding a venture together still fills exactly, and neither could have done it alone", () => {
+test("two captains can fill a target that neither can fill alone", () => {
   const target = 200;
   let total = 0;
   const acceptedA = computeAcceptedContribution(
@@ -227,14 +195,32 @@ test("the reported repro, closed: two captains funding a venture together still 
   );
   assert(acceptedA < target, "captain A alone never reached the full target");
   assert(acceptedB < target, "captain B alone never reached the full target");
-  assert(
-    acceptedA > 0 && acceptedB > 0,
-    "both captains genuinely contributed something real, this wasn't one captain funding it and a token amount from the other",
-  );
+  assert(acceptedA > 0 && acceptedB > 0, "both captains contributed");
 });
 
-// computeSettlements / settlementRateFor: the exploit fix
 suite("Convoy Ventures: settlement payouts match the documented rates exactly");
+
+test("a saved venture keeps its posted rate in payouts and both announcements", () => {
+  const stake = { a: { name: "A", amount: 74 } };
+  assertEqual(
+    computeSettlements(stake, "filled", 1.25)[0].amount,
+    93,
+    "92.5 rounds up",
+  );
+  assertEqual(
+    computeSettlements(stake, "failed", 1.25)[0].amount,
+    37,
+    "half refund",
+  );
+  assertEqual(
+    computeSettlements(stake, "destroyed", 1.25)[0].amount,
+    74,
+    "full refund",
+  );
+  const message = ventureAnnouncementFor("filled", 1.25);
+  assert(message.includes("1.25 times"), "English rate");
+  assert(localizeServerText(message, "zh").includes("1.25 倍"), "Chinese rate");
+});
 
 test("filled pays out CONVOY_VENTURE_PAYOUT_MULTIPLIER times each contributor's own stake", () => {
   assertEqual(
@@ -336,7 +322,6 @@ test("a solo funded fill is now impossible end to end: the per contributor cap a
   );
 });
 
-// computeVentureDeadlineBounds: the final round fix
 suite(
   "Convoy Ventures: a deadline can never land on, or past, the voyage's own final round",
 );
@@ -410,7 +395,6 @@ test("well before a voyage's end, the cap is simply the flat CONVOY_VENTURE_MAX_
   );
 });
 
-// Engine side: the Gold effect itself
 suite("Convoy Ventures: the engine functions apply Gold exactly as settled");
 
 test("contributeToVenture escrows the exact amount, and refuses a contribution the captain can't afford", () => {
@@ -446,6 +430,98 @@ test("receiveVentureSettlement credits exactly the settled amount for each of th
     );
     assert(logs.length > 0, `${outcome}: a log line is written`);
   }
+});
+
+test("multiple contributions are distinct, duplicate notifications are harmless", () => {
+  const g = createInitialGameState();
+  for (const total of [20, 20, 40])
+    contributeToVenture(g, 20, [], "voyage-one", total);
+  assertEqual(g.money, 60, "two real contributions of 20");
+  for (let i = 0; i < 2; i++)
+    receiveVentureSettlement(g, 60, [], "filled", "voyage-one");
+  assertEqual(g.money, 120, "one payment of 60");
+});
+
+suite("Convoy Ventures: the Dues tab and guide match the harbor rules");
+
+test("only captains under way can post or contribute, including the deadline round", () => {
+  const game = createInitialGameState();
+  const venture = {
+    id: "v",
+    posterId: "b",
+    posterName: "Bo",
+    targetGold: 151,
+    deadlineRound: 7,
+    payoutMultiplier: 1.5,
+    status: "open",
+    total: 75,
+    contributions: [{ userId: "b", name: "Bo", amount: 75 }],
+  };
+  const render = (open = false) =>
+    renderToStaticMarkup(
+      createElement(ConvoyVenturesSection, {
+        game,
+        myUserId: "a",
+        convoy: {
+          ventures: open ? [venture] : [],
+          locked: false,
+          error: null,
+          clearError() {},
+          post() {},
+          contribute() {},
+        },
+      }),
+    );
+  assert(!render().includes("<button"), "no posting before launch");
+  game.phase = 2;
+  game.currentRound = 6;
+  assert(render().includes(">Post<"), "can still post on round six");
+  game.currentRound = 7;
+  assert(
+    !render().includes("Post one"),
+    "no invitation to post without a legal deadline",
+  );
+  assert(
+    render(true).includes("Back it"),
+    "existing ventures still accept contributions",
+  );
+  game.currentRound = 8;
+  assert(
+    !render(true).includes("Back it"),
+    "expired board while waiting for a refresh",
+  );
+  game.currentRound = 6;
+  game.phase = "bankruptcy";
+  game.gameOver = true;
+  assert(!render(true).includes("<button"), "no commitments after bankruptcy");
+  game.fleetLayupPurse = 0;
+  assert(
+    !render(true).includes("Your voyage has ended"),
+    "a Fleet layup can be temporary",
+  );
+});
+
+test("both guides explain inclusive deadlines and rounding of odd Gold amounts", () => {
+  const stake = { a: { name: "An", amount: 75 } };
+  assertEqual(computeAcceptedContribution(75, 151, 100, 0, 0.5), 76, "odd cap");
+  assertEqual(computeSettlements(stake, "filled")[0].amount, 113, "filled");
+  assertEqual(computeSettlements(stake, "failed")[0].amount, 38, "failed");
+  const en = guideText("fair_winds");
+  const zh = guideText("fair_winds", "classic", false, "zh");
+  assert(
+    en.includes("through the end of the deadline round") &&
+      zh.includes("截止回合结束前"),
+    "deadline",
+  );
+  assert(
+    en.includes("50% of the target rounded up") &&
+      zh.includes("目标金额的 50% 向上取整"),
+    "cap",
+  );
+  assert(
+    en.includes("half a Gold rounds up") && zh.includes("半枚金币向上取整"),
+    "individual payout and refund",
+  );
 });
 
 const ok = summary();

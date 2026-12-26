@@ -1,17 +1,8 @@
-// Integration test: Backing (Manifest 05), merged as its own commit right
-// after the Convoy Ventures suite.
-//
-// The one piece of real math this feature adds is computeBackingResolution
-// in src/lib/game/backing.ts: given a loan's original amount, whatever the
-// borrower actually managed to pay directly, and whatever a backer
-// pledged, decide how much of that pledge is actually called on to cover
-// the lender's shortfall, and how much comes back untouched. This suite
-// covers that function directly, the three engine side Gold effects it
-// feeds (pledgeBacking, receiveBackingOutcome, receiveBackedCoverage), and
-// a sanity check that the Reputation bonus really is half the ordinary
-// lending rate, as documented.
-//
-// Run with: npx tsx scripts/tests/integration.backing.ts
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Provider } from "@radix-ui/react-tooltip";
+import { Settlement } from "../../src/components/portmasters/game/phases/Settlement";
+import { guideText } from "../../src/lib/game/manual";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import { computeBackingResolution } from "../../src/lib/game/backing";
@@ -28,6 +19,7 @@ import {
   receiveBackedCoverage,
   receiveBackingOutcome,
   receiveLoan,
+  receiveRepayment,
   repayLoan,
   settleOutstandingDebts,
 } from "../../src/lib/game/engine";
@@ -231,6 +223,7 @@ test("a mid voyage bankruptcy still reports the loan closure", () => {
   // once did.
   const state = createInitialGameState(0, 1, 0, "fair_winds");
   state.money = 100;
+  state.phase = "worker_mgmt";
   hireWorker(state, "weaver", []);
   state.money = 0;
   state.debts = [
@@ -242,14 +235,27 @@ test("a mid voyage bankruptcy still reports the loan closure", () => {
     },
   ];
   const logs: LogLine[] = [];
+  state.phase = 3;
   finishSettlement(state, logs);
-  assertEqual(state.phase, "bankruptcy", "unpayable wages end the voyage");
+  assertEqual(
+    String(state.phase),
+    "bankruptcy",
+    "unpayable wages end the voyage",
+  );
   assert(state.gameOver, "the state is terminal");
   const pending = state._pendingDebtSettlements ?? [];
   assertEqual(pending.length, 1, "the loan closure is reported");
   assertEqual(pending[0].amount, 0, "an empty purse reports exactly 0");
   assert(state.defaultedDebt, "the default is recorded");
   assertEqual(state.debts.length, 0, "the debt is cleared from the borrower");
+  assert(
+    guideText("fair_winds").includes("even if you go bankrupt"),
+    "early settlement explained",
+  );
+  assert(
+    guideText("fair_winds", "classic", false, "zh").includes("即使提前破产"),
+    "Chinese reminder",
+  );
 });
 
 // The helper Reputation ceiling
@@ -266,6 +272,94 @@ function lender(gold: number) {
   s.money = gold;
   return s;
 }
+
+test("a fully returned pledge only earns the shared Reputation still available", () => {
+  const noop = () => {};
+  for (const [tier, limit] of [
+    ["fair_winds", 96],
+    ["open_waters", 120],
+    ["monsoon", 144],
+  ] as const) {
+    assert(
+      guideText(tier).includes(`cap of ${limit} Reputation`),
+      `${tier} cap`,
+    );
+    assert(
+      guideText(tier, "horizon", false, "zh").includes(
+        `上限为 ${limit} 点声望`,
+      ),
+      `${tier} Chinese cap`,
+    );
+    for (const [used, award] of [
+      [0, 5],
+      [limit - 1, 1],
+      [limit, 0],
+    ]) {
+      const game = createInitialGameState(0, 1, 0, tier);
+      game.phase = 3;
+      game.pirateAttackResolved = true;
+      game.helperReputationEarned = used;
+      const html = renderToStaticMarkup(
+        createElement(
+          Provider,
+          null,
+          createElement(Settlement, {
+            game,
+            act: noop,
+            myUserId: "a",
+            members: [],
+            aid: {
+              requests: [],
+              error: null,
+              post: noop,
+              cancel: noop,
+              help: noop,
+              repay: noop,
+              clearError: noop,
+            },
+            backing: {
+              loans: [
+                {
+                  debtId: "pledge",
+                  lenderId: "l",
+                  lenderName: "Li",
+                  borrowerId: "b",
+                  borrowerName: "Bo",
+                  amount: 50,
+                  round: 1,
+                },
+              ],
+              error: null,
+              clearError: noop,
+              offer: noop,
+              redirect: noop,
+            },
+            phaseSync: {
+              waiting: false,
+              ready: null,
+              readyCount: 0,
+              requiredCount: 0,
+              startError: null,
+              markReady: noop,
+              cancelReady: noop,
+              restartVoyage: noop,
+              startGame: noop,
+            },
+          }),
+        ),
+      );
+      assert(
+        html.includes(`${limit - used} of ${limit} Reputation`),
+        `${tier} remaining shared reward`,
+      );
+      const before = game.money;
+      pledgeBacking(game, 50, []);
+      receiveBackingOutcome(game, 50, 0, []);
+      assertEqual(game.money, before, "pledge returned in full");
+      assertEqual(game.score, award, "remaining room caps the five points");
+    }
+  }
+});
 
 test("an ordinary loan still pays the documented rate", () => {
   const s = lender(1000);
@@ -432,6 +526,12 @@ test("repaying clears the debt and takes exactly what was owed", () => {
   repayLoan(state, "loan-1", logs);
   assertEqual(state.money, 100, "the borrowed Gold should go back out again");
   assertEqual(state.debts.length, 0, "and the debt should be cleared");
+  const saved = JSON.parse(JSON.stringify(state));
+  assertEqual(
+    saved._pendingDebtSettlements?.[0].amount,
+    60,
+    "the transfer survives reload until acknowledged",
+  );
 });
 
 test("a borrower who cannot cover the debt keeps both the Gold and the debt", () => {
@@ -475,6 +575,51 @@ test("repaying one debt leaves any others outstanding", () => {
     "loan-2",
     "and it should be the right one that remains",
   );
+});
+
+test("replaying a loan or backing settlement after reload cannot pay twice", () => {
+  let helper = lender(100);
+  let borrower = lender(0);
+  let backer = lender(30);
+  for (let i = 0; i < 2; i++) {
+    grantLoan(
+      helper,
+      { id: "once", borrowerId: "b", borrowerName: "B", amount: 40 },
+      [],
+    );
+    receiveLoan(
+      borrower,
+      { id: "once", fromUserId: "a", fromName: "A", amount: 40 },
+      [],
+    );
+    pledgeBacking(backer, 30, [], "once");
+    repayLoan(borrower, "once", []);
+    receiveRepayment(helper, "once", 40, "B", []);
+    receiveBackingOutcome(backer, 30, 0, [], "lender", "once");
+    [helper, borrower, backer] = JSON.parse(
+      JSON.stringify([helper, borrower, backer]),
+    );
+  }
+  assertEqual(helper.money, 100, "the helper was repaid once");
+  assertEqual(borrower.money, 0, "the borrower repaid once");
+  assertEqual(backer.money, 30, "the pledge returned once");
+  assertEqual(helper.helperReputationEarned, 8, "one lending reward");
+  assertEqual(backer.helperReputationEarned, 3, "one backing reward");
+  assertEqual(backer.ageLenderRenown, 3, "one Age bonus");
+});
+
+test("a short or invalid loan cannot debit a lender or grant Reputation", () => {
+  for (const amount of [0, -1, 21, NaN, Infinity, 1.5]) {
+    const state = lender(20);
+    grantLoan(
+      state,
+      { id: "refused", borrowerId: "b", borrowerName: "B", amount },
+      [],
+    );
+    assertEqual(state.money, 20, "purse untouched");
+    assertEqual(state.loansGiven.length, 0, "no loan");
+    assertEqual(state.helperReputationEarned, 0, "no reward");
+  }
 });
 
 const ok = summary();

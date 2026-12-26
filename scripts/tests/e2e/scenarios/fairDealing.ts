@@ -1,15 +1,6 @@
-// What captains promise one another, over real sockets.
-//
-// The server never sees a purse or a hold: it records what a captain
-// offers, and that captain's own client pays once it hears back. So the
-// client must never send a promise it cannot keep, or the other side is
-// paid from nothing. This drives a real browser into the two ways that
-// could happen, typing in more Gold than the purse holds and pressing
-// twice before the first press is answered, then checks that a voyage's
-// end pays each captain once, with every late settlement counted.
 import { io, type Socket } from "socket.io-client";
 import { suite, test, assert, assertEqual } from "../harness";
-import { TestClient, uniqueUsername } from "../api";
+import { TestClient, uniqueUsername, statusOf } from "../api";
 import { fromMenu, openAuthedPage } from "../browser";
 import { SESSION_COOKIE_NAME } from "../../../../src/lib/auth";
 import type {
@@ -24,7 +15,7 @@ import {
 } from "../../../../src/lib/game/types";
 
 // A captain with no browser: the same session, straight onto the sockets.
-async function aboard(
+export async function aboard(
   baseUrl: string,
   client: TestClient,
   roomId: string,
@@ -45,7 +36,7 @@ async function aboard(
   return socket;
 }
 
-function heard<T>(
+export function heard<T>(
   socket: Socket,
   event: string,
   wanted: (data: T) => boolean = () => true,
@@ -98,7 +89,42 @@ export async function run(baseUrl: string): Promise<void> {
     g.money = 60;
     g.inventory.Hemp = 1;
     await alice.putGameState(room.id, g);
-    const { context, page } = await openAuthedPage(baseUrl, alice);
+    // A reconnect can race the first heartbeat. Delay room membership
+    // until that packet has gone by, so the server is still on the Boon
+    // Draft while the loaded captain has reached Barter.
+    let lateJoin = false;
+    const { context, page } = await openAuthedPage(
+      baseUrl,
+      alice,
+      undefined,
+      async (page) => {
+        await page.routeWebSocket(/\/socket\.io\//, (client) => {
+          const server = client.connectToServer();
+          let join: string | undefined;
+          let reported = false;
+          client.onMessage((message) => {
+            if (
+              !reported &&
+              typeof message === "string" &&
+              message.startsWith('42["room:join"')
+            ) {
+              join = message;
+              return;
+            }
+            server.send(message);
+            if (
+              !reported &&
+              typeof message === "string" &&
+              message.startsWith('42["game:status"')
+            ) {
+              reported = true;
+              lateJoin = true;
+              if (join) server.send(join);
+            }
+          });
+        });
+      },
+    );
     try {
       await page
         .locator("header")
@@ -142,6 +168,7 @@ export async function run(baseUrl: string): Promise<void> {
             button.click();
           });
         await pause(1200);
+        assert(lateJoin, "first status preceded room membership");
         assertEqual(offers.length, 1, "one Hemp, one offer");
         await pause(900);
         const saved = JSON.parse(
@@ -169,13 +196,32 @@ export async function run(baseUrl: string): Promise<void> {
           gameOver: true,
           outcome: "completed",
         });
+      // Loan requests are available only during Settlement.
+      const settlement = heard<{ phase: string }>(
+        alone,
+        "phase:ready_update",
+        (d) => d.phase === "3",
+      );
+      for (const socket of sockets)
+        socket.emit("game:status", {
+          roomId: room.id,
+          round: 12,
+          phase: 3,
+          gold: 100,
+        });
+      await settlement;
       // Bob lends to Alice, and Cara backs the loan.
       const asked = heard<{ requests: { id: string }[] }>(
         bobSocket,
         "aid:update",
         (d) => d.requests.length > 0,
       );
-      alone.emit("aid:post", { roomId: room.id, amount: 100 });
+      alone.emit("aid:post", {
+        roomId: room.id,
+        amount: 100,
+        round: 12,
+        voyageEpoch: 0,
+      });
       const requestId = (await asked).requests[0].id;
       const lent = heard<{ loans: OutstandingLoan[] }>(
         caraSocket,
@@ -228,6 +274,128 @@ export async function run(baseUrl: string): Promise<void> {
     caraSocket.disconnect();
     aliceSocket.disconnect();
   }
+  await test("a missed loan payment reaches a returning lender before the results are posted", async () => {
+    const lender = new TestClient(baseUrl);
+    const borrower = new TestClient(baseUrl);
+    await lender.register(uniqueUsername("late"), "testpass123", "Late lender");
+    await borrower.register(uniqueUsername("debt"), "testpass123", "Borrower");
+    const {
+      room: { id: roomId, code },
+    } = await lender.createRoom({
+      name: "Last payment",
+      difficulty: "open_waters",
+    });
+    await borrower.joinRoomByCode(code);
+    const a = await aboard(baseUrl, lender, roomId);
+    const b = await aboard(baseUrl, borrower, roomId);
+    try {
+      const started = heard(a, "room:started");
+      a.emit("room:start", { roomId });
+      await started;
+      const checkpoint = { roomId, round: 12, voyageEpoch: 0 };
+      const ready = heard<{ phase: string }>(
+        b,
+        "phase:ready_update",
+        (d) => d.phase === "3",
+      );
+      for (const socket of [a, b])
+        socket.emit("game:status", {
+          ...checkpoint,
+          phase: 3,
+          tradeReceipts: [],
+        });
+      await ready;
+      const post = heard<{ requests: { id: string }[] }>(
+        a,
+        "aid:update",
+        (d) => !!d.requests.length,
+      );
+      b.emit("aid:post", { ...checkpoint, amount: 25 });
+      const debtId = (await post).requests[0].id;
+      const grant = heard(b, "aid:granted");
+      a.emit("aid:help", { roomId, requestId: debtId });
+      await grant;
+      const tradeReceipts = [`loan:${debtId}`];
+      const final = {
+        ...checkpoint,
+        round: 13,
+        gameOver: true,
+        outcome: "completed" as const,
+        phase: "endgame" as const,
+        saveRevision: 1,
+        reputation: 20,
+        tradeReceipts,
+      };
+      for (const [captain, gold] of [
+        [lender, 55],
+        [borrower, 20],
+      ] as const) {
+        const state = createInitialGameState(0, 1, 0, "open_waters");
+        Object.assign(state, {
+          currentRound: 13,
+          gameOver: true,
+          outcome: "completed",
+          phase: "endgame",
+          saveRevision: 1,
+          money: gold,
+          score: 20,
+          tradeReceipts,
+        });
+        if (captain === lender)
+          state.loansGiven.push({
+            id: debtId,
+            counterpartyId: borrower.user!.id,
+            counterpartyName: "Borrower",
+            amount: 25,
+          });
+        await captain.putGameState(roomId, state);
+      }
+      const ack = heard(b, "aid:repay:ack");
+      b.emit("aid:repay", {
+        roomId,
+        debtId,
+        lenderId: lender.user!.id,
+        amount: 25,
+      });
+      await ack;
+      // The outgoing tab misses both the initial payment and the replay.
+      // Remain on this stale terminal status beyond the slow-link timer.
+      const results: VoyageStanding[][] = [];
+      b.on("room:voyage_complete", (d) => results.push(d.standings));
+      a.emit("game:status", { ...final, gold: 55 });
+      b.emit("game:status", { ...final, gold: 20 });
+      await pause(2000);
+      assertEqual(results.length, 0, "no result from the stale tab");
+      a.disconnect();
+      const { page, context } = await openAuthedPage(baseUrl, lender);
+      try {
+        await page
+          .locator(".pm-standings li")
+          .first()
+          .waitFor({ timeout: 12_000 });
+        assertEqual(results.length, 1, "one shared result");
+        assertEqual(
+          results[0].find((r) => r.userId === lender.user!.id)?.gold,
+          80,
+          "paid standings",
+        );
+        const saved = JSON.parse(
+          (await lender.getGameState(roomId)).state!,
+        ) as GameState;
+        assertEqual(saved.money, 80, "saved balance");
+        assertEqual(saved.loansGiven.length, 0, "loan closed");
+        assert(
+          saved.tradeReceipts?.includes(`repayment:${debtId}`) === true,
+          "payment acknowledged",
+        );
+      } finally {
+        await context.close();
+      }
+    } finally {
+      a.disconnect();
+      b.disconnect();
+    }
+  });
   await test("a Horizon vote never overtakes the save it is judged by", async () => {
     const { room: horizon } = await alice.createRoom({
       name: "Fair Horizon",
@@ -244,9 +412,12 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("Live", { exact: true })
         .waitFor({ timeout: 8000 });
       const host = await aboard(baseUrl, alice, horizon.id);
-      host.emit("room:start", { roomId: horizon.id });
-      await page.locator(".pm-port").first().waitFor({ timeout: 8000 });
-      host.disconnect();
+      try {
+        host.emit("room:start", { roomId: horizon.id });
+        await page.locator(".pm-port").first().waitFor({ timeout: 8000 });
+      } finally {
+        host.disconnect();
+      }
       // Long enough for the opening's own save to land first.
       await pause(1500);
 
@@ -269,6 +440,170 @@ export async function run(baseUrl: string): Promise<void> {
     } finally {
       socket.disconnect();
       await context.close();
+    }
+  });
+  await test("a delayed save and status cannot undo a host restart", async () => {
+    const host = await aboard(baseUrl, alice, room.id);
+    try {
+      const restarted = heard<{ voyageEpoch: number }>(host, "room:restarted");
+      host.emit("room:restart", { roomId: room.id });
+      const { voyageEpoch } = await restarted;
+      assertEqual(voyageEpoch, 1, "new voyage");
+      const fresh = createInitialGameState(0, 1, voyageEpoch, "open_waters");
+      fresh.saveRevision = 3;
+      await alice.putGameState(room.id, fresh);
+      await alice.putGameState(room.id, fresh);
+      for (const revision of [2, 3]) {
+        const stale = { ...fresh, saveRevision: revision, money: 11 };
+        assertEqual(
+          await statusOf(alice.putGameState(room.id, stale)),
+          409,
+          "late save",
+        );
+      }
+      const previous = createInitialGameState(0, 1, 0, "open_waters");
+      previous.currentRound = 10;
+      previous.phase = 3;
+      assertEqual(
+        await statusOf(alice.putGameState(room.id, previous)),
+        409,
+        "old save",
+      );
+      const saved = await alice.getGameState(room.id);
+      assertEqual(JSON.parse(saved.state!).voyageEpoch, 1, "new save survived");
+      assertEqual(
+        JSON.parse(saved.state!).money,
+        fresh.money,
+        "delayed save lost no Gold",
+      );
+      const started = heard(host, "room:started");
+      host.emit("room:start", { roomId: room.id, voyageEpoch });
+      await started;
+      const answer = heard<{ round: number }>(host, "game:status");
+      for (const epoch of [0, 1]) {
+        host.emit("game:status", {
+          roomId: room.id,
+          voyageEpoch: epoch,
+          round: epoch ? 1 : 10,
+          phase: epoch ? 5 : 3,
+        });
+      }
+      assertEqual((await answer).round, 1, "crew saw only the new voyage");
+      const vote = { roomId: room.id, round: 1, phase: 5, voyageEpoch };
+      const nextRoster = () =>
+        heard<{ readyUserIds: string[] }>(host, "phase:ready_update");
+      const staleVote = nextRoster();
+      host.emit("phase:ready", { ...vote, voyageEpoch: 0 });
+      assertEqual(
+        (await staleVote).readyUserIds.length,
+        0,
+        "old epoch vote rejected",
+      );
+      const accepted = heard<{ readyUserIds: string[] }>(
+        host,
+        "phase:ready_update",
+        (d) => d.readyUserIds.includes(alice.user!.id),
+      );
+      host.emit("phase:ready", vote);
+      await accepted;
+      const staleCancel = nextRoster();
+      host.emit("phase:unready", { ...vote, round: 9 });
+      assert(
+        (await staleCancel).readyUserIds.includes(alice.user!.id),
+        "stale cancel rejected",
+      );
+    } finally {
+      host.disconnect();
+    }
+  });
+  await test("a delayed endgame ledger cannot replace Partial Sight after a restart", async () => {
+    const { room } = await alice.createRoom({ name: "A fresh hold" });
+    await bob.joinRoomByCode(room.code);
+    const host = await aboard(baseUrl, alice, room.id);
+    const { page, context } = await openAuthedPage(baseUrl, bob);
+    try {
+      const card = page.locator('.pm-crew-captain[title="Fair Alice"]');
+      const ask = async () => {
+        const [request] = await Promise.all([
+          heard<object>(host, "player:detail:request"),
+          card.click({ timeout: 8000 }),
+        ]);
+        return request;
+      };
+      const old = await ask();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByText("Asking the harbor master…")
+        .waitFor({ timeout: 8000 });
+      const restarted = heard(host, "room:restarted");
+      host.emit("room:restart", { roomId: room.id });
+      await restarted;
+      // The host's acknowledgement can precede the viewer's restart.
+      // Keep the old request open until the viewer actually clears it.
+      await dialog
+        .getByText("Not available right now")
+        .waitFor({ timeout: 5000 });
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden", timeout: 8000 });
+      const current = await ask();
+      const detail = {
+        round: 1,
+        phase: 2,
+        gameOver: false,
+        money: 100,
+        score: 25,
+        shipLevel: 1,
+        inventory: { Hemp: 4 },
+        workers: {},
+        equippedModules: [],
+        logs: [],
+      };
+      host.emit("player:detail:response", { ...current, data: detail });
+      await dialog
+        .getByText("3 to 5", { exact: true })
+        .waitFor({ timeout: 8000 });
+      host.emit("player:detail:response", {
+        ...old,
+        data: {
+          ...detail,
+          phase: "endgame",
+          gameOver: true,
+          round: 8,
+          inventory: { Hemp: 22 },
+          logs: ["Previous voyage"],
+        },
+      });
+      // The following update on the same socket confirms the browser has
+      // received the delayed reply before inspecting the still-open card.
+      host.emit("game:status", {
+        roomId: room.id,
+        voyageEpoch: 1,
+        round: 1,
+        phase: 0,
+        gold: 777,
+      });
+      await card
+        .getByText("777", { exact: false })
+        .first()
+        .waitFor({ state: "attached", timeout: 8000 });
+      assertEqual(
+        await dialog.locator("[data-partial-sight]").count(),
+        1,
+        "live cargo stays banded",
+      );
+      assertEqual(
+        await dialog.getByText("3 to 5", { exact: true }).count(),
+        1,
+        "current Hemp",
+      );
+      assertEqual(
+        await dialog.getByText("Previous voyage").count(),
+        0,
+        "no previous ledger",
+      );
+    } finally {
+      await context.close();
+      host.disconnect();
     }
   });
 }

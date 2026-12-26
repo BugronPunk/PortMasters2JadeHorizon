@@ -1,21 +1,11 @@
-// Systems matrix: everything around the voyage, in combination.
-//
-// effects.matrix.ts covers what a captain carries aboard. This suite covers
-// what is kept ashore and what a fleet shares, again against a second,
-// separate reading of the rules in whole number arithmetic:
-//
-// Renown: every level boundary, every payout multiplier together, the
-// check in calendar, Seal and Ensign ladders, and every Captain's Merit
-// the staff tools: every actor, action and target there is, one by one and
-// in random selections
-// the fleet: random Settlements with every Ensign, tier, leg and Captain
-// Role, following each Gold through wages, Rescues, the Lord of the Red
-// Sails, the Tribute, interest, and ships laid up and back
-//
-// Every case is seeded, so a failure can be rebuilt.
-//
-// Run with: npx tsx scripts/tests/systems.matrix.ts
 import { suite, test, assert, assertEqual, summary } from "./harness";
+import { mock } from "node:test";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TooltipProvider } from "../../src/components/ui/tooltip";
+import { CaptainLegacyCard } from "../../src/components/portmasters/CaptainLegacyCard";
+import { uiString } from "../../src/lib/i18n/strings";
+import { useAlmanacDiscoveries } from "../../src/lib/useAlmanacDiscoveries";
 import { createRng, type Rng } from "../../src/lib/game/rng";
 import {
   WORKER_TYPES,
@@ -30,7 +20,9 @@ import {
 } from "../../src/lib/game/types";
 import * as E from "../../src/lib/game/engine";
 import {
+  DEFAULT_LEGACY_SUMMARY,
   levelForRenownXP,
+  parseStatsByDifficulty,
   recordVoyageInStats,
   renownPayout,
   renownProgress,
@@ -94,22 +86,129 @@ test("every XP total up to level 41 stands at the level the ladder says", () => 
   assertEqual(xpRequiredForLevel(41), floor, "and agrees with the threshold");
 });
 
-test("starting Gold rises 3 a level and stops at 60", () => {
-  for (let level = 1; level <= 60; level++)
+test("a malformed XP total cannot hang the Renown meter", () => {
+  for (const xp of [Infinity, -Infinity, NaN, -1]) {
+    assertEqual(levelForRenownXP(xp), 1, "first level");
+    assertEqual(renownProgress(xp).xpIntoLevel, 0, "empty progress");
+  }
+});
+
+test("one XP crosses every Renown threshold representable by a stored Int", () => {
+  let threshold = 0;
+  for (let level = 2; level <= 6554; level++) {
+    threshold += 100 * (level - 1);
+    assertEqual(levelForRenownXP(threshold - 1), level - 1, `before ${level}`);
+    assertEqual(levelForRenownXP(threshold), level, `at ${level}`);
+    assertEqual(levelForRenownXP(threshold + 1), level, `after ${level}`);
+  }
+  assertEqual(levelForRenownXP(2_147_483_647), 6554, "last stored level");
+});
+
+test("the Renown meter never announces completion one XP early", () => {
+  for (const [xp, level, percent] of [
+    [299, 2, 99],
+    [300, 3, 0],
+    [20_999, 20, 99],
+    [21_000, 21, 0],
+  ]) {
+    const legacy = {
+      ...DEFAULT_LEGACY_SUMMARY,
+      renownLevel: level,
+      renownXP: xp,
+    };
+    const html = renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(CaptainLegacyCard, { legacy }),
+      ),
+    );
+    assert(
+      html.includes(`aria-valuenow="${percent}"`),
+      `${xp} XP displays ${percent}%`,
+    );
+  }
+});
+
+test("leaving immediately still posts an Almanac discovery once", () => {
+  const game = createInitialGameState();
+  game.phase = 5;
+  game.boonChoices = [BOONS[0]];
+  function Draft() {
+    useAlmanacDiscoveries(game, true);
+    return null;
+  }
+  // Run the mount and cleanup back to back, before a timer can fire.
+  const effects: React.EffectCallback[] = [];
+  const hook = mock.method(React, "useEffect", (effect: React.EffectCallback) =>
+    effects.push(effect),
+  );
+  const sent: RequestInit[] = [];
+  const request = mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      sent.push(init);
+      return Response.json({ ok: true });
+    },
+  );
+  try {
+    renderToStaticMarkup(createElement(Draft));
+    for (const effect of effects) {
+      const cleanup = effect();
+      if (cleanup) cleanup();
+    }
+    assertEqual(sent.length, 1, "one discovery before leaving");
+    assertEqual(sent[0].keepalive, true, "the request survives a reload");
+    assertEqual(
+      JSON.parse(String(sent[0].body)).seen.join(),
+      `boon:${BOONS[0].id}`,
+      "the offer",
+    );
+  } finally {
+    request.mock.restore();
+    hook.mock.restore();
+  }
+});
+
+test("daily level announcements explain both progression caps", () => {
+  for (const locale of ["en", "zh"] as const) {
+    const text = uiString("level_up", locale);
+    assert(
+      text.includes("60") && text.includes("20"),
+      `${locale}: Gold and Almanac limits`,
+    );
+  }
+});
+
+test("starting Gold rises 3 a level only in Classic and stops at 60", () => {
+  for (let level = 1; level <= 60; level++) {
     assertEqual(
       renownStartingGoldBonus(level),
       Math.min(60, 3 * (level - 1)),
       `level ${level}`,
     );
+    for (const tier of TIERS)
+      for (const mode of ["classic", "horizon"] as const) {
+        const bonus = renownStartingGoldBonus(level);
+        const game = createInitialGameState(bonus, level, 0, tier, { mode });
+        const expected =
+          (tier === "monsoon" ? 90 : 100) +
+          (mode === "classic" ? Math.min(60, 3 * (level - 1)) : 0);
+        assertEqual(game.money, expected, `${mode} ${tier} level ${level}`);
+        E.restartGame(game, [], bonus, level, 1, tier, { mode });
+        assertEqual(game.money, expected, "restart pays the same purse once");
+      }
+  }
 });
 
-test("every payout multiplier stacks exactly, on every Reputation", () => {
+test("every payout multiplier stacks exactly from −20 to 1200 Reputation", () => {
   const waters = { fair_winds: 100, open_waters: 125, monsoon: 160 };
   for (const tier of TIERS)
     for (let seal = 0; seal <= 8; seal++)
       for (let ensign = 0; ensign <= 8; ensign++)
         for (const rally of [false, true])
-          for (let rep = -20; rep <= 1200; rep += 7) {
+          for (let rep = -20; rep <= 1200; rep++) {
             const got = renownPayout(
               rep,
               renownMultiplierFor(tier) *
@@ -163,7 +262,105 @@ test("the check in calendar pays each day once, keeps its place and starts over"
   }
 });
 
-test("Seals and Ensigns open one at a time, by waters, and never close", () => {
+function checkLadders(
+  stats: StatsByDifficulty,
+  tier: Difficulty,
+  seal: number,
+  ensign: number,
+  label: string,
+) {
+  // VII and VIII both open VIII. Check the actual completion record too.
+  const row = stats[`horizon:${tier}`];
+  assertEqual(row?.highestSeal ?? 0, seal, `${label}: ${tier} Seal cleared`);
+  assertEqual(
+    row?.highestFleetEnsign ?? 0,
+    ensign,
+    `${label}: ${tier} Ensign cleared`,
+  );
+  assertEqual(
+    sealsUnlockedFor(stats, tier),
+    Math.min(8, seal + 1),
+    `${label}: ${tier} Seal open`,
+  );
+  assertEqual(
+    fleetEnsignsUnlockedFor(stats, tier),
+    Math.min(8, ensign + 1),
+    `${label}: ${tier} Ensign open`,
+  );
+}
+
+test("every saved Seal and Ensign pair survives each kind of voyage result", () => {
+  const levels = Array.from({ length: 9 }, (_, i) => i);
+  let cases = 0;
+  for (const oldSeal of levels)
+    for (const oldEnsign of levels) {
+      // Offset the other tiers so a result written under the wrong key shows.
+      // Each tier still starts at all 81 possible pairs of prior records.
+      const prior: StatsByDifficulty = {};
+      for (const [i, tier] of TIERS.entries()) {
+        prior[`horizon:${tier}`] = Object.freeze({
+          crowns: 0,
+          bestScore: 0,
+          highestSeal: (oldSeal + i) % 9,
+          highestFleetEnsign: (oldEnsign + i) % 9,
+        });
+      }
+      Object.freeze(prior);
+      for (const tier of TIERS) {
+        const start = prior[`horizon:${tier}`];
+        const check = (
+          voyage: Parameters<typeof recordVoyageInStats>[2],
+          sealCredit = 0,
+          ensignCredit = 0,
+        ) => {
+          const recorded = recordVoyageInStats(prior, tier, voyage);
+          const saved = parseStatsByDifficulty(JSON.stringify(recorded));
+          const label = `${tier} from ${start.highestSeal}/${start.highestFleetEnsign} ${JSON.stringify(voyage)}`;
+          for (const t of TIERS) {
+            const before = prior[`horizon:${t}`];
+            checkLadders(
+              saved,
+              t,
+              Math.max(before.highestSeal, t === tier ? sealCredit : 0),
+              Math.max(
+                before.highestFleetEnsign,
+                t === tier ? ensignCredit : 0,
+              ),
+              label,
+            );
+          }
+          cases++;
+        };
+
+        // Guests may sail under a host's higher level. Completing a Fleet
+        // without a Triumph earns neither credit, even with both settings on.
+        const result = { crowned: false, reputation: 50 };
+        for (const completed of [false, true]) {
+          check({ ...result, mode: "classic", completed });
+          for (const seal of levels) {
+            const horizon = { ...result, mode: "horizon", seal, completed };
+            check(horizon, completed ? seal : 0);
+            for (const fleetEnsign of levels) {
+              check({ ...horizon, fleetEnsign, fleetTriumph: false });
+              if (completed)
+                check(
+                  { ...horizon, fleetEnsign, fleetTriumph: true },
+                  0,
+                  fleetEnsign,
+                );
+            }
+          }
+        }
+      }
+    }
+  assertEqual(
+    cases,
+    63_909,
+    "81 prior pairs × 3 tiers × (2 Classic + 18 Horizon + 243 Fleet)",
+  );
+});
+
+test("successive voyages preserve both ladders across reloads and tier changes", () => {
   for (let n = 0; n < 400; n++) {
     const rng = createRng(`ladder:${n}`);
     let stats: StatsByDifficulty = {};
@@ -173,8 +370,9 @@ test("Seals and Ensigns open one at a time, by waters, and never close", () => {
       const tier = pick(rng, TIERS);
       const horizon = rng() < 0.8;
       const seal = int(rng, 0, 8);
+      const fleet = horizon && rng() < 0.5;
       const ensign = int(rng, 0, 8);
-      const triumph = rng() < 0.5;
+      const triumph = fleet && rng() < 0.5;
       const completed = triumph || rng() < 0.6;
       stats = recordVoyageInStats(stats, tier, {
         crowned: false,
@@ -182,25 +380,21 @@ test("Seals and Ensigns open one at a time, by waters, and never close", () => {
         mode: horizon ? "horizon" : "classic",
         seal,
         completed,
-        fleetEnsign: ensign,
-        fleetTriumph: triumph,
+        ...(fleet ? { fleetEnsign: ensign, fleetTriumph: triumph } : {}),
       });
+      stats = parseStatsByDifficulty(JSON.stringify(stats));
       if (horizon && completed) {
-        seals[tier] = Math.max(seals[tier] ?? 0, seal);
+        if (!fleet) seals[tier] = Math.max(seals[tier] ?? 0, seal);
         if (triumph) ensigns[tier] = Math.max(ensigns[tier] ?? 0, ensign);
       }
-      for (const t of TIERS) {
-        assertEqual(
-          sealsUnlockedFor(stats, t),
-          Math.min(8, (seals[t] ?? 0) + 1),
-          `case ${n}: Seals on ${t}`,
+      for (const t of TIERS)
+        checkLadders(
+          stats,
+          t,
+          seals[t] ?? 0,
+          ensigns[t] ?? 0,
+          `ladder:${n} voyage ${v + 1}`,
         );
-        assertEqual(
-          fleetEnsignsUnlockedFor(stats, t),
-          Math.min(8, (ensigns[t] ?? 0) + 1),
-          `case ${n}: Ensigns on ${t}`,
-        );
-      }
     }
   }
 });

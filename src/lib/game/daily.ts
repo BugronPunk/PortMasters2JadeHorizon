@@ -1,16 +1,3 @@
-// The Daily Voyage: one seeded voyage a day, the same for
-// everyone, sailed once.
-//
-// Everything in this module is pure so the Lobby card, the API route, and
-// the tests all read one definition. The seed is the UTC day key (see
-// utcDayKey in ./checkin), never the room or the captain, which is what
-// makes the chart, markets, orders, drafts, Tidings and Assessments match
-// between two captains who sail the same day.
-//
-// The day also chooses the waters and the origin. Open Waters is the usual
-// answer; Fair Winds and Monsoon Season take the remaining days, and the
-// origin walks the ORIGINS table evenly. There are no seals on a daily: the
-// day is the difficulty, and every captain gets the same one.
 import { ORIGINS, type OriginId } from "./constants";
 import type { Difficulty } from "./difficulty";
 import { utcDayKey } from "./checkin";

@@ -19,14 +19,9 @@ import {
   unlockedWorkerTypes,
 } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
-import {
-  canPay,
-  phaseLabelFor,
-  rumorQuote,
-  rumorUnitCost,
-} from "@/lib/game/engine";
+import { canPay, phaseLabelFor, rumorQuote } from "@/lib/game/engine";
 import { renderShared } from "@/lib/game/logEntry";
-import { useLocale, tn, localeName } from "@/lib/i18n";
+import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { ITEM_NAMES_ZH, MODULES, PORT_NAMES_ZH } from "@/lib/game/constants";
 import type { PlayerDetailData } from "@/lib/usePlayerDetail";
@@ -52,9 +47,6 @@ import { LOG_RULE, LogWords } from "./GameLogPanel";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import { BookOpen, CloudOff, Eye, Hourglass, Sparkles } from "lucide-react";
 
-// The Navigation Guide and the Trade Strategy Advice are the same book
-// around different text: tier aware copy from src/lib/game/constants.ts,
-// one page per section. One component, two call sites.
 export function TextModal({
   open,
   onOpenChange,
@@ -81,6 +73,19 @@ export function TextModal({
   );
 }
 
+export function rumorOffer(game: GameState, locale: Locale) {
+  if (!game.phase2DemandTags.length) return null;
+  const { paid, free, cost } = rumorQuote(game);
+  const count = paid + free;
+  return {
+    cost,
+    label:
+      locale === "zh"
+        ? `购得${count}条密语，${cost}金币`
+        : `Buy ${count === 1 ? "a rumor" : `${count} rumors`}, ${cost} Gold`,
+  };
+}
+
 export function RumorBoardModal({
   open,
   onOpenChange,
@@ -92,29 +97,18 @@ export function RumorBoardModal({
   game: GameState;
   onBuy: () => void;
 }) {
-  // What one press really buys: Broker's Network makes it two paid rumors and
-  // Ocean Interpreter adds a free one, so the label names the count and the
-  // full price instead of the price of a single rumor.
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const rumor = rumorQuote(game);
-  const rumorCount = rumor.paid + rumor.free;
-  const unit = rumorUnitCost(game);
-  // The Celadon Lantern's free rumor shows as a price below the full one, and
-  // needs no Gold at all.
-  const broke = !canPay(game, unit) && rumor.cost === rumor.paid * unit;
-  // This window covers the slot where the voyage reports a refusal, so the
-  // reason stands here, before the press rather than after it.
-  const refusal =
-    game.phase2DemandTags.length === 0
+  const offer = rumorOffer(game, locale);
+  const refusal = !offer
+    ? zh
+      ? "牙行本回合已无更多密语。"
+      : "The Broker has nothing more to tell this round."
+    : !canPay(game, offer.cost)
       ? zh
-        ? "牙行本回合已无更多密语。"
-        : "The Broker has nothing more to tell this round."
-      : broke
-        ? zh
-          ? "金币不足，买不起密语。"
-          : "You do not have the Gold for a rumor."
-        : null;
+        ? "金币不足，买不起密语。"
+        : "You do not have the Gold for a rumor."
+      : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -124,8 +118,8 @@ export function RumorBoardModal({
           </DialogTitle>
           <DialogDescription>
             {zh
-              ? "花费金币，提前探知交易阶段的需求密语！"
-              : "Spend Gold to learn what the orders will ask for."}
+              ? "每条密语都保证交易阶段有一笔相应的订单，货物和港口与密语一致。"
+              : "Each rumor guarantees an order for the named good at the named port."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -160,8 +154,8 @@ export function RumorBoardModal({
               title={zh ? "尚未有密语揭晓" : "No rumors revealed yet"}
               hint={
                 zh
-                  ? "花费金币，听听牙行的低语。"
-                  : "Spend Gold to listen to the Broker's whispers."
+                  ? "向牙行打听交易阶段的需求。"
+                  : "Ask the Broker about demand at Trade Transaction."
               }
             />
           )}
@@ -178,32 +172,27 @@ export function RumorBoardModal({
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {uiString("close", locale)}
           </Button>
-          <Button variant="gold" disabled={refusal !== null} onClick={onBuy}>
-            🔮{" "}
-            {zh
-              ? `购得${rumorCount}条密语，${rumor.cost}金币`
-              : `Buy ${rumorCount === 1 ? "a rumor" : `${rumorCount} rumors`}, ${rumor.cost} Gold`}
-          </Button>
+          {offer && (
+            <Button variant="gold" disabled={refusal !== null} onClick={onBuy}>
+              🔮 {offer.label}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-/**
- * Host only confirmation before a restart goes out over the wire. A
- * restart resets every captain currently in the harbor back to round one,
- * not just whoever presses the button, and reopens the room to new joins,
- * so it's worth one extra press to make sure that's actually intended.
- */
 export function RestartConfirmModal({
   open,
   solo,
+  rewardsPending,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
   solo: boolean;
+  rewardsPending: boolean;
   onOpenChange: (v: boolean) => void;
   onConfirm: () => void;
 }) {
@@ -226,6 +215,13 @@ export function RestartConfirmModal({
               : zh
                 ? "港内所有船长都将回到第一回合：金币、货物、匠人与船坞升级全部重置。港口同时重新开放，新船长可以再度登船。此操作无法撤销。"
                 : "Every captain currently in this harbor goes back to round one: Gold, cargo, artisans, and ship upgrades all reset. The harbor also reopens, so new captains can join again. This can't be undone."}
+            {rewardsPending && (
+              <strong className="mt-2 block text-vermilion">
+                {zh
+                  ? "请等最终排名公布后再重新开始。现在重开，所有尚未入账的名望经验和功绩都可能丢失。"
+                  : "Wait for the final standings before restarting. Any Renown XP and merits still pending could be lost."}
+              </strong>
+            )}
           </DialogDescription>
         </DialogBody>
         <DialogFooter>
@@ -251,21 +247,18 @@ export function RestartConfirmModal({
   );
 }
 
-/**
- * Asked before a captain walks off a voyage under way. Leaving a solo voyage
- * deletes it, and a crew that has set sail takes nobody back, while the
- * button sits right beside the ones a captain presses every round.
- */
 export function LeaveConfirmModal({
   open,
   solo,
   daily,
+  rewardsPending,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
   solo: boolean;
   daily: boolean;
+  rewardsPending: boolean;
   onOpenChange: (v: boolean) => void;
   onConfirm: () => void;
 }) {
@@ -281,17 +274,21 @@ export function LeaveConfirmModal({
         </DialogHeader>
         <DialogBody>
           <DialogDescription className="mt-0 text-foreground">
-            {solo
-              ? daily
-                ? zh
-                  ? "今日航程只有一次机会，离开后便到此为止。若只想歇一歇，关闭页面即可，航程会为你保留。"
-                  : "Today's voyage is a single attempt, and leaving ends it. To take a break, just close this page: the voyage waits for you."
+            {rewardsPending
+              ? zh
+                ? "请等最终排名公布后再离开。现在离开便无法返回，还可能失去尚未入账的名望经验和功绩。"
+                : "Wait for the final standings before leaving. If you leave now, you cannot return and may lose unrecorded Renown XP and merits."
+              : solo
+                ? daily
+                  ? zh
+                    ? "今日航程只有一次机会，离开后便到此为止。若只想歇一歇，请先保存，再关闭页面。"
+                    : "Today's voyage is a single attempt, and leaving ends it. To take a break, save your progress and close this page."
+                  : zh
+                    ? "离开后，这段航程便到此为止。若只想歇一歇，请先保存，再关闭页面。"
+                    : "Leaving ends this voyage for good. To take a break, save your progress and close this page."
                 : zh
-                  ? "离开后，这段航程便到此为止。若只想歇一歇，关闭页面即可，航程会为你保留。"
-                  : "Leaving ends this voyage for good. To take a break, just close this page: the voyage waits for you."
-              : zh
-                ? "船队已经启航，离开后便无法再登船。其他船长会继续航行。"
-                : "This crew has set sail, so you can't come back aboard once you leave. The others sail on without you."}
+                  ? "船队已经启航，离开后便无法再登船。其他船长会继续航行。"
+                  : "This crew has set sail, so you can't come back aboard once you leave. The others sail on without you."}
           </DialogDescription>
         </DialogBody>
         <DialogFooter>
@@ -324,8 +321,6 @@ export function TutorialModal({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   difficulty: Difficulty;
-  // A Horizon Voyage (and especially a solo one) explains
-  // different systems: Assessments, curios, and no harbor to trade with.
   mode?: VoyageMode;
   solo?: boolean;
 }) {
@@ -382,8 +377,6 @@ function CargoColumn({
   title: string;
   items: string[];
   inventory: Record<string, number>;
-  // Renders each count as a banded label when
-  // showing another captain's hold during an ongoing voyage.
   valueFor?: (count: number) => string;
 }) {
   const { locale } = useLocale();
@@ -405,15 +398,6 @@ function CargoColumn({
   );
 }
 
-/**
- * The "click a collapsed roster bar, see everything" popup. Doubles as a
- * bankrupt captain's spectator window. There's no separate read only
- * board, watching the rest of the room just means opening their popups.
- *
- * Laid out as a profile: an identity header, a headline stat row, then
- * Renown, cargo, artisans, modules and the log as cards that take as many
- * columns as the window has room for.
- */
 export function PlayerDetailModal({
   open,
   onOpenChange,
@@ -433,39 +417,24 @@ export function PlayerDetailModal({
   detail: PlayerDetailData | null | undefined;
   loading: boolean;
   legacy: CaptainLegacySummary | null | undefined;
-  // Viewer's head to head line with this
-  // captain, only present while both share this harbor.
   rival?: RivalStanding | null;
-  // The viewer's own tier and voyage mode. Both are room wide, so they
-  // correctly describe any captain in the harbor without adding either to
-  // the payload; the mode is what opens a Horizon Voyage's
-  // pools on its own leg schedule rather than the classic one.
   difficulty: Difficulty;
   mode: VoyageMode;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const voyageKey = { difficulty, mode };
-  // Only artisans this voyage has actually unlocked, and each group reports
-  // how many are trained. Difficulty is a room property so the viewer's own
-  // tier is authoritative for everyone; the round comes from the subject's own
-  // payload, so a captain a checkpoint behind is still described correctly.
   const workerGroups = detail
     ? unlockedWorkerTypes(voyageKey, detail.round).map((w) => {
         const list = detail.workers?.[w.id] ?? [];
         return {
           icon: w.icon,
-          name: tn(w, "plural", locale),
+          name: tn(w, list.length === 1 ? "label" : "plural", locale),
           list,
-          skilled: list.filter((x) => x.isSkilled).length,
         };
       })
     : [];
 
-  // The request already only reaches a captain
-  // in the same room. While their voyage is ongoing another member sees
-  // banded cargo instead of exact counts, and the artisan, module and log
-  // detail stays private until the voyage ends or they go bankrupt.
   const sight = captureSightFor({
     isSelf: isMe,
     sameRoom: true,
@@ -551,7 +520,6 @@ export function PlayerDetailModal({
             />
           ) : (
             <>
-              {/* Headline: this voyage's numbers, each in its own tile. */}
               <Grid min="7rem" className="gap-2">
                 <StatTile
                   tone="gold"
@@ -574,11 +542,6 @@ export function PlayerDetailModal({
               </Grid>
 
               <div className="pm-flow">
-                {/* Renown is server side, account wide data (see
-                    src/lib/game/legacy.ts), so it's shown independently of
-                    the live cargo/workers/log below, which relies on that
-                    captain's own client relaying it back and can be
-                    unavailable if they've stepped away. */}
                 {legacy && (
                   <CaptainLegacyCard legacy={legacy} compact rival={rival} />
                 )}
@@ -624,8 +587,8 @@ export function PlayerDetailModal({
                     title={zh ? "局部视野" : "Partial Sight"}
                   >
                     {zh
-                      ? "这艘船的航程仍在继续，你只能看到货舱的大致区间，无法看到精确数量。匠人、船只模块与近况日志暂不公开；待对方航程结束或破产后可见全貌。"
-                      : "This voyage is still underway. You can see banded ranges for their cargo, never the exact counts. Artisans, equipped modules and the recent log stay private until their voyage ends or they go bankrupt."}
+                      ? "航程进行中，非空货物仅显示数量区间。对方航程结束或破产后，可查看精确数量、匠人、船只模块与近况日志。"
+                      : "During the voyage, positive cargo counts appear as ranges. Exact counts, artisans, modules and the recent log become visible when this captain finishes or goes bankrupt."}
                   </Notice>
                 ) : (
                   <>
@@ -651,13 +614,18 @@ export function PlayerDetailModal({
                                     key={i}
                                     className="text-xs text-muted-foreground"
                                   >
-                                    {w.task
+                                    {!w.task
                                       ? zh
-                                        ? `正在制作：${localeName(w.task, ITEM_NAMES_ZH, locale)}${w.isSkilled ? " ⭐" : ""}`
-                                        : `Working: ${w.task}${w.isSkilled ? " ⭐" : ""}`
-                                      : zh
-                                        ? `空闲${w.isSkilled ? " ⭐" : ""}`
-                                        : `Idle${w.isSkilled ? " ⭐" : ""}`}
+                                        ? "空闲"
+                                        : "Idle"
+                                      : Object.hasOwn(ITEM_NAMES_ZH, w.task)
+                                        ? zh
+                                          ? `正在制作：${ITEM_NAMES_ZH[w.task]}`
+                                          : `Working: ${w.task}`
+                                        : zh
+                                          ? "制作中"
+                                          : "Working"}
+                                    {w.isSkilled && " ⭐"}
                                   </div>
                                 ))}
                               </div>
@@ -676,19 +644,27 @@ export function PlayerDetailModal({
                         </p>
                       ) : (
                         <ul className="grid gap-1.5">
-                          {detail.equippedModules.map((m) => {
-                            const row = MODULES.find((x) => x.id === m.id);
-                            const name = row ? tn(row, "name", locale) : m.name;
-                            const desc = row ? tn(row, "desc", locale) : m.desc;
+                          {detail.equippedModules.map((m, index) => {
+                            const row = MODULES.find((x) => x.id === m?.id);
+                            if (!row)
+                              return (
+                                <li key={index}>
+                                  {zh
+                                    ? "无法识别此船只模块。"
+                                    : "Unrecognized ship module."}
+                                </li>
+                              );
                             return (
-                              <li key={m.id} className="pm-wrap text-sm">
-                                {m.icon}{" "}
+                              <li key={row.id} className="pm-wrap text-sm">
+                                {row.icon}{" "}
                                 <strong>
-                                  <Term term={m.name}>{name}</Term>
+                                  <Term term={row.name}>
+                                    {tn(row, "name", locale)}
+                                  </Term>
                                 </strong>
                                 {zh ? "：" : ": "}
                                 <span className="text-muted-foreground">
-                                  {desc}
+                                  {tn(row, "desc", locale)}
                                 </span>
                               </li>
                             );
@@ -708,9 +684,7 @@ export function PlayerDetailModal({
                       ) : (
                         <ol className="pm-scroll max-h-[14rem] divide-y divide-border overflow-y-auto">
                           {detail.logs.map((l, i) =>
-                            // A rule of equal signs parts the chapters of
-                            // the ledger, and says nothing here.
-                            LOG_RULE.test(l) ? null : (
+                            typeof l === "string" && LOG_RULE.test(l) ? null : (
                               <li
                                 key={i}
                                 className="py-1 text-xs leading-relaxed break-words whitespace-pre-wrap"

@@ -3,6 +3,7 @@
 import { Crown, Skull } from "lucide-react";
 import { BROKERS_FAVOR_UNLOCK_LEVEL } from "@/lib/game/constants";
 import { merchantRatingForScore } from "@/lib/game/engine";
+import { HOUSE_RALLY_BONUS_PERCENT } from "@/lib/game/houseRally";
 import { meritById } from "@/lib/game/merits";
 import { sealByLevel, sealRenownMultiplier, sealRoman } from "@/lib/game/seals";
 import type { GameState } from "@/lib/game/types";
@@ -46,10 +47,6 @@ export function Endgame({
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // Mirrors the same rank shown in the Captain's Ledger (see
-  // merchantRatingForScore in engine.ts). An impounded ship has
-  // no rank at all, and a default is checked next since it is the one case a
-  // plain score lookup cannot capture on its own.
   const rank = merchantRatingForScore(game.score);
   const rating =
     game.outcome === "impounded"
@@ -58,7 +55,6 @@ export function Endgame({
         ? { icon: "💥", name: uiString("defaulted", locale) }
         : { icon: rank.icon, name: tn(rank, "label", locale) };
   const impounded = game.outcome === "impounded";
-  const mine = voyageResult?.standings.find((s) => s.userId === myUserId);
   const seal = game.seal > 0 ? sealByLevel(game.seal) : undefined;
   return (
     <div className="pm-phase pm-ending">
@@ -116,7 +112,60 @@ export function Endgame({
         )}
       </section>
 
-      {/* Everything this voyage earned, one banner each. */}
+      <VoyageRewards
+        voyageResult={voyageResult}
+        myLegacy={myLegacy}
+        myUserId={myUserId}
+      />
+
+      {game.dailyKey && <DailyResultPanel dayKey={game.dailyKey} />}
+
+      <ActionBar
+        note={
+          isHost
+            ? undefined
+            : zh
+              ? "等待房主重新开始航程…"
+              : "Waiting for the host to restart the voyage…"
+        }
+      >
+        <AdviceButton onClick={onShowTips} />
+        {!game.dailyKey && (
+          <ForwardButton
+            disabled={!isHost}
+            next={
+              voyageResult
+                ? zh
+                  ? "同一港口，新的航程"
+                  : "The same harbor, a new voyage"
+                : zh
+                  ? "等待最终排名公布"
+                  : "Final standings pending"
+            }
+            onClick={onRestart}
+          >
+            {uiString("restart", locale)}
+          </ForwardButton>
+        )}
+      </ActionBar>
+    </div>
+  );
+}
+
+export function VoyageRewards({
+  voyageResult,
+  myLegacy,
+  myUserId,
+}: {
+  voyageResult: VoyageCompleteEvent | null;
+  myLegacy: CaptainLegacySummary | null;
+  myUserId: string;
+}) {
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const mine = voyageResult?.standings.find((s) => s.userId === myUserId);
+  return (
+    <>
       {mine &&
         (mine.crowned ||
           mine.brokersFavorUnlocked ||
@@ -129,8 +178,8 @@ export function Endgame({
                 title={uiString("become_sea_master", locale)}
               >
                 {zh
-                  ? "本港航程中声望最高的船长。"
-                  : "Highest Reputation in this harbor's voyage."}
+                  ? "本港完成航程并有资格获封的船长中，声望最高。"
+                  : "Highest Reputation among eligible captains who completed the voyage."}
               </Award>
             )}
             {mine.brokersFavorUnlocked && (
@@ -203,9 +252,24 @@ export function Endgame({
                       ? `+${mine.xpGained} 名望经验`
                       : `+${mine.xpGained} Renown XP`}
                   </span>
+                  {mine.fleetTriumphBonus !== undefined && (
+                    <Pill tone="gold" className="whitespace-normal">
+                      {zh
+                        ? `同舟凯旋 · 计算名望时声望 +${mine.fleetTriumphBonus}`
+                        : `Fleet Triumph +${mine.fleetTriumphBonus} Reputation for Renown`}
+                    </Pill>
+                  )}
+                  {mine.fleetEnsignPercent !== undefined && (
+                    <Pill tone="teal">
+                      {zh
+                        ? `船旗 +${mine.fleetEnsignPercent}%`
+                        : `Fleet Ensign +${mine.fleetEnsignPercent}%`}
+                    </Pill>
+                  )}
                   {mine.houseRally && (
                     <Pill tone="amber" data-house-rally-bonus>
-                      {zh ? "同源之盟 +10%" : "House Rally +10%"}
+                      {zh ? "同源之盟" : "House Rally"} +
+                      {HOUSE_RALLY_BONUS_PERCENT}%
                     </Pill>
                   )}
                   {mine.ageRenownBonus !== undefined &&
@@ -228,30 +292,7 @@ export function Endgame({
           )}
         </Grid>
       )}
-
-      {game.dailyKey && <DailyResultPanel />}
-
-      <ActionBar
-        note={
-          isHost
-            ? undefined
-            : zh
-              ? "等待房主重新开始航程…"
-              : "Waiting for the host to restart the voyage…"
-        }
-      >
-        <AdviceButton onClick={onShowTips} />
-        {!game.dailyKey && (
-          <ForwardButton
-            disabled={!isHost}
-            next={zh ? "同一港口，新的航程" : "The same harbor, a new voyage"}
-            onClick={onRestart}
-          >
-            {uiString("restart", locale)}
-          </ForwardButton>
-        )}
-      </ActionBar>
-    </div>
+    </>
   );
 }
 

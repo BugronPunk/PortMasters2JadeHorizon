@@ -15,19 +15,10 @@ import {
 } from "lucide-react";
 import { clockTime, cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { translate } from "@/lib/i18n/strings";
 import { uiWords, type Notify } from "@/lib/notice";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 
-/**
- * A self contained chat surface. Three modes: room, messages broadcast to a
- * room channel (socket `chat:room`); lobby, messages broadcast to every
- * captain in the main lobby (socket `chat:lobby`); dm, one to one messages
- * with another user (socket `chat:dm`).
- *
- * The socket is passed in (shared singleton). Initial history is fetched
- * via REST; live messages arrive over the socket.
- */
 export function ChatPanel({
   socket,
   me,
@@ -35,6 +26,7 @@ export function ChatPanel({
   roomId,
   other,
   initialMessages,
+  loading,
   className,
   disabled,
   notify,
@@ -45,30 +37,18 @@ export function ChatPanel({
   roomId?: string;
   other?: PublicUser;
   initialMessages?: ChatMessage[];
+  loading?: boolean;
   className?: string;
-  // Set only for the room mode instance, only
-  // while the host has muted this captain. A muted captain keeps reading
-  // room chat live same as anyone; they just can't post to it until the
-  // voyage ends, which is enforced again server side regardless of this
-  // prop, so a stale client can never actually post past the block.
   disabled?: boolean;
-  // Where a refused message is reported. Only the room mode has any.
   notify?: Notify;
 }) {
   const { locale } = useLocale();
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const [messages, setMessages] = useState<ChatMessage[]>(
     initialMessages ?? [],
   );
   const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
-
-  // Seed with initial messages if they change (e.g. switching DM target, or
-  // the parent's history fetch resolving after this already mounted). Done as
-  // a render time adjustment rather than in an effect: React throws away the
-  // in progress render and immediately rerenders with the new state, instead
-  // of committing one pass and then cascading a second one, which is what an
-  // effect calling setState synchronously does (react-hooks/set-state-in-effect).
+  // A delayed history response can overlap messages already delivered by socket.
   const seedKey = `${mode}:${roomId ?? ""}:${other?.id ?? ""}`;
   const [seed, setSeed] = useState<{
     key: string;
@@ -76,31 +56,28 @@ export function ChatPanel({
   }>({ key: seedKey, source: initialMessages });
   if (seed.key !== seedKey || seed.source !== initialMessages) {
     setSeed({ key: seedKey, source: initialMessages });
-    setMessages(initialMessages ?? []);
+    const history = initialMessages ?? [];
+    if (seed.key !== seedKey) {
+      setInput("");
+      setMessages(history);
+    } else {
+      const known = new Set(history.map((m) => m.id));
+      setMessages([...history, ...messages.filter((m) => !known.has(m.id))]);
+    }
   }
 
-  // Someone reading back through the log stays exactly where they were, and
-  // gets a quiet "New messages" control to return with.
   const { ref, away, onScroll, toBottom } = useStickToBottom<HTMLDivElement>(
     messages,
     seedKey,
   );
-  // How far they had read when they left the newest line, so the way back
-  // only speaks of new messages when there are some.
   const [read, setRead] = useState(messages.length);
   if (!away && read !== messages.length) setRead(messages.length);
 
-  // Live socket listeners.
   useEffect(() => {
     if (!socket) return;
-    // Dedupe against the list itself rather than a separate ref of seen ids.
-    // Returning `prev` untouched for a message already present means React
-    // bails out on the identical reference, so a duplicate costs no rerender.
     const add = (message: ChatMessage) =>
       setMessages((prev) =>
-        prev.some((m) => m.id === message.id)
-          ? prev
-          : [...prev, { ...message, mine: message.sender.id === me.id }],
+        prev.some((m) => m.id === message.id) ? prev : [...prev, message],
       );
     const onRoom = (data: { roomId: string; message: ChatMessage }) => {
       if (mode !== "room" || data.roomId !== roomId) return;
@@ -115,16 +92,12 @@ export function ChatPanel({
       const involvesMe =
         message.sender.id === me.id || message.recipient?.id === me.id;
       if (!involvesMe) return;
-      // Only show if this DM is between me and `other`.
       const otherId = other?.id;
       const peerId =
         message.sender.id === me.id ? message.recipient?.id : message.sender.id;
       if (otherId && peerId !== otherId) return;
       add(message);
     };
-    // Defensive: the disabled prop already hides
-    // the input the moment a mute takes effect, so this should be
-    // unreachable in ordinary use. It only ever fires for a stale client.
     const onMuted = (data: { roomId: string }) => {
       if (mode !== "room" || data.roomId !== roomId) return;
       notify?.({
@@ -147,26 +120,15 @@ export function ChatPanel({
 
   function send() {
     const content = input.trim();
-    // With no line to carry it, the message stays in the field.
-    if (!content || sending || !socket?.connected || !navigator.onLine) return;
-    setSending(true);
+    if (!content || !socket?.connected || !navigator.onLine) return;
+    if (mode === "room" && roomId && !disabled)
+      socket.emit("chat:room", { roomId, content });
+    else if (mode === "lobby") socket.emit("chat:lobby", { content });
+    else if (mode === "dm" && other)
+      socket.emit("chat:dm", { recipientId: other.id, content });
+    else return;
     toBottom();
-    let sent = false;
-    try {
-      if (mode === "room" && roomId) {
-        socket.emit("chat:room", { roomId, content });
-        sent = true;
-      } else if (mode === "lobby") {
-        socket.emit("chat:lobby", { content });
-        sent = true;
-      } else if (mode === "dm" && other) {
-        socket.emit("chat:dm", { recipientId: other.id, content });
-        sent = true;
-      }
-      if (sent) setInput("");
-    } finally {
-      setSending(false);
-    }
+    setInput("");
   }
 
   const emptyTitle =
@@ -183,7 +145,12 @@ export function ChatPanel({
           aria-label={mode === "dm" ? t("direct_messages") : t("harbor_chat")}
           className="pm-scroll pm-fades h-full space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-3"
         >
-          {messages.length === 0 ? (
+          {loading && messages.length === 0 ? (
+            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+              {locale === "zh" ? "加载中…" : "Loading…"}
+            </div>
+          ) : messages.length === 0 ? (
             <EmptyState
               icon={MessageCircle}
               title={emptyTitle}
@@ -266,8 +233,7 @@ export function ChatPanel({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              // Enter also accepts a word from a Chinese or Japanese keyboard,
-              // which must not send the half written line around it.
+              // Let Enter commit the IME composition before it sends a message.
               if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -276,7 +242,9 @@ export function ChatPanel({
             }}
             placeholder={
               mode === "dm"
-                ? `${t("send")} ${other?.displayName ?? ""}…`
+                ? locale === "zh"
+                  ? `给${other?.displayName ?? ""}发私信…`
+                  : `Message ${other?.displayName ?? ""}…`
                 : t("message_harbor")
             }
             maxLength={1000}
@@ -286,14 +254,10 @@ export function ChatPanel({
           <Button
             size="icon"
             onClick={send}
-            disabled={!input.trim() || sending}
+            disabled={!input.trim()}
             aria-label={locale === "zh" ? "发送消息" : "Send message"}
           >
-            {sending ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <SendHorizontal />
-            )}
+            <SendHorizontal />
           </Button>
         </div>
       )}

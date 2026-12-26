@@ -1,14 +1,3 @@
-// Integration test: drives a full voyage end to end through the real
-// phase transition functions (startBoonDrafting -> selectBoon ->
-// startPhase1 -> ... -> endRound -> ...) on each of the three difficulty
-// tiers, the way a live room actually calls them. Unlike unit.game.ts and
-// effects.audit.ts, which each test one function in isolation, this
-// verifies the whole engine stays wired together correctly: content pools
-// only ever offer what the round has unlocked, charter banners and
-// mandates land on the exact scheduled rounds, and a full voyage runs
-// start to finish (or fails honestly, bankrupt, without crashing).
-//
-// Run with: npx tsx scripts/tests/integration.voyage.ts
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
   suite,
@@ -34,11 +23,19 @@ import {
   unlockedResourceDraw,
 } from "../../src/lib/game/pools";
 import {
+  beginVoyage,
+  boonDraftPool,
+  moduleDraftPool,
+  raidChance,
+  upgradeShip,
   selectBoon,
   purchaseCard,
   getCardFinalCost,
   completePhase1,
   completeBarterPhase,
+  callBrokersFavor,
+  planDeliveries,
+  quoteOrder,
   startPhase2,
   completeOrder,
   completePhase2,
@@ -55,8 +52,10 @@ import {
 } from "../../src/lib/game/engine";
 import { COMMODITIES, MODULES } from "../../src/lib/game/constants";
 import { startPhase1 } from "../../src/lib/game/engine/market";
+import { renownStartingGoldBonus } from "../../src/lib/game/legacy";
 import {
   createInitialGameState,
+  normalizeHorizonFields,
   type GameContext,
   type GameState,
 } from "../../src/lib/game/types";
@@ -135,9 +134,6 @@ function playRound(
     const cost = getCardFinalCost(state, card);
     if (state.money - cost >= RESERVE) purchaseCard(state, card.id, logs);
   }
-  completePhase1(state, logs); // -> barter
-  completeBarterPhase(state, [], logs); // -> worker_mgmt
-
   if (
     state.money >= state.intelCost + RESERVE &&
     state.phase2DemandTags.length
@@ -145,6 +141,8 @@ function playRound(
     purchaseIntel(state, logs);
   }
 
+  completePhase1(state, logs); // -> barter
+  completeBarterPhase(state, [], logs); // -> worker_mgmt
   startPhase2(state, roundCtx, logs); // -> phase 2
   const hadMandate = state.customerCards.some((o) => o.isMandate);
   assertEqual(
@@ -343,6 +341,63 @@ test("fair_winds never opens a charter and never sees tier1/2 goods", () => {
 // the right moments across a live voyage).
 suite("open_waters and monsoon schedule fidelity");
 
+test("all six Classic Mandates pay their stated net once, including with Silk Road Monopoly", () => {
+  const commissions = [
+    ["Quanzhou Port", { Silk: 4, Tea: 3 }, 135, 14],
+    ["Yangzhou Port", { Brocade: 2, Sachet: 1 }, 260, 6],
+    ["Hangzhou Port", { "Cotton Clothes": 2, Brocade: 2, Sachet: 2 }, 420, 12],
+  ] as const;
+  for (const [difficulty, schedule] of [
+    [
+      "open_waters",
+      [
+        [4, 0],
+        [8, 1],
+        [12, 2],
+      ],
+    ],
+    [
+      "monsoon",
+      [
+        [6, 1],
+        [12, 2],
+        [16, 2],
+      ],
+    ],
+  ] as const) {
+    for (const [round, index] of schedule) {
+      const [port, goods, reward, freight] = commissions[index];
+      for (const monopoly of [false, true]) {
+        const s = createInitialGameState(0, 1, 0, difficulty);
+        if (monopoly) {
+          s.shipLevel = 1;
+          equipModule(s, moduleById("silk_monopoly"), null, []);
+        }
+        snapToCheckpoint(s, ctx, round, "2", []);
+        const order = s.customerCards[0];
+        assert(!!order.isMandate && !order.isLevy, "optional headline order");
+        assertEqual(order.demandPort, port, "mandate destination");
+        const net = monopoly ? (reward * 120) / 100 : reward - freight;
+        const quote = quoteOrder(s, order);
+        assertEqual(quote.net, net, "net shown before delivery");
+        assertEqual(quote.vat, 0, "no VAT, including on finished goods");
+        // Give enough stock to pay twice so a duplicate cannot pass by
+        // accident because the first delivery emptied the hold.
+        for (const [good, n] of Object.entries(goods))
+          s.inventory[good] = 2 * n;
+        const before = s.money;
+        completeOrder(s, order.id, []);
+        completeOrder(s, order.id, []);
+        assertEqual(s.orderCount, 1, "one delivery");
+        assertEqual(s.money - before, net, "Gold paid");
+        assertEqual(s.score, net, "Reputation earned");
+        for (const [good, n] of Object.entries(goods))
+          assertEqual(s.inventory[good], n, `${good} delivered`);
+      }
+    }
+  }
+});
+
 test("open_waters opened its charter on rounds 4 and 8 during the simulated voyage", () => {
   const charterRounds = openWatersReport.rounds
     .filter((r) => r.charterOpened)
@@ -377,6 +432,7 @@ suite("corrupt broker (Monsoon only)");
 
 test("a corrupt roll leaks position and raises raid risk on Monsoon, and only on Monsoon", () => {
   const s = createInitialGameState(0, 1, 0, "monsoon");
+  s.phase = 1;
   s.phase2DemandTags = ["Hemp"];
   s.money = 100;
   s.seedBase = seedBaseForRoll(s, "rumor:0", (r) => r < 0.3, 2);
@@ -384,6 +440,7 @@ test("a corrupt roll leaks position and raises raid risk on Monsoon, and only on
   assert(s.brokerTippedPirates, "corrupt roll should flag the leak on Monsoon");
 
   const s2 = createInitialGameState(0, 1, 0, "monsoon");
+  s2.phase = 1;
   s2.phase2DemandTags = ["Hemp"];
   s2.money = 100;
   s2.seedBase = seedBaseForRoll(s2, "rumor:0", (r) => r >= 0.3, 2);
@@ -392,6 +449,7 @@ test("a corrupt roll leaks position and raises raid risk on Monsoon, and only on
 
   for (const diff of ["fair_winds", "open_waters"] as const) {
     const s3 = createInitialGameState(0, 1, 0, diff);
+    s3.phase = 1;
     s3.phase2DemandTags = ["Hemp"];
     s3.money = 100;
     // This seed's corruption draw would tip the pirates on Monsoon.
@@ -403,6 +461,7 @@ test("a corrupt roll leaks position and raises raid risk on Monsoon, and only on
 
 test("the corrupt broker's leak still delivers the true, guaranteed rumor, never withheld", () => {
   const s = createInitialGameState(0, 1, 0, "monsoon");
+  s.phase = 1;
   s.phase2DemandTags = ["Hemp", "Silk"];
   s.money = 100;
   s.seedBase = seedBaseForRoll(s, "rumor:0", (r) => r < 0.3, 2);
@@ -412,12 +471,23 @@ test("the corrupt broker's leak still delivers the true, guaranteed rumor, never
     1,
     "the rumor is delivered regardless of the corruption roll",
   );
+  completePhase1(s, []);
+  completeBarterPhase(s, [], []);
+  startPhase2(s, ctx, []);
+  const intel = s.revealedIntel[0];
+  const order = claimedCard(s, intel.orderId);
+  assertEqual(order.demandPort, intel.port, "leaked rumor port");
+  assert(
+    order.resources.some((g) => g.type === intel.item),
+    "leaked rumor good",
+  );
 });
 
 test("a corrupt leak raises this round's raid chance by exactly brokerCorruptionRisk, once", () => {
   const s = createInitialGameState(0, 1, 0, "monsoon");
   s.currentRound = 1;
-  s.phase2DemandTags = ["Hemp"];
+  s.phase = 1;
+  s.phase2DemandTags = ["Hemp", "Silk"];
   s.money = 200;
   const base = pirateChanceFor("monsoon", 1, 16); // 0.28
   const leaked = base + 0.08; // brokerCorruptionRisk
@@ -425,10 +495,15 @@ test("a corrupt leak raises this round's raid chance by exactly brokerCorruption
   // the base and leaked chances, proving the bump is actually applied.
   s.seedBase = seedBaseWhere(s, [
     { stream: "rumor:0", draw: 2, predicate: (r) => r < 0.3 },
+    { stream: "rumor:1", draw: 2, predicate: (r) => r < 0.3 },
     { stream: "raid", predicate: (r) => r > base && r < leaked },
   ]);
   purchaseIntel(s, []);
   assert(s.brokerTippedPirates, "precondition: leak happened");
+  purchaseIntel(s, []);
+  assertEqual(s.revealedIntel.length, 2, "both rumors arrived");
+  assertEqual(raidChance(s), leaked, "two rumors only increase risk once");
+  s.phase = 3;
   resolvePirateAttack(s, []);
   assertEqual(
     s.money,
@@ -440,6 +515,70 @@ test("a corrupt leak raises this round's raid chance by exactly brokerCorruption
 // A captain joining mid voyage (snapToCheckpoint) should land on a fully
 // formed phase with the room's actual difficulty content, not round 1's.
 suite("late joiner (snapToCheckpoint)");
+
+test("each Classic checkpoint restores its boards, odds and starting stake at every charter", () => {
+  // Independent difficulty schedule. One fresh arrival at
+  // every checkpoint, through the +60 Renown cap and one level beyond.
+  const phases = [5, 1, "barter", "worker_mgmt", 2, 3, 4] as const;
+  for (const [difficulty, last, gold, unlocks, raids, mandates] of [
+    ["fair_winds", 8, 100, [], [20, 20], {}],
+    ["open_waters", 12, 100, [4, 8], [22, 30], { 4: 135, 8: 260, 12: 420 }],
+    ["monsoon", 16, 90, [6, 11], [28, 38], { 6: 260, 12: 420, 16: 420 }],
+  ] as const) {
+    for (let round = 1; round <= last; round++) {
+      const tier = unlocks.filter((r) => r <= round).length;
+      const cards = [6, 8, difficulty === "monsoon" ? 11 : 10][tier];
+      const mandate = (mandates as Partial<Record<number, number>>)[round];
+      for (let level = 1; level <= 22; level++) {
+        const seedBase = `classic-late:${level}`;
+        for (const phase of phases) {
+          const where = `${difficulty} R${round} L${level} phase ${phase}`;
+          const s = createInitialGameState(
+            renownStartingGoldBonus(level),
+            level,
+            1,
+            difficulty,
+            { seedBase },
+          );
+          snapToCheckpoint(s, { seedBase }, round, String(phase), []);
+          const saved = JSON.stringify(s);
+          const g = JSON.parse(saved) as GameState;
+          normalizeHorizonFields(g, { mode: "classic" });
+          assertEqual(JSON.stringify(g), saved, `${where} reload`);
+          assertEqual(g.phase, phase, where);
+          assertEqual(g.currentRound, round, where);
+          assertEqual(g.money, gold + Math.min(60, (level - 1) * 3), where);
+          assertEqual(
+            raidChance(g),
+            raids[round <= last / 2 ? 0 : 1] / 100,
+            where,
+          );
+          if (phase === 5) {
+            assertEqual(g.boonChoices.length, 3, where);
+            assertEqual(boonDraftPool(g).offerable, 9 + 4 * tier, where);
+          } else if (phase === 1) {
+            assertEqual(g.resourceCards.length, cards, where);
+          } else if (phase === 2) {
+            assertEqual(
+              g.customerCards.length,
+              cards + Number(mandate !== undefined),
+              where,
+            );
+            assertEqual(
+              g.customerCards.find((c) => c.isMandate)?.reward,
+              mandate,
+              where,
+            );
+          } else if (phase === 4) {
+            assertEqual(moduleDraftPool(g).offerable, 9 + 4 * tier, where);
+            skipUpgrade(g, []);
+            assertEqual(g.phase, round === last ? "endgame" : 5, where);
+          }
+        }
+      }
+    }
+  }
+});
 
 test("snapping to round 9 of an open_waters voyage yields tier2 content, not tier0", () => {
   const s = createInitialGameState(0, 1, 0, "open_waters");
@@ -495,6 +634,7 @@ suite("Broker's Whisper one to one");
 
 function whisperState(round = 1): GameState {
   const s = createInitialGameState(0, 1, 0, "fair_winds");
+  s.phase = 1;
   s.currentRound = round;
   return s;
 }
@@ -670,6 +810,107 @@ test("with Ocean Interpreter, a free rumor still arrives when the second paid on
 
 suite("port boards deal each open port once before any repeats");
 
+test("Whispers and a Favor use distinct available ports without redrawing orders", () => {
+  for (const tips of ["one", "all", "farsight"] as const) {
+    for (let n = 0; n < 32; n++) {
+      const seedBase = `whisper-ports:${n}`;
+      const game = createInitialGameState(0, 5, 0, "fair_winds", {
+        mode: "horizon",
+        seedBase,
+      });
+      if (tips === "farsight") game.modifierFlags.free_intel = 1;
+      startPhase1(game, { seedBase }, []);
+      const plain = structuredClone(game);
+      plain.revealedIntel = [];
+      startPhase2(plain, { seedBase }, []);
+      const buying = tips === "one" ? 1 : game.phase2DemandTags.length;
+      for (let i = 0; i < buying; i++) purchaseIntel(game, []);
+      const saved: GameState = JSON.parse(JSON.stringify(game));
+      const promised = saved.revealedIntel.map((tip) => tip.port);
+      assertEqual(
+        promised.length,
+        buying + Number(tips === "farsight"),
+        "all tips received",
+      );
+      assertEqual(
+        new Set(promised).size,
+        promised.length,
+        `${seedBase} promised ports`,
+      );
+      startPhase2(saved, { seedBase }, []);
+      for (const tip of saved.revealedIntel) {
+        const card = claimedCard(saved, tip.orderId);
+        assertEqual(card.demandPort, tip.port, "promised port");
+        assertEqual(card.resources[0].type, tip.item, "promised goods");
+      }
+      for (const card of saved.customerCards.slice(promised.length)) {
+        const unchanged = {
+          ...plain.customerCards[card.id],
+          demandPort: card.demandPort,
+        };
+        assertEqual(
+          JSON.stringify(card),
+          JSON.stringify(unchanged),
+          "same seeded ticket",
+        );
+      }
+      const ports = () =>
+        new Set(saved.customerCards.map((card) => card.demandPort)).size;
+      assertEqual(ports(), 6, `${seedBase} distinct buyers (${tips})`);
+      callBrokersFavor(saved, "Hemp", 1, []);
+      assertEqual(ports(), 7, `${seedBase} Favor uses a remaining port`);
+    }
+  }
+});
+
+test("a saved pair of promises at the same port is still honored", () => {
+  const s = whisperState();
+  s.revealedIntel = [
+    { item: "Hemp", port: "Wenzhou Port" },
+    { item: "Tea", port: "Wenzhou Port" },
+  ];
+  startPhase2(s, ctx, []);
+  for (const tip of s.revealedIntel) {
+    const card = claimedCard(s, tip.orderId);
+    assertEqual(card.demandPort, "Wenzhou Port", "original destination");
+    assertEqual(card.resources[0].type, tip.item, "promised goods");
+  }
+});
+
+test("Empty Gourd needs enough cargo for the entire order before it quotes a bonus", () => {
+  const s = createInitialGameState(0, 9, 0, "open_waters", { mode: "horizon" });
+  s.phase = 2;
+  s.curios = ["empty_gourd"];
+  s.inventory.Hemp = 2;
+  s.inventory.Tea = 0;
+  const card = {
+    id: 0,
+    demandPort: "Hakata Port",
+    isProductOrder: false,
+    totalItems: 4,
+    reward: 45,
+    resources: [
+      { type: "Hemp", required: 2 },
+      { type: "Tea", required: 2 },
+    ],
+  };
+  s.customerCards = [card];
+  assertEqual(quoteOrder(s, card).payout, 45, "short Tea despite exact Hemp");
+  completeOrder(s, card.id, []);
+  assertEqual(s.inventory.Hemp, 2, "a rejected order cannot empty the hold");
+  s.inventory.Tea = 3;
+  assertEqual(quoteOrder(s, card).payout, 49, "now the sale empties Hemp");
+  completeOrder(s, card.id, []);
+  assertEqual(s.roundRevenue, 49, "the promised bonus was paid");
+  s.inventory.Hemp = 2;
+  s.inventory.Tea = 3;
+  assertEqual(
+    quoteOrder(s, card).payout,
+    45,
+    "a delivered order is no longer eligible",
+  );
+});
+
 test("purchase and trade boards show min(cards, open ports) distinct ports, and each port prices its goods a Gold off or on", () => {
   for (const difficulty of ["fair_winds", "open_waters", "monsoon"] as const) {
     for (const mode of ["classic", "horizon"] as const) {
@@ -728,6 +969,120 @@ test("purchase and trade boards show min(cards, open ports) distinct ports, and 
     }
   }
 });
+
+suite("delivery forecast");
+
+test("marked sales add revenue, freight and VAT to the ledger without revealing rolls", () => {
+  for (const rolls of [false, true]) {
+    const s = createInitialGameState(0, 5, 0, "open_waters", {
+      seedBase: "orders6",
+    });
+    s.phase = 2;
+    s.roundRevenue = 12;
+    s.roundCosts = 20;
+    s.vatPaid = 3;
+    s.inventory.Brocade = 2;
+    if (rolls) {
+      s.shipLevel = 2;
+      equipModule(s, moduleById("salvage_crane"), null, []);
+      equipModule(s, moduleById("tax_evasion"), null, []);
+    }
+    s.customerCards = [
+      {
+        id: 0,
+        demandPort: "Hangzhou Port",
+        isProductOrder: true,
+        totalItems: 2,
+        resources: [{ type: "Brocade", required: 2 }],
+        reward: 180,
+      },
+      {
+        id: 1,
+        demandPort: "Wenzhou Port",
+        isProductOrder: false,
+        totalItems: 2,
+        resources: [{ type: "Tea", required: 2 }],
+        reward: 35,
+        isBrokerFavor: true,
+      },
+    ];
+    const before = JSON.stringify(s);
+    const { after } = planDeliveries(s, [0, 0, 1], "broker");
+    assertEqual(
+      JSON.stringify(s),
+      before,
+      "marks leave the live ledger untouched",
+    );
+    // Each Brocade pays 90 less 2 VAT on its 54 margin, or 1 with the Ledger.
+    // The Favor pays 35 less a 3 Gold cut reduced to 2 in the Broker's Age.
+    const vat = rolls ? 2 : 4;
+    const sales = 180 - vat + 33;
+    assertEqual(after.roundRevenue, 12 + sales, "net sales before freight");
+    assertEqual(after.roundCosts, 30, "two minimum freight charges");
+    assertEqual(after.vatPaid, 3 + vat, "VAT across the voyage");
+    assertEqual(after.money, s.money + sales - 10, "no early refund or audit");
+    assert(
+      after.customerCards.every((o) => !o.receipt),
+      "no paid tickets yet",
+    );
+    for (const id of [0, 1]) completeOrder(s, id, [], "broker");
+    // On this seed both sales refund freight and trigger an audit when equipped.
+    assertEqual(s.roundRevenue, after.roundRevenue, "revenue as forecast");
+    assertEqual(s.vatPaid, after.vatPaid, "VAT as forecast");
+    assertEqual(
+      s.roundCosts,
+      rolls ? 20 : 30,
+      "only actual refunds reduce costs",
+    );
+    assertEqual(
+      s.money,
+      after.money - (rolls ? 30 : 0),
+      "only actual rolls change proceeds",
+    );
+  }
+});
+
+suite("stale voyage controls");
+
+for (const mode of ["classic", "horizon"] as const) {
+  test(`${mode} ignores a second start after the first decision is dealt`, () => {
+    const s = createInitialGameState(0, 1, 0, "open_waters", { mode });
+    const logs: LogLine[] = [];
+    beginVoyage(s, ctx, logs);
+    const before = JSON.stringify([s, logs]);
+    beginVoyage(s, ctx, logs);
+    assert(JSON.stringify([s, logs]) === before, "restarted the voyage");
+  });
+
+  test(`${mode} keeps completed orders on a repeated trade transition`, () => {
+    const s = createInitialGameState(0, 1, 0, "monsoon", { mode });
+    const logs: LogLine[] = [];
+    snapToCheckpoint(s, ctx, 3, "2", logs);
+    const order = s.customerCards[0];
+    for (const good of order.resources) s.inventory[good.type] = 100;
+    completeOrder(s, order.id, logs);
+    assert(s.completedOrders.includes(order.id), "order was filled");
+    const before = JSON.stringify([s, logs]);
+    startPhase2(s, ctx, logs);
+    assert(JSON.stringify([s, logs]) === before, "reopened the trade board");
+  });
+
+  for (const round of [1, 8]) {
+    test(`${mode} closes the round exactly once at shipyard ${round}`, () => {
+      const s = createInitialGameState(0, 1, 0, "fair_winds", { mode });
+      const logs: LogLine[] = [];
+      snapToCheckpoint(s, ctx, round, "4", logs);
+      skipUpgrade(s, logs, ctx);
+      assertEqual(s.currentRound, round + 1, "advanced");
+      assertEqual(s.gameOver, round === 8, "terminal round");
+      const before = JSON.stringify([s, logs]);
+      skipUpgrade(s, logs, ctx);
+      assert(JSON.stringify([s, logs]) === before, "skipped another round");
+      upgradeShip(s, logs);
+      assert(JSON.stringify([s, logs]) === before, "bought a late upgrade");
+    });
+  }
+}
 
 const ok = summary();
 process.exit(ok ? 0 : 1);

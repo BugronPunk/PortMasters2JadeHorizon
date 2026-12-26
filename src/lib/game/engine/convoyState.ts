@@ -1,52 +1,33 @@
-// The client side Gold effects of backing
-// and settling a convoy venture. The venture's own math (contribution
-// caps, deadline windows, payout rates) is pure and already lives in
-// ../convoy.ts; this file is only the part that moves money.
+import type { VentureOutcome } from "../convoy";
 import type { LogLine } from "../logEntry";
 import type { GameState } from "../types";
+import { claimTradeReceipt, escrowGold } from "../trade";
 
-// Escrows a contribution immediately, the
-// same moment barter posting escrows an offer (see postBarterOffer) rather
-// than waiting for the venture to actually resolve. The server (see
-// src/server/realtime/ventures.ts) is the one authority on whether this contribution
-// actually landed (a venture that filled or expired between the click and
-// the server's response never reaches this call at all), so this only ever
-// runs once the server has already confirmed the contribution was accepted.
 export function contributeToVenture(
   state: GameState,
   amount: number,
   logs: LogLine[],
+  ventureId?: string,
+  total?: number,
 ) {
-  if (amount <= 0) return;
-  if (state.money < amount) {
-    logs.push({
-      key: "convoy.needGold",
-      params: { need: amount, have: state.money },
-    });
-    return;
-  }
-  state.money -= amount;
-  logs.push({ key: "convoy.backed", params: { gold: amount } });
+  escrowGold(
+    state,
+    amount,
+    logs,
+    "convoy",
+    ventureId && `stake:${ventureId}:${total}`,
+  );
 }
 
-// The payout side, for any of three outcomes.
-// Fired once per contributor, by the server, the moment a venture resolves:
-// "filled" (amount is this contributor's proportional share of targetGold
-// times CONVOY_VENTURE_PAYOUT_MULTIPLIER), "failed" (amount is
-// CONVOY_VENTURE_FAILURE_REFUND_RATE of what they originally put in, their
-// own venture ran out its own deadline round short of target), or
-// "destroyed" (amount is their full original contribution back, untouched:
-// a different venture in the same harbor reached its target first and
-// claimed this voyage's one shared chance, so this one never got to run its
-// own course and nobody who backed it is penalized for that). Only one
-// venture can ever end "filled" in a single voyage; see venture:post and
-// venture:contribute in src/server/realtime/ventures.ts for where that's enforced.
 export function receiveVentureSettlement(
   state: GameState,
   amount: number,
   logs: LogLine[],
-  outcome: "filled" | "failed" | "destroyed",
+  outcome: VentureOutcome,
+  ventureId?: string,
 ) {
+  if (!Number.isSafeInteger(amount) || amount < 1) return;
+  if (ventureId && !claimTradeReceipt(state, `venture:${ventureId}`)) return;
   state.money += amount;
   logs.push({
     key:

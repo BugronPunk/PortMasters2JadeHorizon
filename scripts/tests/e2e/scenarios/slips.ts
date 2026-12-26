@@ -1,8 +1,3 @@
-// What happens when a hand slips or the harbor goes quiet: a button pressed
-// twice, a shortcut struck behind an open window, a phone turned in the
-// middle of a conversation, a word still being composed, a line that drops.
-// Each of these once did something the captain never asked for, and none of
-// them shows in a scenario that does everything in order.
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

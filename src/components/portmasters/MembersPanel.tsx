@@ -14,16 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Check, Crown, Skull, Volume2, VolumeX } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
-import { uiString } from "@/lib/i18n/strings";
+import { colon, translate } from "@/lib/i18n/strings";
 import { phaseLabelFor } from "@/lib/game/engine";
 import type { ReadyState } from "@/lib/usePhaseSync";
 import type { GameState } from "@/lib/game/types";
 
-/**
- * The one list of everyone aboard: what step they are on, their Gold and
- * Reputation, and a check once they are ready for the next step. Click a row
- * to open the full detail popup (cargo, workers, log) in GameModals.tsx.
- */
 export function MembersPanel({
   socket,
   roomId,
@@ -44,7 +39,7 @@ export function MembersPanel({
   ready: ReadyState | null;
 }) {
   const { locale } = useLocale();
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const fallback = useRoomRoster(
     roster ? null : socket,
     roomId,
@@ -55,9 +50,6 @@ export function MembersPanel({
   const [systemNotes, setSystemNotes] = useState<string[]>([]);
   const viewerIsHost = me.id === hostId;
 
-  // The room channel itself is joined (and rejoined on every reconnect)
-  // from GameRoom.tsx, since that needs to happen exactly once per
-  // connection regardless of which panels happen to be mounted.
   useEffect(() => {
     if (!socket) return;
     const onSystem = (data: { roomId: string; content: string }) => {
@@ -66,15 +58,7 @@ export function MembersPanel({
     };
     socket.on("room:system", onSystem);
     return () => {
-      // IMPORTANT: detach the listener only. Do not emit "room:leave" here.
-      // That event does exist and is genuinely used, but only from
-      // handleLeave in GameRoom.tsx, for a deliberate departure. This cleanup
-      // runs on any unmount (a tab switch, a rerender under a different
-      // key), when the captain has not left at all, and dropping the channel
-      // then would silently break every later room scoped event (ready votes,
-      // status broadcasts, barter, aid) with no error and no recovery short
-      // of a full reload. Switching rooms needs nothing here either: the
-      // server's own "room:join" leaves the previous channel for you.
+      // Only GameRoom manages room membership. Changing tabs must keep the socket joined.
       socket.off("room:system", onSystem);
     };
   }, [socket, roomId]);
@@ -82,8 +66,6 @@ export function MembersPanel({
   const sorted = sortRosterByStanding(members, statuses, me.id);
 
   const latestNote = systemNotes[systemNotes.length - 1];
-  // The server writes these notices once, for the whole room;
-  // each reader meets them in their own tongue here.
   const latestNoteText = latestNote
     ? localizeServerText(latestNote, locale)
     : undefined;
@@ -123,9 +105,6 @@ export function MembersPanel({
               >
                 <Avatar hue={m.avatarHue} name={m.displayName} size={44} />
                 <span className="min-w-0 flex-1">
-                  {/* The name is running text with its marks after it, so a
- long one takes a second line instead of losing its
- end. */}
                   <span className="pm-wrap pm-crew-called">
                     {m.displayName}
                     {isHost && (
@@ -168,7 +147,6 @@ export function MembersPanel({
                     <Skull aria-hidden /> {t("bankrupt_title")}
                   </Pill>
                 ) : (
-                  // A captain who has not been heard from has no figures yet.
                   st && (
                     <span className="pm-crew-figures pm-num">
                       <span>
@@ -185,8 +163,6 @@ export function MembersPanel({
                   )
                 )}
               </button>
-              {/* Host only, never on my own row:
- the host can mute anyone else, never themselves. */}
               {viewerIsHost && !isMe && (
                 <Button
                   variant="secondary"
@@ -199,7 +175,7 @@ export function MembersPanel({
                     })
                   }
                   title={isMuted ? t("unmute_captain") : t("mute_captain")}
-                  aria-label={`${isMuted ? t("unmute_captain") : t("mute_captain")}: ${m.displayName}`}
+                  aria-label={`${isMuted ? t("unmute_captain") : t("mute_captain")}${colon(locale)}${m.displayName}`}
                 >
                   {isMuted ? <Volume2 /> : <VolumeX />}
                 </Button>
@@ -220,9 +196,6 @@ export function MembersPanel({
         )}
       </ul>
 
-      {/* The latest word from the harbor itself: who came, who left, what
-          changed. It holds its line even when there is nothing to say, so
-          the roster never jumps. */}
       <p
         role="status"
         data-quiet={latestNoteText ? undefined : ""}

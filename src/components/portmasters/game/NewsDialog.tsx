@@ -20,13 +20,6 @@ import { EmptyState } from "../shared";
 
 type Kind = "all" | "ledger" | "chat";
 
-/**
- * Everything that came up during this session, newest first, under the round
- * it happened in. A line of the ledger is one line here, with nothing around
- * it, and only a message says who it is from. What arrived since the window
- * was last open has a dot beside it. Only one of these ever shows over the
- * table at a time (NotificationCenter.tsx); this is where the rest are.
- */
 export function NewsDialog({
   open,
   onOpenChange,
@@ -98,7 +91,6 @@ export function NewsDialog({
                 </h3>
                 <ul>
                   {news.map((n, k) => {
-                    // The time stands once for everything of the same minute.
                     const time = clockTime(n.at, locale);
                     const above = news[k - 1] ?? rounds[i - 1]?.news.at(-1);
                     const again = above && clockTime(above.at, locale) === time;
@@ -123,7 +115,6 @@ export function NewsDialog({
                         </time>
                       </>
                     );
-                    // Only a message that leads somewhere is a button.
                     return (
                       <li key={n.id} data-unread={n.unread || undefined}>
                         {n.onActivate ? (

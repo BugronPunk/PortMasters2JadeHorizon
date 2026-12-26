@@ -7,6 +7,15 @@ import type { Socket } from "socket.io-client";
 import type { GameContext, GameState } from "@/lib/game/types";
 import {
   beginVoyage,
+  completeBarterPhase,
+  completePhase1,
+  completePhase2,
+  finishSettlement,
+  selectBoon,
+  setSail,
+  skipBoon,
+  skipUpgrade,
+  startPhase2,
   restartGame,
   tallyPurchasesByResource,
   applyHarborPulse,
@@ -19,12 +28,44 @@ import {
 import { api } from "@/lib/api";
 import { checkpointRank } from "@/lib/game/checkpoint";
 import {
+  alignFleetAssessments,
+  applyFleetEnsignEffects,
   rememberFleetAdvance,
   withFleetAdvance,
   type FleetAdvanceFields,
 } from "@/lib/game/fleet";
 
-export type ReadyState = {
+type Advance = FleetAdvanceFields & {
+  round: number;
+  phase: string;
+  harborPulse?: Record<string, number>;
+};
+
+type Launch = {
+  fleetChartered?: boolean;
+  fleetStartPenalty?: number;
+};
+
+// A captain can spend Gold on the first chart before the separate Fleet
+// subscription replies. Apply the charter with the Origin in one transition.
+export function beginRoomVoyage(
+  game: GameState,
+  ctx: GameContext,
+  logs: LogLine[],
+  roomId: string,
+  launch: Launch,
+) {
+  if (game.phase !== 0 || game.gameOver) return;
+  beginVoyage(game, ctx, logs);
+  if (!launch.fleetChartered || game.mode !== "horizon" || game.solo) return;
+  alignFleetAssessments(game, roomId, logs);
+  if (launch.fleetStartPenalty)
+    applyFleetEnsignEffects(game, { startPenalty: launch.fleetStartPenalty });
+}
+
+export type ReadyState = Launch & {
+  voyageEpoch: number;
+  lastAdvance?: Advance;
   round: number;
   phase: string;
   readyUserIds: string[];
@@ -32,15 +73,59 @@ export type ReadyState = {
   harborPulse?: Record<string, number>;
 };
 
-// The shared checkpoint ranking (src/lib/game/checkpoint.ts), used on the
-// client to detect when we've fallen behind the room's synchronized
-// checkpoint so we can catch up.
+function hasVote(g: GameState): boolean {
+  return (
+    !g.solo &&
+    !g.gameOver &&
+    g.pendingReady?.round === g.currentRound &&
+    g.pendingReady.phase === String(g.phase)
+  );
+}
 
-// The longest a fleet captain's vote waits for their save to land.
-const SAVE_BEFORE_VOTE_MS = 2000;
+// A reload loses the click handler, but the captain's vote travels with
+// the save. Purchases and deliveries were already committed before voting.
+// The only choice left to apply on advance is the specific Boon.
+export function restoredTransition(
+  g: GameState,
+  ctx: GameContext,
+): Parameters<Act>[0] | null {
+  if (!hasVote(g)) return null;
+  const boonId = g.pendingReady?.boonId;
+  switch (g.phase) {
+    case "chart":
+      return setSail;
+    case 5:
+      return boonId
+        ? (state, logs) => selectBoon(state, ctx, boonId, logs)
+        : (state, logs) => skipBoon(state, ctx, logs);
+    case 1:
+      return completePhase1;
+    case "barter":
+      return (state, logs) => completeBarterPhase(state, [], logs);
+    case "worker_mgmt":
+      return (state, logs) => startPhase2(state, ctx, logs);
+    case 2:
+      return completePhase2;
+    case 3:
+      return finishSettlement;
+    case 4:
+      return (state, logs) => skipUpgrade(state, logs, ctx);
+    default:
+      return null;
+  }
+}
+
+function gate(roomId: string, g: GameState) {
+  return {
+    roomId,
+    voyageEpoch: g.voyageEpoch,
+    round: g.currentRound,
+    phase: g.phase,
+  };
+}
 
 /**
- * Gates the six recurring "everyone advances together" phase transitions
+ * Gates the recurring "everyone advances together" phase transitions
  * (locking in a boon, finishing buying/trading/maintenance/shipyard)
  * behind a room wide ready check. Calling `markReady` does not run the
  * transition immediately. It tells the server "I'm done here," and the
@@ -77,21 +162,19 @@ export function usePhaseSync(
   // the voyage's Assessments, so the same ctx useGameSession built is handed
   // in here rather than rebuilt from a different source.
   ctx: GameContext,
-  startingGoldBonus: number = 0,
   solo: boolean = false,
-  // Saves this captain's last action now. Given only for a fleet
-  // voyage, whose settlement reads the stored saves of every captain.
-  saveBeforeVote?: () => Promise<void>,
+  // The exact snapshot currently on screen has reached the server.
+  saved = false,
 ) {
-  const [waiting, setWaiting] = useState(false);
+  const waiting = hasVote(game);
   const [ready, setReady] = useState<ReadyState | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const pendingFn = useRef<((g: GameState, logs: LogLine[]) => void) | null>(
     null,
   );
-  // The vote still waiting for its save, which the self heal below must not
-  // send early.
-  const heldVote = useRef<typeof pendingFn.current>(null);
+  const savedRef = useRef(saved);
+  const withdrawing = useRef<number | null>(null);
+  const restartingEpoch = useRef<number | null>(null);
   // Guards the voyage opening against running twice for the same
   // epoch: room:started and the desync catch up below can both see the client
   // still in the lobby on the same tick.
@@ -104,16 +187,8 @@ export function usePhaseSync(
   useEffect(() => {
     gameRef.current = game;
     loadedRef.current = loaded;
-  }, [game, loaded]);
-
-  // Same pattern as gameRef: this only settles once the captain's
-  // CaptainLegacy row has loaded (see useGameSession), a moment after
-  // this hook first mounts, so onRestarted below needs the current value
-  // without the whole effect resubscribing every time it changes.
-  const goldBonusRef = useRef(startingGoldBonus);
-  useEffect(() => {
-    goldBonusRef.current = startingGoldBonus;
-  }, [startingGoldBonus]);
+    savedRef.current = saved;
+  }, [game, loaded, saved]);
 
   useEffect(() => {
     if (!socket) return;
@@ -121,61 +196,92 @@ export function usePhaseSync(
     // Opens the voyage once per epoch: rolls the Horizon
     // Voyage's Assessments (a no op on a classic voyage) and starts the
     // boon draft. A duplicate call would only reroll the same seeded picks.
-    const beginOnce = () => {
+    const beginOnce = (launch: Launch) => {
       const g = gameRef.current;
       if (!loadedRef.current || begunEpoch.current === g.voyageEpoch) return;
       begunEpoch.current = g.voyageEpoch;
-      act((state, logs) => beginVoyage(state, ctx, logs));
+      act((state, logs) => beginRoomVoyage(state, ctx, logs, roomId, launch));
+    };
+
+    // A live advance and a missed one use the same receipt and the same
+    // action. Consume it only for the checkpoint the captain voted on.
+    const advance = (receipt: Advance) => {
+      const g = gameRef.current;
+      if (receipt.round !== g.currentRound || receipt.phase !== String(g.phase))
+        return;
+      const fn = pendingFn.current ?? restoredTransition(g, ctx);
+      if (!fn || !hasVote(g)) return;
+      withdrawing.current = null;
+      pendingFn.current = null;
+      rememberFleetAdvance(roomId, receipt, g.voyageEpoch);
+      if (g.phase === 1) {
+        socket.emit("harbor:pulse:report", {
+          roomId,
+          voyageEpoch: g.voyageEpoch,
+          round: g.currentRound,
+          tally: tallyPurchasesByResource(g),
+        });
+      }
+      const run = withFleetAdvance(
+        fn,
+        roomId,
+        receipt.phase,
+        receipt.round,
+        myUserId,
+        g.voyageEpoch,
+      );
+      act((state, logs) => {
+        if (
+          !hasVote(state) ||
+          state.voyageEpoch !== g.voyageEpoch ||
+          state.currentRound !== g.currentRound ||
+          state.phase !== g.phase
+        )
+          return;
+        delete state.pendingReady;
+        if (receipt.harborPulse && state.phase === 5)
+          applyHarborPulse(state, receipt.harborPulse);
+        run(state, logs);
+      });
     };
 
     const onReadyUpdate = (data: ReadyState & { roomId: string }) => {
-      if (data.roomId !== roomId) return;
-      setReady(data);
+      if (data.roomId !== roomId || !loadedRef.current) return;
       const g = gameRef.current;
-
-      // Desync catch up
-      // When the room's synchronized checkpoint has moved ahead of us
-      // (we missed a phase:advance broadcast because of a transport
-      // blip, common on tunnelled connections like ngrok), execute the
-      // pending transition right now instead of staying stuck at
-      // "Waiting…" forever. The pending function was stored by
-      // markReady, and since every client runs the same deterministic
-      // transition, executing it locally catches us up by exactly one
-      // phase, the one the room just left. If the room somehow
-      // advanced multiple phases (extremely rare), the next
-      // phase:ready_update heartbeat will trigger another catch up step.
+      if (data.voyageEpoch !== g.voyageEpoch) {
+        // A reconnect after missing room:restarted must also discard
+        // private state from the previous voyage, including its standings.
+        if (
+          data.voyageEpoch > g.voyageEpoch &&
+          restartingEpoch.current !== data.voyageEpoch
+        )
+          window.location.reload();
+        return;
+      }
       const serverRank = checkpointRank(data.round, data.phase);
       const clientRank = checkpointRank(g.currentRound, String(g.phase));
+      if (serverRank !== null && clientRank !== null && serverRank < clientRank)
+        return;
+      setReady(data);
+
+      const receipt = data.lastAdvance;
+      if (
+        receipt?.round === g.currentRound &&
+        receipt.phase === String(g.phase)
+      ) {
+        advance(receipt);
+        return;
+      }
       if (
         serverRank !== null &&
         clientRank !== null &&
         serverRank > clientRank &&
-        pendingFn.current
+        hasVote(g)
       ) {
-        if (String(g.phase) === "1") {
-          socket.emit("harbor:pulse:report", {
-            roomId,
-            round: g.currentRound,
-            tally: tallyPurchasesByResource(g),
-          });
-        }
-        const fn = pendingFn.current;
-        pendingFn.current = null;
-        setWaiting(false);
-        const pulse = String(g.phase) === "5" ? data.harborPulse : undefined;
-        // What the fleet decided for the advance this captain
-        // missed (a Settlement verdict, or the round's Formation), from the
-        // fleet state.
-        const run = withFleetAdvance(
-          fn,
-          roomId,
-          String(g.phase),
-          g.currentRound,
-          myUserId,
-        );
-        act((state, logs) => {
-          if (pulse) applyHarborPulse(state, pulse);
-          run(state, logs);
+        advance({
+          round: g.currentRound,
+          phase: String(g.phase),
+          harborPulse: data.harborPulse,
         });
         return;
       }
@@ -194,104 +300,66 @@ export function usePhaseSync(
         g.currentRound === 1 &&
         String(g.phase) === "0"
       ) {
-        beginOnce();
+        beginOnce(data);
         return;
       }
 
-      // Self heal a dropped ready vote
-      // A vote emitted the instant a flaky transport blips (common on
-      // tunnelled or long polling connections) can reach the server
-      // stamped against the pre reconnect socket, fail that handler's
-      // `roomId === s.roomId` check, and be silently dropped, leaving
-      // the room stuck one vote short of ready forever with no error and the
-      // local button still showing "Waiting…". So whenever the server
-      // hands us the authoritative roster: if we still intend to be
-      // ready for the checkpoint the room is actually on, but we aren't
-      // in it, assert it again. phase:ready is idempotent (a Set add),
-      // so resending when we're already counted is harmless.
+      // An interrupted connection may have dropped a ready vote. A Set
+      // insertion is idempotent, but never send it ahead of its save.
       if (
-        pendingFn.current &&
-        heldVote.current !== pendingFn.current &&
-        myUserId &&
+        withdrawing.current === null &&
+        hasVote(g) &&
+        savedRef.current &&
         data.round === g.currentRound &&
         data.phase === String(g.phase) &&
         !data.readyUserIds.includes(myUserId)
-      ) {
-        socket.emit("phase:ready", {
-          roomId,
-          round: g.currentRound,
-          phase: g.phase,
-        });
-      }
+      )
+        socket.emit("phase:ready", gate(roomId, g));
+    };
+    const onWithdrawn = (
+      data: ReturnType<typeof gate> & { revision: number },
+    ) => {
+      const g = gameRef.current;
+      if (
+        data.roomId !== roomId ||
+        data.voyageEpoch !== g.voyageEpoch ||
+        data.round !== g.currentRound ||
+        String(data.phase) !== String(g.phase) ||
+        data.revision !== withdrawing.current ||
+        !hasVote(g)
+      )
+        return;
+      // The roster broadcast can arrive before React has rendered this edit.
+      savedRef.current = false;
+      withdrawing.current = null;
+      pendingFn.current = null;
+      act((state) => {
+        delete state.pendingReady;
+      });
+    };
+    const onDisconnect = () => {
+      withdrawing.current = null;
     };
     const onAdvance = (
-      data: {
-        roomId: string;
-        round: number;
-        phase: string;
-        // Only ever present when phase is "5",
-        // meaning every captain just readied up out of boon drafting and is
-        // about to run startPhase1 for this round. Computed server side from
-        // last round's room wide purchase tally (see maybeAdvance in
-        // src/server/realtime/phases.ts) and delivered on this same broadcast so it
-        // lands before genResourceCard runs, never as a separate race prone
-        // round trip.
-        harborPulse?: Record<string, number>;
-        // Only in a fleet: the round's Formation on the
-        // advance out of the Sea Chart, and the Settlement verdict on the
-        // advance out of Settlement (see fleetAdvance in
-        // src/server/realtime/fleet.ts). Absent in every other harbor.
-      } & FleetAdvanceFields,
+      data: Advance & { roomId: string; voyageEpoch: number },
+    ) => {
+      if (
+        data.roomId !== roomId ||
+        data.voyageEpoch !== gameRef.current.voyageEpoch
+      )
+        return;
+      advance(data);
+    };
+    const onStarted = (
+      data: Launch & { roomId: string; voyageEpoch: number },
     ) => {
       if (data.roomId !== roomId) return;
-      rememberFleetAdvance(roomId, data);
       const g = gameRef.current;
-      const advanceRank = checkpointRank(data.round, data.phase);
-      const clientRank = checkpointRank(g.currentRound, String(g.phase));
-      if (advanceRank === null || clientRank === null) return;
-      // Stale advance for a checkpoint we've already passed, ignore.
-      if (advanceRank < clientRank) return;
-      // We are leaving Phase 1 for good this
-      // round (purchasedCards/resourceCards are about to be cleared by the
-      // pending completePhase1 below), so this is the one moment this
-      // captain's own draw can still be read and handed to the server for
-      // next round's pulse. A captain who bought nothing still reports an
-      // empty tally, exactly like everyone else who sits this round out.
-      if (String(g.phase) === "1") {
-        socket.emit("harbor:pulse:report", {
-          roomId,
-          round: g.currentRound,
-          tally: tallyPurchasesByResource(g),
-        });
-      }
-      // Exact match (normal case) or advance is ahead (we missed an
-      // earlier advance, ngrok drop, etc.). Either way, execute the
-      // pending transition if one is waiting.
-      const fn = pendingFn.current;
-      pendingFn.current = null;
-      setWaiting(false);
-      if (fn) {
-        // What the fleet decided for this advance, if anything.
-        const run = withFleetAdvance(
-          fn,
-          roomId,
-          String(g.phase),
-          g.currentRound,
-          myUserId,
-        );
-        act((state, logs) => {
-          if (data.harborPulse) applyHarborPulse(state, data.harborPulse);
-          run(state, logs);
-        });
-      }
-    };
-    const onStarted = (data: { roomId: string }) => {
-      if (data.roomId !== roomId) return;
-      const g = gameRef.current;
+      if (g.voyageEpoch !== data.voyageEpoch) return;
       // Only the captains still sitting in the lobby need to act on this;
       // anyone who has already moved on (a late reconnect, say) ignores it.
       if (g.currentRound !== 1 || String(g.phase) !== "0") return;
-      beginOnce();
+      beginOnce(data);
     };
     const onError = (data: { roomId: string; error: string }) => {
       if (data.roomId === roomId) setStartError(data.error);
@@ -302,12 +370,9 @@ export function usePhaseSync(
     //
     // Refetch the captain's legacy before restarting so the starting gold
     // bonus reflects any Renown gained from the voyage that just concluded.
-    // Without this, goldBonusRef (set once on mount from useGameSession)
-    // carries the pre voyage Renown level and the bonus never updates until
-    // the captain leaves and rejoins the room.
     const onRestarted = async (data: {
       roomId: string;
-      voyageEpoch?: number;
+      voyageEpoch: number;
       difficulty?: string;
       // The room's voyage mode and solo flag ride along so the
       // fresh run is born in the same mode even if this client's save was
@@ -315,33 +380,46 @@ export function usePhaseSync(
       mode?: string;
       solo?: boolean;
     }) => {
-      if (data.roomId !== roomId) return;
+      // An in-flight load can still install the previous voyage. Leave its
+      // epoch unclaimed so the post-load ready check can detect that mismatch.
+      if (!loadedRef.current) return;
+      if (
+        data.roomId !== roomId ||
+        data.voyageEpoch <= gameRef.current.voyageEpoch ||
+        data.voyageEpoch <= (restartingEpoch.current ?? -1)
+      )
+        return;
+      restartingEpoch.current = data.voyageEpoch;
+      withdrawing.current = null;
       pendingFn.current = null;
-      setWaiting(false);
+      setReady(null);
       setStartError(null);
-      let bonus = goldBonusRef.current;
-      let level: number | null = null;
-      try {
-        const { legacy } = await api.getLegacy();
-        bonus = renownStartingGoldBonus(legacy.renownLevel);
-        level = legacy.renownLevel;
-        goldBonusRef.current = bonus;
-      } catch {
-        // If the fetch fails (network blip, server restart), fall back to
-        // the last known bonus rather than blocking the restart entirely.
+      // A failed profile refresh must not save a pre-payout stake. The
+      // ordinary room load also returns the captain's current account level.
+      const level = await api
+        .getLegacy()
+        .then(({ legacy }) => legacy.renownLevel)
+        .catch(async () => (await api.getGameState(roomId)).renownLevel)
+        .catch(() => null);
+      if (
+        restartingEpoch.current !== data.voyageEpoch ||
+        gameRef.current.voyageEpoch >= data.voyageEpoch
+      )
+        return;
+      if (level === null) {
+        // Let the regular load screen handle retrying an interrupted join.
+        window.location.reload();
+        return;
       }
       // Stamp the room's bumped voyage epoch (from the server) onto the fresh
       // voyage so its market, orders, and intel reroll into a brand new one.
-      // If the payload somehow lacks it, advance locally so content still
-      // changes. Preserve the captain's current Renown level when the legacy
-      // refetch failed, so restartGame never silently relocks a Renown skill.
       act((state, logs) =>
         restartGame(
           state,
           logs,
-          bonus,
-          level ?? state.renownLevel,
-          data.voyageEpoch ?? state.voyageEpoch + 1,
+          renownStartingGoldBonus(level),
+          level,
+          data.voyageEpoch,
           // The room's tier is the source of truth; if the payload lacks it,
           // keep the captain's current tier rather than silently resetting it.
           normalizeDifficulty(data.difficulty ?? state.difficulty),
@@ -356,6 +434,8 @@ export function usePhaseSync(
     };
 
     socket.on("phase:ready_update", onReadyUpdate);
+    socket.on("phase:withdrawn", onWithdrawn);
+    socket.on("disconnect", onDisconnect);
     socket.on("phase:advance", onAdvance);
     socket.on("room:started", onStarted);
     socket.on("room:restarted", onRestarted);
@@ -365,6 +445,8 @@ export function usePhaseSync(
     // alone, so mounting on a live connection never asks twice.
     return () => {
       socket.off("phase:ready_update", onReadyUpdate);
+      socket.off("phase:withdrawn", onWithdrawn);
+      socket.off("disconnect", onDisconnect);
       socket.off("phase:advance", onAdvance);
       socket.off("room:started", onStarted);
       socket.off("room:restarted", onRestarted);
@@ -379,7 +461,14 @@ export function usePhaseSync(
   useEffect(() => {
     if (!socket || !authed || !loaded) return;
     socket.emit("phase:state:request", { roomId });
-  }, [socket, authed, loaded, roomId]);
+  }, [socket, authed, loaded, roomId, game.voyageEpoch]);
+
+  // The last ready vote can settle the entire Fleet. A timer is not proof
+  // the saved figures arrived. Autosave flushes pending decisions immediately.
+  useEffect(() => {
+    if (socket && authed && waiting && saved && withdrawing.current === null)
+      socket.emit("phase:ready", gate(roomId, game));
+  }, [socket, authed, waiting, saved, roomId, game]);
 
   const markReady = useCallback(
     (
@@ -388,6 +477,7 @@ export function usePhaseSync(
       // had marked. It happens now, not when the room moves on, since the
       // harbor reads what was bought at that moment.
       first?: (g: GameState, logs: LogLine[]) => void,
+      boonId?: string,
     ) => {
       // A solo captain is the whole room, so there is nobody to vote with and
       // nothing to wait for: run the transition now. The server's ready
@@ -395,62 +485,42 @@ export function usePhaseSync(
       // of the same rule.
       if (solo) {
         pendingFn.current = null;
-        setWaiting(false);
         act((g, logs) => {
           first?.(g, logs);
           fn(g, logs);
         });
         return;
       }
-      if (!socket) return;
-      if (first) act(first);
+      if (!socket || waiting || pendingFn.current) return;
       pendingFn.current = fn;
-      setWaiting(true);
-      const vote = () =>
-        socket.emit("phase:ready", {
-          roomId,
-          round: game.currentRound,
-          phase: game.phase,
-        });
-      if (!saveBeforeVote) {
-        vote();
-        return;
-      }
-      // The vote may be the one that settles the round, and autosave runs a
-      // moment behind the last click. A slow save only delays the vote, and a
-      // vote taken back in the meantime is never sent.
-      const limit = new Promise<void>((resolve) =>
-        setTimeout(resolve, SAVE_BEFORE_VOTE_MS),
-      );
-      heldVote.current = fn;
-      // What was settled a line above reaches the save once it has been drawn.
-      const drawn = new Promise<void>((resolve) => setTimeout(resolve, 0));
-      const saved = drawn.then(() => saveBeforeVote());
-      void Promise.race([saved, limit]).then(() => {
-        if (heldVote.current === fn) heldVote.current = null;
-        if (pendingFn.current === fn) vote();
+      act((g, logs) => {
+        first?.(g, logs);
+        g.pendingReady = {
+          round: g.currentRound,
+          phase: String(g.phase),
+          boonId,
+        };
       });
     },
-    [socket, roomId, game.currentRound, game.phase, solo, act, saveBeforeVote],
+    [socket, waiting, solo, act],
   );
 
   const cancelReady = useCallback(() => {
-    if (solo) {
-      pendingFn.current = null;
-      setWaiting(false);
-      return;
-    }
-    if (!socket) return;
-    pendingFn.current = null;
-    setWaiting(false);
-    socket.emit("phase:unready", { roomId });
-  }, [socket, roomId, solo]);
+    if (!socket?.connected || !waiting) return;
+    // Keep the vote intact until the server accepts the withdrawal. If
+    // the other captain finished first we must still take the advance.
+    withdrawing.current = game.saveRevision ?? 0;
+    socket.emit("phase:unready", {
+      ...gate(roomId, game),
+      revision: withdrawing.current,
+    });
+  }, [socket, roomId, waiting, game]);
 
   const startGame = useCallback(() => {
     if (!socket) return;
     setStartError(null);
-    socket.emit("room:start", { roomId });
-  }, [socket, roomId]);
+    socket.emit("room:start", { roomId, voyageEpoch: game.voyageEpoch });
+  }, [socket, roomId, game.voyageEpoch]);
 
   // Host only: reopens the room (so new captains can join again) and
   // resets every member's voyage, not just the caller's. The server is
@@ -458,8 +528,8 @@ export function usePhaseSync(
   // it back. See the "room:restart" handler in src/server/realtime.ts.
   const restartVoyage = useCallback(() => {
     if (!socket) return;
-    socket.emit("room:restart", { roomId });
-  }, [socket, roomId]);
+    socket.emit("room:restart", { roomId, voyageEpoch: game.voyageEpoch });
+  }, [socket, roomId, game.voyageEpoch]);
 
   const readyCount = ready?.readyUserIds.length ?? 0;
   const requiredCount = ready?.requiredUserIds.length ?? 0;

@@ -1,15 +1,3 @@
-// Mode isolation sweep for Classic and Horizon Voyages.
-//
-// Fleet Voyage is built beside Classic and Horizon, never through them.
-// Instead of recording fixed fingerprints in a fixture, this suite builds
-// its voyages from the game's own tables (every difficulty, every origin
-// and every seal) and plays each one through the real engine with a
-// deterministic captain. It checks only what must hold for any honest
-// voyage: it reaches an ending, it is deterministic, the cards it deals
-// are unlocked for its tier, its ledger reads cleanly, and when no Fleet
-// hook is set none ever appears on the state.
-//
-// Run with: npx tsx scripts/tests/integration.isolation.ts
 import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { createHash } from "node:crypto";
 import { suite, test, assert, assertEqual, summary, english } from "./harness";
@@ -25,6 +13,7 @@ import {
 import {
   assignTask,
   beginVoyage,
+  restartGame,
   chartOptions,
   chooseCurio,
   choosePortOfCall,
@@ -55,6 +44,7 @@ import {
 } from "../../src/lib/game/engine";
 import {
   createInitialGameState,
+  normalizeHorizonFields,
   type GameContext,
   type GameState,
 } from "../../src/lib/game/types";
@@ -309,8 +299,8 @@ function takeTurn(
   }
 }
 
-function play(spec: Spec): Voyage {
-  const state = createInitialGameState(0, 21, 0, spec.difficulty, {
+function play(spec: Spec, reload = false): Voyage {
+  let state = createInitialGameState(0, 21, 0, spec.difficulty, {
     mode: spec.mode,
     solo: spec.mode === "horizon",
     origin: spec.origin,
@@ -370,6 +360,15 @@ function play(spec: Spec): Voyage {
 
     const handled = takeTurn(state, spec, ctx, logs, steps, reserve);
     if (!handled) unhandled = String(phase);
+    if (reload) {
+      state = JSON.parse(JSON.stringify(state)) as GameState;
+      normalizeHorizonFields(state, {
+        mode: spec.mode,
+        solo: spec.mode === "horizon",
+        seal: spec.seal,
+        seedBase: spec.seed,
+      });
+    }
 
     inspect();
     const snap = snapshot(state);
@@ -428,7 +427,7 @@ function play(spec: Spec): Voyage {
   };
 }
 
-const results = SPECS.map(play);
+const results = SPECS.map((spec) => play(spec));
 
 suite("mode isolation sweep: Classic and Horizon stay their own");
 
@@ -500,10 +499,10 @@ test("every voyage in the sweep reaches an honest ending", () => {
   assert(ended.classic > 0 && ended.horizon > 0, "both modes were played");
 });
 
-test("every voyage in the sweep is deterministic", () => {
+test("every voyage replays deterministically across phase reloads", () => {
   for (const spec of SPECS) {
     const recorded = results.find((r) => r.spec.key === spec.key)!;
-    const again = play(spec);
+    const again = play(spec, true);
     assertEqual(
       again.hash,
       recorded.hash,
@@ -555,6 +554,37 @@ test("Classic and Horizon keep their own state", () => {
         "",
         `${result.spec.key} keeps its Horizon origin, seal and Assessments`,
       );
+  }
+});
+
+test("Classic starts and restarts ignore Horizon hardships and clear old Fleet effects", () => {
+  for (const difficulty of TIERS) {
+    const cfg = DIFFICULTIES[difficulty];
+    for (const seal of [0, ...SEALS.map((s) => s.level)]) {
+      const fresh = createInitialGameState(60, 21, 1, difficulty, {
+        mode: "classic",
+        seal,
+        solo: true,
+      });
+      const s = createInitialGameState(0, 21, 0, difficulty, {
+        mode: "horizon",
+        seal,
+      });
+      const hooks = Object.fromEntries(FLEET_HOOK_FIELDS.map((k) => [k, {}]));
+      Object.assign(s, hooks);
+      restartGame(s, [], 60, 21, 1, difficulty, { mode: "classic" });
+      const loaded = JSON.parse(JSON.stringify(s)) as GameState;
+      Object.assign(loaded, hooks, { seal, solo: true, fixedCost: 999 });
+      normalizeHorizonFields(loaded, { mode: "classic" });
+      for (const state of [fresh, s, loaded]) {
+        assertEqual(state.money, cfg.startingGold + 60, "full Classic stake");
+        assertEqual(state.fixedCost, cfg.maintenance, "base upkeep");
+        assertEqual(state.seal, 0, "unsealed");
+        assert(!state.solo, "Classic retains barter");
+        for (const field of FLEET_HOOK_FIELDS)
+          assert(!(field in state), `stale Fleet effect ${field}`);
+      }
+    }
   }
 });
 

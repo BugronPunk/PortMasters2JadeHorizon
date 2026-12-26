@@ -1,10 +1,3 @@
-// Fleet Voyage tiers (docs/FLEET_PLAN.md, section 3).
-//
-// The base numbers (legs, starting Gold, maintenance, Tribute, Renown) are
-// read from the existing difficulty and Horizon tables rather than copied,
-// so a retune there carries over to Fleet. Only the rules Fleet adds are
-// written here. Fleet reads those tables and never writes them, and nothing
-// in an existing mode imports this folder.
 import {
   DIFFICULTIES,
   HORIZON_LEGS,
@@ -15,7 +8,6 @@ import {
 export const FLEET_MIN_CAPTAINS = 2;
 export const FLEET_MAX_CAPTAINS = 4;
 
-// The Gold a laid up captain rejoins with at the start of the next leg.
 export const LAID_UP_RETURN_GOLD = 30;
 
 export type RescuePolicy =

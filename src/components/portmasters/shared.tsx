@@ -28,13 +28,9 @@ import { usePreferences } from "@/lib/usePreferences";
 import { cn } from "@/lib/utils";
 import { Picto } from "./Picto";
 
-// The accents a chip, a notice, a card or a meter can wear. Each one is a
-// data-tone value defined in styles/surfaces.css.
 export type Tone =
   "jade" | "gold" | "amber" | "rose" | "tide" | "violet" | "teal" | "ink";
 
-// A round avatar in one flat hue keyed off the user's avatarHue. The size is
-// given in design pixels and drawn in rem, so it scales with the screen.
 export function Avatar({
   hue,
   name,
@@ -48,10 +44,6 @@ export function Avatar({
   className?: string;
   ring?: boolean;
 }) {
-  // Many captains sign with their title, and a crew of four "C"s tells nobody
-  // apart, so the letter comes from the name after it. Array.from keeps a name
-  // that opens with an emoji whole, where charAt(0) would take only half of
-  // its surrogate pair and draw a broken glyph.
   const bare = (name || "?").trim().replace(/^(captain|capt\.?|船长)\s*/i, "");
   const initial = (Array.from(bare || name.trim())[0] ?? "?").toUpperCase();
   const rem = size / 16;
@@ -70,9 +62,6 @@ export function Avatar({
       }}
       aria-hidden
     >
-      {/* A capital sits above the line box center, since the descent below
-          the baseline is empty. The nudge puts the ink itself at the center
-          of the circle rather than the line box that carries it. */}
       <span className="inline-block translate-y-[0.04em] leading-none">
         {initial}
       </span>
@@ -99,7 +88,6 @@ export function OnlineDot({
   );
 }
 
-// A small label for a state, a count or a kind.
 export function Pill({
   children,
   tone = "ink",
@@ -116,7 +104,6 @@ export function Pill({
   );
 }
 
-// A small caption above a list, with room for a count or an action beside it.
 export function SectionLabel({
   children,
   className,
@@ -143,7 +130,6 @@ export function SectionLabel({
   );
 }
 
-// The masthead every panel shares, in the lobby, the voyage and the office.
 export function PanelHeading({
   icon: Icon,
   title,
@@ -199,9 +185,6 @@ const NOTICE_ICONS: Record<Tone, LucideIcon> = {
   ink: Info,
 };
 
-// The one box for a message set into a page: what went wrong, what to watch
-// for, or what something means. A rose notice is an error, so it is announced
-// to a screen reader as soon as it appears.
 export function Notice({
   tone = "tide",
   icon,
@@ -236,18 +219,13 @@ export function Notice({
   );
 }
 
-// The ref of a form's error notice. On a short screen the notice opens below
-// the edge, and the captain would see nothing happen. The margin brings the
-// button under it along.
+// Scroll the current form error into view on short screens.
 export function showNotice(el: HTMLElement | null) {
   if (!el) return;
   el.style.scrollMarginBlock = "1rem 5.5rem";
   el.scrollIntoView({ block: "nearest" });
 }
 
-// Columns that decide their own number from the room they are given, never
-// from the size of the screen. `min` is the narrowest a child may become
-// before the row breaks.
 export function Grid({
   min,
   className,
@@ -263,7 +241,6 @@ export function Grid({
   );
 }
 
-// A label over a figure. Several of them share a row inside a Grid.
 export function StatTile({
   label,
   value,
@@ -288,7 +265,6 @@ export function StatTile({
   );
 }
 
-// A quiet placeholder for empty lists and empty conversations.
 export function EmptyState({
   icon: Icon = Anchor,
   title,
@@ -322,17 +298,10 @@ export function EmptyState({
   );
 }
 
-// The mark of the game: a medallion of carved jade in a gold setting, with a
-// junk under sail inlaid before the peaks (see scripts/drawings).
 export function HarborCrest({ className }: { className?: string }) {
   return <span className={cn("pm-crest", className)} aria-hidden />;
 }
 
-// Which lucide-react icon represents each Captain's Merit (see
-// src/lib/game/merits.ts, which deliberately carries no icon of its own
-// since it's shared with the server). Kept here rather than duplicated at
-// each call site, since a trophy case, an Endgame banner, and a toast all
-// need the same mapping.
 const MERIT_ICONS: Record<MeritId, LucideIcon> = {
   first_voyage: Anchor,
   first_crown: Crown,
@@ -343,7 +312,6 @@ const MERIT_ICONS: Record<MeritId, LucideIcon> = {
   open_water_captain: Waves,
   storm_sovereign: CloudLightning,
   eye_of_the_storm: Eye,
-  // Fleet Voyage merits.
   one_boat: Ship,
   pillar_of_the_coffers: Coins,
   four_seas_trader: HandCoins,
@@ -362,10 +330,6 @@ export function MeritIcon({
   return <Icon className={className} aria-hidden />;
 }
 
-// A good as something to look for: its picture on a tile of its own color. Names
-// stay in ink, so a list reads as text and the tile alone says which good it
-// is. The colors come from the palette this captain chose in Settings, and
-// `safe` shows one of the two whatever was chosen.
 export function GoodTile({
   item,
   size,
@@ -373,7 +337,6 @@ export function GoodTile({
   className,
 }: {
   item: string;
-  // The side of the tile in design pixels, drawn in rem like an avatar.
   size?: number;
   safe?: boolean;
   className?: string;
@@ -398,8 +361,6 @@ export function GoodTile({
   );
 }
 
-// A good's own mark, drawn in the ink of the words around it by the Harbor
-// Glyphs face (see globals.css), so all sixteen goods read as one set.
 export function ItemIcon({
   item,
   className,

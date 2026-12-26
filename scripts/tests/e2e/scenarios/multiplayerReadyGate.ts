@@ -1,11 +1,3 @@
-// Every existing pure logic test (unit/effects/integration/harbor/convoy/
-// backing) simulates ONE captain's GameState with direct engine function
-// calls; none of them run the actual ready check the server owns in
-// src/lib/usePhaseSync.ts (backed by src/server/realtime/phases.ts) across two
-// independently connected clients. That mechanism is exactly where a real
-// desync bug would live (one captain's client racing ahead of, or never
-// hearing from, another's), and it's untestable without two real browser
-// sessions talking to the same live server. This scenario drives two.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atMarket, atStep, lockInBoon, openAuthedPage } from "../browser";
@@ -67,10 +59,32 @@ export async function run(baseUrl: string): Promise<void> {
       );
     });
 
-    await test("the second captain locking in advances both to the market together", async () => {
+    await test("a reloaded ready vote keeps the selected Boon across a missed advance", async () => {
+      const saved = JSON.parse((await host.getGameState(room.id)).state!);
+      assertEqual(
+        saved.pendingReady.boonId,
+        saved.boonChoices[0].id,
+        "first Boon locked",
+      );
+      await pageA.reload({ waitUntil: "networkidle" });
+      await pageA.getByText("Boon Locked In").waitFor({ timeout: 5000 });
+      await pageA.goto("about:blank");
       await lockInBoon(pageB);
-      await atMarket(pageA).waitFor({ timeout: 8000 });
       await atMarket(pageB).waitFor({ timeout: 8000 });
+      await pageA.goto(baseUrl, { waitUntil: "networkidle" });
+      await atMarket(pageA).waitFor({ timeout: 8000 });
+      let current = saved;
+      for (let i = 0; i < 50 && current.pendingReady; i++) {
+        await pageA.waitForTimeout(100);
+        current = JSON.parse((await host.getGameState(room.id)).state!);
+      }
+      assertEqual(current.phase, 1, "restored captain joined the market");
+      assertEqual(
+        current.activeBoonId,
+        saved.pendingReady.boonId,
+        "same Boon activated",
+      );
+      assert(!current.pendingReady, "vote consumed");
     });
 
     await test("Ctrl+Enter moves both captains on, one phase at a time", async () => {

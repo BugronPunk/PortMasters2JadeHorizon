@@ -3,7 +3,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { jsonError, requireAuth } from "@/lib/apiAuth";
-import { joinRoom, ROOM_SUMMARY_INCLUDE } from "@/lib/rooms";
+import { joinRoom } from "@/lib/rooms";
+import { confirmQuickStartSeat } from "@/server/quickStartQueue";
 
 export async function POST(
   _req: NextRequest,
@@ -15,11 +16,14 @@ export async function POST(
 
   const room = await db.room.findUnique({
     where: { id },
-    include: ROOM_SUMMARY_INCLUDE,
+    select: { id: true },
   });
   if (!room) return jsonError("Harbor not found", 404);
 
   const joined = await joinRoom(user.id, room);
   if (!joined.ok) return jsonError(joined.error, 403);
+  // The Lobby cancels outstanding searches when the captain enters
+  // manually. Keep the seat if that search found this very harbor.
+  await confirmQuickStartSeat(user.id, room.id);
   return NextResponse.json({ room: joined.room });
 }

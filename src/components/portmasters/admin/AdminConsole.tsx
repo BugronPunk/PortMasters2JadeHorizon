@@ -65,17 +65,11 @@ export function AdminConsole({
 }: {
   me: SelfUser;
   onSignOut: () => void;
-  // Called if the server says this account no longer holds a staff role,
-  // which happens to a moderator the admin dismissed while their console
-  // was still open. The admin seat itself never moves, so it never fires
-  // for the admin.
   onRoleChanged: (role: Role) => void;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const layout = useLayoutMode();
-  // The roster and the log sit side by side where both fit, and behind two
-  // tabs where they do not.
   const paired = layout === "wide" || layout === "split";
   const [panel, setPanel] = useState<"roster" | "log">("roster");
   const [query, setQuery] = useState("");
@@ -85,13 +79,11 @@ export function AdminConsole({
   const [players, setPlayers] = useState<AdminPlayer[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingPlayers, setLoadingPlayers] = useState(true);
-  const [entries, setEntries] = useState<ModerationLogEntry[]>([]);
+  const [entries, setEntries] = useState<ModerationLogEntry[] | null>([]);
   const [loadingLog, setLoadingLog] = useState(true);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
-  // The selection is kept as a map of id to the captain as last seen, so it
-  // survives a page change or a search and the bulk dialog can still name
-  // everyone in it.
+  // Preserve selected accounts across searches and pages.
   const [selected, setSelected] = useState<Map<string, AdminPlayer>>(
     () => new Map(),
   );
@@ -99,9 +91,6 @@ export function AdminConsole({
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  // A 403 from any console route means this account's authority changed
-  // while the console was open; ask the server rather than guessing from
-  // the message.
   const recheckRole = useCallback(async () => {
     try {
       const status = await api.admin.status();
@@ -111,8 +100,7 @@ export function AdminConsole({
     }
   }, [onRoleChanged]);
 
-  // Only the newest question counts: the answer to an earlier search can come
-  // back after the answer to a later one, and must not replace it.
+  // Ignore out of order search results.
   const asked = useRef(0);
   const loadPlayers = useCallback(async () => {
     const ticket = ++asked.current;
@@ -120,7 +108,6 @@ export function AdminConsole({
     try {
       const res = await api.admin.players(search, page);
       if (ticket !== asked.current) return;
-      // Deleting everyone on the last page leaves this one past the end.
       const last = Math.max(1, Math.ceil(res.total / PLAYER_PAGE_SIZE));
       if (page > last) {
         setPage(last);
@@ -128,7 +115,6 @@ export function AdminConsole({
       }
       setPlayers(res.players);
       setTotal(res.total);
-      // Refresh matching captains and drop anyone deleted from this page.
       setSelected((prev) => {
         if (prev.size === 0) return prev;
         const onPage = new Map(res.players.map((p) => [p.id, p]));
@@ -136,8 +122,7 @@ export function AdminConsole({
         for (const [id, p] of onPage) {
           if (next.has(id)) next.set(id, p);
         }
-        // Only remove IDs that could reasonably belong to the current unfiltered view;
-        // on search or paginated views a captain can belong on another page.
+        // Only the complete roster can establish which accounts disappeared.
         if (!search && res.total <= PLAYER_PAGE_SIZE) {
           for (const id of Array.from(next.keys())) {
             if (!onPage.has(id)) next.delete(id);
@@ -161,17 +146,21 @@ export function AdminConsole({
     }
   }, [search, page, recheckRole, locale, zh]);
 
+  const logRequest = useRef(0);
   const loadLog = useCallback(async () => {
+    const ticket = ++logRequest.current;
     setLoadingLog(true);
     try {
       const res = await api.admin.log();
-      setEntries(res.entries);
+      if (ticket === logRequest.current) setEntries(res.entries);
     } catch {
-      /* the roster error already said the office is unreachable */
+      if (ticket !== logRequest.current) return;
+      setEntries(null);
+      void recheckRole();
     } finally {
-      setLoadingLog(false);
+      if (ticket === logRequest.current) setLoadingLog(false);
     }
-  }, []);
+  }, [recheckRole]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -182,8 +171,6 @@ export function AdminConsole({
   }, [query]);
 
   useEffect(() => {
-    // Kicked off on a timer so the first setLoadingPlayers(true) is not a
-    // synchronous setState inside the effect body.
     const t = setTimeout(loadPlayers, 0);
     return () => clearTimeout(t);
   }, [loadPlayers]);
@@ -198,8 +185,6 @@ export function AdminConsole({
     void loadLog();
   }, [loadPlayers, loadLog]);
 
-  // Saves the roster as a file named for the day it was taken. The export
-  // is logged on the server, so the log is read again afterwards.
   async function exportRoster() {
     setExporting(true);
     try {
@@ -211,7 +196,6 @@ export function AdminConsole({
       );
       const link = document.createElement("a");
       link.href = url;
-      // A compact date (20261204), so the name carries no dash.
       link.download = `portmasters_captains_${file.exportedAt.slice(0, 10).replace(/-/g, "")}.json`;
       document.body.appendChild(link);
       link.click();
@@ -288,9 +272,6 @@ export function AdminConsole({
     bulkEligibility(actor, action, selection).eligible.length;
 
   const pageCount = Math.max(1, Math.ceil(total / PLAYER_PAGE_SIZE));
-  // Drawn in the bar above the list and again at the end of it. The styles
-  // show the first where the bar has the width for it and the second where it
-  // has not, so the bar stays one line.
   const pages = pageCount > 1 && (
     <RosterPages
       page={page}
@@ -360,8 +341,8 @@ export function AdminConsole({
               subtitle={
                 me.role === "admin"
                   ? zh
-                    ? "封禁、任命版主或删除账号，可逐个处理，也可勾选批量处理；还可以导出或导入整份名册。"
-                    : "Ban, appoint moderators or delete accounts, one at a time or as a selection, and export or import the whole roster."
+                    ? "可批量封禁、解封或删除账号，逐个任免版主，也可导入或导出船长名册。"
+                    : "Ban, unban or delete accounts individually or in groups. Manage moderators one at a time and import or export the roster."
                   : zh
                     ? "封禁或解封船长，可逐个处理，也可勾选批量处理。职衔与删除由管理员处理。"
                     : "Ban and unban captains, one at a time or as a selection. The admin handles roles and deletions."
@@ -436,9 +417,6 @@ export function AdminConsole({
             </div>
           </div>
 
-          {/* What to do with the selection, and the way to the next page. The
-              bar is always there and always one line, so choosing captains
-              never moves the row under the pointer. */}
           {players.length > 0 && (
             <div
               className={cn(
@@ -526,7 +504,7 @@ export function AdminConsole({
               loadingPlayers ? (
                 <p className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" aria-hidden />
-                  {zh ? "正在翻阅船员名册…" : "Reading the crew manifest…"}
+                  {zh ? "正在载入船长名册…" : "Loading the captain roster…"}
                 </p>
               ) : (
                 <EmptyState
@@ -566,7 +544,7 @@ export function AdminConsole({
           loading={loadingLog}
           canClear={me.role === "admin"}
           hidden={!paired && panel !== "log"}
-          onCleared={loadLog}
+          onRefresh={loadLog}
         />
       </main>
 
@@ -613,7 +591,6 @@ export function AdminConsole({
   );
 }
 
-// The way to the page before and the page after.
 function RosterPages({
   page,
   count,
@@ -658,8 +635,6 @@ function RosterPages({
   );
 }
 
-// One thing to do to everyone selected. A narrow roster shows the icon alone,
-// so the name is always on the button for a screen reader and as its title.
 function SelectionAction({
   icon,
   label,

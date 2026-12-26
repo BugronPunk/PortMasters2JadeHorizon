@@ -6,18 +6,12 @@ import { tn, useLocale } from "@/lib/i18n";
 import { Picto } from "../Picto";
 import { AssessmentCard } from "./AssessmentCard";
 
-/**
- * What the voyage is working toward, always in the same corner: the next
- * Assessment, and the pictures of everything at work on the ship. Those open
- * the page that explains them.
- */
 export function Tracker({
   game,
   after,
   onOpenShip,
 }: {
   game: GameState;
-  // The voyage as the marked lots and orders will leave it (see useMarks).
   after: GameState;
   onOpenShip: () => void;
 }) {

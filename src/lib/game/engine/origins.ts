@@ -1,14 +1,3 @@
-// Captain Origins: every origin is a starting loadout plus one lasting rule.
-// The choice is saved on GameState and this module applies the loadout once
-// as the voyage sets sail, so rules reading state.origin during play can
-// trust the starting state.
-//
-// Lasting rules live where they change, each asking hasOrigin in ./core:
-// boon reroll price and lingering winds in ./boons, the Loom threshold and
-// Edicts in ./core, ship upgrades and draft width in ./boons, raid roll in
-// ./pirates, rumors and order pay in ./orders, routes, demands, Burdens,
-// curio trays and temple rites in ./horizon. Odds are read by the Tiding
-// helpers.
 import type { LogLine } from "../logEntry";
 import {
   BURDENS,
@@ -20,26 +9,14 @@ import {
 } from "../constants";
 import type { GameContext, GameState } from "../types";
 import { equipModule } from "./boons";
-import { DRAGON_KING_TOLL, offerTerms } from "./horizon";
+import { DRAGON_KING_TOLL, drawCurios, offerTerms } from "./horizon";
 import { createRng, shuffle } from "../rng";
 
-// How many Jade Curios the Pilgrim is offered at the very start.
 export const PILGRIM_CURIO_CHOICES = 2;
-// How many the Fallen Prince carries out of the palace.
-export const PRINCE_CURIOS = 4;
+const PRINCE_CURIOS = 4;
 
-// Deals the Pilgrim's opening offer from the voyage's own curio deck. Like
-// the Assessment offers, every curio in the offer leaves the deck whichever
-// is chosen, so the voyage never sees one twice.
 function dealPilgrimCurios(state: GameState, logs: LogLine[]) {
-  const offer: string[] = [];
-  const rest: string[] = [];
-  for (const id of state.curioDeck) {
-    if (state.curios.includes(id)) continue;
-    if (offer.length < PILGRIM_CURIO_CHOICES) offer.push(id);
-    else rest.push(id);
-  }
-  state.curioDeck = rest;
+  const offer = drawCurios(state, PILGRIM_CURIO_CHOICES);
   if (offer.length === 0) return;
   state.curioChoices = offer;
   state.originCurioDraft = true;
@@ -60,9 +37,6 @@ function heirlooms(state: GameState, ctx?: GameContext): string[] {
   return shuffle(rng, open).slice(0, PRINCE_CURIOS);
 }
 
-// Applies the chosen origin's loadout exactly once. beginVoyage calls this on
-// every Horizon Voyage; a classic voyage never reaches it, and every origin
-// rule below is also guarded on mode for the same reason.
 export function applyOrigin(
   state: GameState,
   logs: LogLine[],
@@ -70,12 +44,6 @@ export function applyOrigin(
 ): void {
   if (state.mode !== "horizon" || state.originApplied) return;
   let id: OriginId = state.origin ?? "free_trader";
-  // A save that names an origin the captain's Renown has not unlocked (a
-  // doctored save, or a legacy refetch that moved backward) falls back to the
-  // one origin that changes nothing, rather than granting the loadout.
-  // A Daily Voyage is the one exception: the day itself bestows
-  // the origin, so every captain sails the voyage the card promised even if
-  // their Renown has not opened that origin yet.
   if (!state.dailyKey && !originUnlocked(id, state.renownLevel)) {
     logs.push({ key: "origin.locked" });
     id = "free_trader";
@@ -108,8 +76,6 @@ export function applyOrigin(
       state.shipLevel = 1;
       const hold = MODULES.find((m) => m.id === "smugglers_hold");
       if (hold) equipModule(state, hold, null, logs);
-      // equipModule needs a free slot, which ship level 1 above just gave it.
-      // If a damaged save somehow had no hold, the rule still stands.
       break;
     }
     case "imperial_clerk":
@@ -149,9 +115,6 @@ export function applyOrigin(
   }
 }
 
-// What an origin adds to or takes from the starting Gold. applyOrigin charges
-// it, and the Welcome screen and the Sail Alone dialog preview it, so the card
-// always matches the purse the voyage opens with.
 export function originGoldDelta(id: OriginId): number {
   switch (id) {
     case "silk_heiress":

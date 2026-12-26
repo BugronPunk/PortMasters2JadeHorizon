@@ -1,12 +1,3 @@
-// Every Fleet Voyage name, in English and Chinese
-// (docs/FLEET_PLAN.md, section 2).
-//
-// Chinese names follow the game's existing standard: systems are two or
-// four characters, and every named item is exactly four. New names use
-// everyday words and common idioms rather than rare characters, and
-// unit.fleet.ts checks the lengths and that no name repeats one already in
-// the game. Only names live here.
-
 export type Bilingual = { en: string; zh: string };
 
 export const FLEET_MODE_NAME: Bilingual = {
@@ -14,7 +5,6 @@ export const FLEET_MODE_NAME: Bilingual = {
   zh: "同舟航程",
 };
 
-// Systems: two or four characters, like 海图, 玉印, 朝廷考核.
 export const FLEET_TERMS = {
   treasury: { en: "Fleet Treasury", zh: "船队金库" },
   rescue: { en: "Rescue", zh: "救援" },
@@ -31,7 +21,6 @@ export const FLEET_TERMS = {
   ensigns: { en: "Fleet Ensigns", zh: "船旗" },
 } as const satisfies Record<string, Bilingual>;
 
-// Named items: exactly four characters, like every boon, curio and seal.
 export type FleetFormationId = "together" | "spread" | "rendezvous";
 export const FLEET_FORMATIONS: Record<FleetFormationId, Bilingual> = {
   together: { en: "Sail Together", zh: "结伴同行" },
@@ -72,7 +61,6 @@ export const FLEET_ROLES: Record<
   },
 };
 
-// The Red Sails stages, by the level each one starts at.
 export const RED_SAILS_STAGES: readonly (Bilingual & { from: number })[] = [
   { from: 0, en: "Quiet Seas", zh: "海上太平" },
   { from: 3, en: "Sails Sighted", zh: "帆影出没" },

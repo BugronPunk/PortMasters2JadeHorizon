@@ -31,12 +31,6 @@ import {
 import { useLocale, type Locale } from "@/lib/i18n";
 import { Notice, type Tone } from "../shared";
 
-// The shared pieces of the office's dialogs: the look of each action, the
-// dialog an action on a captain opens, and the fields one may ask for. Every
-// dialog keeps its own copy, validation and action calls.
-
-// One icon and one tone per action, the same on its button, at the head of
-// its dialog and beside its line in the log.
 export const ACTION_LOOK: Record<
   LoggedAction,
   { icon: LucideIcon; tone: Tone }
@@ -59,8 +53,6 @@ export type ActionCopy = {
   destructive: boolean;
 };
 
-// The dialog every action on a captain opens: its title, what will happen,
-// whatever it asks for, and what the server said if it refused.
 export function AdminActionDialog({
   action,
   copy,
@@ -74,16 +66,11 @@ export function AdminActionDialog({
 }: {
   action: LoggedAction;
   copy: ActionCopy;
-  // Whom it concerns, under the title.
   subject: ReactNode;
-  // Whether everything it asks for has been given.
   ready: boolean;
   confirmLabel?: string;
-  // Carries the action out. A refusal is thrown and shown in the footer.
   perform: () => Promise<void>;
   onClose: () => void;
-  // The server refused on grounds of authority, which usually means this
-  // account's own role changed while the console was open.
   onForbidden: () => void;
   children: ReactNode;
 }) {
@@ -106,8 +93,6 @@ export function AdminActionDialog({
     }
   }
 
-  // The confirming button submits the form, so pressing Enter in a field does
-  // the same thing as pressing the button.
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent>
@@ -150,6 +135,17 @@ export function AdminActionDialog({
 
 export function banReasonGiven(reason: string): boolean {
   return reason.trim().length > 0 && reason.length <= BAN_REASON_MAX_LENGTH;
+}
+
+export function ModeratorBanNotice() {
+  const { locale } = useLocale();
+  return (
+    <Notice tone="amber">
+      {locale === "zh"
+        ? "封禁会撤销版主职衔，解封后需重新任命。"
+        : "A ban removes the moderator badge. Lifting the ban leaves the captain without it until reappointed."}
+    </Notice>
+  );
 }
 
 export function AdminReasonField({
@@ -209,8 +205,6 @@ export function AdminTypedConfirmField({
   );
 }
 
-// What the server answered, in the footer, where it is on screen however far
-// the body of the dialog has scrolled.
 export function AdminErrorNotice({
   error,
   locale,

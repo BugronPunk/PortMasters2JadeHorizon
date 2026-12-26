@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { currentAgeId } from "./game/ages";
+import { useUtcDay } from "./useUtcDay";
 import {
   completeOrder,
   planDeliveries,
@@ -15,13 +16,9 @@ import type { GameState } from "./game/types";
 
 type Marked = { key: string; ids: number[] };
 
-const storeKey = (roomId: string) => `portmasters_marks:${roomId}`;
-
-function recall(roomId: string): Marked {
+function recall(storageKey: string): Marked {
   try {
-    const { key, ids } = JSON.parse(
-      sessionStorage.getItem(storeKey(roomId)) ?? "",
-    );
+    const { key, ids } = JSON.parse(sessionStorage.getItem(storageKey) ?? "");
     if (typeof key === "string" && Array.isArray(ids))
       return { key, ids: ids.filter((id) => Number.isInteger(id)) };
   } catch {
@@ -42,6 +39,27 @@ export type Marks = {
   settle: ((g: GameState, logs: LogLine[]) => void) | undefined;
 };
 
+export function settleMarks(
+  plan: PurchasePlan | DeliveryPlan,
+  g: GameState,
+  logs: LogLine[],
+) {
+  // Lot and order IDs start again at zero on each board. A delayed
+  // confirmation belongs only to the board that supplied the quote.
+  if (
+    g.seedBase !== plan.after.seedBase ||
+    g.voyageEpoch !== plan.after.voyageEpoch ||
+    g.currentRound !== plan.after.currentRound ||
+    g.phase !== plan.after.phase
+  )
+    return;
+  for (const id of plan.ids) {
+    if (g.phase === 1) purchaseCard(g, id, logs);
+    else if (g.phase === 2 && "age" in plan)
+      completeOrder(g, id, logs, plan.age);
+  }
+}
+
 /**
  * The market and the trade board let a captain mark what they want, see what
  * the round would leave them with, and settle all of it with the one button
@@ -57,11 +75,15 @@ export function useMarks(
   game: GameState,
   // A captain who has said they are ready has settled already.
   waiting: boolean,
+  userId: string,
 ): Marks {
-  const [marked, setMarked] = useState(() => recall(roomId));
+  // Signing out leaves this tab open. The next captain can be at exactly
+  // the same checkpoint in this harbor with a different set of lots.
+  const storageKey = `portmasters_marks:${roomId}:${userId}`;
+  const [marked, setMarked] = useState(() => recall(storageKey));
   const buying = game.phase === 1 && !waiting;
   const trading = game.phase === 2 && !waiting;
-  const key = `${game.voyageEpoch}:${game.currentRound}:${game.phase}`;
+  const key = `${storageKey}:${game.voyageEpoch}:${game.currentRound}:${game.phase}`;
   const ids = useMemo(
     () => (marked.key === key ? marked.ids : []),
     [marked, key],
@@ -71,9 +93,11 @@ export function useMarks(
     () => (buying ? planPurchases(game, ids) : null),
     [buying, game, ids],
   );
+  // Reprice at the UTC rollover, then keep that quote through dispatch.
+  const age = currentAgeId(Date.parse(useUtcDay()));
   const delivery = useMemo(
-    () => (trading ? planDeliveries(game, ids, currentAgeId()) : null),
-    [trading, game, ids],
+    () => (trading ? planDeliveries(game, ids, age) : null),
+    [trading, game, ids, age],
   );
   const plan = purchase ?? delivery;
 
@@ -88,23 +112,17 @@ export function useMarks(
       };
       setMarked(next);
       try {
-        sessionStorage.setItem(storeKey(roomId), JSON.stringify(next));
+        sessionStorage.setItem(storageKey, JSON.stringify(next));
       } catch {
         // The marks still hold until the page is closed.
       }
     },
-    [plan, key, roomId],
+    [plan, key, storageKey],
   );
 
   const settle = useMemo(() => {
     if (!plan || plan.ids.length === 0) return undefined;
-    const due = plan.ids;
-    return (g: GameState, logs: LogLine[]) => {
-      for (const id of due) {
-        if (g.phase === 1) purchaseCard(g, id, logs);
-        else completeOrder(g, id, logs, currentAgeId());
-      }
-    };
+    return (g: GameState, logs: LogLine[]) => settleMarks(plan, g, logs);
   }, [plan]);
 
   return { purchase, delivery, after: plan?.after ?? game, toggle, settle };

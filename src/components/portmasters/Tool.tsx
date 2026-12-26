@@ -3,8 +3,6 @@
 import type { LucideIcon } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 
-// A tool of a header: its picture and its name, side by side where there is
-// width for it and one above the other on a phone.
 export function Tool({
   icon: Icon,
   label,
@@ -17,7 +15,6 @@ export function Tool({
   label: string;
   title?: string;
   unread?: number;
-  // Something is waiting behind it, without a number to put on it.
   dot?: boolean;
   onClick: () => void;
 }) {

@@ -5,9 +5,6 @@ import type { GameState } from "@/lib/game/types";
 import { useLocale } from "@/lib/i18n";
 import { roundDues } from "./roundDues";
 
-// What becomes of the captain's Gold before the round is out, once the marked
-// lots are paid for and the marked orders delivered. The dock, the market and
-// the trade board all read it here.
 export function purseAfter(game: GameState, after: GameState) {
   const dues = roundDues(after);
   const due = dues.owed ? dues.total : 0;
@@ -16,25 +13,19 @@ export function purseAfter(game: GameState, after: GameState) {
   return {
     spent: Math.max(0, -change),
     earned: Math.max(0, change),
+    bills: dues,
     due,
     tribute,
     free: after.money - due - tribute,
   };
 }
 
-// Whether this round's trade is still ahead.
 export const ordersToCome = (game: Pick<GameState, "phase">) =>
   ["chart", 5, 1, "barter", "worker_mgmt"].includes(game.phase);
 
-/**
- * The purse at a glance: what is free to spend, what the round will take, and
- * a bar of the two. What is owed is hatched, so the parts are told apart
- * without their colors too.
- */
 export function Purse({ game, after }: { game: GameState; after: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  // Until the orders have gone out they can still fill the purse.
   const orders = ordersToCome(game);
   const { spent, earned, due, tribute, free } = purseAfter(game, after);
   const parts = [
@@ -69,7 +60,8 @@ export function Purse({ game, after }: { game: GameState; after: GameState }) {
         </span>
         {owes > 0 && (
           <span className="pm-purse-due">
-            <span className="pm-num">{owes}</span> {zh ? "应付" : "due"}
+            <span className="pm-num">{owes}</span>{" "}
+            {tribute > 0 ? (zh ? "所需" : "needed") : zh ? "应付" : "due"}
             <span className="pm-purse-more">
               {zh ? "（结算时）" : " at Settlement"}
             </span>

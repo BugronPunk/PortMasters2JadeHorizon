@@ -1,10 +1,3 @@
-// The setup windows and the News window in a real browser.
-//
-// Both setup windows open ready to go: a name already filled in, the first
-// answer chosen, and a locked origin that can be read without being taken.
-// The News window keeps what came up during the session under its round,
-// marks what is new, and can show the ledger or the messages alone. The last
-// test answers a Tiding with the answer only one origin has.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
 import { atStep, openAuthedPage } from "../browser";
@@ -86,6 +79,10 @@ export async function run(baseUrl: string): Promise<void> {
       const sea = window.getByRole("group", { name: "Sea Chart" });
       assertEqual(await sea.count(), 0, "a classic voyage has no Sea Chart");
       await window.getByRole("button", { name: "Horizon Voyage" }).click();
+      await window
+        .locator(".pm-facts")
+        .getByText(/pass.*before the final.*Jade Curio/i)
+        .waitFor({ timeout: 5_000 });
       await sea.getByRole("button", { name: "Shared" }).click();
       await window.getByRole("button", { name: /Open Waters/ }).click();
       await window.getByRole("button", { name: "Private" }).click();
@@ -186,6 +183,37 @@ export async function run(baseUrl: string): Promise<void> {
     }
   });
 
+  await test("a saved Sea Chart with missing columns redraws its selectable ports", async () => {
+    const captain = await captainOf(baseUrl, "Navigator");
+    const { room } = await captain.createRoom({
+      name: "Uncharted",
+      mode: "horizon",
+      difficulty: "fair_winds",
+      solo: true,
+    });
+    const g = createInitialGameState(0, 1, 0, "fair_winds", {
+      mode: "horizon",
+      solo: true,
+    });
+    beginVoyage(g, { seedBase: "lost-chart" }, []);
+    g.chart!.columns = [];
+    await captain.putGameState(room.id, g);
+    const { context, page } = await openAuthedPage(baseUrl, captain);
+    try {
+      await atStep(page, "The Sea Chart").waitFor({ timeout: 30_000 });
+      assert(
+        (await page.locator(".pm-port").count()) >= 2,
+        "the restored chart offers a course",
+      );
+      await page.locator(".pm-port").first().click();
+      await page
+        .getByRole("button", { name: /^Set sail for/ })
+        .waitFor({ timeout: 5000 });
+    } finally {
+      await context.close();
+    }
+  });
+
   await test("a Tiding shows an origin's own answer to that captain alone", async () => {
     const voyage = (origin: "exiled_minister" | "free_trader"): GameState => {
       const g = createInitialGameState(0, 20, 0, "monsoon", {
@@ -195,7 +223,9 @@ export async function run(baseUrl: string): Promise<void> {
         seedBase: "e2e:answers",
       });
       beginVoyage(g, { seedBase: "e2e:answers" }, []);
-      chartOptions(g)[0].tiding = "petition_box";
+      const card = chartOptions(g)[0];
+      card.tiding = "petition_box";
+      g.chart!.traits[card.port] = "pirate_waters";
       return g;
     };
     for (const origin of ["exiled_minister", "free_trader"] as const) {
@@ -217,6 +247,29 @@ export async function run(baseUrl: string): Promise<void> {
           .waitFor({ timeout: 5000 });
         const mine = origin === "exiled_minister";
         assertEqual(await own.count(), mine ? 1 : 0, `${origin}: shown`);
+        const sheet = page.locator(".pm-chart-sheet");
+        const preview = await sheet.innerText();
+        assert(
+          preview.includes("Pirate Waters") &&
+            preview.includes("10 percentage points before reductions") &&
+            preview.includes("orders pay 20% more"),
+          "the port's raid risk is visible before answering locks the course",
+        );
+        assertEqual(
+          await sheet.locator(".pm-chart-lead").count(),
+          2,
+          "both onward routes are visible before committing",
+        );
+        assert(
+          preview.includes("locks your course"),
+          "the answer warns that it commits the captain to this port",
+        );
+        assert(
+          await page
+            .getByRole("button", { name: /^Set sail for/ })
+            .isDisabled(),
+          "the story holds Set Sail",
+        );
         if (!mine) continue;
         assert(
           ((await own.textContent()) ?? "").includes("The Exiled Minister"),
@@ -224,6 +277,10 @@ export async function run(baseUrl: string): Promise<void> {
         );
         await own.click();
         await own.waitFor({ state: "detached", timeout: 5000 });
+        assert(
+          await page.locator(".pm-port").nth(1).isDisabled(),
+          "the answered course is locked",
+        );
         await page
           .getByRole("button", { name: /^Set sail for/ })
           .click({ timeout: 5000 });

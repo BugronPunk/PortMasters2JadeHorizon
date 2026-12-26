@@ -101,9 +101,7 @@ export function SeaChartMap({
         : rows[i - 1]
             .filter((stop) => before.has(stop.port))
             .flatMap((stop) =>
-              i === at + 1
-                ? chartLeads(game, stop.card!)
-                : (stop.card?.leads ?? []),
+              chartLeads(game, stop.card!, game.currentRound + i - at - 1),
             ),
     );
   }
@@ -121,8 +119,7 @@ export function SeaChartMap({
           });
           continue;
         }
-        const leads =
-          i === at ? chartLeads(game, a.card!) : (a.card?.leads ?? []);
+        const leads = chartLeads(game, a.card!, game.currentRound + i - at);
         if (!leads.includes(b.port)) continue;
         ways.push({
           d: course(a, b),

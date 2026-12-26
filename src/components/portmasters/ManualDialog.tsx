@@ -18,31 +18,19 @@ import { uiString } from "@/lib/i18n/strings";
 import { cn } from "@/lib/utils";
 import { Mark } from "./Picto";
 
-// One book for every manual: the tutorial, the Navigation Guide, the Trade
-// Strategy Advice and the Fleet guide. The frame has one fixed size per
-// screen class (see .pm-manual-dialog in styles/dialogs.css) rather than growing
-// with each page, so moving between pages never shifts the header, the
-// contents or the footer. Only the page itself scrolls.
-
 type ManualPage = {
   id: string;
   title: string;
-  // A leading emoji, kept in its own column so every contents row lines up.
   icon?: string;
   body: React.ReactNode;
 };
 
-// "⚓ Welcome aboard" → { icon: "⚓", label: "Welcome aboard" }. The first
-// word is an icon when it holds no letter or digit.
 export function splitIcon(text: string): { icon?: string; label: string } {
   const m = text.match(/^([^\p{L}\p{N}\s]+)\s+(.+)$/u);
   return m ? { icon: m[1], label: m[2] } : { label: text };
 }
 
-// The rules and advice texts are plain blocks separated by blank lines: a
-// one line title, sections that open with a heading line, and a one line
-// sign off. Each section becomes a page, and each line keeps its own mark
-// (a bullet, a step number, or a ↳ aside) as a hanging indent.
+// Blank lines separate sections. Each section starts with its heading.
 export function manualFromText(text: string): {
   lead?: string;
   pages: ManualPage[];
@@ -60,7 +48,6 @@ export function manualFromText(text: string): {
   const pages = blocks.map((block, i): ManualPage => {
     const [heading, ...lines] = block.split("\n");
     const { icon, label } = splitIcon(heading.trim());
-    // "These Waters: 🌤️ Fair Winds" names its value on the heading line.
     const named = label.match(/^(.*?)[:：]\s*(.*)$/);
     const name = named ? named[1] : label;
     const value = named ? named[2] : "";
@@ -126,17 +113,12 @@ export function ManualDialog({
   onOpenChange: (v: boolean) => void;
   icon: React.ReactNode;
   title: string;
-  // A visible line under the title. Without one, srDescription is read to
-  // screen readers instead.
   lead?: string;
   srDescription?: string;
   pages: ManualPage[];
-  // The tutorial shows how far along the reader is.
   progress?: boolean;
   nextLabel?: string;
-  // The last page's forward button. Closes the book.
   finishLabel?: React.ReactNode;
-  // Beside the page count, handed the book's own close so the page resets.
   footerNote?: (close: () => void) => React.ReactNode;
 }) {
   const { locale } = useLocale();
@@ -149,9 +131,7 @@ export function ManualDialog({
   const pageRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
 
-  // Each page opens at its top, and the contents keep the current entry in
-  // view. Scrolled by hand rather than with scrollIntoView, which would also
-  // move the dialog's own clipped wrapper.
+  // Avoid scrollIntoView because it also moves the clipped dialog wrapper.
   useLayoutEffect(() => {
     if (pageRef.current) pageRef.current.scrollTop = 0;
     const rail = railRef.current;

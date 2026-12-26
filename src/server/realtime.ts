@@ -1,28 +1,22 @@
-// PortMasters 2: Jade Horizon: realtime coordinator (Socket.IO)
-// Attached to the Next.js HTTP server in server.ts. This file seats captains:
-// signing in, joining, leaving, starting and restarting. Each feature a
-// harbor offers keeps its state and events in its own file under ./realtime.
 import type { Server as HttpServer } from "http";
 import { Server, type Socket } from "socket.io";
 import { db } from "../lib/db";
 import { getUserFromToken, SESSION_COOKIE_NAME } from "../lib/auth";
 import { publicUser, type PublicUser } from "../lib/publicUser";
-import {
-  leaveRoomForUser,
-  roomMemberIds,
-  type LeaveRoomResult,
-} from "../lib/rooms";
+import { leaveRoomForUser, type LeaveRoomResult } from "../lib/rooms";
 import { registerRealtimeModeration } from "../lib/admin/bridge";
+import { confirmQuickStartSeat } from "./quickStartQueue";
+import { normalizeRole } from "../lib/admin/rules";
 import {
-  TIDEWATCH_SURGE_THRESHOLD,
-  WORD_ON_THE_DOCKS_REWARD,
-  WORD_ON_THE_DOCKS_THRESHOLD,
-} from "../lib/game/constants";
+  broadcastHarborRoster,
+  registerHarborHandlers,
+  syncHarborMilestones,
+} from "./realtime/harbor";
 import { asOriginId } from "../lib/game/houseRally";
 import { normalizeVoyageMode } from "../lib/game/difficulty";
 import { normalizeVoyageOutcome } from "../lib/game/types";
 import { checkpointRank } from "../lib/game/checkpoint";
-import type { CaptainStatus } from "../lib/realtimeTypes";
+import type { CaptainStatus, VoyageStanding } from "../lib/realtimeTypes";
 import {
   createRealtimeShared,
   type RoomSocketTools,
@@ -30,15 +24,17 @@ import {
   type StatusCache,
 } from "./realtime/context";
 import { createAidBoard } from "./realtime/aid";
+import { replayPayments } from "./realtime/payments";
 import { createBarterBoard } from "./realtime/barter";
 import { registerChatHandlers } from "./realtime/chat";
 import { createPhaseSync } from "./realtime/phases";
 import {
   clearRoomLoans,
   currentEpoch,
-  listRoomLoans,
+  roomLoanState,
   pruneStaleLoansOnBoot,
   registerLoanHandlers,
+  resolveBorrowerDeparture,
 } from "./realtime/loans";
 import {
   registerVentureHandlers,
@@ -48,7 +44,7 @@ import {
 import { maybeConcludeVoyage } from "./realtime/conclusion";
 import {
   fleetDeparture,
-  fleetStartRefusal,
+  fleetLaunch,
   registerFleetHandlers,
 } from "./realtime/fleet";
 
@@ -75,7 +71,6 @@ export function attachRealtime(httpServer: HttpServer): Server {
     userSockets,
     emitToUser,
     flushPendingDeliveries,
-    roomMembers,
     latestSocketIdForUser,
     clearPendingForRoom,
   } = shared;
@@ -86,8 +81,6 @@ export function attachRealtime(httpServer: HttpServer): Server {
   const startingRooms = new Set<string>();
   const restartingRooms = new Set<string>();
   const concludedRooms = new Set<string>();
-  const roomDocksWinners = new Map<string, { userId: string; name: string }>();
-  const roomSurges = new Set<string>();
   const {
     roomCheckpoints,
     getCheckpoint,
@@ -102,9 +95,9 @@ export function attachRealtime(httpServer: HttpServer): Server {
     clearBarter,
     removeUserBarterOffers,
     registerBarterHandlers,
-  } = createBarterBoard(shared, roomCheckpoints);
+  } = createBarterBoard(shared, roomCheckpoints, roomStatuses);
   const { sendAidTo, clearAid, removeUserAidRequest, registerAidHandlers } =
-    createAidBoard(shared, roomCheckpoints);
+    createAidBoard(shared, roomCheckpoints, roomStatuses);
 
   function onlineUsers(): Array<PublicUser & { roomId: string | null }> {
     const seen = new Map<string, PublicUser & { roomId: string | null }>();
@@ -117,7 +110,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
   }
 
   function broadcastPresence() {
-    io.emit("presence:update", { users: onlineUsers() });
+    io.to("lobby").emit("presence:update", { users: onlineUsers() });
   }
 
   function hasSocketInRoom(roomId: string, userId: string): boolean {
@@ -127,22 +120,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
     return false;
   }
 
-  async function emitRoomMembers(roomId: string) {
-    const members = roomMembers(roomId);
-    try {
-      const room = await db.room.findUnique({
-        where: { id: roomId },
-        select: { hostId: true },
-      });
-      io.to(`room:${roomId}`).emit("room:members", {
-        roomId,
-        members,
-        hostId: room?.hostId ?? null,
-        mutedUserIds: Array.from(roomMutedUsers.get(roomId) ?? []),
-      });
-    } catch (err) {
-      console.error(`[room:members] ${roomId}`, err);
-    }
+  function emitRoomMembers(roomId: string) {
+    return broadcastHarborRoster(shared, roomId, roomMutedUsers);
   }
 
   function rememberStatus(roomId: string, payload: CaptainStatus) {
@@ -176,12 +155,10 @@ export function attachRealtime(httpServer: HttpServer): Server {
   // Everything a harbor keeps in memory for one voyage. The host's mutes last
   // as long, but a restart has to announce those itself.
   function clearVoyageState(roomId: string) {
-    forgetPhases(roomId);
-    roomStatuses.delete(roomId);
     clearBarter(roomId);
     clearAid(roomId);
-    roomDocksWinners.delete(roomId);
-    roomSurges.delete(roomId);
+    forgetPhases(roomId);
+    roomStatuses.delete(roomId);
     concludedRooms.delete(roomId);
     clearPendingForRoom(roomId);
   }
@@ -275,6 +252,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     // A captain who leaves a fleet voyage is laid up on
     // autopilot, so the fleet keeps its size and its demand. Nothing happens
     // in any other harbor or with Fleet switched off.
+    await resolveBorrowerDeparture(shared, roomId, userId, roomStatuses);
     await fleetDeparture(shared, roomId, userId);
     await emitRoomMembers(roomId);
     const cp = await getCheckpoint(roomId);
@@ -296,10 +274,10 @@ export function attachRealtime(httpServer: HttpServer): Server {
       const soloRoom = await db.room
         .findUnique({ where: { id: roomId }, select: { solo: true } })
         .catch(() => ({ solo: true }));
-      if (soloRoom?.solo) return;
+      if (soloRoom?.solo || hasSocketInRoom(roomId, userId)) return;
 
       const result = await leaveRoomForUser(userId, roomId).catch(() => null);
-      if (!result) return;
+      if (!result || result.skipped) return;
       await syncPostDeparture(
         roomId,
         userId,
@@ -355,6 +333,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
     }
     set.add(socket.id);
     socket.emit("auth:ok", { user });
+    socket.emit("auth:role", { id: user.id, role: normalizeRole(row.role) });
     broadcastPresence();
     return user;
   }
@@ -436,10 +415,11 @@ export function attachRealtime(httpServer: HttpServer): Server {
       requireHost,
     };
     registerPhaseHandlers(tools);
+    registerHarborHandlers(shared, tools);
     registerBarterHandlers(tools);
     registerAidHandlers(tools);
-    registerLoanHandlers(shared, tools);
-    registerVentureHandlers(shared, tools);
+    registerLoanHandlers(shared, tools, roomStatuses, roomCheckpoints);
+    registerVentureHandlers(shared, tools, roomStatuses);
     registerChatHandlers(shared, tools, roomMutedUsers, emitRoomMembers);
     // Registers nothing unless FLEET_ENABLED is set.
     registerFleetHandlers(shared, tools, getCheckpoint);
@@ -455,10 +435,12 @@ export function attachRealtime(httpServer: HttpServer): Server {
       const roomId = payload?.roomId;
       if (!roomId) return;
 
+      await confirmQuickStartSeat(s.userId, roomId);
       const member = await db.roomMember.findUnique({
         where: { userId_roomId: { userId: s.userId, roomId } },
       });
       if (!member) {
+        socket.emit("room:left", { roomId });
         socket.emit("room:error", {
           roomId,
           error: "Not a member of that harbor",
@@ -490,6 +472,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
       // A second tab, or a captain back within the grace period, never left.
       const neverLeft =
         cancelDeparture(roomId, s.userId) || hasSocketInRoom(roomId, s.userId);
+      if (s.roomId !== roomId) s.awaitingStatus = true;
       s.roomId = roomId;
       socket.join(`room:${roomId}`);
       if (!neverLeft) {
@@ -506,23 +489,38 @@ export function attachRealtime(httpServer: HttpServer): Server {
         "phase:ready_update",
         await readyStatePayload(roomId, cp),
       );
+      // A reconnect may have missed the original completion broadcast.
+      // Replay the committed result to this member without running payouts.
+      if (cp.phase === "concluded") {
+        const room = await db.room.findUnique({
+          where: {
+            id: roomId,
+            currentPhase: "concluded",
+            members: { some: { userId: s.userId } },
+          },
+          select: { finalStandings: true },
+        });
+        if (room?.finalStandings && roomCheckpoints.get(roomId) === cp) {
+          const standings: VoyageStanding[] = JSON.parse(room.finalStandings);
+          socket.emit("room:voyage_complete", {
+            roomId,
+            voyageEpoch: cp.voyageEpoch,
+            winnerId: standings.find((s) => s.crowned)?.userId ?? null,
+            standings,
+            restored: true,
+          });
+        }
+      }
       sendBarterTo(socket.id, roomId, s.userId);
       sendAidTo(socket.id, roomId);
       const epoch = await currentEpoch(roomId);
       if (epoch !== null) {
-        io.to(socket.id).emit("loans:update", {
-          roomId,
-          loans: await listRoomLoans(roomId, epoch),
-        });
+        socket.emit("loans:update", await roomLoanState(roomId, epoch));
         io.to(socket.id).emit(
           "venture:update",
           await roomVentureState(roomId, epoch),
         );
       }
-      if (roomSurges.has(roomId)) {
-        io.to(socket.id).emit("tidewatch:surge", { roomId });
-      }
-      flushPendingDeliveries(s.userId, roomId);
       broadcastPresence();
     });
 
@@ -533,25 +531,34 @@ export function attachRealtime(httpServer: HttpServer): Server {
       if (!roomId) return;
       // If REST leave or logout already tore down this socket's seat, do not emit
       // a duplicate leave system notice or redundant departure sync.
-      if (s.roomId !== roomId && !hasSocketInRoom(roomId, s.userId)) return;
-      cancelDeparture(roomId, s.userId);
-      socket.leave(`room:${roomId}`);
-      if (s.roomId === roomId) s.roomId = null;
-      await syncPostDeparture(
-        roomId,
-        s.userId,
-        `${s.user.displayName} left the harbor`,
-      );
-      broadcastPresence();
+      if (s.roomId !== roomId) return;
+      // A delayed notification from an earlier seat must never evict a
+      // rejoined captain or settle a loan while the borrower is still aboard.
+      const room = await db.room.findUnique({
+        where: { id: roomId },
+        select: {
+          members: { where: { userId: s.userId }, select: { id: true } },
+        },
+      });
+      if (s.roomId !== roomId || room?.members.length) return;
+      leaveRoomsForUser(s.userId, s.user.displayName, [
+        { roomId, result: { roomDeleted: !room } },
+      ]);
     });
 
     safeOn<{
       roomId?: string;
+      voyageEpoch?: number;
+      saveRevision?: number;
+      tradeReceipts?: string[];
       round?: number;
       phase?: number | string;
       phaseLabel?: string;
       gold?: number;
       reputation?: number;
+      pendingDocksClaim?: number;
+      docksRewardClaimed?: boolean;
+      tidewatchSurge?: boolean;
       shipLevel?: number;
       gameOver?: boolean;
       outcome?: string | null;
@@ -560,10 +567,42 @@ export function attachRealtime(httpServer: HttpServer): Server {
       const ctx = await requireRoomSocket(payload);
       if (!ctx) return;
       const { s, roomId } = ctx;
-      if (latestSocketIdForUser(s.userId) !== socket.id) return;
+      // The host can restart while an old heartbeat is still in flight.
+      // Check before updating the crew, ready gate or conclusion cache.
+      const room = await db.room.findUnique({
+        where: { id: roomId },
+        select: {
+          id: true,
+          started: true,
+          voyageEpoch: true,
+          solo: true,
+          currentPhase: true,
+          currentRound: true,
+          docksWinnerId: true,
+          tidewatchSurge: true,
+          members: {
+            where: { userId: s.userId },
+            select: { pendingPayments: true },
+          },
+        },
+      });
+      if (
+        !room?.members.length ||
+        (payload?.voyageEpoch ?? 0) !== room.voyageEpoch
+      )
+        return;
+      if (latestSocketIdForUser(s.userId, roomId) !== socket.id) return;
+      const revision = payload?.saveRevision ?? 0;
+      const previous = roomStatuses.get(roomId)?.get(s.userId);
+      if (
+        !Number.isSafeInteger(revision) ||
+        revision < (previous?.saveRevision ?? 0)
+      )
+        return;
 
       const broadcast: CaptainStatus = {
         roomId,
+        saveRevision: revision,
         user: s.user,
         round: payload?.round ?? 0,
         phase: payload?.phase ?? 0,
@@ -579,40 +618,52 @@ export function attachRealtime(httpServer: HttpServer): Server {
             : null,
         at: Date.now(),
       };
+      s.awaitingStatus = false;
+      s.supportsPayments = Array.isArray(payload.tradeReceipts);
       rememberStatus(roomId, broadcast);
+      // Joining the socket room can beat loading the captain's save. Only
+      // the first status confirms queued settlements can safely land.
+      flushPendingDeliveries(s.userId, roomId);
+      if (
+        Array.isArray(payload.tradeReceipts) &&
+        replayPayments(
+          socket,
+          room.members[0]?.pendingPayments ?? null,
+          payload.tradeReceipts,
+          room.voyageEpoch,
+        )
+      )
+        shared.noteSettlement(roomId);
       io.to(`room:${roomId}`).emit("game:status", broadcast);
 
-      const room = await db.room.findUnique({
-        where: { id: roomId },
-        select: { started: true, voyageEpoch: true, solo: true },
-      });
+      await syncHarborMilestones(
+        shared,
+        socket,
+        s,
+        room,
+        payload,
+        combinedReputation(roomId),
+      );
 
+      // Venture deadlines are inclusive. Check on a new round or reconnect,
+      // leaving routine status updates free of write transactions.
       if (
-        room &&
+        room.started &&
         !room.solo &&
-        !roomSurges.has(roomId) &&
-        combinedReputation(roomId) >= TIDEWATCH_SURGE_THRESHOLD
+        room.currentPhase !== "concluded" &&
+        broadcast.round > 1 &&
+        (!previous || broadcast.round > room.currentRound)
       ) {
-        roomSurges.add(roomId);
-        io.to(`room:${roomId}`).emit("tidewatch:surge", { roomId });
-        io.to(`room:${roomId}`).emit("room:system", {
-          roomId,
-          content:
-            "🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins every captain's Port Purchase board, for the rest of this voyage.",
-        });
-      }
-
-      if (room?.started) {
         await resolveExpiredVentures(
           shared,
           roomId,
           room.voyageEpoch,
           broadcast.round,
-          false,
         );
       }
 
       const cp = await getCheckpoint(roomId);
+      if (cp.voyageEpoch !== room.voyageEpoch) return;
       const phaseStr = String(broadcast.phase);
       const newRank = checkpointRank(broadcast.round, phaseStr);
       const curRank = checkpointRank(cp.round, cp.phase);
@@ -626,9 +677,14 @@ export function attachRealtime(httpServer: HttpServer): Server {
         cp.phase = phaseStr;
         cp.readyUserIds.clear();
         cp.advancing = false;
+        cp.closed = false;
         await db.room
-          .update({
-            where: { id: roomId },
+          .updateMany({
+            where: {
+              id: roomId,
+              voyageEpoch: room.voyageEpoch,
+              currentPhase: { not: "concluded" },
+            },
             data: { currentRound: cp.round, currentPhase: cp.phase },
           })
           .catch(() => {});
@@ -648,181 +704,162 @@ export function attachRealtime(httpServer: HttpServer): Server {
       }
     });
 
-    safeOn<{ roomId?: string }>("docks:claim", async (payload) => {
-      const ctx = await requireRoomSocket(payload);
-      if (!ctx) return;
-      const { s, roomId } = ctx;
-      const room = await db.room.findUnique({
-        where: { id: roomId },
-        select: { solo: true, started: true },
-      });
-      if (!room || room.solo || !room.started) return;
-      if (roomDocksWinners.has(roomId)) return;
-      roomDocksWinners.set(roomId, {
-        userId: s.userId,
-        name: s.user.displayName,
-      });
-      io.to(`room:${roomId}`).emit("docks:won", {
-        roomId,
-        winnerId: s.userId,
-        winnerName: s.user.displayName,
-        reward: WORD_ON_THE_DOCKS_REWARD,
-      });
-      io.to(`room:${roomId}`).emit("room:system", {
-        roomId,
-        content: `📣 Word on the Docks: ${s.user.displayName} was first to complete ${WORD_ON_THE_DOCKS_THRESHOLD} trade orders this voyage, and pockets ${WORD_ON_THE_DOCKS_REWARD} Gold for it!`,
-      });
-    });
-
-    safeOn<{ roomId?: string; targetUserId?: string }>(
-      "player:detail:request",
+    safeOn<{ roomId?: string; voyageEpoch?: number }>(
+      "room:start",
       async (payload) => {
         const ctx = await requireRoomSocket(payload);
-        if (!ctx || !payload?.targetUserId) return;
+        if (!ctx) return;
         const { s, roomId } = ctx;
-        const targetSockets = userSockets.get(payload.targetUserId);
-        if (!targetSockets || targetSockets.size === 0) {
-          socket.emit("player:detail:response", {
+        if (startingRooms.has(roomId)) return;
+        const room = await requireHost(
+          roomId,
+          s.userId,
+          "Only the host can start the voyage.",
+        );
+        if (!room || (payload?.voyageEpoch ?? 0) !== room.voyageEpoch) return;
+        if (room.started) {
+          socket.emit("room:error", {
             roomId,
-            targetUserId: payload.targetUserId,
-            data: null,
+            error: "This voyage has already set sail.",
           });
           return;
         }
-        emitToUser(payload.targetUserId, "player:detail:request", {
-          roomId,
-          targetUserId: payload.targetUserId,
-          requesterId: s.userId,
-        });
+        if (startingRooms.has(roomId) || restartingRooms.has(roomId)) return;
+        startingRooms.add(roomId);
+        try {
+          // Serialize with chartering so the opening and the stored roster
+          // always describe the same voyage, even on consecutive clicks.
+          await shared.withRoomLock(roomId, async () => {
+            const openingPhase = room.mode === "horizon" ? "chart" : "5";
+            const launch = await db.$transaction(async (tx) => {
+              const where = {
+                id: roomId,
+                hostId: s.userId,
+                voyageEpoch: room.voyageEpoch,
+                started: false,
+              };
+              const current = await tx.room.findUnique({
+                where,
+                select: { _count: { select: { members: true } } },
+              });
+              if (!current) return null;
+              const count = current._count.members;
+              if (!room.solo && count < 2)
+                return "Need at least 2 captains in the harbor to set sail.";
+              const fleet = await fleetLaunch(
+                roomId,
+                room.voyageEpoch,
+                count,
+                tx,
+              );
+              if (fleet.refusal) return fleet.refusal;
+              await tx.room.update({
+                where,
+                data: {
+                  started: true,
+                  currentRound: 1,
+                  currentPhase: openingPhase,
+                },
+              });
+              return fleet;
+            });
+            if (!launch) return;
+            if (typeof launch === "string") {
+              socket.emit("room:error", { roomId, error: launch });
+              return;
+            }
+            const { chartered, fleetStartPenalty } = launch;
+            const cp = await getCheckpoint(roomId);
+            cp.round = 1;
+            cp.phase = openingPhase;
+            cp.readyUserIds.clear();
+            cp.advancing = false;
+            cp.closed = false;
+            cp.fleetChartered = chartered;
+            cp.fleetStartPenalty = fleetStartPenalty;
+            io.to(`room:${roomId}`).emit("room:started", {
+              roomId,
+              voyageEpoch: room.voyageEpoch,
+              fleetChartered: chartered,
+              fleetStartPenalty,
+            });
+            await broadcastReadyState(roomId, cp);
+          });
+        } finally {
+          startingRooms.delete(roomId);
+        }
       },
     );
 
-    safeOn<{
-      roomId?: string;
-      targetUserId?: string;
-      requesterId?: string;
-      data?: unknown;
-    }>("player:detail:response", async (payload) => {
-      const s = await ensureAuthed();
-      if (!s) return;
-      const roomId = payload?.roomId;
-      const requesterId = payload?.requesterId;
-      if (!roomId || !requesterId || payload?.targetUserId !== s.userId) return;
-      emitToUser(requesterId, "player:detail:response", {
-        roomId,
-        targetUserId: s.userId,
-        data: payload?.data ?? null,
-      });
-    });
-
-    safeOn<{ roomId?: string }>("room:start", async (payload) => {
-      const ctx = await requireRoomSocket(payload);
-      if (!ctx) return;
-      const { s, roomId } = ctx;
-      if (startingRooms.has(roomId)) return;
-      const room = await requireHost(
-        roomId,
-        s.userId,
-        "Only the host can start the voyage.",
-      );
-      if (!room) return;
-      if (room.started) {
-        socket.emit("room:error", {
+    safeOn<{ roomId?: string; voyageEpoch?: number }>(
+      "room:restart",
+      async (payload) => {
+        const ctx = await requireRoomSocket(payload);
+        if (!ctx) return;
+        const { s, roomId } = ctx;
+        if (restartingRooms.has(roomId)) return;
+        const room = await requireHost(
           roomId,
-          error: "This voyage has already set sail.",
-        });
-        return;
-      }
-      const roster = await roomMemberIds(roomId);
-      if (!room.solo && roster.length < 2) {
-        socket.emit("room:error", {
-          roomId,
-          error: "Need at least 2 captains in the harbor to set sail.",
-        });
-        return;
-      }
-      // A chartered fleet holds at most four captains. Null while
-      // Fleet is off or the harbor is not chartered.
-      const fleetRefusal = await fleetStartRefusal(
-        roomId,
-        room.voyageEpoch,
-        roster.length,
-      );
-      if (fleetRefusal) {
-        socket.emit("room:error", { roomId, error: fleetRefusal });
-        return;
-      }
+          s.userId,
+          "Only the host can restart the voyage.",
+        );
+        if (!room || (payload?.voyageEpoch ?? 0) !== room.voyageEpoch) return;
+        if (room.dailyKey) {
+          socket.emit("room:error", {
+            roomId,
+            error:
+              "A Daily Voyage is one attempt. It can be resumed, but not restarted.",
+          });
+          return;
+        }
 
-      startingRooms.add(roomId);
-      try {
-        const openingPhase = room.mode === "horizon" ? "chart" : "5";
-        await db.room.update({
-          where: { id: roomId },
-          data: { started: true, currentRound: 1, currentPhase: openingPhase },
-        });
-        const cp = await getCheckpoint(roomId);
-        cp.round = 1;
-        cp.phase = openingPhase;
-        cp.readyUserIds.clear();
-        cp.advancing = false;
-        io.to(`room:${roomId}`).emit("room:started", { roomId });
-        await broadcastReadyState(roomId, cp);
-      } finally {
-        startingRooms.delete(roomId);
-      }
-    });
+        if (restartingRooms.has(roomId) || startingRooms.has(roomId)) return;
+        restartingRooms.add(roomId);
+        try {
+          await resolveExpiredVentures(shared, roomId, room.voyageEpoch);
+          const [restarted] = await db.$transaction([
+            db.room.update({
+              where: {
+                id: roomId,
+                hostId: s.userId,
+                voyageEpoch: room.voyageEpoch,
+              },
+              data: {
+                started: false,
+                currentRound: 1,
+                currentPhase: "0",
+                lastAdvance: null,
+                finalStandings: null,
+                docksWinnerId: null,
+                tidewatchSurge: false,
+                voyageEpoch: { increment: 1 },
+              },
+            }),
+            db.gameState.deleteMany({ where: { roomId } }),
+            db.roomMember.updateMany({
+              where: { roomId },
+              data: { pendingPayments: null },
+            }),
+          ]);
 
-    safeOn<{ roomId?: string }>("room:restart", async (payload) => {
-      const ctx = await requireRoomSocket(payload);
-      if (!ctx) return;
-      const { s, roomId } = ctx;
-      if (restartingRooms.has(roomId)) return;
-      const room = await requireHost(
-        roomId,
-        s.userId,
-        "Only the host can restart the voyage.",
-      );
-      if (!room) return;
-      if (room.dailyKey) {
-        socket.emit("room:error", {
-          roomId,
-          error:
-            "A Daily Voyage is one attempt. It can be resumed, but not restarted.",
-        });
-        return;
-      }
+          clearVoyageState(roomId);
+          await clearRoomLoans(shared, roomId);
+          if (roomMutedUsers.delete(roomId)) await emitRoomMembers(roomId);
 
-      restartingRooms.add(roomId);
-      try {
-        await resolveExpiredVentures(shared, roomId, room.voyageEpoch, 0, true);
-        const restarted = await db.room.update({
-          where: { id: roomId },
-          data: {
-            started: false,
-            currentRound: 1,
-            currentPhase: "0",
-            voyageEpoch: { increment: 1 },
-          },
-        });
-        await db.gameState.deleteMany({ where: { roomId } });
-
-        clearVoyageState(roomId);
-        await clearRoomLoans(shared, roomId);
-        if (roomMutedUsers.delete(roomId)) await emitRoomMembers(roomId);
-
-        io.to(`room:${roomId}`).emit("room:restarted", {
-          roomId,
-          voyageEpoch: restarted.voyageEpoch,
-          difficulty: restarted.difficulty,
-          mode: normalizeVoyageMode(restarted.mode),
-          solo: restarted.solo,
-        });
-        const cp = await getCheckpoint(roomId);
-        await broadcastReadyState(roomId, cp);
-      } finally {
-        restartingRooms.delete(roomId);
-      }
-    });
+          io.to(`room:${roomId}`).emit("room:restarted", {
+            roomId,
+            voyageEpoch: restarted.voyageEpoch,
+            difficulty: restarted.difficulty,
+            mode: normalizeVoyageMode(restarted.mode),
+            solo: restarted.solo,
+          });
+          const cp = await getCheckpoint(roomId);
+          await broadcastReadyState(roomId, cp);
+        } finally {
+          restartingRooms.delete(roomId);
+        }
+      },
+    );
 
     socket.on("disconnect", () => {
       const s = sockets.get(socket.id);
@@ -855,8 +892,9 @@ export function attachRealtime(httpServer: HttpServer): Server {
     });
   });
 
-  function ejectUser(userId: string, notice: string) {
-    const rooms = new Set<string>();
+  function ejectUser(userId: string, notice: string, roomIds: string[]) {
+    // A seat counts at the ready gate even before its socket connects.
+    const rooms = new Set(roomIds);
     for (const sid of Array.from(userSockets.get(userId) ?? [])) {
       const s = sockets.get(sid);
       const live = io.sockets.sockets.get(sid);
@@ -887,18 +925,29 @@ export function attachRealtime(httpServer: HttpServer): Server {
     userId: string,
     displayName: string,
     outcomes: Array<{ roomId: string; result: LeaveRoomResult }>,
+    signedOutToken?: string,
   ) {
-    if (outcomes.length === 0) return;
-    const outcomeMap = new Map(outcomes.map((o) => [o.roomId, o.result]));
+    const departures = outcomes.filter(({ result }) => !result.skipped);
+    if (departures.length === 0 && !signedOutToken) return;
+    const removed = new Set(departures.map((o) => o.roomId));
     for (const sid of Array.from(userSockets.get(userId) ?? [])) {
       const s = sockets.get(sid);
       const live = io.sockets.sockets.get(sid);
-      if (s?.roomId && outcomeMap.has(s.roomId)) {
+      if (s?.roomId && removed.has(s.roomId)) {
         live?.leave(`room:${s.roomId}`);
+        if (!signedOutToken) live?.emit("room:left", { roomId: s.roomId });
         s.roomId = null;
       }
+      if (
+        signedOutToken &&
+        live &&
+        readSessionCookie(live.handshake.headers.cookie) === signedOutToken
+      ) {
+        live.emit("auth:revoked", { reason: "" });
+        live.disconnect(true);
+      }
     }
-    for (const { roomId, result } of outcomes) {
+    for (const { roomId, result } of departures) {
       cancelDeparture(roomId, userId);
       void syncPostDeparture(
         roomId,
@@ -912,7 +961,22 @@ export function attachRealtime(httpServer: HttpServer): Server {
 
   registerRealtimeModeration({
     ejectUser,
+    roleChanged: (id, role) => emitToUser(id, "auth:role", { id, role }),
     onlineUserIds: () => Array.from(userSockets.keys()),
+    otherSessionRooms(userId, signedOutToken) {
+      const rooms = new Set<string>();
+      for (const sid of userSockets.get(userId) ?? []) {
+        const live = io.sockets.sockets.get(sid);
+        const roomId = sockets.get(sid)?.roomId;
+        if (
+          roomId &&
+          live &&
+          readSessionCookie(live.handshake.headers.cookie) !== signedOutToken
+        )
+          rooms.add(roomId);
+      }
+      return rooms;
+    },
     leaveRoomsForUser,
   });
 

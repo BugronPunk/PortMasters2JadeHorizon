@@ -1,27 +1,14 @@
-// Jade Seals: the eight escalating hardships a captain can choose to sail
-// under. A seal is a whole voyage setting, one value for the room, and every
-// lower seal still applies: Seal III carries the maintenance, the higher
-// demand, and the thinner order board of the two before it. Each seal adds
-// ten percent to the Renown the voyage pays out, and completing one unlocks
-// the next for that difficulty tier.
-//
-// Owns both the catalogue the pickers read and the effect getters the engine
-// calls. The engine never reads a seal number directly.
-
 export const MAX_SEAL = 8;
 
 type Seal = {
   level: number;
   name: string;
-  nameZh?: string;
+  nameZh: string;
   icon: string;
-  // The one line shown on the seal picker, in plain words.
   rule: string;
-  ruleZh?: string;
-  // What this seal adds on top of every seal below it. The engine applies
-  // these as a stack, not as an isolated mode.
+  ruleZh: string;
   effect: string;
-  effectZh?: string;
+  effectZh: string;
 };
 
 export const SEALS: readonly Seal[] = [
@@ -60,8 +47,8 @@ export const SEALS: readonly Seal[] = [
     name: "A Costly Whim",
     nameZh: "福缘有价",
     icon: "🎲",
-    rule: "A boon swap costs 20 Gold.",
-    ruleZh: "更换福缘须付20金币。",
+    rule: "The base price of a Boon swap is 20 Gold.",
+    ruleZh: "更换福缘的基础费用为20金币。",
     effect: "Swap costs 20",
     effectZh: "更换费20",
   },
@@ -90,8 +77,8 @@ export const SEALS: readonly Seal[] = [
     name: "The Narrow Choice",
     nameZh: "择之两难",
     icon: "🚪",
-    rule: "Curio offers show two choices instead of three.",
-    ruleZh: "玉制珍玩抽选只给两个选项。",
+    rule: "Passing an Assessment offers up to two Jade Curios instead of three.",
+    ruleZh: "通过考核后的玉制珍玩抽选由三选一改为最多二选一。",
     effect: "Two curios offered",
     effectZh: "玉制珍玩选项减一",
   },
@@ -100,16 +87,16 @@ export const SEALS: readonly Seal[] = [
     name: "Twice Woken",
     nameZh: "海寇再袭",
     icon: "🔔",
-    rule: "Pirates may strike twice in the final leg.",
-    ruleZh: "最后一段航段海盗可能发动两次袭扰。",
-    effect: "Second raid in the last leg",
-    effectZh: "末段双重袭扰",
+    rule: "In each round of the final leg, pirates search again if they miss you. They can raid you only once per round.",
+    ruleZh:
+      "最后一个航段的每回合，海盗若首次未发现你，会再次搜寻。每回合最多遭袭一次。",
+    effect: "Second search after a miss in the final leg",
+    effectZh: "末段未发现时再次搜寻",
   },
 ];
 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 
-// The numeral shown on badges and pickers: 0 for no seal, I through VIII.
 export function sealRoman(level: number): string {
   return ROMAN[normalizeSeal(level)] || "0";
 }
@@ -120,17 +107,14 @@ export function normalizeSeal(value: unknown): number {
 }
 
 export function sealByLevel(level: number): Seal | null {
-  return SEALS.find((s) => s.level === normalizeSeal(level)) ?? null;
+  return SEALS[normalizeSeal(level) - 1] ?? null;
 }
 
 export function sealName(level: number): string {
-  if (normalizeSeal(level) === 0) return "No Seal";
   return sealByLevel(level)?.name ?? "No Seal";
 }
 
-// Every seal below and including this one is in force. The getters below
-// spell each effect out one at a time so the engine can call only the ones a
-// given system cares about.
+// Seals are cumulative. Each level also adds 10% Renown.
 export const sealMaintenanceSurcharge = (seal: number) =>
   normalizeSeal(seal) >= 1 ? 3 : 0;
 
@@ -154,14 +138,9 @@ export const sealCurioOfferSize = (seal: number) =>
 
 export const sealDoubleFinalRaid = (seal: number) => normalizeSeal(seal) >= 8;
 
-// Each seal raises the voyage's Renown payout by ten percent, stacking, so
-// Seal VIII pays eighty percent more than an unsealed run.
 export const sealRenownMultiplier = (seal: number) =>
   1 + normalizeSeal(seal) * 0.1;
 
-// The highest seal a captain may choose, given the highest one they have
-// already completed on this difficulty tier. No completed voyage means Seal
-// I is open and nothing above it is; every completed seal opens the next.
 export function highestSealUnlocked(highestCompleted: number): number {
   return Math.min(MAX_SEAL, normalizeSeal(highestCompleted) + 1);
 }

@@ -1,15 +1,3 @@
-// What the game keeps in the browser, and what the captain's choices do
-// to the page.
-//
-// the script that runs before the first paint marks the page exactly as
-// the functions behind the Settings window do
-// a browser that refuses to store anything still plays
-// the ledger comes back after a reload, for that voyage alone
-// every good's tile stands out from the paper, day and night, in both
-// sets of colors
-// the steps of a round go by their names on every screen
-//
-// Run with: npx tsx scripts/tests/unit.preferences.ts
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test, assert, assertEqual, summary } from "./harness";
@@ -24,10 +12,33 @@ import {
 import { keepLedger, recallLedger } from "../../src/lib/keptLedger";
 import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import {
+  BOONS,
+  BURDENS,
+  CURIOS,
+  EDICTS,
+  ITEMS,
+  ITEM_NAMES_ZH,
+  MERCHANT_RATINGS,
+  MODULES,
+  ORIGINS,
+  PORT_NAMES_ZH,
+  PORTS_TIER0,
+  PORTS_TIER1,
+  PORTS_TIER2,
+  TRADE_LINES,
+  WORKER_TYPES,
   COLORS,
   COLORS_COLORBLIND_SAFE,
   ICONS,
 } from "../../src/lib/game/constants";
+
+import { CHART_TRAIT_INFO } from "../../src/lib/game/types";
+import { MERITS } from "../../src/lib/game/merits";
+import { SEALS } from "../../src/lib/game/seals";
+import { DIFFICULTIES } from "../../src/lib/game/difficulty";
+import { localeName, tn } from "../../src/lib/i18n";
+import { strings, translate, type UIKey } from "../../src/lib/i18n/strings";
+import { entityNameZh, priceLabel } from "../../src/lib/i18n/pricingText";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const source = (...path: string[]) =>
@@ -318,7 +329,104 @@ test("no two founding goods look alike to a captain who confuses red and green",
         }
 });
 
-// Words
+suite("Interface languages");
+
+function checkPair(key: string, en: string, zh: string) {
+  assert(/[a-z]/i.test(en) && !/\p{Script=Han}/u.test(en), `${key}: ${en}`);
+  assert(/\p{Script=Han}/u.test(zh) && !/[a-z]/i.test(zh), `${key}: ${zh}`);
+  assert(en !== "Unavailable" && zh !== "暂无资料", key);
+}
+
+test("all interface keys and game terms have text in both languages", () => {
+  const en = translate("en");
+  const zh = translate("zh");
+  for (const key of Object.keys(strings) as UIKey[])
+    checkPair(key, en(key), zh(key));
+  for (const good of [...ITEMS, "Gold"])
+    checkPair(good, good, ITEM_NAMES_ZH[good]);
+  for (const port of [...PORTS_TIER0, ...PORTS_TIER1, ...PORTS_TIER2])
+    checkPair(port, port, PORT_NAMES_ZH[port]);
+
+  function checkFields<T extends object>(
+    rows: readonly T[],
+    ...keys: (keyof T & string)[]
+  ) {
+    for (const row of rows)
+      for (const key of keys)
+        checkPair(key, tn(row, key, "en"), tn(row, key, "zh"));
+  }
+  checkFields(TRADE_LINES, "name", "light", "capstone");
+  checkFields(ORIGINS, "name", "rule", "loadout");
+  checkFields(
+    ORIGINS.filter((o) => o.fleetRule),
+    "fleetRule",
+  );
+  checkFields(WORKER_TYPES, "label", "plural");
+  checkFields(MERCHANT_RATINGS, "label");
+  checkFields(SEALS, "name", "rule");
+  checkFields(MERITS, "name", "desc");
+  checkFields(
+    Object.values(DIFFICULTIES),
+    "name",
+    "badge",
+    "tagline",
+    "summary",
+  );
+  checkFields(Object.values(CHART_TRAIT_INFO), "name", "desc");
+});
+
+test("price breakdowns keep every named source, amount and unit", () => {
+  for (const entry of [
+    ...BOONS,
+    ...MODULES,
+    ...CURIOS,
+    ...ORIGINS,
+    ...EDICTS,
+    ...BURDENS,
+    ...TRADE_LINES,
+    ...Object.values(CHART_TRAIT_INFO),
+  ]) {
+    assert(Boolean(entry.nameZh), entry.name);
+    assertEqual(entityNameZh(entry.name), entry.nameZh, entry.name);
+  }
+  for (const w of WORKER_TYPES)
+    assertEqual(priceLabel(`${w.label} wage`, "zh"), `${w.labelZh}工钱`, w.id);
+  for (const [en, zh] of [
+    ["Hemp Monopoly (2 Gold off per Hemp)", "麻布专营（每份麻布减免2金币）"],
+    [
+      "Kiln Cellar module (2 Gold off per unit)",
+      "窑火地窖船只模块（每份减免2金币）",
+    ],
+    ["Freight line (2 Gold off)", "航运商路（减免2金币）"],
+    ["Smuggler's Hold module (15% off)", "走私暗舱船只模块（减免15%）"],
+    [
+      "Silk Winds on Silk, Cotton Clothes, Brocade and Sachet",
+      "丝路顺风（丝绸、布衣、绫罗绸缎和香囊）",
+    ],
+  ]) {
+    assertEqual(priceLabel(en, "en"), en, "English label");
+    assertEqual(priceLabel(en, "zh"), zh, en);
+  }
+});
+
+test("missing translations cannot expose a key or the opposite language", () => {
+  assertEqual(tn({ name: "Old name" }, "name", "zh"), "暂无资料", "old save");
+  assertEqual(
+    localeName("toString", ITEM_NAMES_ZH, "zh"),
+    "未知",
+    "prototype key",
+  );
+  assertEqual(
+    localeName("未知", ITEM_NAMES_ZH, "en"),
+    "Unknown",
+    "unknown item",
+  );
+  assertEqual(
+    priceLabel("Old discount (1 Gold off)", "zh"),
+    "其他价格调整",
+    "old price",
+  );
+});
 
 suite("Steps of a round: names, never numbers");
 

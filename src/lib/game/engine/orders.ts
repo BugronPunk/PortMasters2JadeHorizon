@@ -1,17 +1,3 @@
-// Phase 2, the trade manifest: the orders a captain can fill, what filling
-// one pays, and the two ways an order can be conjured outside the ordinary
-// draw (an Emperor's Mandate, or the Broker's Favor).
-//
-// Settlement order is part of the behavior: VAT comes off the reward before
-// percentage bonuses apply to what remains, freight is charged before the
-// Salvage Crane can refund it, and the Broker's commission is taken last of
-// all. quoteOrder holds every deterministic step of that sequence and
-// completeOrder applies the quote then rolls the two chance effects. The
-// trade board uses quoteOrder to show the exact payout before a captain
-// commits.
-//
-// The order generators come from ./market so Phase 1 and Phase 2 share one
-// implementation.
 import type { LogLine } from "../logEntry";
 import {
   BROKERS_FAVOR_UNLOCK_LEVEL,
@@ -54,56 +40,38 @@ import {
 } from "./market";
 import {
   brokersFavorCommission,
-  calcTransportCost,
   calcVAT,
   carriesSilk,
   explainTransportCost,
   type PriceBreakdown,
 } from "./pricing";
 
-// Each charter lane buff names its own goods. Keeping them as separate sets
-// stops one broad "charter good" test from making the three buffs pay each
-// other's orders.
 const KILN_AND_FORGE_GOODS = new Set<string>(PRODUCTS_TIER1);
 const BUREAU_GOODS = new Set<string>([...RESOURCES_TIER1, ...PRODUCTS_TIER1]);
 const EXOTIC_GOODS = new Set<string>(PRODUCTS_TIER2);
-// The two plain cloths the Hundred Patch Robe pays for.
 const PATCH_ROBE_GOODS = new Set<string>(["Linen Clothes", "Cotton Clothes"]);
-// The two finished goods the Loom line capstone pays for.
 const LOOM_GOODS = new Set<string>(["Brocade", "Sachet"]);
 
-// Everything an order pays and costs that does not depend on chance, worked
-// out in the exact order completeOrder settles it. The Salvage Crane refund
-// and the Tax Evasion audit are left out because they are rolled at the
-// moment of sale and no quote can promise either.
+// Order of operations: VAT, compounding bonuses, commission, then freight.
 export type OrderQuote = {
-  // Freight after every discount, the Fleet of Treasures included.
   freight: number;
   freightBreakdown: PriceBreakdown;
-  // Freight the Fleet of Treasures actually saved on this order.
   fleetSaving: number;
   vat: number;
-  // The percentage bonuses in the order they apply, each with what it added.
   bonuses: { name: string; amount: number; log: LogLine }[];
   // The Broker's cut of a Broker's Favor sale, in Gold and as a share of what
   // the sale pays after VAT and bonuses. Both are 0 on every other order.
   commission: number;
   commissionPercent: number;
-  // What the captain is paid once VAT, bonuses and commission are applied.
   payout: number;
-  // The payout less freight: the order's change to Gold and to Reputation.
+  // Net excludes chance effects and bonus Reputation.
   net: number;
-  // Reputation on top of the net, from the Chicken Cup curio.
   extraReputation: number;
 };
 
-// What the Chicken Cup adds to each kiln or forge order.
 const CHICKEN_CUP_REPUTATION = 12;
 
-// The order Moonlit Auction pays more for: the one with the highest price on
-// the board, the first of them if several tie. A Broker's Favor is left out,
-// since the captain writes that order and could otherwise move the auction to
-// it.
+// The first tied order wins. Completed orders stay on the board.
 function auctionOrderId(state: GameState): number | null {
   let best: OrderCard | null = null;
   for (const order of state.customerCards)
@@ -118,12 +86,12 @@ export function quoteOrder(
   age: AgeId | null = null,
 ): OrderQuote {
   const hasSilk = carriesSilk(order.resources);
-  let freight = calcTransportCost(state, order.totalItems, hasSilk);
   const freightBreakdown = explainTransportCost(
     state,
     order.totalItems,
     hasSilk,
   );
+  let freight = freightBreakdown.final;
   let reward = order.reward;
   let vat = 0;
   if (order.isProductOrder) {
@@ -131,8 +99,6 @@ export function quoteOrder(
     vat = calcVAT(state, order.resources[0].type, reward / required) * required;
     reward -= vat;
   }
-  // Fleet of Treasures discount applied before money moves, so the captain
-  // is never charged the pre discount freight.
   let fleetSaving = 0;
   if (hasModule(state, "fleet_of_treasures")) {
     const exoticUnits = order.resources
@@ -150,28 +116,15 @@ export function quoteOrder(
     }
   }
   const bonuses: OrderQuote["bonuses"] = [];
-  if (hasModule(state, "silk_monopoly") && hasSilk) {
-    const boosted = Math.floor(reward * 1.2);
-    bonuses.push({
-      name: "Silk Road Monopoly",
-      amount: boosted - reward,
-      log: { key: "bonus.silkMonopoly" },
-    });
-    reward = boosted;
-  }
-  // Charter lane payouts. Each buff only pays for the goods its own
-  // description names: Kiln and Forge Guild for the two tier1 finished
-  // goods, the Maritime Bureau Token for tier1 raw and finished goods, and
-  // Exotic Treasures for the two tier2 finished goods.
-  //
-  // Added as `reward + floor(reward * pct)` rather than `floor(reward * (1 +
-  // pct))`: the latter loses a coin to floating point on common rates (100 *
-  // 1.15 is 114.999... in binary), so a stated 15% quietly paid 14%.
+  // Compute increments separately. Multiplying by 1.15 can turn 115 into 114.
   const addBonus = (name: string, pct: number, log: LogLine) => {
     const amount = Math.floor(reward * pct);
     bonuses.push({ name, amount, log });
     reward += amount;
   };
+  if (hasModule(state, "silk_monopoly") && hasSilk) {
+    addBonus("Silk Road Monopoly", 0.2, { key: "bonus.silkMonopoly" });
+  }
   const has = (goods: Set<string>) =>
     order.resources.some((r) => goods.has(r.type));
   if (has(KILN_AND_FORGE_GOODS) && state.modifierFlags.charter_order_bonus) {
@@ -201,10 +154,6 @@ export function quoteOrder(
       params: { percent: Math.round(pct * 100) },
     });
   }
-  // Curio payouts, the same shape as the charter lane buffs
-  // above and applied after them. The Quanzhou Abacus reads orderCount, so it
-  // quotes on every card until the round's first order is filled, which is
-  // exactly when it would pay.
   if (has(KILN_AND_FORGE_GOODS) && hasCurio(state, "dragon_kiln_ember")) {
     addBonus("Dragon Kiln Ember", 0.1, { key: "bonus.dragonKiln" });
   }
@@ -221,13 +170,14 @@ export function quoteOrder(
   // delivered, or one the hold cannot fill yet, never quotes it.
   if (
     hasCurio(state, "empty_gourd") &&
+    !state.completedOrders.includes(order.id) &&
+    order.resources.every(
+      (r) => (state.inventory[r.type] ?? 0) >= r.required!,
+    ) &&
     order.resources.some((r) => (state.inventory[r.type] || 0) === r.required)
   ) {
     addBonus("Empty Gourd", 0.1, { key: "bonus.emptyGourd" });
   }
-  // Trade Line capstones. Each pays on exactly the goods its line
-  // names, the same shape as the charter buffs above and added before the
-  // round's edicts and burdens so those still come last.
   if (has(LOOM_GOODS) && lineLit(state, "loom", 3)) {
     addBonus("Loom line", 0.15, { key: "bonus.loomLine" });
   }
@@ -240,26 +190,18 @@ export function quoteOrder(
   if (lineLit(state, "broker", 3) && isGuaranteedOrder(state, order.id)) {
     addBonus("Broker line", 0.15, { key: "bonus.brokerLine" });
   }
-  // Pirate Waters pays for the risk it adds at Settlement.
   if (activeChartTrait(state) === "pirate_waters") {
     addBonus("Pirate Waters", 0.2, { key: "bonus.pirateWaters" });
   }
-  // An island with no water of its own pays well for a visit.
   if (activeChartTrait(state) === "dry_island") {
     addBonus("Dry Island", 0.1, { key: "bonus.dryIsland" });
   }
-  // The Exiled Minister turns disgrace into trade: every Burden
-  // aboard adds a tenth. Before the Edict and Ill Repute, which come last.
   if (hasOrigin(state, "exiled_minister") && state.burdens.length > 0) {
     addBonus("The Exiled Minister", state.burdens.length / 10, {
       key: "bonus.exiledMinister",
       params: { percent: state.burdens.length * 10 },
     });
   }
-  // The Silk Censor's Edict takes a fifth off Silk goods,
-  // recorded as a bonus with a negative amount so the trade board lists it
-  // beside the others and the payout already includes it.
-  // Friends Everywhere halves it to a tenth.
   if (hasSilk && activeEdict(state) === "silk_censor") {
     const scale = fleetEdictScale(state);
     const amount = -Math.floor(reward * 0.2 * scale);
@@ -270,9 +212,6 @@ export function quoteOrder(
     });
     reward += amount;
   }
-  // Ill Repute follows the captain from port to port until a
-  // Temple rite or a Tiding lifts it. Applied to the quote, so the board and
-  // the settlement agree on the smaller payout.
   if (state.burdens.includes("ill_repute")) {
     const amount = -Math.floor(reward * 0.05);
     bonuses.push({
@@ -282,10 +221,6 @@ export function quoteOrder(
     });
     reward += amount;
   }
-  // Broker's Favor commission: the Broker takes a cut of what the sale pays
-  // once VAT and every bonus are in (see brokersFavorCommission), so the
-  // captain's money, revenue and score all reflect the amount net of the
-  // commission.
   const sale = reward;
   const commission = order.isBrokerFavor
     ? brokersFavorCommission(sale, age)
@@ -316,107 +251,113 @@ export function completeOrder(
   logs: LogLine[],
   age: AgeId | null = null,
 ) {
+  deliverOrder(state, orderId, age, logs);
+}
+
+// Plans apply the same debits to a copy, with no chance rolls or receipts.
+export function deliverOrder(
+  state: GameState,
+  orderId: number,
+  age: AgeId | null,
+  target: "preview" | LogLine[],
+): OrderQuote | undefined {
+  if (
+    state.phase !== 2 ||
+    state.gameOver ||
+    state.completedOrders.includes(orderId)
+  )
+    return;
   const order = state.customerCards.find((o) => o.id === orderId);
-  if (!order) return;
-  if (state.completedOrders.includes(order.id)) return;
-  for (const r of order.resources) {
-    if ((state.inventory[r.type] || 0) < r.required!) {
-      logs.push({
-        key: "orders.short",
-        params: { good: r.type, n: r.required! },
-      });
+  if (!order || !order.resources.length) return;
+  const seen = new Set<string>();
+  for (const { type, required } of order.resources) {
+    if (
+      !required ||
+      !Number.isSafeInteger(required) ||
+      required < 1 ||
+      seen.has(type)
+    )
+      return;
+    seen.add(type);
+    if ((state.inventory[type] ?? 0) < required) {
+      if (target !== "preview")
+        target.push({
+          key: "orders.short",
+          params: { good: type, n: required },
+        });
       return;
     }
   }
   const quote = quoteOrder(state, order, age);
-  for (const r of order.resources) state.inventory[r.type] -= r.required!;
-  if (order.isProductOrder) {
-    state.vatPaid += quote.vat;
-    logs.push({ key: "orders.vat", params: { gold: quote.vat } });
-  }
-  if (quote.fleetSaving > 0)
-    logs.push({
-      key: "orders.fleetFreight",
-      params: { gold: quote.fleetSaving },
-    });
-  let transport = quote.freight;
-  state.money -= transport;
-  state.roundCosts += transport;
-  for (const bonus of quote.bonuses) logs.push(bonus.log);
-  // Both module rolls are seeded per order, so a completed order
-  // reproduces on a reload and a Daily Voyage pays or audits the same way for
-  // every captain. Distinct streams mean the two modules never share a roll.
-  if (
+  const { payout, vat, extraReputation } = quote;
+  const refunded =
+    target !== "preview" &&
+    quote.freight > 0 &&
     hasModule(state, "salvage_crane") &&
-    streamRng(state, `order:${order.id}:salvage`)() < 0.3
-  ) {
-    // The round's cost ledger is refunded with the purse, so its freight total
-    // and the income tax charged on it both reflect what was really paid.
-    state.money += transport;
-    state.roundCosts -= transport;
-    // Freight that already cost nothing has nothing to give back.
-    if (transport > 0)
-      logs.push({ key: "orders.salvage", params: { gold: transport } });
-    transport = 0;
-  }
-  if (
+    streamRng(state, `order:${order.id}:salvage`)() < 0.3;
+  const freight = refunded ? 0 : quote.freight;
+  const audit =
+    target !== "preview" &&
     hasModule(state, "tax_evasion") &&
     streamRng(state, `order:${order.id}:audit`)() < 0.15
-  ) {
-    state.money -= 20;
-    logs.push({ key: "orders.audit" });
-  }
-  if (order.isBrokerFavor) {
-    logs.push({
-      key: "orders.commission",
-      params: { percent: quote.commissionPercent, gold: quote.commission },
-    });
-    if (age === "broker") {
-      logs.push({ key: "orders.ageBroker" });
-    }
-  }
-  const reward = quote.payout;
-  state.money += reward;
-  state.roundRevenue += reward;
-  state.score += Math.floor(reward - transport) + quote.extraReputation;
-  if (quote.extraReputation > 0)
-    logs.push({
-      key: "curio.chickenCup",
-      params: { reputation: quote.extraReputation },
-    });
+      ? 20
+      : 0;
+  // An audit takes Gold only. A refund also reduces freight for tax and Reputation.
+  const reputation = Math.floor(payout - freight) + extraReputation;
+  for (const r of order.resources) state.inventory[r.type] -= r.required!;
+  const net = payout - freight - audit;
+  state.money += net;
+  state.roundCosts += freight;
+  state.roundRevenue += payout;
+  state.vatPaid += vat;
+  state.score += reputation;
   state.completedOrders.push(order.id);
   state.orderCount++;
   state.totalOrdersCompleted++;
-  const txt = order.resources.map((r) => ({ type: r.type, n: r.required! }));
-  logs.push({
-    key: "orders.completed",
-    params: { port: order.demandPort, items: txt },
-  });
-  logs.push({
-    key: "orders.reward",
-    params: { reward, freight: transport, profit: reward - transport },
-  });
-  logs.push({ key: "orders.count", params: { n: state.orderCount } });
-  // Fires exactly once per voyage, the
-  // instant this captain's own running total crosses the threshold, whether
-  // or not they actually turn out to be first in the room. The React layer
-  // (see GameRoom.tsx) relays this as a claim to the server, which is the
-  // one place that actually knows whether anyone else beat them to it.
-  // Not on a solo voyage, where the race has no one to lose it.
+  if (target === "preview") return quote;
+
+  order.receipt = { payout, freight, audit, reputation };
+  if (order.isProductOrder)
+    target.push({ key: "orders.vat", params: { gold: vat } });
+  if (quote.fleetSaving > 0)
+    target.push({
+      key: "orders.fleetFreight",
+      params: { gold: quote.fleetSaving },
+    });
+  for (const bonus of quote.bonuses) target.push(bonus.log);
+  if (refunded)
+    target.push({ key: "orders.salvage", params: { gold: quote.freight } });
+  if (audit) target.push({ key: "orders.audit" });
+  if (order.isBrokerFavor) {
+    target.push({
+      key: "orders.commission",
+      params: { percent: quote.commissionPercent, gold: quote.commission },
+    });
+    if (age === "broker") target.push({ key: "orders.ageBroker" });
+  }
+  if (extraReputation > 0)
+    target.push({
+      key: "curio.chickenCup",
+      params: { reputation: extraReputation },
+    });
+  const items = order.resources.map((r) => ({ type: r.type, n: r.required! }));
+  target.push(
+    { key: "orders.completed", params: { port: order.demandPort, items } },
+    { key: "orders.reward", params: { reward: payout, freight, profit: net } },
+    { key: "orders.count", params: { n: state.orderCount } },
+  );
   if (
     !state.solo &&
     state.totalOrdersCompleted === WORD_ON_THE_DOCKS_THRESHOLD
   ) {
     state._pendingDocksClaim = { total: state.totalOrdersCompleted };
   }
+  return quote;
 }
 
-// Applied only on the one client the
-// server confirmed actually won the race (see the docks:won listener in
-// GameRoom.tsx); every other client that also crossed the threshold just
-// never receives this call, so a losing claim costs nothing and needs no
-// rollback.
 export function claimWordOnTheDocksReward(state: GameState, logs: LogLine[]) {
+  if (state.solo || state.docksRewardClaimed) return;
+  state.docksRewardClaimed = true;
   state.money += WORD_ON_THE_DOCKS_REWARD;
   logs.push({
     key: "docks.first",
@@ -427,24 +368,19 @@ export function claimWordOnTheDocksReward(state: GameState, logs: LogLine[]) {
   });
 }
 
-// Broker's Favor: the Renown gated, once per voyage skill (see the flag on
-// GameState and BROKERS_FAVOR_UNLOCK_LEVEL). Appends one extra standard trade
-// order for a chosen quantity of a good this captain is currently holding,
-// so a hold full of otherwise unsellable stock still has a guaranteed buyer.
-// Like the paid Broker's Whisper guarantee in startPhase2, it draws on its
-// own seeded stream and only appends to this captain's own customerCards, so
-// it never shifts the seeded board a reload rebuilds.
-// Quantity is capped at the captain's own hold rather than the
-// usual order sizes (1 to 3 of a product, 2 to 5 of each raw good), since
-// brokersFavorCommission (see quoteOrder) is what keeps an oversized ask from
-// paying out too much, not a quantity limit.
+// Additional orders draw an unused port while any remain.
+function availableBuyerPorts(ports: string[], used: string[]): string[] {
+  const remaining = ports.filter((port) => !used.includes(port));
+  return remaining.length ? remaining : ports;
+}
+
 export function callBrokersFavor(
   state: GameState,
   item: string,
-  quantity: number,
+  qty: number,
   logs: LogLine[],
 ) {
-  if (state.phase !== 2) return;
+  if (state.phase !== 2 || state.gameOver) return;
   if (state.renownLevel < BROKERS_FAVOR_UNLOCK_LEVEL) {
     logs.push({
       key: "broker.locked",
@@ -467,17 +403,21 @@ export function callBrokersFavor(
     logs.push({ key: "broker.noStock", params: { good: item } });
     return;
   }
-  const qty = Math.floor(quantity);
-  if (!Number.isFinite(qty) || qty < 1 || qty > held) {
+  if (!Number.isInteger(qty) || qty < 1 || qty > held) {
     logs.push({ key: "broker.chooseAmount", params: { held, good: item } });
     return;
   }
-  // A dedicated stream, so the Favor reproduces and never
-  // disturbs the round's seeded board.
   const localRng: Rng = streamRng(state, "brokerfavor");
+  // The Favor sells the selected cargo, even if that good is outside this
+  // round's regular draw. Keep the current ports and the normal prices.
+  const pools = poolsFor(state);
+  pools.ports = availableBuyerPorts(
+    pools.ports,
+    state.customerCards.filter((o) => !o.isMandate).map((o) => o.demandPort),
+  );
   const order = isRaw
-    ? genRawOrder(localRng, poolsFor(state), item, qty)
-    : genProductOrder(localRng, poolsFor(state), item, qty);
+    ? genRawOrder(localRng, { ...pools, resources: [item] }, item, qty)
+    : genProductOrder(localRng, { ...pools, products: [item] }, item, qty);
   const nextId =
     state.customerCards.reduce((m, c) => Math.max(m, c.id), -1) + 1;
   state.customerCards.push({ id: nextId, ...order, isBrokerFavor: true });
@@ -498,15 +438,14 @@ function revealBrokerRumor(state: GameState, logs: LogLine[]): boolean {
   const item =
     state.phase2DemandTags[Math.floor(rng() * state.phase2DemandTags.length)];
   state.phase2DemandTags.splice(state.phase2DemandTags.indexOf(item), 1);
-  const openPorts = unlockedPorts(state, state.currentRound);
+  const openPorts = availableBuyerPorts(
+    unlockedPorts(state, state.currentRound),
+    state.revealedIntel.map((tip) => tip.port),
+  );
   const port = openPorts[Math.floor(rng() * openPorts.length)];
   state.revealedIntel.push({ item, port });
   logs.push({ key: "broker.whisper", params: { port, good: item } });
-  // Corrupt broker (Monsoon only). The rumor above is always
-  // delivered and always true, on every tier: the intel guarantee is never
-  // touched. What a corrupt broker does instead is also sell word of this
-  // hold to the pirates, raising the round's raid odds once. Announced
-  // plainly here rather than hidden, so the captain can price the risk.
+  // A leak increases raid odds once per round without invalidating any rumor.
   const cfg = difficultyConfig(state.difficulty);
   if (
     cfg.brokerCorruption &&
@@ -522,55 +461,46 @@ function revealBrokerRumor(state: GameState, logs: LogLine[]): boolean {
   return true;
 }
 
-// What one rumor costs right now. The Customs House trait waves
-// the fee for its round; every other price modifier (Broker's Network,
-// Ocean Interpreter, the Celadon Lantern) still applies on top. rumorQuote
-// and purchaseIntel both read this, so the button's price and the charge
-// stay one figure.
 export function rumorUnitCost(state: GameState): number {
   if (activeChartTrait(state) === "customs_house") return 0;
-  // A smuggler already knows who to ask: a rumor costs 1 Gold,
-  // whatever the Broker's Network would otherwise charge.
   const base = hasOrigin(state, "smuggler") ? 1 : state.intelCost;
-  // The Broker line takes two Gold off each bought whisper,
-  // after Broker's Network has already set its own lower price and after the
-  // Smuggler's fixed one, so the line never silently does nothing.
   return lineLit(state, "broker", 2) ? Math.max(0, base - 2) : base;
 }
 
-// What one press of the rumor button buys while the Broker still has
-// whispers and the purse can cover them: Broker's Network makes it two paid
-// rumors at its own lower price each, and Ocean Interpreter adds one free.
-// The rumor board's button reads this, so it can never quote one price and
-// charge another the way "Buy Rumor (2)" once charged 4. A Broker with fewer
-// rumors left than a press would buy only sells, and only charges for, what
-// is left. One with none left sells nothing at all, and the standing price is
-// quoted for the header.
+function rumorsOnOffer(state: GameState): number {
+  const left = state.phase2DemandTags.length || Infinity;
+  return Math.min(hasModule(state, "brokers_network") ? 2 : 1, left);
+}
+
 export function rumorQuote(state: GameState): {
   paid: number;
   free: number;
   cost: number;
 } {
   const left = state.phase2DemandTags.length || Infinity;
-  const paid = Math.min(hasModule(state, "brokers_network") ? 2 : 1, left);
-  const free = Math.min(interpreterRumors(state), left - paid);
+  const unit = rumorUnitCost(state);
   const lantern = lanternRumorFree(state) ? 1 : 0;
-  return { paid, free, cost: (paid - lantern) * rumorUnitCost(state) };
+  // The Network sells the second rumor only when the purse can pay for it.
+  // Keep the first price visible even if the button is disabled.
+  const offered = rumorsOnOffer(state);
+  const paid =
+    state.phase2DemandTags.length && !canPay(state, (offered - lantern) * unit)
+      ? 1
+      : offered;
+  const free = Math.min(interpreterRumors(state), left - paid);
+  return { paid, free, cost: (paid - lantern) * unit };
 }
 
-// Ocean Interpreter's rumors on top of the ones paid for.
 function interpreterRumors(state: GameState): number {
   return hasModule(state, "ocean_relay") ? 1 : 0;
 }
 
-// The Celadon Lantern makes the round's first paid rumor free.
-// rumorQuote and purchaseIntel both ask this, so the button's price and the
-// charge stay one figure.
 function lanternRumorFree(state: GameState): boolean {
   return hasCurio(state, "celadon_lantern") && state.rumorsThisRound === 0;
 }
 
 export function purchaseIntel(state: GameState, logs: LogLine[]) {
+  if (state.phase !== 1 || state.gameOver) return;
   if (!state.phase2DemandTags.length) {
     logs.push({ key: "broker.silent" });
     return;
@@ -580,14 +510,13 @@ export function purchaseIntel(state: GameState, logs: LogLine[]) {
     logs.push({ key: "broker.cantAffordFirst", params: { gold: unit } });
     return;
   }
-  // The free rumor still arrives when only one paid rumor can be afforded.
-  // Each paid reveal is checked against the purse on its own.
-  const { paid } = rumorQuote(state);
+  // A partial sale can still include an Interpreter rumor.
+  const offered = rumorsOnOffer(state);
   // A price of nothing has other causes too, such as the Broker line on top of
   // Broker's Network, and only the Customs House waives a fee.
   if (activeChartTrait(state) === "customs_house")
     logs.push({ key: "broker.feeWaived" });
-  for (let i = 0; i < paid; i++) {
+  for (let i = 0; i < offered; i++) {
     const price = lanternRumorFree(state) ? 0 : unit;
     if (!canPay(state, price)) {
       logs.push({ key: "broker.cantAffordAnother", params: { gold: unit } });
@@ -598,8 +527,6 @@ export function purchaseIntel(state: GameState, logs: LogLine[]) {
     state.rumorsThisRound = (state.rumorsThisRound ?? 0) + 1;
     if (price === 0 && unit > 0) logs.push({ key: "broker.lantern" });
   }
-  // Not capped by the quote: a purse that stops short of a paid rumor leaves
-  // one more for the interpreter. The Broker stops by himself when he is out.
   for (let i = 0; i < interpreterRumors(state); i++)
     revealBrokerRumor(state, logs);
 }
@@ -609,70 +536,36 @@ export function startPhase2(
   ctx: GameContext,
   logs: LogLine[],
 ) {
+  // A repeated ready callback must never reset fills or first-order perks.
+  // Checkpoints and new rounds start with an empty order board.
+  if (state.gameOver || state.customerCards.length > 0) return;
   state.phase = 2;
   state.orderCount = 0;
   state.completedOrders = [];
   logs.push({ key: "trade.header", params: { round: state.currentRound } });
-  // Deterministic trade orders per captain, voyage and round: the
-  // seed carries the captain's own id, so each captain gets a board of their
-  // own that rebuilds identically after a reload.
   const orderRng = createRng(
     `${ctx.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:orders`,
   );
-  state.customerCards = [];
   const orderPools = poolsFor(state);
-  // Same widening as the port market above, applied to the trade
-  // board, so both boards grow together as a tier's charter opens.
-  // The Thin Ledger deals one fewer order each round. Kept at a
-  // floor of one so a seal can never leave a captain with no trade at all.
   const orderCount = Math.max(
     1,
     marketCountsFor(state, state.currentRound).order -
       sealOrderPenalty(state.seal),
   );
   const extraOrders = state.modifierFlags.extra_order ?? 0;
-  // Teahouse Token adds one more buyer after the rest of the board.
   const teahouse = hasCurio(state, "teahouse_token") ? 1 : 0;
-  // Every order on the board, Merchants and Teahouse included, takes its port
-  // from one dealt deck, so a name repeats only once the board outgrows the ports.
   const boardPorts = dealPorts(
     orderRng,
     orderPools.ports,
     orderCount + extraOrders + teahouse,
   );
-  for (let i = 0; i < orderCount; i++) {
-    state.customerCards.push({
-      id: i,
-      ...genMixedOrder(orderRng, orderPools, boardPorts[i]),
-    });
-  }
-  for (let i = 0; i < extraOrders; i++) {
-    const nextId = orderCount + i;
-    state.customerCards.push({
-      id: nextId,
-      ...genMixedOrder(orderRng, orderPools, boardPorts[nextId]),
-    });
-    logs.push({ key: "trade.converge" });
-  }
-  // Drawn from the same seeded stream after the rest of the board, so the
-  // cards before it never shift.
-  if (teahouse) {
-    const nextId =
-      state.customerCards.reduce((m, c) => Math.max(m, c.id), -1) + 1;
-    state.customerCards.push({
-      id: nextId,
-      ...genMixedOrder(orderRng, orderPools, boardPorts[nextId]),
-    });
-    logs.push({ key: "trade.teahouse" });
-  }
-  // Broker's Whisper guarantee, applied after the seeded draw above and
-  // entirely with this captain's own live randomness, so it never shifts
-  // the seeded cards a reload rebuilds. Each rumor this captain revealed
-  // (see purchaseIntel) owns exactly one order card: it overwrites one
-  // distinct slot with a matching order at the port the Broker named, then
-  // records that card's id on the rumor. The id, not the item name, is what
-  // the trade manifest uses, so another order that happens to want the same
-  // good is never marked as guaranteed.
+  state.customerCards = boardPorts.map((port, id) => ({
+    id,
+    ...genMixedOrder(orderRng, orderPools, port),
+  }));
+  for (let i = 0; i < extraOrders; i++) logs.push({ key: "trade.converge" });
+  if (teahouse) logs.push({ key: "trade.teahouse" });
+  // Replace one distinct slot per rumor. The badge keys off the resulting order ID.
   for (const intel of state.revealedIntel) intel.orderId = undefined;
   const guaranteedCount = Math.min(
     state.revealedIntel.length,
@@ -681,11 +574,16 @@ export function startPhase2(
   for (let i = 0; i < guaranteedCount; i++) {
     const intel = state.revealedIntel[i];
     const card = state.customerCards[i];
-    // One seeded stream per guaranteed card.
     const localRng: Rng = streamRng(state, `guarantee:${i}`);
     const guaranteed = (RESOURCES as readonly string[]).includes(intel.item)
       ? genRawOrder(localRng, orderPools, intel.item)
       : genProductOrder(localRng, orderPools, intel.item);
+    // If a later buyer drew this port, give it the displaced destination.
+    // Never rewrite a promise already made, including one in an older save.
+    const conflict = state.customerCards.find(
+      (other, j) => j > i && other.demandPort === intel.port,
+    );
+    if (conflict) conflict.demandPort = card.demandPort;
     state.customerCards[i] = {
       id: card.id,
       ...guaranteed,
@@ -693,22 +591,13 @@ export function startPhase2(
     };
     intel.orderId = card.id;
   }
-  // Imperial mandate: on the rounds this tier schedules one, the
-  // Emperor commissions a single large order. Fixed template data with no rng,
-  // appended after the seeded draw, so every captain in the room is dealt the
-  // identical mandate and nobody's seeded market shifts. Flagged
-  // isProductOrder: false, since an imperial levy is never charged VAT.
   const mandateIdx = mandateIndexFor(state, state.currentRound);
   const mandate =
     mandateIdx === undefined ? undefined : MANDATE_TEMPLATES[mandateIdx];
   if (mandate) {
     const nextId =
       state.customerCards.reduce((m, c) => Math.max(m, c.id), -1) + 1;
-    // Placed first rather than appended. It is the round's headline commission
-    // and should read that way regardless of how wide the charter has grown
-    // the board. Inserted after the intel guarantee loop above, which writes
-    // by index, so it cannot be overwritten; card identity stays on `id`, so
-    // position carries presentation only and no logic depends on it.
+    // Prepend imperial orders only after the guarantee pass has finished writing by index.
     state.customerCards.unshift({
       id: nextId,
       demandPort: mandate.port,
@@ -730,9 +619,6 @@ export function startPhase2(
       params: { port: mandate.port, items: need, reward: mandate.reward },
     });
   }
-  // An Assessment's Levy waits at the head of the board, placed
-  // after the intel loop for the same reason the mandate is. A Horizon Voyage
-  // has no mandates (see mandateIndexFor), so the two never meet.
   const levy = levyOrderFor(state);
   if (levy) {
     const nextId =
@@ -746,9 +632,6 @@ export function startPhase2(
   }
 }
 
-// True only for the exact Phase 2 card a revealed rumor overwrote. Matching
-// on the demanded item alone would light up every order that shares the good,
-// which made one rumor look like it had guaranteed several orders.
 export function isGuaranteedOrder(state: GameState, orderId: number): boolean {
   return state.revealedIntel.some((intel) => intel.orderId === orderId);
 }

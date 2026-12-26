@@ -1,15 +1,3 @@
-// PortMasters 2: Jade Horizon: unlocked content pools
-//
-// What a captain can actually see this round, given the room's difficulty
-// and how far the voyage has run. ./constants owns the content, ./difficulty
-// owns the schedule, and this module is the one place the two meet: keeping
-// it separate is what lets constants.ts read difficulty copy without the two
-// importing each other in a cycle.
-//
-// Every pool keys off the same unlockedTierFor, so goods, ports, artisans,
-// boons, modules, and market breadth can never disagree about what has
-// arrived. On Fair Winds the tier is always 0, so every function here returns
-// exactly the founding trade and nothing else.
 import {
   BOONS_TIER0,
   BOONS_TIER1,
@@ -33,6 +21,7 @@ import {
   type WorkerType,
 } from "./constants";
 import { unlockedPool, unlockedTierFor } from "./difficulty";
+import type { GameState } from "./types";
 
 export function unlockedResources(
   difficulty: unknown,
@@ -72,6 +61,17 @@ export function unlockedBoons(difficulty: unknown, roundNo: number): Boon[] {
   );
 }
 
+// A carried Boon cannot be drafted twice. Inspiration needs an artisan
+// already aboard at the draft, before this round's hiring opens.
+export function eligibleBoons(state: GameState): Boon[] {
+  return unlockedBoons(state, state.currentRound).filter(
+    (boon) =>
+      boon.id !== state.windBoonId &&
+      (boon.id !== "artisan_inspiration" ||
+        WORKER_TYPES.some((w) => state.workers?.[w.id]?.length)),
+  );
+}
+
 export function unlockedModules(
   difficulty: unknown,
   roundNo: number,
@@ -83,8 +83,34 @@ export function unlockedModules(
   );
 }
 
-// Artisans carry their tier on the type itself rather than living in three
-// parallel arrays, so this is a filter rather than an accumulation.
+export function contentRenown(state: GameState): number {
+  return state.dailyKey ? 1 : state.renownLevel;
+}
+
+const HELD_BACK_MODULES: Record<string, number> = {
+  salvage_crane: 2,
+  smugglers_hold: 4,
+  tax_evasion: 4,
+  mulberry_deck: 8,
+  family_quarters: 12,
+  watertight_bulkheads: 16,
+};
+
+export function moduleUnlockLevel(id: string): number {
+  return HELD_BACK_MODULES[id] ?? 1;
+}
+
+export function eligibleModules(state: GameState): Module[] {
+  const unlocked = unlockedModules(state, state.currentRound);
+  const open =
+    state.mode === "horizon"
+      ? unlocked.filter((m) => moduleUnlockLevel(m.id) <= contentRenown(state))
+      : unlocked;
+  return open.filter(
+    (m) => !state.equippedModules.some((eq) => eq.id === m.id),
+  );
+}
+
 export function unlockedWorkerTypes(
   difficulty: unknown,
   roundNo: number,
@@ -93,10 +119,7 @@ export function unlockedWorkerTypes(
   return WORKER_TYPES.filter((w) => w.tier <= tier);
 }
 
-// The port market's draw table for this round: the unlocked resources, with
-// their relative weights normalized into probabilities. While only tier 0 is
-// open this yields exactly 0.40 / 0.35 / 0.25, the table the game has always
-// used, so an unchanged tier draws an unchanged market from the same seed.
+// Normalize the relative weights against the goods open this round.
 export function unlockedResourceDraw(
   difficulty: unknown,
   roundNo: number,

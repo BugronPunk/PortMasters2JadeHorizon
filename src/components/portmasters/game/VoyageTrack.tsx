@@ -6,12 +6,6 @@ import { useLocale } from "@/lib/i18n";
 import { Picto } from "../Picto";
 import { stepAt, stepsOf } from "./steps";
 
-/**
- * Where in the round the captain is. Every step has its painted mark, the ones
- * behind are ticked off and the one at hand is named in gold. Where there is
- * no width for eight pictures the step at hand keeps its own, and the round
- * becomes a line of segments beside it (styles/frame.css).
- */
 export function VoyageTrack({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";

@@ -1,16 +1,3 @@
-// The reducer in src/lib/useGameSession.ts dispatches every action as
-// `{ type: "APPLY", fn }`, and each dispatch's fn always runs against
-// React's current committed state, not a stale closure captured when the
-// button was rendered, so it should in theory be immune to the classic
-// "two rapid clicks both read the same pre update snapshot" race. This
-// scenario checks that
-// holds under real, near simultaneous browser events rather than trusting
-// the theory: fire the same "assign a task" action three times back to
-// back with no waiting in between, against three idle workers and only
-// exactly enough material for all three, then verify all three actually
-// landed (no lost update collapsing two clicks into one worker, no
-// material double deducted or under deducted) by reading the state back
-// from the server after the autosave debounce settles.
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";

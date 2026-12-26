@@ -1,83 +1,64 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { inRound, type RoundStamp } from "./realtimeTypes";
 import type { Socket } from "socket.io-client";
 import type { BarterOffer } from "./realtimeTypes";
+import type { AgeId } from "./game/ages";
 
 export type { BarterOffer } from "./realtimeTypes";
 
-type BarterRefund = { item: string; amount: number };
-
-/**
- * The Barter phase's shared open offer board: a thin relay around the
- * barter:* socket events (see src/server/realtime/barter.ts), kept separate from
- * GameState the same way usePlayerDetail is, since an open offer is real
- * room wide state no single client's deterministic engine can compute on
- * its own. This hook only tracks the board and tells the caller when a
- * trade closes; the actual inventory effect (escrow on post, credit/debit
- * on a completed trade, refund on cancel) is the caller's job via the
- * engine functions in src/lib/game/engine.ts.
- *
- * `onFulfilled` fires once for every trade involving me, on both sides:
- * as the accepter (pay the requested item, receive the offered one) and
- * as the original poster (receive the requested item, the offered side
- * was already escrowed away when the offer was posted). The caller tells
- * the two apart by comparing `accepterId` against its own user id.
- */
 export function useBarter(
   socket: Socket | null,
   roomId: string,
   myUserId: string,
-  onFulfilled: (offer: BarterOffer, accepterId: string) => void,
-  onPosted?: (offer: BarterOffer) => void,
-  onCanceled?: (offer: BarterOffer) => void,
+  round: number,
+  voyageEpoch: number,
+  onFulfilled: (offer: BarterOffer, accepterId: string, age: AgeId) => void,
+  onPosted: (offer: BarterOffer) => void,
+  onCanceled: (offer: BarterOffer) => void,
 ) {
-  const [offers, setOffers] = useState<BarterOffer[]>([]);
+  type Board = RoundStamp & { offers: BarterOffer[] };
+  const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const myOpenRef = useRef<Map<string, BarterRefund>>(new Map());
-
-  const onFulfilledRef = useRef(onFulfilled);
-  useEffect(() => {
-    onFulfilledRef.current = onFulfilled;
-  }, [onFulfilled]);
-  const onPostedRef = useRef(onPosted);
-  useEffect(() => {
-    onPostedRef.current = onPosted;
-  }, [onPosted]);
-  const onCanceledRef = useRef(onCanceled);
-  useEffect(() => {
-    onCanceledRef.current = onCanceled;
-  }, [onCanceled]);
 
   useEffect(() => {
     if (!socket) return;
 
-    const onUpdate = (data: { roomId: string; offers: BarterOffer[] }) => {
-      if (data.roomId !== roomId) return;
-      setOffers(data.offers);
-      const mine = new Map<string, BarterRefund>();
-      for (const o of data.offers) {
-        if (o.fromUserId === myUserId)
-          mine.set(o.id, { item: o.offerItem, amount: o.offerAmount });
-      }
-      myOpenRef.current = mine;
+    const onUpdate = (data: Board) => {
+      if (inRound(data, roomId, voyageEpoch, round)) setBoard(data);
     };
-    const onPostedEvent = (data: { roomId: string; offer: BarterOffer }) => {
-      if (data.roomId !== roomId) return;
-      onPostedRef.current?.(data.offer);
+    const onPostedEvent = (data: RoundStamp & { offer: BarterOffer }) => {
+      if (
+        !inRound(data, roomId, voyageEpoch, round) ||
+        data.offer.fromUserId !== myUserId
+      )
+        return;
+      onPosted(data.offer);
     };
-    const onCanceledEvent = (data: { roomId: string; offer: BarterOffer }) => {
-      if (data.roomId !== roomId) return;
-      onCanceledRef.current?.(data.offer);
+    const onCanceledEvent = (data: RoundStamp & { offer: BarterOffer }) => {
+      if (
+        !inRound(data, roomId, voyageEpoch, round) ||
+        data.offer.fromUserId !== myUserId
+      )
+        return;
+      onCanceled(data.offer);
     };
     const onFulfilledEvent = (data: {
       roomId: string;
+      round?: number;
+      voyageEpoch?: number;
       offer: BarterOffer;
       accepterId: string;
+      age: AgeId;
     }) => {
-      if (data.roomId !== roomId) return;
-      onFulfilledRef.current(data.offer, data.accepterId);
+      if (
+        data.roomId !== roomId ||
+        (data.round !== undefined && data.round !== round) ||
+        (data.voyageEpoch !== undefined && data.voyageEpoch !== voyageEpoch)
+      )
+        return;
+      onFulfilled(data.offer, data.accepterId, data.age);
     };
     const onAcceptFail = (data: {
       roomId: string;
@@ -108,7 +89,16 @@ export function useBarter(
       socket.off("barter:accept:fail", onAcceptFail);
       socket.off("barter:error", onPostError);
     };
-  }, [socket, roomId, myUserId]);
+  }, [
+    socket,
+    roomId,
+    myUserId,
+    round,
+    voyageEpoch,
+    onFulfilled,
+    onPosted,
+    onCanceled,
+  ]);
 
   const post = useCallback(
     (
@@ -121,6 +111,8 @@ export function useBarter(
       if (!socket) return;
       socket.emit("barter:post", {
         roomId,
+        round,
+        voyageEpoch,
         offerItem,
         offerAmount,
         requestItem,
@@ -128,7 +120,7 @@ export function useBarter(
         ...(targetUserId ? { targetUserId } : {}),
       });
     },
-    [socket, roomId],
+    [socket, roomId, round, voyageEpoch],
   );
 
   const cancel = useCallback(
@@ -148,24 +140,14 @@ export function useBarter(
     [socket, roomId],
   );
 
-  // Called once, by the Barter phase's "Done" button, the instant it's
-  // ready to move on. Reads myOpenRef live rather than a value captured at
-  // click time, since markReady's transition doesn't actually run until
-  // every other captain has also readied up, by then, more of my offers
-  // may have been accepted (see the race safety note in engine.ts's
-  // completeBarterPhase).
-  const takeMyOpenRefunds = useCallback(
-    (): BarterRefund[] => Array.from(myOpenRef.current.values()),
-    [],
-  );
-
+  const current =
+    board && inRound(board, roomId, voyageEpoch, round) ? board : null;
   return {
-    offers,
+    offers: current?.offers ?? [],
     error,
     clearError: () => setError(null),
     post,
     cancel,
     accept,
-    takeMyOpenRefunds,
   };
 }

@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
-import { uiString } from "@/lib/i18n/strings";
+import { translate } from "@/lib/i18n/strings";
 import { useMediaQuery } from "@/lib/useLayoutMode";
 import { GameName, Gate } from "./Gate";
 import { LocaleToggle } from "./LocaleToggle";
@@ -21,24 +21,20 @@ export function AuthScreen({
   notice,
 }: {
   onAuthed: (u: SelfUser) => void;
-  // A line explaining why the captain is looking at this screen when they
-  // did not sign out themselves (see signOutNotice in src/app/page.tsx).
   notice?: string | null;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  // Register only.
   const [displayName, setDisplayName] = useState("");
 
-  // Taking focus opens the keyboard on a touch screen, which would cover
-  // half of a sideways phone before the captain has seen the form.
+  // Autofocus can obscure the form on a touch screen.
   const autoFocus = !useMediaQuery("(pointer: coarse)");
 
   async function submit(e: React.FormEvent) {
@@ -74,8 +70,6 @@ export function AuthScreen({
           <p className="pm-home-line">{t("auth_hero")}</p>
         </div>
 
-        {/* Each form is centered by its own height, so the sheet glides to its
-            place instead of jumping when a captain changes their mind. */}
         <motion.section
           layout="position"
           transition={{ duration: 0.24, ease: "easeOut" }}
@@ -205,9 +199,6 @@ export function AuthScreen({
   );
 }
 
-// A password field with a button to read back what was typed, which spares a
-// captain on a phone keyboard from guessing at a typo. The extra props are
-// the id and the hint link that Field hands to its control.
 function PasswordInput({
   value,
   onChange,

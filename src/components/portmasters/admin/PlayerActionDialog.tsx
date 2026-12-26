@@ -12,6 +12,7 @@ import {
   AdminReasonField,
   AdminTypedConfirmField,
   banReasonGiven,
+  ModeratorBanNotice,
   type ActionCopy,
 } from "./AdminActionParts";
 
@@ -92,8 +93,6 @@ const COPY_ZH: Record<ModerationAction, ActionCopy> = {
   },
 };
 
-// Mounted fresh for every action (the console keys it on the action and
-// the captain), so a reason typed for one ban never lingers into the next.
 export function PlayerActionDialog({
   pending,
   onClose,
@@ -103,8 +102,6 @@ export function PlayerActionDialog({
   pending: PendingAction;
   onClose: () => void;
   onDone: () => void;
-  // The server refused on grounds of authority, which usually means this
-  // account's own role changed while the console was open.
   onForbidden: () => void;
 }) {
   const [reason, setReason] = useState("");
@@ -166,6 +163,7 @@ export function PlayerActionDialog({
         <p className="pm-wrap min-w-0 flex-1 text-sm">{copy.description}</p>
       </div>
 
+      {needsReason && player.role === "moderator" && <ModeratorBanNotice />}
       {needsReason && (
         <AdminReasonField
           label={zh ? "理由" : "Reason"}

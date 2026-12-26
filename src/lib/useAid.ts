@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { inVoyage, inRound, type RoundStamp } from "./realtimeTypes";
 import type { Socket } from "socket.io-client";
 import type {
   AidRequest,
   GrantedLoan,
+  LoanReceipt,
   RedirectedLoanClosed,
   RepaidLoan,
 } from "./realtimeTypes";
@@ -16,71 +18,43 @@ export type {
   RepaidLoan,
 } from "./realtimeTypes";
 
-/**
- * Phase 3's shared "I'm short, can someone help" board: a thin relay
- * around the aid:* socket events (see src/server/realtime/aid.ts), kept
- * separate from GameState the same way useBarter is, since an open
- * request is real room wide state no single client's deterministic
- * engine can compute on its own. This hook only tracks the board and
- * tells the caller when a loan is granted or repaid; the actual Gold
- * effect (debit the helper, credit the borrower, settle the debt) is the
- * caller's job via the engine functions in src/lib/game/engine.ts.
- *
- * `onGranted` fires once for every loan involving me, on both sides: as
- * the helper (debit my Gold, the request disappears from the board) and
- * as the borrower (credit my Gold, record the debt). The caller tells the
- * two apart from the `role` argument rather than comparing ids itself.
- */
 export function useAid(
   socket: Socket | null,
   roomId: string,
   myUserId: string,
+  round: number,
+  voyageEpoch: number,
   onGranted: (loan: GrantedLoan, role: "borrower" | "helper") => void,
   onRepaid: (loan: RepaidLoan) => void,
-  onRedirectedClosed?: (closed: RedirectedLoanClosed) => void,
+  onRedirectedClosed: (closed: RedirectedLoanClosed) => void,
 ) {
-  const [requests, setRequests] = useState<AidRequest[]>([]);
+  type Board = RoundStamp & { requests: AidRequest[] };
+  const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const onGrantedRef = useRef(onGranted);
-  useEffect(() => {
-    onGrantedRef.current = onGranted;
-  }, [onGranted]);
-  const onRepaidRef = useRef(onRepaid);
-  useEffect(() => {
-    onRepaidRef.current = onRepaid;
-  }, [onRepaid]);
-  const onRedirectedClosedRef = useRef(onRedirectedClosed);
-  useEffect(() => {
-    onRedirectedClosedRef.current = onRedirectedClosed;
-  }, [onRedirectedClosed]);
 
   useEffect(() => {
     if (!socket) return;
 
-    const onUpdate = (data: { roomId: string; requests: AidRequest[] }) => {
-      if (data.roomId !== roomId) return;
-      setRequests(data.requests);
+    const onUpdate = (data: Board) => {
+      if (inRound(data, roomId, voyageEpoch, round)) setBoard(data);
     };
-    const onGrantedEvent = (data: GrantedLoan & { roomId: string }) => {
-      if (data.roomId !== roomId) return;
+    const onGrantedEvent = (data: LoanReceipt<GrantedLoan>) => {
+      if (!inVoyage(data, roomId, voyageEpoch)) return;
       const role =
         data.helperId === myUserId
           ? "helper"
           : data.borrowerId === myUserId
             ? "borrower"
             : null;
-      if (role) onGrantedRef.current(data, role);
+      if (role) onGranted(data, role);
     };
-    const onRepaidEvent = (data: RepaidLoan & { roomId: string }) => {
-      if (data.roomId !== roomId) return;
-      onRepaidRef.current(data);
+    const onRepaidEvent = (data: LoanReceipt<RepaidLoan>) => {
+      if (!inVoyage(data, roomId, voyageEpoch)) return;
+      onRepaid(data);
     };
-    const onRedirectedEvent = (
-      data: RedirectedLoanClosed & { roomId: string },
-    ) => {
-      if (data.roomId !== roomId) return;
-      onRedirectedClosedRef.current?.(data);
+    const onRedirectedEvent = (data: LoanReceipt<RedirectedLoanClosed>) => {
+      if (!inVoyage(data, roomId, voyageEpoch)) return;
+      onRedirectedClosed(data);
     };
     const onHelpFail = (data: {
       roomId: string;
@@ -111,20 +85,29 @@ export function useAid(
       socket.off("aid:help:fail", onHelpFail);
       socket.off("aid:error", onPostError);
     };
-  }, [socket, roomId, myUserId]);
+  }, [
+    socket,
+    roomId,
+    myUserId,
+    voyageEpoch,
+    round,
+    onGranted,
+    onRepaid,
+    onRedirectedClosed,
+  ]);
 
   const post = useCallback(
     (amount: number) => {
       if (!socket) return;
-      socket.emit("aid:post", { roomId, amount });
+      socket.emit("aid:post", { roomId, amount, round, voyageEpoch });
     },
-    [socket, roomId],
+    [socket, roomId, round, voyageEpoch],
   );
 
   const cancel = useCallback(() => {
     if (!socket) return;
-    socket.emit("aid:cancel", { roomId });
-  }, [socket, roomId]);
+    socket.emit("aid:cancel", { roomId, round, voyageEpoch });
+  }, [socket, roomId, round, voyageEpoch]);
 
   const help = useCallback(
     (requestId: string) => {
@@ -143,8 +126,10 @@ export function useAid(
     [socket, roomId],
   );
 
+  const current =
+    board && inRound(board, roomId, voyageEpoch, round) ? board : null;
   return {
-    requests,
+    requests: current?.requests ?? [],
     error,
     clearError: () => setError(null),
     post,

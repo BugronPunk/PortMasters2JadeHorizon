@@ -6,6 +6,7 @@ import type { Act } from "@/lib/useGameSession";
 import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
+  calcIncomeTax,
   canPay,
   finalizeModuleSwap,
   handleModuleSelect,
@@ -40,14 +41,8 @@ import {
   type PhaseSync,
 } from "./PhaseShared";
 
-// The levels a hull can be raised to. Some captains stop short of the last.
 const LEVELS = [1, 2, 3];
 
-/**
- * The shipyard: the junk herself, by night, and the two things that can be
- * done for her. The harbor painting behind points out what she carries
- * (shipNotes.ts), so the cards only say what comes next.
- */
 export function Shipyard({
   game,
   ctx,
@@ -65,13 +60,21 @@ export function Shipyard({
   const zh = locale === "zh";
   const topLevel = maxShipLevel(game);
   const canUpgrade = game.shipLevel < topLevel;
-  // The same helper upgradeShip charges through, so the
-  // Shipyard trait's discount shows on the button and in the charge alike.
   const upgCost = canUpgrade ? shipUpgradePrice(game) : 0;
   const affordable = canPay(game, upgCost);
   const slots = moduleSlots(game);
   const fitted = game.equippedModules;
-  const full = slots > 0 && fitted.length >= slots;
+  // The Fallen Prince keeps installed modules after giving up Luban's
+  // Rule, even at level zero. Those fittings can still be replaced.
+  const overCapacity = fitted.length > slots;
+  const full = fitted.length >= slots;
+  const exhausted = game._draftChoices?.length === 0;
+  const lastRound = game.currentRound === game.maxRounds;
+  const profit = game.roundRevenue - game.roundCosts;
+  const tax = calcIncomeTax(game, profit);
+  const loans = lastRound
+    ? game.debts.reduce((sum, debt) => sum + debt.amount, 0)
+    : 0;
   const portTrait = activeChartTrait(game) === "shipyard";
   const draft = () =>
     act((g) => {
@@ -84,13 +87,41 @@ export function Shipyard({
         lead={
           portTrait
             ? zh
-              ? "船坞港口：本回合升级费用减免25%，船只模块抽选给4个选项。"
-              : "A shipyard port: upgrades cost 25% less this round, and the module draft offers four choices."
-            : zh
-              ? "升级船只、装备模块，然后继续航程。"
-              : "Refit your ship, then sail on to the next round."
+              ? "船坞港口：本回合升级费用减免25%，船只模块抽选最多有4个选项。"
+              : "A shipyard port: upgrades cost 25% less this round, and the module draft offers up to four choices."
+            : lastRound
+              ? zh
+                ? "这是最后一次整修，离开船坞后航程结束。"
+                : "This is the last refit. Leaving the shipyard ends the voyage."
+              : zh
+                ? "升级船只、装备模块，然后继续航程。"
+                : "Refit your ship, then sail on to the next round."
         }
-      />
+      >
+        {(profit > 0 || loans > 0) && (
+          <StageNote>
+            <p>
+              {zh
+                ? `离开船坞时扣除所得税 ${tax} 金币，税后剩余 ${game.money - tax} 金币。`
+                : `Income tax on departure is ${tax} Gold. You’ll have ${game.money - tax} Gold after tax.`}
+            </p>
+            {loans > 0 && (
+              <p>
+                {zh
+                  ? `最后还需偿还 ${loans} 金币借款。`
+                  : `You then owe ${loans} Gold in loans.`}
+                {game.money - tax < loans && (
+                  <strong>
+                    {zh
+                      ? "余额不足，离开将导致违约。"
+                      : " Leaving now will cause a default."}
+                  </strong>
+                )}
+              </p>
+            )}
+          </StageNote>
+        )}
+      </PhaseHeader>
       <div className="pm-yard">
         <section className="pm-sheet pm-yard-card" data-sea-block="column">
           <h3 className="pm-serif">
@@ -142,29 +173,28 @@ export function Shipyard({
                   <span>
                     {zh ? (
                       <>
-                        每笔订单<strong>运费再减 5 金币</strong>
+                        每笔订单<strong>运费再减至多 5 金币</strong>
+                        ，最低运费仍适用
                       </>
                     ) : (
                       <>
-                        <strong>5 Gold off freight</strong> on every order from
-                        now on
+                        <strong>Up to 5 Gold off freight</strong> per order,
+                        subject to the minimum
                       </>
                     )}
                   </span>
                 </li>
                 <li>
                   <Check aria-hidden />
-                  <span>
-                    {zh ? (
-                      <>
-                        <strong>多一个模块槽位</strong>，可抽取模块装入
-                      </>
-                    ) : (
-                      <>
-                        <strong>One module slot</strong>, and a draft to fill it
-                      </>
-                    )}
-                  </span>
+                  <strong>
+                    {overCapacity
+                      ? zh
+                        ? "为保留的模块补回一个槽位"
+                        : "Restore the slot for your retained module"
+                      : zh
+                        ? "多一个模块槽位"
+                        : "One more module slot"}
+                  </strong>
                 </li>
               </ul>
               <Button
@@ -188,8 +218,8 @@ export function Shipyard({
                   ? `守风人的船最高只能升至 ${topLevel} 级。`
                   : `The Wind Keeper's ship can never pass level ${topLevel}.`
                 : zh
-                  ? `每笔订单的运费已减 ${game.shipLevel * 5} 金币。`
-                  : `Every order's freight is ${game.shipLevel * 5} Gold lighter.`}
+                  ? `每笔订单的运费最多减 ${game.shipLevel * 5} 金币，最低运费仍适用。`
+                  : `The hull saves up to ${game.shipLevel * 5} Gold per order, subject to the freight minimum.`}
             </p>
           )}
         </section>
@@ -198,41 +228,49 @@ export function Shipyard({
           <h3 className="pm-serif">
             {uiString("equipped_modules", locale)}
             <small className="pm-num">
-              {zh
-                ? `已装 ${fitted.length} / ${slots}`
-                : `${fitted.length} of ${slots} fitted`}
+              {overCapacity
+                ? zh
+                  ? `已装 ${fitted.length} 件`
+                  : `${fitted.length} fitted`
+                : zh
+                  ? `已装 ${fitted.length} / ${slots}`
+                  : `${fitted.length} of ${slots} fitted`}
             </small>
           </h3>
           <ul className="pm-slots">
-            {LEVELS.filter((n) => n <= Math.max(topLevel, slots)).map((n) => {
-              const m = fitted[n - 1];
-              return (
-                <li key={n}>
-                  {m ? (
-                    <span className="pm-slot" title={tn(m, "name", locale)}>
-                      <Picto glyph={m.icon} />
-                    </span>
-                  ) : n <= slots ? (
-                    <button
-                      type="button"
-                      className="pm-slot"
-                      data-open
-                      disabled={phaseSync.waiting}
-                      aria-label={
-                        zh ? "为空槽位抽取模块" : "Fill the open slot"
-                      }
-                      onClick={draft}
-                    >
-                      <Plus aria-hidden />
-                    </button>
-                  ) : (
-                    <span className="pm-slot" data-locked>
-                      <Lock aria-hidden />
-                    </span>
-                  )}
-                </li>
-              );
-            })}
+            {Array.from(
+              { length: Math.max(topLevel, slots, fitted.length) },
+              (_, i) => {
+                const n = i + 1;
+                const m = fitted[n - 1];
+                return (
+                  <li key={n}>
+                    {m ? (
+                      <span className="pm-slot" title={tn(m, "name", locale)}>
+                        <Picto glyph={m.icon} />
+                      </span>
+                    ) : n <= slots ? (
+                      <button
+                        type="button"
+                        className="pm-slot"
+                        data-open
+                        disabled={phaseSync.waiting || exhausted}
+                        aria-label={
+                          zh ? "为空槽位抽取模块" : "Fill the open slot"
+                        }
+                        onClick={draft}
+                      >
+                        <Plus aria-hidden />
+                      </button>
+                    ) : (
+                      <span className="pm-slot" data-locked>
+                        <Lock aria-hidden />
+                      </span>
+                    )}
+                  </li>
+                );
+              },
+            )}
           </ul>
           {fitted.length > 0 && (
             <ul className="pm-fitted">
@@ -248,7 +286,20 @@ export function Shipyard({
               ))}
             </ul>
           )}
-          {slots > 0 ? (
+          {overCapacity && (
+            <p>
+              {zh
+                ? "交出鲁班尺后，已装备的模块仍可使用或替换。"
+                : "You gave up Luban's Rule. Your fitted modules still work and can be replaced."}
+            </p>
+          )}
+          {exhausted ? (
+            <p>
+              {zh
+                ? "本回合的模块选项已用完。"
+                : "No module choices remain this round."}
+            </p>
+          ) : slots > 0 || fitted.length > 0 ? (
             <Button size="card" disabled={phaseSync.waiting} onClick={draft}>
               {uiString("draft_module", locale)}
               {full && (zh ? "并替换" : " and swap")}
@@ -266,7 +317,15 @@ export function Shipyard({
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={zh ? "继续航程" : "Continue the voyage"}
+        idleLabel={
+          lastRound
+            ? zh
+              ? "结束航程"
+              : "Finish the voyage"
+            : zh
+              ? "继续航程"
+              : "Continue the voyage"
+        }
         onConfirm={() => phaseSync.markReady((g, l) => skipUpgrade(g, l, ctx))}
       />
     </div>
@@ -280,8 +339,6 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
   const [picked, setPicked] = useState<string | null>(null);
   const at = picks.findIndex((m) => m.id === picked);
   const chosen = picks[at];
-  // Modules a swap could deal that are not already on the table. With none,
-  // the engine refuses the swap, so the button says so instead of offering it.
   const fresh = moduleSwapFreshCount(game);
   const canSwap = !game.moduleSwapUsed && picks.length > 0 && fresh > 0;
   const room = game.equippedModules.length < moduleSlots(game);
@@ -299,7 +356,13 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
             : "You have already drafted your module choices for this round"
         }
         lead={
-          zh ? "新的选项将在下一回合到来。" : "New options arrive next round."
+          game.currentRound === game.maxRounds
+            ? zh
+              ? "这是本次航程的最后一回合。"
+              : "This is the last round of the voyage."
+            : zh
+              ? "新的选项将在下一回合到来。"
+              : "New options arrive next round."
         }
       >
         <ForwardButton next={null} onClick={back}>
@@ -359,8 +422,6 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
           </DraftCard>
         ))}
       </DraftRow>
-      {/* What this draft can deal and why the rest is missing, so a
-          short pool reads as the rule it is rather than a broken swap. */}
       <StageNote>
         <p>
           {joinPoolLines(
@@ -372,11 +433,11 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
           <p>
             {fresh === 0
               ? zh
-                ? "其余船只模块都已装备或尚未解锁，暂时没有新的选项可以换入。"
-                : "Every other module is installed or still locked, so there is nothing new to swap in yet."
+                ? "本回合可抽取的模块都已经出现过了。"
+                : "You’ve seen every module available to draft this round."
               : zh
-                ? `目前只有 ${fresh} 个新船只模块可抽，换一批时会保留本批的其余选项。`
-                : `Only ${fresh} new ${fresh === 1 ? "module is" : "modules are"} left to draft, so a swap keeps the rest of this batch.`}
+                ? `目前还有 ${fresh} 个新船只模块可抽。换一批时会优先抽出全部新模块，再用本批中仍可抽取的模块补足。`
+                : `A swap deals ${fresh} unseen ${fresh === 1 ? "module" : "modules"} first, then fills any gaps with eligible repeats.`}
           </p>
         )}
       </StageNote>
@@ -394,7 +455,12 @@ export function ModuleDraft({ game, act }: { game: GameState; act: Act }) {
                 ? "接着选择替换哪一个"
                 : "Then choose which one it replaces"
           }
-          onClick={() => act((g, l) => handleModuleSelect(g, at, l))}
+          onClick={() =>
+            act((g, l) => {
+              if (g._draftChoices?.[at]?.id === picked)
+                handleModuleSelect(g, at, l);
+            })
+          }
         >
           {chosen
             ? zh
@@ -438,6 +504,8 @@ export function ModuleSwap({ game, act }: { game: GameState; act: Act }) {
           variant="ink"
           onClick={() =>
             act((g) => {
+              if (g.phase !== "module_swap") return;
+              g._newModule = undefined;
               g.phase = "module_draft";
             })
           }
@@ -468,7 +536,15 @@ export function ModuleSwap({ game, act }: { game: GameState; act: Act }) {
         <ForwardButton
           disabled={!leaving}
           next={zh ? "装好后返回船坞" : "Then back to the Shipyard"}
-          onClick={() => act((g, l) => finalizeModuleSwap(g, at, l))}
+          onClick={() =>
+            act((g, l) => {
+              if (
+                g._newModule?.id === newMod?.id &&
+                g.equippedModules[at]?.id === picked
+              )
+                finalizeModuleSwap(g, at, l);
+            })
+          }
         >
           {leaving
             ? zh

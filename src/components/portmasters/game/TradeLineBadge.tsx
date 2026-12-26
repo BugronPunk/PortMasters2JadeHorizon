@@ -9,12 +9,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-// The line badge every boon, module, and curio card wears. It
-// names the Trade Line and, on a Horizon Voyage, shows how many pieces of it
-// the captain holds so a card can be read as "one closer to lighting this".
-// A classic voyage gets the name alone, since Trade Lines never apply there.
-// The thresholds come from the engine, so the Silk Heiress's
-// Loom reads one piece early exactly where the bonus actually applies.
 export function TradeLineBadge({
   game,
   line,
@@ -38,8 +32,6 @@ export function TradeLineBadge({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* An unlit line stays in plain ink. It takes its own hue once the
- first bonus applies, and fills in at the capstone. */}
         <span
           data-trade-line={line}
           data-trade-line-count={count ?? ""}

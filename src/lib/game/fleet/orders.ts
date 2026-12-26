@@ -1,15 +1,10 @@
-// What a Fleet Role and the fleet's orders do to a captain's own save.
-//
-// The fleet state lives on the server. Each client reads the round's roles
-// and orders from it and writes them onto its own Horizon save as the
-// optional fleetRole hook, which the engine reads through ./engine/core.
-// Nothing here changes the engine's rules outside a Fleet Voyage: without
-// the hook every reader sees a captain with no role.
-//
-// Sound the Shoals is the one order whose effect is a one time change to the
-// save, so the hook keeps the keys of the orders already applied and a
-// reload can never reroll the same chart card twice.
-import { chartOptions, chartPortsForLeg } from "../engine/horizon";
+import {
+  chartNewPortsForLeg,
+  chartOptions,
+  chartPortsForLeg,
+  courseLockedThisRound,
+  replaceChartPort,
+} from "../engine/horizon";
 import { fleetClosedPort, streamRng } from "../engine/core";
 import { pick } from "../rng";
 import type { FleetRoleHook, GameState } from "../types";
@@ -21,8 +16,6 @@ import {
 } from "./roles";
 import type { FleetState } from "./state";
 
-// Everything this captain's save needs for one round: which role they hold
-// and what the round's orders do. Null when the captain is not in the fleet.
 export type FleetRoleEffects = {
   round: number;
   role: FleetRoleId | null;
@@ -31,6 +24,7 @@ export type FleetRoleEffects = {
   escortScale: number;
   // The round whose chart card Sound the Shoals rerolls, or null.
   shoalsRound: number | null;
+  openStores?: boolean;
 };
 
 export function fleetRoleEffects(
@@ -40,11 +34,14 @@ export function fleetRoleEffects(
 ): FleetRoleEffects | null {
   const captain = state.captains.find((c) => c.userId === userId);
   if (!captain) return null;
-  const orders = state.orders.filter(
-    (o) => o.leg === state.leg && o.round === round,
-  );
+  // The claim stays on the roster while laid up. Already-issued orders
+  // still reach the other sailing ships for the rest of the round.
+  const sailing = captain.status === "sailing";
+  const orders = sailing
+    ? state.orders.filter((o) => o.leg === state.leg && o.round === round)
+    : [];
   const mine = orders.filter((o) => o.userId === userId);
-  const role = captain.role;
+  const role = sailing ? captain.role : null;
   return {
     round,
     role,
@@ -56,10 +53,13 @@ export function fleetRoleEffects(
     freeReroll: orders.some((o) => o.order === "signal_flags"),
     escortScale: role === "warship" ? FLEET_WARSHIP_ESCORT_SCALE : 1,
     shoalsRound: mine.some((o) => o.order === "sound_shoals") ? round : null,
+    openStores:
+      orders.some(
+        (o) => o.order === "open_stores" && o.targetUserId === userId,
+      ) || undefined,
   };
 }
 
-// The key that marks Sound the Shoals as applied to this save.
 export function shoalsOrderKey(round: number): string {
   return `shoals:${round}`;
 }
@@ -75,6 +75,7 @@ function roleHookMatches(
     hook.round === effects.round &&
     hook.extraCargoLots === effects.extraCargoLots &&
     hook.freeReroll === effects.freeReroll &&
+    hook.openStores === effects.openStores &&
     hook.escortScale === effects.escortScale
   );
 }
@@ -95,8 +96,6 @@ function shoalsPending(
   );
 }
 
-// Whether the save's hook still needs this round's effects written onto it,
-// without changing anything, so a screen can ask before it writes.
 export function fleetRoleNeeded(
   state: GameState,
   effects: FleetRoleEffects,
@@ -107,9 +106,6 @@ export function fleetRoleNeeded(
   return shoalsPending(state, effects, h.appliedOrders);
 }
 
-// Writes the round's effects onto the save, rerolling one chart card the
-// first time Sound the Shoals reaches a Scout. One time keys are kept across
-// rounds so nothing is ever applied twice.
 export function applyFleetRoleEffects(
   state: GameState,
   effects: FleetRoleEffects,
@@ -128,10 +124,13 @@ export function applyFleetRoleEffects(
           extraCargoLots: effects.extraCargoLots,
           freeReroll: effects.freeReroll,
           escortScale: effects.escortScale,
+          openStores: effects.openStores,
           appliedOrders:
             before && before.epoch === state.voyageEpoch
               ? [...before.appliedOrders]
-              : [],
+              : state.fleetShoals?.epoch === state.voyageEpoch
+                ? [shoalsOrderKey(state.fleetShoals.round)]
+                : [],
         };
   if (!same) state.fleetRole = hook;
   if (shoalsPending(state, effects, hook.appliedOrders)) {
@@ -142,64 +141,65 @@ export function applyFleetRoleEffects(
   }
 }
 
-// Rerolls one card in this round's chart column, never the assessor's port,
-// never a port the round cannot offer, and never the card the captain is
-// standing on. A card this captain is offered is rerolled ahead of one their
-// last port does not lead to, which would change nothing they can choose. The
-// previous column's leads are moved to the new port so the chart stays
-// connected. The card's own leads are kept: they describe where the stop can
-// sail next, not which port it is.
-function rerollFleetChartCard(state: GameState): boolean {
+// Preview and application use the same draw. Never move a closed or
+// unreachable card, or the port the Scout is already standing on.
+export function fleetChartReroll(state: GameState) {
   const chart = state.chart;
-  if (!chart) return false;
+  if (!chart || courseLockedThisRound(state)) return null;
   const offset = state.currentRound - chart.rounds[0];
   const column = chart.columns[offset];
-  if (!column || column.length < 2) return false;
-  const movable = [...column]
-    .reverse()
-    .filter((c) => c.port !== state.portOfCall);
-  const offered = new Set(chartOptions(state).map((c) => c.port));
-  const card = movable.find((c) => offered.has(c.port)) ?? movable[0];
-  if (!card) return false;
-  const assessor = chart.columns[chart.columns.length - 1]?.[0]?.port;
+  if (!column || column.length < 2) return null;
   const previous = state.route.find(
     (r) => r.round === state.currentRound - 1,
   )?.port;
   const blocked = new Set(column.map((c) => c.port));
-  if (assessor) blocked.add(assessor);
   if (previous) blocked.add(previous);
   const closed = fleetClosedPort(state);
   if (closed) blocked.add(closed);
-  const open = chartPortsForLeg(chart.leg).filter(
-    // A Tiding always waits at the Mirage, so the port cannot take the place of
-    // a card that has none.
-    (port) =>
-      !blocked.has(port) && (!!card.tiding || chart.traits[port] !== "mirage"),
-  );
-  // Nor a port the next round already offers, so the ship is never dealt the
-  // same port two rounds running. A leg with nothing else left to deal lets
-  // one back in, first one this card has no route to.
-  const ahead = (chart.columns[offset + 1] ?? []).map((c) => c.port);
-  const candidates =
-    [ahead, card.leads, []]
-      .map((avoid) => open.filter((port) => !avoid.includes(port)))
-      .find((ports) => ports.length > 0) ?? [];
-  if (candidates.length === 0) return false;
-  const replacement = pick(
-    streamRng(state, `fleet:shoals:${chart.leg}`),
-    candidates,
-  );
-  const oldPort = card.port;
-  card.port = replacement;
-  const prior = chart.columns[offset - 1];
-  if (prior) {
-    for (const p of prior) {
-      p.leads = p.leads.map((port) => (port === oldPort ? replacement : port));
+  // A repeat here would let the ship sail back to itself. This also keeps
+  // the assessor out of the round immediately before the Rendezvous.
+  for (const next of chart.columns[offset + 1] ?? []) blocked.add(next.port);
+  const open = chartPortsForLeg(chart.leg).filter((p) => !blocked.has(p));
+  const opened =
+    offset === 0 && chart.leg > 1 ? chartNewPortsForLeg(chart.leg) : [];
+  const prior = chart.columns[offset - 1] ?? [];
+  // Prefer ports absent from both adjacent columns. If the coast is too
+  // small, a port the Scout did not sail to last round is still eligible.
+  const fresh = open.filter((p) => !prior.some((c) => c.port === p));
+  const movable = [...chartOptions(state)]
+    .reverse()
+    .filter((c) => c.port !== state.portOfCall);
+  for (const pool of [fresh, open]) {
+    for (const card of movable) {
+      const onlyNew =
+        opened.includes(card.port) &&
+        !column.some((c) => c !== card && opened.includes(c.port));
+      const candidates = pool.filter(
+        (p) =>
+          (!onlyNew || opened.includes(p)) &&
+          (!!card.tiding || chart.traits[p] !== "mirage"),
+      );
+      if (candidates.length) {
+        const replacement = pick(
+          streamRng(state, `fleet:shoals:${chart.leg}`),
+          candidates,
+        );
+        return { card, replacement };
+      }
     }
   }
-  if (state.portOfCall === oldPort) {
-    state.portOfCall = null;
-    state.route = state.route.filter((r) => r.round !== state.currentRound);
-  }
-  return true;
+  return null;
+}
+
+function rerollFleetChartCard(state: GameState): void {
+  const draw = fleetChartReroll(state);
+  if (!draw || !state.chart) return;
+  state.fleetShoals = {
+    epoch: state.voyageEpoch,
+    round: state.currentRound,
+    from: draw.card.port,
+    to: draw.replacement,
+    renown: state.renownLevel,
+  };
+  replaceChartPort(state.chart, state.fleetShoals);
 }

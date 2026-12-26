@@ -20,15 +20,6 @@ import {
   StageNote,
 } from "./PhaseShared";
 
-// The curios an Imperial Assessment pass leaves on the
-// assessor's tray, three or two under Seal VII. One is kept for the rest of
-// the voyage; every curio in the offer leaves the deck with the choice, so a
-// voyage never repeats an offer. Personal like ModuleDraft, not a room
-// checkpoint: each captain draws from their own seeded deck.
-// The Pilgrim opens the voyage on the same screen with two
-// pieces instead of three, and the choice leads to the Sea Chart rather
-// than the Shipyard, since nothing has been sailed yet. The Fallen Prince
-// sees the pieces already aboard and hands one of them over.
 export function CurioDraft({
   game,
   act,
@@ -49,10 +40,6 @@ export function CurioDraft({
   const tribute = game.curioTribute;
 
   if (picks.length === 0) {
-    // A save that landed here without an offer (a damaged save, or a reload
-    // after the choice was already taken) must not strand the captain on a
-    // blank screen; the Shipyard is the next phase either way, except for
-    // the Pilgrim, whose choice opens the chart.
     return (
       <PhaseMoment
         icon="🏺"
@@ -65,28 +52,21 @@ export function CurioDraft({
               ? "玉制珍玩抽选"
               : "Jade Curios"
         }
-        lead={
-          zh
-            ? `考核使的托盘已空。请继续前往${pilgrim ? "海图" : "船坞"}。`
-            : `The assessor's tray is empty. Continue to the ${pilgrim ? "Sea Chart" : "Shipyard"}.`
-        }
+        lead={zh ? "暂无可选珍玩。" : "No Curios are available."}
       >
         <ForwardButton
-          next={null}
           onClick={() =>
             act((g, l) => {
+              if (g.phase !== "curio_draft") return;
               if (g.originCurioDraft) finishOriginDraft(g, l, ctx);
-              else g.phase = 4;
+              else {
+                g.curioTribute = false;
+                g.phase = 4;
+              }
             })
           }
         >
-          {pilgrim
-            ? zh
-              ? "前往海图"
-              : "Continue to the Sea Chart"
-            : zh
-              ? "前往船坞"
-              : "Continue to the Shipyard"}
+          {uiString("continue", locale)}
         </ForwardButton>
       </PhaseMoment>
     );
@@ -113,8 +93,6 @@ export function CurioDraft({
           locale,
         )}
       />
-      {/* The tray holds two or three pieces, and a nearly empty deck can
-          leave one. */}
       <DraftRow>
         {picks.map((c) => (
           <DraftCard

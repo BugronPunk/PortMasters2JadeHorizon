@@ -1,38 +1,27 @@
-// Artisans: hiring, dismissal, task assignment, production, and the two
-// round end bills (wages, then ship maintenance).
-//
-// The roster is driven off WORKER_TYPES rather than a branch per artisan.
-//
-// Wages price through getHireCost in ./pricing. fireWorker's severance adds
-// one raw wage (WAGES table) rather than the module adjusted hire cost, so
-// the Artisan's Workshop module makes hiring and payroll cost more while
-// severance does not; pinned by scripts/tests/unit.workers.ts.
+// Severance uses one base wage. Payroll uses the modified wage at Settlement.
 import type { LogLine } from "../logEntry";
 import {
   PRODUCTS_TIER1,
   RECIPES,
   WAGES,
   WORKER_TYPES,
+  canCraft,
   workerType,
   type WorkerTypeId,
 } from "../constants";
 import type { GameState, Worker } from "../types";
+import { unlockedTierFor } from "../difficulty";
 import { canPay, hasCurio, hasModule, lineLit, streamRng } from "./core";
 import { activeChartTrait } from "./horizon";
 import { getHireCost, hireQuote, maintenanceDue } from "./pricing";
 
-// The goods that come out of a kiln or a forge.
 const KILN_GOODS = new Set<string>(PRODUCTS_TIER1);
 
-// The curios that make a new hire arrive already skilled, and
-// which artisans each one covers.
 const SKILLED_HIRE_CURIOS: Record<string, readonly WorkerTypeId[]> = {
   weavers_thimble: ["weaver", "master"],
   glaziers_seal: ["potter", "coppersmith"],
 };
 
-// Why a new hire arrives skilled, or null if they do not. A curio names the
-// artisan types it covers; the Guild Hall chart trait covers them all.
 function hireSkillSource(
   state: GameState,
   type: string,
@@ -47,14 +36,16 @@ function hireSkillSource(
 }
 
 export function hireWorker(state: GameState, type: string, logs: LogLine[]) {
+  if (state.phase !== "worker_mgmt" || state.gameOver) return;
+  const def = workerType(type);
+  if (!def || def.tier > unlockedTierFor(state, state.currentRound)) return;
   const wage = hireQuote(state, type);
   if (!canPay(state, wage)) {
     logs.push({ key: "workers.cantHire" });
     return;
   }
-  const list = state.workers[type as WorkerTypeId];
-  const def = workerType(type);
-  if (!list || !def) return;
+  const list = state.workers[def.id];
+  if (!list) return;
   const skill = hireSkillSource(state, type);
   list.push({
     task: null,
@@ -74,8 +65,9 @@ export function fireWorker(
   idx: number,
   logs: LogLine[],
 ) {
+  if (state.phase !== "worker_mgmt" || state.gameOver) return;
   const list = state.workers[type as WorkerTypeId];
-  if (!list) return;
+  if (!Array.isArray(list) || !Number.isInteger(idx)) return;
   const wage = WAGES[type];
   if (idx < 0 || idx >= list.length) return;
   if (state.money < wage) {
@@ -98,129 +90,118 @@ export function assignTask(
   task: string,
   logs: LogLine[],
 ) {
+  if (state.phase !== "worker_mgmt" || state.gameOver || !canCraft(type, task))
+    return;
   const list = state.workers[type as WorkerTypeId];
   if (!list) return;
-  const recipe = RECIPES[task];
-  for (const worker of list) {
-    if (worker.task === null) {
-      let can = true;
-      for (const [m, a] of Object.entries(recipe.materials))
-        if ((state.inventory[m] || 0) < a) {
-          can = false;
-          break;
-        }
-      if (!can) {
-        // Names every material the recipe needs against what's actually on
-        // hand, flagging the short ones, instead of just naming the good
-        // that failed to start. The check right above already knows exactly
-        // which material and by how much; throwing that away here left the
-        // player to go compare the recipe against their inventory by hand.
-        const short = Object.entries(recipe.materials).map(([m, a]) => ({
-          type: m,
-          have: state.inventory[m] || 0,
-          need: a,
-        }));
-        logs.push({
-          key: "workers.shortage",
-          params: { good: task, materials: short },
-        });
-        return;
-      }
-      for (const [m, a] of Object.entries(recipe.materials))
-        state.inventory[m] -= a;
-      worker.task = task;
-      const used = Object.entries(recipe.materials).map(([m, a]) => ({
-        type: m,
-        n: a,
-      }));
-      logs.push({
-        key: "workers.assigned",
-        params: { good: task, materials: used },
-      });
-      return;
-    }
+  const worker = list.find((w) => w.task === null);
+  if (!worker) {
+    logs.push({ key: "workers.allBusy" });
+    return;
   }
-  logs.push({ key: "workers.allBusy" });
+  const materials = Object.entries(RECIPES[task].materials).map(
+    ([type, need]) => ({
+      type,
+      need,
+      have: state.inventory[type] ?? 0,
+    }),
+  );
+  if (materials.some(({ have, need }) => have < need)) {
+    logs.push({ key: "workers.shortage", params: { good: task, materials } });
+    return;
+  }
+  for (const { type, need } of materials) state.inventory[type] -= need;
+  worker.task = task;
+  logs.push({
+    key: "workers.assigned",
+    params: {
+      good: task,
+      materials: materials.map(({ type, need }) => ({ type, n: need })),
+    },
+  });
 }
 
-// How many of a good one artisan finishes at the end of the round. Kiln
-// Transmutation can still double a batch, which nobody knows beforehand.
-export function batchSize(state: GameState, worker: Worker): number {
-  let made = worker.isSkilled ? 2 : 1;
+// Pass a trade instead of an artisan to preview the next hire, including
+// any skill the Guild Hall or a Curio would give them.
+export function batchSize(
+  state: GameState,
+  worker: Worker | WorkerTypeId,
+): number {
+  const skilled =
+    typeof worker === "string"
+      ? hireSkillSource(state, worker) !== null
+      : worker.isSkilled;
+  let made = skilled ? 2 : 1;
   made += state.modifierFlags.worker_bonus_production || 0;
   if (hasModule(state, "artisans_workshop")) made += 1;
-  // The Crew line capstone: every working artisan makes one
-  // extra item, the same flat shape as the workshop module above.
   if (lineLit(state, "crew", 3)) made += 1;
   return made;
 }
 
+export function kilnDoubleChance(state: GameState, good: string): number {
+  return KILN_GOODS.has(good)
+    ? (state.modifierFlags.kiln_double_chance ?? 0)
+    : 0;
+}
+
 export function processProduction(state: GameState, logs: LogLine[]) {
-  // The Foreman's Whistle promotes after the first item.
+  // Workers go idle immediately. Keep what they actually made (including
+  // doubled batches) for the Settlement ledger through a save and reload.
+  const output: Record<string, number> = {};
+  state.roundProduction = output;
   const promoteAt = hasCurio(state, "foremans_whistle") ? 1 : 2;
-  // Every artisan type, whether or not this tier has unlocked it: a captain
-  // can only ever have hired an unlocked one, and an empty list costs nothing.
-  const allLists = WORKER_TYPES.map((w) => ({
-    list: state.workers[w.id] ?? [],
-    id: w.id,
-  }));
   const kilnRng = streamRng(state, "kiln");
-  for (const { list, id } of allLists) {
-    for (const w of list) {
-      if (w.task) {
-        const base = w.isSkilled ? 2 : 1;
-        let amt = batchSize(state, w);
-        // Kiln Transmutation: the whole batch, extras and all, may come out
-        // double. Every batch has a roll of its own, seeded for the round.
-        const doubled =
-          KILN_GOODS.has(w.task) &&
-          kilnRng() < (state.modifierFlags.kiln_double_chance ?? 0);
-        if (doubled) amt *= 2;
-        state.inventory[w.task] = (state.inventory[w.task] || 0) + amt;
-        w.producedCount = (w.producedCount || 0) + amt;
-        // The extra can come from the Artisan's Inspiration boon, the
-        // Artisan's Workshop module, or both, so it is labeled by amount
-        // rather than credited to a boon that may not be in play.
-        if (amt > base)
-          logs.push({
-            key: "workers.finishedBonus",
-            params: {
-              worker: id,
-              skilled: w.isSkilled,
-              good: w.task,
-              n: amt,
-              bonus: amt - base,
-            },
-          });
-        else if (w.isSkilled)
-          logs.push({
-            key: "workers.finishedSkilled",
-            params: { worker: id, good: w.task },
-          });
-        else
-          logs.push({
-            key: "workers.finished",
-            params: { worker: id, good: w.task },
-          });
-        if (doubled)
-          logs.push({ key: "workers.transmuted", params: { good: w.task } });
-        if (w.producedCount >= promoteAt && !w.isSkilled) {
-          w.isSkilled = true;
-          logs.push({ key: "workers.promoted", params: { worker: id } });
-        }
-        w.task = null;
+  for (const { id } of WORKER_TYPES) {
+    for (const w of state.workers[id] ?? []) {
+      if (!w.task) continue;
+      const base = w.isSkilled ? 2 : 1;
+      let amt = batchSize(state, w);
+      // Kiln Transmutation: the whole batch, extras and all, may come out
+      // double. Every batch has a roll of its own, seeded for the round.
+      const chance = kilnDoubleChance(state, w.task);
+      const doubled = chance > 0 && kilnRng() < chance;
+      if (doubled) amt *= 2;
+      output[w.task] = (output[w.task] ?? 0) + amt;
+      state.inventory[w.task] = (state.inventory[w.task] || 0) + amt;
+      w.producedCount = (w.producedCount || 0) + amt;
+      if (amt > base)
+        logs.push({
+          key: "workers.finishedBonus",
+          params: {
+            worker: id,
+            skilled: w.isSkilled,
+            good: w.task,
+            n: amt,
+            bonus: amt - base,
+          },
+        });
+      else if (w.isSkilled)
+        logs.push({
+          key: "workers.finishedSkilled",
+          params: { worker: id, good: w.task },
+        });
+      else
+        logs.push({
+          key: "workers.finished",
+          params: { worker: id, good: w.task },
+        });
+      if (doubled)
+        logs.push({ key: "workers.transmuted", params: { good: w.task } });
+      if (w.producedCount >= promoteAt && !w.isSkilled) {
+        w.isSkilled = true;
+        logs.push({ key: "workers.promoted", params: { worker: id } });
       }
+      w.task = null;
     }
   }
   if (hasModule(state, "mulberry_deck")) {
     const silk = mulberrySilk(state);
+    output.Silk = silk;
     state.inventory["Silk"] = (state.inventory["Silk"] || 0) + silk;
     logs.push({ key: "modules.mulberry", params: { n: silk } });
   }
 }
 
-// The Silk a Mulberry Deck spins at Settlement: 1, and 1 more for every 4
-// already aboard, up to 3.
 function mulberrySilk(state: GameState): number {
   return Math.min(3, 1 + Math.floor((state.inventory["Silk"] || 0) / 4));
 }
@@ -231,8 +212,6 @@ export function payWages(
   state: GameState,
   logs: LogLine[],
 ): true | "bankruptcy" {
-  // One pass over the roster rather than a hardcoded line per artisan type, so
-  // a charter that brings new artisans is paid for without touching this.
   const bills = WORKER_TYPES.map((w) => {
     const count = (state.workers[w.id] ?? []).length;
     return {
@@ -241,9 +220,12 @@ export function payWages(
       due: count * getHireCost(state, w.id),
     };
   }).filter((b) => b.due > 0);
-  const total = bills.reduce((sum, b) => sum + b.due, 0);
-  if (total === 0) return true;
-  if (state.money >= total) {
+  if (bills.length === 0) return true;
+  // Open the Stores pays the crew before the captain is billed. A strike
+  // leaves that payment in the ledger and the captain's purse untouched.
+  const payroll = bills.reduce((sum, b) => sum + b.due, 0);
+  const total = Math.max(0, payroll - state.workerWages);
+  if (total === 0 || state.money >= total) {
     state.money -= total;
     state.workerWages += total;
     state.roundCosts += total;
@@ -283,9 +265,6 @@ export function payMaintenance(
     logs.push({ key: "maintenance.forced", params: { paid, needed: cost } });
     return "bankruptcy";
   }
-  // An empty purse, most often because a raid took every coin this round,
-  // has nothing to pay with. Say so, rather than ending the voyage under a
-  // maintenance header with no line beneath it.
   logs.push({ key: "maintenance.emptyPurse", params: { gold: cost } });
   return "bankruptcy";
 }
