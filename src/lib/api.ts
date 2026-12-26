@@ -28,12 +28,8 @@ export type RoomSummary = {
   difficulty: Difficulty;
   mode: VoyageMode;
   solo: boolean;
-  // A solo room's Captain Origin, null everywhere else.
   origin: string | null;
-  // The room's Jade Seal, 0 for none.
   seal: number;
-  // Whether every captain shares one Sea Chart, and the UTC day
-  // key when this room is a Daily Voyage (null otherwise).
   sharedChart: boolean;
   dailyKey: string | null;
   createdAt: string;
@@ -42,8 +38,6 @@ export type RoomSummary = {
   members: Array<PublicUser & { joinedAt: string }>;
 };
 
-// The status returned by the quick start
-// queue endpoints. "waiting" while queued, "matched" with the harbor to enter.
 type QuickStartStatus =
   | { status: "idle" }
   | { status: "waiting" }
@@ -86,8 +80,6 @@ export type AlmanacResponse = {
   voyages: AlmanacVoyage[];
 };
 
-// Today's Daily Voyage, this captain's one attempt, and the
-// board among captains they have sailed with.
 type DailyAssessmentPreview = {
   round: number;
   leg: number;
@@ -175,16 +167,17 @@ export function isForbidden(err: unknown): boolean {
 }
 
 export function apiErrorWords(err: unknown, fallback: Words): Words {
-  if (
-    err &&
-    typeof err === "object" &&
-    "en" in err &&
-    typeof err.en === "string" &&
-    "zh" in err &&
-    typeof err.zh === "string"
-  )
-    return { en: err.en, zh: err.zh };
-  return fallback;
+  if (!err || typeof err !== "object") return fallback;
+  return {
+    en:
+      "en" in err && typeof err.en === "string" && err.en.trim()
+        ? err.en
+        : fallback.en,
+    zh:
+      "zh" in err && typeof err.zh === "string" && err.zh.trim()
+        ? err.zh
+        : fallback.zh,
+  };
 }
 
 export function apiErrorText(
@@ -247,7 +240,6 @@ function post<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  // Auth
   me: () => jfetch<{ user: SelfUser | null }>("/api/auth/me"),
   register: (body: {
     username: string;
@@ -258,7 +250,6 @@ export const api = {
     post<{ user: SelfUser; expiresAt: string }>("/api/auth/login", body),
   logout: () => post<{ ok: true }>("/api/auth/logout"),
 
-  // Rooms
   listRooms: () => jfetch<{ rooms: RoomSummary[] }>("/api/rooms"),
   createRoom: (body: {
     name: string;
@@ -267,8 +258,6 @@ export const api = {
     mode?: VoyageMode;
     solo?: boolean;
     origin?: string;
-    // A Horizon room's seal and, for multiplayer, whether
-    // every captain shares one Sea Chart.
     seal?: number;
     sharedChart?: boolean;
   }) => post<{ room: RoomSummary }>("/api/rooms", body),
@@ -282,7 +271,6 @@ export const api = {
   joinRoomByCode: (code: string) =>
     post<{ room: RoomSummary }>("/api/rooms/join", { code }),
   leaveRoom: (id: string) => post<{ ok: true }>(`/api/rooms/${id}/leave`),
-  // Queue for an open public harbor.
   quickStartJoin: () => post<QuickStartStatus>("/api/quickstart"),
   quickStartStatus: () => jfetch<QuickStartStatus>("/api/quickstart"),
   quickStartLeave: () =>
@@ -291,7 +279,6 @@ export const api = {
       keepalive: true,
     }),
 
-  // Game state
   getGameState: (roomId: string) =>
     jfetch<{
       state: string | null;
@@ -317,18 +304,14 @@ export const api = {
       body: JSON.stringify({ roomId, data }),
     }),
 
-  // Harbor wide lobby chat
   getLobbyChat: () =>
     jfetch<{ messages: ChatMessage[] }>("/api/messages/lobby"),
 
-  // DMs
   getDmHistory: (otherUserId: string) =>
     jfetch<{ other: PublicUser; messages: ChatMessage[] }>(
       `/api/messages/dm/${otherUserId}`,
     ),
 
-  // Captain's Legacy (persistent Renown, across every voyage the account has played).
-  // The current user's own legacy also carries their daily check in status.
   getLegacy: () =>
     jfetch<{ legacy: CaptainLegacySummary; checkIn: CheckInStatus }>(
       "/api/legacy",
@@ -340,8 +323,6 @@ export const api = {
       "/api/legacy/batch",
       { userIds },
     ),
-  // Head to head line with another captain,
-  // only while both are seated in the same harbor.
   getRival: (roomId: string, userId: string) =>
     jfetch<{ rival: RivalStanding | null }>(
       `/api/rivals/${encodeURIComponent(userId)}?roomId=${encodeURIComponent(roomId)}`,
@@ -375,7 +356,6 @@ export const api = {
       checkIn: CheckInStatus;
     }>("/api/checkin"),
 
-  // Admin console
   admin: {
     status: () =>
       jfetch<{ role: Role; configured: boolean; seatTaken: boolean }>(

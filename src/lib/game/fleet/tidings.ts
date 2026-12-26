@@ -8,7 +8,7 @@ import { lowerRedSails } from "./redsails";
 import type { FleetState } from "./state";
 import { fleetTier } from "./tiers";
 
-export type FleetTidingId =
+type FleetTidingId =
   | "merchant_tale"
   | "gathering_storm"
   | "harvest_fleet"

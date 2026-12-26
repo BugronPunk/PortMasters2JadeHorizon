@@ -8,11 +8,9 @@ import {
   boonDraftPool,
   boonDraftSize,
   canPay,
-  selectBoon,
-  skipBoon,
   swapBoonChoices,
 } from "@/lib/game/engine";
-import type { GameContext, GameState } from "@/lib/game/types";
+import type { GameState } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
@@ -39,13 +37,11 @@ import {
 
 export function BoonDraft({
   game,
-  ctx,
   act,
   phaseSync,
   members,
 }: {
   game: GameState;
-  ctx: GameContext;
   act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
@@ -102,9 +98,7 @@ export function BoonDraft({
         }
       >
         <ReadyBar ready={phaseSync.ready} members={members} />
-        <ForwardButton
-          onClick={() => phaseSync.markReady((g, l) => skipBoon(g, ctx, l))}
-        >
+        <ForwardButton onClick={() => phaseSync.markReady()}>
           {uiString("no_boon", locale)}
         </ForwardButton>
       </PhaseMoment>
@@ -155,14 +149,7 @@ export function BoonDraft({
         <ReadyBar ready={phaseSync.ready} members={members} />
         <ForwardButton
           disabled={!chosen}
-          onClick={() =>
-            chosen &&
-            phaseSync.markReady(
-              (g, l) => selectBoon(g, ctx, chosen.id, l),
-              undefined,
-              chosen.id,
-            )
-          }
+          onClick={() => chosen && phaseSync.markReady({ boonId: chosen.id })}
         >
           {chosen
             ? zh

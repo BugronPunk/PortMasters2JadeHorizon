@@ -10,10 +10,12 @@ import { createRng, type Rng } from "../../src/lib/game/rng";
 import { computeHarborPulse } from "../../src/lib/game/harborPulse";
 import {
   BOONS,
+  BURDENS,
   CURIOS,
   EDICTS,
   MODULES,
   ORIGINS,
+  TRADE_LINES,
   WORKER_TYPES,
   type Boon,
   type EdictId,
@@ -362,16 +364,15 @@ const some = <T>(rng: Rng, xs: readonly T[], n: number) => {
 };
 
 const PORT = "Quanzhou Port";
-const NO_LINES = () =>
-  ({
-    loom: 0,
-    kiln: 0,
-    freight: 0,
-    broker: 0,
-    southern_seas: 0,
-    crew: 0,
-    ledger: 0,
-  }) as Record<TradeLineId, number>;
+const emptyLines = (): Record<TradeLineId, number> => ({
+  loom: 0,
+  kiln: 0,
+  freight: 0,
+  broker: 0,
+  southern_seas: 0,
+  crew: 0,
+  ledger: 0,
+});
 
 function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
   const rng = createRng(`matrix:${n}`);
@@ -421,7 +422,7 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
         )
       : null;
   if (boon) E.applyBoon(s, boon, []);
-  const lines = NO_LINES();
+  const lines = emptyLines();
   let curios: string[] = [];
   let edict: EdictId | null = null;
   let trait: ChartTrait | null = null;
@@ -432,7 +433,7 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
     );
     curios = s.curios.filter((id) => !s.curiosSpent.includes(id));
     const pieces = [
-      ...s.equippedModules,
+      ...wanted,
       ...CURIOS.filter((c) => s.curios.includes(c.id)),
       ...(boon ? [boon] : []),
       ...(wind ? [wind] : []),
@@ -474,7 +475,7 @@ function captain(n: number): { s: GameState; k: Kit; rng: Rng } {
   const k: Kit = {
     boon: boon?.id ?? null,
     wind: wind?.id ?? null,
-    modules: s.equippedModules.map((m) => m.id),
+    modules: wanted.map((m) => m.id),
     curios,
     lines,
     horizon,
@@ -676,7 +677,7 @@ for (const horizon of [false, true]) {
         "all test modules installed",
       );
       if (boon) E.applyBoon(s, boon, []);
-      const lines = NO_LINES();
+      const lines = emptyLines();
       if (set.length === 4) lines.freight++;
       if (horizon)
         for (const p of [...s.equippedModules, ...(boon ? [boon] : [])])
@@ -765,9 +766,18 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     if (id) seen.add(id);
   for (const id of [k.origin, ...k.burdens]) if (id) seen.add(id);
   if (k.wind && k.boon) seen.add("two winds");
-  for (const [line, count] of Object.entries(k.lines)) {
-    if (count >= 2) seen.add(`${line}:lit`);
-    if (count >= 3) seen.add(`${line}:capstone`);
+  same("fittings", n, k, s.equippedModules.length, k.modules.length);
+  for (const [slot, id] of k.modules.entries())
+    same("fittings", n, k, Number(s.equippedModules[slot]?.id === id), 1);
+  same("active trait", n, k, Number(E.activeChartTrait(s) === k.trait), 1);
+  same("active edict", n, k, Number(E.activeEdict(s) === k.edict), 1);
+  for (const { id } of TRADE_LINES) {
+    const first = lit(k, id, 1);
+    const capstone = lit(k, id, 2);
+    same("line threshold", n, k, +E.lineLit(s, id, 2), +first);
+    same("line threshold", n, k, +E.lineLit(s, id, 3), +capstone);
+    if (first) seen.add(`${id}:lit`);
+    if (capstone) seen.add(`${id}:capstone`);
   }
 
   // A purchase: the price on the card is the Gold that leaves the purse.
@@ -1059,23 +1069,21 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     const asked = E.rumorQuote(g);
     const heard: LogLine[] = [];
     E.purchaseIntel(g, heard);
-    if (waiting > 0) {
-      same("rumor quote kept", n, k, 200 - g.money, asked.cost);
-      same(
-        "rumor quote kept",
-        n,
-        k,
-        g.revealedIntel.length,
-        asked.paid + asked.free,
-      );
-      same(
-        "who waives the fee",
-        n,
-        k,
-        +heard.some((l) => l.key === "broker.feeWaived"),
-        +(k.trait === "customs_house"),
-      );
-    }
+    same("rumor quote kept", n, k, 200 - g.money, asked.cost);
+    same(
+      "rumor quote kept",
+      n,
+      k,
+      g.revealedIntel.length,
+      asked.paid + asked.free,
+    );
+    same(
+      "who waives the fee",
+      n,
+      k,
+      +heard.some((l) => l.key === "broker.feeWaived"),
+      +(waiting > 0 && k.trait === "customs_house"),
+    );
     const paid = Math.min(waiting, rumor.paid);
     const lantern = rumor.cost < rumor.paid * rumor.each && paid > 0 ? 1 : 0;
     const delivered = Math.min(waiting, rumor.paid + rumor.free);
@@ -1109,8 +1117,26 @@ for (let n = 0; n < RANDOM_CASES; n++) {
     thin.phase = 1;
     thin.money = int(rng, 0, 3);
     thin.phase2DemandTags = ["Hemp", "Tea", "Silk"];
+    const before = thin.money;
+    const allowance = Number(rumor.cost < rumor.paid * rumor.each);
+    const bought = rumor.each
+      ? Math.min(rumor.paid, Math.floor(before / rumor.each) + allowance)
+      : rumor.paid;
     E.purchaseIntel(thin, []);
-    same("a thin purse", n, k, Math.min(0, thin.money), 0);
+    same(
+      "a thin purse",
+      n,
+      k,
+      before - thin.money,
+      (bought - allowance) * rumor.each,
+    );
+    same(
+      "a thin purse",
+      n,
+      k,
+      thin.revealedIntel.length - s.revealedIntel.length,
+      bought ? bought + rumor.free : 0,
+    );
   }
   same("reroll", n, k, E.boonRerollCost(s), rerollRule(s, k));
 
@@ -1765,20 +1791,28 @@ check("no reroll", "a round of Rites sells no reroll");
 check("reroll paid", "a reroll is charged once, at that price");
 check("a reroll repeats", "a reroll shows only new boons");
 
-suite("the sweep reaches everything");
-test("every boon, module, curio, edict, trait, origin, burden and line", () => {
-  const all = [...BOONS, ...MODULES, ...CURIOS, ...EDICTS, ...ORIGINS].map(
-    (x) => x.id as string,
-  );
-  all.push(
-    "two winds",
-    ...CHART_TRAITS,
-    "under_watch",
-    "owed_favor",
-    "ill_repute",
-  );
-  for (const line of Object.keys(NO_LINES()))
-    all.push(`${line}:lit`, `${line}:capstone`);
+suite("Effect coverage");
+check("fittings", "each slot retains the requested Ship Module after a swap");
+check("active trait", "a chart trait applies only after arrival");
+check(
+  "active edict",
+  "the Edict applies only this round and spares the Uncrowned Emperor",
+);
+check(
+  "line threshold",
+  "spent Curios, both winds and the Silk Heiress use the right thresholds",
+);
+test("every Boon, Ship Module, Curio, Edict, trait, Origin, Burden and Trade Line", () => {
+  const all = [
+    ...BOONS,
+    ...MODULES,
+    ...CURIOS,
+    ...EDICTS,
+    ...ORIGINS,
+    ...BURDENS,
+  ].map((x) => x.id as string);
+  all.push("two winds", ...CHART_TRAITS);
+  for (const { id } of TRADE_LINES) all.push(`${id}:lit`, `${id}:capstone`);
   const missed = all.filter((id) => !seen.has(id));
   assert(missed.length === 0, `never met: ${missed.join(", ")}`);
 });

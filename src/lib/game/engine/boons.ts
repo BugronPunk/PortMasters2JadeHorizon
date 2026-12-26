@@ -26,7 +26,7 @@ import {
   unlockedModules,
 } from "../pools";
 import { weightedPick } from "../rng";
-import { setModuleCosts, type GameContext, type GameState } from "../types";
+import { refreshModuleCosts, type GameContext, type GameState } from "../types";
 import {
   activeEdict,
   canPay,
@@ -117,6 +117,32 @@ function draftBoons(
   return picks;
 }
 
+export function restoreBoonDraft(state: GameState): void {
+  if (state.phase !== 5 || state.gameOver) return;
+  if (!boonDraftSize(state)) state.boonChoices = [];
+  else if (!state.boonChoices.length) {
+    if (state.boonSwapUsed) {
+      // The first draw used the purse before the swap. A lost Free Trader
+      // hand cannot tell us which round spent the leg's free swap.
+      const fee = boonRerollCost({ ...state, originRerollLeg: 0 });
+      const first = draftBoons({ ...state, money: state.money + fee });
+      state.boonChoices = draftBoons(
+        state,
+        "boon:swap",
+        first.map((b) => b.id),
+      );
+    } else state.boonChoices = draftBoons(state);
+  }
+
+  const vote = state.pendingReady;
+  if (!vote) return;
+  const validChoice = state.boonChoices.length
+    ? state.boonChoices.some((b) => b.id === vote.boonId)
+    : !vote.boonId;
+  if (!validChoice || vote.phase !== "5" || vote.round !== state.currentRound)
+    delete state.pendingReady;
+}
+
 // A carried Boon keeps its modifiers without replaying instant Gold.
 export function carryWind(state: GameState, boonId: string | null): void {
   if (!hasOrigin(state, "wind_keeper")) return;
@@ -177,7 +203,6 @@ export function equipModule(
   if (swapIdx !== null) {
     const old = state.equippedModules[swapIdx];
     if (!old) return;
-    setModuleCosts(state, old.id, false);
     state.equippedModules[swapIdx] = mod;
     logs.push({ key: "modules.swapped", params: { from: old.id, to: mod.id } });
   } else {
@@ -189,7 +214,7 @@ export function equipModule(
       return;
     }
   }
-  setModuleCosts(state, mod.id, true);
+  refreshModuleCosts(state);
 }
 
 export function startBoonDrafting(state: GameState, logs: LogLine[]) {
@@ -260,14 +285,13 @@ export function swapBoonChoices(state: GameState, logs: LogLine[]) {
     logs.push({ key: "boons.alreadySwapped" });
     return;
   }
-  const fleetFree = fleetFreeBoonReroll(state);
-  const cost = fleetFree ? 0 : boonRerollCost(state);
+  const cost = boonRerollCost(state);
   if (!canPay(state, cost)) {
     logs.push({ key: "boons.cantSwap", params: { gold: cost } });
     return;
   }
   state.money -= cost;
-  if (fleetFree) {
+  if (cost === 0 && fleetFreeBoonReroll(state)) {
     logs.push({ key: "boons.swappedBySignal" });
   } else if (cost === 0) {
     state.originRerollLeg = horizonLegFor(state.difficulty, state.currentRound);

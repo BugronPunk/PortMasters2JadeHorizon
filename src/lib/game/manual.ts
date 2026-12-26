@@ -24,7 +24,12 @@ import {
   COMMODITIES,
   PRODUCT_PRICES,
   WORKER_TYPES,
-  WAGES,
+  canCraft,
+  originSummary,
+  CONVOY_VENTURE_MIN_TARGET,
+  CONVOY_VENTURE_MAX_TARGET,
+  CONVOY_VENTURE_MIN_ROUNDS_AHEAD,
+  CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
   ORIGINS,
   EMERGENCY_LOAN_PURSE,
   helperReputationCapFor,
@@ -36,6 +41,7 @@ import {
   CONVOY_VENTURE_FAILURE_REFUND_RATE,
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
 } from "./constants";
+import { PULSE_CAP } from "./harborPulse";
 import { CHART_TRAIT_INFO, STANDING_TRAITS, WANDERING_TRAITS } from "./types";
 
 function raidCopy(cfg: DifficultyConfig): string {
@@ -59,8 +65,8 @@ function brokerLeak(cfg: DifficultyConfig, locale: "en" | "zh"): string {
 }
 
 const LINE_PIECES = {
-  en: "A module counts only while equipped. A curio with a Trade Line counts only while aboard. Replacing a module or surrendering a curio removes that piece immediately.",
-  zh: "船只模块仅在装配期间计入商路。有商路归属的珍玩仅在船上时计入。换下模块或交出珍玩后，该件立即不再计入。",
+  en: "A module counts only while equipped. A curio with a Trade Line counts only while aboard, even after use. Replacing a module or surrendering a curio removes that piece immediately.",
+  zh: "船只模块仅在装配期间计入商路。有商路归属的珍玩仅在船上时计入，用过后仍计入。换下模块或交出珍玩后，该件立即不再计入。",
 };
 
 const CURIO_OFFER = {
@@ -119,17 +125,8 @@ const GOODS_BY_TIER = [
   [...RESOURCES_TIER2, ...PRODUCTS_TIER2],
 ];
 
-function listOf(items: string[]): string {
-  return items.length > 1
-    ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`
-    : items.join("");
-}
-
-function listOfZh(items: string[]): string {
-  return items.length > 1
-    ? `${items.slice(0, -1).join("、")}与${items[items.length - 1]}`
-    : items.join("");
-}
+const englishList = new Intl.ListFormat("en");
+const chineseList = new Intl.ListFormat("zh");
 
 function tierOpenings(
   difficulty: Difficulty,
@@ -141,68 +138,97 @@ function tierOpenings(
   });
 }
 
-function charterCopy(difficulty: Difficulty, mode: VoyageMode): string {
+function charterCopy(
+  difficulty: Difficulty,
+  mode: VoyageMode,
+  zh = false,
+): string {
   const opens = tierOpenings(difficulty, mode);
   if (!opens.length) return "";
   const lines = opens.map(({ tier, round }) => {
     const artisans = WORKER_TYPES.filter((w) => w.tier === tier);
-    return `• Round ${round}: ${listOf(GOODS_BY_TIER[tier])} reach the market, with ${listOf(artisans.map((w) => w.plural))} to hire`;
+    const goods = GOODS_BY_TIER[tier];
+    return zh
+      ? `• 第 ${round} 回合：${chineseList.format(goods.map((g) => ITEM_NAMES_ZH[g]))}进入市场，${chineseList.format(artisans.map((w) => w.pluralZh ?? w.labelZh ?? w.plural))}可供雇佣`
+      : `• Round ${round}: ${englishList.format(goods)} reach the market, with ${englishList.format(artisans.map((w) => w.plural))} to hire`;
   });
-  const [title, note] =
+  const title =
     mode === "horizon"
-      ? [
-          "Opening the Road",
-          "Every new leg also widens both boards and adds new boons and modules to the drafts",
-        ]
-      : [
-          "Silk Road Charter",
-          "Each charter also widens both boards and adds new boons and modules to the drafts",
-        ];
-  return `\n🗺️ ${title}:\n${lines.join("\n")}\n• ${note}\n`;
+      ? zh
+        ? "航路渐开"
+        : "Opening the Road"
+      : zh
+        ? "丝路特许"
+        : "Silk Road Charter";
+  const note = zh
+    ? "每次开放新档位都会增加市场货物批数和订单数，并为抽选增添新的福缘与船只模块。"
+    : "Each tier adds cargo lots, orders, Boons and Ship Modules.";
+  return `\n🗺️ ${title}\n${lines.join("\n")}\n• ${note}\n`;
 }
 
-function charterCopyZh(difficulty: Difficulty, mode: VoyageMode): string {
-  const opens = tierOpenings(difficulty, mode);
-  if (!opens.length) return "";
-  const lines = opens.map(({ tier, round }) => {
-    const goods = GOODS_BY_TIER[tier].map((g) => ITEM_NAMES_ZH[g] ?? g);
-    const artisans = WORKER_TYPES.filter((w) => w.tier === tier);
-    return `• 第 ${round} 回合：${listOfZh(goods)}进入市场，${listOfZh(artisans.map((w) => w.pluralZh ?? w.plural))}可供雇佣`;
+function marketReference(
+  difficulty: Difficulty,
+  mode: VoyageMode,
+  zh: boolean,
+) {
+  const goods = GOODS_BY_TIER.slice(
+    0,
+    finalTierFor({ difficulty, mode }) + 1,
+  ).flat();
+  const name = (good: string) => (zh ? ITEM_NAMES_ZH[good] : good);
+  const prices = (raw: boolean) =>
+    goods
+      .filter((good) => Object.hasOwn(COMMODITIES, good) === raw)
+      .map((good) => {
+        const [low, high] = raw
+          ? COMMODITIES[good].basePrice
+          : PRODUCT_PRICES[good];
+        return zh
+          ? `${name(good)}（${low} 至 ${high}💰）`
+          : `${good} (${low} to ${high}💰)`;
+      })
+      .join(zh ? "、" : ", ");
+  const artisans = voyageArtisans(difficulty, mode).map((worker) => {
+    const products = goods
+      .filter((good) => canCraft(worker.id, good))
+      .map(name);
+    return zh
+      ? `• ${worker.labelZh}（每回合 ${worker.wage} 金币）可制作${products.join("、")}`
+      : `• ${worker.label} (${worker.wage} Gold per round) can make ${products.join(", ")}`;
   });
-  const [title, note] =
-    mode === "horizon"
-      ? [
-          "航路渐开",
-          "每多一个航段，两块板面都会拓宽，福缘与船只模块的抽选也随之丰富",
-        ]
-      : [
-          "丝路特许",
-          "每次特许还会拓宽两块板面，并为抽选增添新的福缘与船只模块",
-        ];
-  return `\n🗺️ ${title}：\n${lines.join("\n")}\n• ${note}\n`;
+  const cap = Math.round(PULSE_CAP * 100);
+  return zh
+    ? `📦 货物体系：
+原材料基础价：${prices(true)}
+成品订单每件基础报酬：${prices(false)}
+• 原材料在特产港每件减 1 金币，其他港口加 1 金币。市场波动根据上一回合的采购量再调整最多 ${cap}%，每件四舍五入。
+
+👥 匠人体系：
+${artisans.join("\n")}`
+    : `📦 Goods System:
+Raw material base prices: ${prices(true)}
+Base order rewards per finished item: ${prices(false)}
+• Raw materials cost 1 Gold less per unit at specialty ports and 1 more elsewhere. Harbor Pulse adjusts that price by up to ${cap}% based on the previous round's purchases. Each unit rounds to the nearest Gold.
+
+👥 Artisan System:
+${artisans.join("\n")}`;
 }
 
-function priceList(prices: [string, [number, number]][]): string {
-  return prices
-    .map(([item, [low, high]]) => `${item} (${low} to ${high}💰)`)
-    .join(", ");
+function originCards(locale: "en" | "zh", html = false) {
+  const zh = locale === "zh";
+  return ORIGINS.map((o) => {
+    const unlock =
+      o.unlockLevel === 1
+        ? ""
+        : zh
+          ? ` 名望 ${o.unlockLevel} 级解锁。`
+          : ` Unlocks at Renown ${o.unlockLevel}.`;
+    const name = zh ? o.nameZh : o.name;
+    const title = html ? `<strong>${name}</strong>` : name;
+    const text = `${o.icon} ${title}${zh ? "：" : ": "}${originSummary(o, locale)}${unlock}`;
+    return html ? `<li>${text}</li>` : `• ${text}`;
+  }).join("\n");
 }
-
-function priceListZh(prices: [string, [number, number]][]): string {
-  return prices
-    .map(
-      ([item, [low, high]]) =>
-        `${ITEM_NAMES_ZH[item] ?? item}（${low} 至 ${high}💰）`,
-    )
-    .join("、");
-}
-
-const FOUNDING_MATERIALS = RESOURCES_TIER0.map(
-  (item): [string, [number, number]] => [item, COMMODITIES[item].basePrice],
-);
-const FOUNDING_PRODUCTS = PRODUCTS_TIER0.map(
-  (item): [string, [number, number]] => [item, PRODUCT_PRICES[item]],
-);
 
 export function tutorialSteps(
   difficulty: Difficulty,
@@ -217,12 +243,6 @@ export function tutorialSteps(
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
   const watch = burdenById("under_watch");
-  const originList = ORIGINS.map(
-    (o) =>
-      `<li>${o.icon} <strong>${o.name}</strong>: ${o.loadout}. ${o.rule}${
-        o.unlockLevel > 1 ? ` Unlocks at Renown ${o.unlockLevel}.` : ""
-      }</li>`,
-  ).join("\n  ");
   return [
     {
       title: "⚓ Welcome aboard",
@@ -271,10 +291,10 @@ ${horizon ? "<p>Horizon Voyages open new goods, ports, and artisans as the legs 
       : [
           {
             title: "🤝 Barter",
-            content: `<p>Right after buying, there's a short window where captains can trade directly with each other instead of through the market. Post an offer, like Hemp you don't need for Silk you do, and any other captain in the harbor can take it with one click.</p>
+            content: `<p>After buying, offer goods or Gold to the harbor or to a specific captain. For example, offer spare Hemp for Silk. Only the selected captain can see and accept a private offer.</p>
 <p>The order board opens later. If the Broker has named Silk and you have plenty of Tea, try swapping some Tea for Silk now.</p>
 <div class="pm-tut-tip">
-  Offers can include goods or Gold. Both amounts must be positive whole numbers. You cannot trade an item for itself or offer more than you hold. The moment you post an offer, that amount is set aside until someone takes it or you cancel it.
+  Both amounts must be positive whole numbers. You cannot trade an item for itself or offer more than you hold. The moment you post an offer, that amount is set aside until someone takes it, you cancel it or Barter ends.
 </div>
 <p>Nobody has to barter. If nothing on the board interests you, or nobody is offering anything, just move on to the next phase.</p>`,
           },
@@ -291,7 +311,7 @@ ${horizon ? `<p>⚖️ On a leg whose Assessment is a <strong>Levy</strong>, the
     },
     {
       title: "⚠️ The artisan trap",
-      content: `<p>Artisans turn raw materials into high value finished goods and collect wages at each Settlement. That part is simple. What catches most new captains is this:</p>
+      content: `<p>Artisans turn raw materials into high value finished goods and collect wages at each Settlement. Plan around the timing of production.</p>
 <div class="pm-tut-alert">
   Materials are used when you assign the task.<br>The goods arrive at this round's Settlement, too late for this round's orders.
 </div>
@@ -334,10 +354,10 @@ ${horizon ? `<p>If this round closes a leg, the <strong>Imperial Assessment</str
       ? [
           {
             title: "⚓ Captain Origins",
-            content: `<p>Before the voyage begins, choose a <strong>Captain Origin</strong>: a starting loadout plus one lasting rule that holds for the whole voyage.</p>
+            content: `<p>Before the voyage begins, choose a <strong>Captain Origin</strong>: your starting loadout and special rules for the voyage.</p>
 <p>In a harbor, every captain picks their own origin on the Welcome screen, and the picker previews the Gold you will actually open with. For a solo voyage, choose it in Sail Alone. A Daily Voyage assigns your origin.</p>
 <ul>
-  ${originList}
+  ${originCards("en", true)}
 </ul>
 <p>Some origins unlock as your Renown grows. A locked card stays visible and names the Renown level it opens at, so a captain always knows what is ahead.</p>`,
           },
@@ -359,12 +379,13 @@ ${portTraits("en", true)}
             content: `<p>Each leg ends with an <strong>Imperial Assessment</strong>, checked right after wages and maintenance at Settlement. The assessor asks one of three things:</p>
 <ul>
   <li><strong>Tribute</strong>: pay a fixed amount of Gold.</li>
-  <li><strong>Levy</strong>: deliver goods as a trade order on your board. It waits at the port where the assessor ends the leg, and the goods change from voyage to voyage. Any outstanding Tribute or Dragon King toll must also be paid.</li>
-  <li><strong>Feat</strong>: complete a number of trade orders in the round, or hold a set amount of Gold once the wages and maintenance for the round are paid.</li>
+  <li><strong>Levy</strong>: fill the order for the Assessment port on your trade board.</li>
+  <li><strong>Feat</strong>: complete the required orders this round or keep the required Gold after all bills are paid.</li>
 </ul>
-<p>Every Assessment also carries an <strong>Edict</strong> for the whole round, announced in advance. Edicts cover doubled freight, doubled VAT, two fewer cargo lots, no escorts, lower paying Silk orders, or a round with no boon at all.</p>
+<p>Every Assessment also carries an <strong>Edict</strong> for the whole round, announced in advance. Edicts cover doubled freight, doubled VAT, two fewer cargo lots, no escorts, lower payouts on Silk, Cotton Clothes, Brocade and Sachet orders, or a round with no boon at all.</p>
 <p>${legs.impoundOnFail ? "On these waters a failed Assessment <strong>impounds your ship</strong> and ends the voyage immediately, with no crown. Plan the leg around the demand, not just the round." : `On these waters a failed Assessment does not end the voyage. You sail on <strong>Under Watch</strong> instead: ${watch?.desc ?? ""} A Tribute you could not pay is not forgiven either: it falls due in full at your next Assessment, on top of that demand. On the final leg, a failed Assessment still completes the voyage without the Emperor's commendation.`}</p>
-<p>Four origins meet an Assessment differently. The Dragon King's Debtor pays him 50 Gold more at each one, the Exiled Minister's Burdens outlast it, the Fallen Prince gives up an active curio for each pass before the last leg, and the Uncrowned Emperor chooses the demand on the Sea Chart and answers to no Edict.</p>
+<p>Every Assessment also requires payment of any unpaid Tribute and Dragon King tolls. The Dragon King's Debtor owes another 50 Gold each time. Only Gold left after these payments counts toward a Feat.</p>
+<p>The Imperial Clerk reduces demands by 15%. The Uncrowned Emperor chooses between two demands raised by 25% and ignores Edicts. The Exiled Minister keeps all Burdens after an Assessment.</p>
 <p>Check the status panel or the settlement screen any time. Both read the same demand the assessor will check, every adjustment included.</p>`,
           },
           {
@@ -379,10 +400,10 @@ ${portTraits("en", true)}
             content: `<p>Every boon and module belongs to one of seven <strong>Trade Lines</strong>: Loom, Kiln, Freight, Broker, Southern Seas, Crew, or Ledger. Every curio does as well, except the Jade Cicada and the Imperial Writ, which owe no line.</p>
 <ul>
   <li>${LINE_PIECES.en}</li>
-  <li>The boon you draft counts for as long as it lasts: its round only, or two rounds for the Wind Keeper.</li>
+  <li>A Boon counts this round. For the Wind Keeper it also counts next round unless the Ministry of Rites forbids Boons.</li>
   <li>Two pieces of a line light its first bonus; a third lights its capstone, unless an origin lowers them.</li>
   <li>Horizon drafts lean toward lines you are one piece short of.</li>
-  <li>Order bonuses compound on the previous payout, rounded down at each step. A 20% gain then a 20% cut takes 100 Gold to 120 and then 96.</li>
+  <li>Calculate each bonus or penalty on the current payout. Round the amount down before adding or subtracting it. A 20% gain then a 20% cut takes 100 Gold to 120 and then 96.</li>
 </ul>
 <p>The Ship tab lists your pieces and active bonuses for each line.</p>`,
           },
@@ -448,14 +469,6 @@ function tutorialStepsZh(
   const legs = HORIZON_LEGS[cfg.key];
   const assessmentRounds = horizon ? horizonAssessmentRounds(cfg.key) : [];
   const watch = burdenById("under_watch");
-  const originList = ORIGINS.map((o) => {
-    const name = o.nameZh ?? o.name;
-    const loadout = o.loadoutZh ?? o.loadout;
-    const rule = o.ruleZh ?? o.rule;
-    return `<li>${o.icon} <strong>${name}</strong>：${loadout}。${rule}${
-      o.unlockLevel > 1 ? ` 名望 ${o.unlockLevel} 级解锁。` : ""
-    }</li>`;
-  }).join("\n  ");
   return [
     {
       title: "⚓ 登船",
@@ -504,10 +517,10 @@ ${horizon ? "<p>远洋航程会随着航段推进，逐步开放新的货物、�
       : [
           {
             title: "🤝 易物",
-            content: `<p>采购刚结束，会有一小段窗口，船长们可以直接互通有无，不必绕道市场。挂出一笔报价，比如用你多余的麻布，换你缺的丝绸，港内任何一位船长都能一键接下。</p>
+            content: `<p>采购后可用货物或金币向全港或指定船长报价，例如用多余的麻布换丝绸。私下报价仅限指定船长查看和接受。</p>
 <p>此时交易板尚未开放。如果牙行密语提到有人求购丝绸，而你有多余的茶叶，不妨趁现在用茶叶换些丝绸。</p>
 <div class="pm-tut-tip">
-  可用货物或金币易物。两边的数量都须为正整数，不得用同一种物品互换，也不得超出现有库存。报价一经挂出，那份货物便被预留，直到有人接下，或你亲自撤回。
+  两边的数量都须为正整数，不得用同一种物品互换，也不得超出现有库存。报价一经挂出，那份货物便被预留，直到有人接下、你撤回报价或易物结束。
 </div>
 <p>易物并非必须。若板上没有合心意的买卖，或无人开口，径直进入下一阶段便是。</p>`,
           },
@@ -524,7 +537,7 @@ ${horizon ? `<p>⚖️ 若某航段的考核为<strong>征课</strong>，皇上�
     },
     {
       title: "⚠️ 匠人的陷阱",
-      content: `<p>匠人把原材料制成高价值的成品，并在每次结算时领取工钱。这部分很简单。真正让新船长栽跟头的在这里：</p>
+      content: `<p>匠人把原材料制成高价值的成品，并在每次结算时领取工钱。请按成品入舱的时间安排生产。</p>
 <div class="pm-tut-alert">
   指派任务时立即消耗材料。<br>成品在本回合结算时入舱，赶不上本回合的交易订单。
 </div>
@@ -560,17 +573,17 @@ ${horizon ? "<p>有一道敕令「水师钦差」，会在其回合内关闭港�
   </div>
 </div>
 <p>侧栏中的<strong>「费用」</strong>页会列出当前账单。花任何一笔钱之前，先看一眼。</p>
-${solo ? `<p>独自航行时没有港口可以借钱，请留出比账单更厚实的余量。</p>` : `<p>金币不够时，可在结算界面向其他船长借款。请在航程结束前通过「费用」页还款。即使航程提前结束，也会自动用剩余金币偿还未清借款。</p>`}
+${solo ? `<p>独自航行时无法借款，请预留足够的金币支付账单。</p>` : `<p>金币不够时，可在结算界面向其他船长借款。请在航程结束前通过「费用」页还款。即使航程提前结束，也会自动用剩余金币偿还未清借款。</p>`}
 ${horizon ? `<p>若本回合为航段收尾，<strong>朝廷考核</strong>会在这些账单之后立即核对。结算界面会在你确认之前写明要求与相关敕令，趁还能改弦更张，务必细读。</p>` : ""}`,
     },
     ...(horizon
       ? [
           {
             title: "⚓ 船长出身",
-            content: `<p>启航之前，先选择一种<strong>船长出身</strong>：一份初始配置，外加一条贯穿整个航程的规矩。</p>
+            content: `<p><strong>船长出身</strong>决定本次航程的初始配置与特殊规则。</p>
 <p>在港口中，每位船长在启航画面各自选择出身，选择器会预览你实际启航时的金币。独自航行则在「独自启航」对话框中选择。每日航程会指定出身。</p>
 <ul>
-  ${originList}
+  ${originCards("zh", true)}
 </ul>
 <p>部分出身会随名望增长而解锁。锁住的卡片依然可见，并写明解锁所需的名望等级，船长总能看清前路。</p>`,
           },
@@ -592,12 +605,13 @@ ${portTraits("zh", true)}
             content: `<p>每个航段都以一场<strong>朝廷考核</strong>收尾，在结算的匠人工钱与船只维护之后核对。考核使只问三件事之一：</p>
 <ul>
   <li><strong>贡金</strong>：缴纳一笔固定数额的金币。</li>
-  <li><strong>征课</strong>：作为交易板上的订单交付货物。它在考核使所在、本航段最后停靠的港口等候，所需货物每次航程各不相同。若有未付的贡金或龙王另收的金币，仍须付清。</li>
-  <li><strong>功业</strong>：在本回合内完成若干笔交易订单，或在支付本回合工钱和维护费后手中仍持有一定数额的金币。</li>
+  <li><strong>征课</strong>：在交易板上完成送往考核港的征课订单。</li>
+  <li><strong>功业</strong>：在本回合完成指定数量的交易订单，或在付清账单后仍持有指定数额的金币。</li>
 </ul>
-<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、市场少两批货物、禁止护航、丝绸订单报酬下降，或整整一回合没有福缘。</p>
+<p>每场考核还会附上一道贯穿全回合的<strong>敕令</strong>，提前昭告。敕令的内容包括运费翻倍、增值税翻倍、市场少两批货物、禁止护航、丝绸、布衣、绫罗绸缎和香囊订单报酬下降，或整整一回合没有福缘。</p>
 <p>${legs.impoundOnFail ? "在这片水域，考核失败会<strong>扣押你的船只</strong>，航程就此终结，无缘称霸。请围绕考核的要求来规划航段，而不只是规划单个回合。" : `在这片水域，考核失败并不会终结航程。你会以<strong>朝廷监视</strong>之身继续航行：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金也不会一笔勾销，它会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}</p>
-<p>四种出身面对考核时有所不同。龙王债客每次考核须另付龙王50金币；贬谪重臣的负担不会因考核而解除；落难王孙通过非终局考核后须交出一件仍生效的珍玩；无冕之君可在海图上选择考核要求，敕令也对其无效。</p>
+<p>每场考核都须付清拖欠的贡金与龙王欠款。龙王债客每次还须另付 50 金币。只有付清这些款项后剩余的金币才计入功业。</p>
+<p>朝廷书吏的考核要求降低 15%。无冕之君可从两项要求中任选一项，两项均提高 25%，敕令对其无效。贬谪重臣的负担不会因考核而解除。</p>
 <p>随时查看状态面板或结算界面，二者读的是考核使将要核对的同一份要求，所有调整早已计入。</p>`,
           },
           {
@@ -612,10 +626,10 @@ ${portTraits("zh", true)}
             content: `<p>每一份福缘与船只模块，都归于七条<strong>商路</strong>之一：织造、窑火、航运、牙行、南洋、匠坊、账房。珍玩也是如此，唯有翠玉金蝉与皇命恩诏不属于任何商路。</p>
 <ul>
   <li>${LINE_PIECES.zh}</li>
-  <li>抽取的福缘在生效期间计入：通常只计当回合，守风人则计两个回合。</li>
+  <li>福缘计入当回合。守风人的福缘还会计入下一回合，除非遇到「礼部传旨」。</li>
   <li>一条商路集齐两件，点亮第一重加成；集齐三件，点亮压轴加成，除非某位出身将其提前。</li>
   <li>远洋抽取会倾向于你只差一件便能点亮的商路。</li>
-  <li>订单加成按上一步的金额计算，每步向下取整。100 金币先加 20% 再减 20%，先变为 120 金币，最后剩 96 金币。</li>
+  <li>每次按当前报酬计算加成或扣款，先将增减额向下取整，再加上或扣除。100 金币先加 20% 再减 20%，先变为 120 金币，最后剩 96 金币。</li>
 </ul>
 <p>「船只」页会列出每条商路的件数与生效中的加成。</p>`,
           },
@@ -708,28 +722,15 @@ ${
 • Horizon Voyages use Imperial Assessments in place of Emperor’s Mandates
 
 ⚓ Captain Origins:
-• Chosen before Set Sail: a starting loadout plus one lasting rule for the whole voyage
 • In a harbor every captain picks their own on the Welcome screen; choose it in Sail Alone for a solo voyage. A Daily Voyage assigns your origin
-• ${ORIGINS.map(
-        (o) =>
-          `${o.name}: ${o.rule}${
-            o.unlockLevel > 1 ? ` (Renown ${o.unlockLevel})` : ""
-          }`,
-      ).join("\n• ")}
+${originCards("en")}
 `
     : ""
 }
 🚢 Objective:
 Sail ${cfg.rounds} rounds, accumulate wealth and Reputation!
 ${horizon ? "Weather each leg's Imperial Assessment, and finish the voyage.\n" : ""}${solo ? "You sail alone: no bartering, no loans, and no crown at the end, only your own record.\n" : ""}
-📦 Goods System:
-Raw materials, base prices: ${priceList(FOUNDING_MATERIALS)}
-Finished goods, base prices: ${priceList(FOUNDING_PRODUCTS)}
-
-👥 Artisan System:
-• Weaver (${WAGES.weaver} Gold/Round): Makes Linen Clothes or Cotton Clothes
-• Master Weaver (${WAGES.master} Gold/Round): Makes Linen Clothes, Cotton Clothes or Brocade
-• Sachet Maker (${WAGES.sachet_maker} Gold/Round): Makes Sachets
+${marketReference(difficulty, mode, false)}
 • Hiring requires enough Gold for the quoted wage. Pay at Settlement, even for idle artisans. Dismissal costs one base wage immediately
 • Artisans normally become skilled after producing two items. A skilled artisan makes two per batch before bonuses
 ${charterCopy(difficulty, mode)}
@@ -748,10 +749,10 @@ ${
     : `
 🤝 Barter:
 • Right after Port Purchase, before Trade Transaction opens: trade directly with the other captains in your harbor
-• Post what you have and what you want for it; anyone can accept it with one click
+• Select "Anyone" to let any other captain in the harbor accept your offer
 • An offer can't be an item for itself, and both amounts must be whole numbers of at least 1
 • You can never offer more than you currently own, it's set aside the moment you post, and returned to you if you cancel or nobody takes it
-• Want to make sure a specific captain gets your offer, not whoever clicks fastest? Pick their name under "With" when you post: only the two of you will ever see it
+• For a private offer, select a captain under "Offer it to". Only you and that captain can see it
 `
 }
 🔧 Ship Modules:
@@ -790,12 +791,12 @@ ${horizon ? "• The Admiralty Envoy Edict closes the harbor to escorts for its 
       ? ""
       : `
 ⚓ Convoy Ventures:
-• Once under way, open Dues in the Hold to post a venture with a Gold target and a deadline round
+• Open Dues in the Hold to post a venture with a target of ${CONVOY_VENTURE_MIN_TARGET} to ${CONVOY_VENTURE_MAX_TARGET} Gold
 • Any captain still sailing, including the poster, can contribute through the end of the deadline round
 • Reach the target and each contributor earns ${Math.round((CONVOY_VENTURE_PAYOUT_MULTIPLIER - 1) * 100)}% on top of their stake. If the deadline or voyage ends first, each gets back ${Math.round(CONVOY_VENTURE_FAILURE_REFUND_RATE * 100)}% of their stake
 • Each captain's payout or refund rounds to the nearest Gold. Exactly half a Gold rounds up
 • Your whole harbor only ever gets one filled venture per voyage: the moment any venture fills, every other open venture is canceled and fully refunded, and posting a new one is disabled until the next voyage
-• A deadline can never land on your voyage's final round: it always leaves at least one full round afterward to actually spend whatever you're paid
+• Set the deadline ${CONVOY_VENTURE_MIN_ROUNDS_AHEAD} to ${CONVOY_VENTURE_MAX_ROUNDS_AHEAD} rounds ahead. It must fall before the final round
 • Each captain can contribute up to ${Math.round(CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE * 100)}% of the target rounded up to the next whole Gold. At least two captains must contribute to fill it
 
 🆘 Financial Aid:
@@ -821,10 +822,12 @@ ${portTraits("en")}
 ⚖️ Imperial Assessments:
 • Each leg ends with one, checked after wages and maintenance at Settlement
 • Tribute: pay a set amount of Gold
-• Levy: deliver goods as a trade order on your board, waiting at the port where the assessor ends the leg; pay any arrears or Dragon King toll as well
+• Levy: fill the order for the Assessment port on your trade board
 • Feat: complete the required orders this round or keep the required Gold after wages, maintenance, arrears and any Dragon King toll
 • Every Assessment brings one Edict for the whole round. It can double freight or VAT, remove two cargo lots, block escorts or boons, or cut payouts on Silk, Cotton Clothes, Brocade and Sachet orders
 • ${legs.impoundOnFail ? "On these waters a failed Assessment impounds your ship and ends the voyage on the spot" : `On these waters a failed Assessment leaves you Under Watch instead of ending the voyage: ${watch?.desc ?? ""} A Tribute you could not pay falls due in full at your next Assessment, on top of that demand. On the final leg, a failed Assessment still completes the voyage without the Emperor's commendation.`}
+• Pay any Tribute arrears and Dragon King tolls at every Assessment, including order Feats
+• Demand modifiers multiply. Round Gold up and order counts or total Levy quantities to the nearest whole number. A change of at least 10% moves the count by at least one, down to a minimum of one order or one unit of each good
 • The status panel and Settlement show the adjusted demand. The Uncrowned Emperor is exempt from Edicts
 
 🏺 Jade Curios:
@@ -839,7 +842,7 @@ ${portTraits("en")}
 • Two pieces light the line's first bonus, and a third lights its capstone, unless an origin lowers them
 • The Ship tab lists every line, its piece count, and the bonus each lit threshold is applying
 • Horizon boon and module drafts lean toward lines you are one piece short of
-• Order bonuses compound on the previous payout, rounded down at each step. Check the order for the final amount
+• Calculate each bonus or penalty on the current payout. Round the amount down before adding or subtracting it. Check the order for the final amount
 
 👁️ Burdens:
 • ${watch?.name ?? ""}: ${watch?.desc ?? ""}
@@ -847,7 +850,7 @@ ${portTraits("en")}
 • ${ill?.name ?? ""}: ${ill?.desc ?? ""} It comes from a story gone badly at sea.
 
 📜 Tidings:
-• Some chart cards carry a Tiding marker; choosing that port opens a short story with one real choice
+• Choosing a port marked with a Tiding opens a short story. Pick one response before setting sail
 • Read the possible outcomes and odds before choosing. The Pilgrim sees exact probabilities
 • Set Sail stays closed until the Tiding is answered, and the resolved card stays on the chart for the rest of the round
 • An outcome can pay Gold or cargo, cost you either, hire a skilled artisan, grant a Jade Curio, lay a Burden, or lift one
@@ -859,7 +862,7 @@ ${portTraits("en")}
 • Final Reputation earns Renown XP when the voyage concludes. The base multiplier for these waters is ×${cfg.renownXpMultiplier}
 • Renown is permanent: it survives a restart and carries into every future voyage, in any harbor, unlike Gold, cargo, and ship level
 • ${horizon ? "In a Horizon Voyage, Renown adds no starting Gold: it opens Almanac pages and more Captain Origins. Jade Seals open by clearing each seal in turn" : "Each Renown level above the first adds 3 starting Gold on a new Classic voyage, up to +60"}
-• ${solo ? "A solo voyage crowns no one, but your Reputation and Renown are recorded all the same" : "Whoever finishes with the highest Reputation among everyone who completed the voyage is crowned Sea Master"}
+• ${solo ? "A solo voyage crowns no one, but your Reputation and Renown are recorded all the same" : "The eligible captain with the highest Reputation among those who finish is crowned Sea Master"}
 • Check your current Renown level, title, and Sea Master crowns any time from the Lobby
 
 🌊 Round Phases:
@@ -923,31 +926,18 @@ ${
 • 远洋航程以朝廷考核取代朝廷旨意
 
 ⚓ 船长出身：
-• 扬帆之前选定：一份初始配置，外加一条贯穿整个航程的规矩
 • 在港口中，每位船长在启航画面各自选择；独自航行则在「独自启航」对话框中选择。每日航程会指定出身
-• ${ORIGINS.map(
-        (o) =>
-          `${o.nameZh ?? o.name}：${o.ruleZh ?? o.rule}${
-            o.unlockLevel > 1 ? `（名望 ${o.unlockLevel}）` : ""
-          }`,
-      ).join("\n• ")}
+${originCards("zh")}
 `
     : ""
 }
 🚢 目标：
 航行 ${cfg.rounds} 个回合，积累财富与声望！
 ${horizon ? "闯过各航段收尾的朝廷考核，走完全程。\n" : ""}${solo ? "你独自航行：没有易物，没有借款，终点也没有冠冕，只有你自己的纪录。\n" : ""}
-📦 货物体系：
-原材料基础价：${priceListZh(FOUNDING_MATERIALS)}
-成品基础价：${priceListZh(FOUNDING_PRODUCTS)}
-
-👥 匠人体系：
-• 织女（每回合 ${WAGES.weaver} 金币）：制作麻衣或布衣
-• 纺织大师（每回合 ${WAGES.master} 金币）：制作麻衣、布衣或绫罗绸缎
-• 香囊师（每回合 ${WAGES.sachet_maker} 金币）：制作香囊
+${marketReference(difficulty, mode, true)}
 • 雇佣时须持有足够支付所示工钱的金币。结算时支付工钱，闲置匠人也不例外。解雇时立即支付一回合的基础工钱
 • 匠人通常累计产出两件后成为熟练匠人。熟练匠人的基础产量为每批两件
-${charterCopyZh(difficulty, mode)}
+${charterCopy(difficulty, mode, true)}
 🧾 税制：
 • 增值税：每件成品售价减去平均材料成本和配方基础工钱后，按正差额的 5% 计算基础税额，向下取整
 • 所得税：只对当回合的正利润征税，基础税率为 10%，船坞阶段结束后计征
@@ -963,10 +953,10 @@ ${
     : `
 🤝 易物：
 • 港口采购刚结束、交易阶段尚未开启：与港内其他船长直接交易
-• 挂出你有的与你想要的，任何人都能一键接下
+• 选择「所有人」，港内其他船长都可以接受你的报价
 • 报价不能拿同一种物品换它自己，两边数量都必须是至少一件的整数
 • 报出的数量永远不能超过你现有的库存；挂出即被预留，撤回或无人问津时原样奉还
-• 想让某位船长而不是手快的人接到你的报价？挂单时在「对象」下选中其名字：此单只有你们二人可见
+• 若要私下报价，在「报价给」下选择一位船长，只有你们二人能看到报价
 `
 }
 🔧 船只模块：
@@ -1005,12 +995,12 @@ ${horizon ? "• 敕令「水师钦差」会在其回合内关闭港口的护航
       ? ""
       : `
 ⚓ 同舟投资：
-• 启航后，打开货舱的「费用」页即可发起一桩同舟投资，设定金币目标与截止回合
+• 在货舱的「费用」页发起同舟投资，目标为 ${CONVOY_VENTURE_MIN_TARGET} 至 ${CONVOY_VENTURE_MAX_TARGET} 金币
 • 仍在航行的船长，包括发起者，均可在截止回合结束前投入金币
 • 达成目标后，每位出资人收回本金并赚取本金的 ${Math.round((CONVOY_VENTURE_PAYOUT_MULTIPLIER - 1) * 100)}%。若到期或航程结束时仍未达标，则各自收回本金的 ${Math.round(CONVOY_VENTURE_FAILURE_REFUND_RATE * 100)}%
 • 每位船长的回款或退款单独四舍五入到整枚金币，恰好半枚金币向上取整
 • 一座港口每次航程只会成就一桩同舟投资：任何一桩成立的瞬间，其余开放的投资全部取消并如数退还，且直到下次航程之前不得再发起新的投资
-• 截止回合永远不会落在航程的最后一回合：其后必定还留有一整个回合，好让你花掉到手的钱
+• 截止回合须在 ${CONVOY_VENTURE_MIN_ROUNDS_AHEAD} 至 ${CONVOY_VENTURE_MAX_ROUNDS_AHEAD} 回合后，且必须早于航程的最后一回合
 • 每位船长的出资上限为目标金额的 ${Math.round(CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE * 100)}% 向上取整至整枚金币。至少需要两位船长共同出资才能达标
 
 🆘 救急：
@@ -1036,10 +1026,12 @@ ${portTraits("zh")}
 ⚖️ 朝廷考核：
 • 每个航段收尾一场，在结算的工钱与维护之后核对
 • 贡金：缴纳一定数额的金币
-• 征课：作为交易板上的订单交货，在考核使所在、本航段最后停靠的港口等候；若有欠款或龙王另收的金币，也须付清
+• 征课：在交易板上完成送往考核港的征课订单
 • 功业：本回合内完成指定数量的交易订单，或在支付工钱、维护费、欠款与龙王另收的金币后仍持有指定数额的金币
 • 每场考核附有一道贯穿全回合的敕令，可能让运费或增值税翻倍、市场少两批货物、禁止护航或抽取福缘，也可能降低丝绸、布衣、绫罗绸缎和香囊订单的报酬
 • ${legs.impoundOnFail ? "在这片水域，考核失败会扣押你的船只，航程当场终结" : `在这片水域，考核失败只会让你处于朝廷监视之下，不会终结航程：${watch?.descZh ?? watch?.desc ?? ""} 无力缴纳的贡金会在下一场考核时连同那次的要求一并追缴。最后一个航段例外：考核失败仍会完成航程，只是得不到皇帝的嘉奖。`}
+• 每场考核都须付清拖欠的贡金与龙王欠款，完成订单的功业也不例外
+• 考核要求的调整系数相乘。金币向上取整，订单数或征课总件数四舍五入。增减幅度达到 10% 时至少增减一笔或一件，但至少要有一笔订单或每种货物各一件
 • 状态面板与结算界面显示调整后的要求。敕令对无冕之君无效
 
 🏺 玉制珍玩：
@@ -1054,7 +1046,7 @@ ${portTraits("zh")}
 • 集齐两件点亮第一重加成，集齐三件点亮压轴加成，除非某位出身将其提前
 • 「船只」页会列出每条商路、件数，以及每个已点亮的门槛正在生效的加成
 • 远洋的福缘与船只模块抽取，会倾向于你只差一件便能点亮的商路
-• 订单加成按上一步的金额计算，每步向下取整。最终金额可在订单中查看
+• 每次按当前报酬计算加成或扣款，先将增减额向下取整，再加上或扣除。最终金额可在订单中查看
 
 👁️ 负担：
 • ${watch?.nameZh ?? ""}：${watch?.descZh ?? watch?.desc ?? ""}
@@ -1062,7 +1054,7 @@ ${portTraits("zh")}
 • ${ill?.nameZh ?? ""}：${ill?.descZh ?? ill?.desc ?? ""}它来自海上一段收场惨淡的故事。
 
 📜 见闻：
-• 有些海图卡片带着见闻标记；选择那个港口，便会展开一段只有一次真正选择的短故事
+• 选择带见闻标记的港口会展开一段短故事。扬帆前须选择一种回应
 • 选择前查看可能的结果与概率。朝圣香客能看到精确概率
 • 见闻未作答之前，扬帆按钮不会开启；尘埃落定的卡片会在海图上留到本回合结束
 • 结局可能奉上金币或货物，也可能让你失去其中一样；可能雇得熟练匠人，赠你玉制珍玩，落下一重负担，或卸下一重负担
@@ -1074,7 +1066,7 @@ ${portTraits("zh")}
 • 航程结算时，最终声望折算为名望经验。这片水域的基础倍率为 ×${cfg.renownXpMultiplier}
 • 名望是永久的：它经得起重新开始，并伴你走进此后在任何港口出发的每一段航程，不像金币、货物与船只等级
 • ${horizon ? "在远洋航程中，名望不带来启航资金：它开启航海宝鉴的书页与更多船长出身。玉印须逐枚通过方能开启" : "名望每升一级，新开经典航程时多得 3 金币，至多 +60"}
-• ${solo ? "独自航行无人称霸，但你的声望与名望仍会如实记录" : "在顺利完成航程的船长之中，声望最高者加冕海上霸主"}
+• ${solo ? "独自航行无人称霸，但你的声望与名望仍会如实记录" : "在顺利完成航程且有资格获封的船长中，声望最高者加冕海上霸主"}
 • 随时可从大厅查看你当前的名望等级、称号与海上霸主的冠冕数
 
 🌊 回合阶段：
@@ -1146,7 +1138,7 @@ ${
 2. Keep the Tribute in reserve from the start of a leg's last round, rather than spending it on one last cargo
 3. A Feat of orders asks for fills in the round itself, so line up enough cargo before it opens. A Feat of holding Gold asks you to keep the sum, not pay it
 4. A Levy is a real order on your board: treat it as the round's first fill, and remember it is exempt from VAT
-5. When an Edict doubles freight or VAT, lean on fewer, larger orders instead of many small ones
+5. Larger orders can spread the minimum freight charge over more goods. VAT still applies per finished item
 6. Under Watch is survivable, but the next demand comes heavier. Clear it with a margin, not with your last coin
 `
     : ""
@@ -1155,7 +1147,7 @@ ${
       ? `
 🧭 Solo Voyage Strategy:
 1. There is no harbor to borrow from, so keep at least 30 Gold above what the coming bills will cost
-2. There is no bartering either: buy the goods your own board asks for, rather than hoping to swap later
+2. Orders appear after Port Purchase. Use the Broker's Whisper to plan purchases because you cannot barter later
 3. Renown and Reputation are recorded even though a solo voyage crowns no one
 `
       : ""
@@ -1250,7 +1242,7 @@ ${
 2. 从航段最后一回合起就备好贡金，而不是把它花在最后一船货上
 3. 完成订单的功业要求在本回合内交付，所以在它开场之前就要备好足够的货。持有金币的功业要求你把钱留住，而不是交出去
 4. 征课是交易板上的一笔真订单：把它当作本回合的第一笔交付，并记住它免征增值税
-5. 当敕令让运费或增值税翻倍时，宁可做少而大的订单，也不要做许多零碎的小单
+5. 大订单能让更多货物分摊最低运费，但增值税仍按每件成品单独计算
 6. 朝廷监视之下仍可航行，但下一次要求会更重。请留有余地地过关，不要押上最后一枚金币
 `
     : ""
@@ -1258,8 +1250,8 @@ ${
     solo
       ? `
 🧭 独自航行之策：
-1. 没有港口可以借钱，所以手头的金币至少要比将到的账单多出 30 金币
-2. 也没有易物：按自己交易板的需要采购，不要指望日后能换
+1. 独自航行无法借款，建议在账单金额之外再留 30 金币
+2. 港口采购结束后才会出现订单。独自航行无法易物，可先听牙行密语再决定采购什么
 3. 独自航行无人称霸，但声望与名望仍会如实记录
 `
       : ""

@@ -1,9 +1,5 @@
 "use client";
 
-// Everything captains do to one another's purses in a harbor: Barter, Aid,
-// Backing, Convoy Ventures, Word on the Docks and Tidewatch Alerts. The
-// server settles who did what, and each captain's own client applies the
-// result to its own save, which is the only place that captain's Gold lives.
 import { useCallback, useEffect, useRef } from "react";
 import type { Socket } from "socket.io-client";
 import type { AgeId } from "@/lib/game/ages";
@@ -49,8 +45,6 @@ import {
 import type { Act } from "@/lib/useGameSession";
 import type { useNotificationCenter } from "@/lib/useNotifications";
 
-// Every answer the server gives to a captain who has just committed goods or
-// Gold, whether it took them or refused.
 const COMMITMENT_ANSWERS = [
   "barter:posted",
   "barter:error",
@@ -64,14 +58,9 @@ const COMMITMENT_ANSWERS = [
   "venture:error",
 ] as const;
 
-// How long an unanswered commitment holds up the next one, for the few the
-// server drops without a word (an offer posted as the phase closed, say).
 const COMMITMENT_TIMEOUT_MS = 3000;
 
-// One commitment at a time. The server cannot see a purse or a hold: it
-// records what a captain offers, and their own client pays once it hears
-// back. A second offer sent before the first was paid for could therefore
-// promise the same Gold twice, and somebody would be paid from nothing.
+// Serialize commitments because the client only debits goods or Gold on receipt.
 function useCommitment(
   socket: Socket | null,
   roomId: string,
@@ -93,7 +82,6 @@ function useCommitment(
         data.voyageEpoch !== game.voyageEpoch
       )
         return;
-      // News of somebody else's side of a trade is not this one's answer.
       if (data.accepterId && data.accepterId !== myUserId) return;
       if (data.helperId && data.helperId !== myUserId) return;
       sentAt.current = 0;
@@ -131,8 +119,7 @@ export function useHarborTrade({
   act: Act;
   pushNews: ReturnType<typeof useNotificationCenter>["push"];
 }) {
-  // A restart can replace the game before the old listeners detach.
-  // Recheck the voyage when the reducer actually applies a receipt.
+  // A restart can replace the voyage before a queued receipt is applied.
   const applyReceipt = useCallback<Act>(
     (fn) =>
       act((g, l) => {
@@ -215,8 +202,7 @@ export function useHarborTrade({
     onBarterPosted,
     onBarterCanceled,
   );
-  // A reload before the post was autosaved can restore an earlier hold
-  // while the room still lists the offer. Reconcile just those open IDs.
+  // A reload before autosave can restore goods already offered on the server.
   useEffect(() => {
     if (game.phase !== "barter") return;
     for (const offer of barter.offers) {
@@ -368,13 +354,10 @@ export function useHarborTrade({
     onVentureSettled,
   );
 
-  // An emit before rejoining the room can be dropped. Retry when the
-  // checkpoint arrives and keep each payment until the server confirms
-  // it closed the loan. Replaying a closed debt never pays it again.
+  // Retry unacknowledged repayments after rejoining the room.
   useEffect(() => {
     const pending = game._pendingDebtSettlements;
-    // Save the debit before closing the server loan and paying the lender.
-    // A crash between these steps can then only repeat the acknowledgement.
+    // Persist the debit before the server closes the loan and pays the lender.
     if (!saved || !socket || !pending?.length) return;
     const send = () => {
       if (!socket.connected) return;
@@ -417,11 +400,7 @@ export function useHarborTrade({
     applyReceipt,
   ]);
 
-  // completeOrder (engine.ts) sets this the
-  // instant this captain's own running total crosses the threshold; only
-  // the server actually knows whether anyone else in the room got there
-  // first. Keep the claim until the server responds. A heartbeat can
-  // then recover a lost report or a lost award after reconnecting.
+  // Keep the claim until the server confirms who reached the threshold first.
   const pendingDocks = game._pendingDocksClaim?.total;
   const epoch = game.voyageEpoch;
   useEffect(() => {
@@ -433,11 +412,6 @@ export function useHarborTrade({
     });
   }, [pendingDocks, socket, roomId, epoch]);
 
-  // The server has decided who, if anyone, won this voyage's Word on the
-  // Docks race. Only the winner's own client actually credits the Gold
-  // (claimWordOnTheDocksReward), since Gold is this captain's own local
-  // truth; everyone else in the room just hears about it, the same split
-  // every other cross player event in this file already follows.
   useEffect(() => {
     if (!socket) return;
     const onDocksWon = (data: {
@@ -476,12 +450,6 @@ export function useHarborTrade({
     };
   }, [socket, roomId, myUserId, act, pushNews, epoch, pendingDocks]);
 
-  // The server has decided the room's
-  // combined Reputation cleared the threshold (see the game:status handler
-  // in src/server/realtime.ts). Unlike Word on the Docks there is no winner
-  // here, every captain in the room applies the same flip and reads the same
-  // line in their own ledger; the room:system chat message is the room wide
-  // announcement.
   useEffect(() => {
     if (!socket) return;
     const onSurge = (data: { roomId: string; voyageEpoch: number }) => {
@@ -500,7 +468,7 @@ export function useHarborTrade({
   const handleRepayLoan = useCallback(
     (debtId: string) => {
       const debt = game.debts.find((d) => d.id === debtId);
-      // repayLoan pays nothing from a purse too small, so nothing may be sent.
+      // Skip repayment messages when the borrower lacks funds.
       if (!debt || game.money < debt.amount) return;
       act((g, l) => repayLoan(g, debtId, l));
     },

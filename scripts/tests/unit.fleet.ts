@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { fleetStateNeeded } from "../../src/components/portmasters/fleet/useFleet";
 import { CouncilPage } from "../../src/components/portmasters/fleet/FleetPages";
 import { Bankruptcy } from "../../src/components/portmasters/game/phases/Bankruptcy";
-import type { LogLine } from "../../src/lib/game/logEntry";
+import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test, assert, assertClose, summary, english } from "./harness";
@@ -990,12 +990,18 @@ test("the Fleet Tribute is every captain's share, and legs follow the Horizon As
   );
   s.underWatch = true;
   assertSame(fleetFallbackShare(s), 88, "raised by the fleet's Under Watch");
+  assertSame(
+    fleetTributeDue(s),
+    186,
+    "two shares rounded up separately, then 10 Gold in arrears",
+  );
 });
 
 test("the opening ledger follows the shared schedule instead of offering personal terms", () => {
   for (const [origin, expected] of [
     ["uncrowned_emperor", [70, 160, 280]],
     ["imperial_clerk", [60, 136, 238]],
+    ["dragon_debtor", [120, 210, 330]],
   ] as const) {
     const s = createInitialGameState(0, 21, 0, "open_waters", {
       mode: "horizon",
@@ -1012,18 +1018,26 @@ test("the opening ledger follows the shared schedule instead of offering persona
       !logs.some((l) => l.key === "assessments.line"),
       "no personal bills",
     );
+    const shares = logs.filter((l) => l.key === "assessments.fleetShare");
     assertSame(
-      logs.flatMap((l) =>
-        l.key === "assessments.fleetShare" ? [l.params.gold] : [],
-      ),
+      shares.map((l) => l.params.gold),
       [...expected],
       "all three adjusted shares",
     );
-    assertSame(
-      english(logs).filter((l) => l.includes("The Treasury pays")).length,
-      3,
-      "the ledger identifies the payer each time",
-    );
+    for (const [i, line] of shares.entries()) {
+      assert(
+        renderLog(line, "en").includes(
+          `The Treasury pays your ${expected[i]} Gold`,
+        ),
+        "the English ledger names the payer and full share",
+      );
+      assert(
+        renderLog(line, "zh").includes(
+          `金库支付你的贡金份额 ${expected[i]} 金币`,
+        ),
+        "the Chinese ledger names the payer and full share",
+      );
+    }
   }
 });
 
@@ -1866,7 +1880,7 @@ test("the last ships going down on the leg boundary still close their Grand Comm
     deliverCommission(s, "c1", "L1C1", "Hemp", 1, 1).ok,
     "one Hemp delivered",
   );
-  fund(s, 12); // Too little to rescue either ship. Hemp's 3–6 range refunds 4.
+  fund(s, 12); // Too little to rescue either ship. Hemp refunds 4 per unit.
   const plan = planFleetSettlement(s, 4, saves, new Map());
   assert(plan !== null, "settled");
   assertSame(
@@ -2578,11 +2592,18 @@ test("a wide fleet can still share a quay and must meet at the assessor next rou
   assertSame(lots, [5, 6], "the shared quay loses one lot");
   const wide = events.find((e) => e.kind === "spread_wide")!;
   const lone = formationView(formation.ports, "c4", false)!;
+  const pair = formationView(formation.ports, "c1", false)!;
   for (const locale of ["en", "zh"] as const) {
     const log = fleetEventText(wide, locale, () => "");
     const dock = formationText(lone, () => "", locale);
+    const convoy = formationText(
+      pair,
+      () => (locale === "zh" ? "林" : "Lin"),
+      locale,
+    );
     assert(!/full markets|各自货源充足/.test(log), log);
-    for (const text of [log, dock]) assert(/up to one|最多/.test(text), text);
+    for (const text of [log, dock, convoy])
+      assert(text.includes(locale === "zh" ? "最多" : "up to one"), text);
   }
 });
 
@@ -2659,6 +2680,27 @@ test("the Formation line reads in both languages, and a captain sees their own p
     formationText(meet!, names, "en").includes("Rendezvous"),
     "the Rendezvous line names it",
   );
+});
+
+test("the last sailing ship neither spreads out nor meets a convoy", () => {
+  const s = fleet("open_waters");
+  s.captains[1].status = "laid_up";
+  const courses = new Map([["c1", "Quanzhou Port"]]);
+  for (const round of [3, 4]) {
+    const { formation, events } = planFleetFormation(
+      s,
+      round,
+      courses,
+      new Map(),
+      "sole-ship",
+    )!;
+    assertSame(events, [], "no group event in the shared ledger");
+    assertSame(
+      formationView(formation.ports, "c1", formation.rendezvous),
+      null,
+      "no group badge or tooltip for a lone captain",
+    );
+  }
 });
 
 suite("Roles and Fleet Orders");
@@ -4362,6 +4404,25 @@ test("the Lord of the Red Sails takes half the richest purse, unless a Warship s
     "driven off, three levels down",
   );
   assertSame(guard?.events[0]?.kind, "red_sails_lord", "one line");
+});
+
+test("the Lord rounds down after bills, taking at least 1 Gold only from a nonempty purse", () => {
+  const s = roled(null, null);
+  s.redSails = RED_SAILS_LORD_FROM;
+  const saves = new Map([["c1", captainSave("LD", "c1")]]);
+  for (const [balance, expected] of [
+    [0, 0],
+    [1, 1],
+    [3, 1],
+    [5, 2],
+  ]) {
+    const strike = resolveRedSailsLord(s, 6, saves, new Map([["c1", balance]]));
+    assertSame(
+      strike?.thefts[0]?.amount ?? 0,
+      expected,
+      `${balance} Gold after bills`,
+    );
+  }
 });
 
 test("the Lord strikes in the fleet settlement, and the theft rides with the verdict", () => {
@@ -6633,6 +6694,14 @@ test("a volunteer's answer falls the Red Sails, and the volunteer is named", () 
     "with no claim the Flagship is named",
   );
   assertSame(fallback.tiding?.volunteer, "c2", "and recorded");
+  for (const locale of ["en", "zh"] as const) {
+    const result = councilText(fallback, locale);
+    assert(
+      result.includes(FLEET_UI.tidingSkipped[locale]) &&
+        result.includes(fallback.captains[1].name),
+      "the result identifies the assigned captain and skipped phase",
+    );
+  }
 
   const ended = tidingState("gathering_storm");
   ended.outcome = "completed";
@@ -6644,6 +6713,36 @@ test("a volunteer's answer falls the Red Sails, and the volunteer is named", () 
     "an ended voyage answers nothing",
   );
   assertSame(ended.tiding?.votes, {}, "and clears the ballot");
+});
+
+test("the Tiding skips Market Day even with a Merchantman, Open Market and Plentiful Goods", () => {
+  const s = roled("merchantman", null);
+  s.leg = 2;
+  s.talents = ["commerce_1"];
+  s.tiding = { ...tidingState("harbor_fair").tiding!, leg: 2 };
+  assert(placeFleetOrder(s, "c1", 5).ok, "Open Market");
+  assert(volunteerForTiding(s, "c1").ok, "the Merchantman volunteers");
+  assert(voteForTiding(s, "c2", "a").ok, "send a ship");
+  resolveFleetTiding(s, null);
+  for (const userId of ["c1", "c2"]) {
+    const game = captainSave("fair", userId);
+    game.currentRound = 5;
+    game.phase = "chart";
+    const chart = ensureChart(game)!;
+    game.portOfCall = chart.columns[0][0].port;
+    chart.traits[game.portOfCall] = "market_day";
+    pendingFleetEffects(game, s, userId)?.(game);
+    const volunteer = userId === "c1";
+    assertSame(fleetExtraCargoLots(game), volunteer ? 5 : 1, "lot bonuses");
+    const logs: LogLine[] = [];
+    startPhase1(game, { seedBase: game.seedBase }, logs);
+    assertSame(game.resourceCards.length, volunteer ? 0 : 11, "actual lots");
+    assertSame(
+      logs.some((l) => l.key === "market.marketDay"),
+      !volunteer,
+      "only the ship with a market sees the extra lots in its ledger",
+    );
+  }
 });
 
 test("the volunteer's skipped Port Purchase reaches one save through the hook", () => {

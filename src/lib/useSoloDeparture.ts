@@ -7,13 +7,7 @@ import type { GameState } from "@/lib/game/types";
 const RETRY_MS = 1200;
 const MAX_TRIES = 8;
 
-// A solo voyage has no harbor to wait for: its one captain is the
-// whole crew, so the room sets sail as soon as the state is loaded. The first
-// room:start can arrive before the socket has actually joined the channel (the
-// server drops a start from a socket it does not yet see as a member, with no
-// error), so this retries a few times until the phase leaves the lobby. A
-// restart bumps voyageEpoch, which arms it again for the fresh run; once the
-// voyage is under way the effect does nothing.
+// Retry because room:start can arrive before the socket joins the room.
 export function useSoloDeparture(
   socket: Socket | null,
   roomId: string,
@@ -44,7 +38,6 @@ export function useSoloDeparture(
     timer = setTimeout(attempt, 0);
     return () => {
       clearTimeout(timer);
-      // A connection lost before the start got through has to ask again.
       startedEpoch.current = null;
     };
   }, [socket, roomId, ready, awaitingSail, voyageEpoch]);

@@ -276,7 +276,8 @@ test("a reloaded voyage follows the room's schedule and upkeep through its final
       const s = createInitialGameState(0, 1, 0, difficulty, { mode });
       s.maxRounds = rounds === 8 ? 16 : 8;
       s.fixedCost = 99;
-      s.maintenancePenalty = 10;
+      s.shipLevel = 1;
+      s.equippedModules = [MODULES.find((m) => m.id === "overdrive_engine")!];
       s.currentRound = rounds;
       s.phase = 4;
       normalizeHorizonFields(s, { mode, seal: 1 });
@@ -1626,7 +1627,6 @@ function shipyardHtml(game: GameState) {
       null,
       createElement(Shipyard, {
         game,
-        ctx: { seedBase: "yard" },
         members: [],
         act: noop,
         phaseSync: {

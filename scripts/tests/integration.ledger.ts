@@ -29,6 +29,7 @@ import {
   WORKER_TYPES,
 } from "../../src/lib/game/constants";
 import { DIFFICULTIES, type Difficulty } from "../../src/lib/game/difficulty";
+import { computeBackingResolution } from "../../src/lib/game/backing";
 import { SEALS } from "../../src/lib/game/seals";
 import { TIDINGS } from "../../src/lib/game/tidings";
 import { createRng } from "../../src/lib/game/rng";
@@ -671,7 +672,6 @@ function assertNone(
 const NOUNS: (readonly [string, string])[] = [
   ...Object.values(COUNTED_GOODS),
   ["batch", "batches"],
-  ["cargo batch", "cargo batches"],
   ...WORKER_TYPES.map((w) => [w.label, w.plural] as const),
   ...[
     "percentage point",
@@ -898,6 +898,70 @@ test("every counted good and artisan agrees at zero, one and several", () => {
   }
 });
 
+test("a Backing receipt distinguishes the pledge used from the shortfall covered", () => {
+  for (const [paid, spent, returned] of [
+    [70, 30, 10],
+    [60, 40, 0],
+    [0, 40, 0],
+  ]) {
+    const { refundAmount, calledAmount } = computeBackingResolution(
+      100,
+      paid,
+      40,
+    );
+    const g = createInitialGameState();
+    const logs: LogLine[] = [];
+    engine.pledgeBacking(g, 40, logs);
+    engine.receiveBackingOutcome(g, refundAmount, calledAmount, logs);
+    assertEqual(g.money, 100 - spent, "purse");
+    const line = logs.at(-1)!;
+    const en = renderLog(line, "en");
+    const zh = renderLog(line, "zh");
+    if (returned) {
+      assert(
+        en.includes("covered the shortfall") &&
+          en.includes("30 Gold") &&
+          en.includes("10 Gold back"),
+        en,
+      );
+      assert(
+        zh.includes("补足了亏空") &&
+          zh.includes("30 金币") &&
+          zh.includes("10 金币"),
+        zh,
+      );
+    } else {
+      assert(
+        en.includes("entire pledge of 40 Gold") &&
+          !en.includes("fully covered"),
+        en,
+      );
+      assert(zh.includes("40 金币已全部支付") && !zh.includes("补足"), zh);
+    }
+  }
+});
+
+test("the market counts cargo lots, and a raid reports a rounded loss", () => {
+  for (const n of [0, 1, 2]) {
+    for (const key of ["market.batches", "market.ended"] as const) {
+      const entry = { key, params: { n } };
+      assert(
+        renderLog(entry, "en").endsWith(
+          n === 1 ? "1 cargo lot" : n + " cargo lots",
+        ),
+        key,
+      );
+      assert(renderLog(entry, "zh").includes(n + " 批"), key);
+    }
+  }
+  const raid = { key: "pirates.lostHalf", params: { gold: 0 } } as const;
+  assert(
+    renderLog(raid, "en").includes("rounded down"),
+    "Bulkheads protect last Gold",
+  );
+  assert(renderLog(raid, "zh").includes("向下取整"), "水密隔舱");
+});
+
 suite("Ledger lines from another captain");
 
 const SENTENCE = "📜 The Imperial Writ is spent.";
@@ -973,6 +1037,7 @@ test("a keyed line is written only when every value fits", () => {
     { gold: "5", name: "Ann" },
     { gold: Number.NaN, name: "Ann" },
     { gold: 5, name: { toString: 1 } },
+    { gold: 5, name: "  " },
   ];
   for (const params of bad)
     assert(paid(params) === null, `refused ${JSON.stringify(params)}`);
@@ -991,6 +1056,14 @@ test("corrupt demands and unknown burdens cannot leak internal names", () => {
   for (const demand of malformed) {
     const entry = { key: "assessments.termsSet", params: { round: 1, demand } };
     assertEqual(renderEntry(entry, "zh"), null, JSON.stringify(demand));
+  }
+  for (const entry of [
+    { key: "chart.choose", params: { ports: [] } },
+    { key: "orders.completed", params: { port: PORTS[0], items: [] } },
+    { key: "workers.assigned", params: { good: "Brocade", materials: [] } },
+  ]) {
+    assertEqual(renderEntry(entry, "en"), null, entry.key);
+    assertEqual(renderShared("", entry, "zh"), "无法显示这条日志。", entry.key);
   }
   const lifted = {
     key: "burden.lifted",
@@ -1026,6 +1099,12 @@ test("unknown messages use localized fallbacks without rewriting user text", () 
   const fallback = { en: "Cannot save", zh: "无法保存" };
   const error = new Error("Failed to fetch");
   assertEqual(apiErrorWords(error, fallback).zh, fallback.zh, "plain error");
+  const en = apiErrorWords({ en: "No data", zh: " " }, fallback);
+  assertEqual(en.en, "No data", "valid English error");
+  assertEqual(en.zh, fallback.zh, "blank translation");
+  const zh = apiErrorWords({ zh: "暂无数据" }, fallback);
+  assertEqual(zh.zh, "暂无数据", "valid Chinese error");
+  assertEqual(zh.en, fallback.en, "missing translation");
   assertEqual(
     localizeServerText("Unknown error", "zh", fallback.zh),
     fallback.zh,
@@ -1043,13 +1122,25 @@ test("unknown messages use localized fallbacks without rewriting user text", () 
   );
   assertEqual(
     localizeRoomName("Quick Start Harbor", "zh"),
-    "快速匹配港口",
+    "快速启航港口",
     "quick start",
   );
   assertEqual(
     localizeRoomName("Daily Voyage 2026-09-01", "zh"),
     "每日航程 2026-09-01",
     "daily",
+  );
+  const name = "金\nLee";
+  const join = name + " entered the harbor";
+  assertEqual(
+    localizeServerText(join, "zh"),
+    name + " 驶入港口。",
+    "preserve multiline display names",
+  );
+  assertEqual(
+    localizeServerText(join, "en"),
+    join,
+    "preserve Chinese display names",
   );
   const ban = "Lee was banned from the harbor. Reason: Chat\nSpam";
   assertEqual(

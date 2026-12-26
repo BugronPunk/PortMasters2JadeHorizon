@@ -82,15 +82,17 @@ function hasVote(g: GameState): boolean {
   );
 }
 
-// A reload loses the click handler, but the captain's vote travels with
-// the save. Purchases and deliveries were already committed before voting.
-// The only choice left to apply on advance is the specific Boon.
-export function restoredTransition(
+// Purchases and orders settle before voting. Only the Boon choice is deferred.
+export function readyTransition(
   g: GameState,
   ctx: GameContext,
+  boonId?: string,
 ): Parameters<Act>[0] | null {
-  if (!hasVote(g)) return null;
-  const boonId = g.pendingReady?.boonId;
+  if (g.gameOver) return null;
+  if (!g.solo) {
+    if (!hasVote(g)) return null;
+    boonId = g.pendingReady?.boonId;
+  }
   switch (g.phase) {
     case "chart":
       return setSail;
@@ -124,30 +126,6 @@ function gate(roomId: string, g: GameState) {
   };
 }
 
-/**
- * Gates the recurring "everyone advances together" phase transitions
- * (locking in a boon, finishing buying/trading/maintenance/shipyard)
- * behind a room wide ready check. Calling `markReady` does not run the
- * transition immediately. It tells the server "I'm done here," and the
- * actual engine call only fires once every other room member has done
- * the same, via the `phase:advance` broadcast. Each client runs the exact
- * same deterministic transition locally, so everyone lands on the same
- * next phase without the server needing to know any game rules.
- *
- * Starting the voyage itself (phase 0, the lobby) is not part of that
- * vote. It is a one time, host only action gated on the room having at
- * least two members, handled by `startGame` below and answered with a
- * dedicated `room:started` broadcast rather than `phase:advance`, since
- * nobody but the host called anything and there is no per client pending
- * action to resume. Every client just runs beginVoyage the moment they
- * hear it, which rolls the Horizon Voyage's Assessments (if the room is on
- * one) and then starts boon drafting.
- *
- * A solo voyage has nobody to wait for, so `markReady` runs the
- * transition immediately instead of filing a ready vote, and `room:started`
- * carries the same meaning it always did. The server also skips its ready
- * protocol for a solo room, so there is no vote to file even if we sent one.
- */
 export function usePhaseSync(
   roomId: string,
   socket: Socket | null,
@@ -158,20 +136,13 @@ export function usePhaseSync(
   // stand in that looks exactly like a captain waiting in the lobby.
   loaded: boolean,
   myUserId: string,
-  // beginVoyage needs the captain's deterministic seed to roll
-  // the voyage's Assessments, so the same ctx useGameSession built is handed
-  // in here rather than rebuilt from a different source.
   ctx: GameContext,
-  solo: boolean = false,
   // The exact snapshot currently on screen has reached the server.
   saved = false,
 ) {
   const waiting = hasVote(game);
   const [ready, setReady] = useState<ReadyState | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
-  const pendingFn = useRef<((g: GameState, logs: LogLine[]) => void) | null>(
-    null,
-  );
   const savedRef = useRef(saved);
   const withdrawing = useRef<number | null>(null);
   const restartingEpoch = useRef<number | null>(null);
@@ -180,8 +151,6 @@ export function usePhaseSync(
   // still in the lobby on the same tick.
   const begunEpoch = useRef<number | null>(null);
 
-  // Keep the latest game snapshot available to the listeners below
-  // without resubscribing them on every change.
   const gameRef = useRef(game);
   const loadedRef = useRef(loaded);
   useEffect(() => {
@@ -193,9 +162,6 @@ export function usePhaseSync(
   useEffect(() => {
     if (!socket) return;
 
-    // Opens the voyage once per epoch: rolls the Horizon
-    // Voyage's Assessments (a no op on a classic voyage) and starts the
-    // boon draft. A duplicate call would only reroll the same seeded picks.
     const beginOnce = (launch: Launch) => {
       const g = gameRef.current;
       if (!loadedRef.current || begunEpoch.current === g.voyageEpoch) return;
@@ -209,10 +175,10 @@ export function usePhaseSync(
       const g = gameRef.current;
       if (receipt.round !== g.currentRound || receipt.phase !== String(g.phase))
         return;
-      const fn = pendingFn.current ?? restoredTransition(g, ctx);
-      if (!fn || !hasVote(g)) return;
+      if (!hasVote(g)) return;
+      const fn = readyTransition(g, ctx);
+      if (!fn) return;
       withdrawing.current = null;
-      pendingFn.current = null;
       rememberFleetAdvance(roomId, receipt, g.voyageEpoch);
       if (g.phase === 1) {
         socket.emit("harbor:pulse:report", {
@@ -332,7 +298,6 @@ export function usePhaseSync(
       // The roster broadcast can arrive before React has rendered this edit.
       savedRef.current = false;
       withdrawing.current = null;
-      pendingFn.current = null;
       act((state) => {
         delete state.pendingReady;
       });
@@ -374,9 +339,6 @@ export function usePhaseSync(
       roomId: string;
       voyageEpoch: number;
       difficulty?: string;
-      // The room's voyage mode and solo flag ride along so the
-      // fresh run is born in the same mode even if this client's save was
-      // loaded before the server started reporting them.
       mode?: string;
       solo?: boolean;
     }) => {
@@ -391,7 +353,6 @@ export function usePhaseSync(
         return;
       restartingEpoch.current = data.voyageEpoch;
       withdrawing.current = null;
-      pendingFn.current = null;
       setReady(null);
       setStartError(null);
       // A failed profile refresh must not save a pre-payout stake. The
@@ -411,8 +372,6 @@ export function usePhaseSync(
         window.location.reload();
         return;
       }
-      // Stamp the room's bumped voyage epoch (from the server) onto the fresh
-      // voyage so its market, orders, and intel reroll into a brand new one.
       act((state, logs) =>
         restartGame(
           state,
@@ -420,11 +379,7 @@ export function usePhaseSync(
           renownStartingGoldBonus(level),
           level,
           data.voyageEpoch,
-          // The room's tier is the source of truth; if the payload lacks it,
-          // keep the captain's current tier rather than silently resetting it.
           normalizeDifficulty(data.difficulty ?? state.difficulty),
-          // Same for the mode and the solo flag: a restart must not turn a
-          // Horizon Voyage into a classic one (or back).
           {
             mode: normalizeVoyageMode(data.mode ?? state.mode),
             solo: data.solo ?? state.solo,
@@ -471,38 +426,32 @@ export function usePhaseSync(
   }, [socket, authed, waiting, saved, roomId, game]);
 
   const markReady = useCallback(
-    (
-      fn: (g: GameState, logs: LogLine[]) => void,
-      // What the captain settles on the way out: the lots and the orders they
-      // had marked. It happens now, not when the room moves on, since the
-      // harbor reads what was bought at that moment.
-      first?: (g: GameState, logs: LogLine[]) => void,
-      boonId?: string,
-    ) => {
-      // A solo captain is the whole room, so there is nobody to vote with and
-      // nothing to wait for: run the transition now. The server's ready
-      // protocol is already skipped for solo rooms; this is the client half
-      // of the same rule.
-      if (solo) {
-        pendingFn.current = null;
-        act((g, logs) => {
-          first?.(g, logs);
-          fn(g, logs);
-        });
-        return;
-      }
-      if (!socket || waiting || pendingFn.current) return;
-      pendingFn.current = fn;
+    ({
+      settle,
+      boonId,
+    }: { settle?: Parameters<Act>[0]; boonId?: string } = {}) => {
+      if (!game.solo && (!socket || waiting)) return;
       act((g, logs) => {
-        first?.(g, logs);
-        g.pendingReady = {
-          round: g.currentRound,
-          phase: String(g.phase),
-          boonId,
-        };
+        if (
+          g.gameOver ||
+          hasVote(g) ||
+          g.voyageEpoch !== game.voyageEpoch ||
+          g.currentRound !== game.currentRound ||
+          g.phase !== game.phase
+        )
+          return;
+        // The harbor pulse must see purchases at the time of the vote.
+        settle?.(g, logs);
+        if (g.solo) readyTransition(g, ctx, boonId)?.(g, logs);
+        else
+          g.pendingReady = {
+            round: g.currentRound,
+            phase: String(g.phase),
+            boonId,
+          };
       });
     },
-    [socket, waiting, solo, act],
+    [socket, waiting, game, ctx, act],
   );
 
   const cancelReady = useCallback(() => {
@@ -522,10 +471,6 @@ export function usePhaseSync(
     socket.emit("room:start", { roomId, voyageEpoch: game.voyageEpoch });
   }, [socket, roomId, game.voyageEpoch]);
 
-  // Host only: reopens the room (so new captains can join again) and
-  // resets every member's voyage, not just the caller's. The server is
-  // the source of truth for the "started" flag; this only asks it to flip
-  // it back. See the "room:restart" handler in src/server/realtime.ts.
   const restartVoyage = useCallback(() => {
     if (!socket) return;
     socket.emit("room:restart", { roomId, voyageEpoch: game.voyageEpoch });

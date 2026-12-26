@@ -35,7 +35,8 @@ export const fixed = (en: string, zh: string) =>
   );
 
 export const num: Kind<number> = (v): v is number => Number.isFinite(v);
-export const text: Kind<string> = (v): v is string => typeof v === "string";
+export const text: Kind<string> = (v): v is string =>
+  typeof v === "string" && v.trim().length > 0;
 export const flag: Kind<boolean> = (v): v is boolean => typeof v === "boolean";
 
 function oneOf(names: string[]): Kind<string> {
@@ -58,7 +59,7 @@ export const trait = oneOf(Object.keys(CHART_TRAIT_INFO));
 export const rating = oneOf(MERCHANT_RATINGS.map((r) => r.label));
 
 export function list<T>(item: Kind<T>): Kind<T[]> {
-  return (v): v is T[] => Array.isArray(v) && v.every(item);
+  return (v): v is T[] => Array.isArray(v) && v.length > 0 && v.every(item);
 }
 
 export function shape<S extends Shape>(fields: S): Kind<Values<S>> {

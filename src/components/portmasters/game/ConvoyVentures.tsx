@@ -165,8 +165,8 @@ export function ConvoyVenturesSection({
           {validRounds ? (
             <p className="text-sm text-muted-foreground">
               {zh
-                ? `须在第${deadline}回合结束前填满。若未达标，所有出资人仅获部分退还。此港每航程只能有一桩投资成功。`
-                : `Fill by the end of Round ${deadline}. Miss it and every contributor gets a partial refund. Only one venture can fill per voyage.`}
+                ? `须在第${deadline}回合结束前填满。若未达标，每人拿回一半出资，不足一金币的部分向上取整。此港每航程只能有一桩投资成功。`
+                : `Fill by the end of Round ${deadline}. Miss it and each captain gets half their stake back, rounded up to the next whole Gold. Only one venture can fill per voyage.`}
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -187,7 +187,7 @@ export function ConvoyVenturesSection({
       )}
       {convoy.ventures.length > 0 &&
         convoy.ventures.map((v) => {
-          const pct = Math.min(100, Math.round((v.total / v.targetGold) * 100));
+          const pct = Math.floor((v.total * 100) / v.targetGold);
           const mine = v.contributions.find((c) => c.userId === myUserId);
           const myRemainingShare = computeAcceptedContribution(
             v.total,
@@ -215,7 +215,11 @@ export function ConvoyVenturesSection({
                   {v.total} / {v.targetGold} {uiString("gold", locale)}
                 </span>
               </div>
-              <Progress value={pct} data-tone="tide" />
+              <Progress
+                value={pct}
+                data-tone="tide"
+                aria-label={zh ? "筹资进度" : "Funding progress"}
+              />
               <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
                 <span>
                   {zh

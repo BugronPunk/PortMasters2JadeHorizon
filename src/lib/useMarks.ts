@@ -21,21 +21,15 @@ function recall(storageKey: string): Marked {
     const { key, ids } = JSON.parse(sessionStorage.getItem(storageKey) ?? "");
     if (typeof key === "string" && Array.isArray(ids))
       return { key, ids: ids.filter((id) => Number.isInteger(id)) };
-  } catch {
-    // Nothing kept, or storage refused: no marks.
-  }
+  } catch {}
   return { key: "", ids: [] };
 }
 
 export type Marks = {
-  // The lots or the orders that will be settled on the way to the next step.
-  // Null on every other screen.
   purchase: PurchasePlan | null;
   delivery: DeliveryPlan | null;
-  // The voyage as it will stand then, or as it stands when nothing is marked.
   after: GameState;
   toggle: (id: number) => void;
-  // Pays for and delivers what is marked. Undefined when nothing is.
   settle: ((g: GameState, logs: LogLine[]) => void) | undefined;
 };
 
@@ -44,8 +38,7 @@ export function settleMarks(
   g: GameState,
   logs: LogLine[],
 ) {
-  // Lot and order IDs start again at zero on each board. A delayed
-  // confirmation belongs only to the board that supplied the quote.
+  // Boards reuse IDs. A delayed confirmation must match the quoted board.
   if (
     g.seedBase !== plan.after.seedBase ||
     g.voyageEpoch !== plan.after.voyageEpoch ||
@@ -60,25 +53,14 @@ export function settleMarks(
   }
 }
 
-/**
- * The market and the trade board let a captain mark what they want, see what
- * the round would leave them with, and settle all of it with the one button
- * that moves on. Until then nothing has been paid and any mark can be taken
- * back.
- *
- * Marks belong to one phase of one round of one voyage. They live in this tab
- * only, where a reload finds them again, and never in the save: no other
- * captain and no rule knows about them.
- */
+// Marks preview uncommitted changes in this tab and stay out of the save.
 export function useMarks(
   roomId: string,
   game: GameState,
-  // A captain who has said they are ready has settled already.
   waiting: boolean,
   userId: string,
 ): Marks {
-  // Signing out leaves this tab open. The next captain can be at exactly
-  // the same checkpoint in this harbor with a different set of lots.
+  // A tab can change captains without changing rooms.
   const storageKey = `portmasters_marks:${roomId}:${userId}`;
   const [marked, setMarked] = useState(() => recall(storageKey));
   const buying = game.phase === 1 && !waiting;
@@ -114,7 +96,7 @@ export function useMarks(
       try {
         sessionStorage.setItem(storageKey, JSON.stringify(next));
       } catch {
-        // The marks still hold until the page is closed.
+        // Keep the selection in memory when storage is unavailable.
       }
     },
     [plan, key, storageKey],

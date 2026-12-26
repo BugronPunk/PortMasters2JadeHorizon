@@ -411,7 +411,6 @@ function workshop(game: GameState) {
         game,
         act: noop,
         members: [],
-        ctx: { seedBase: "workers" },
         phaseSync,
       }),
     ),

@@ -429,15 +429,10 @@ export function callBrokersFavor(
   });
 }
 
-function revealBrokerRumor(state: GameState, logs: LogLine[]): boolean {
-  if (!state.phase2DemandTags.length) return false;
-  // One stream per rumor, keyed by how many are already known,
-  // so a reload rebuilds the same whispers and a Daily Voyage deals the same
-  // word to everyone. The corruption roll below shares the stream.
+function revealBrokerRumor(state: GameState, logs: LogLine[]): void {
   const rng = streamRng(state, `rumor:${state.revealedIntel.length}`);
-  const item =
-    state.phase2DemandTags[Math.floor(rng() * state.phase2DemandTags.length)];
-  state.phase2DemandTags.splice(state.phase2DemandTags.indexOf(item), 1);
+  const index = Math.floor(rng() * state.phase2DemandTags.length);
+  const [item] = state.phase2DemandTags.splice(index, 1);
   const openPorts = availableBuyerPorts(
     unlockedPorts(state, state.currentRound),
     state.revealedIntel.map((tip) => tip.port),
@@ -458,7 +453,6 @@ function revealBrokerRumor(state: GameState, logs: LogLine[]): boolean {
       params: { points: Math.round(cfg.brokerCorruptionRisk * 100) },
     });
   }
-  return true;
 }
 
 export function rumorUnitCost(state: GameState): number {
@@ -467,68 +461,58 @@ export function rumorUnitCost(state: GameState): number {
   return lineLit(state, "broker", 2) ? Math.max(0, base - 2) : base;
 }
 
-function rumorsOnOffer(state: GameState): number {
-  const left = state.phase2DemandTags.length || Infinity;
-  return Math.min(hasModule(state, "brokers_network") ? 2 : 1, left);
-}
-
-export function rumorQuote(state: GameState): {
-  paid: number;
-  free: number;
-  cost: number;
-} {
-  const left = state.phase2DemandTags.length || Infinity;
+function rumorBatch(state: GameState) {
+  // Before the market opens, an empty list previews the full offer.
+  const preview = state.phase !== 1 && !state.phase2DemandTags.length;
+  const left = preview ? Infinity : state.phase2DemandTags.length;
   const unit = rumorUnitCost(state);
-  const lantern = lanternRumorFree(state) ? 1 : 0;
-  // The Network sells the second rumor only when the purse can pay for it.
-  // Keep the first price visible even if the button is disabled.
-  const offered = rumorsOnOffer(state);
-  const paid =
-    state.phase2DemandTags.length && !canPay(state, (offered - lantern) * unit)
-      ? 1
-      : offered;
-  const free = Math.min(interpreterRumors(state), left - paid);
-  return { paid, free, cost: (paid - lantern) * unit };
+  const lantern =
+    left > 0 &&
+    hasCurio(state, "celadon_lantern") &&
+    state.rumorsThisRound === 0;
+  const offered = Math.min(hasModule(state, "brokers_network") ? 2 : 1, left);
+  // If even the first is unaffordable, show its price on the disabled button.
+  const partial =
+    !preview &&
+    offered === 2 &&
+    !canPay(state, (offered - Number(lantern)) * unit);
+  const paid = partial ? 1 : offered;
+  const free = Number(left > paid && hasModule(state, "ocean_relay"));
+  const cost = (paid - Number(lantern)) * unit;
+  return { quote: { paid, free, cost }, unit, lantern, partial };
 }
 
-function interpreterRumors(state: GameState): number {
-  return hasModule(state, "ocean_relay") ? 1 : 0;
-}
-
-function lanternRumorFree(state: GameState): boolean {
-  return hasCurio(state, "celadon_lantern") && state.rumorsThisRound === 0;
+export function rumorQuote(state: GameState) {
+  return rumorBatch(state).quote;
 }
 
 export function purchaseIntel(state: GameState, logs: LogLine[]) {
   if (state.phase !== 1 || state.gameOver) return;
-  if (!state.phase2DemandTags.length) {
+  const {
+    quote: { paid, free, cost },
+    unit,
+    lantern,
+    partial,
+  } = rumorBatch(state);
+  if (!paid) {
     logs.push({ key: "broker.silent" });
     return;
   }
-  const unit = rumorUnitCost(state);
-  if (!canPay(state, unit) && !lanternRumorFree(state)) {
+  if (!canPay(state, cost)) {
     logs.push({ key: "broker.cantAffordFirst", params: { gold: unit } });
     return;
   }
-  // A partial sale can still include an Interpreter rumor.
-  const offered = rumorsOnOffer(state);
-  // A price of nothing has other causes too, such as the Broker line on top of
-  // Broker's Network, and only the Customs House waives a fee.
   if (activeChartTrait(state) === "customs_house")
     logs.push({ key: "broker.feeWaived" });
-  for (let i = 0; i < offered; i++) {
-    const price = lanternRumorFree(state) ? 0 : unit;
-    if (!canPay(state, price)) {
-      logs.push({ key: "broker.cantAffordAnother", params: { gold: unit } });
-      break;
-    }
-    if (!revealBrokerRumor(state, logs)) break;
-    state.money -= price;
-    state.rumorsThisRound = (state.rumorsThisRound ?? 0) + 1;
-    if (price === 0 && unit > 0) logs.push({ key: "broker.lantern" });
-  }
-  for (let i = 0; i < interpreterRumors(state); i++)
+  state.money -= cost;
+  state.rumorsThisRound += paid;
+  for (let i = 0; i < paid; i++) {
     revealBrokerRumor(state, logs);
+    if (i === 0 && lantern && unit > 0) logs.push({ key: "broker.lantern" });
+  }
+  if (partial)
+    logs.push({ key: "broker.cantAffordAnother", params: { gold: unit } });
+  if (free) revealBrokerRumor(state, logs);
 }
 
 export function startPhase2(

@@ -900,6 +900,7 @@ function TidingPart({
                   size="sm"
                   variant="outline"
                   data-fleet-tiding-volunteer
+                  disabled={tiding.volunteer === myUserId}
                   onClick={onVolunteer}
                 >
                   {tiding.volunteer === myUserId
@@ -934,7 +935,7 @@ function TidingPart({
           {effectText(outcome.effect) && <p>{effectText(outcome.effect)}</p>}
           {tiding.volunteer && (
             <p>
-              {tx(FLEET_UI.tidingVolunteerNamed)}
+              {tx(FLEET_UI.tidingSkipped)}
               {colon}
               {fleetCaptainName(state, tiding.volunteer, locale)}
             </p>

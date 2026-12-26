@@ -1,5 +1,6 @@
 import { deepStrictEqual } from "node:assert";
 import { roundDues } from "../../src/components/portmasters/game/roundDues";
+import { restoreSavedGame } from "../../src/lib/useGameSession";
 import { settleMarks } from "../../src/lib/useMarks";
 import {
   BOONS,
@@ -23,9 +24,6 @@ import { MAX_SEAL } from "../../src/lib/game/seals";
 import { tidingChoiceCost } from "../../src/lib/game/tidings";
 import {
   createInitialGameState,
-  normalizeHorizonFields,
-  normalizeInventory,
-  normalizeWorkerRoster,
   type GameState,
 } from "../../src/lib/game/types";
 import { assert, assertEqual, suite, summary, test } from "./harness";
@@ -415,14 +413,17 @@ function play(start: Start, resume: boolean, explore = false) {
     );
     if (resume) {
       const saved = JSON.stringify(s);
-      s = JSON.parse(saved);
-      s.inventory = normalizeInventory(s.inventory);
-      s.workers = normalizeWorkerRoster(s.workers);
-      normalizeHorizonFields(s, voyage);
+      s = restoreSavedGame(saved, ctx, {
+        ...voyage,
+        renownLevel: level,
+        fleetActive: false,
+      });
+      assertEqual(s.saveRevision, 1, "reload queues the next revision");
+      delete s.saveRevision;
       assert(JSON.stringify(s) === saved, "reloading altered a live save");
       counts.reloads++;
     }
-    // Renown itself is account-specific. All the day's draws and outcomes
+    // Renown belongs to the account. All the day's draws and outcomes
     // must agree for the same decisions, including after every resumption.
     if (dailyKey)
       checkpoints.push(JSON.stringify([{ ...s, renownLevel: 0 }, logs]));
@@ -738,7 +739,7 @@ function play(start: Start, resume: boolean, explore = false) {
 
 suite("State transitions with ordinary starting funds");
 for (const difficulty of DIFFICULTY_ORDER) {
-  test(`${difficulty}: Classic across Renown 1–21`, () => {
+  test(`${difficulty}: Classic across Renown 1 to 21`, () => {
     for (let level = 1; level <= 21; level++) {
       play(
         {

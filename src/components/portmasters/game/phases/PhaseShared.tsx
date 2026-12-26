@@ -266,7 +266,7 @@ export function StageNote({ children }: { children: React.ReactNode }) {
   return <div className="pm-stage-note pm-wrap">{children}</div>;
 }
 
-export function PhaseMark({
+function PhaseMark({
   icon,
   title,
   lead,

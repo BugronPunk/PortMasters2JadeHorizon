@@ -155,7 +155,7 @@ export function HomeName({
   );
 }
 
-export type WayOut = "solo" | "chart" | "join" | "guide";
+type WayOut = "solo" | "chart" | "join" | "guide";
 
 export function HomeWays({
   quickStart,
@@ -255,7 +255,7 @@ export function HomeWays({
   );
 }
 
-export type HomePage = "harbors" | "daily" | "crew";
+type HomePage = "harbors" | "daily" | "crew";
 
 export function HomeDoors({
   daily,

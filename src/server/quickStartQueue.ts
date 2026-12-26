@@ -1,13 +1,3 @@
-// In memory waiting queue for solo captains looking for an open public
-// harbor. Deliberately ephemeral, like startingRooms and restartingRooms in
-// src/server/realtime.ts. A waiting captain is seated into an existing
-// eligible public harbor through joinRoom; if none exists, two waiting
-// captains are paired in one write, with the earlier waiter hosting.
-//
-// The queue lives on globalThis so every route invocation in one Node
-// process sees the same map, including across Next dev module reloads. A
-// captain who stops polling or cancels is dropped after a short stale
-// window.
 import { db } from "../lib/db";
 import { realtimeModeration } from "../lib/admin/bridge";
 import { fleetFlagOn } from "../lib/game/fleet/charter";
@@ -47,15 +37,10 @@ type QueueStore = {
   lock: Promise<void>;
 };
 
-// How long a queued captain may go without polling before being treated as
-// gone. The Lobby polls every 1.5 seconds while waiting, so this leaves a
-// wide margin for a slow tab or brief network hiccup.
 const WAITING_STALE_MS = 30_000;
-
-// How long a match is remembered so both captains' next poll sees it even
-// if one tab was slow to check back in.
 const MATCHED_TTL_MS = 120_000;
 
+// Share one queue per process across Next.js module reloads.
 const globalForQueue = globalThis as unknown as {
   __pmQuickStartQueue?: QueueStore;
 };
@@ -86,8 +71,7 @@ async function withLock<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// An unclaimed seat has no room socket, so the ordinary disconnect timer
-// cannot release it. The other captains may already be at the ready gate.
+// Unclaimed seats have no socket to trigger disconnect cleanup.
 async function releaseReservation(userId: string, match: MatchedCaptain) {
   const { roomId, reservedSeatId } = match;
   if (!reservedSeatId) return;
@@ -108,8 +92,7 @@ async function releaseReservation(userId: string, match: MatchedCaptain) {
     ]);
 }
 
-// A live connection or a manual entry by invitation or listing accepts the
-// seat, even if the match response hasn't reached the waiting Lobby yet.
+// Joining manually can accept a seat before the match response arrives.
 export async function confirmQuickStartSeat(userId: string, roomId: string) {
   const store = getStore();
   if (store.matched.get(userId)?.roomId !== roomId) return;
@@ -138,8 +121,7 @@ function rememberMatch(
 ) {
   const match = { roomId, matchedAt: Date.now(), reservedSeatId };
   store.matched.set(userId, match);
-  // A lost POST or poll response may leave nobody polling. An accepted
-  // seat or a later reservation for this captain must survive the timer.
+  // An old timer must leave accepted seats and later reservations intact.
   if (!reservedSeatId) return;
   setTimeout(() => {
     void withLock(async () => {
@@ -158,8 +140,7 @@ async function openEligibleRooms(): Promise<QuickStartRoomCandidate[]> {
       solo: false,
       dailyKey: null,
     },
-    // The oldest eligible room can be outside the lobby's newest 50.
-    // Read just matching information, leaving the roster to joinRoom.
+    // Eligible rooms may be older than the 50 shown in the Lobby.
     select: {
       id: true,
       createdAt: true,
@@ -181,8 +162,6 @@ async function openEligibleRooms(): Promise<QuickStartRoomCandidate[]> {
   }));
 }
 
-// Tries the best open eligible harbor for this captain, retrying another
-// room if the first raced with someone starting or filling it.
 async function joinBestOpenRoom(userId: string) {
   const tried = new Set<string>();
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -266,15 +245,13 @@ export async function enqueueQuickStart(
     const queuedAt = existingWait?.queuedAt ?? now;
     store.waiting.delete(userId);
 
-    // Preference one: an open public harbor that still has room.
     const joined = await joinBestOpenRoom(userId);
     if (joined) {
       rememberMatch(store, userId, joined.room.id, joined.reservedSeatId);
       return { status: "matched", room: joined.room };
     }
 
-    // Preference two: pair with the longest waiting captain in a fresh
-    // harbor. Both seats commit together so nobody can join a half-made room.
+    // The longest waiting captain hosts. Both seats commit together.
     const partner = [...store.waiting.values()]
       .filter((entry) => entry.userId !== userId)
       .sort((a, b) => a.queuedAt - b.queuedAt)[0];
@@ -310,7 +287,6 @@ export async function pollQuickStart(
     if (!waiting) return { status: "idle" };
     waiting.lastSeenAt = now;
 
-    // An eligible harbor may have opened since this captain started waiting.
     const joined = await joinBestOpenRoom(userId);
     if (joined) {
       store.waiting.delete(userId);

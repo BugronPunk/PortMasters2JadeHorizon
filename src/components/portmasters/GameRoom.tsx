@@ -10,7 +10,6 @@ import {
   type PublicUser,
   type RoomSummary,
 } from "@/lib/api";
-import { guideText, tipsText } from "@/lib/game/manual";
 import { useRealtime } from "@/lib/useRealtime";
 import { useAlmanacDiscoveries } from "@/lib/useAlmanacDiscoveries";
 import { useGameSession } from "@/lib/useGameSession";
@@ -143,7 +142,6 @@ export function GameRoom({
     state.loaded,
     me.id,
     ctx,
-    room.solo,
     saved,
   );
 
@@ -1022,7 +1020,9 @@ export function GameRoom({
       <Quay
         game={boarding ? after : state.game}
         after={after}
-        words={boarding ? mateAwaits(aboard, isHost, locale) : undefined}
+        words={
+          boarding ? mateAwaits(aboard, isHost, locale, room.solo) : undefined
+        }
         away={openPanel !== "voyage"}
         onBack={() => openTab("voyage")}
         onOpenHold={(page) => {
@@ -1042,26 +1042,13 @@ export function GameRoom({
       <TextModal
         open={guideOpen}
         onOpenChange={setGuideOpen}
-        title={locale === "zh" ? "航海指南" : "Navigation Guide"}
-        icon="📜"
-        text={guideText(
-          state.game.difficulty,
-          state.game.mode,
-          state.game.solo,
-          locale,
-        )}
+        voyage={state.game}
       />
       <TextModal
         open={tipsOpen}
         onOpenChange={setTipsOpen}
-        title={locale === "zh" ? "交易策略建议" : "Trade Strategy Advice"}
-        icon="💡"
-        text={tipsText(
-          state.game.difficulty,
-          state.game.mode,
-          state.game.solo,
-          locale,
-        )}
+        voyage={state.game}
+        tips
       />
       <RumorBoardModal
         open={rumorOpen}

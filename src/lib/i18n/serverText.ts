@@ -1,5 +1,6 @@
 import type { Locale } from "./index";
 import { ORIGINS } from "@/lib/game/constants";
+import { ventureAnnouncementFor } from "@/lib/game/convoy";
 import { MERITS } from "@/lib/game/merits";
 import { RENOWN_TITLES } from "@/lib/game/legacy";
 import { QUICK_START_ROOM_NAME } from "@/lib/game/quickStart";
@@ -13,7 +14,7 @@ const RENOWN_ZH = new Map(RENOWN_TITLES.map((t) => [t.title, t.titleZh]));
 // A custom room name may also happen to match a server error.
 export function localizeRoomName(name: string, locale: Locale): string {
   if (locale === "en") return name;
-  if (name === QUICK_START_ROOM_NAME) return "快速匹配港口";
+  if (name === QUICK_START_ROOM_NAME) return "快速启航港口";
   if (name === "Daily Voyage") return "每日航程";
   const daily = name.match(/^Daily Voyage (\d{4}-\d{2}-\d{2})$/);
   return daily ? `每日航程 ${daily[1]}` : name;
@@ -102,9 +103,9 @@ const LITERALS: Record<string, string> = {
   "Authenticate first": "请先登录。",
   "🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins every captain's Port Purchase board, for the rest of this voyage.":
     "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的日子里，每位船长的港口采购板都会多出一批货物。",
-  "⚓ A Convoy Venture missed its deadline. Every contributor gets back a partial refund.":
-    "⚓ 同舟投资未能在期限内筹足。每位出资者都会收回部分本金。",
-  "⚓ A Convoy Venture was canceled: another venture in the harbor already claimed this voyage's one chance. Every contributor gets back their full stake.":
+  [ventureAnnouncementFor("failed")]:
+    "⚓ 同舟投资未能在期限内筹足。每位出资者可收回一半本金，向上取整至整枚金币。",
+  [ventureAnnouncementFor("destroyed")]:
     "⚓ 同舟投资已取消：本港另一项同舟投资已经占用了这段航程的唯一机会。每位出资者都会收回全部本金。",
   "The admin console is switched off on this server: no ADMIN_KEY is configured.":
     "本服务器的管理员控制台未开启：没有配置管理员密钥。",
@@ -137,7 +138,7 @@ const LITERALS: Record<string, string> = {
   "Enter the code to join this private harbor.":
     "请输入港口代码，加入这座私密港口。",
   "Captain unavailable": "这位船长暂时无法加入。",
-  "Harbor unavailable for Quick Start": "这座港口暂时不能用于快速匹配。",
+  "Harbor unavailable for Quick Start": "这座港口暂时不能用于快速启航。",
   "Daily Voyage not found": "未找到这段每日航程。",
   "This voyage was restarted. Reload to rejoin it.":
     "航程已重新开始。请刷新页面后重新加入。",
@@ -199,55 +200,55 @@ const RULES: Rule[] = [
     zh: (m) => `启航至少需要 ${m[1]} 位船长。`,
   },
   {
-    re: /^(.+)'s voyage has ended; they are no longer a member of this harbor$/,
+    re: /^([\s\S]+)'s voyage has ended; they are no longer a member of this harbor$/,
     zh: (m) => `${m[1]} 的航程已经结束，不再属于这座港口。`,
   },
   {
-    re: /^(.+) reached Renown Level (\d+): (.+)!$/,
+    re: /^([\s\S]+) reached Renown Level (\d+): (.+)!$/,
     zh: (m) =>
       `${m[1]} 达到名望 ${m[2]} 级：${RENOWN_ZH.get(m[3]) ?? "新头衔"}！`,
   },
   {
-    re: /^(.+) earned the Captain's Merit: (.+)!$/,
+    re: /^([\s\S]+) earned the Captain's Merit: (.+)!$/,
     zh: (m) => `${m[1]} 获得船长功绩「${MERIT_ZH.get(m[2]) ?? "新功绩"}」！`,
   },
   {
-    re: /^(.+) set sail for another port$/,
+    re: /^([\s\S]+) set sail for another port$/,
     zh: (m) => `${m[1]} 扬帆驶向他港。`,
   },
   {
-    re: /^(.+) entered the harbor$/,
+    re: /^([\s\S]+) entered the harbor$/,
     zh: (m) => `${m[1]} 驶入港口。`,
   },
   {
-    re: /^(.+) left the harbor$/,
+    re: /^([\s\S]+) left the harbor$/,
     zh: (m) => `${m[1]} 离开了港口。`,
   },
   {
-    re: /^(.+) has gone ashore$/,
+    re: /^([\s\S]+) has gone ashore$/,
     zh: (m) => `${m[1]} 已上岸离港。`,
   },
   {
-    re: /^📣 Word on the Docks: (.+) was first to complete (\d+) trade orders? this voyage, and pockets (\d+) Gold for it!$/,
+    re: /^📣 Word on the Docks: ([\s\S]+) was first to complete (\d+) trade orders? this voyage, and pockets (\d+) Gold for it!$/,
     zh: (m) =>
       `📣 码头传闻：${m[1]} 本段航程抢先完成 ${m[2]} 笔交易订单，获得 ${m[3]} 金币！`,
   },
   {
-    re: /^⚓ (.+) posted a Convoy Venture: (\d+) Gold needed by Round (\d+)\.$/,
+    re: /^⚓ ([\s\S]+) posted a Convoy Venture: (\d+) Gold needed by Round (\d+)\.$/,
     zh: (m) =>
-      `⚓ ${m[1]} 发起了一项同舟投资：需在第 ${m[3]} 回合前筹得 ${m[2]} 金币。`,
+      `⚓ ${m[1]} 发起了一项同舟投资：需在第 ${m[3]} 回合结束前筹得 ${m[2]} 金币。`,
   },
   {
-    re: /^⚓ A Convoy Venture filled! Every contributor is paid ([\d.]+) times their share\. This harbor's one Convoy Venture chance for this voyage has now been used\.$/,
+    re: /^⚓ A Convoy Venture filled! Each payout is (\d+(?:\.\d+)?) times the stake, rounded to the nearest Gold with halves rounded up\. No other venture can fill this voyage\.$/,
     zh: (m) =>
-      `⚓ 同舟投资已筹足！每位出资者都按出资份额获得 ${m[1]} 倍回报。本港这段航程的唯一一次同舟投资机会已经用掉。`,
+      `⚓ 同舟投资已筹足！每位出资者可获本金的 ${m[1]} 倍，按金币四舍五入。本段航程不能再筹足其他投资。`,
   },
   {
-    re: /^(.+) was banned from the harbor\. Reason: ([\s\S]*)$/,
+    re: /^([\s\S]+) was banned from the harbor\. Reason: ([\s\S]*)$/,
     zh: (m) => `${m[1]} 已被港口封禁。原因：${m[2]}。`,
   },
   {
-    re: /^(.+)'s account was removed by the admin\.$/,
+    re: /^([\s\S]+)'s account was removed by the admin\.$/,
     zh: (m) => `${m[1]} 的账号已被管理员移除。`,
   },
   {

@@ -380,13 +380,12 @@ export function startPhase1(
     logs.push({
       key: inspectedLots === 2 ? "market.inspectorTwo" : "market.inspectorOne",
     });
-  const chartTrait = activeChartTrait(state);
-  const marketDay = chartTrait === "market_day";
+  const skipPurchase = fleetSkipPurchase(state);
+  const marketDay = !skipPurchase && activeChartTrait(state) === "market_day";
   if (marketDay)
     logs.push({ key: "market.marketDay", params: { port: state.portOfCall! } });
   const together = sailingTogether(state);
   const roleLots = fleetExtraCargoLots(state);
-  const skipPurchase = fleetSkipPurchase(state);
   const purchaseCount = skipPurchase
     ? 0
     : Math.max(

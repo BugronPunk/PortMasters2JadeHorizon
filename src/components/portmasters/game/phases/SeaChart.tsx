@@ -18,7 +18,6 @@ import {
   pendingTiding,
   portGoods,
   resolveTiding,
-  setSail,
   shedBurdenAtTemple,
   takeTempleCurio,
   templeCurioCost,
@@ -150,9 +149,7 @@ export function SeaChart({
           }
         />
         <ActionBar>
-          <ForwardButton
-            onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
-          >
+          <ForwardButton onClick={() => phaseSync.markReady()}>
             {uiString("set_sail", locale)}
           </ForwardButton>
         </ActionBar>
@@ -245,7 +242,7 @@ export function SeaChart({
         <ReadyBar ready={phaseSync.ready} members={members} />
         <ForwardButton
           disabled={!selected || !!story || !!terms}
-          onClick={() => phaseSync.markReady((g, l) => setSail(g, l))}
+          onClick={() => phaseSync.markReady()}
         >
           {selected
             ? zh

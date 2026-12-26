@@ -466,7 +466,7 @@ export function fleetEventText(
       if (event.volunteer)
         parts.push(
           zh
-            ? `${nameOf(event.volunteer)}留守港口，本回合不进港进货`
+            ? `${nameOf(event.volunteer)}本回合跳过港口采购`
             : `${nameOf(event.volunteer)} sits out this round's Port Purchase`,
         );
       if (event.gold)

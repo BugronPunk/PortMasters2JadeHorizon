@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import {
   activeChartTrait,
   canPay,
-  completePhase1,
   explainCardPrice,
   fleetSkipPurchase,
   levyGoods,
@@ -178,9 +177,7 @@ export function Purchase({
                 ? "不买货，继续"
                 : "Continue without buying"
         }
-        onConfirm={() =>
-          phaseSync.markReady((g, l) => completePhase1(g, l), marks.settle)
-        }
+        onConfirm={() => phaseSync.markReady({ settle: marks.settle })}
       />
     </div>
   );

@@ -143,13 +143,11 @@ export const LOG_CATALOG = {
     },
   ),
 
-  // fleet
   "fleet.theft": gold(
     (n) => `👑 The Lord of the Red Sails takes ${n} Gold from your hold.`,
     (n) => `👑 赤帆首领从你的货舱夺走 ${n} 金币。`,
   ),
 
-  // convoyState
   "convoy.needGold": msg(
     { need: num, have: num },
     (p) => `❌ Need ${p.need} Gold to back that Convoy Venture, have ${p.have}`,
@@ -164,8 +162,8 @@ export const LOG_CATALOG = {
     (n) => `⚓ 同舟投资已筹足！你的份额：${n} 金币`,
   ),
   "convoy.failed": gold(
-    (n) => `⚓ Convoy Venture missed its deadline. Partial refund: ${n} Gold`,
-    (n) => `⚓ 同舟投资未能在期限内筹足。部分本金退回：${n} 金币`,
+    (n) => `⚓ Convoy Venture missed its deadline. Refund: ${n} Gold`,
+    (n) => `⚓ 同舟投资未能在期限内筹足。退回：${n} 金币`,
   ),
   "convoy.destroyed": gold(
     (n) =>
@@ -174,7 +172,6 @@ export const LOG_CATALOG = {
       `⚓ 同舟投资已取消：本港另一项同舟投资已经占用了这段航程的唯一机会。本金全部退回：${n} 金币`,
   ),
 
-  // pirates
   "pirates.secondSail": fixed(
     "🏴‍☠️ A second sail appeared in the final leg, and this one found you.",
     "🏴‍☠️ 终局航段又出现一叶帆影，这一艘盯上了你。",
@@ -185,8 +182,9 @@ export const LOG_CATALOG = {
   ),
   "pirates.lostHalf": gold(
     (n) =>
-      `🏴‍☠️ Pirates raided your hold, but the Watertight Bulkheads held! Lost half your purse, ${n} Gold.`,
-    (n) => `🏴‍☠️ 海盗洗劫了你的船，幸有水密隔舱挡住！损失一半，共 ${n} 金币。`,
+      `🏴‍☠️ Pirates raided your hold, but the Watertight Bulkheads held! You lost ${n} Gold, half your purse rounded down.`,
+    (n) =>
+      `🏴‍☠️ 海盗洗劫了你的船，幸有水密隔舱挡住！损失的金币按一半向下取整，共 ${n} 金币。`,
   ),
   "pirates.arrows": gold(
     (n) =>
@@ -211,7 +209,6 @@ export const LOG_CATALOG = {
     (n) => `🛡️ 花 ${n} 金币雇下护航。本回合确保平安通过。`,
   ),
 
-  // backingState
   "backing.needGold": msg(
     { need: num, have: num },
     (p) => `❌ Need ${p.need} Gold to back that loan, have ${p.have}`,
@@ -236,14 +233,13 @@ export const LOG_CATALOG = {
   "backing.partial": msg(
     { spent: num, returned: num },
     (p) =>
-      `🛡️ Your backing partially covered a captain's shortfall: ${p.spent} Gold spent, ${p.returned} Gold returned.`,
+      `🛡️ Your pledge covered the shortfall. The lender received ${p.spent} Gold and you got ${p.returned} Gold back.`,
     (p) =>
-      `🛡️ 你的担保补上了一部分亏空：花去 ${p.spent} 金币，退回 ${p.returned} 金币。`,
+      `🛡️ 你的担保补足了亏空。放贷人收到 ${p.spent} 金币，剩余 ${p.returned} 金币已退还给你。`,
   ),
   "backing.full": gold(
-    (n) =>
-      `🛡️ Your backing fully covered a captain's shortfall: all ${n} Gold pledged was spent helping the lender.`,
-    (n) => `🛡️ 你的担保补足了全部亏空：押下的 ${n} 金币都用来帮助放贷人了。`,
+    (n) => `🛡️ Your entire pledge of ${n} Gold went to the lender.`,
+    (n) => `🛡️ 你的担保金 ${n} 金币已全部支付给放贷人。`,
   ),
   "backing.ageLender": msg(
     { renown: num },
@@ -259,14 +255,13 @@ export const LOG_CATALOG = {
       `🛡️ 担保人 ${p.backer} 为 ${p.borrower} 补上了 ${p.gold} 金币的亏空。`,
   ),
 
-  // origins
   "origin.pilgrimCurios": fixed(
     "🏺 The Pilgrim's road begins with jade: choose one of two curios to carry from the first day.",
     "🏺 朝圣香客之路自玉而起：从两件玉制珍玩中择一件，自第一日起随身。",
   ),
   "origin.locked": fixed(
     "⚓ That origin is still locked. You sail as the Free Trader this voyage.",
-    "⚓ 这位出身尚未解锁。本段航程你以自由商人身份启航。",
+    "⚓ 该船长出身尚未解锁。本段航程你以自由商人身份启航。",
   ),
   "origin.chosen": chosenOrigin(false),
   "origin.fleetChosen": chosenOrigin(true),
@@ -323,7 +318,6 @@ export const LOG_CATALOG = {
     "🪑 旧臣奉上 30 金币，归你个人所有。",
   ),
 
-  // barter
   "barter.ageTrader": msg(
     { reputation: num },
     (p) =>
@@ -384,7 +378,6 @@ export const LOG_CATALOG = {
   ),
   "barter.ended": fixed("⏭️ Barter ended", "⏭️ 易物已结束"),
 
-  // aid
   "aid.lentToYou": msg(
     { name: text, gold: num },
     (p) =>
@@ -453,7 +446,6 @@ export const LOG_CATALOG = {
     (p) => `💰 已结清对 ${p.name} 的借款：${p.gold} 金币`,
   ),
 
-  // market
   "market.tidewatch": fixed(
     "🌊 Tidewatch Alert: the harbor takes notice of a bustling crew! One more cargo lot joins the Port Purchase board, every round, for the rest of this voyage.",
     "🌊 潮讯：港口注意到来往繁忙的船队！本段航程余下的每个回合，港口采购板都会多出一批货物。",
@@ -497,7 +489,7 @@ export const LOG_CATALOG = {
   ),
   "market.batches": msg(
     { n: num },
-    (p) => `📊 Purchased ${p.n} cargo batch${p.n === 1 ? "" : "es"}`,
+    (p) => `📊 Purchased ${p.n} cargo lot${p.n === 1 ? "" : "s"}`,
     (p) => `📊 已购入 ${p.n} 批货物`,
   ),
   "market.farsight": msg(
@@ -555,11 +547,10 @@ export const LOG_CATALOG = {
   "market.ended": msg(
     { n: num },
     (p) =>
-      `✅ Port Purchase ended, bought ${p.n} batch${p.n === 1 ? "" : "es"}`,
+      `✅ Port Purchase ended, bought ${p.n} cargo lot${p.n === 1 ? "" : "s"}`,
     (p) => `✅ 港口采购结束，共购入 ${p.n} 批`,
   ),
 
-  // workers
   "workers.cantHire": fixed(
     "❌ Insufficient funds to hire artisans!",
     "❌ 资金不足，雇不起匠人！",
@@ -709,7 +700,6 @@ export const LOG_CATALOG = {
     (n) => `⚠️ 已无金币支付 ${n} 金币的船只维护费`,
   ),
 
-  // boons
   "boons.gold": gold(
     (n) => `💰 Boon applied: Gained ${n} Gold!`,
     (n) => `💰 福缘生效：获得 ${n} 金币！`,
@@ -842,7 +832,6 @@ export const LOG_CATALOG = {
     (p) => `🔄 已更换船只模块选项：新增 ${p.fresh} 个，保留上一批 ${p.kept} 个`,
   ),
 
-  // orders
   "orders.short": msg(
     { good, n: num },
     (p) => `❌ Inventory short! Need ${p.good}×${p.n}`,
@@ -1077,7 +1066,6 @@ export const LOG_CATALOG = {
       `⚖️ 朝廷征课在${portZh(p.port)}等候：${goodsZh(p.items)}，报酬 ${p.reward} 金币。请在结算前送达，否则考核失败。`,
   ),
 
-  // horizon: the temple, the chart and Tidings
   "temple.offer": fixed(
     "⛩️ The temple keeper sets a tray of jade before you, for a price that rises with each leg.",
     "⛩️ 庙祝在你面前摆出一盘玉制珍玩，价钱随航段递增。",
@@ -1284,7 +1272,6 @@ export const LOG_CATALOG = {
     (p) => `⚖️ 朝廷考核使本回合在${portZh(p.port)}等候。`,
   ),
 
-  // horizon: the Assessment
   "assessment.header": msg(
     { leg: num },
     (p) => `\n⚖️=== Imperial Assessment · Leg ${p.leg} ===`,
@@ -1405,7 +1392,6 @@ export const LOG_CATALOG = {
     "🪲 翠玉金蝉轻鸣：债主取走你手中的一切，航程以 0 金币继续。",
   ),
 
-  // lifecycle
   "round.header": msg(
     { round: num },
     (p) => `\n📊=== Round ${p.round} Summary ===`,

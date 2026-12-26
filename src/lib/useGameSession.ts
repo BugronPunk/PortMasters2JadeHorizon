@@ -23,10 +23,12 @@ import {
   createInitialGameState,
   normalizeHorizonFields,
   normalizeInventory,
+  isResumablePhase,
   normalizeWorkerRoster,
   type GameContext,
   type GameState,
 } from "@/lib/game/types";
+import { restoreBoonDraft } from "./game/engine/boons";
 import { normalizeSeal } from "@/lib/game/seals";
 import { clampAgeLenderRenown, clampAgeTraderTrades } from "@/lib/game/ages";
 import { renownStartingGoldBonus } from "@/lib/game/legacy";
@@ -74,7 +76,7 @@ type Action =
       seal?: number;
       dailyKey?: string | null;
     }
-  | { type: "SET_SAVING"; saving: boolean; at: number };
+  | { type: "SET_SAVING"; saving: boolean; at?: number };
 
 export function reducer(state: SessionState, action: Action): SessionState {
   switch (action.type) {
@@ -131,10 +133,82 @@ export function reducer(state: SessionState, action: Action): SessionState {
       return { ...state, game, logs, newLines };
     }
     case "SET_SAVING":
-      return { ...state, saving: action.saving, lastSavedAt: action.at };
+      return {
+        ...state,
+        saving: action.saving,
+        lastSavedAt: action.at ?? state.lastSavedAt,
+      };
     default:
       return state;
   }
+}
+
+export function restoreSavedGame(
+  raw: string,
+  ctx: GameContext,
+  room: Pick<
+    Awaited<ReturnType<typeof api.getGameState>>,
+    | "renownLevel"
+    | "difficulty"
+    | "mode"
+    | "solo"
+    | "seal"
+    | "dailyKey"
+    | "fleetActive"
+  >,
+): GameState {
+  const saved = JSON.parse(raw);
+  // An unreadable save must stay on the retry screen and never reach autosave.
+  if (
+    !Number.isSafeInteger(saved?.currentRound) ||
+    saved.currentRound < 1 ||
+    !Number.isFinite(saved.money) ||
+    !Number.isFinite(saved.score) ||
+    (!isResumablePhase(saved.phase) &&
+      ![0, "curio_draft", "endgame", "bankruptcy"].includes(saved.phase))
+  )
+    throw new Error("Invalid voyage checkpoint");
+
+  const { weavers, masterWeavers, sachetMakers, ...fields } = saved;
+  const game: GameState = { ...createInitialGameState(), ...fields };
+  game.workers = normalizeWorkerRoster(saved.workers, {
+    weavers,
+    masterWeavers,
+    sachetMakers,
+  });
+  game.inventory = normalizeInventory(saved.inventory);
+  for (const key of [
+    "purchasedCards",
+    "completedOrders",
+    "resourceCards",
+    "customerCards",
+    "revealedIntel",
+    "phase2DemandTags",
+    "debts",
+    "loansGiven",
+  ] as const) {
+    game[key] ??= [];
+    if (!Array.isArray(game[key])) throw new Error("Invalid voyage list");
+  }
+  game.modifierFlags ??= {};
+  game.totalOrdersCompleted ??= 0;
+  if (!Number.isFinite(game.otherCosts)) game.otherCosts = 0;
+  game.renownLevel = room.renownLevel;
+  game.saveRevision = (game.saveRevision ?? 0) + 1;
+  game.helperReputationEarned ??= 0;
+  game.ageLenderRenown = clampAgeLenderRenown(game.ageLenderRenown);
+  game.ageTraderTrades = clampAgeTraderTrades(game.ageTraderTrades);
+  game.voyageEpoch ??= 0;
+  game.difficulty = normalizeDifficulty(room.difficulty ?? game.difficulty);
+  normalizeHorizonFields(game, { ...room, seedBase: ctx.seedBase });
+  if (
+    game.phase === "chart" ||
+    game.originDraftResume === "chart" ||
+    (!game.gameOver && game.portOfCall && !game.chart)
+  )
+    ensureChart(game, ctx);
+  restoreBoonDraft(game);
+  return game;
 }
 
 function statusOf(roomId: string, game: GameState) {
@@ -188,14 +262,18 @@ export function useGameSession(
     () => ({ seedBase, chartSeedBase }),
     [seedBase, chartSeedBase],
   );
-  const [state, dispatch] = useReducer(reducer, {
-    game: createInitialGameState(),
-    logs: [],
-    newLines: [],
-    loaded: false,
-    saving: false,
-    lastSavedAt: null,
-  });
+  const [state, dispatch] = useReducer(
+    reducer,
+    undefined,
+    (): SessionState => ({
+      game: createInitialGameState(),
+      logs: [],
+      newLines: [],
+      loaded: false,
+      saving: false,
+      lastSavedAt: null,
+    }),
+  );
   const [loadFailure, setLoadFailure] = useState<{
     roomId: string;
     attempt: number;
@@ -233,60 +311,16 @@ export function useGameSession(
         if (!alive) return;
         clearTimeout(timeoutId);
         setLoadFailure(null);
-        if (raw) {
-          const game = JSON.parse(raw) as GameState;
-          game.purchasedCards = game.purchasedCards ?? [];
-          game.completedOrders = game.completedOrders ?? [];
-          game.resourceCards = game.resourceCards ?? [];
-          game.customerCards = game.customerCards ?? [];
-          game.equippedModules = game.equippedModules ?? [];
-          game.workers = normalizeWorkerRoster(
-            (game as unknown as { workers?: unknown }).workers,
-            game as unknown as {
-              weavers?: GameState["workers"]["weaver"];
-              masterWeavers?: GameState["workers"]["master"];
-              sachetMakers?: GameState["workers"]["sachet_maker"];
-            },
-          );
-          game.revealedIntel = game.revealedIntel ?? [];
-          game.phase2DemandTags = game.phase2DemandTags ?? [];
-          game.modifierFlags = game.modifierFlags ?? {};
-          game.activeBoonId = game.activeBoonId ?? null;
-          game.inventory = normalizeInventory(game.inventory);
-          game.boonChoices = game.boonChoices ?? [];
-          game.boonSwapUsed = game.boonSwapUsed ?? false;
-          game.moduleSwapUsed = game.moduleSwapUsed ?? false;
-          game.pirateAttackResolved = game.pirateAttackResolved ?? false;
-          game.escortHired = game.escortHired ?? false;
-          game.brokerTippedPirates = game.brokerTippedPirates ?? false;
-          game.debts = game.debts ?? [];
-          game.loansGiven = game.loansGiven ?? [];
-          game.defaultedDebt = game.defaultedDebt ?? false;
-          game.otherCosts = Number.isFinite(game.otherCosts)
-            ? game.otherCosts
-            : 0;
-          game.renownLevel = renownLevel;
-          game.saveRevision = (game.saveRevision ?? 0) + 1;
-          game.brokersFavorUsed = game.brokersFavorUsed ?? false;
-          game.helperReputationEarned = game.helperReputationEarned ?? 0;
-          game.ageLenderRenown = clampAgeLenderRenown(game.ageLenderRenown);
-          game.ageTraderTrades = clampAgeTraderTrades(game.ageTraderTrades);
-          game.voyageEpoch = game.voyageEpoch ?? 0;
-          game.difficulty = normalizeDifficulty(
-            roomDifficulty ?? game.difficulty,
-          );
-          normalizeHorizonFields(game, {
-            fleetActive,
-            mode: roomMode ?? voyageMode,
-            solo: roomSolo ?? voyageSolo,
-            seal: roomSeal ?? voyageSeal,
-            seedBase: ctx.seedBase,
-            dailyKey: roomDailyKey ?? voyageDailyKey,
-          });
-          // Restore a missing chart without reopening the phase or resetting
-          // the captain's committed Tiding or Temple services.
-          if (game.phase === "chart" || game.originDraftResume === "chart")
-            ensureChart(game, ctx);
+        const settings = {
+          mode: roomMode ?? voyageMode,
+          solo: roomSolo ?? voyageSolo,
+          seal: roomSeal ?? voyageSeal,
+          dailyKey: roomDailyKey === undefined ? voyageDailyKey : roomDailyKey,
+          difficulty: roomDifficulty,
+          renownLevel,
+        };
+        if (raw !== null) {
+          const game = restoreSavedGame(raw, ctx, { ...settings, fleetActive });
           const logs = recallLedger({
             roomId,
             userId,
@@ -310,14 +344,9 @@ export function useGameSession(
               : null,
             ctx,
             startingGoldBonus: renownStartingGoldBonus(renownLevel),
-            renownLevel,
+            ...settings,
             voyageEpoch: checkpoint?.voyageEpoch ?? 0,
-            difficulty: roomDifficulty,
-            mode: roomMode ?? voyageMode,
-            solo: roomSolo ?? voyageSolo,
             origin: roomOrigin ? normalizeOrigin(roomOrigin) : voyageOrigin,
-            seal: roomSeal ?? voyageSeal,
-            dailyKey: roomDailyKey ?? voyageDailyKey,
           });
         }
       } catch {
@@ -354,9 +383,7 @@ export function useGameSession(
   // snapshot cannot release a newer vote or announce the end of a voyage.
   const [savedSnapshot, setSavedSnapshot] = useState<GameState | null>(null);
   const saved = savedSnapshot === state.game;
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestGameRef = useRef(state.game);
-  const lastSavedAtRef = useRef(0);
   const dirtyRef = useRef(false);
 
   const saveCurrent = useCallback(async () => {
@@ -380,10 +407,8 @@ export function useGameSession(
     }
     if (latestGameRef.current !== saving) return false;
     dirtyRef.current = false;
-    const now = Date.now();
-    lastSavedAtRef.current = now;
     setSavedSnapshot(saving);
-    dispatch({ type: "SET_SAVING", saving: false, at: now });
+    dispatch({ type: "SET_SAVING", saving: false, at: Date.now() });
     return true;
   }, [roomId]);
 
@@ -393,7 +418,8 @@ export function useGameSession(
     const hadVote = !!latestGameRef.current.pendingReady;
     latestGameRef.current = state.game;
     dirtyRef.current = true;
-    dispatch({ type: "SET_SAVING", saving: true, at: lastSavedAtRef.current });
+    dispatch({ type: "SET_SAVING", saving: true });
+    let timer: ReturnType<typeof setTimeout>;
     const attempt = async () => {
       if (!active || !dirtyRef.current) return;
       try {
@@ -409,20 +435,19 @@ export function useGameSession(
           failure.en?.startsWith("Fleet transfers changed")
         ) {
           if (socket?.connected) socket.emit("fleet:state", { roomId });
-          saveTimer.current = setTimeout(attempt, 2000);
+          timer = setTimeout(attempt, 2000);
           return;
         }
         if (failure.status && failure.status < 500) {
           dispatch({
             type: "SET_SAVING",
             saving: false,
-            at: lastSavedAtRef.current,
           });
           return;
         }
         // Retry a transient outage even when the captain has no further
         // action to take (waiting on the crew, or at the end of a voyage).
-        saveTimer.current = setTimeout(attempt, 2000);
+        timer = setTimeout(attempt, 2000);
       }
     };
     const delay =
@@ -432,10 +457,10 @@ export function useGameSession(
       state.game._pendingDebtSettlements?.length
         ? 0
         : 700;
-    saveTimer.current = setTimeout(attempt, delay);
+    timer = setTimeout(attempt, delay);
     return () => {
       active = false;
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+      clearTimeout(timer);
     };
   }, [state.game, state.loaded, saveCurrent, socket, roomId]);
 

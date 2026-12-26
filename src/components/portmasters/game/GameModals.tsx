@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { tutorialSteps } from "@/lib/game/manual";
+import { guideText, tipsText, tutorialSteps } from "@/lib/game/manual";
 import type { Difficulty, VoyageMode } from "@/lib/game/difficulty";
 import {
   unlockedProducts,
@@ -50,23 +50,37 @@ import { BookOpen, CloudOff, Eye, Hourglass, Sparkles } from "lucide-react";
 export function TextModal({
   open,
   onOpenChange,
-  title,
-  icon,
-  text,
+  voyage: { difficulty, mode, solo },
+  tips = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  title: string;
-  icon: React.ReactNode;
-  text: string;
+  voyage: Pick<GameState, "difficulty" | "mode" | "solo">;
+  tips?: boolean;
 }) {
-  const { lead, pages } = useMemo(() => manualFromText(text), [text]);
+  const { locale } = useLocale();
+  const zh = locale === "zh";
+  const { lead, pages } = useMemo(
+    () =>
+      manualFromText(
+        (tips ? tipsText : guideText)(difficulty, mode, solo, locale),
+      ),
+    [tips, difficulty, mode, solo, locale],
+  );
   return (
     <ManualDialog
       open={open}
       onOpenChange={onOpenChange}
-      icon={icon}
-      title={title}
+      icon={tips ? "💡" : "📜"}
+      title={
+        tips
+          ? zh
+            ? "交易策略建议"
+            : "Trade Strategy Advice"
+          : zh
+            ? "航海指南"
+            : "Navigation Guide"
+      }
       lead={lead}
       pages={pages}
     />

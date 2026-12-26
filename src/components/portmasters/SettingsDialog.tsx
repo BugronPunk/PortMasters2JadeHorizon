@@ -193,7 +193,9 @@ export function SettingsDialog({
               <dl>
                 <Keys does={zh ? "下一步" : "Next step"} keys="Ctrl Enter" />
                 <Keys does={zh ? "保存" : "Save"} keys="Ctrl S" />
-                <Keys does={zh ? "重新开始" : "Restart"} keys="Ctrl R" />
+                {voyage.canRestart && (
+                  <Keys does={zh ? "重新开始" : "Restart"} keys="Ctrl R" />
+                )}
                 <Keys does={zh ? "指南" : "Guide"} keys="F1" />
               </dl>
             </section>

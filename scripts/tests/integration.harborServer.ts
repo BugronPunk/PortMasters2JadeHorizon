@@ -516,7 +516,7 @@ export async function verifyHarborServer(): Promise<boolean> {
       assertEqual(
         detail().inventory.Silk,
         10,
-        "only the lower edge of the 10–14 band travels",
+        "only the lower edge of the 10 to 14 band travels",
       );
       assertEqual(detail().inventory.Tea, 60, "60+ remains open");
       assertEqual(detail().money, 75, "Gold stays visible");

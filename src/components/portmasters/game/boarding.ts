@@ -42,8 +42,11 @@ export function mateAwaits(
   aboard: number,
   isHost: boolean,
   locale: Locale,
+  solo: boolean,
 ): string {
   const zh = locale === "zh";
+  if (solo)
+    return zh ? "正在准备启航，船长。" : "Preparing to set sail, Captain.";
   if (aboard < 2)
     return zh
       ? "船上还只有你一人。把港口代码告诉朋友吧。"

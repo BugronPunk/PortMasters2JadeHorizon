@@ -20,10 +20,9 @@ import {
   hireQuote,
   hireWorker,
   kilnDoubleChance,
-  startPhase2,
 } from "@/lib/game/engine";
 import { unlockedProducts, unlockedWorkerTypes } from "@/lib/game/pools";
-import type { GameContext, GameState, Worker } from "@/lib/game/types";
+import type { GameState, Worker } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
 import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
@@ -44,13 +43,11 @@ function recipeText(good: string, locale: Locale) {
 
 export function WorkerMgmt({
   game,
-  ctx,
   act,
   phaseSync,
   members,
 }: {
   game: GameState;
-  ctx: GameContext;
   act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
@@ -143,7 +140,7 @@ export function WorkerMgmt({
               ? "管理完毕，继续"
               : "Continue to trade"
         }
-        onConfirm={() => phaseSync.markReady((g, l) => startPhase2(g, ctx, l))}
+        onConfirm={() => phaseSync.markReady()}
       />
     </div>
   );

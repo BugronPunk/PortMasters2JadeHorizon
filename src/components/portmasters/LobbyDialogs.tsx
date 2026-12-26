@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useLocale, tn } from "@/lib/i18n";
+import { useLocale, tn, type Locale } from "@/lib/i18n";
 import { translate, uiString, type UIKey } from "@/lib/i18n/strings";
 import { CaptainLegacyCard } from "./CaptainLegacyCard";
 import { DailyBoard } from "./DailyBoard";
@@ -727,11 +727,45 @@ export function LegacyDialog({
   );
 }
 
-export type CheckInResult = {
-  tone: "gold" | "rose";
-  title: string;
-  text: string;
-};
+export type CheckInResult = "already" | "level" | "claimed" | "failed";
+
+export function checkInView(
+  status: CheckInStatus,
+  result: CheckInResult | undefined,
+  locale: Locale,
+) {
+  const t = translate(locale);
+  // The counter rolls to zero on day seven. The next cycle opens at midnight.
+  const claimed =
+    status.claimedThisCycle ||
+    (status.canClaimToday ? 0 : status.rewards.length);
+  const today = status.canClaimToday ? status.currentDay : null;
+  if (!result) return { claimed, today };
+  if (result === "failed")
+    return {
+      claimed,
+      today,
+      title: t("check_in_failed"),
+      text: t("check_in_failed_desc"),
+    };
+  if (result === "already")
+    return {
+      claimed,
+      today,
+      title: t("already_checked_in"),
+      text: t("come_back_tomorrow"),
+    };
+  const xp = status.rewards[claimed - 1];
+  return {
+    claimed,
+    today,
+    title:
+      locale === "zh"
+        ? `第 ${claimed} 天已领取：名望经验 +${xp}`
+        : `Day ${claimed} claimed: +${xp} Renown XP`,
+    text: result === "level" ? t("level_up") : t("fair_winds_greeting"),
+  };
+}
 
 export function CheckInDialog({
   open,
@@ -744,7 +778,7 @@ export function CheckInDialog({
 }: WindowProps & {
   checkIn: CheckInStatus | null | undefined;
   claiming: boolean;
-  result: CheckInResult | null;
+  result?: CheckInResult;
   onRetry: () => void;
   onClaim: () => void;
 }) {
@@ -776,7 +810,7 @@ export function CheckInDialog({
       </Dialog>
     );
   }
-  const today = checkIn.currentDay;
+  const { claimed, today, title, text } = checkInView(checkIn, result, locale);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -792,18 +826,19 @@ export function CheckInDialog({
           <ol className="pm-week">
             {checkIn.rewards.map((xp, i) => {
               const day = i + 1;
-              const claimed = day <= checkIn.claimedThisCycle;
-              const isToday = day === today && !claimed;
+              const collected = day <= claimed;
               return (
                 <li
                   key={day}
-                  data-day={claimed ? "claimed" : isToday ? "today" : "ahead"}
+                  data-day={
+                    collected ? "claimed" : day === today ? "today" : "ahead"
+                  }
                 >
                   <span>{zh ? `第${day}天` : `Day ${day}`}</span>
                   <Picto glyph="⭐" />
                   <strong className="pm-num">+{xp}</strong>
                   <span>
-                    {claimed ? (zh ? "已领" : "Claimed") : zh ? "经验" : "XP"}
+                    {collected ? (zh ? "已领" : "Claimed") : zh ? "经验" : "XP"}
                   </span>
                 </li>
               );
@@ -811,8 +846,11 @@ export function CheckInDialog({
           </ol>
           <div aria-live="polite">
             {result ? (
-              <Notice tone={result.tone} title={result.title}>
-                {result.text}
+              <Notice
+                tone={result === "failed" ? "rose" : "gold"}
+                title={title}
+              >
+                {text}
               </Notice>
             ) : (
               <p className="pm-serif text-center text-lg text-muted-foreground short:hidden">
@@ -834,7 +872,7 @@ export function CheckInDialog({
               ? zh
                 ? "领取中…"
                 : "Claiming…"
-              : checkIn.canClaimToday
+              : today !== null
                 ? zh
                   ? `领取第 ${today} 天：名望经验 +${checkIn.rewards[today - 1]}`
                   : `Claim Day ${today}: +${checkIn.rewards[today - 1]} Renown XP`

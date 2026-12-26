@@ -33,7 +33,6 @@ import {
   type CaptainLegacySummary,
 } from "@/lib/game/legacy";
 import { dailyDateLabel } from "@/lib/game/daily";
-import { guideText } from "@/lib/game/manual";
 import type { CheckInStatus } from "@/lib/game/checkin";
 import { skyOver } from "@/lib/seaView";
 import { useUtcDay } from "@/lib/useUtcDay";
@@ -83,11 +82,9 @@ export function Lobby({
   const [reward, setReward] = useState<{
     day: string;
     status: CheckInStatus | null;
+    result?: CheckInResult;
   }>();
   const [claiming, setClaiming] = useState(false);
-  const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(
-    null,
-  );
   const [daily, setDaily] = useState<DailyResponse | null>(null);
   const [dailyBusy, setDailyBusy] = useState(false);
 
@@ -259,32 +256,22 @@ export function Lobby({
   async function claimCheckIn() {
     if (!checkIn?.canClaimToday || claiming) return;
     setClaiming(true);
-    setCheckInResult(null);
+    setReward({ day, status: checkIn });
     try {
-      const res = await api.checkIn();
-      setLegacy(res.legacy);
-      setReward({ day, status: res.checkIn });
-      if (res.claimed) {
-        setCheckInResult({
-          tone: "gold",
-          title: zh
-            ? `第 ${res.day} 天已领取：名望经验 +${res.xpGained}`
-            : `Day ${res.day} claimed: +${res.xpGained} Renown XP`,
-          text: res.leveledUp ? t("level_up") : t("fair_winds_greeting"),
-        });
-      } else {
-        setCheckInResult({
-          tone: "gold",
-          title: t("already_checked_in"),
-          text: t("come_back_tomorrow"),
-        });
-      }
-    } catch {
-      setCheckInResult({
-        tone: "rose",
-        title: t("check_in_failed"),
-        text: t("check_in_failed_desc"),
+      const {
+        legacy,
+        checkIn: status,
+        claimed,
+        leveledUp,
+      } = await api.checkIn();
+      setLegacy(legacy);
+      setReward({
+        day,
+        status,
+        result: !claimed ? "already" : leveledUp ? "level" : "claimed",
       });
+    } catch {
+      setReward({ day, status: checkIn, result: "failed" });
     } finally {
       setClaiming(false);
     }
@@ -416,7 +403,7 @@ export function Lobby({
   );
 
   function openCheckIn() {
-    setCheckInResult(null);
+    if (reward?.result) setReward({ day: reward.day, status: reward.status });
     setDialog("checkin");
   }
 
@@ -689,9 +676,7 @@ export function Lobby({
 
       <TextModal
         {...windowProps("guide")}
-        title={zh ? "航海指南" : "Navigation Guide"}
-        icon="📜"
-        text={guideText("open_waters", "horizon", false, locale)}
+        voyage={{ difficulty: "open_waters", mode: "horizon", solo: false }}
       />
 
       <ChartHarborDialog
@@ -718,7 +703,7 @@ export function Lobby({
         {...windowProps("checkin")}
         checkIn={checkIn}
         claiming={claiming}
-        result={checkInResult}
+        result={reward?.result}
         onRetry={() => setReward(undefined)}
         onClaim={() => void claimCheckIn()}
       />

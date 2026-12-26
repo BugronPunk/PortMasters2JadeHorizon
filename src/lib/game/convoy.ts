@@ -59,21 +59,17 @@ export function computeAcceptedContribution(
   return Math.min(requestedAmount, remainingInTarget, remainingForContributor);
 }
 
-export function settlementRateFor(
-  outcome: VentureOutcome,
-  payoutMultiplier = CONVOY_VENTURE_PAYOUT_MULTIPLIER,
-): number {
-  if (outcome === "filled") return payoutMultiplier;
-  if (outcome === "failed") return CONVOY_VENTURE_FAILURE_REFUND_RATE;
-  return 1;
-}
-
 export function computeSettlements(
   contributions: VentureContributions,
   outcome: VentureOutcome,
-  payoutMultiplier?: number,
+  payoutMultiplier = CONVOY_VENTURE_PAYOUT_MULTIPLIER,
 ): VentureSettlement[] {
-  const rate = settlementRateFor(outcome, payoutMultiplier);
+  const rate =
+    outcome === "filled"
+      ? payoutMultiplier
+      : outcome === "failed"
+        ? CONVOY_VENTURE_FAILURE_REFUND_RATE
+        : 1;
   return Object.entries(contributions).map(([userId, c]) => ({
     userId,
     name: c.name,
@@ -99,10 +95,10 @@ export function ventureAnnouncementFor(
   payoutMultiplier = CONVOY_VENTURE_PAYOUT_MULTIPLIER,
 ): string {
   if (outcome === "filled") {
-    return `⚓ A Convoy Venture filled! Every contributor is paid ${payoutMultiplier} times their share. This harbor's one Convoy Venture chance for this voyage has now been used.`;
+    return `⚓ A Convoy Venture filled! Each payout is ${payoutMultiplier} times the stake, rounded to the nearest Gold with halves rounded up. No other venture can fill this voyage.`;
   }
   if (outcome === "failed") {
-    return `⚓ A Convoy Venture missed its deadline. Every contributor gets back a partial refund.`;
+    return `⚓ A Convoy Venture missed its deadline. Each contributor gets half their stake back, rounded up to a whole Gold.`;
   }
   return `⚓ A Convoy Venture was canceled: another venture in the harbor already claimed this voyage's one chance. Every contributor gets back their full stake.`;
 }

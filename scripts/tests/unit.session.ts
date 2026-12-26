@@ -1,8 +1,14 @@
+import { throws } from "node:assert/strict";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
-import { reducer, type SessionState } from "../../src/lib/useGameSession";
-import { restoredTransition } from "../../src/lib/usePhaseSync";
 import {
+  reducer,
+  restoreSavedGame,
+  type SessionState,
+} from "../../src/lib/useGameSession";
+import { readyTransition } from "../../src/lib/usePhaseSync";
+import {
+  activeChartTrait,
   beginVoyage,
   chartOptions,
   finishSettlement,
@@ -27,11 +33,6 @@ import {
   whatComesNext,
 } from "../../src/components/portmasters/game/steps";
 
-// assertEqual compares with !==, which for two array literals is always
-// "not equal" regardless of contents (different references). newLines is
-// exactly the kind of ordered sequence assertArrayEqual (which sorts
-// before comparing) shouldn't be trusted for either, so this is a plain
-// order sensitive equality check instead.
 function assertLinesEqual(actual: LogLine[], expected: LogLine[], msg: string) {
   assert(
     JSON.stringify(actual) === JSON.stringify(expected),
@@ -55,6 +56,87 @@ function freshState(): SessionState {
     lastSavedAt: null,
   };
 }
+
+suite("save recovery");
+
+const room = {
+  mode: "horizon",
+  difficulty: "open_waters",
+  renownLevel: 20,
+  fleetActive: false,
+} as const;
+
+test("a lost chart restores the port effect after departure without a second visit", () => {
+  const game = createInitialGameState(0, 20, 0, "open_waters", room);
+  game.phase = 2;
+  game.portOfCall = "Xiamen Port";
+  game.route = [{ round: 1, port: game.portOfCall }];
+  const loaded = restoreSavedGame(
+    JSON.stringify(game),
+    { seedBase: "passage" },
+    room,
+  );
+  assertEqual(
+    activeChartTrait(loaded),
+    "pirate_waters",
+    "restored raid and payout effect",
+  );
+  assertEqual(loaded.phase, 2, "still taking orders");
+  assertEqual(loaded.route.length, 1, "no second stop");
+});
+
+test("an invalid draft cannot lock a returning player into an obsolete vote", () => {
+  const game = createInitialGameState();
+  game.phase = 5;
+  game.pendingReady = { round: 1, phase: "5", boonId: "removed" };
+  const loaded = restoreSavedGame(
+    JSON.stringify({ ...game, boonChoices: [{ id: "removed" }] }),
+    { seedBase: "draft" },
+    room,
+  );
+  assertEqual(loaded.boonChoices.length, 3, "three valid opening choices");
+  assertEqual(loaded.pendingReady, undefined, "a new choice is required");
+});
+
+test("a legacy roster and missing counters survive a save migration", () => {
+  const old = {
+    currentRound: 2,
+    phase: 2,
+    money: 30,
+    score: 21,
+    inventory: { Tea: 5 },
+    weavers: [{ task: null, producedCount: 4, isSkilled: true }],
+  };
+  const loaded = restoreSavedGame(
+    JSON.stringify(old),
+    { seedBase: "legacy" },
+    room,
+  );
+  assertEqual(loaded.workers.weaver[0]?.producedCount, 4, "existing artisan");
+  assert(!("weavers" in loaded), "stale roster removed");
+  assertEqual(loaded.inventory.Hemp, 0, "no duplicate founding stock");
+  assertEqual(
+    loaded.totalOrdersCompleted,
+    0,
+    "future deliveries can count toward a milestone",
+  );
+  assertEqual(loaded.money, 30, "no new starting purse");
+});
+
+test("a corrupt checkpoint cannot turn into an autosaved new voyage", () => {
+  const game = createInitialGameState();
+  for (const raw of [
+    null,
+    {},
+    { ...game, money: null },
+    { ...game, phase: "missing" },
+    { ...game, debts: "lost" },
+  ]) {
+    throws(() =>
+      restoreSavedGame(JSON.stringify(raw), { seedBase: "broken" }, room),
+    );
+  }
+});
 
 suite("voyage navigation");
 
@@ -329,15 +411,26 @@ for (const [phase, next] of [
     g.pendingReady = { phase, round: 1, boonId };
     const loaded: typeof g = JSON.parse(JSON.stringify(g));
     assertEqual(
-      restoredTransition({ ...loaded, currentRound: 2 }, ctx),
+      readyTransition({ ...loaded, currentRound: 2 }, ctx),
       null,
       "stale vote",
     );
-    const transition = restoredTransition(loaded, ctx);
+    const solo = { ...structuredClone(g), solo: true, pendingReady: undefined };
+    const immediate = readyTransition(solo, ctx, boonId);
+    assert(immediate !== null, "solo transition available");
+    immediate(solo, []);
+    assertEqual(
+      String(solo.phase),
+      phase === "1" ? "worker_mgmt" : next,
+      "solo step",
+    );
+    if (phase === "5")
+      assertEqual(solo.activeBoonId, boonId, "solo Boon retained");
+    const transition = readyTransition(loaded, ctx);
     assert(transition !== null, "saved vote restored");
     transition(loaded, []);
     assertEqual(String(loaded.phase), next, "one step");
-    assertEqual(restoredTransition(loaded, ctx), null, "cannot apply again");
+    assertEqual(readyTransition(loaded, ctx), null, "cannot apply again");
     if (phase === "5")
       assertEqual(loaded.activeBoonId, boonId, "second Boon retained");
     if (phase === "barter")

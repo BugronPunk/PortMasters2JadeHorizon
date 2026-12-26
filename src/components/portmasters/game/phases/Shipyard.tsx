@@ -16,12 +16,11 @@ import {
   moduleSlots,
   moduleSwapFreshCount,
   shipUpgradePrice,
-  skipUpgrade,
   startModuleDrafting,
   swapModuleChoices,
   upgradeShip,
 } from "@/lib/game/engine";
-import type { GameContext, GameState } from "@/lib/game/types";
+import type { GameState } from "@/lib/game/types";
 import { useLocale, tn } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { joinPoolLines, modulePoolLines } from "@/lib/i18n/draftPoolText";
@@ -45,13 +44,11 @@ const LEVELS = [1, 2, 3];
 
 export function Shipyard({
   game,
-  ctx,
   act,
   phaseSync,
   members,
 }: {
   game: GameState;
-  ctx: GameContext;
   act: Act;
   phaseSync: PhaseSync;
   members: PublicUser[];
@@ -326,7 +323,7 @@ export function Shipyard({
               ? "继续航程"
               : "Continue the voyage"
         }
-        onConfirm={() => phaseSync.markReady((g, l) => skipUpgrade(g, l, ctx))}
+        onConfirm={() => phaseSync.markReady()}
       />
     </div>
   );

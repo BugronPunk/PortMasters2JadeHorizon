@@ -737,7 +737,44 @@ test("guide, tips and tutorial match each voyage and stay in their selected lang
             !solo,
             label,
           );
+          const chinese = locale === "zh";
+          const clay = chinese
+            ? "瓷土（8 至 12💰）"
+            : "Porcelain Clay (8 to 12💰)";
+          const jeweler = chinese
+            ? "珠宝匠（每回合 24 金币）可制作珠链"
+            : "Jeweler (24 Gold per round) can make Pearl String";
+          assertEqual(
+            guide.includes(clay),
+            difficulty !== "fair_winds" || mode === "horizon",
+            label,
+          );
+          assertEqual(
+            guide.includes(jeweler),
+            difficulty !== "fair_winds",
+            label,
+          );
+          assertEqual(
+            guide.includes(chinese ? "「报价给」" : '"Offer it to"'),
+            !solo,
+            label,
+          );
           if (mode !== "horizon") continue;
+          const assessment =
+            (chinese ? zh : en).find((step) => step.title.startsWith("⚖️"))
+              ?.content ?? "";
+          assert(/Imperial Clerk.*15%|朝廷书吏.*15%/.test(assessment), label);
+          assert(/Dragon King.*50 Gold|龙王.*50 金币/.test(assessment), label);
+          assert(
+            guide.includes(
+              chinese ? "先将增减额向下取整" : "before adding or subtracting",
+            ),
+            label,
+          );
+          assert(
+            guide.includes(chinese ? "每件成品售价" : "VAT per finished item"),
+            label,
+          );
           for (const trait of Object.values(CHART_TRAIT_INFO)) {
             const desc = locale === "en" ? trait.desc : trait.descZh;
             assert(!!desc && guide.includes(desc), `${label}: ${trait.name}`);

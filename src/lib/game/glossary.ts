@@ -83,7 +83,7 @@ export const GLOSSARY: Record<string, string> = {
     "Raises your module slots and gives a flat discount on freight costs. Upgraded at the Shipyard.",
   Wages:
     "What your hired artisans cost per round, paid at Settlement whether they produced anything or not.",
-  Boon: "A personal bonus drafted each round. Choose from up to three options, or four with the Incense Clock. The Ministry of Rites can cancel the draft. The Wind Keeper carries a boon into the next round.",
+  Boon: "A personal bonus drafted each round. Choose from up to three options, or four with the Incense Clock. The Ministry of Rites can cancel the draft. The Wind Keeper carries a Boon into the next round unless the Ministry forbids it. Instant Gold pays only once.",
   "Trade Line":
     "In Horizon, equipped modules, curios aboard and all active boons count toward their lines. Two pieces unlock the first bonus and three the capstone. The Silk Heiress needs one fewer for each Loom bonus.",
   Module:
@@ -99,16 +99,16 @@ export const GLOSSARY: Record<string, string> = {
   "Horizon Voyage":
     "A voyage in legs, each ending with an Imperial Assessment. Earlier passes may offer a Jade Curio. Passing the final Assessment earns a Reputation bonus.",
   "Captain Origin":
-    "Who a captain is before the voyage begins: a starting loadout plus one lasting rule, chosen before Set Sail and kept for the whole voyage. Each captain picks their own, and some origins unlock as Renown grows.",
-  Leg: "One stretch of a Horizon Voyage. Each leg ends on an Imperial Assessment, and most legs open new goods, ports, and artisans when they begin.",
+    "Your starting loadout and special rules for the voyage. Renown unlocks more Origins. Choose before sailing, except on a Daily Voyage where your Origin is assigned.",
+  Leg: "One stretch of a Horizon Voyage. Every leg ends with an Imperial Assessment. Each leg after the first opens new goods, ports and artisans.",
   "Imperial Assessment":
     "A demand checked at the end of a Horizon leg, right after wages and maintenance. Tribute asks for Gold, a Levy asks for goods delivered to a named port, and a Feat asks for completed orders or Gold held. A failed Assessment either impounds the ship or leaves you Under Watch, depending on the waters. On Fair Winds, a failed final Assessment only forgoes the Emperor's commendation.",
   Tribute:
     "An Imperial Assessment that asks for a set amount of Gold. It is taken only if you can pay it in full.",
   Levy: "Deliver the designated order at the Assessment port, free of VAT. You must also cover any arrears and Dragon King toll.",
-  Feat: "An Imperial Assessment of the round itself: complete a set number of trade orders, or hold a set amount of Gold once the wages and maintenance for the round are paid.",
+  Feat: "Complete the required orders this round or hold the required Gold. Both checks come after wages, maintenance, Tribute arrears and Dragon King tolls. You keep the Gold required for a holding Feat.",
   Edict:
-    "A rule announced with an Imperial Assessment and held for that whole round. An Edict can double freight or VAT, shrink the market, forbid escorts, reduce payouts on Silk orders, or cancel the boon draft. No Edict binds the Uncrowned Emperor.",
+    "A rule announced with an Imperial Assessment and held for that whole round. An Edict can double freight or VAT, shrink the market, forbid escorts, reduce payouts on orders for Silk, Cotton Clothes, Brocade or Sachet, or cancel the boon draft. No Edict binds the Uncrowned Emperor.",
   Burden:
     "A lasting drawback carried after a failed Assessment or a hard bargain at sea, until an Assessment, a Temple rite, or a Tiding lifts it. The three are Under Watch, Owed a Favor, and Ill Repute. No Assessment lifts one from the Exiled Minister.",
   "Jade Curios":
@@ -133,7 +133,7 @@ export const GLOSSARY: Record<string, string> = {
   "Emperor's Mandate":
     "A large imperial commission dealt to every captain on the same round of Open Waters or Monsoon Season. Exempt from VAT.",
   "Broker's Favor":
-    "From Renown Level 5, once per voyage, summon a guaranteed buyer during Trade Transaction for any good in your hold. The Broker takes a commission that grows with the ask.",
+    "From Renown Level 5, once per voyage, summon a guaranteed buyer during Trade Transaction for any good in your hold. Calling the buyer spends the Favor. Pay the commission only when you fill the order.",
   Guaranteed:
     "An order backed by a Broker's Whisper you gathered earlier this round, guaranteed to appear on your board.",
 };

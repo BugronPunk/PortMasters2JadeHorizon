@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ITEM_NAMES_ZH, countedGood } from "@/lib/game/constants";
-import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
+import { getOwnedAmount } from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
 import type { PublicUser } from "@/lib/api";
@@ -318,9 +318,7 @@ export function BarterPhase({
         phaseSync={phaseSync}
         members={members}
         idleLabel={zh ? "易物结束" : "Finish barter"}
-        onConfirm={() =>
-          phaseSync.markReady((g, l) => completeBarterPhase(g, [], l))
-        }
+        onConfirm={() => phaseSync.markReady()}
       />
     </div>
   );

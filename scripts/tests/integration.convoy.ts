@@ -2,25 +2,22 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConvoyVenturesSection } from "../../src/components/portmasters/game/ConvoyVentures";
 import { guideText } from "../../src/lib/game/manual";
-import type { LogLine } from "../../src/lib/game/logEntry";
+import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   computeAcceptedContribution,
   computeSettlements,
   computeVentureDeadlineBounds,
   parseVentureContributions,
-  settlementRateFor,
   ventureAnnouncementFor,
   ventureTotal,
   type VentureContributions,
 } from "../../src/lib/game/convoy";
 import { localizeServerText } from "../../src/lib/i18n/serverText";
 import {
-  CONVOY_VENTURE_FAILURE_REFUND_RATE,
   CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
   CONVOY_VENTURE_MAX_ROUNDS_AHEAD,
   CONVOY_VENTURE_MIN_ROUNDS_AHEAD,
-  CONVOY_VENTURE_PAYOUT_MULTIPLIER,
 } from "../../src/lib/game/constants";
 import { roundsFor, type Difficulty } from "../../src/lib/game/difficulty";
 import {
@@ -62,143 +59,62 @@ test("malformed input degrades to an empty map instead of throwing", () => {
   }
 });
 
-suite(
-  "Convoy Ventures: the overflow cap never lets a venture take more than it needs",
-);
+suite("Convoy Venture contributions");
 
-test("a contribution under the remaining amount is accepted in full", () => {
-  assertEqual(
-    computeAcceptedContribution(0, 150, 90, 0, 1),
-    90,
-    "first contribution, well under target",
-  );
-  assertEqual(
-    computeAcceptedContribution(90, 150, 40, 90, 1),
-    40,
-    "second contribution, still under target",
-  );
-});
-
-test("a contribution that would overshoot is capped to exactly what's needed", () => {
-  assertEqual(
-    computeAcceptedContribution(90, 150, 100, 90, 1),
-    60,
-    "only the remaining 60 is ever accepted, not the full 100 requested",
-  );
-});
-
-test("a venture already at or past target accepts nothing further", () => {
-  assertEqual(
-    computeAcceptedContribution(150, 150, 50, 0, 1),
-    0,
-    "exactly at target: nothing more can be accepted",
-  );
-  assertEqual(
-    computeAcceptedContribution(200, 150, 50, 0, 1),
-    0,
-    "somehow past target: still nothing accepted, never negative",
-  );
-});
-
-suite(
-  "Convoy Ventures: no single captain can ever fund more than their own share of a venture, alone",
-);
-
-test("a solo captain's own contribution is capped well short of the full target, even when they ask for the whole thing at once", () => {
-  const target = 200;
-  const soloAttempt = computeAcceptedContribution(
-    0,
-    target,
-    target, // asks to fund the entire venture in one shot
-    0,
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  assert(
-    soloAttempt < target,
-    `a solo captain's accepted contribution (${soloAttempt}) must be strictly less than the full target (${target})`,
-  );
-  assertEqual(
-    soloAttempt,
-    Math.ceil(target * CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE),
-    "capped at exactly the documented share of the target",
-  );
-});
-
-test("that same captain, having already hit their own share cap, can add nothing further, even if the venture overall still has room", () => {
-  const target = 200;
-  const cap = Math.ceil(target * CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE);
-  const second = computeAcceptedContribution(
-    cap, // room total so far is just this captain's own capped contribution
-    target,
-    50,
-    cap, // this captain has already put in exactly their own cap
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  assertEqual(
-    second,
-    0,
-    "a captain already at their own share cap is refused further, regardless of how much room the venture itself still has",
-  );
-});
-
-test("a genuine second, different captain can still fund the rest, since the cap is per contributor, not on the venture as a whole", () => {
-  const target = 200;
-  const capA = Math.ceil(target * CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE);
-  const acceptedFromB = computeAcceptedContribution(
-    capA,
-    target,
-    target, // captain B also asks for the whole remainder
-    0, // captain B has contributed nothing yet
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  assertEqual(
-    acceptedFromB,
-    target - capA,
-    "a different captain, starting fresh, can fund exactly whatever's left, filling the venture",
-  );
-});
-
-test("two captains splitting evenly can always reach an odd target exactly, the per contributor cap rounds up rather than down for this reason", () => {
-  const oddTargets = [151, 199, 1999];
-  for (const target of oddTargets) {
-    const cap = Math.ceil(target * CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE);
-    assert(
-      cap * 2 >= target,
-      `target ${target}: two captains each capped at ${cap} must have enough combined room to reach it (${cap * 2} < ${target} would make this venture impossible to ever fill)`,
+test("requested Gold is limited by the remaining target", () => {
+  for (const [total, requested, accepted] of [
+    [0, 90, 90],
+    [90, 40, 40],
+    [90, 100, 60],
+    [150, 50, 0],
+    [200, 50, 0],
+  ]) {
+    assertEqual(
+      computeAcceptedContribution(total, 150, requested, total, 1),
+      accepted,
+      `request ${requested} at ${total}`,
     );
   }
 });
 
-test("two captains can fill a target that neither can fill alone", () => {
-  const target = 200;
-  let total = 0;
-  const acceptedA = computeAcceptedContribution(
-    total,
-    target,
-    100,
-    0,
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  total += acceptedA;
-  const acceptedB = computeAcceptedContribution(
-    total,
-    target,
-    100,
-    0,
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  total += acceptedB;
+test("a captain's earlier payments count toward the same cap", () => {
+  const share = CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE;
   assertEqual(
-    total,
-    target,
-    "together, two genuinely different captains still reach the target exactly",
+    computeAcceptedContribution(0, 200, 200, 0, share),
+    100,
+    "one captain",
   );
-  assert(acceptedA < target, "captain A alone never reached the full target");
-  assert(acceptedB < target, "captain B alone never reached the full target");
-  assert(acceptedA > 0 && acceptedB > 0, "both captains contributed");
+  assertEqual(
+    computeAcceptedContribution(80, 200, 60, 70, share),
+    30,
+    "top up",
+  );
+  assertEqual(
+    computeAcceptedContribution(100, 200, 50, 100, share),
+    0,
+    "cap reached",
+  );
 });
 
-suite("Convoy Ventures: settlement payouts match the documented rates exactly");
+test("two captains can fill odd and even targets", () => {
+  for (const target of [150, 151, 199, 200, 1999, 2000]) {
+    const take = (current: number) =>
+      computeAcceptedContribution(
+        current,
+        target,
+        target,
+        0,
+        CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
+      );
+    const a = take(0);
+    const b = take(a);
+    assertEqual(a, Math.ceil(target / 2), "first captain");
+    assertEqual(b, Math.floor(target / 2), "second captain");
+    assertEqual(a + b, target, "total");
+  }
+});
+
+suite("Convoy Venture settlements");
 
 test("a saved venture keeps its posted rate in payouts and both announcements", () => {
   const stake = { a: { name: "A", amount: 74 } };
@@ -222,109 +138,76 @@ test("a saved venture keeps its posted rate in payouts and both announcements", 
   assert(localizeServerText(message, "zh").includes("1.25 倍"), "Chinese rate");
 });
 
-test("filled pays out CONVOY_VENTURE_PAYOUT_MULTIPLIER times each contributor's own stake", () => {
+const stakes: VentureContributions = {
+  first: { name: "An", amount: 75 },
+  second: { name: "Bo", amount: 75 },
+};
+
+test("a filled venture rounds each payment before summing", () => {
+  const payments = computeSettlements(stakes, "filled");
+  assertEqual(payments.length, 2, "two receipts");
+  for (const payment of payments)
+    assertEqual(payment.amount, 113, payment.userId);
+  assertEqual(ventureTotal(stakes), 150, "unchanged principal");
   assertEqual(
-    settlementRateFor("filled"),
-    CONVOY_VENTURE_PAYOUT_MULTIPLIER,
-    "filled rate matches the constant",
-  );
-  const contributions: VentureContributions = {
-    a: { name: "A", amount: 90 },
-    b: { name: "B", amount: 60 },
-  };
-  const settlements = computeSettlements(contributions, "filled");
-  const a = settlements.find((s) => s.userId === "a");
-  const b = settlements.find((s) => s.userId === "b");
-  assertEqual(
-    a?.amount,
-    Math.round(90 * CONVOY_VENTURE_PAYOUT_MULTIPLIER),
-    "A's payout is exactly 90 times the multiplier",
-  );
-  assertEqual(
-    b?.amount,
-    Math.round(60 * CONVOY_VENTURE_PAYOUT_MULTIPLIER),
-    "B's payout is exactly 60 times the multiplier",
+    payments[0].amount + payments[1].amount,
+    226,
+    "two 112.5 Gold payments",
   );
 });
 
-test("failed refunds only CONVOY_VENTURE_FAILURE_REFUND_RATE of each contributor's own stake", () => {
-  assertEqual(
-    settlementRateFor("failed"),
-    CONVOY_VENTURE_FAILURE_REFUND_RATE,
-    "failed rate matches the constant",
-  );
-  const contributions: VentureContributions = { d: { name: "D", amount: 50 } };
-  const settlements = computeSettlements(contributions, "failed");
-  assertEqual(
-    settlements[0].amount,
-    Math.round(50 * CONVOY_VENTURE_FAILURE_REFUND_RATE),
-    "partial refund, not the full stake",
+test("a missed deadline rounds each refund up, even on one Gold", () => {
+  const en = ventureAnnouncementFor("failed");
+  const zh = localizeServerText(en, "zh");
+  assert(en.includes("half their stake") && en.includes("rounded up"), en);
+  assert(zh.includes("一半本金") && zh.includes("向上取整"), zh);
+  for (const [amount, refund] of [
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [50, 25],
+    [75, 38],
+  ]) {
+    const [payment] = computeSettlements(
+      { a: { name: "An", amount } },
+      "failed",
+    );
+    assertEqual(payment.amount, refund, `refund for ${amount}`);
+    const g = createInitialGameState();
+    const logs: LogLine[] = [];
+    contributeToVenture(g, amount, logs);
+    receiveVentureSettlement(g, payment.amount, logs, "failed");
+    assertEqual(g.money, 100 - amount + refund, "purse");
+    assert(
+      renderLog(logs.at(-1)!, "en").endsWith(". Refund: " + refund + " Gold"),
+      "refund receipt",
+    );
+    assert(
+      renderLog(logs.at(-1)!, "zh").endsWith("。退回：" + refund + " 金币"),
+      "退款记录",
+    );
+  }
+});
+
+test("cancellation returns each full stake", () => {
+  for (const payment of computeSettlements(stakes, "destroyed"))
+    assertEqual(payment.amount, 75, payment.userId);
+  const notice = ventureAnnouncementFor("destroyed");
+  assert(
+    localizeServerText(notice, "zh").includes("全部本金"),
+    "full refund notice",
   );
 });
 
-test("destroyed refunds every contributor their full original stake, untouched", () => {
-  assertEqual(
-    settlementRateFor("destroyed"),
-    1,
-    "destroyed rate is exactly 1, no penalty and no bonus",
-  );
-  const contributions: VentureContributions = { d: { name: "D", amount: 80 } };
-  const settlements = computeSettlements(contributions, "destroyed");
-  assertEqual(
-    settlements[0].amount,
-    80,
-    "full stake back, not the harsher failed rate",
+suite("Convoy Venture deadlines");
+
+test("the posted deadline includes the final day for contributions", () => {
+  const message = "⚓ 安 posted a Convoy Venture: 150 Gold needed by Round 3.";
+  assert(
+    localizeServerText(message, "zh").includes("第 3 回合结束前筹得 150 金币"),
+    "accept payments through round 3",
   );
 });
-
-test("a solo funded fill is now impossible end to end: the per contributor cap alone guarantees a filled venture always has at least two distinct contributors", () => {
-  const target = 200;
-  const capA = Math.ceil(target * CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE);
-  const acceptedA = computeAcceptedContribution(
-    0,
-    target,
-    target,
-    0,
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  const acceptedB = computeAcceptedContribution(
-    acceptedA,
-    target,
-    target - acceptedA,
-    0,
-    CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE,
-  );
-  assertEqual(
-    acceptedA,
-    capA,
-    "A's own contribution is held exactly at the per contributor cap, not the full target",
-  );
-  const contributions: VentureContributions = {
-    a: { name: "A", amount: acceptedA },
-    b: { name: "B", amount: acceptedB },
-  };
-  assertEqual(
-    ventureTotal(contributions),
-    target,
-    "the venture reaches its target",
-  );
-  assertEqual(
-    Object.keys(contributions).length,
-    2,
-    "it took two distinct contributors to get there, never one",
-  );
-  const settlements = computeSettlements(contributions, "filled");
-  const totalPaidOut = settlements.reduce((sum, s) => sum + s.amount, 0);
-  assertEqual(
-    totalPaidOut,
-    Math.round(target * CONVOY_VENTURE_PAYOUT_MULTIPLIER),
-    "total paid out across every contributor never exceeds targetGold times the multiplier",
-  );
-});
-
-suite(
-  "Convoy Ventures: a deadline can never land on, or past, the voyage's own final round",
-);
 
 test("at round 1 of an 8 round Fair Winds voyage, the latest allowed deadline is round 7, never round 8", () => {
   const rounds = roundsFor("fair_winds");

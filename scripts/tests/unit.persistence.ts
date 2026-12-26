@@ -1,4 +1,3 @@
-import type { LogLine } from "../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   normalizeInventory,
@@ -8,11 +7,14 @@ import {
   type Worker,
 } from "../../src/lib/game/types";
 import {
+  maintenanceDue,
   quoteOrder,
   restartGame,
+  rumorQuote,
+  shipUpgradePrice,
   startModuleDrafting,
 } from "../../src/lib/game/engine";
-import { ITEMS, WORKER_TYPE_IDS } from "../../src/lib/game/constants";
+import { ITEMS, MODULES, WORKER_TYPE_IDS } from "../../src/lib/game/constants";
 
 suite("normalizeInventory");
 
@@ -61,6 +63,32 @@ test("a hold cannot restore negative or fractional quantities", () => {
 });
 
 suite("Saving an ordinary shared Harbor");
+
+test("removed fittings leave no upgrade, upkeep or rumor adjustment after a reload", () => {
+  const game = createInitialGameState(0, 20, 0, "open_waters", {
+    mode: "horizon",
+  });
+  game.shipUpgradePenalty = 15;
+  game.maintenancePenalty = 10;
+  game.intelCost = 2;
+  game.phase2DemandTags = ["Tea", "Silk"];
+  normalizeHorizonFields(game, { mode: "horizon" });
+  assertEqual(shipUpgradePrice(game), 15, "ordinary first upgrade");
+  assertEqual(maintenanceDue(game), 18, "ordinary upkeep");
+  assertEqual(rumorQuote(game).cost, 5, "one rumor without the Network");
+});
+
+test("an ordinary room releases the Daily Voyage lock before it restores a draft", () => {
+  const game = createInitialGameState(0, 2, 0, "open_waters", {
+    mode: "horizon",
+  });
+  game.dailyKey = "2026-12-26";
+  game.phase = "module_draft";
+  game._draftChoices = [MODULES.find((m) => m.id === "salvage_crane")!];
+  normalizeHorizonFields(game, { mode: "horizon", dailyKey: null });
+  assertEqual(game.dailyKey, null, "the room's explicit setting wins");
+  assertEqual(game._draftChoices[0]?.id, "salvage_crane", "Renown 2 applies");
+});
 
 test("the current charter decides whether a shared Horizon save still gives Fleet benefits", () => {
   for (const fleetActive of [true, false]) {
@@ -165,7 +193,7 @@ test("a partially populated save keeps its real workers and defaults the rest em
 
 test("a pre charter save (weavers/masterWeavers/sachetMakers, no roster) migrates via the legacy fallback", () => {
   const roster = normalizeWorkerRoster(
-    { weaver: "not-an-array" }, // predates the roster key entirely, in spirit
+    { weaver: "not-an-array" },
     { weavers: [IDLE], masterWeavers: [IDLE, IDLE], sachetMakers: [] },
   );
   assertEqual(roster.weaver.length, 1, "legacy weavers should populate weaver");
@@ -184,7 +212,7 @@ test("a pre charter save (weavers/masterWeavers/sachetMakers, no roster) migrate
 test("a save already on the new schema is never overwritten by legacy fields, even if both are present", () => {
   const roster = normalizeWorkerRoster(
     { weaver: [IDLE] },
-    { weavers: [IDLE, IDLE, IDLE] }, // if this won, weaver.length would be 3
+    { weavers: [IDLE, IDLE, IDLE] },
   );
   assertEqual(
     roster.weaver.length,
@@ -207,87 +235,28 @@ test("garbage in place of an array falls back to empty rather than crashing down
   );
 });
 
-suite("restartGame :: transient signal fields must not survive a restart");
+suite("restartGame");
 
-// These four fields (_draftChoices, _newModule, _pendingDebtSettlements,
-// _pendingDocksClaim) are optional and meant to be short lived signals to
-// the React layer. restartGame resets a voyage via
-// Object.assign(state, fresh), which only overwrites keys `fresh` itself
-// has. Before createInitialGameState explicitly listed these four as
-// `undefined`, they were simply absent from `fresh`, so Object.assign
-// left a stale value from the abandoned voyage in place untouched.
-// _draftChoices is the one with a real, easily reached, visible
-// consequence: startModuleDrafting treats a defined _draftChoices
-// as "already rolled for this round" and skips rolling a fresh pool, so a
-// captain who restarts while mid module draft would have seen the
-// PREVIOUS voyage's module pool (wrong tier's modules included) on their
-// very first draft of the new one.
-
-test("_draftChoices from an abandoned voyage does not leak into the restarted one", () => {
+test("restart clears abandoned drafts, votes, claims and trades before drawing again", () => {
   const s = createInitialGameState(0, 1, 0, "fair_winds");
-  s._draftChoices = [
-    {
-      id: "stale_module",
-      name: "Stale",
-      desc: "",
-      icon: "?",
-      tier: 0,
-    } as never,
-  ];
-
-  const logs: LogLine[] = [];
-  restartGame(s, logs, 0, 1, 1, "monsoon");
-  assertEqual(
-    s._draftChoices,
-    undefined,
-    "restartGame must clear _draftChoices, not just the fields it happens to know about",
-  );
-
+  const pending = {
+    _draftChoices: [MODULES[0]],
+    _draftTaken: [MODULES[1].id],
+    _newModule: MODULES[0],
+    _pendingDebtSettlements: [
+      { lenderId: "x", lenderName: "X", amount: 50, debtId: "d1" },
+    ],
+    _pendingDocksClaim: { total: 999 },
+    pendingReady: { round: 1, phase: "4" },
+    tradeReceipts: ["trade"],
+    barterEscrow: [{ id: "trade", item: "Silk", amount: 2 }],
+  } satisfies Partial<typeof s>;
+  Object.assign(s, pending);
+  restartGame(s, [], 0, 1, 1, "monsoon");
+  for (const key of Object.keys(pending))
+    assert(!Object.hasOwn(s, key), `restart retained ${key}`);
   startModuleDrafting(s);
-  assert(
-    s._draftChoices !== undefined && s._draftChoices[0]?.id !== "stale_module",
-    "the new voyage's first module draft must roll a fresh pool, not reuse the abandoned voyage's stale choices",
-  );
-});
-
-test("_newModule from an abandoned voyage does not leak into the restarted one", () => {
-  const s = createInitialGameState(0, 1, 0, "fair_winds");
-  s._newModule = {
-    id: "stale",
-    name: "Stale",
-    desc: "",
-    icon: "?",
-    tier: 0,
-  } as never;
-  const logs: LogLine[] = [];
-  restartGame(s, logs, 0, 1, 1, "fair_winds");
-  assertEqual(s._newModule, undefined, "restartGame must clear _newModule");
-});
-
-test("_pendingDebtSettlements from an abandoned voyage does not leak into the restarted one", () => {
-  const s = createInitialGameState(0, 1, 0, "fair_winds");
-  s._pendingDebtSettlements = [
-    { lenderId: "x", lenderName: "X", amount: 50, debtId: "d1" },
-  ];
-  const logs: LogLine[] = [];
-  restartGame(s, logs, 0, 1, 1, "fair_winds");
-  assertEqual(
-    s._pendingDebtSettlements,
-    undefined,
-    "restartGame must clear _pendingDebtSettlements, or the new voyage could relay a stale forced repayment notice",
-  );
-});
-
-test("_pendingDocksClaim from an abandoned voyage does not leak into the restarted one", () => {
-  const s = createInitialGameState(0, 1, 0, "fair_winds");
-  s._pendingDocksClaim = { total: 999 };
-  const logs: LogLine[] = [];
-  restartGame(s, logs, 0, 1, 1, "fair_winds");
-  assertEqual(
-    s._pendingDocksClaim,
-    undefined,
-    "restartGame must clear _pendingDocksClaim, or a brand new voyage could pop a milestone claim using the old voyage's order count",
-  );
+  assertEqual(s._draftChoices?.length, 3, "a new voyage draws a fresh hand");
 });
 
 const ok = summary();

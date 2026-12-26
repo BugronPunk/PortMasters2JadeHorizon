@@ -30,7 +30,6 @@ import { uiString } from "@/lib/i18n/strings";
 import { entityNameZh } from "@/lib/i18n/pricingText";
 import {
   callBrokersFavor,
-  completePhase2,
   explainVAT,
   goodsShort,
   hasModule,
@@ -174,9 +173,7 @@ export function Orders({
                 ? "不交易，继续"
                 : "Continue without trading"
         }
-        onConfirm={() =>
-          phaseSync.markReady((g, l) => completePhase2(g, l), marks.settle)
-        }
+        onConfirm={() => phaseSync.markReady({ settle: marks.settle })}
       />
     </div>
   );

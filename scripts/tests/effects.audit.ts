@@ -6,6 +6,10 @@ import { Settlement } from "../../src/components/portmasters/game/phases/Settlem
 import { fleetEventText } from "../../src/lib/game/fleet/events";
 import { FLEET_GUIDE } from "../../src/lib/game/fleet/text";
 import { uiString } from "../../src/lib/i18n/strings";
+import {
+  restoreBoonDraft,
+  swapBoonChoices,
+} from "../../src/lib/game/engine/boons";
 import { createRng } from "../../src/lib/game/rng";
 import type { LogLine } from "../../src/lib/game/logEntry";
 import {
@@ -330,6 +334,20 @@ auditEffect("artisans_workshop", "+1 item produced, wages +20%", () => {
   );
 });
 
+function deliverHemp(moduleId: string, seed: number) {
+  const s = freshState();
+  s.shipLevel = 1;
+  equipModule(s, mod(moduleId), null, []);
+  s.phase = 2;
+  s.seedBase = `edge-${seed}`;
+  s.inventory.Hemp = 2;
+  s.customerCards = [
+    order({ resources: [{ type: "Hemp", required: 2 }], reward: 50 }),
+  ];
+  completeOrder(s, 0, []);
+  return s;
+}
+
 auditEffect(
   "tax_evasion",
   "income tax & VAT halved, 15% audit chance costs 20 Gold on order complete",
@@ -338,54 +356,19 @@ auditEffect(
     s.shipLevel = 1;
     equipModule(s, mod("tax_evasion"), null, []);
     assertEqual(calcIncomeTax(s, 100), 5, "income tax halved: floor(10*0.5)=5");
-    // Sachet break even is 52 (see unit.game.ts); 152 -> taxable 100 -> vat 5 -> halved 2
     assertEqual(calcVAT(s, "Sachet", 152), 2, "VAT halved: floor(5*0.5)=2");
 
-    const s2 = freshState();
-    s2.shipLevel = 1;
-    equipModule(s2, mod("tax_evasion"), null, []);
-    s2.inventory["Hemp"] = 10;
-    s2.customerCards = [
-      order({
-        id: 0,
-        resources: [{ type: "Hemp", required: 2 }],
-        reward: 50,
-        isProductOrder: false,
-      }),
-    ];
-    const moneyBefore = s2.money;
-    const transport2 = calcTransportCost(s2, 2);
-    s2.seedBase = seedBaseForRoll(s2, "order:0:audit", (r) => r < 0.15);
-    s2.phase = 2;
-    completeOrder(s2, 0, []);
-    assertEqual(
-      s2.money,
-      moneyBefore - transport2 + 50 - 20,
-      "audit roll under 0.15: the order pays, then 20 Gold is lost",
-    );
-
-    const s3 = freshState();
-    s3.shipLevel = 1;
-    equipModule(s3, mod("tax_evasion"), null, []);
-    s3.inventory["Hemp"] = 10;
-    s3.customerCards = [
-      order({
-        id: 0,
-        resources: [{ type: "Hemp", required: 2 }],
-        reward: 50,
-        isProductOrder: false,
-      }),
-    ];
-    const moneyBefore3 = s3.money;
-    const transport3 = calcTransportCost(s3, 2);
-    s3.seedBase = seedBaseForRoll(s3, "order:0:audit", (r) => r >= 0.15);
-    s3.phase = 2;
-    completeOrder(s3, 0, []);
-    assertEqual(
-      s3.money,
-      moneyBefore3 - transport3 + 50,
-      "audit roll at or above 0.15: no audit, plain net of reward minus freight",
-    );
+    // Two units cost the minimum 5 Gold freight. An audit takes only Gold.
+    for (const [seed, fine] of [
+      [87281, 20],
+      [36310, 0],
+      [16086, 20],
+    ]) {
+      const delivery = deliverHemp("tax_evasion", seed);
+      assertEqual(delivery.money, 145 - fine, delivery.seedBase);
+      assertEqual(delivery.score, 45, "audit preserves Reputation");
+      assertEqual(delivery.roundCosts, 5, "audit cannot reduce taxable profit");
+    }
   },
 );
 
@@ -470,51 +453,20 @@ auditEffect(
   "salvage_crane",
   "30% chance to refund an order's freight on completion",
   () => {
-    const s = freshState();
-    s.shipLevel = 1;
-    equipModule(s, mod("salvage_crane"), null, []);
-    s.inventory["Hemp"] = 10;
-    s.customerCards = [
-      order({
-        id: 0,
-        resources: [{ type: "Hemp", required: 2 }],
-        reward: 50,
-        isProductOrder: false,
-      }),
-    ];
-    const transport = calcTransportCost(s, 2);
-    const before = s.money;
-    s.seedBase = seedBaseForRoll(s, "order:0:salvage", (r) => r < 0.3);
-    s.phase = 2;
-    completeOrder(s, 0, []);
-    assertEqual(
-      s.money,
-      before - transport + 50 + transport,
-      "salvage roll under 0.3: refund triggers, freight is returned",
-    );
-
-    const s2 = freshState();
-    s2.shipLevel = 1;
-    equipModule(s2, mod("salvage_crane"), null, []);
-    s2.inventory["Hemp"] = 10;
-    s2.customerCards = [
-      order({
-        id: 0,
-        resources: [{ type: "Hemp", required: 2 }],
-        reward: 50,
-        isProductOrder: false,
-      }),
-    ];
-    const transport2 = calcTransportCost(s2, 2);
-    const before2 = s2.money;
-    s2.seedBase = seedBaseForRoll(s2, "order:0:salvage", (r) => r >= 0.3);
-    s2.phase = 2;
-    completeOrder(s2, 0, []);
-    assertEqual(
-      s2.money,
-      before2 - transport2 + 50,
-      "salvage roll at or above 0.3: no refund",
-    );
+    for (const [seed, freight] of [
+      [7422, 0],
+      [4794, 5],
+      [16086, 0],
+    ]) {
+      const delivery = deliverHemp("salvage_crane", seed);
+      assertEqual(delivery.money, 150 - freight, delivery.seedBase);
+      assertEqual(delivery.score, 50 - freight, "refund restores Reputation");
+      assertEqual(
+        delivery.roundCosts,
+        freight,
+        "only paid freight is deductible",
+      );
+    }
 
     // Freight that cost nothing has nothing to refund, so nothing is announced.
     const free = freshState();
@@ -2129,7 +2081,7 @@ auditEffect(
       processProduction(s, logs);
       return { s, lines: english(logs) };
     };
-    const lucky = smithy((r) => r < 0.5);
+    const lucky = smithy((r) => r >= 0.4999 && r < 0.5);
     assertEqual(lucky.s.inventory["Celadon Ware"], 4, "a skilled pair doubled");
     assertEqual(lucky.s.inventory["Linen Clothes"], 2, "the loom is untouched");
     assert(
@@ -2137,7 +2089,7 @@ auditEffect(
       "the ledger names it",
     );
     assertEqual(
-      smithy((r) => r >= 0.5).s.inventory["Celadon Ware"],
+      smithy((r) => r >= 0.5 && r < 0.5001).s.inventory["Celadon Ware"],
       2,
       "the other half of the time it does not",
     );
@@ -2554,6 +2506,27 @@ test("raidChance and escortCost carry every modifier the roll and the escort use
   assertClose(raidChance(leaked), 0.36, 1e-9, "a leak adds 8 points");
 });
 
+test("Farsight preserves the Lantern and lights the Broker discount with it", () => {
+  const g = createInitialGameState(0, 20, 0, "open_waters", {
+    mode: "horizon",
+  });
+  g.currentRound = 5;
+  g.seedBase = ctx.seedBase;
+  g.curios = ["celadon_lantern"];
+  applyBoon(g, boon("farsight"), []);
+  const money = g.money;
+  startPhase1(g, ctx, []);
+  assertEqual(g.revealedIntel.length, 1, "Farsight");
+  assertEqual(g.rumorsThisRound, 0, "the Lantern is unused");
+  assertEqual(rumorQuote(g).cost, 0, "the first request is free");
+  purchaseIntel(g, []);
+  assertEqual(g.money, money, "no charge for the first two rumors");
+  assertEqual(rumorQuote(g).cost, 3, "two Broker pieces save 2 Gold");
+  purchaseIntel(g, []);
+  assertEqual(g.money, money - 3, "discounted charge");
+  assertEqual(g.revealedIntel.length, 3, "all three rumors arrived");
+});
+
 test("rumorQuote names exactly what one press of the rumor button buys", () => {
   const setups: [string, string[], number, number, number][] = [
     ["no module", [], 1, 0, 5],
@@ -2579,6 +2552,7 @@ test("rumorQuote names exactly what one press of the rumor button buys", () => {
 
 test("rumorQuote never sells or prices more rumors than the Broker has left", () => {
   for (const [left, paid, free, cost] of [
+    [0, 0, 0, 0],
     [1, 1, 0, 2],
     [2, 2, 0, 4],
     [3, 2, 1, 4],
@@ -2587,13 +2561,13 @@ test("rumorQuote never sells or prices more rumors than the Broker has left", ()
     s.shipLevel = 3;
     equipModule(s, mod("brokers_network"), null, []);
     equipModule(s, mod("ocean_relay"), null, []);
+    s.phase = 1;
     s.money = 50;
     s.phase2DemandTags = ["Hemp", "Silk", "Tea"].slice(0, left);
     const quote = rumorQuote(s);
     assertEqual(quote.paid, paid, `${left} left: paid rumors`);
     assertEqual(quote.free, free, `${left} left: free rumors`);
     assertEqual(quote.cost, cost, `${left} left: price`);
-    s.phase = 1;
     purchaseIntel(s, []);
     assertEqual(50 - s.money, cost, `${left} left: charged`);
     assertEqual(s.revealedIntel.length, paid + free, `${left} left: heard`);
@@ -2737,6 +2711,57 @@ test("effect names, amounts and odds agree in both card languages and glossaries
     assertEqual(GLOSSARY_ZH[card.name], card.descZh, card.id);
     assertArrayEqual(figures(card.descZh), figures(card.desc), card.id);
   }
+});
+
+test("loading a lost Boon draft restores its seeded offer without a second charge", () => {
+  for (const swapped of [false, true]) {
+    const g = freshState();
+    g.money = 45;
+    g.seedBase = ctx.seedBase;
+    startBoonDrafting(g, []);
+    if (swapped) swapBoonChoices(g, []);
+    const ids = g.boonChoices.map((b) => b.id);
+    const money = g.money;
+    g.boonChoices = [boon("moonlit_auction")];
+    g.pendingReady = { phase: "5", round: 1, boonId: "moonlit_auction" };
+    normalizeHorizonFields(g, { mode: "classic" });
+    restoreBoonDraft(g);
+    assertArrayEqual(
+      g.boonChoices.map((b) => b.id),
+      ids,
+      "the seeded draft returns",
+    );
+    assert(!g.pendingReady, "a missing Boon cannot keep the player ready");
+    assertEqual(g.money, money, "no second charge");
+    assertEqual(g.boonSwapUsed, swapped, "swap availability");
+    g.boonChoices = [boon(ids[0])];
+    g.pendingReady = { phase: "5", round: 1, boonId: ids[0] };
+    restoreBoonDraft(g);
+    assertEqual(g.boonChoices.length, 1, "a surviving hand stays intact");
+    assertEqual(g.pendingReady?.boonId, ids[0], "a valid vote survives");
+  }
+});
+
+test("a Ministry of Rites save keeps its skip vote and never deals Boons", () => {
+  const g = createInitialGameState(0, 20, 0, "open_waters", {
+    mode: "horizon",
+  });
+  g.currentRound = 4;
+  g.assessments = [
+    {
+      leg: 1,
+      round: 4,
+      final: false,
+      edict: "ministry_of_rites",
+      demand: { kind: "tribute", gold: 70 },
+    },
+  ];
+  g.phase = 5;
+  g.boonChoices = [boon("silk_wind")];
+  g.pendingReady = { phase: "5", round: 4 };
+  restoreBoonDraft(g);
+  assertEqual(g.boonChoices.length, 0, "no draft");
+  assert(!!g.pendingReady, "the vote to skip survives");
 });
 
 test("a stale offer cannot jump a tier, duplicate a wind or bypass the artisan requirement", () => {

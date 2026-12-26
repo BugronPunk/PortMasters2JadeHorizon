@@ -103,6 +103,7 @@ function groupsOf(
 }
 
 function formationEvents(formation: FleetFormation): FleetEvent[] {
+  if (Object.keys(formation.ports).length < 2) return [];
   const groups = groupsOf(formation.ports);
   // On a leg's last round the shared chart holds the assessor's port alone,
   // so every ship at sea meets there. A lone ship at sea has no one to meet.
@@ -147,10 +148,10 @@ export function formationView(
   rendezvous: boolean,
 ): FormationView | null {
   const port = ports[userId];
-  if (!port) return null;
-  const mates = Object.keys(ports).filter(
-    (id) => id !== userId && ports[id] === port,
-  );
+  const ships = Object.keys(ports);
+  if (!port || ships.length < 2) return null;
+  const mates = ships.filter((id) => id !== userId && ports[id] === port);
+  if (rendezvous && !mates.length) return null;
   const kind: FleetFormationId = rendezvous
     ? "rendezvous"
     : mates.length > 0

@@ -39,7 +39,7 @@ export function useQuickStart(
 
   async function cancel() {
     if (!searching.current || status !== "waiting") return;
-    // Ignore a late match immediately, but only show idle once the seat is released.
+    // Ignore late matches while the seat is being released.
     searching.current = false;
     setStatus("busy");
     try {
@@ -65,7 +65,7 @@ export function useQuickStart(
         setStatus("idle");
         if (res.status === "matched") await enter(res.room);
       } catch {
-        // A brief network error should not drop the queue spot; keep polling.
+        // Keep polling after transient failures.
       }
     };
     const timer = setInterval(() => void poll(), POLL_MS);

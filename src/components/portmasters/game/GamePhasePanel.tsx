@@ -146,7 +146,6 @@ export function GamePhasePanel({
       return (
         <BoonDraft
           game={game}
-          ctx={ctx}
           act={act}
           phaseSync={phaseSync}
           members={members}
@@ -176,7 +175,6 @@ export function GamePhasePanel({
       return (
         <WorkerMgmt
           game={game}
-          ctx={ctx}
           act={act}
           phaseSync={phaseSync}
           members={members}
@@ -208,7 +206,6 @@ export function GamePhasePanel({
       return (
         <Shipyard
           game={game}
-          ctx={ctx}
           act={act}
           phaseSync={phaseSync}
           members={members}

@@ -94,6 +94,10 @@ export function fleetAlignmentNeeded(
   );
 }
 
+function tributeShare(state: GameState, gold: number): number {
+  return gold + (hasOrigin(state, "dragon_debtor") ? DRAGON_KING_TOLL : 0);
+}
+
 export function alignFleetAssessments(
   state: GameState,
   roomId: string,
@@ -126,7 +130,7 @@ export function alignFleetAssessments(
             params: {
               round: a.round,
               final: a.final,
-              gold: opening.params.demand.gold,
+              gold: tributeShare(state, opening.params.demand.gold),
             },
           };
       }
@@ -164,12 +168,10 @@ export function fleetShare(
   }
   const demand = scaledDemand(state, a);
   if (demand.kind !== "tribute") return null;
-  return (
-    demand.gold + (hasOrigin(state, "dragon_debtor") ? DRAGON_KING_TOLL : 0)
-  );
+  return tributeShare(state, demand.gold);
 }
 
-export function applyFleetVerdictBefore(
+function applyFleetVerdictBefore(
   state: GameState,
   verdict: FleetAdvance,
   userId: string,

@@ -21,7 +21,7 @@ export const ROOM_SUMMARY_INCLUDE = {
   host: { select: PUBLIC_USER_SELECT },
 } satisfies Prisma.RoomInclude;
 
-export type RoomWithRoster = Prisma.RoomGetPayload<{
+type RoomWithRoster = Prisma.RoomGetPayload<{
   include: typeof ROOM_SUMMARY_INCLUDE;
 }>;
 
@@ -84,8 +84,7 @@ export async function joinRoom(
       },
     });
     if (!fresh) return { ok: false, error: "Harbor not found" };
-    // A manual join or a Fleet charter can land between the queue's
-    // search and this transaction. The cap applies to Quick Start alone.
+    // A join or Fleet charter can change eligibility after the queue search.
     if (options?.quickStart) {
       const chartered =
         fleetFlagOn(process.env.FLEET_ENABLED) &&
@@ -114,8 +113,6 @@ export async function joinRoom(
     if (!alreadyMember && fresh.started) {
       return { ok: false, error: VOYAGE_UNDER_WAY_MESSAGE };
     }
-    // The invitation code is needed only for a new private seat. An
-    // existing captain can restore their seat directly from the Lobby.
     if (!alreadyMember && !fresh.isPublic && options?.code !== fresh.code) {
       return {
         ok: false,
@@ -129,8 +126,7 @@ export async function joinRoom(
         create: { userId, roomId: room.id },
         update: {},
       });
-      // Cancelling Quick Start may release a new seat, never one the
-      // captain already held through a manual join or in another tab.
+      // Cancellation must preserve seats held before Quick Start.
       if (options?.quickStart) reservedSeatId = seat.id;
     }
     const updated = await tx.room.findUniqueOrThrow({
@@ -148,8 +144,7 @@ export async function leaveRoomForUser(
   roomId: string,
   client?: Prisma.TransactionClient,
 ): Promise<LeaveRoomResult> {
-  // An overlapping departure must see the new host or the deleted room,
-  // never the gap between removing the host and choosing a successor.
+  // Concurrent departures must see the successor or the deleted room.
   if (!client)
     return db.$transaction((tx) => leaveRoomForUser(userId, roomId, tx));
   const removed = await client.roomMember.deleteMany({
@@ -167,8 +162,7 @@ export async function leaveRoomForUser(
       },
     },
   });
-  // Moderation must also transfer an orphaned host's rooms before the
-  // account is deleted, or the cascade would erase the crew's saves.
+  // Transfer hosted rooms before account deletion cascades to crew saves.
   if (!removed.count && room?.hostId !== userId)
     return { roomDeleted: !room, skipped: true };
   if (!room) return { roomDeleted: true };
@@ -187,8 +181,6 @@ export async function leaveRoomForUser(
   return { roomDeleted: false };
 }
 
-// Every room a user currently sits in, for cleaning up on logout, on a
-// ban, or when an account is deleted.
 export async function roomIdsForUser(
   userId: string,
   options?: { multiplayerOnly?: boolean },

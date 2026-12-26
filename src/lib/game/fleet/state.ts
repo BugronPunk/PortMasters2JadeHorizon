@@ -294,24 +294,11 @@ export function fleetTributeDue(
   state: FleetState,
   shares?: readonly number[],
 ): number {
-  if (shares && shares.length > 0)
-    return (
-      talentLoweredTribute(
-        state,
-        ensignRaisedTribute(
-          state,
-          shares.reduce((sum, s) => sum + s, 0),
-        ),
-      ) + state.arrears
-    );
-  const tier = fleetTier(state.difficulty);
-  const base =
-    (tier.tributePerCaptain[state.leg - 1] ?? 0) * state.captainsAtLegStart;
-  const scaled = state.underWatch
-    ? Math.ceil(Number((base * UNDER_WATCH_SCALE).toFixed(9)))
-    : base;
+  const total = shares?.length
+    ? shares.reduce((sum, share) => sum + share, 0)
+    : fleetFallbackShare(state) * state.captainsAtLegStart;
   return (
-    talentLoweredTribute(state, ensignRaisedTribute(state, scaled)) +
+    talentLoweredTribute(state, ensignRaisedTribute(state, total)) +
     state.arrears
   );
 }

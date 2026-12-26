@@ -1,5 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { checkInView } from "../../src/components/portmasters/LobbyDialogs";
+import { mateAwaits } from "../../src/components/portmasters/game/boarding";
+import { ConvoyVenturesSection } from "../../src/components/portmasters/game/ConvoyVentures";
+import { checkInStatus } from "../../src/lib/game/checkin";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   BOOT_SCRIPT,
@@ -32,7 +38,10 @@ import {
   ICONS,
 } from "../../src/lib/game/constants";
 
-import { CHART_TRAIT_INFO } from "../../src/lib/game/types";
+import {
+  CHART_TRAIT_INFO,
+  createInitialGameState,
+} from "../../src/lib/game/types";
 import { MERITS } from "../../src/lib/game/merits";
 import { SEALS } from "../../src/lib/game/seals";
 import { DIFFICULTIES } from "../../src/lib/game/difficulty";
@@ -330,6 +339,81 @@ test("no two founding goods look alike to a captain who confuses red and green",
 });
 
 suite("Interface languages");
+
+test("only shared harbors invite another captain while boarding", () => {
+  for (const locale of ["en", "zh"] as const) {
+    const invite = locale === "zh" ? "港口代码" : "harbor code";
+    assert(mateAwaits(1, true, locale, false).includes(invite), "shared");
+    assert(!mateAwaits(1, true, locale, true).includes(invite), "solo");
+  }
+});
+
+test("claimed rewards stay on the day paid until midnight in either language", () => {
+  const date = "2026-12-26";
+  for (const day of [1, 2, 3, 4, 5, 6, 7]) {
+    const record = { checkInCount: day % 7, lastCheckInDate: date };
+    const paid = checkInStatus(record, date);
+    const en = checkInView(paid, "claimed", "en");
+    const zh = checkInView(paid, "claimed", "zh");
+    assertEqual(en.claimed, day, "claimed tile count");
+    assertEqual(zh.today, null, "no unclaimed tile highlighted");
+    const xp = paid.rewards[day - 1];
+    assertEqual(
+      en.title,
+      `Day ${day} claimed: +${xp} Renown XP`,
+      "English receipt",
+    );
+    assertEqual(
+      zh.title,
+      `第 ${day} 天已领取：名望经验 +${xp}`,
+      "Chinese receipt",
+    );
+    const next = checkInView(
+      checkInStatus(record, "2026-12-27"),
+      undefined,
+      "zh",
+    );
+    assertEqual(next.today, (day % 7) + 1, "tomorrow's reward");
+    assertEqual(next.title, undefined, "no stale receipt");
+  }
+});
+
+test("an open Convoy does not promise a completed payout one Gold early", () => {
+  const game = createInitialGameState();
+  game.phase = 1;
+  const noop = () => {};
+  const html = renderToStaticMarkup(
+    createElement(ConvoyVenturesSection, {
+      game,
+      myUserId: "other",
+      convoy: {
+        ventures: [
+          {
+            id: "one",
+            posterId: "pilot",
+            posterName: "Lin",
+            targetGold: 200,
+            deadlineRound: 3,
+            payoutMultiplier: 1.5,
+            status: "open",
+            total: 199,
+            contributions: [],
+          },
+        ],
+        locked: false,
+        error: null,
+        clearError: noop,
+        post: noop,
+        contribute: noop,
+      },
+    }),
+  );
+  assert(html.includes('aria-valuenow="99"'), "199 out of 200 still open");
+  assert(
+    html.includes("half their stake back") && html.includes("rounded up"),
+    "refund rule",
+  );
+});
 
 function checkPair(key: string, en: string, zh: string) {
   assert(/[a-z]/i.test(en) && !/\p{Script=Han}/u.test(en), `${key}: ${en}`);

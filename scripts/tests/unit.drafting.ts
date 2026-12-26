@@ -452,9 +452,9 @@ test("seeded offers follow the situational weights without replacement", () => {
 test("a swap weights Emergency Loan using the purse left after the Seal fee", () => {
   // Same three discarded cards and same swap rolls (0.52846, 0.96363, 0.35370).
   // Below 30 Gold the Loan weighs 40 tenths. The remaining totals are 221,
-  // 209 and 193, so the third roll hits the Loan at 68.26 (range 30–70).
+  // 209 and 193, so the third roll hits the Loan at 68.26 (range 30 to 70).
   // At 30 it weighs 2 tenths. Totals 183, 158 and 142 put that roll at
-  // 50.22, in Hemp Monopoly's range of 47–57.
+  // 50.22, in Hemp Monopoly's range of 47 to 57.
   const below = "borrowed_east_wind,merchants_converge,emergency_loan";
   const at = "farsight,merchants_converge,hemp_monopoly";
   for (const [gold, signal, balance, expected] of [

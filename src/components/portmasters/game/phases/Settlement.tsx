@@ -23,7 +23,6 @@ import {
   describeEdict,
   escortAvailable,
   escortCost as escortCostFor,
-  finishSettlement,
   fleetEscortCoversPort,
   fleetEscortNear,
   hasCurio,
@@ -794,7 +793,7 @@ function SettlementBills({
         members={members}
         next={next}
         idleLabel={label}
-        onConfirm={() => phaseSync.markReady((g, l) => finishSettlement(g, l))}
+        onConfirm={() => phaseSync.markReady()}
       />
     </div>
   );

@@ -18,7 +18,7 @@ Quick Start looks for a public harbor awaiting departure with fewer than four ca
 2. **Port Purchase**. Compare cargo prices with the goods you already hold. The Harbor Pulse adjusts raw material prices by up to 12% according to the previous round's purchases.
 3. **Barter**. Offer goods or Gold to the harbor or a specific captain. Posting sets aside the offered amount. Canceling or finishing the phase returns unmatched offers.
 4. **Artisan Management**. Hire and assign artisans. Production arrives at Settlement, too late for this round's orders.
-5. **Trade Transaction**. Fill orders from stock. Inspect the payout before committing. A Salvage Crane refund or Tax Evasion audit happens on completion and is excluded from the guaranteed quote.
+5. **Trade Transaction**. Fill orders from stock. Inspect the payout before committing. A Salvage Crane refund or Tax Evasion Ledger audit happens on completion and is excluded from the guaranteed quote.
 6. **Settlement**. Check raid exposure, payroll, maintenance and any Assessment. Keep enough Gold for bills. Loans outstanding when your voyage ends are settled from remaining Gold.
 7. **Shipyard**. Upgrade the ship and draft Ship Modules when available. Each ship level provides one slot. Luban's Rule adds one slot. Installed Modules stay aboard between rounds.
 
@@ -32,15 +32,17 @@ These are the base amounts before Origin, Renown, Seal or equipment effects. Cla
 | Open Waters    |     12 |           100 |          18 | 4, 8               | 4, 8, 12            |
 | Monsoon Season |     16 |            90 |          22 | 6, 11              | 6, 12, 16           |
 
-On a personal Horizon Voyage, read the Assessment demand and its Edict before trading. You may need to pay Tribute, deliver goods, finish orders or hold Gold. A pass before the final leg can offer a Jade Curio. The Fallen Prince gives up one active Curio instead if he has one. Passing the final Assessment earns 25 Reputation. Failure on Open Waters or Monsoon Season impounds the ship. On Fair Winds an earlier failure puts you Under Watch, and a final failure forfeits the commendation.
+On a personal Horizon Voyage, read the Assessment demand and its Edict before trading. You may need to pay Tribute, deliver goods, finish orders or hold Gold. You must also cover any Tribute arrears and Dragon King tolls. Only Gold left after those payments, wages and maintenance counts toward a Feat. You keep that Gold.
 
-Trade Lines normally grant bonuses at two and three pieces. The Silk Heiress needs one and two for the Loom. A spent Curio still contributes its line. The Wind Keeper can carry the previous Boon into the next round.
+A pass before the final leg can offer a Jade Curio. The Fallen Prince gives up one active Curio instead if he has one. Passing the final Assessment earns 25 Reputation. Failure on Open Waters or Monsoon Season impounds the ship. On Fair Winds an earlier failure puts you Under Watch, and a final failure forfeits the commendation.
+
+Trade Lines normally grant bonuses at two and three pieces. The Silk Heiress needs one and two for the Loom. A spent Curio still contributes its line. The Wind Keeper carries a Boon into the next round unless the Ministry of Rites forbids Boons. Instant Gold pays only once.
 
 ## Shared harbor
 
 - **Word on the Docks** awards 25 Gold once to the first captain to complete five orders. **Tidewatch** adds a cargo lot to subsequent purchase boards once combined Reputation reaches 500.
 - **Aid** lets another captain lend you Gold. A third captain can back a loan. Backing covers a shortfall up to the pledge and returns the excess. A full repayment returns the pledge and can earn Reputation. Lending and Backing share a Reputation cap.
-- **Convoy Ventures** accept targets of 150 to 2,000 Gold. Each captain may contribute up to half the target, rounded up. A filled venture pays 1.5 times each stake. A missed deadline returns half. Payments round to the nearest Gold with halves rounded up. Only one venture can fill per voyage. Its success cancels other open ventures and returns their stakes in full.
+- **Convoy Ventures** accept targets of 150 to 2,000 Gold. Set the deadline one to six rounds ahead, before the final round. Each captain may contribute up to half the target, rounded up. A filled venture pays 1.5 times each stake. A missed deadline returns half. Payments round to the nearest Gold with halves rounded up. Only one venture can fill per voyage. Its success cancels other open ventures and returns their stakes in full.
 - **Fleet** shares a Treasury and settles its own obligations. Coordinate roles, ports and contributions. A Council between legs can buy one Talent step. Fair Winds has one Council and no Fleet Tidings, so Diplomacy I reveals no odds there. The other difficulties have two Councils. No voyage reaches Talent steps III or IV. Monsoon Season ends with an Imperial Audience.
 
 ## Saving and leaving

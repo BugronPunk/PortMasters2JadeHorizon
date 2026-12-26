@@ -2,6 +2,7 @@
 
 import {
   BOONS,
+  BROKERS_FAVOR_UNLOCK_LEVEL,
   PORT_NAMES_ZH,
   TRADE_LINES,
   burdenById,
@@ -85,16 +86,15 @@ function WatersAhead({ game }: { game: GameState }) {
   const chart = game.chart!;
   const last = chart.rounds[chart.rounds.length - 1];
   if (game.phase === "chart") {
-    const trading = last - game.currentRound;
     return (
       <section className="pm-ahead">
         <h3 className="pm-serif">{zh ? "本航段" : "This leg"}</h3>
         <ul className="pm-ahead-facts">
           <li>
-            {trading > 0
+            {last > game.currentRound
               ? zh
-                ? `再经 ${trading} 个回合便是朝廷考核。`
-                : `${trading} ${trading === 1 ? "round" : "rounds"} of trade, then the Assessment.`
+                ? `第 ${last} 回合结算时进行朝廷考核。`
+                : `The Assessment takes place at Settlement in Round ${last}.`
               : zh
                 ? "本回合便是朝廷考核。"
                 : "The Assessment falls this round."}
@@ -298,16 +298,22 @@ function InEffect({
             }
           />
         )}
-        <Age />
+        <Age game={game} />
       </ul>
     </section>
   );
 }
 
-function Age() {
+function Age({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const cycle = currentAgeCycle();
+  if (
+    cycle.age.id === "broker"
+      ? game.renownLevel < BROKERS_FAVOR_UNLOCK_LEVEL
+      : game.solo
+  )
+    return null;
   const days = ageDaysRemaining(cycle);
   return (
     <Effect
