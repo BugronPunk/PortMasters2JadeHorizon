@@ -1,15 +1,13 @@
-// The admin console, driven the way it is actually used: over HTTP with
-// three real accounts against a live instance whose environment carries
-// an ADMIN_KEY (see E2E_ADMIN_KEY in ../server.ts), then once through a
-// real browser to make sure /admin renders the console for the admin and
-// the claim form for everyone else. The permission matrix itself is unit
-// tested in scripts/tests/unit.admin.ts; this checks that the routes wire
-// it up, that a ban really ends a session, that the log records it, and
-// that the captain roster survives an export and an import intact.
 import { readFileSync } from "fs";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, statusOf, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import {
+  atMarket,
+  atStep,
+  fromMenu,
+  lockInBoon,
+  openAuthedPage,
+} from "../browser";
 import { E2E_ADMIN_KEY } from "../server";
 import { SESSION_COOKIE_NAME, verifyPassword } from "../../../../src/lib/auth";
 
@@ -570,6 +568,31 @@ export async function run(baseUrl: string): Promise<void> {
     );
   });
 
+  await test("an imported Renown unlock survives an interrupted profile request", async () => {
+    const newcomer = new TestClient(baseUrl);
+    await newcomer.login(imported, "testpass123");
+    const { context, page } = await openAuthedPage(baseUrl, newcomer);
+    try {
+      await page.getByRole("button", { name: /Sail Alone/i }).click();
+      await page.locator('[data-origin-id="smuggler"]').click();
+      // A slow or failed second profile request used to reset fresh voyages
+      // to level 1 and silently substitute the Free Trader.
+      await page.route("**/api/legacy", (route) => route.abort());
+      await page.getByRole("button", { name: "Begin Voyage" }).click();
+      await atStep(page, "The Sea Chart").waitFor({ timeout: 30_000 });
+      const { room } = await newcomer.getActiveRoom();
+      assertEqual(room?.origin, "smuggler", "the server approved the Origin");
+      const game = await newcomer.get<{ renownLevel: number }>(
+        `/api/game/state?roomId=${room!.id}`,
+      );
+      assertEqual(game.renownLevel, 4, "the voyage carries the imported level");
+      await fromMenu(page, "Hold");
+      await page.locator('[data-origin="smuggler"]').waitFor({ timeout: 5000 });
+    } finally {
+      await context.close();
+    }
+  });
+
   await test("only the admin can clear the log, and the clear leaves its own entry behind", async () => {
     assertEqual(
       await statusOf(mod.delete("/api/admin/log")),
@@ -596,9 +619,12 @@ export async function run(baseUrl: string): Promise<void> {
     );
   });
 
-  await test("the browser shows the console to the admin", async () => {
+  await test("a failed moderation log stays distinct from an empty log after changing languages", async () => {
     const { context, page } = await openAuthedPage(baseUrl, admin);
     try {
+      await page.route("**/api/admin/log", (route) => route.abort(), {
+        times: 1,
+      });
       await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
       await page
         .getByRole("heading", { name: "Harbor Office" })
@@ -616,6 +642,25 @@ export async function run(baseUrl: string): Promise<void> {
         !!body && body.includes("Moderator"),
         "the moderator badge renders",
       );
+      const log = page.locator('[data-slot-name="log"]');
+      await log
+        .getByText("Could not load the moderation log")
+        .waitFor({ timeout: 5000 });
+      assertEqual(
+        await log.getByText("Nothing recorded yet").count(),
+        0,
+        "no false empty state",
+      );
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("radio", { name: "中文" }).check();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await log.getByText("无法载入审核日志").waitFor({ timeout: 5000 });
+      await log.getByRole("button", { name: "再试一次" }).click();
+      await log
+        .getByText(/清空了审核日志.*移除了 \d+ 条记录/)
+        .first()
+        .waitFor({ timeout: 5000 });
     } finally {
       await context.close();
     }
@@ -748,6 +793,296 @@ export async function run(baseUrl: string): Promise<void> {
       );
     } finally {
       await context.close();
+    }
+  });
+
+  await test("a bulk confirmation identifies every account, including namesakes, skipped bans and moderators", async () => {
+    const captains = Array.from({ length: 8 }, (_, i) => ({
+      ...entryFor(crewNames[2]),
+      username: uniqueUsername(`pilot${i}`),
+      displayName: "Watch Pilot",
+    }));
+    await admin.post("/api/admin/players/import", {
+      file: { ...exported, captains },
+      apply: true,
+    });
+    const { players } = await admin.get<Roster>(
+      "/api/admin/players?q=Watch%20Pilot",
+    );
+    assertEqual(players.length, 8, "all eight namesakes are in the roster");
+    await admin.post(`/api/admin/players/${players[0].id}/ban`, {
+      reason: "Already banned",
+    });
+    await admin.post(`/api/admin/players/${players[1].id}/role`, {
+      role: "moderator",
+    });
+    const { context, page } = await openAuthedPage(baseUrl, admin);
+    try {
+      await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      await page.getByRole("searchbox").fill("Watch Pilot");
+      await page
+        .locator(".pm-account")
+        .filter({ hasText: "Watch Pilot" })
+        .nth(7)
+        .waitFor({ timeout: 8000 });
+      await page
+        .locator(".pm-account")
+        .nth(8)
+        .waitFor({ state: "detached", timeout: 8000 });
+      await page
+        .getByRole("checkbox", { name: "Select everyone on this page" })
+        .check();
+      const actions = page.getByRole("group", { name: "Act on the selection" });
+      await actions.getByRole("button", { name: "Ban", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByRole("button", { name: "Ban 7", exact: true })
+        .waitFor({ timeout: 5000 });
+      const text = await dialog.innerText();
+      for (const p of players)
+        assert(text.includes(`@${p.username}`), `preview names @${p.username}`);
+      assert(
+        text.includes(`@${players[0].username} (Already banned)`),
+        "skipped account identified",
+      );
+      assert(
+        text.includes("removes the moderator badge"),
+        "loss of moderator role is disclosed",
+      );
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      const after = await admin.get<Roster>(
+        "/api/admin/players?q=Watch%20Pilot",
+      );
+      assertEqual(
+        after.players.filter((p) => p.bannedAt).length,
+        1,
+        "cancel changes nothing",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("role changes reach the Lobby and Office, and a ban signs both tabs out with the reason", async () => {
+    const watcher = new TestClient(baseUrl);
+    const { id } = await watcher.register(
+      uniqueUsername("watch"),
+      "testpass123",
+      "Harbor Watcher",
+    );
+    const { context, page } = await openAuthedPage(baseUrl, watcher);
+    try {
+      const office = await context.newPage();
+      await office.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      const door = office.getByText("already has its admin");
+      await door.waitFor({ timeout: 8000 });
+      const link = page.locator('a[href="/admin"]');
+      const role = (role: string) =>
+        admin.post(`/api/admin/players/${id}/role`, { role });
+      await role("moderator");
+      await link.waitFor({ timeout: 5000 });
+      await office
+        .getByText("Moderation log")
+        .first()
+        .waitFor({ timeout: 5000 });
+      await role("player");
+      await door.waitFor({ timeout: 5000 });
+      await link.waitFor({ state: "detached", timeout: 5000 });
+      assertEqual(
+        await statusOf(watcher.get("/api/admin/players")),
+        403,
+        "dismissal revokes roster access",
+      );
+      await role("moderator");
+      await office
+        .getByText("Moderation log")
+        .first()
+        .waitFor({ timeout: 5000 });
+      await admin.post(`/api/admin/players/${id}/ban`, {
+        reason: "End of watch",
+      });
+      for (const tab of [page, office]) {
+        await tab.getByText(/Reason: End of watch/).waitFor({ timeout: 5000 });
+        await tab
+          .locator('[autocomplete="username"]')
+          .waitFor({ timeout: 5000 });
+      }
+      assertEqual(
+        await statusOf(watcher.get("/api/admin/log")),
+        401,
+        "revoked session",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("a missed ban closes the Office on reconnect and a fresh sign-in receives role changes", async () => {
+    const watcher = new TestClient(baseUrl);
+    const { id, username } = await watcher.register(
+      uniqueUsername("ashore"),
+      "testpass123",
+      "Returning Watcher",
+    );
+    const { context, page } = await openAuthedPage(baseUrl, watcher);
+    try {
+      // Drop the connection as the ban arrives. The returning socket must
+      // learn the session ended from its own handshake.
+      let missed = false;
+      await page.routeWebSocket(/\/socket\.io\//, (client) => {
+        const server = client.connectToServer();
+        let closed = false;
+        server.onMessage((message) => {
+          if (closed) return;
+          if (
+            typeof message === "string" &&
+            message.startsWith('42["auth:revoked"')
+          ) {
+            closed = missed = true;
+            void client.close();
+            return;
+          }
+          client.send(message);
+        });
+      });
+      await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      const door = page.getByText("already has its admin");
+      const log = page.getByText("Moderation log").first();
+      const promote = () =>
+        admin.post(`/api/admin/players/${id}/role`, { role: "moderator" });
+      await door.waitFor({ timeout: 8000 });
+      await promote();
+      await log.waitFor({ timeout: 5000 });
+      await admin.post(`/api/admin/players/${id}/ban`, {
+        reason: "Lost signal",
+      });
+      await page
+        .getByText("Invalid or expired session")
+        .waitFor({ timeout: 12000 });
+      assert(missed, "the live revocation never reached the tab");
+      assertEqual(await log.count(), 0, "no stale Office after reconnect");
+      await admin.post(`/api/admin/players/${id}/unban`);
+      await page.locator('[autocomplete="username"]').fill(username);
+      await page
+        .locator('[autocomplete="current-password"]')
+        .fill("testpass123");
+      await page.locator('button[type="submit"]').click();
+      await door.waitFor({ timeout: 5000 });
+      await promote();
+      await log.waitFor({ timeout: 5000 });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("signing out in the Lobby closes the same session's Office but keeps a separate sign-in live", async () => {
+    const watcher = new TestClient(baseUrl);
+    const { id, username } = await watcher.register(
+      uniqueUsername("relief"),
+      "testpass123",
+      "Relief Watcher",
+    );
+    const separate = new TestClient(baseUrl);
+    await separate.login(username, "testpass123");
+    const lobby = await openAuthedPage(baseUrl, watcher);
+    const { room } = await separate.createRoom({
+      name: "Relief Watch",
+      isPublic: false,
+    });
+    const mate = new TestClient(baseUrl);
+    await mate.register(uniqueUsername("relief"), "testpass123", "Watch Mate");
+    await mate.joinRoomByCode(room.code);
+    const other = await openAuthedPage(baseUrl, separate);
+    try {
+      const office = await lobby.context.newPage();
+      await office.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      await office
+        .getByText("already has its admin")
+        .waitFor({ timeout: 8000 });
+      await admin.post(`/api/admin/players/${id}/role`, { role: "moderator" });
+      const log = office.getByText("Moderation log").first();
+      const sail = other.page.getByRole("button", { name: /^Set sail with 2/ });
+      await log.waitFor({ timeout: 5000 });
+      await sail.waitFor({ timeout: 5000 });
+
+      await office
+        .getByRole("button", { name: "Settings", exact: true })
+        .click();
+      await office.route(
+        "**/api/auth/logout",
+        (route) => route.fulfill({ status: 503, json: {} }),
+        { times: 1 },
+      );
+      await office.getByRole("button", { name: "Sign out" }).click();
+      await office
+        .getByText("Could not sign out. Please try again.", { exact: true })
+        .waitFor({ timeout: 5000 });
+      assertEqual(
+        (await watcher.me()).user?.id,
+        id,
+        "failed request kept the session",
+      );
+
+      await lobby.page
+        .getByRole("button", { name: "Settings", exact: true })
+        .click();
+      await lobby.page.getByRole("button", { name: "Sign out" }).click();
+      await lobby.page
+        .locator('[autocomplete="username"]')
+        .waitFor({ timeout: 5000 });
+      await office
+        .locator('[autocomplete="username"]')
+        .waitFor({ timeout: 5000 });
+      assertEqual(await log.count(), 0, "no stale roster or log");
+      assertEqual((await watcher.me()).user, null, "the shared session ended");
+      assertEqual((await separate.me()).user?.id, id, "other session retained");
+      assertEqual(
+        (await mate.getActiveRoom()).room?.host.id,
+        id,
+        "other session still hosts",
+      );
+      await sail.click({ timeout: 5000 });
+      await other.page
+        .locator("[data-draft]:enabled")
+        .first()
+        .waitFor({ timeout: 5000 });
+    } finally {
+      await Promise.all([lobby.context.close(), other.context.close()]);
+    }
+  });
+
+  await test("removing a host mid-draft releases the ready gate and preserves the successor's voyage", async () => {
+    const host = new TestClient(baseUrl);
+    const next = new TestClient(baseUrl);
+    await host.register(uniqueUsername("host"), "testpass123", "Outgoing Host");
+    await next.register(uniqueUsername("next"), "testpass123", "New Host");
+    const { room } = await host.createRoom({
+      name: "Changing Watch",
+      isPublic: false,
+    });
+    await next.joinRoomByCode(room.code);
+    const a = await openAuthedPage(baseUrl, host);
+    const b = await openAuthedPage(baseUrl, next);
+    try {
+      await a.page.getByRole("button", { name: /^Set sail with 2/ }).click();
+      await lockInBoon(b.page);
+      await b.page
+        .getByText("1/2 ready", { exact: true })
+        .waitFor({ timeout: 8000 });
+      await mod.post(`/api/admin/players/${host.user!.id}/ban`, {
+        reason: "Change of watch",
+      });
+      await a.page
+        .getByText(/Reason: Change of watch/)
+        .waitFor({ timeout: 8000 });
+      await atMarket(b.page).waitFor({ timeout: 8000 });
+      const active = (await next.getActiveRoom()).room;
+      assertEqual(active?.host.id, next.user!.id, "host handed on");
+      assertEqual(active?.id, room.id, "same voyage");
+      assertEqual(active?.memberCount, 1, "no stale seat");
+    } finally {
+      await a.context.close();
+      await b.context.close();
     }
   });
 }

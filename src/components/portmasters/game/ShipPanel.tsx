@@ -2,6 +2,7 @@
 
 import {
   BOONS,
+  BROKERS_FAVOR_UNLOCK_LEVEL,
   PORT_NAMES_ZH,
   TRADE_LINES,
   burdenById,
@@ -17,14 +18,17 @@ import {
   chartPreview,
   lineCounts,
   lineThresholds,
+  maxShipLevel,
   minFreight,
   moduleSlots,
+  sailsInFleet,
 } from "@/lib/game/engine";
 import { difficultyConfig } from "@/lib/game/difficulty";
 import { sealByLevel, sealRenownMultiplier, sealRoman } from "@/lib/game/seals";
 import type { GameState } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { localeName, tn, useLocale } from "@/lib/i18n";
+import { boonInEffectText } from "@/lib/i18n/draftPoolText";
 import { burdenText, originRuleText } from "@/lib/i18n/originText";
 import { uiString } from "@/lib/i18n/strings";
 import {
@@ -33,67 +37,64 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SealTooltipContent } from "../SealPicker";
+import { Mark } from "../Picto";
 import { TERM_LINE, Term } from "../Term";
+import { SheetTitle } from "./HoldPanel";
 import { TradeLineBadge } from "./TradeLineBadge";
 
 type Standings = Readonly<
   Record<string, { origin?: string | null } | undefined>
 >;
 
-/**
- * Where the ship is bound and everything that is working for it or against it:
- * Boons, modules, curios, Burdens, the Age and a House Rally in one list.
- */
 export function ShipPanel({
   game,
   myUserId,
   memberIds,
   statuses,
+  titled,
 }: {
   game: GameState;
   myUserId: string;
-  // Who is aboard and the origin each has declared, for the House Rally.
   memberIds: readonly string[];
   statuses: Standings;
+  titled: boolean;
 }) {
+  const { locale } = useLocale();
   return (
-    <>
-      {game.chart && <WatersAhead game={game} />}
-      <div className="pm-panel pm-effects">
-        <div className="pm-effects-body pm-scroll pm-fades">
-          <InEffect
-            game={game}
-            myUserId={myUserId}
-            memberIds={memberIds}
-            statuses={statuses}
-          />
-          <ShipFacts game={game} />
-          {game.mode === "horizon" && <TradeLines game={game} />}
-        </div>
+    <div className="pm-sheet pm-effects">
+      {titled && (
+        <SheetTitle glyph="🚢">{locale === "zh" ? "船只" : "Ship"}</SheetTitle>
+      )}
+      <div className="pm-effects-body pm-scroll pm-fades">
+        <ShipFacts game={game} />
+        <InEffect
+          game={game}
+          myUserId={myUserId}
+          memberIds={memberIds}
+          statuses={statuses}
+        />
+        {!game.gameOver && game.chart && <WatersAhead game={game} />}
+        {game.mode === "horizon" && <TradeLines game={game} />}
       </div>
-    </>
+    </div>
   );
 }
 
-// The rest of the leg, one stop to a round. Its last stop is always the port
-// where the Imperial Assessment falls due. While the chart itself is open on
-// the stage the stops are drawn there, so this says what the leg amounts to.
 function WatersAhead({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const chart = game.chart!;
   const last = chart.rounds[chart.rounds.length - 1];
   if (game.phase === "chart") {
-    const trading = last - game.currentRound;
     return (
-      <section className="pm-panel pm-ahead">
-        <h2 className="pm-serif">{zh ? "本航段" : "This leg"}</h2>
+      <section className="pm-ahead">
+        <h3 className="pm-serif">{zh ? "本航段" : "This leg"}</h3>
         <ul className="pm-ahead-facts">
           <li>
-            {trading > 0
+            {last > game.currentRound
               ? zh
-                ? `再经 ${trading} 个回合便是朝廷考核。`
-                : `${trading} ${trading === 1 ? "round" : "rounds"} of trade, then the Assessment.`
+                ? `第 ${last} 回合结算时进行朝廷考核。`
+                : `The Assessment takes place at Settlement in Round ${last}.`
               : zh
                 ? "本回合便是朝廷考核。"
                 : "The Assessment falls this round."}
@@ -117,11 +118,12 @@ function WatersAhead({ game }: { game: GameState }) {
     );
   }
   const here = game.portOfCall;
+  const stops = chartPreview(game);
+  if (!here && stops.length === 0) return null;
   const name = (port: string) => localeName(port, PORT_NAMES_ZH, locale);
   return (
-    <section className="pm-panel pm-ahead">
-      <div className="pm-ahead-view" aria-hidden />
-      <h2 className="pm-serif">{zh ? "前方水域" : "Waters ahead"}</h2>
+    <section className="pm-ahead">
+      <h3 className="pm-serif">{zh ? "前方水域" : "Waters ahead"}</h3>
       <ol>
         {here && (
           <li data-now>
@@ -135,7 +137,7 @@ function WatersAhead({ game }: { game: GameState }) {
             </strong>
           </li>
         )}
-        {chartPreview(game).map((stop) => (
+        {stops.map((stop) => (
           <li key={stop.round}>
             <span className="pm-ahead-when">
               {zh ? `第 ${stop.round} 回合` : `Round ${stop.round}`}
@@ -179,7 +181,6 @@ function InEffect({
   const { locale } = useLocale();
   const zh = locale === "zh";
   const horizon = game.mode === "horizon";
-  // The Wind Keeper's boon from last round blows on beside this round's.
   const boons = [game.activeBoonId, game.windBoonId].flatMap(
     (id) => BOONS.find((b) => b.id === id) ?? [],
   );
@@ -197,30 +198,37 @@ function InEffect({
       : null;
   return (
     <section>
-      <h2 className="pm-serif">{zh ? "当前生效" : "In effect now"}</h2>
+      <h3 className="pm-serif">{zh ? "当前生效" : "In effect now"}</h3>
       <ul className="pm-effect-list">
-        {boons.map((boon) => (
-          <Effect
-            key={boon.id}
-            icon={boon.icon}
-            name={<Term term={boon.name}>{tn(boon, "name", locale)}</Term>}
-            kind={
-              boon.id === game.windBoonId
-                ? zh
-                  ? "福缘，上回合延续"
-                  : "Boon, from last round"
-                : zh
-                  ? "福缘"
-                  : "Boon"
-            }
-            desc={tn(boon, "desc", locale)}
-          />
-        ))}
+        {boons.map((boon) => {
+          const desc = boonInEffectText(game, boon, locale);
+          return (
+            <Effect
+              key={boon.id}
+              icon={boon.icon}
+              name={<Term content={desc}>{tn(boon, "name", locale)}</Term>}
+              kind={
+                boon.id === game.windBoonId
+                  ? zh
+                    ? "福缘，上回合延续"
+                    : "Boon, from last round"
+                  : zh
+                    ? "福缘"
+                    : "Boon"
+              }
+              desc={desc}
+            />
+          );
+        })}
         {burdens.map((b) => (
           <Effect
             key={b.id}
             icon={b.icon}
-            name={<Term term={b.name}>{tn(b, "name", locale)}</Term>}
+            name={
+              <Term content={burdenText(game, b, locale)}>
+                {tn(b, "name", locale)}
+              </Term>
+            }
             kind={uiString("burden", locale)}
             desc={burdenText(game, b, locale)}
             against
@@ -256,22 +264,27 @@ function InEffect({
             />
           );
         })}
-        {/* Who this captain is, and the one rule the voyage is
-            under because of it. */}
         {origin && game.origin && (
           <Effect
             icon={origin.icon}
             name={
               <span data-origin={game.origin}>
-                <Term term={origin.name}>{tn(origin, "name", locale)}</Term>
+                <Term
+                  term={origin.name}
+                  content={
+                    origin.fleetRule && sailsInFleet(game)
+                      ? originRuleText(game, origin, locale)
+                      : undefined
+                  }
+                >
+                  {tn(origin, "name", locale)}
+                </Term>
               </span>
             }
             kind={uiString("origin", locale)}
             desc={originRuleText(game, origin, locale)}
           />
         )}
-        {/* A strict majority of the captains
-            seated share one origin. The bonus is applied at conclusion. */}
         {rally && (
           <Effect
             icon="🤝"
@@ -285,19 +298,22 @@ function InEffect({
             }
           />
         )}
-        <Age />
+        <Age game={game} />
       </ul>
     </section>
   );
 }
 
-// The current Age, the small bias it puts on
-// the tools captains share, and how long it has left. It reads the UTC clock
-// through the same helper the server uses, so no stored state is needed.
-function Age() {
+function Age({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const cycle = currentAgeCycle();
+  if (
+    cycle.age.id === "broker"
+      ? game.renownLevel < BROKERS_FAVOR_UNLOCK_LEVEL
+      : game.solo
+  )
+    return null;
   const days = ageDaysRemaining(cycle);
   return (
     <Effect
@@ -312,8 +328,6 @@ function Age() {
   );
 }
 
-// One thing at work: its picture, its name, what kind of thing it is and what
-// it does.
 function Effect({
   icon,
   name,
@@ -336,7 +350,7 @@ function Effect({
       {...props}
     >
       <span className="pm-effect-mark" aria-hidden>
-        {icon}
+        <Mark of={icon} />
       </span>
       <div className="min-w-0">
         <div className="pm-effect-name">
@@ -356,10 +370,12 @@ function Effect({
   );
 }
 
-// The ship and the voyage it is on, one fact to a line.
 function ShipFacts({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
+  const top = maxShipLevel(game);
+  const slots = moduleSlots(game);
+  const fitted = game.equippedModules.length;
   const cfg = difficultyConfig(game.difficulty);
   const [raidStart, raidLate] = cfg.pirateChance;
   const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -375,22 +391,38 @@ function ShipFacts({ game }: { game: GameState }) {
       : undefined;
   return (
     <section>
-      <h2 className="pm-serif">{zh ? "你的船" : "Your ship"}</h2>
-      <div className="pm-kv">
-        <Term term="Ship Level">{uiString("ship_level", locale)}</Term>
-        <span className="pm-num">{game.shipLevel}</span>
+      <h3 className="pm-hull-title">
+        <Term term="Ship Level">
+          {zh
+            ? `船身 ${game.shipLevel} / ${top} 级`
+            : `Hull, Level ${game.shipLevel} of ${top}`}
+        </Term>
+      </h3>
+      <div className="pm-levels" aria-hidden>
+        <div>
+          {Array.from({ length: top }, (_, i) => i + 1).map((level) => (
+            <span
+              key={level}
+              data-level={level <= game.shipLevel ? "built" : undefined}
+            />
+          ))}
+        </div>
       </div>
       <div className="pm-kv">
         <span>{uiString("module_slots", locale)}</span>
         <span className="pm-num">
-          {zh
-            ? `${game.equippedModules.length} / ${moduleSlots(game)}`
-            : `${game.equippedModules.length} of ${moduleSlots(game)}`}
+          {fitted > slots
+            ? zh
+              ? `保留 ${fitted} 件，现有 ${slots} 个槽位`
+              : `${fitted} retained, ${slots} ${slots === 1 ? "slot" : "slots"}`
+            : zh
+              ? `${fitted} / ${slots}`
+              : `${fitted} of ${slots}`}
         </span>
       </div>
       <div className="pm-kv">
-        <Term term="Freight">{zh ? "运费" : "Freight"}</Term>
-        <span className="pm-num text-xs font-semibold">
+        <Term term="Freight">{zh ? "基础运费" : "Base freight"}</Term>
+        <span className="pm-num">
           {zh
             ? `取 ${minFreight(game)} 与 n×2 − ${game.shipLevel * 5} 中较大者`
             : `max(${minFreight(game)}, n×2 − ${game.shipLevel * 5})`}
@@ -434,8 +466,6 @@ function ShipFacts({ game }: { game: GameState }) {
   );
 }
 
-// Every Trade Line, lit at two pieces and again at three, with
-// the bonus each threshold is actually applying named underneath.
 function TradeLines({ game }: { game: GameState }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
@@ -445,12 +475,12 @@ function TradeLines({ game }: { game: GameState }) {
   );
   return (
     <section>
-      <h2 className="pm-serif pm-effects-title">
+      <h3 className="pm-serif pm-effects-title">
         <Term term="Trade Line">{uiString("trade_line", locale)}</Term>
         <span className="pm-num">
           {lit.length}/{TRADE_LINES.length} {zh ? "已点亮" : "lit"}
         </span>
-      </h2>
+      </h3>
       <div className="flex flex-wrap gap-1.5">
         {TRADE_LINES.map((l) => (
           <TradeLineBadge key={l.id} game={game} line={l.id} />

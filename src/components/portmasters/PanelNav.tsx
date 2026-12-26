@@ -7,12 +7,9 @@ export type PanelTab<T extends string> = {
   id: T;
   label: string;
   icon: LucideIcon;
-  // Something new has happened on a panel that is out of view.
   dot?: boolean;
 };
 
-// The tabs a screen shows where its panels take turns: the lobby, a voyage and
-// the Harbor Office.
 export function PanelNav<T extends string>({
   label,
   tabs,

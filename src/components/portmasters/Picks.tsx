@@ -2,15 +2,8 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/utils";
+import { Mark } from "./Picto";
 
-/**
- * The parts the setup windows are built from (LobbyDialogs.tsx). A question
- * is asked once, its answers lie side by side in one quiet tray, and only the
- * answer that is chosen is explained, on the line under the tray.
- */
-
-// One question: its name, what it is worth right now, its answers and a word
-// on the one that stands.
 export function Setting({
   label,
   aside,
@@ -45,7 +38,6 @@ export function Setting({
   );
 }
 
-// The tray. `kind` picks how many answers stand in a row (styles/dialogs.css).
 export function Picks({
   kind,
   className,
@@ -58,8 +50,6 @@ export function Picks({
   );
 }
 
-// One answer. A picture and a second line are only there where they help to
-// tell the answers apart.
 export function Pick({
   icon,
   name,
@@ -82,7 +72,7 @@ export function Pick({
     >
       {icon && (
         <span className="pm-pick-icon" aria-hidden>
-          {icon}
+          <Mark of={icon} />
         </span>
       )}
       <span className="pm-pick-name">{name}</span>
@@ -91,8 +81,7 @@ export function Pick({
   );
 }
 
-// Shows one of several texts and keeps the room the longest of them needs, so
-// choosing another answer never moves the rest of the window.
+// Keep the tallest option in the layout to prevent jumps on selection.
 export function OneOf({
   shown,
   className,

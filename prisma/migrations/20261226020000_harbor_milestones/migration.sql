@@ -1,0 +1,2 @@
+ALTER TABLE "Room" ADD COLUMN "docksWinnerId" TEXT;
+ALTER TABLE "Room" ADD COLUMN "tidewatchSurge" BOOLEAN NOT NULL DEFAULT false;

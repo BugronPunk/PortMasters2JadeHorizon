@@ -1,14 +1,3 @@
-// Phase 1, the port market: what a captain may buy this round, what it costs
-// and the deterministic draw that decides the board.
-//
-// Generators run on a seeded RNG (see ../rng) keyed to the captain, room and
-// voyage epoch, so each captain's market is reproducible across reloads and
-// different from everyone else's. The draw depends on nothing but the seed
-// and the charter, so pools are passed as arguments rather than read from
-// mutable state, and genMixedOrder is a pure function of the RNG alone.
-//
-// genRawOrder, genProductOrder and genMixedOrder are exported so Phase 2
-// (./orders) draws the trade board with the same generators.
 import type { LogLine } from "../logEntry";
 import {
   COMMODITIES,
@@ -16,7 +5,6 @@ import {
   PORTS_TIER1,
   PORTS_TIER2,
   PRODUCT_PRICES,
-  RECIPES,
   RESOURCE_WEIGHTS,
 } from "../constants";
 import {
@@ -31,7 +19,14 @@ import {
   unlockedResourceDraw,
   unlockedResources,
 } from "../pools";
-import { createRng, pick, randInt, shuffle, type Rng } from "../rng";
+import {
+  createRng,
+  pick,
+  randInt,
+  shuffle,
+  weightedPick,
+  type Rng,
+} from "../rng";
 import type { GameContext, GameState, OrderCard, ResourceCard } from "../types";
 import { computeHarborPulse } from "../harborPulse";
 import {
@@ -45,17 +40,15 @@ import {
   streamRng,
 } from "./core";
 import { activeChartTrait, MARKET_DAY_EXTRA_LOTS } from "./horizon";
-import { getCardFinalCost } from "./pricing";
+import {
+  getCardFinalCost,
+  portCheapens,
+  productPurchasePrice,
+  rawPurchasePrice,
+} from "./pricing";
 
-// These run on the seeded RNG handed to them, so a captain's board
-// rebuilds identically from the same seed.
-// quantityOverride is only ever set by callBrokersFavor, letting a captain
-// choose exactly how much of a filtered good the guaranteed order asks for
-// instead of leaving it to the usual randInt roll below.
-// What the market may draw from this round: whatever the room's tier has
-// unlocked by now (see ./pools). Passed in rather than read from module scope
-// so these generators stay pure functions of (rng, pools) and a captain's
-// seeded draw depends only on the seed and the charter, never on mutable state.
+export { portCheapens };
+
 type MarketPools = {
   resources: string[];
   products: string[];
@@ -63,9 +56,6 @@ type MarketPools = {
   draw: { items: string[]; probs: number[] };
 };
 
-// The state itself is the voyage key here (see VoyageKey in ../difficulty),
-// so a Horizon Voyage draws from the tiers its legs have opened through the
-// same call a classic voyage uses for its charters.
 export function poolsFor(state: GameState): MarketPools {
   const { currentRound } = state;
   return {
@@ -76,10 +66,7 @@ export function poolsFor(state: GameState): MarketPools {
   };
 }
 
-// Deals one port per card from shuffled decks of the open ports. Every port
-// comes round once before any repeats, so a board shows a name twice only once
-// it holds more cards than there are open ports. Drawn from the board's own
-// seeded stream, so a reload rebuilds the same board.
+// Exhaust one shuffled deck before repeating a port.
 export function dealPorts(
   rng: Rng,
   ports: readonly string[],
@@ -102,10 +89,10 @@ export function genRawOrder(
   const available = [...pools.resources];
   const port = dealtPort ?? pick(rng, pools.ports);
   let total = 0;
-  if (pools.resources.includes(filter ?? "")) {
+  if (filter && pools.resources.includes(filter)) {
     const req = quantityOverride ?? randInt(rng, 2, 5);
     total += req;
-    resources.push({ type: filter as string, required: req });
+    resources.push({ type: filter, required: req });
   } else {
     for (let i = 0; i < num; i++) {
       if (!available.length) break;
@@ -116,7 +103,7 @@ export function genRawOrder(
       resources.push({ type: r, required: req });
     }
   }
-  const base = resources.reduce((s, r) => s + r.required * 5, 0);
+  const base = total * 5;
   return {
     demandPort: port,
     resources,
@@ -153,10 +140,7 @@ export function genProductOrder(
   };
 }
 
-// Deliberately a pure function of rng only. The number of rng() calls must
-// not depend on mutable state such as revealed Broker's Whisper intel, or a
-// captain's own orders would not be reproducible across a reload. The intel
-// guarantee is applied in startPhase2, after and independent of this draw.
+// Keep rumor guarantees on a separate stream so buying intel never changes the draw.
 export function genMixedOrder(
   rng: Rng,
   pools: MarketPools,
@@ -176,18 +160,10 @@ function genProductPurchaseCard(
   const product = pick(rng, pools.products);
   const qty = randInt(rng, 1, 2);
   const port = portOverride ?? dealtPort ?? pick(rng, pools.ports);
-  const recipe = RECIPES[product];
-  let matCost = 0;
-  const details: string[] = [];
-  for (const [m, a] of Object.entries(recipe.materials)) {
-    const avg = (COMMODITIES[m].basePrice[0] + COMMODITIES[m].basePrice[1]) / 2;
-    matCost += avg * a;
-    details.push(`${m}×${a}`);
-  }
-  const markup = 1.4 + rng() * 0.4;
-  let unitPrice = Math.floor(matCost * markup);
-  const [min, max] = PRODUCT_PRICES[product];
-  unitPrice = Math.max(min, Math.min(unitPrice, max));
+  const { price: unitPrice, materialCost } = productPurchasePrice(
+    product,
+    rng(),
+  );
   return {
     port,
     resources: [
@@ -195,8 +171,7 @@ function genProductPurchaseCard(
         type: product,
         quantity: qty,
         price: unitPrice,
-        materialCost: matCost,
-        materialDetails: details.join(" + "),
+        materialCost,
       },
     ],
     totalCost: unitPrice * qty,
@@ -204,25 +179,7 @@ function genProductPurchaseCard(
   };
 }
 
-// A port that buys a good sells it a Gold under base price. The purchase
-// screen reads the same rule for its "Cheaper here" tag, so the tag and the
-// price cannot disagree.
-export function portCheapens(port: string, good: string): boolean {
-  return COMMODITIES[good]?.ports.includes(port) ?? false;
-}
-
-// pulse holds a per resource multiplier for
-// this round, e.g. { Silk: 0.08 } meaning Silk runs 8% pricier this round
-// because the room leaned into it last round. Optional and defaulted to an
-// empty object so every existing call site (and every test of the
-// preserved verbatim economy) keeps producing identical prices when no
-// pulse is in play, which is always true on round 1.
-// portOverride is the round's port of call. When set, every
-// card is held at that port (so its own goods carry the home port price) and
-// the draw leans toward the goods that port is known for, at double weight;
-// everything else still appears, so no port is a dead end. With no port of
-// call (every classic voyage) the goods draw is what it always was, and each
-// card's port comes from the board's deal (see startPhase1) instead.
+// A Horizon port doubles the draw weight of local goods.
 function genResourceCard(
   rng: Rng,
   pools: MarketPools,
@@ -234,51 +191,34 @@ function genResourceCard(
     return genProductPurchaseCard(rng, pools, portOverride, dealtPort);
   const num = randInt(rng, 1, 3);
   const resources: { type: string; quantity: number; price: number }[] = [];
-  const available = [...pools.draw.items];
-  let probs = [...pools.draw.probs];
-  if (portOverride) {
-    probs = available.map(
-      (item, i) =>
-        probs[i] * (COMMODITIES[item].ports.includes(portOverride) ? 2 : 1),
-    );
-    const total = probs.reduce((s, p) => s + p, 0);
-    if (total > 0) probs = probs.map((p) => p / total);
-  }
+  const available: [string, number][] = pools.draw.items.map((item, i) => [
+    item,
+    pools.draw.probs[i] *
+      (portOverride && portCheapens(portOverride, item) ? 2 : 1),
+  ]);
   const port = portOverride ?? dealtPort ?? pick(rng, pools.ports);
   for (let i = 0; i < num; i++) {
     if (!available.length) break;
-    const r = rng();
-    let acc = 0,
-      chosen = available[0];
-    for (let j = 0; j < available.length; j++) {
-      acc += probs[j];
-      if (r <= acc) {
-        chosen = available[j];
-        break;
-      }
-    }
-    const idx = available.indexOf(chosen);
+    // Draw against the remaining weight each time. Otherwise the missing
+    // share after removing a good falls to the first item on the list.
+    const chosen = weightedPick(rng, available);
+    const idx = available.findIndex(([item]) => item === chosen);
     available.splice(idx, 1);
-    probs.splice(idx, 1);
     const qty = randInt(rng, 1, 3);
     const [min, max] = COMMODITIES[chosen].basePrice;
     const base = randInt(rng, min, max);
-    let price = portCheapens(port, chosen) ? base - 1 : base + 1;
-    const nudge = pulse[chosen];
-    if (nudge) price = Math.max(1, Math.round(price * (1 + nudge)));
+    const price = rawPurchasePrice(
+      base,
+      portCheapens(port, chosen),
+      pulse[chosen],
+    );
     resources.push({ type: chosen, quantity: qty, price });
   }
   const total = resources.reduce((s, r) => s + r.quantity * r.price, 0);
   return { port, resources, totalCost: total, isProductCard: false };
 }
 
-// What this captain bought this Phase 1,
-// summed by raw good only, the same goods genResourceCard prices. Cards of
-// finished goods (genProductPurchaseCard) don't count: the pulse is about the
-// harbor leaning into a raw good, not about who bought a Sachet. Read once,
-// right before completePhase1 clears purchasedCards and resourceCards, and
-// relayed to the server (see src/lib/usePhaseSync.ts) so it can fold this
-// captain's draw into the room wide tally the next round's pulse is built from.
+// Only raw goods contribute to Harbor Pulse.
 export function tallyPurchasesByResource(
   state: GameState,
 ): Record<string, number> {
@@ -294,12 +234,13 @@ export function tallyPurchasesByResource(
   return out;
 }
 
-// Stamps the room wide pulse the server
-// computed for this round onto local state, so genResourceCard picks it up
-// the moment startPhase1 runs below. A plain setter kept as its own function,
-// the same convention purchaseIntel/receiveLoan/etc already follow, so the
-// client's phase advance handler can call it through the same act() dispatch
-// as every other socket driven state change.
+function savePulseReport(state: GameState) {
+  state.pulseReport = {
+    round: state.currentRound,
+    tally: tallyPurchasesByResource(state),
+  };
+}
+
 export function applyHarborPulse(
   state: GameState,
   pulse: Record<string, number>,
@@ -307,13 +248,6 @@ export function applyHarborPulse(
   state.harborPulse = pulse;
 }
 
-// Applied on every client in the room the
-// instant the server confirms the combined Reputation threshold was crossed
-// (see the game:status handler in src/server/realtime.ts). A one direction
-// flip: nothing in this codebase ever sets tidewatchSurge back to false
-// mid voyage, and a fresh voyage already resets it through
-// createInitialGameState. Logged once here, at the moment it happens,
-// rather than every round afterward in startPhase1.
 export function applyTidewatchSurge(state: GameState, logs: LogLine[]) {
   if (state.tidewatchSurge) return;
   state.tidewatchSurge = true;
@@ -325,6 +259,9 @@ export function purchaseCard(
   cardId: number,
   logs: LogLine[],
 ) {
+  // A Fleet Tiding can reach a reconnecting captain after the board was
+  // dealt. Recheck at payment, including for lots already in the basket.
+  if (state.phase !== 1 || state.gameOver || fleetSkipPurchase(state)) return;
   const card = state.resourceCards.find((c) => c.id === cardId);
   if (!card) return;
   if (state.purchasedCards.includes(card.id)) return;
@@ -339,15 +276,13 @@ export function purchaseCard(
   state.money -= cost;
   state.roundCosts += cost;
   state.materialCosts += cost;
-  // Routed through addOwnedAmount rather than writing state.inventory
-  // directly. This was the one unguarded `+=` in the engine, so buying a good
-  // whose key the hold did not yet carry evaluated `undefined + n` and stored
-  // NaN, losing the cargo and the Gold that paid for it. Every mutation now
-  // goes through the one defensive helper.
   for (const r of card.resources)
     addOwnedAmount(state, r.type, r.quantity ?? 0);
   state.purchasedCards.push(card.id);
   state.purchaseCount++;
+  // A captain can pay, then leave before the room advances. Keep the
+  // cumulative tally in the same save as the debit, including free lots.
+  if (!state.solo && !card.isProductCard) savePulseReport(state);
   if (card.isProductCard) {
     const r = card.resources[0];
     logs.push({
@@ -372,9 +307,6 @@ export function purchaseCard(
       params: { port: card.port, lots, total: cost },
     });
   }
-  // Worded for any source: a module (Smuggler's Hold, Kiln Cellar, Foreign
-  // Quarter Pass) cuts the price just as often as a boon does. Finished goods
-  // take the percentage discounts too, so both kinds of card say it.
   if (cost < card.totalCost)
     logs.push({
       key: "market.saved",
@@ -390,11 +322,11 @@ export function startPhase1(
   logs: LogLine[],
 ) {
   state.phase = 1;
+  delete state.pulseReport;
   state.purchaseCount = 0;
   state.purchasedCards = [];
   state.phase2DemandTags = [];
   state.rumorsThisRound = 0;
-  // Deterministic intel pool per captain, voyage and round.
   const intelRng = createRng(
     `${ctx.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:intel`,
   );
@@ -405,13 +337,8 @@ export function startPhase1(
     if (!state.phase2DemandTags.includes(t)) state.phase2DemandTags.push(t);
   }
   state.revealedIntel = [];
-  // Farsight hands over its rumors here rather than at boon selection, since
-  // the demand pool above is what they are drawn from and it has only just
-  // been rolled. Free in every sense: no fee, and it does not consume the
-  // captain's paid Broker's Whisper for the round.
+  // Farsight neither risks a leak nor uses the Celadon Lantern.
   const freeIntel = state.modifierFlags.free_intel ?? 0;
-  // Seeded like the paid rumors, so a Farsight rumor reproduces
-  // exactly on a reload and the Daily Voyage draws the same one for everyone.
   const farsightRng = streamRng(state, "farsight");
   for (let i = 0; i < freeIntel; i++) {
     if (!state.phase2DemandTags.length) break;
@@ -424,22 +351,13 @@ export function startPhase1(
   }
   logs.push({ key: "market.header", params: { round: state.currentRound } });
   logs.push({ key: "market.funds", params: { gold: state.money } });
-  // Deterministic port market per captain, voyage and round.
   const marketRng = createRng(
     `${ctx.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:market`,
   );
   state.resourceCards = [];
-  // Card count comes from the room's tier and the current round
-  // (see marketCountsFor): flat for Fair Winds, widening on the harder tiers.
   const tierPurchaseCount = marketCountsFor(state, state.currentRound).purchase;
-  // Announce the charter the moment it opens, so the market getting busier
-  // reads as an event rather than an unexplained jump in card count. Fair
-  // Winds schedules none, so this never fires on the entry tier. Based on
-  // the tier's own count, not the Tidewatch bonus below, so the charter
-  // banner never takes credit for a card the room itself earned.
   if (charterOpensOn(state, state.currentRound)) {
     if (state.mode === "horizon") {
-      // On a Horizon Voyage the new tier arrives with a new leg.
       const tier = unlockedTierFor(state, state.currentRound);
       const ports = [PORTS_TIER0, PORTS_TIER1, PORTS_TIER2][tier] ?? [];
       logs.push({
@@ -454,15 +372,6 @@ export function startPhase1(
       logs.push({ key: "market.charter", params: { lots: tierPurchaseCount } });
     }
   }
-  // Purely additive on top of whatever the
-  // difficulty tier already rolls, never a substitute for it. Already
-  // announced once, the moment the surge itself triggered (see
-  // applyTidewatchSurge), so this stays a quiet +1 every round after that
-  // rather than repeating the announcement.
-  // The Grain Inspector's Edict holds back two lots, never the
-  // last one. Fewer draws from the same seeded stream, so the lots that do
-  // appear are the ones that would have led the board anyway.
-  // Friends Everywhere halves that: one lot fewer instead of two.
   const inspected = activeEdict(state) === "grain_inspector";
   const inspectedLots = inspected
     ? Math.max(1, Math.round(2 * fleetEdictScale(state)))
@@ -471,23 +380,12 @@ export function startPhase1(
     logs.push({
       key: inspectedLots === 2 ? "market.inspectorTwo" : "market.inspectorOne",
     });
-  // Market Day adds two lots at the port that carries it.
-  const chartTrait = activeChartTrait(state);
-  const marketDay = chartTrait === "market_day";
+  const skipPurchase = fleetSkipPurchase(state);
+  const marketDay = !skipPurchase && activeChartTrait(state) === "market_day";
   if (marketDay)
     logs.push({ key: "market.marketDay", params: { port: state.portOfCall! } });
-  // Ships sailing together in a Fleet Voyage share the quay: one
-  // fewer lot each, drawn the same way as the Grain Inspector's, so the lots
-  // left are the ones that would have led the board. Null outside a fleet.
   const together = sailingTogether(state);
-  // The Merchantman's own lot and an Open the Market order add to
-  // the quay, drawn from the same stream after the usual lots so the rest of
-  // the board is unchanged. Zero outside a Fleet Voyage.
   const roleLots = fleetExtraCargoLots(state);
-  // A captain the fleet's tiding named as its volunteer sits out
-  // the quay this round: no lots are dealt at all. Null outside a Fleet
-  // Voyage and on every other round, so the usual board is untouched.
-  const skipPurchase = fleetSkipPurchase(state);
   const purchaseCount = skipPurchase
     ? 0
     : Math.max(
@@ -499,12 +397,9 @@ export function startPhase1(
           (together ? 1 : 0) +
           roleLots,
       );
-  // The port of call sets the market: every card is held there.
   const portOfCall = state.mode === "horizon" ? state.portOfCall : null;
   if (portOfCall)
     logs.push({ key: "market.heldAt", params: { port: portOfCall } });
-  // With no port of call, the board's ports are dealt up front, so each card
-  // names a port the board has not yet shown until every open port has come round.
   const boardPorts = portOfCall
     ? null
     : dealPorts(marketRng, marketPools.ports, purchaseCount);
@@ -523,6 +418,7 @@ export function startPhase1(
 }
 
 export function completePhase1(state: GameState, logs: LogLine[]) {
+  if (state.phase !== 1) return;
   if (state.purchaseCount === 0)
     logs.push({
       key: fleetSkipPurchase(state)
@@ -530,21 +426,15 @@ export function completePhase1(state: GameState, logs: LogLine[]) {
         : "market.skipped",
     });
   else logs.push({ key: "market.ended", params: { n: state.purchaseCount } });
-  // A solo room files no ready votes, so the
-  // server's maybeAdvance never runs for it and can never hand back the
-  // Harbor Pulse it builds at the top of a multiplayer round. The pulse is
-  // meant to keep reacting to this captain's own buying, so it is computed
-  // here instead, at the one moment the tally still exists: the end of
-  // Phase 1. The next startPhase1 reads it exactly when a multiplayer room
-  // would have received the room wide figure.
+  // Solo computes the Pulse locally. Save an empty report for skipped
+  // markets and recover any purchases made before saves included a tally.
   if (state.solo) {
     state.harborPulse = computeHarborPulse(
       tallyPurchasesByResource(state),
       unlockedResources(state, state.currentRound),
     );
+  } else if (state.pulseReport?.round !== state.currentRound) {
+    savePulseReport(state);
   }
-  // Nobody to barter with on a solo voyage, so the window is
-  // skipped. The server's checkpoint already accepts any later phase a client
-  // reports, so moving straight to worker_mgmt needs no protocol change.
   state.phase = state.solo ? "worker_mgmt" : "barter";
 }

@@ -1,16 +1,5 @@
-// PortMasters 2: Jade Horizon
-// Game constants. Balance, descriptions, and overall wording come from the
-// original PortMasters build this project branches from, with the fixes and
-// small clarity edits made since. The project's own name is updated wherever
-// it appears in the text (see README.md).
-
 import { difficultyConfig } from "./difficulty";
 
-// Single source of truth for the project's display name in each language.
-// Every screen, log line, and metadata tag that shows the game's name
-// should pull from these constants rather than hardcoding the string, so
-// a future rebrand only has to happen in one place. The UI string
-// dictionary mirrors these names as app_name, in both languages.
 export const APP_NAME = "PortMasters 2";
 export const APP_NAME_ZH = "海上丝路 2";
 export const APP_EDITION = "Jade Horizon";
@@ -54,23 +43,6 @@ export const COLORS: Record<string, string> = {
   "Pearl String": "#7F6FA3",
 };
 
-// The set above puts Silk (a
-// crimson red) and Tea (a forest green) close enough on the color wheel
-// that a red green colorblind captain, the most common form by far, would
-// struggle to tell them apart at a glance in the same list. This is a
-// second, complete mapping for the same set of goods, built around the
-// design technique that actually works for red green colorblindness:
-// separate every color by lightness and saturation as well as by hue,
-// never by hue alone, and keep any two colors that would clash under
-// protanopia or deuteranopia (reds, greens, and browns collapsing toward
-// each other) as far apart as possible. Anchored on the Okabe and Ito
-// palette, a widely cited set of hues confirmed distinguishable under
-// every common form of color vision deficiency. The seven founding goods share
-// nearly every order, so each two of them are held apart by measure in
-// scripts/tests/unit.preferences.ts. Selecting it changes
-// nothing about game rules, balance, or what any other captain sees, only
-// how one captain's own client renders a color already being shown to
-// them anyway. A captain turns it on in Settings (src/lib/preferences.ts).
 export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
   Gold: "#E8A33D",
   Hemp: "#7A5430",
@@ -90,16 +62,6 @@ export const COLORS_COLORBLIND_SAFE: Record<string, string> = {
   "Pearl String": "#7B6FA6",
 };
 
-// Content tiers. The founding trade (tier 0) is what every voyage starts
-// with; each charter a difficulty schedules opens the next tier of goods,
-// ports, and artisans (see tierUnlock in ./difficulty). Fair Winds never
-// leaves tier 0, which is what keeps the entry tier exactly the game it
-// has always been.
-//
-// Tier 2 is the final charter: spices and pearls with their finished goods,
-// ports, artisans, boons, and modules. Every tier is authored and priced, so
-// a difficulty that unlocks it gains a complete slice of the trade rather
-// than an empty label.
 export const RESOURCES_TIER0 = ["Hemp", "Silk", "Tea"] as const;
 export const RESOURCES_TIER1 = ["Porcelain Clay", "Copper Ore"] as const;
 export const RESOURCES_TIER2 = ["Spices", "Pearls"] as const;
@@ -122,14 +84,8 @@ export const PRODUCTS = [
   ...PRODUCTS_TIER1,
   ...PRODUCTS_TIER2,
 ] as const;
-// Every tradable good across every tier, unlocked or not. This is the
-// catalogue the cargo hold is built from, so a key exists for each good from
-// the moment a voyage starts and no write can ever land on an absent key.
 export const ITEMS = [...RESOURCES, ...PRODUCTS] as const;
 
-// The stock a captain begins a voyage with. Anything not named here starts at
-// zero; the hold is filled in from ITEMS rather than listed by hand, so a good
-// a charter introduces is always represented.
 export const STARTING_STOCK: Record<string, number> = {
   Hemp: 8,
   Silk: 5,
@@ -158,9 +114,6 @@ export const PORTS_TIER2 = [
   "Hormuz Port",
 ] as const;
 
-// Lookup maps for item and port display names. Used by
-// localeName() so components can resolve a name without touching the
-// data type of every inventory key.
 export const ITEM_NAMES_ZH: Record<string, string> = {
   Hemp: "麻布",
   Silk: "丝绸",
@@ -190,7 +143,6 @@ export const COUNTED_GOODS: Record<string, readonly [string, string]> = {
   "Pearl String": ["Pearl String", "Pearl Strings"],
 };
 
-// The English name of a good as it reads after a count.
 export function countedGood(item: string, count: number): string {
   return COUNTED_GOODS[item]?.[count === 1 ? 0 : 1] ?? item;
 }
@@ -251,6 +203,13 @@ export const RECIPES: Record<
   },
 };
 
+// Master Weavers can also take the two Weaver recipes. Both new assignments
+// and queued tasks read back from a save follow the same rule.
+export function canCraft(type: string, good: string): boolean {
+  const owner = RECIPES[good]?.worker_type;
+  return owner === type || (type === "master" && owner === "weaver");
+}
+
 export const COMMODITIES: Record<
   string,
   { ports: string[]; basePrice: [number, number] }
@@ -302,12 +261,7 @@ export const PRODUCT_PRICES: Record<string, [number, number]> = {
   "Pearl String": [125, 160],
 };
 
-// Relative draw weights for the port market, not probabilities: the engine
-// normalizes them across whichever resources are currently unlocked (see
-// genResourceCard). Weights rather than fixed probabilities is what keeps the
-// founding trio at exactly 0.40 / 0.35 / 0.25 while tier 0 is all that is
-// open, so Fair Winds draws precisely the market it always did, while the
-// newer goods stay rarer than the staples once a charter opens.
+// Market weights are relative to the resources unlocked this round.
 export const RESOURCE_WEIGHTS: Record<string, number> = {
   Hemp: 40,
   Silk: 35,
@@ -318,9 +272,6 @@ export const RESOURCE_WEIGHTS: Record<string, number> = {
   Pearls: 6,
 };
 
-// The artisan roster. Each type belongs to a content tier and is only
-// hirable once that tier's charter has opened. WAGES is derived from this
-// rather than repeated, so a wage can never drift between the two.
 export type WorkerTypeId =
   | "weaver"
   | "master"
@@ -424,43 +375,9 @@ export const WAGES: Record<string, number> = Object.fromEntries(
   WORKER_TYPES.map((w) => [w.id, w.wage]),
 );
 
-// Reputation a captain gains for lending Gold to another captain short on
-// funds, scaled to the amount so a token loan doesn't pay the same as
-// bailing someone out completely. Floored at 1 so even a small loan is
-// worth something.
 export const AID_REPUTATION_PER_GOLD = 1 / 5;
 
-// The most Reputation one captain can earn in a single voyage from helping
-// others, counting lending (AID_REPUTATION_PER_GOLD above) and backing
-// (BACKING_REPUTATION_PER_GOLD below) together.
-//
-// Why there is a ceiling at all: without one this was the only exploit in
-// the game that needed no tampering. Two captains agree in chat, one
-// requests a large loan, the other grants it and banks a fifth of it as
-// Reputation, and the borrower hands the Gold straight back. aid:post
-// accepts any whole number, so the pair could repeat that until Reputation
-// stopped meaning anything. Capping the total rather than a single loan is
-// what closes it: splitting one large loan into ten small ones earns
-// exactly the same.
-//
-// Why it is derived rather than written down: a sixteen round Monsoon
-// voyage offers twice the chances to help that an eight round Fair Winds
-// one does, and holds far more Gold by its midpoint. One fixed number for
-// all three tiers is either mean to the long voyage or generous to the
-// short one. Scaling with the tier's own length lets the ceiling breathe,
-// and means a tier added later gets a sensible allowance without anyone
-// remembering to come back here.
-//
-// The base covers a captain who is generous early in a short voyage; the
-// per round term is what a long voyage adds on top. At the shipped tiers
-// that works out to 96, 120 and 144, each worth five times its own number
-// in Gold lent, or ten times in Gold pledged and returned whole.
-//
-// On the two longer tiers this passes 100, the Successful Merchant rating.
-// That is deliberate and not the loophole it looks like: Reputation earned
-// this way requires Gold, and Gold has to be traded for first. A captain
-// cannot lend their way up the ladder without having earned the stake to
-// lend, so the ladder still measures trading.
+// Lending and backing share one voyage cap so splitting a loan cannot increase the reward.
 const HELPER_REPUTATION_BASE = 48;
 const HELPER_REPUTATION_PER_ROUND = 6;
 
@@ -471,11 +388,6 @@ export function helperReputationCapFor(difficulty: unknown): number {
   );
 }
 
-// Trade Lines: seven families of boons, modules, and curios. A
-// Horizon Voyage counts every equipped module and held curio for the whole
-// voyage, plus the boon drafted this round. Two pieces light a line and three
-// light its capstone. A classic voyage never counts or reads any of it, so
-// its drafts, prices, and settlement are untouched.
 export type TradeLineId =
   "loom" | "kiln" | "freight" | "broker" | "southern_seas" | "crew" | "ledger";
 
@@ -488,7 +400,6 @@ type TradeLine = {
   lightZh?: string;
   capstone: string;
   capstoneZh?: string;
-  // The accent a lit badge wears, one per line (see styles/surfaces.css).
   tone: "rose" | "amber" | "tide" | "violet" | "teal" | "gold" | "jade";
 };
 
@@ -565,7 +476,7 @@ export const TRADE_LINES: TradeLine[] = [
     name: "Ledger",
     nameZh: "账房",
     icon: "📚",
-    light: "Income tax is 2 points lower.",
+    light: "The income tax rate falls by 2 percentage points.",
     lightZh: "所得税降低2个百分点。",
     capstone: "VAT is halved.",
     capstoneZh: "增值税减半。",
@@ -577,11 +488,6 @@ export function tradeLineById(id: TradeLineId): TradeLine {
   return TRADE_LINES.find((l) => l.id === id)!;
 }
 
-// Captain Origins: who a captain is before the voyage begins.
-// An origin is a starting loadout plus one lasting rule, chosen per captain
-// and per voyage. Every origin here is Open unless its unlock level says
-// otherwise; the Almanac (09) later turns Renown into a content ladder, but
-// origins already gate on the same number.
 export type OriginId =
   | "free_trader"
   | "silk_heiress"
@@ -642,8 +548,9 @@ export const ORIGINS: Origin[] = [
     icon: "📐",
     loadout: "Ship level 1, 25 Gold less",
     loadoutZh: "船只1级，少25金币",
-    rule: "Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer four choices.",
-    ruleZh: "船坞升级便宜10金币（在船坞折扣之前计算），船只模块抽选给4个选项。",
+    rule: "Ship upgrades cost 10 Gold less before the Shipyard discount, and module drafts offer up to four choices.",
+    ruleZh:
+      "船坞升级便宜10金币（在船坞折扣之前计算），船只模块抽选最多有4个选项。",
     unlockLevel: 2,
   },
   {
@@ -653,8 +560,8 @@ export const ORIGINS: Origin[] = [
     icon: "🗝️",
     loadout: "Ship level 1 with Smuggler's Hold installed",
     loadoutZh: "船只1级且装有走私暗舱",
-    rule: "Raid odds are 5 points higher before reductions, and rumors cost 1 Gold.",
-    ruleZh: "海盗袭扰概率在各项减免之前高出5个百分点，密语只要1金币。",
+    rule: "Raid odds rise by 5 percentage points before reductions. Rumors cost 1 Gold each before discounts.",
+    ruleZh: "海盗袭扰概率在各项减免之前高出5个百分点，密语折扣前每条1金币。",
     unlockLevel: 4,
   },
   {
@@ -711,9 +618,9 @@ export const ORIGINS: Origin[] = [
     icon: "🎐",
     loadout: "20 Gold less",
     loadoutZh: "少20金币",
-    rule: "Each boon lasts two rounds, so two can blow at once, but your ship can never pass level 2.",
+    rule: "Boons last through the following round unless the Ministry of Rites forbids them. Instant Gold pays only once. Your ship stops at level 2.",
     ruleZh:
-      "每份福缘持续两个回合，因此可有两份同时生效，但船只最高只能升至2级。",
+      "每份福缘持续至下一回合结束，遇礼部传旨则失效。即时金币仅发放一次。船只最高只能升至2级。",
     unlockLevel: 14,
   },
   {
@@ -735,8 +642,9 @@ export const ORIGINS: Origin[] = [
     icon: "🥀",
     loadout: "Four random Jade Curios",
     loadoutZh: "随机四件玉制珍玩",
-    rule: "Each Assessment you pass takes one of your curios instead of offering a new one.",
-    ruleZh: "每通过一次朝廷考核，便要交出一件珍玩，而非获赠新的一件。",
+    rule: "Each Assessment you pass before the final leg takes one of your active curios instead of offering a new one.",
+    ruleZh:
+      "每通过一次非终局的朝廷考核，便要交出一件仍生效的珍玩，而非获赠新的一件。",
     unlockLevel: 18,
   },
   {
@@ -760,9 +668,6 @@ export function originById(id: OriginId): Origin {
   return ORIGINS.find((o) => o.id === id)!;
 }
 
-// The whole card in a line or two: what the captain starts with, then the
-// rule. How it reads in a Fleet Voyage is left to the Fleet guide, since a
-// server may have Fleet switched off.
 export function originSummary(o: Origin, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
     ? `${o.loadoutZh ?? o.loadout}。${o.ruleZh ?? o.rule}`
@@ -773,8 +678,6 @@ export function isOriginId(value: unknown): value is OriginId {
   return ORIGINS.some((o) => o.id === value);
 }
 
-// Anything unknown, missing, or written by a save that predates origins reads
-// as the Free Trader, the one origin that changes nothing about the start.
 export function normalizeOrigin(value: unknown): OriginId {
   return isOriginId(value) ? value : "free_trader";
 }
@@ -811,9 +714,9 @@ export const BOONS_TIER0: Boon[] = [
     name: "Favorable Tides",
     nameZh: "顺风顺水",
     icon: "🐬",
-    desc: "Freight is 4 Gold cheaper on each order this round, never below the freight minimum (5 Gold, or 3 with the Tide Table), before module discounts. An order already at the minimum pays the same.",
+    desc: "Each order costs up to 4 Gold less in freight this round, before module discounts. The minimum is 5 Gold, or 3 with Tide Table or Ride the Wind.",
     descZh:
-      "本回合每笔订单运费减4金币，不低于运费下限（5金币；持有潮汐宝图则为3金币），船只模块折扣另算。已在下限的订单运费不变。",
+      "本回合每笔订单运费最多减4金币，船只模块折扣另算。运费下限为5金币，拥有潮汐宝图或乘风破浪天赋则为3金币。",
     line: "freight",
     modifiers: { transport_flat_discount: 4 },
   },
@@ -832,8 +735,8 @@ export const BOONS_TIER0: Boon[] = [
     name: "Artisan's Inspiration",
     nameZh: "匠人灵感",
     icon: "🔨",
-    desc: "Every working artisan produces +1 extra item this round.",
-    descZh: "本回合每位在岗匠人额外多产1件。",
+    desc: "Every working artisan produces 1 extra item this round.",
+    descZh: "本回合每位在岗匠人多产1件。",
     line: "crew",
     modifiers: { worker_bonus_production: 1 },
   },
@@ -901,16 +804,15 @@ export const BOONS_TIER0: Boon[] = [
   },
 ];
 
-// Drafted only once the first charter has opened, so they can lean on the
-// goods it brings without ever appearing in a voyage that has no use for them.
 export const BOONS_TIER1: Boon[] = [
   {
     id: "farsight",
     name: "Farsight",
     nameZh: "千里慧眼",
     icon: "🔮",
-    desc: "Reveals one Broker's rumor for free this round.",
-    descZh: "本回合免费获得1条牙行密语。",
+    desc: "At the start of Port Purchase, reveal one free rumor without risking a leak or using the Celadon Lantern.",
+    descZh:
+      "本回合港口采购开始时免费获得1条牙行密语，不会泄密，也不消耗青瓷宝灯的免费机会。",
     line: "broker",
     modifiers: { free_intel: 1 },
   },
@@ -964,7 +866,7 @@ export const BOONS_TIER2: Boon[] = [
     nameZh: "远洋护航",
     icon: "🛡️",
     desc: "Escort cost and raid odds are both halved this round.",
-    descZh: "本回合护航费用减半，海盗袭扰概率减半。",
+    descZh: "本回合护航费用与海盗袭扰概率均减半。",
     line: "southern_seas",
     modifiers: { escort_discount: 0.5, pirate_risk_discount: 0.5 },
   },
@@ -983,8 +885,9 @@ export const BOONS_TIER2: Boon[] = [
     name: "Moonlit Auction",
     nameZh: "月下竞宝",
     icon: "🌕",
-    desc: "The highest priced order on this round's board pays 20% more. A Broker's Favor does not count.",
-    descZh: "本回合交易板上标价最高的订单报酬提高20%，牙行恩惠不计在内。",
+    desc: "The order with the highest listed price pays 20% more this round. The first tied order wins. Broker's Favor is excluded.",
+    descZh:
+      "本回合交易板上标价最高的订单报酬提高20%，并列时以第一笔为准。牙行恩惠不计在内。",
     line: "broker",
     modifiers: { top_order_bonus: 0.2 },
   },
@@ -992,9 +895,7 @@ export const BOONS_TIER2: Boon[] = [
 
 export const BOONS: Boon[] = [...BOONS_TIER0, ...BOONS_TIER1, ...BOONS_TIER2];
 
-// Emergency Loan is the rescue boon: the draft offers it often only while the
-// purse holds less than this, and rarely otherwise. The draft weights, the
-// draft screen's note and the rules guide all read this one figure.
+// The loan becomes rare at or above this balance.
 export const EMERGENCY_LOAN_PURSE = 30;
 
 export type Module = {
@@ -1031,8 +932,8 @@ export const MODULES_TIER0: Module[] = [
     name: "Artisan's Workshop",
     nameZh: "匠人工坊",
     icon: "🪚",
-    desc: "Artisans produce +1 item. Wages +20%.",
-    descZh: "匠人多产1件，工钱多20%。",
+    desc: "Each working artisan produces 1 extra item. All artisan wages rise by 20%.",
+    descZh: "每位在岗匠人多产1件，所有匠人工钱提高20%。",
     line: "crew",
   },
   {
@@ -1040,8 +941,8 @@ export const MODULES_TIER0: Module[] = [
     name: "Tax Evasion Ledger",
     nameZh: "避税账本",
     icon: "📕",
-    desc: "Income Tax & VAT halved. 15% chance to lose 20 Gold on order complete (Audit).",
-    descZh: "增值税与所得税减半，每次交付有15%概率罚款20金币。",
+    desc: "Income tax and VAT are halved. Each completed order has a 15% chance of an audit that costs 20 Gold.",
+    descZh: "增值税与所得税减半，每次交付订单有15%的概率遭到查账，罚款20金币。",
     line: "ledger",
   },
   {
@@ -1058,8 +959,8 @@ export const MODULES_TIER0: Module[] = [
     name: "Broker's Network",
     nameZh: "牙行网络",
     icon: "🕸️",
-    desc: "Rumors cost 2 Gold each, and every purchase reveals up to 2.",
-    descZh: "每条密语2金币，每次购买最多显示2条。",
+    desc: "Rumors cost 2 Gold each before other discounts. Buy up to 2 at a time.",
+    descZh: "每条密语折扣前2金币，每次最多购买2条。",
     line: "broker",
   },
   {
@@ -1092,7 +993,6 @@ export const MODULES_TIER0: Module[] = [
   },
 ];
 
-// Drafted only once the first charter has opened, same as BOONS_TIER1.
 export const MODULES_TIER1: Module[] = [
   {
     id: "bureau_token",
@@ -1117,8 +1017,8 @@ export const MODULES_TIER1: Module[] = [
     name: "Ocean Interpreter",
     nameZh: "远洋通译",
     icon: "📡",
-    desc: "Broker's Whisper reveals 1 extra rumor at no extra cost.",
-    descZh: "每次购买额外揭示1条密语，不增加花费。",
+    desc: "Each Broker's Whisper purchase reveals 1 extra rumor for free if any remain.",
+    descZh: "每次购买牙行密语后，若还有剩余，免费再揭示1条。",
     line: "broker",
   },
   {
@@ -1166,8 +1066,8 @@ export const MODULES_TIER2: Module[] = [
     name: "Watertight Bulkheads",
     nameZh: "水密隔舱",
     icon: "🗄️",
-    desc: "The hold is built in sealed compartments, so a pirate raid takes only half your Gold.",
-    descZh: "船舱以隔板分作数间，海盗来袭只能夺走你一半的金币。",
+    desc: "A pirate raid takes half your Gold, rounded down.",
+    descZh: "海盗来袭只能夺走你一半的金币，向下取整。",
     line: "freight",
   },
 ];
@@ -1178,13 +1078,6 @@ export const MODULES: Module[] = [
   ...MODULES_TIER2,
 ];
 
-// Jade Curios: treasures kept for a whole Horizon Voyage, won
-// by passing an Imperial Assessment (see docs/HORIZON_PLAN.md). Shaped like
-// MODULES, plus the Trade Line each belongs to (counted by Feature 05) and the
-// content tier whose goods it needs, so a voyage that never opens that tier is
-// never offered it. Each effect is read where the matching module or boon
-// effect already is, through hasCurio in ./engine/core, so what a screen
-// quotes and what settlement charges stay one calculation.
 type CurioLine = TradeLineId;
 
 export type Curio = {
@@ -1264,8 +1157,8 @@ export const CURIOS: Curio[] = [
     name: "Celadon Lantern",
     nameZh: "青瓷宝灯",
     icon: "🏮",
-    desc: "Your first rumor each round is free.",
-    descZh: "每回合第一条牙行密语免费。",
+    desc: "The first rumor you request from the Broker each round is free. Farsight does not use this benefit.",
+    descZh: "每回合向牙行打听的第一条密语免费。千里慧眼不会消耗这次机会。",
     line: "broker",
     tier: 0,
   },
@@ -1360,8 +1253,6 @@ export const CURIOS: Curio[] = [
     line: null,
     tier: 0,
   },
-  // The seven below open one at a time through the higher Renown levels, in
-  // this order (see curioUnlockLevel in ./almanac).
   {
     id: "hundred_patch_robe",
     name: "Hundred Patch Robe",
@@ -1397,7 +1288,7 @@ export const CURIOS: Curio[] = [
     name: "Cricket Cage",
     nameZh: "金丝蟋蟀笼",
     icon: "🦗",
-    desc: "Its song keeps the watch awake. Each round you sail without an escort and no raid comes, gain 8 Gold.",
+    desc: "Its song keeps the watch awake. Gain 8 Gold each round you hire no escort and no raid comes.",
     descZh: "虫鸣伴更，守夜不眠。每回合未雇护航而平安无事，便得8金币。",
     line: "southern_seas",
     tier: 0,
@@ -1438,10 +1329,6 @@ export function curioById(id: string): Curio | undefined {
   return CURIOS.find((c) => c.id === id);
 }
 
-// The edicts an Imperial Assessment can bring. Each one holds for
-// the whole of the Assessment's round, from the boon draft to the settlement,
-// and is read in the same functions that price what it touches (see
-// activeEdict in ./engine/core).
 export type EdictId =
   | "salt_commissioner"
   | "customs_censor"
@@ -1514,7 +1401,6 @@ export function edictById(id: string | null | undefined): Edict | undefined {
   return EDICTS.find((e) => e.id === id);
 }
 
-// Burdens: lasting drawbacks carried until something sheds them.
 export type Burden = {
   id: string;
   name: string;
@@ -1555,17 +1441,7 @@ export function burdenById(id: string): Burden | undefined {
   return BURDENS.find((b) => b.id === id);
 }
 
-// Voyage length, raid odds, the escort fee and the number of cards each board
-// rolls vary by difficulty tier, so they live in ./difficulty. The starting
-// fixed cost, ship upgrade cost ladder and intel cost live on the initial
-// GameState (see createInitialGameState in ./types.ts).
-
-// How a single voyage's final Reputation reads on the Endgame screen (see
-// merchantRatingForScore in engine.ts). Ordered highest threshold first so
-// the lookup is a plain first match scan; the last entry's minScore of 0
-// is the catch all floor. The top entry also doubles as the threshold for
-// the "king_of_silk_road" merit in src/lib/game/merits.ts, so retuning it
-// here moves both places at once instead of drifting apart.
+// Keep ratings in descending order. Merits also use the highest threshold.
 export type MerchantRating = {
   minScore: number;
   icon: string;
@@ -1590,73 +1466,24 @@ export const MERCHANT_RATINGS: MerchantRating[] = [
   { minScore: 0, icon: "🐣", label: "Novice Merchant", labelZh: "新手商人" },
 ];
 
-// Broker's Favor: a Renown gated, once per voyage skill a captain invokes in
-// Phase 2 to summon one extra guaranteed trade order for a chosen quantity of
-// a good they are already holding, so a hold full of otherwise unsellable
-// stock still has a buyer. Unlocks at Renown Level 5 (the Trade Officer
-// tier, see src/lib/game/legacy.ts). A captain may ask for any quantity up
-// to their full hold; the Broker's commission (see brokersFavorCommission in
-// engine.ts) is a saturating curve rather than a flat rate, so net payout
-// approaches this cap but can never exceed it, no matter how large the ask.
+// The Age of the Broker discounts the commission after this payout cap is applied.
 export const BROKERS_FAVOR_UNLOCK_LEVEL = 5;
 export const BROKERS_FAVOR_PAYOUT_CAP = 200;
 
-// A room wide race, layered alongside the
-// scheduled Emperor's Mandates (see difficulty.ts) rather than replacing them:
-// whichever captain is first in the harbor to complete this many trade orders
-// across the whole voyage (cumulative, not per round, see GameState.
-// totalOrdersCompleted) wins a flat Gold reward, announced to the room the
-// moment it happens. Deliberately tier independent, same reward and same
-// threshold on every difficulty, since the point is a spontaneous race
-// between real captains, not one more dial to retune per tier.
+// The first captain to reach the cumulative order threshold wins the room reward.
 export const WORD_ON_THE_DOCKS_THRESHOLD = 5;
 export const WORD_ON_THE_DOCKS_REWARD = 25;
 
-// Deliberately not a difficulty dial: this
-// never changes voyage length, card count baseline, or which tier's content
-// is visible, all of which stay entirely the host's choice (see
-// difficulty.ts). Once every active captain's own reported Reputation
-// (GameState.score) sums past this, room wide, the harbor takes notice of a
-// bustling crew and every captain's Phase 1 board gets one extra card for
-// the rest of the voyage. A one time, one direction flip per voyage, purely
-// additive on top of whatever the difficulty tier's own charter schedule is
-// already doing, and never subtracted back out. See the game:status handler
-// in src/server/realtime.ts for where the combined total is actually read.
+// Combined Reputation triggers one more cargo lot on subsequent boards.
 export const TIDEWATCH_SURGE_THRESHOLD = 500;
 
-// A pooled, multi captain investment: gold
-// only (see the ConvoyVenture Prisma model), too large a target for one
-// captain to fund comfortably alone, open to contributions from anyone in
-// the room until its deadline round. Fills the instant contributions reach
-// targetGold, splitting a reward (targetGold times the payout multiplier)
-// across every contributor in exact proportion to what they put in. Missing
-// the deadline instead pays every contributor back only a fraction of their
-// own stake, so joining one is a real wager on the room finishing it, not a
-// free favor with no downside. See src/server/realtime/ventures.ts for where a
-// venture is actually posted, contributed to, and resolved.
 export const CONVOY_VENTURE_MIN_TARGET = 150;
 export const CONVOY_VENTURE_MAX_TARGET = 2000;
 export const CONVOY_VENTURE_MIN_ROUNDS_AHEAD = 1;
 export const CONVOY_VENTURE_MAX_ROUNDS_AHEAD = 6;
 export const CONVOY_VENTURE_PAYOUT_MULTIPLIER = 1.5;
 export const CONVOY_VENTURE_FAILURE_REFUND_RATE = 0.5;
-// No single captain may ever fund more than this share of a venture's own
-// target, on their own. Otherwise a captain could post a venture and instantly
-// fill it entirely with their own Gold, earning a bounded amount of free Gold
-// while burning the room's one shared venture for the voyage. Capping each
-// contributor's share below half forces at least one other captain to take
-// part before a venture can fill.
+// A single captain must leave room for another contributor.
 export const CONVOY_VENTURE_MAX_CONTRIBUTOR_SHARE = 0.5;
 
-// A third captain can cosign part of an existing
-// loan between two others, pledging their own Gold as a safety net for the
-// lender. The pledge is escrowed immediately, the same moment every other
-// commitment in this game is (a barter offer, an aid loan, a Convoy
-// Venture contribution), and is only ever spent if the loan actually
-// defaults, up to whatever the backer pledged. If the loan is repaid in
-// full and the backing is never called on, the backer gets their whole
-// pledge back, plus a small Reputation bonus for having genuinely put
-// Gold at risk that paid off, half of what the lender themselves earns per
-// Gold lent (see AID_REPUTATION_PER_GOLD), since backing is a supporting
-// role, not the primary loan.
 export const BACKING_REPUTATION_PER_GOLD = AID_REPUTATION_PER_GOLD / 2;

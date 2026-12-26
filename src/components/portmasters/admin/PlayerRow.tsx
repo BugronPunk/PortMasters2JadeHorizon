@@ -18,11 +18,6 @@ function joinedOn(iso: string, locale: string): string {
   });
 }
 
-// One captain on the roster with exactly the actions this viewer may take
-// on them. The buttons are filtered through the same canModerate the
-// server enforces, so nothing shows up that would only fail on click. The
-// checkbox follows the same rule: a captain nothing here can touch (you,
-// the admin, a fellow moderator) has nothing to be selected for.
 export function PlayerRow({
   me,
   player,
@@ -115,7 +110,6 @@ export function PlayerRow({
           <li>
             {zh ? "加入于" : "Joined"} {joinedOn(player.createdAt, locale)}
           </li>
-          {/* The dot on the portrait already says so, and most are. */}
           <li className={player.online ? undefined : "sr-only"}>
             {player.online
               ? zh
@@ -173,8 +167,6 @@ export function PlayerRow({
   );
 }
 
-// One action on an account. The dangerous two are written in vermilion, so
-// they never read as the ordinary choice in the row.
 function AccountAction({
   kind,
   show,

@@ -1,5 +1,3 @@
-// The handful of primitives the rest of the engine is built on: content
-// lookups and item amount reads and writes, used by nearly every subsystem.
 import {
   BOONS,
   CURIOS,
@@ -18,34 +16,27 @@ import type {
   GameState,
 } from "../types";
 
-// A deterministic draw for a system that has no GameContext
-// in hand. The seed is the captain's own base, the voyage epoch, and the
-// round, followed by a stream name; a distinct stream per decision keeps two
-// draws in one round from marching in lockstep. The Daily Voyage and a
-// shared chart work because the base itself changes, not because these
-// functions know anything about either feature.
 export function streamRng(state: GameState, stream: string): Rng {
   return createRng(
     `${state.seedBase}:V${state.voyageEpoch}:R${state.currentRound}:${stream}`,
   );
 }
 
-// The Formation hook's readers. Only a Fleet Voyage sets
-// state.formation (see FormationHook in ../types); everywhere else both
-// return the lone ship answer, so their callers behave exactly as before.
-//
-// The ships sharing this captain's port this round, when there are two or
-// more: they draw one raid roll between them, at lower odds, and each has
-// one fewer cargo lot.
-export function sailingTogether(state: GameState): FormationHook | null {
-  const f = state.formation;
-  if (!f || f.epoch !== state.voyageEpoch || f.round !== state.currentRound)
-    return null;
-  return f.ships >= 2 ? f : null;
+function currentHook<T extends { epoch: number; round: number }>(
+  state: GameState,
+  hook: T | null | undefined,
+): T | null {
+  return hook?.epoch === state.voyageEpoch && hook.round === state.currentRound
+    ? hook
+    : null;
 }
 
-// Whether the fleet stood at three or more ports last round, which shows one
-// extra card on this round's chart.
+export function sailingTogether(state: GameState): FormationHook | null {
+  const f = currentHook(state, state.formation);
+  return f && f.ships >= 2 ? f : null;
+}
+
+// Spread is earned on the previous round and changes the next chart.
 export function fleetSpreadWide(state: GameState): boolean {
   const f = state.formation;
   return (
@@ -56,8 +47,6 @@ export function fleetSpreadWide(state: GameState): boolean {
   );
 }
 
-// Whether this save sails in a Fleet Voyage: only a fleet ever writes these
-// hooks, and it writes them again for every voyage.
 export function sailsInFleet(state: GameState): boolean {
   return [
     state.formation,
@@ -67,19 +56,10 @@ export function sailsInFleet(state: GameState): boolean {
   ].some((hook) => hook?.epoch === state.voyageEpoch);
 }
 
-// The Fleet Role hook's readers. Only a Fleet Voyage sets
-// state.fleetRole (see FleetRoleHook in ../types); everywhere else they return
-// the same answers a captain with no role gets, so their callers behave
-// exactly as before.
 export function fleetRoleHook(state: GameState): FleetRoleHook | null {
-  const h = state.fleetRole;
-  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
-    return null;
-  return h;
+  return currentHook(state, state.fleetRole);
 }
 
-// Extra cargo lots at this round's market: the Merchantman's own lot, an
-// Open the Market order, and the Commerce I Talent .
 export function fleetExtraCargoLots(state: GameState): number {
   const role = fleetRoleHook(state);
   const talent = fleetTalentHook(state);
@@ -89,150 +69,92 @@ export function fleetExtraCargoLots(state: GameState): number {
   );
 }
 
-// Whether this round's boon reroll is free, from a Signal Flags order.
 export function fleetFreeBoonReroll(state: GameState): boolean {
   return fleetRoleHook(state)?.freeReroll === true;
 }
 
-// The escort cost multiplier from the Warship's role.
 export function fleetEscortScale(state: GameState): number {
   return fleetRoleHook(state)?.escortScale ?? 1;
 }
 
-// The Red Sails hook's readers. Only a Fleet Voyage sets state.redSails
-// (see FleetRedSailsHook in ../types); elsewhere the hook is inactive and
-// readers get the default answers.
 function fleetRedSailsHook(state: GameState): FleetRedSailsHook | null {
-  const h = state.redSails;
-  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
-    return null;
-  return h;
+  return currentHook(state, state.redSails);
 }
 
-// Whether pirates may roll against this ship this round. True outside a
-// Fleet Voyage, and while the Red Sails stand at Sails Sighted or higher.
 export function fleetRaidsAllowed(state: GameState): boolean {
   return fleetRedSailsHook(state)?.raids !== false;
 }
 
-// The port a Blockade has closed this round, if any. Null outside a Fleet
-// Voyage and on every round no Blockade is in force.
 export function fleetClosedPort(state: GameState): string | null {
   return fleetRedSailsHook(state)?.closedPort ?? null;
 }
 
-// Whether a Warship's hired escort covers this captain's port this round.
 export function fleetEscortCoversPort(state: GameState): boolean {
   return fleetRedSailsHook(state)?.escortCover === true;
 }
 
-// Whether the fleet's Warship is at this port and may still hire the escort
-// that would cover this ship too.
 export function fleetEscortNear(state: GameState): boolean {
   return fleetRedSailsHook(state)?.escortNear === true;
 }
 
-// The Fleet Talents hook's readers. Only a Fleet Voyage sets
-// state.fleetTalents (see FleetTalentHook in ../types); elsewhere the hook
-// is inactive and readers get the default answers.
 export function fleetTalentHook(state: GameState): FleetTalentHook | null {
-  const h = state.fleetTalents;
-  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
-    return null;
-  return h;
+  return currentHook(state, state.fleetTalents);
 }
 
-// VAT as a multiplier of the usual charge, 1 outside a Fleet Voyage.
 export function fleetVatScale(state: GameState): number {
   return fleetTalentHook(state)?.vatScale ?? 1;
 }
 
-// A convoy's raid odds cut per extra ship from Seamanship II, or null to
-// keep the usual cut.
 export function fleetFormationCut(state: GameState): number | null {
   const cut = fleetTalentHook(state)?.formationCut ?? 0;
   return cut > 0 ? cut : null;
 }
 
-// The freight floor from Seamanship III, or 0 outside a Fleet Voyage.
 export function fleetFreightFloor(state: GameState): number {
   return fleetTalentHook(state)?.freightFloor ?? 0;
 }
 
-// Whether Seamanship IV drives this round's raid off.
 export function fleetRaidWard(state: GameState): boolean {
   return fleetTalentHook(state)?.raidWard === true;
 }
 
-// Edict price effects as a multiplier, 1 outside a Fleet Voyage.
 export function fleetEdictScale(state: GameState): number {
   return fleetTalentHook(state)?.edictScale ?? 1;
 }
 
-// The Fleet Tidings hook's reader. Only a Fleet Voyage sets
-// state.fleetTidings, and only on the captain its tiding named as the
-// volunteer; everywhere else this is false and Port Purchase opens as usual.
 export function fleetTidingsHook(state: GameState): FleetTidingsHook | null {
-  const h = state.fleetTidings;
-  if (!h || h.epoch !== state.voyageEpoch || h.round !== state.currentRound)
-    return null;
-  return h;
+  return currentHook(state, state.fleetTidings);
 }
 
-// Whether this ship sits out this round's Port Purchase for the fleet's
-// tiding. False outside a Fleet Voyage.
 export function fleetSkipPurchase(state: GameState): boolean {
   return fleetTidingsHook(state)?.skipPurchase === true;
 }
 
-// Whether the purse covers a price. A price of nothing is always covered,
-// even by a purse an income tax bill has pushed below zero, so a free choice
-// (a Tiding's free answer, the Pilgrim's rite, a free reroll) is never
-// refused for want of Gold.
+// A negative balance must not block free actions.
 export function canPay(state: GameState, cost: number): boolean {
   return cost <= 0 || state.money >= cost;
 }
 
-// Whether this captain sails as the given origin. Every origin
-// rule asks this, so no rule can reach a classic voyage.
 export function hasOrigin(state: GameState, id: OriginId): boolean {
   return state.mode === "horizon" && state.origin === id;
-}
-
-// The Renown that decides which Almanac pages a voyage may
-// deal from: its curios, Tidings and module drafts. A Daily Voyage is the same
-// for every captain, so on one it is the first level's, the pages open to all.
-export function contentRenown(state: GameState): number {
-  return state.dailyKey ? 1 : state.renownLevel;
 }
 
 export function hasModule(state: GameState, id: string): boolean {
   return state.equippedModules.some((m) => m.id === id);
 }
 
-// How many modules the ship can carry: one for each level, and one more with
-// Luban's Rule aboard . Every screen that counts slots and every
-// install reads this. A ship that gives the Rule up keeps what it carries, so
-// it can hold more than this until a module is swapped.
+// Losing Luban’s Rule does not discard a Module that is already installed.
 export function moduleSlots(state: GameState): number {
   return state.shipLevel + (hasCurio(state, "lubans_rule") ? 1 : 0);
 }
 
-// Whether a Jade Curio is aboard and still working. A once per
-// voyage curio that has been used up stays on the shelf but no longer counts.
-// A classic voyage never holds one, so every curio effect reads false there.
 export function hasCurio(state: GameState, id: string): boolean {
   return (
     (state.curios ?? []).includes(id) && !(state.curiosSpent ?? []).includes(id)
   );
 }
 
-// Every Trade Line count for this captain. Only a Horizon Voyage
-// counts: each equipped module and each curio aboard is one piece for the
-// whole voyage, and the boon drafted this round is one piece until the round
-// ends, or the round after for the Wind Keeper. A spent curio still sits in the collection and still counts; its own
-// effect is what stopped, not its place in the line. A classic voyage always
-// reads all zeroes, which is what keeps every line bonus off its prices.
+// Spent Curios still count toward their Trade Line.
 export function lineCounts(state: GameState): Record<TradeLineId, number> {
   const counts = {} as Record<TradeLineId, number>;
   for (const { id } of TRADE_LINES) counts[id] = 0;
@@ -251,15 +173,6 @@ export function lineCounts(state: GameState): Record<TradeLineId, number> {
   return counts;
 }
 
-function tradeLineCount(state: GameState, line: TradeLineId): number {
-  return lineCounts(state)[line];
-}
-
-// The piece counts a line lights at. Every line lights its
-// first bonus at two pieces and its capstone at three, except the Loom for
-// the Silk Heiress, who needs one fewer of each. One definition, read by
-// lineLit itself and by the badges that show the progress toward it, so the
-// card and the charge can never disagree.
 export function lineThresholds(
   state: GameState,
   line: TradeLineId,
@@ -269,26 +182,15 @@ export function lineThresholds(
   return { first: 2, capstone: 3 };
 }
 
-// Whether a line has reached a threshold: its first bonus or its capstone.
-// Every pricing and settlement site reads this, so the card badge and the
-// charge can never disagree about whether a line is lit.
 export function lineLit(
   state: GameState,
   line: TradeLineId,
   pieces: 2 | 3,
 ): boolean {
   const need = lineThresholds(state, line);
-  return (
-    tradeLineCount(state, line) >= (pieces === 2 ? need.first : need.capstone)
-  );
+  return lineCounts(state)[line] >= (pieces === 2 ? need.first : need.capstone);
 }
 
-// The edict in force this round: the one carried by the
-// Assessment that falls on the current round, or null on every other round
-// and on any classic voyage (whose assessments list is always empty). It is
-// also always null for the Uncrowned Emperor, whom no Edict binds. Read by
-// the functions that price what an edict touches, so a quote and the charge
-// it describes can never disagree.
 export function activeEdict(state: GameState): EdictId | null {
   if (state.mode !== "horizon" || hasOrigin(state, "uncrowned_emperor"))
     return null;
@@ -298,15 +200,10 @@ export function activeEdict(state: GameState): EdictId | null {
   return a?.edict ?? null;
 }
 
-// "Gold" is folded in as just another tradeable item type for bartering, so
-// anything that reads or writes an amount by item name goes through these two
-// rather than reaching into state.money or state.inventory directly.
 export function getOwnedAmount(state: GameState, item: string): number {
   return item === "Gold" ? state.money : state.inventory[item] || 0;
 }
 
-// Internal to the engine: exported for sibling modules but deliberately not
-// reexported from the engine barrel.
 export function addOwnedAmount(state: GameState, item: string, delta: number) {
   if (item === "Gold") state.money += delta;
   else state.inventory[item] = (state.inventory[item] || 0) + delta;

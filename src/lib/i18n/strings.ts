@@ -1,11 +1,6 @@
-// UI string dictionary for English / Chinese bilingual UI.
-// Every player facing label, tooltip, and message that is not a game
-// data item (those live as nameZh/descZh on the data tables themselves)
-// is looked up here by a snake_case key. Falls back to English, then
-// to the key itself, so a missing entry never crashes the UI.
 import type { Locale } from "./index";
 
-const S: Record<string, Record<Locale, string>> = {
+export const strings = {
   // App identity
   app_name: { en: "PortMasters 2", zh: "海上丝路 2" },
   app_edition: { en: "Jade Horizon", zh: "翡翠天际" },
@@ -13,38 +8,26 @@ const S: Record<string, Record<Locale, string>> = {
     en: "PortMasters 2: Lords of the Silk Road (Jade Horizon)",
     zh: "海上丝路 2：丝路霸业（翡翠天际）",
   },
-
-  // Phase names
-  phase_purchase: { en: "Port Purchase", zh: "港口采购" },
-  phase_worker: { en: "Artisan Management", zh: "匠人管理" },
-  phase_trade: { en: "Trade Transaction", zh: "交易阶段" },
-  phase_shipyard: { en: "Shipyard", zh: "船坞" },
   phase_settlement: { en: "Settlement", zh: "结算" },
 
   // Common UI
   cancel: { en: "Cancel", zh: "取消" },
   close: { en: "Close", zh: "关闭" },
   back: { en: "Back", zh: "返回" },
-  start_voyage: { en: "Start the Voyage", zh: "启航" },
   set_sail: { en: "Set Sail", zh: "扬帆出海" },
   hire: { en: "Hire", zh: "雇佣" },
-  equip: { en: "Equip", zh: "装备" },
-  swap: { en: "Swap", zh: "替换" },
   send: { en: "Send", zh: "发送" },
   chat: { en: "Chat", zh: "聊天" },
   new_player_tutorial: { en: "New Player Tutorial", zh: "新手教程" },
   continue: { en: "Continue", zh: "继续" },
   next_page: { en: "Next", zh: "下一页" },
   manual_contents: { en: "Contents", zh: "目录" },
-  you: { en: "You", zh: "你" },
 
   // Game terms
   gold: { en: "Gold", zh: "金币" },
   reputation: { en: "Reputation", zh: "声望" },
   renown: { en: "Renown", zh: "名望" },
-  round: { en: "Round", zh: "回合" },
   leg: { en: "Leg", zh: "航段" },
-  captain: { en: "Captain", zh: "船长" },
   captains: { en: "Captains", zh: "船长" },
   artisans: { en: "Artisans", zh: "匠人" },
   curio: { en: "Jade Curio", zh: "玉制珍玩" },
@@ -60,14 +43,11 @@ const S: Record<string, Record<Locale, string>> = {
   vat: { en: "VAT", zh: "增值税" },
 
   // Lobby
-  leave: { en: "Leave the harbor", zh: "离开港口" },
-  online: { en: "Online", zh: "在线" },
   in_harbor: { en: "In a harbor", zh: "港内" },
   in_lobby: { en: "In the Lobby", zh: "大厅中" },
   sail_alone: { en: "Sail Alone", zh: "独自启航" },
   classic_name: { en: "Classic Voyage", zh: "经典航程" },
   horizon_name: { en: "Horizon Voyage", zh: "远洋航程" },
-  connecting: { en: "Connecting", zh: "连接中" },
   sign_out: { en: "Sign out", zh: "登出" },
   daily_check_in: { en: "Daily Check In", zh: "每日签到" },
   captains_legacy: { en: "Captain's Legacy", zh: "船长传承" },
@@ -87,15 +67,14 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "正在寻找有空位的开放港口，或等待另一位船长…",
   },
   quick_start_failed: {
-    en: "Could not start Quick Start Match",
-    zh: "无法开始快速匹配",
+    en: "Quick Start failed",
+    zh: "快速启航失败",
   },
   ages_of_ledger: { en: "Ages of the Ledger", zh: "账簿时代" },
   already_sailed: {
     en: "This voyage has already set sail",
     zh: "此航程已经启航",
   },
-  locked: { en: "Locked", zh: "已锁定" },
   resume_voyage: { en: "Resume today's voyage", zh: "继续今日航程" },
   review_ending: { en: "Review the ending", zh: "查看结局" },
   harbor_code_hint: {
@@ -128,39 +107,7 @@ const S: Record<string, Record<Locale, string>> = {
   at_least_6: { en: "at least 6 characters", zh: "至少6个字符" },
   sign_in: { en: "Sign In", zh: "登录" },
   register: { en: "Register", zh: "注册" },
-
-  // Welcome screen
-  new_captain_tip: { en: "New Captain Tip", zh: "新手提示" },
-  starting_resources: { en: "Starting Resources", zh: "初始资源" },
-  production_delay: { en: "Production Delay", zh: "生产延迟" },
-  round_end_costs: { en: "Settlement Costs", zh: "结算费用" },
-  taxes_explained: { en: "Taxes Explained", zh: "税制说明" },
-  pirates_info: { en: "Pirates", zh: "海盗" },
-  assessments_info: { en: "Imperial Assessments", zh: "朝廷考核" },
-  phases_per_round: { en: "Round Flow", zh: "每回合流程" },
-  need_captains: { en: "Need at least 2 captains", zh: "至少需要2位船长" },
-  rounds_await: { en: "rounds await", zh: "回合等待你" },
   become_sea_master: { en: "Become the Sea Master!", zh: "成为海上霸主！" },
-  clear_assessments: {
-    en: "Clear the Emperor's Assessments and finish the voyage.",
-    zh: "通过朝廷考核，完成航程。",
-  },
-  clear_assessments_harbor: {
-    en: "Clear the Emperor's Assessments.",
-    zh: "通过朝廷考核。",
-  },
-  production_delay_line1: {
-    en: "Assign task now → item arrives at Settlement",
-    zh: "现在分配任务 → 结算时产出",
-  },
-  production_delay_line2: {
-    en: "Artisans don't produce instantly!",
-    zh: "匠人不会立即完工！",
-  },
-  wages_at_phase3: {
-    en: "Wages settled at Settlement, not on hire",
-    zh: "工钱在结算时支付，不是雇佣时",
-  },
   vat_explained: {
     en: "VAT: 5% of finished good profit margin",
     zh: "增值税：成品利润的5%",
@@ -169,37 +116,17 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Income Tax: 10% of round net profit",
     zh: "所得税：回合净利润的10%",
   },
-  hire_escort_or_loan: {
-    en: "Hire an escort, or ask the harbor for a loan",
-    zh: "雇佣护航，或向港内船长借款",
-  },
-  solo_pirate_tip: {
-    en: "Hire an escort to sail past any raid. A lone captain has no harbor to borrow from.",
-    zh: "雇佣护航便可避开袭扰。独行船长无法向他人借款。",
-  },
   assessment_line1: {
     en: "Due on the last round of each leg, after wages and maintenance",
     zh: "每个航段末回合结算后考核",
-  },
-  assessment_line2: {
-    en: "Tribute, Levy, or Feat. Clear the final one for +25 Reputation",
-    zh: "贡金、征课或功业。通过最后一次可获得 25 声望",
-  },
-  new_captain_tip_body: {
-    en: "Rely on raw material orders early. Hire artisans only when you can sustain at least 2 rounds of wages. Always keep funds > Maintenance + All Wages.",
-    zh: "前期依靠原材料订单。只在能承担至少2回合工钱时才雇佣匠人。始终保证金币 > 维护费 + 全部工钱。",
   },
 
   // Status panel
   ship_level: { en: "Ship Level", zh: "船只等级" },
   module_slots: { en: "Module Slots", zh: "船只模块槽位" },
-  raw_materials: { en: "Raw Materials", zh: "原材料" },
-  finished_goods: { en: "Finished Goods", zh: "成品" },
-  round_revenue: { en: "Round Revenue", zh: "本回合收入" },
   cargo_tab: { en: "Hold", zh: "货舱" },
   log_tab: { en: "Ledger", zh: "日志" },
   equipped_modules: { en: "Equipped Modules", zh: "已装备船只模块" },
-  no_modules: { en: "No modules equipped", zh: "尚未装备船只模块" },
 
   // Endgame
   final_score: { en: "Final Standings", zh: "最终排名" },
@@ -213,7 +140,6 @@ const S: Record<string, Record<Locale, string>> = {
 
   // Settlement
   hire_escort: { en: "Hire Escort", zh: "雇佣护航" },
-  escorts_forbidden: { en: "Escorts Forbidden", zh: "禁止护航" },
   fleet_escort_covers: {
     en: "Your fleet's Warship hired an escort at this port. It covers your ship too: no pirate can find you this round.",
     zh: "船队的护航战船已在此港雇下护航，你的船也一并受护：本回合海盗找不到你。",
@@ -222,19 +148,18 @@ const S: Record<string, Record<Locale, string>> = {
     en: "Your fleet's Warship is at this port. If it hires an escort before you set sail, your ship is covered too, for free.",
     zh: "船队的护航战船与你同港。若它在你出航之前雇下护航，你的船也一并受护，不另收费。",
   },
-  admiralty_forbids: {
-    en: "The Admiralty Envoy forbids hiring an escort this round. You sail on your own luck.",
-    zh: "水师钦差禁止本回合雇佣护航。全凭天命。",
+  fleet_escort_envoy: {
+    en: "Under the Admiralty Envoy, the Warship at your port can hire an escort only if the Uncrowned Emperor commands it. To sail under its protection, wait for “Already covered”.",
+    zh: "水师钦差的敕令生效时，同港的护航战船只有在无冕之君掌舵时才能雇佣护航。若想随船受护，请等到显示「已有护航」再出航。",
   },
-
-  // Shipyard
-  upgrade_ship: { en: "Upgrade Ship", zh: "升级船只" },
+  admiralty_forbids: {
+    en: "The Admiralty Envoy forbids you from hiring an escort this round.",
+    zh: "水师钦差禁止你在本回合雇佣护航。",
+  },
   draft_module: { en: "Module Draft", zh: "船只模块抽取" },
 
   // Barter
   captains_exchange: { en: "Barter", zh: "易物" },
-  offer: { en: "Offer", zh: "我出" },
-  request: { en: "Request", zh: "我要" },
   post_offer: { en: "Post Offer", zh: "发布报价" },
   just_for_you: { en: "Just for you", zh: "仅你可见" },
 
@@ -244,8 +169,8 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "选择一件玉制珍玩，它将伴你走完余下的航程。",
   },
   curio_pilgrim: {
-    en: "Two jade pieces from the temple's own shelf. Choose one to carry for the whole voyage; the other stays behind.",
-    zh: "庙宇供奉的两件玉制珍玩。选一件随身携带；另一件留在原处。",
+    en: "Choose one of the two Jade Curios from the temple to keep for this voyage.",
+    zh: "从庙宇供奉的两件玉制珍玩中选择一件，随身携带至航程结束。",
   },
   curio_tribute: {
     en: "Choose one of your curios to hand over. The rest stay with you.",
@@ -265,10 +190,6 @@ const S: Record<string, Record<Locale, string>> = {
   chart_assessor_only: {
     en: "The assessor's port is your only course this round",
     zh: "本回合唯一的航向是考核使所在的港口",
-  },
-  final_port: {
-    en: "This is the leg's final port.",
-    zh: "这是本航段的最后一个港口。",
   },
   leg_begins_all: {
     en: "Waiting for captains before setting sail.",
@@ -290,8 +211,8 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "每日航程只有一次机会。明天再来挑战新航程。",
   },
   bankrupt_ended: {
-    en: "Your voyage has ended, but the others are still sailing. Press any captain in the Crew list to watch their hold, artisans and ledger live.",
-    zh: "你的航程已结束，但其他船长还在航行。点按船员列表中的任意一位，可以实时观看他们的货舱、匠人和日志。",
+    en: "Your voyage has ended. Select a captain in the Crew list to see their cargo estimates. Exact counts, artisans and the Ledger appear when their voyage ends. Final standings follow once everyone finishes.",
+    zh: "你的航程已结束。点按船员列表中的船长，可查看其货物数量区间。对方航程结束后，便能查看确切数量、匠人和日志。待全体船长结束航程后公布最终排名。",
   },
   send_repayment: { en: "Send repayment to", zh: "偿还借款给" },
 
@@ -337,8 +258,8 @@ const S: Record<string, Record<Locale, string>> = {
     zh: "无法联系港务官。请重试。",
   },
   level_up: {
-    en: "Renown level up! A bigger starting purse in classic voyages, and new Almanac pages and origins in Horizon Voyages.",
-    zh: "名望提升！经典航程中起始金币增加，远洋航程中解锁航海宝鉴新页面和新出身。",
+    en: "Renown level up! Each level adds 3 starting Gold in Classic Voyages, up to 60 extra. Horizon Voyages unlock Almanac pages and Captain Origins through level 20.",
+    zh: "名望提升！经典航程每升一级增加 3 枚起始金币，最多增加 60 枚。远洋航程的航海宝鉴页面和船长出身会逐步解锁，直至 20 级。",
   },
   fair_winds_greeting: {
     en: "Fair winds. Come back tomorrow for the next reward.",
@@ -396,19 +317,18 @@ const S: Record<string, Record<Locale, string>> = {
   copy_harbor_code: { en: "Copy harbor code", zh: "复制港口代码" },
   live: { en: "Live", zh: "在线" },
   linking: { en: "Linking…", zh: "连接中…" },
-};
+} as const satisfies Record<string, Record<Locale, string>>;
 
-export function uiString(key: string, locale: Locale): string {
-  return S[key]?.[locale] ?? S[key]?.en ?? key;
+export type UIKey = keyof typeof strings;
+
+export function uiString(key: UIKey, locale: Locale): string {
+  return strings[key][locale];
 }
 
-// Punctuation that differs by language. Chinese takes full width marks with
-// no space around them, so a label built as `${label}: ${value}` or
-// `${label} (${detail})` would leave half width marks in Chinese mode.
+export function translate(locale: Locale) {
+  return (key: UIKey) => uiString(key, locale);
+}
+
 export function colon(locale: Locale): string {
   return locale === "zh" ? "：" : ": ";
-}
-
-export function bracketed(text: string | number, locale: Locale): string {
-  return locale === "zh" ? `（${text}）` : ` (${text})`;
 }

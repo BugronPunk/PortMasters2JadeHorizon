@@ -10,20 +10,8 @@ import { GLOSSARY_ZH } from "@/lib/game/glossary.zh";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// Says that a word explains itself: a hairline of dots, which a dense list
-// keeps to the row in hand (.pm-term in styles/surfaces.css).
 export const TERM_LINE = "pm-term";
 
-/**
- * Wraps a label with a tooltip explaining what it means, opened by a hover or
- * by a tap (see components/ui/tooltip.tsx). Looks the description up in the
- * glossary by the visible label unless `content` is given explicitly (used
- * for anything dynamic, like a price breakdown).
- * Picks the Chinese glossary when the captain's locale is zh.
- *
- * `whole` hands the tooltip to the one element inside instead of a span
- * around the words, for a figure whose label is not always on screen.
- */
 export function Term({
   children,
   term,

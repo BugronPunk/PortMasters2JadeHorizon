@@ -1,17 +1,12 @@
 "use client";
 
-// Importing a captain roster, in three steps the admin can always see the
-// end of: choose a file, read what it would change, then import. The file
-// is checked in the browser the moment it is chosen (the same readCaptainFile
-// the server runs), so a broken file is explained at once and never sent.
-// A valid one goes to the server as a preview first, and nothing is written
-// until the admin confirms what that preview shows.
 import { useRef, useState, type ReactNode } from "react";
 import { FileUp, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import {
   CAPTAIN_FILE_MAX_BYTES,
+  PROBLEM_REPORT_LIMIT,
   describeProblem,
   readCaptainFile,
   type ImportProblem,
@@ -42,7 +37,6 @@ function captainCount(n: number, zh: boolean): string {
   return zh ? `${n} 位船长` : `${n} ${n === 1 ? "captain" : "captains"}`;
 }
 
-// The four counts, labelled the same way in the preview and the toast.
 function tallies(
   report: ImportReport,
   zh: boolean,
@@ -74,9 +68,6 @@ export function ImportCaptainsDialog({
 }: {
   onClose: () => void;
   onDone: () => void;
-  // Called on any server refusal. The console answers by asking the server
-  // for this account's role, which is cheap and changes the view only if
-  // the role really did change while the dialog was open.
   onFailed: () => void;
 }) {
   const { locale } = useLocale();
@@ -189,13 +180,13 @@ export function ImportCaptainsDialog({
                 </li>
                 <li>
                   {zh
-                    ? "本服务器已有的船长名，只有在密码哈希一致、证明是同一账号时，才会更新其显示名称与名望等级，否则跳过。"
-                    : "For a captain name already here, the display name and Renown level are updated only if the password hash matches, which proves it is the same account. Otherwise that captain is skipped."}
+                    ? "如果船长名已存在，仅在密码哈希一致时更新显示名称与名望等级，否则跳过该账号。"
+                    : "For an existing captain name, the display name and Renown level are updated only if the password hash matches. Otherwise that captain is skipped."}
                 </li>
                 <li>
                   {zh
-                    ? "只要有一条记录无效，就不会导入任何内容，并会列出所有问题。"
-                    : "If any entry is invalid, nothing is imported, and every problem is listed."}
+                    ? `只要有一条记录无效，就不会导入任何内容。最多列出前 ${PROBLEM_REPORT_LIMIT} 个问题。`
+                    : `If any entry is invalid, nothing is imported. Up to ${PROBLEM_REPORT_LIMIT} problems are listed.`}
                 </li>
               </ul>
             </DialogBody>
@@ -280,7 +271,6 @@ export function ImportCaptainsDialog({
   );
 }
 
-// One list of captains in the preview, under its own heading.
 function CaptainList({
   title,
   note,
@@ -374,8 +364,6 @@ function Preview({
                 {u.before.renownLevel !== u.renownLevel && (
                   <>
                     {" · "}
-                    {/* A lower level costs the captain progress, so it is
-                        the change worth catching before confirming. */}
                     <span
                       className={cn(
                         u.renownLevel < u.before.renownLevel &&

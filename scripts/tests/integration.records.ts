@@ -1,24 +1,31 @@
-// Records: what the server writes once a voyage is over, and what the
-// staff tools write, against a real database.
-//
-// The other suites prove the rules. This one proves the rules reach the
-// captain: random harbors of every mode, tier, Seal, Ensign, origin and
-// ending are concluded through the server's own code, and every row it
-// leaves behind (Renown, level, crowns, merits, records, rivals, the Daily)
-// is compared with a second set of books kept here in whole numbers. The
-// staff tools are then driven the same way, action after random action.
-//
-// It builds a throwaway SQLite file from the migrations and removes it.
-//
-// Run with: npx tsx scripts/tests/integration.records.ts
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mock } from "node:test";
 import Database from "better-sqlite3";
+import nextHeaders from "next/headers";
+import { NextRequest } from "next/server";
 import { suite, test, assert, assertEqual, summary } from "./e2e/harness";
 import { createRng, type Rng } from "../../src/lib/game/rng";
 import { ORIGINS } from "../../src/lib/game/constants";
-import { createFleetState } from "../../src/lib/game/fleet/state";
+import {
+  applyCheckIn,
+  checkInStatus,
+  utcDayKey,
+} from "../../src/lib/game/checkin";
+import {
+  alignFleetAssessments,
+  createFleetState,
+  planFleetSettlement,
+  startFleetCommissions,
+  withFleetVerdict,
+} from "../../src/lib/game/fleet";
+import {
+  beginVoyage,
+  finishSettlement,
+  skipUpgrade,
+} from "../../src/lib/game/engine/lifecycle";
+import { createInitialGameState } from "../../src/lib/game/types";
 import type { Role } from "../../src/lib/admin/rules";
 import type { VoyageStanding } from "../../src/lib/realtimeTypes";
 
@@ -88,6 +95,7 @@ async function main() {
   };
   const shared = createRealtimeShared(io as never);
 
+  process.env.FLEET_ENABLED = "1";
   suite("a voyage's end, as the server writes it down");
 
   const crew = await Promise.all(
@@ -147,6 +155,7 @@ async function main() {
           "completed",
           "completed",
           "bankrupt",
+          "defaulted",
           "impounded",
         ] as const),
         origin: horizon ? pick(rng, houses) : null,
@@ -167,6 +176,7 @@ async function main() {
           difficulty: tier,
           mode: horizon ? "horizon" : "classic",
           solo,
+          sharedChart: sailsAsFleet,
           seal,
           dailyKey: dayKey,
           members: { create: captains.map((c) => ({ userId: c.id })) },
@@ -201,12 +211,21 @@ async function main() {
         const made = createFleetState(
           tier,
           captains.map((c) => ({ userId: c.id, name: c.displayName })),
-          {},
+          { [captains[0].id]: "warship" },
           ensign,
         );
         assert(made.ok, "the fleet forms");
+        startFleetCommissions(made.value, `records:${n}`, 0);
+        const commission = made.value.commissions[0];
+        commission.deliveries[captains[1].id] = {
+          [commission.items[0].item]: 1,
+        };
+        commission.expired = true;
+        made.value.lordWards = [captains[0].id];
+        const contributor = made.value.captains.find((c) => c.userId === top)!;
+        contributor.deposited = 50;
+        contributor.lifeline = true;
         made.value.outcome = triumph ? "triumph" : "impounded";
-        made.value.captains.find((c) => c.userId === top)!.deposited = 50;
         await db.fleetVoyage.create({
           data: {
             roomId: room.id,
@@ -225,7 +244,7 @@ async function main() {
               {
                 userId: f.id,
                 user: crew.find((c) => c.id === f.id)!,
-                phase: f.outcome === "completed" ? "endgame" : "bankruptcy",
+                phase: f.outcome === "bankrupt" ? "bankruptcy" : "endgame",
                 reputation: f.reputation,
                 gold: f.gold,
                 outcome: f.outcome,
@@ -270,6 +289,15 @@ async function main() {
       const told = emitted.filter((e) => e.event === "room:voyage_complete");
       assertEqual(told.length, 1, `case ${n}: concluded once`);
       const standings = told[0].payload.standings as VoyageStanding[];
+      const saved = await db.room.findUniqueOrThrow({
+        where: { id: room.id },
+        select: { finalStandings: true },
+      });
+      assertEqual(
+        saved.finalStandings,
+        JSON.stringify(standings),
+        `case ${n}: replayed awards`,
+      );
       assertEqual(
         told[0].payload.winnerId as string | null,
         crowned,
@@ -314,7 +342,7 @@ async function main() {
           });
           if (won) t.crowns += 1;
           t.best = Math.max(t.best, f.reputation);
-          if (horizon && (f.outcome === "completed" || triumph))
+          if (horizon && !sailsAsFleet && f.outcome === "completed")
             t.seal = Math.max(t.seal, seal);
           if (triumph) t.ensign = Math.max(t.ensign, ensign);
         }
@@ -332,6 +360,9 @@ async function main() {
             tier === "monsoon" && solvent && f.reputation >= 200,
           one_boat: triumph,
           pillar_of_the_coffers: sailsAsFleet && f.id === top,
+          four_seas_trader: sailsAsFleet && f.id === captains[1].id,
+          red_sails_struck: sailsAsFleet && f.id === captains[0].id,
+          lifeline: sailsAsFleet && f.id === top,
         };
         const fresh = bad
           ? []
@@ -341,6 +372,21 @@ async function main() {
         for (const id of fresh) book.merits.add(id);
 
         assertEqual(standing.xpGained, gained, `${label}: Renown gained`);
+        assertEqual(
+          standing.fleetTriumphBonus ?? 0,
+          triumph && !bad ? 25 : 0,
+          `${label}: Triumph bonus`,
+        );
+        assertEqual(
+          standing.fleetEnsignPercent ?? 0,
+          bad ? 0 : ensign * 10,
+          `${label}: Ensign bonus`,
+        );
+        assertEqual(
+          standing.ageRenownBonus ?? 0,
+          bad ? 0 : Math.min(15, f.lender),
+          `${label}: Age bonus`,
+        );
         assertEqual(standing.renownLevel, book.level, `${label}: level`);
         assertEqual(standing.leveledUp, book.level > before, `${label}: rise`);
         assertEqual(
@@ -401,6 +447,26 @@ async function main() {
           Math.min(50, book.records),
           `${label}: the last fifty voyages`,
         );
+        const record = await db.voyageRecord.findFirst({
+          where: { userId: f.id, roomId: room.id },
+        });
+        if (bad) assertEqual(record, null, `${label}: disqualified record`);
+        else {
+          assertEqual(record?.outcome, f.outcome, `${label}: ending`);
+          assertEqual(
+            record?.seal,
+            horizon ? seal : 0,
+            `${label}: recorded Seal`,
+          );
+          assertEqual(record?.origin, f.origin, `${label}: recorded Origin`);
+          assertEqual(
+            record?.reputation,
+            f.reputation,
+            `${label}: recorded Reputation`,
+          );
+          assertEqual(record?.gold, f.gold, `${label}: recorded Gold`);
+          assertEqual(record?.legsCleared, f.legs, `${label}: recorded legs`);
+        }
         if (dayKey) {
           const day = await db.dailyResult.findFirstOrThrow({
             where: { userId: f.id, dayKey },
@@ -413,7 +479,9 @@ async function main() {
           );
           count("daily");
         }
-        if (rallied) count("rally");
+        if (rallied && !bad) count("rally");
+        if (!bad) count(f.outcome);
+        if (book.level > before + 1) count("multiple levels");
         if (gained && f.lender > 15) count("lender capped");
       }
       if (crowned) count("crown");
@@ -433,7 +501,10 @@ async function main() {
     }
   });
 
-  await test("those harbors met every case that matters", () => {
+  await test("the seeded harbors reached every ending, all 14 merits and multi-level payouts", () => {
+    const merits = new Set([...books.values()].flatMap((b) => [...b.merits]));
+    assertEqual(merits.size, 14, "all merits actually earned");
+    console.log("  Recorded outcomes and bonuses", seen);
     for (const key of [
       "forged",
       "crown",
@@ -441,6 +512,11 @@ async function main() {
       "rally",
       "daily",
       "lender capped",
+      "completed",
+      "defaulted",
+      "bankrupt",
+      "impounded",
+      "multiple levels",
     ])
       assert((seen[key] ?? 0) >= 5, `${key} came up ${seen[key] ?? 0} times`);
   });
@@ -455,6 +531,298 @@ async function main() {
         `${want?.n}/${want?.a}/${want?.b}`,
         "meetings and wins",
       );
+    }
+  });
+
+  await test("the Emperor's commendation and Fleet Triumph reach different totals", async () => {
+    const captains = crew.slice(0, 2);
+    const room = await db.room.create({
+      data: {
+        code: "WON",
+        name: "A shared triumph",
+        hostId: captains[0].id,
+        started: true,
+        mode: "horizon",
+        difficulty: "open_waters",
+        sharedChart: true,
+        seal: 1,
+        members: { create: captains.map(({ id }) => ({ userId: id })) },
+      },
+    });
+    const made = createFleetState(
+      "open_waters",
+      captains.map(({ id, displayName }) => ({
+        userId: id,
+        name: displayName,
+      })),
+      {},
+      1,
+    );
+    assert(made.ok, "fleet formed");
+    const fleet = made.value;
+    fleet.leg = 3;
+    fleet.treasury = 1000;
+    const saves = new Map(
+      captains.map(({ id }) => {
+        const game = createInitialGameState(0, 1, 0, "open_waters", {
+          mode: "horizon",
+          seal: 1,
+          origin: "free_trader",
+        });
+        beginVoyage(game, { seedBase: id }, []);
+        alignFleetAssessments(game, room.id);
+        game.phase = 3;
+        game.score = 90;
+        game.currentRound = 12;
+        return [id, game] as const;
+      }),
+    );
+    const settlement = planFleetSettlement(fleet, 12, saves, new Map());
+    assertEqual(settlement?.verdict.outcome, "triumph", "last Tribute paid");
+    await db.fleetVoyage.create({
+      data: { roomId: room.id, voyageEpoch: 0, state: JSON.stringify(fleet) },
+    });
+    const statuses = new Map();
+    for (const user of captains) {
+      const game = saves.get(user.id)!;
+      withFleetVerdict(
+        finishSettlement,
+        settlement!.verdict,
+        user.id,
+      )(game, []);
+      skipUpgrade(game, []);
+      assertEqual(game.outcome, "completed", "voyage ends");
+      assertEqual(game.score, 115, "commendation adds 25 to the score");
+      await db.gameState.create({
+        data: { userId: user.id, roomId: room.id, data: JSON.stringify(game) },
+      });
+      statuses.set(user.id, {
+        user,
+        phase: game.phase,
+        reputation: game.score,
+        gold: game.money,
+        outcome: game.outcome,
+      });
+    }
+    await maybeConcludeVoyage(
+      shared,
+      room.id,
+      new Map([[room.id, statuses]]),
+      new Map(),
+      new Set(),
+    );
+    const saved = await db.room.findUniqueOrThrow({ where: { id: room.id } });
+    const standings = JSON.parse(saved.finalStandings!) as VoyageStanding[];
+    assertEqual(standings.length, 2, "the whole fleet");
+    for (const standing of standings) {
+      assertEqual(
+        standing.reputation,
+        115,
+        "Triumph does not inflate the ranking",
+      );
+      // (115 + 25) × 1.25 tier × 1.1 Seal × 1.1 Ensign × 1.1 Rally = 232.925
+      assertEqual(standing.xpGained, 233, "both rewards, one rounding");
+      assertEqual(
+        standing.fleetTriumphBonus,
+        25,
+        "Triumph explained on replay",
+      );
+      assertEqual(
+        standing.fleetEnsignPercent,
+        10,
+        "Ensign explained on replay",
+      );
+    }
+  });
+
+  await test("a stored Fleet row never alters rewards outside a live Fleet harbor", async () => {
+    const captains = crew.slice(0, 2);
+    const made = createFleetState(
+      "fair_winds",
+      captains.map(({ id, displayName }) => ({
+        userId: id,
+        name: displayName,
+      })),
+      {},
+      8,
+    );
+    assert(made.ok, "fleet fixture");
+    made.value.outcome = "triumph";
+    for (const kind of ["disabled", "private chart", "solo", "classic"]) {
+      const seated = kind === "solo" ? captains.slice(0, 1) : captains;
+      const room = await db.room.create({
+        data: {
+          code: `OFF-${kind}`,
+          name: kind,
+          hostId: seated[0].id,
+          started: true,
+          mode: kind === "classic" ? "classic" : "horizon",
+          difficulty: "fair_winds",
+          solo: kind === "solo",
+          sharedChart: kind !== "private chart",
+          members: { create: seated.map(({ id }) => ({ userId: id })) },
+        },
+      });
+      await db.fleetVoyage.create({
+        data: {
+          roomId: room.id,
+          voyageEpoch: 0,
+          state: JSON.stringify(made.value),
+        },
+      });
+      const statuses = new Map(
+        seated.map((user) => [
+          user.id,
+          {
+            user,
+            phase: "endgame",
+            reputation: 100,
+            gold: 5,
+            outcome: "completed",
+          },
+        ]),
+      );
+      try {
+        process.env.FLEET_ENABLED = kind === "disabled" ? "0" : "1";
+        await maybeConcludeVoyage(
+          shared,
+          room.id,
+          new Map([[room.id, statuses]]) as never,
+          new Map(),
+          new Set(),
+        );
+      } finally {
+        process.env.FLEET_ENABLED = "1";
+      }
+      const saved = await db.room.findUniqueOrThrow({ where: { id: room.id } });
+      const standings = JSON.parse(saved.finalStandings!) as VoyageStanding[];
+      assertEqual(standings.length, seated.length, kind);
+      for (const standing of standings)
+        assertEqual(standing.xpGained, 100, `${kind} ignores stale bonuses`);
+    }
+  });
+
+  await test("a full Daily board keeps the captain alongside all 200 former crewmates", async () => {
+    // Fifty voyages with four different peers apiece fill the mate list.
+    // The captain posted last but cleared more legs than any of them.
+    const mates = Array.from({ length: 200 }, (_, i) => `mate_${i}`);
+    const userId = "top_captain";
+    const dayKey = "2025-12-31";
+    const rooms = Array.from({ length: 50 }, (_, i) => `crew_${i}`);
+    const waters = { mode: "horizon", difficulty: "open_waters" };
+    await db.user.createMany({
+      data: [...mates, userId].map((id) => ({
+        id,
+        username: id,
+        displayName: id,
+        passwordHash: "x",
+      })),
+    });
+    await db.voyageRecord.createMany({
+      data: [
+        ...rooms.map((roomId) => ({ userId, roomId, ...waters })),
+        ...mates.map((id, i) => ({
+          userId: id,
+          roomId: rooms[Math.floor(i / 4)],
+          ...waters,
+        })),
+      ],
+    });
+    await db.room.create({
+      data: {
+        name: "The Daily",
+        code: "DAY201",
+        hostId: userId,
+        ...waters,
+        solo: true,
+        dailyKey: dayKey,
+        members: { create: [{ userId }] },
+      },
+    });
+    await db.dailyResult.createMany({
+      data: [...mates, userId].map((id) => ({
+        userId: id,
+        dayKey,
+        difficulty: waters.difficulty,
+        origin: "free_trader",
+        completed: true,
+        legsCleared: id === userId ? 3 : 2,
+      })),
+    });
+    const { createSession } = await import("../../src/lib/auth");
+    const { token } = await createSession(userId);
+    const cookies = mock.method(nextHeaders, "cookies", async () => ({
+      get: () => ({ value: token }),
+    }));
+    try {
+      const { GET } = await import("../../src/app/api/daily/route");
+      const response = await GET(
+        new NextRequest(`http://localhost/api/daily?dayKey=${dayKey}`),
+      );
+      const { board } = await response.json();
+      assertEqual(board.length, 201, "the captain and all crewmates");
+      assertEqual(board[0].isMe, true, "the captain has the highest rank");
+    } finally {
+      cookies.mock.restore();
+    }
+  });
+
+  await test("a check-in from before midnight cannot reopen a claimed UTC date", () => {
+    const before = utcDayKey(new Date("2026-12-31T23:59:59.999Z"));
+    const after = utcDayKey(new Date("2027-01-01T00:00:00.000Z"));
+    const state = { checkInCount: 5, lastCheckInDate: "2026-12-30" };
+    const yesterday = applyCheckIn(state, before)!;
+    const today = applyCheckIn(yesterday.next, after)!;
+    assertEqual(yesterday.xp, 80, "day six");
+    assertEqual(today.xp, 150, "day seven");
+    assertEqual(today.next.checkInCount, 0, "cycle wrapped");
+    assertEqual(
+      checkInStatus(today.next, before).canClaimToday,
+      false,
+      "stale day",
+    );
+    assertEqual(applyCheckIn(today.next, before), null, "delayed duplicate");
+    assertEqual(applyCheckIn(today.next, after), null, "today stays claimed");
+  });
+
+  await test("a check-in reaching Renown 21 awards Silk Road Sovereign once", async () => {
+    const user = await db.user.create({
+      data: {
+        username: "sovereign",
+        displayName: "Sovereign",
+        passwordHash: "x",
+      },
+    });
+    const userId = user.id;
+    await db.captainLegacy.create({
+      data: { userId, renownXP: 20_980, renownLevel: 20 },
+    });
+    const { createSession } = await import("../../src/lib/auth");
+    const { token } = await createSession(userId);
+    // Supply the request cookie for this disposable captain. The route
+    // itself resolves the session and writes to the migrated test database.
+    const cookies = mock.method(nextHeaders, "cookies", async () => ({
+      get: () => ({ value: token }),
+    }));
+    try {
+      const { POST } = await import("../../src/app/api/checkin/route");
+      const results = await Promise.all(
+        [POST(), POST()].map(async (r) => (await r).json()),
+      );
+      assertEqual(results.filter((r) => r.claimed).length, 1, "one claim");
+      for (const r of results) {
+        assertEqual(r.legacy.renownXP, 21_000, "exact threshold");
+        assertEqual(r.legacy.renownLevel, 21, "new level");
+        assertEqual(r.legacy.meritIds.join(), "renown_legend", "instant merit");
+      }
+      const awards = await db.captainMerit.findMany({ where: { userId } });
+      assertEqual(
+        awards.map((m) => m.meritId).join(),
+        "renown_legend",
+        "durable merit",
+      );
+    } finally {
+      cookies.mock.restore();
     }
   });
 
@@ -482,6 +850,467 @@ async function main() {
     });
     assertEqual(after.renownXP, renownXP + 40, "nothing was overwritten");
   });
+
+  await test("a missed 75 Gold debit leaves just 25 of 100 available to lend", async () => {
+    const { createLoan } = await import("../../src/server/realtime/loans");
+    const { createPhaseSync } =
+      await import("../../src/server/realtime/phases");
+    const { createSession } = await import("../../src/lib/auth");
+    const { PUT } = await import("../../src/app/api/game/state/route");
+    const { grantLoan, receiveLoan } =
+      await import("../../src/lib/game/engine/aid");
+    const captains = crew.slice(0, 3);
+    const [lender, first, second] = captains;
+    const game = createInitialGameState();
+    game.phase = 3;
+    game.money = 100;
+    const room = await db.room.create({
+      data: {
+        code: "DUES",
+        name: "Delayed debits",
+        hostId: lender.id,
+        started: true,
+        currentPhase: "3",
+        members: { create: captains.map(({ id }) => ({ userId: id })) },
+        gameStates: {
+          create: captains.map(({ id }) => ({
+            userId: id,
+            data: JSON.stringify(game),
+          })),
+        },
+      },
+    });
+    const where = { roomId: room.id };
+    const lend = (borrower: typeof first, amount: number) =>
+      createLoan(
+        shared,
+        room.id,
+        {
+          requestId: `dues-${borrower.id}-${amount}`,
+          helperId: lender.id,
+          helperName: lender.displayName,
+          borrowerId: borrower.id,
+          borrowerName: borrower.displayName,
+          amount,
+          round: 1,
+        },
+        () => true,
+      );
+    assert(await lend(first, 75), "the original aid is affordable");
+    const overcommitted = await lend(second, 75);
+    const sync = createPhaseSync(shared, new Map());
+    const cp = await sync.getCheckpoint(room.id);
+    for (const c of captains) cp.readyUserIds.add(c.id);
+    emitted = [];
+    await sync.maybeAdvance(room.id, cp);
+    const advances = () =>
+      emitted.filter((e) => e.event === "phase:advance").length;
+    assertEqual(
+      [overcommitted, advances()].join(),
+      "false,0",
+      "no unfunded loan or early settlement",
+    );
+    assert(
+      await lend(second, 25),
+      "exactly the uncommitted balance can be spent",
+    );
+    assertEqual(await db.loan.count({ where }), 2, "only funded loans persist");
+    const save = async (userId: string, data: typeof game) => {
+      const { token } = await createSession(userId);
+      const cookies = mock.method(nextHeaders, "cookies", async () => ({
+        get: () => ({ value: token }),
+      }));
+      try {
+        const result = await PUT(
+          new NextRequest("http://localhost/api/game/state", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...where,
+              data: { ...data, saveRevision: 1 },
+            }),
+          }),
+        );
+        return result.status;
+      } finally {
+        cookies.mock.restore();
+      }
+    };
+    // A second tab may have spent Gold before learning about either loan.
+    // Even one missing Gold would now prevent the last receipt from applying.
+    assertEqual(
+      await save(lender.id, { ...game, money: 99 }),
+      409,
+      "committed Gold remains reserved",
+    );
+    const balances: number[] = [];
+    for (const c of captains) {
+      const userId_roomId = { ...where, userId: c.id };
+      const seat = await db.roomMember.findUniqueOrThrow({
+        where: { userId_roomId },
+      });
+      const saved = structuredClone(game);
+      for (const { payload: grant } of JSON.parse(seat.pendingPayments!)) {
+        const loan = { ...grant, id: grant.requestId };
+        if (c === lender) grantLoan(saved, loan, []);
+        else
+          receiveLoan(
+            saved,
+            { ...loan, fromUserId: lender.id, fromName: lender.displayName },
+            [],
+          );
+      }
+      balances.push(saved.money);
+      assertEqual(
+        await save(c.id, saved),
+        200,
+        "the receipts release their reserved amounts",
+      );
+      await sync.maybeAdvance(room.id, cp);
+      assertEqual(
+        advances(),
+        c === second ? 1 : 0,
+        "wait for each recipient's save",
+      );
+    }
+    assertEqual(balances.join(), "0,175,125", "all 300 Gold accounted for");
+    await db.room.delete({ where: { id: room.id } });
+  });
+
+  await test("a fifth-order win on the last heartbeat reaches the saved standings once", async () => {
+    const { syncHarborMilestones } =
+      await import("../../src/server/realtime/harbor");
+    const { claimWordOnTheDocksReward } =
+      await import("../../src/lib/game/engine/orders");
+    const [winner, mate] = crew;
+    const game = createInitialGameState();
+    game.currentRound = 8;
+    game.phase = "endgame";
+    game.outcome = "completed";
+    game.gameOver = true;
+    game.saveRevision = 99;
+    game.money = 50;
+    game.score = 120;
+    game.totalOrdersCompleted = 5;
+    game._pendingDocksClaim = { total: 5 };
+    const room = await db.room.create({
+      data: {
+        code: "DOCKS",
+        name: "Late award",
+        hostId: winner.id,
+        started: true,
+        currentRound: 8,
+        currentPhase: "4",
+        mode: "classic",
+        members: { create: [winner, mate].map(({ id }) => ({ userId: id })) },
+        gameStates: {
+          create: [winner, mate].map(({ id }) => ({
+            userId: id,
+            data: JSON.stringify(game),
+          })),
+        },
+      },
+    });
+    const where = { roomId: room.id };
+    const status = (user: typeof winner) => ({
+      user,
+      phase: game.phase,
+      reputation: 120,
+      gold: game.money,
+      saveRevision: game.saveRevision,
+      outcome: game.outcome,
+    });
+    const captains = new Map(
+      [winner, mate].map((user) => [user.id, status(user)]),
+    );
+    const concluded = new Set<string>();
+    const conclude = () =>
+      maybeConcludeVoyage(
+        shared,
+        room.id,
+        new Map([[room.id, captains]]) as never,
+        new Map(),
+        concluded,
+      );
+    const socket = {
+      ...where,
+      user: winner,
+      userId: winner.id,
+      authed: true,
+      supportsPayments: true,
+    };
+    await syncHarborMilestones(
+      shared,
+      io.to() as never,
+      socket,
+      room,
+      {
+        pendingDocksClaim: 5,
+        docksRewardClaimed: false,
+      },
+      240,
+    );
+    const saved = () => db.room.findUniqueOrThrow({ where: { id: room.id } });
+    assertEqual((await saved()).docksWinnerId, winner.id, "winner fixed");
+    await conclude();
+    assertEqual(
+      await db.voyageRecord.count({ where }),
+      0,
+      "still waiting for the 25 Gold",
+    );
+    game._pendingDocksClaim = undefined;
+    claimWordOnTheDocksReward(game, []);
+    claimWordOnTheDocksReward(game, []);
+    game.saveRevision++;
+    await db.gameState.updateMany({
+      where: { ...where, userId: winner.id },
+      data: { data: JSON.stringify(game) },
+    });
+    await conclude();
+    assertEqual(
+      (await saved()).finalStandings,
+      null,
+      "the old heartbeat still shows 50",
+    );
+    captains.set(winner.id, status(winner));
+    await conclude();
+    await conclude();
+    const standings = JSON.parse(
+      (await saved()).finalStandings!,
+    ) as VoyageStanding[];
+    const records = await db.voyageRecord.findMany({ where });
+    assertEqual(records.length, 2, "one record per captain");
+    for (const rows of [standings, records]) {
+      assertEqual(
+        rows.find((r) => r.userId === winner.id)?.gold,
+        75,
+        "paid once",
+      );
+      assertEqual(
+        rows.find((r) => r.userId === mate.id)?.gold,
+        50,
+        "a losing claim does not block the ending",
+      );
+    }
+  });
+
+  await test("a newer revision cannot reopen a paid Daily or erase a Docks receipt", async () => {
+    const userId = crew[0].id;
+    const { createSession } = await import("../../src/lib/auth");
+    const { token } = await createSession(userId);
+    const cookies = mock.method(nextHeaders, "cookies", async () => ({
+      get: () => ({ value: token }),
+    }));
+    try {
+      const { PUT } = await import("../../src/app/api/game/state/route");
+      for (const daily of [true, false]) {
+        const paid = {
+          currentRound: 3,
+          phase: "endgame",
+          gameOver: true,
+          money: 75,
+          saveRevision: 9,
+          docksRewardClaimed: !daily,
+        };
+        const room = await db.room.create({
+          data: {
+            code: daily ? "DAILY9" : "DOCKS9",
+            name: "Paid",
+            hostId: userId,
+            started: true,
+            solo: daily,
+            currentRound: 3,
+            currentPhase: daily ? "concluded" : "4",
+            dailyKey: daily ? "2026-12-20" : null,
+            mode: daily ? "horizon" : "classic",
+            members: { create: { userId } },
+            gameStates: { create: { userId, data: JSON.stringify(paid) } },
+          },
+        });
+        const put = async (changes: Partial<typeof paid>) =>
+          (
+            await PUT(
+              new NextRequest("http://localhost/api/game/state", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  roomId: room.id,
+                  data: { ...paid, saveRevision: 10, ...changes },
+                }),
+              }),
+            )
+          ).status;
+        assertEqual(
+          await put(
+            daily
+              ? { phase: "3", gameOver: false }
+              : { docksRewardClaimed: false, money: 50 },
+          ),
+          409,
+          daily ? "Daily stays closed" : "winner retains receipt",
+        );
+        const saved = await db.gameState.findFirstOrThrow({
+          where: { roomId: room.id },
+        });
+        assertEqual(
+          saved.data,
+          JSON.stringify(paid),
+          "rejection preserves the ending",
+        );
+        assertEqual(await put({}), 200, "a new terminal save remains possible");
+      }
+    } finally {
+      cookies.mock.restore();
+    }
+  });
+
+  await test("an interrupted conclusion can be retried without paying anyone twice", async () => {
+    const pair = await Promise.all(
+      ["A", "B"].map((name) =>
+        db.user.create({
+          data: {
+            username: `retry_${name}`,
+            displayName: name,
+            passwordHash: "x",
+          },
+        }),
+      ),
+    );
+    const room = await db.room.create({
+      data: {
+        code: "RETRY",
+        name: "Interrupted voyage",
+        hostId: pair[0].id,
+        started: true,
+        difficulty: "fair_winds",
+        members: { create: pair.map(({ id }) => ({ userId: id })) },
+      },
+    });
+    const statuses = new Map([
+      [
+        room.id,
+        new Map(
+          pair.map((user) => [
+            user.id,
+            {
+              user,
+              phase: "endgame",
+              reputation: 100,
+              gold: 5,
+              outcome: "completed",
+            },
+          ]),
+        ),
+      ],
+    ]);
+    const conclude = () =>
+      maybeConcludeVoyage(
+        shared,
+        room.id,
+        statuses as never,
+        new Map(),
+        new Set(),
+      );
+    emitted = [];
+    // Inject an interruption on the second captain, regardless of seat order.
+    const raw = new Database(file);
+    try {
+      raw.exec(`CREATE TRIGGER interrupt BEFORE INSERT ON VoyageRecord
+        WHEN EXISTS (SELECT 1 FROM VoyageRecord WHERE roomId = NEW.roomId)
+        BEGIN SELECT RAISE(ABORT, 'interrupted payout'); END;`);
+      const interrupted = await conclude().then(
+        () => false,
+        () => true,
+      );
+      assert(interrupted, "the second record should fail");
+    } finally {
+      raw.exec("DROP TRIGGER IF EXISTS interrupt");
+      raw.close();
+    }
+    const where = { roomId: room.id };
+    assertEqual(
+      await db.voyageRecord.count({ where }),
+      0,
+      "nobody was paid early",
+    );
+    assertEqual(emitted.length, 0, "no premature reward notices");
+    await conclude();
+    await conclude();
+    assertEqual(
+      await db.voyageRecord.count({ where }),
+      2,
+      "one record per captain",
+    );
+    for (const { id } of pair) {
+      const legacy = await db.captainLegacy.findUniqueOrThrow({
+        where: { userId: id },
+      });
+      assertEqual(legacy.renownXP, 100, "one payout");
+      assertEqual(legacy.voyagesCompleted, 1, "one voyage");
+    }
+  });
+
+  await test("a departure before setting sail frees the role for the rest of the fleet", async () => {
+    const { fleetDeparture } = await import("../../src/server/realtime/fleet");
+    const [host, guest] = crew;
+    const room = await db.room.create({
+      data: {
+        code: "ROLE",
+        name: "Role release",
+        hostId: host.id,
+        mode: "horizon",
+        sharedChart: true,
+        members: { create: [{ userId: host.id }] },
+      },
+    });
+    const roles = { [host.id]: "merchantman" };
+    const row = await db.fleetVoyage.create({
+      data: {
+        roomId: room.id,
+        voyageEpoch: 0,
+        state: JSON.stringify({
+          version: 0,
+          roles: { ...roles, [guest.id]: "scout" },
+          ensign: 1,
+        }),
+      },
+    });
+    const previous = process.env.FLEET_ENABLED;
+    emitted = [];
+    try {
+      process.env.FLEET_ENABLED = "1";
+      await fleetDeparture(shared, room.id, guest.id);
+      await fleetDeparture(shared, room.id, guest.id);
+    } finally {
+      if (previous === undefined) delete process.env.FLEET_ENABLED;
+      else process.env.FLEET_ENABLED = previous;
+    }
+    const saved = await db.fleetVoyage.findUniqueOrThrow({
+      where: { id: row.id },
+    });
+    const roster = JSON.parse(saved.state!);
+    assertEqual(
+      JSON.stringify(roster.roles),
+      JSON.stringify(roles),
+      "only the host remains",
+    );
+    assertEqual(roster.ensign, 1, "ensign unchanged");
+    assertEqual(emitted.length, 1, "one update to the other captains");
+    assertEqual(
+      JSON.stringify(emitted[0].payload.roles),
+      JSON.stringify(roles),
+      "picker updated",
+    );
+  });
+
+  const { peerTransactions } = await import("./peerTransactions");
+  await peerTransactions(crew.slice(0, 4));
+
+  const { checkPaymentConclusion } = await import("./paymentConclusion");
+  await checkPaymentConclusion(crew.slice(4, 7));
+
+  const { checkFleetTransfers } = await import("./fleet.transfers");
+  await checkFleetTransfers();
 
   suite("the staff tools, as the server writes them down");
 

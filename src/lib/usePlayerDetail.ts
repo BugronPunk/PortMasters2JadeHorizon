@@ -44,6 +44,9 @@ export function usePlayerDetail(
     {},
   );
   const [loading, setLoading] = useState<Record<string, boolean>>({});
+  const pending = useRef(
+    new Map<string, { requestId: string; timer: number }>(),
+  );
   const myDetailRef = useRef(myDetail);
   useEffect(() => {
     myDetailRef.current = myDetail;
@@ -51,6 +54,12 @@ export function usePlayerDetail(
 
   useEffect(() => {
     if (!socket) return;
+    const requests = pending.current;
+    const clearRequests = () => {
+      for (const request of requests.values())
+        window.clearTimeout(request.timer);
+      requests.clear();
+    };
 
     // The server only relays this to the sockets it's actually about, so
     // receiving it at all means someone is asking for our own snapshot.
@@ -58,28 +67,48 @@ export function usePlayerDetail(
       roomId: string;
       targetUserId: string;
       requesterId: string;
+      requestId: string;
     }) => {
       if (data.roomId !== roomId) return;
       socket.emit("player:detail:response", {
         roomId,
         targetUserId: data.targetUserId,
         requesterId: data.requesterId,
+        requestId: data.requestId,
         data: myDetailRef.current(),
       });
     };
     const onResponse = (data: {
       roomId: string;
       targetUserId: string;
+      requestId: string;
       data: PlayerDetailData | null;
     }) => {
       if (data.roomId !== roomId) return;
+      const request = requests.get(data.targetUserId);
+      if (!request || request.requestId !== data.requestId) return;
+      window.clearTimeout(request.timer);
+      requests.delete(data.targetUserId);
       setDetail((prev) => ({ ...prev, [data.targetUserId]: data.data }));
       setLoading((prev) => ({ ...prev, [data.targetUserId]: false }));
     };
 
+    const reset = () => {
+      clearRequests();
+      setDetail({});
+      setLoading({});
+    };
+    const onRestart = (data: { roomId: string }) => {
+      if (data.roomId === roomId) reset();
+    };
+    socket.on("disconnect", reset);
+    socket.on("room:restarted", onRestart);
     socket.on("player:detail:request", onRequest);
     socket.on("player:detail:response", onResponse);
     return () => {
+      clearRequests();
+      socket.off("disconnect", reset);
+      socket.off("room:restarted", onRestart);
       socket.off("player:detail:request", onRequest);
       socket.off("player:detail:response", onResponse);
     };
@@ -88,14 +117,22 @@ export function usePlayerDetail(
   const requestDetail = useCallback(
     (targetUserId: string) => {
       if (!socket) return;
+      // A previous voyage's exact detail cannot stand in for a live answer.
+      setDetail((prev) => ({ ...prev, [targetUserId]: null }));
       setLoading((prev) => ({ ...prev, [targetUserId]: true }));
-      socket.emit("player:detail:request", { roomId, targetUserId });
+      // Replies may reach several tabs. Only the latest request from this
+      // tab can fill the card, even when a voyage restarts in the same room.
+      const requestId = crypto.getRandomValues(new Uint32Array(4)).join("-");
+      const previous = pending.current.get(targetUserId);
+      if (previous) window.clearTimeout(previous.timer);
       // The answer comes from that captain's own browser, and a phone with
       // its screen locked never sends one.
-      setTimeout(
-        () => setLoading((prev) => ({ ...prev, [targetUserId]: false })),
-        ANSWER_WITHIN_MS,
-      );
+      const timer = window.setTimeout(() => {
+        pending.current.delete(targetUserId);
+        setLoading((prev) => ({ ...prev, [targetUserId]: false }));
+      }, ANSWER_WITHIN_MS);
+      pending.current.set(targetUserId, { requestId, timer });
+      socket.emit("player:detail:request", { roomId, targetUserId, requestId });
     },
     [socket, roomId],
   );

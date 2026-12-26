@@ -44,9 +44,6 @@ const VERB_ZH: Record<LoggedAction, string> = {
   import: "导入了船长名册",
 };
 
-// The entries whose actor and target are the same account (a claim, a log
-// clear, the roster moving out or in), where naming the target again would
-// only read as a stutter.
 const SELF_TARGETED: ReadonlySet<LoggedAction> = new Set([
   "claim",
   "clear_log",
@@ -75,16 +72,13 @@ export function ModerationLog({
   loading,
   canClear,
   hidden,
-  onCleared,
+  onRefresh,
 }: {
-  entries: ModerationLogEntry[];
+  entries: ModerationLogEntry[] | null;
   loading: boolean;
-  // Only the admin may clear the log; the button simply is not there for a
-  // moderator, matching the door the server keeps on DELETE /api/admin/log.
   canClear: boolean;
-  // On a screen with room for one panel, the log waits behind its tab.
   hidden: boolean;
-  onCleared: () => void;
+  onRefresh: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -101,7 +95,7 @@ export function ModerationLog({
           : `${removed} ${removed === 1 ? "entry" : "entries"} removed. The clear itself is now the log's first entry.`,
       });
       setConfirming(false);
-      onCleared();
+      onRefresh();
     } catch (err) {
       toast.error(zh ? "无法清空日志" : "Could not clear the log", {
         description: apiErrorText(
@@ -130,22 +124,37 @@ export function ModerationLog({
           title={zh ? "审核日志" : "Moderation log"}
           subtitle={
             zh
-              ? "此处的每一项操作都会记录在日志中，并署上你的名字。"
-              : "Every action here is written to the log with your name on it."
+              ? "日志会记录每项审核操作及其执行人。"
+              : "The log records each moderation action and who performed it."
           }
           className="flex-1 flex-nowrap"
         />
-        <Pill tone="gold" className="pm-num shrink-0 self-start">
-          {entries.length}
-        </Pill>
+        {entries && (
+          <Pill tone="gold" className="pm-num shrink-0 self-start">
+            {entries.length}
+          </Pill>
+        )}
       </div>
 
       <div className="pm-side-body pm-scroll">
-        {entries.length === 0 ? (
+        {entries === null ? (
+          <EmptyState
+            icon={ScrollText}
+            className="h-full"
+            title={
+              zh ? "无法载入审核日志" : "Could not load the moderation log"
+            }
+            hint={
+              <Button variant="outline" onClick={onRefresh} disabled={loading}>
+                {zh ? "再试一次" : "Try again"}
+              </Button>
+            }
+          />
+        ) : entries.length === 0 ? (
           loading ? (
             <p className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" aria-hidden />
-              {zh ? "正在翻开日志…" : "Opening the ledger…"}
+              {zh ? "正在载入审核日志…" : "Loading the moderation log…"}
             </p>
           ) : (
             <EmptyState
@@ -176,8 +185,8 @@ export function ModerationLog({
                   <div className="pm-wrap min-w-0 flex-1 text-sm leading-snug">
                     <strong>{e.actorName}</strong>{" "}
                     {zh
-                      ? (VERB_ZH[e.action] ?? e.action)
-                      : (VERB[e.action] ?? e.action)}
+                      ? (VERB_ZH[e.action] ?? "执行了审核操作")
+                      : (VERB[e.action] ?? "performed a moderation action")}
                     {!SELF_TARGETED.has(e.action) && (
                       <>
                         {" "}
@@ -187,7 +196,10 @@ export function ModerationLog({
                     {e.reason && (
                       <span className="text-muted-foreground">
                         {" "}
-                        · {zh ? localizeServerText(e.reason, "zh") : e.reason}
+                        ·{" "}
+                        {zh && e.action !== "ban"
+                          ? localizeServerText(e.reason, "zh")
+                          : e.reason}
                       </span>
                     )}
                     <time
@@ -204,7 +216,7 @@ export function ModerationLog({
         )}
       </div>
 
-      {canClear && entries.length > 0 && (
+      {canClear && entries && entries.length > 0 && (
         <div className="pm-side-foot justify-end">
           <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
             <Eraser /> {zh ? "清空日志" : "Clear log"}
@@ -225,8 +237,8 @@ export function ModerationLog({
           <DialogBody>
             <p className="pm-wrap text-sm">
               {zh
-                ? "所有记录都会被删除，并会在原处写入一条新记录，注明是你清空的、共移除了多少条，因此清空这一动作本身永远留有记录。"
-                : "Every entry is removed. One new entry is written in its place recording that you cleared it and how many entries went, so the clear itself always stays on record."}
+                ? "此操作将删除全部记录，再写入一条新记录，注明你清空了日志以及删除的记录总数。"
+                : "This removes every entry, then records that you cleared the log and how many entries you removed."}
             </p>
           </DialogBody>
           <DialogFooter>

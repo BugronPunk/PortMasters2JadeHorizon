@@ -1,12 +1,7 @@
-// What happens when a hand slips or the harbor goes quiet: a button pressed
-// twice, a shortcut struck behind an open window, a phone turned in the
-// middle of a conversation, a word still being composed, a line that drops.
-// Each of these once did something the captain never asked for, and none of
-// them shows in a scenario that does everything in order.
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atMarket, atStep, fromMenu, openAuthedPage } from "../browser";
 import {
   createInitialGameState,
   type GameState,
@@ -48,7 +43,7 @@ export async function run(baseUrl: string): Promise<void> {
     viewport: DESK,
     hasTouch: true,
   });
-  const market = page.getByRole("heading", { name: /Port Purchase/ });
+  const market = atMarket(page);
   const field = page.getByPlaceholder(/Message the harbor/);
   const log = page.getByRole("log").first();
   try {
@@ -133,18 +128,16 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     await test("the settings give the focus back when they are closed", async () => {
-      const settings = page.getByRole("button", {
-        name: "Settings",
-        exact: true,
-      });
-      await settings.click();
+      await fromMenu(page, "Settings");
       await page.getByRole("dialog").waitFor();
       await page.keyboard.press("Tab");
       await page.keyboard.press("Escape");
       await page.waitForTimeout(200);
       assert(
-        await settings.evaluate((el) => el === document.activeElement),
-        "expected the focus on the button that opened them",
+        await page
+          .locator(".pm-menu > button")
+          .evaluate((el) => el === document.activeElement),
+        "expected the focus on the menu that opened them",
       );
     });
 
@@ -152,7 +145,7 @@ export async function run(baseUrl: string): Promise<void> {
       await page.setViewportSize(SIDEWAYS);
       await page.waitForTimeout(300);
       const cards = page.locator('[data-slot="tooltip-content"]');
-      for (const n of [1, 2]) {
+      for (const n of [0, 1]) {
         await page.locator(".pm-vital").nth(n).tap();
         await cards.first().waitFor({ timeout: 3000 });
         await page.touchscreen.tap(SIDEWAYS.width / 2, 3);
@@ -180,9 +173,7 @@ export async function run(baseUrl: string): Promise<void> {
         .getByRole("button", { name: /Continue without buying/ })
         .dblclick();
       await solo.page.waitForTimeout(1200);
-      await solo.page
-        .getByRole("heading", { name: /Artisan Management/ })
-        .waitFor({ timeout: 5000 });
+      await atStep(solo.page, "The workshops").waitFor({ timeout: 5000 });
     });
   } finally {
     await solo.context.close();

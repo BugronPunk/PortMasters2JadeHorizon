@@ -4,6 +4,7 @@
 // into Node server code).
 import type { PublicUser } from "./publicUser";
 import type { VoyageOutcome } from "./game/types";
+import type { AgeId } from "./game/ages";
 
 export type { VentureOutcome, VentureSettlement } from "./game/convoy";
 
@@ -11,6 +12,7 @@ export type OnlineUser = PublicUser & { roomId: string | null };
 
 export type GameStatusUpdate = {
   roomId: string;
+  saveRevision?: number;
   user: PublicUser;
   round: number;
   phase: number | string;
@@ -47,6 +49,10 @@ export type VoyageStanding = {
   // Whether this captain's Renown included the
   // shared origin rally bonus.
   houseRally?: boolean;
+  // A Triumph adds Reputation only to the Renown calculation, before
+  // the tier, Seal, Ensign and Rally multipliers.
+  fleetTriumphBonus?: number;
+  fleetEnsignPercent?: number;
   // Flat bonus Renown included from Age
   // of the Lender backings, if any.
   ageRenownBonus?: number;
@@ -56,8 +62,28 @@ export type VoyageStanding = {
   newMerits: string[];
 };
 
-export type VoyageCompleteEvent = {
-  roomId: string;
+export type VoyageStamp = { roomId: string; voyageEpoch: number };
+export type RoundStamp = VoyageStamp & { round: number };
+
+export function inVoyage(
+  event: VoyageStamp,
+  roomId: string,
+  epoch: number,
+): boolean {
+  return event.roomId === roomId && event.voyageEpoch === epoch;
+}
+
+export function inRound(
+  event: RoundStamp,
+  roomId: string,
+  epoch: number,
+  round: number,
+): boolean {
+  return inVoyage(event, roomId, epoch) && event.round === round;
+}
+
+export type VoyageCompleteEvent = VoyageStamp & {
+  restored?: boolean;
   winnerId: string | null;
   standings: VoyageStanding[];
 };
@@ -82,6 +108,8 @@ export type AidRequest = {
   amount: number;
   round: number;
 };
+
+export type LoanReceipt<T> = T & VoyageStamp;
 
 export type GrantedLoan = {
   requestId: string;
@@ -121,6 +149,7 @@ export type OutstandingLoan = {
 };
 
 export type BackingResolved = {
+  age: AgeId;
   debtId: string;
   refundAmount: number;
   calledAmount: number;

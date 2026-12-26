@@ -1,13 +1,3 @@
-// The fleet's shared state and its core rules
-// (docs/FLEET_PLAN.md, section 5): the Fleet Treasury, the Fleet Tribute,
-// Pardons, Rescue and Laid Up.
-//
-// The fleet state is shared by every captain and will be held by the server
-// (FLEET 02). Each captain's own save stays a genuine Horizon voyage and is
-// never read or written here. Every rule validates, updates the fleet state,
-// and returns structured events (./events). Gold that moves between a
-// captain's purse and the Treasury is reported in those events for the
-// caller to apply to that captain's own save.
 import {
   horizonAssessmentRounds,
   normalizeDifficulty,
@@ -32,7 +22,7 @@ import {
   ensignStageShift,
   normalizeFleetEnsign,
 } from "./ensigns";
-import { isFleetEventKind, type FleetEvent } from "./events";
+import { isFleetEvent, type FleetEvent } from "./events";
 import {
   isChartPort,
   normalizeFleetFormation,
@@ -53,6 +43,7 @@ import {
   FLEET_BROADSIDE_CUT,
   FLEET_QUARTERMASTER_INTEREST_SHARE,
   FLEET_ROLE_ORDER,
+  fleetOrderBlock,
   isFleetRole,
   isFleetOrder,
   normalizeFleetRoleMap,
@@ -114,71 +105,28 @@ export type FleetState = {
   pardonsUsed: number;
   captains: FleetCaptain[];
   outcome: FleetOutcome | null;
-  // Every shared Assessment settled so far, in order. Sent with
-  // the fleet state, so a captain who missed the phase advance that carried
-  // a verdict can still apply the same one when they catch up.
   settled: FleetAdvance[];
-  // The latest round's Formation, so a captain who missed the
-  // advance out of the Sea Chart can still set it, and the Fleet dock can
-  // show who sails with whom. Null until the fleet first sets sail.
   formation: FleetFormation | null;
-  // Every Fleet Order given so far, in order. Each captain sees
-  // the same list and applies the same effects to their own save.
   orders: FleetOrderRecord[];
-  // How far the Red Sails have risen. Kept here from FLEET 06 so
-  // a Broadside has something to lower; the rises themselves arrive with the
-  // Red Sails.
   redSails: number;
-  // The round the Red Sails were last raised, so a repeated
-  // advance out of the Sea Chart can never raise them twice.
   redSailsRound: number;
-  // The port a Blockade closes on the round it names, and nothing outside it.
   blockade: FleetBlockade | null;
-  // The Warship's hunts, once per round, so a repeated request cannot pay
-  // twice for one round's cut.
   hunts: FleetHunt[];
-  // The port a Warship's escort covers this round, so every ship at that
-  // port is safe from raids.
   covered: FleetCover | null;
-  // The fleet's Fleet Honor, earned by passing Assessments and
-  // completing Grand Commissions, and spent at the Fleet Council (FLEET 09).
   honor: number;
-  // Every Grand Commission this voyage was offered, newest leg
-  // last, so the Fleet dialog can show what is open and what has passed.
   commissions: FleetCommission[];
-  // The Fleet Talents bought so far, in order. The Fleet Council
-  // votes during the opening round of a leg, and the majority buys the next
-  // step of one branch.
   talents: FleetTalentId[];
-  // The current Council's ballot, by captain, and the leg whose
-  // Council it is (0 between Councils). Cleared as the ballot is counted.
   votes: Record<string, FleetTalentId>;
   councilLeg: number;
-  // This leg's Fleet Tiding, with its ballot, the answer chosen
-  // and the volunteer it names. Null on Fair Winds, which has no Tidings.
   tiding: FleetTiding | null;
-  // The Imperial Audience, on Monsoon Season's final leg: the
-  // goods the Levy asks for, what has been delivered, and the Gold the
-  // Treasury must still hold after the Tribute. Null on every other leg.
   audience: FleetAudience | null;
-  // The Ensign the host set before the voyage, 0 for none. Fixed
-  // for the voyage, like the roles, and every rule below reads it through
-  // the getters in ./ensigns rather than by its number.
   ensign: number;
-  // Captains who drove the Lord of the Red Sails off with a
-  // Warship's guard, for the Red Sails Struck merit.
   lordWards: string[];
-  // The fleet's recent events, oldest first and capped, so the
-  // Fleet log survives a reload rather than only the session that saw them.
   log: FleetEvent[];
 };
 
-// How many events the stored log keeps. Enough to read the last leg back,
-// small enough that the state stays a light row to send with every reply.
 export const FLEET_LOG_LIMIT = 40;
 
-// Appends the events one action produced to the fleet's stored log, oldest
-// first, dropping the oldest once the cap is reached.
 export function rememberFleetEvents(
   state: FleetState,
   events: readonly FleetEvent[],
@@ -188,10 +136,8 @@ export function rememberFleetEvents(
   state.log = [...kept, ...events].slice(-FLEET_LOG_LIMIT);
 }
 
-// One hunt: the leg and round it was called in, and by whom.
 type FleetHunt = { leg: number; round: number; userId: string };
 
-// A Warship's escort cover for one round and one port.
 type FleetCover = { round: number; userId: string; port: string };
 
 type FleetRefusal =
@@ -208,6 +154,8 @@ type FleetRefusal =
   | "role_taken"
   | "no_role"
   | "order_used"
+  | "fixed_assessment_port"
+  | "no_port_to_reroll"
   | "invalid_target"
   | "not_enough_treasury"
   | "not_on_chart"
@@ -226,8 +174,6 @@ type FleetRefusal =
   | "not_enough_honor"
   | "no_council";
 
-// Fleet Honor earned each time the fleet passes an Assessment
-// before the voyage's last.
 export const FLEET_HONOR_PER_ASSESSMENT = 2;
 
 // What a Fleet Triumph adds to every captain's Reputation for the
@@ -243,9 +189,6 @@ const refuse = <T>(reason: FleetRefusal): FleetResult<T> => ({
   reason,
 });
 
-// The roles the harbor claimed before the voyage, if any. Only
-// roles the roster knows, and never the same role twice; a claim from a
-// captain who is no longer in the harbor simply drops.
 function fleetRolesFor(
   captains: readonly { userId: string }[],
   roles: FleetRoleMap | undefined,
@@ -294,8 +237,6 @@ export function createFleetState(
     settled: [],
     formation: null,
     orders: [],
-    // Rising Gale starts the voyage with the Red Sails already
-    // at 2, which is the level where pirates first sail.
     redSails: ensignRedSailsStart(level),
     redSailsRound: 0,
     blockade: null,
@@ -335,20 +276,6 @@ export function pardonsLeft(state: FleetState): number | "unlimited" {
   return Math.max(0, withTalent - state.pardonsUsed);
 }
 
-// What the fleet owes at this leg's Assessment, plus anything carried from a
-// pardoned one.
-//
-// With shares, it is every captain's own share added together:
-// each share is that captain's Tribute as their own Assessment card shows it
-// (see fleetShare in ./assessment), so an Imperial Clerk, an Imperial Writ,
-// Owed a Favor, a Jade Seal and the Under Watch a Pardon leaves all count
-// exactly as they would in a Horizon Voyage. Without shares (no save to read
-// yet), it is the per captain Tribute times the fleet at the leg's start,
-// raised by the fleet's own Under Watch, rounded up to whole Gold after the
-// float noise is cleared, the same way a Horizon demand is.
-// Held in Esteem lowers the leg's demand by 15 percent, never the
-// arrears a Pardon already carried: those are owed as they were set, and a
-// Talent bought after the fact must not quietly write them down.
 function talentLoweredTribute(state: FleetState, amount: number): number {
   if (!hasFleetTalent(state.talents, "diplomacy_4")) return amount;
   return Math.ceil(Number((amount * FLEET_TALENT_TRIBUTE_SCALE).toFixed(9)));
@@ -367,30 +294,15 @@ export function fleetTributeDue(
   state: FleetState,
   shares?: readonly number[],
 ): number {
-  if (shares && shares.length > 0)
-    return (
-      talentLoweredTribute(
-        state,
-        ensignRaisedTribute(
-          state,
-          shares.reduce((sum, s) => sum + s, 0),
-        ),
-      ) + state.arrears
-    );
-  const tier = fleetTier(state.difficulty);
-  const base =
-    (tier.tributePerCaptain[state.leg - 1] ?? 0) * state.captainsAtLegStart;
-  const scaled = state.underWatch
-    ? Math.ceil(Number((base * UNDER_WATCH_SCALE).toFixed(9)))
-    : base;
+  const total = shares?.length
+    ? shares.reduce((sum, share) => sum + share, 0)
+    : fleetFallbackShare(state) * state.captainsAtLegStart;
   return (
-    talentLoweredTribute(state, ensignRaisedTribute(state, scaled)) +
+    talentLoweredTribute(state, ensignRaisedTribute(state, total)) +
     state.arrears
   );
 }
 
-// One captain's share when their save cannot be read: the per
-// captain Tribute for the leg, raised by the fleet's own Under Watch.
 export function fleetFallbackShare(state: FleetState): number {
   const base =
     fleetTier(state.difficulty).tributePerCaptain[state.leg - 1] ?? 0;
@@ -399,14 +311,10 @@ export function fleetFallbackShare(state: FleetState): number {
     : base;
 }
 
-// The round the given leg's Assessment falls on.
 export function fleetLegRound(difficulty: unknown, leg: number): number | null {
   return horizonAssessmentRounds(difficulty)[leg - 1] ?? null;
 }
 
-// The leg whose Assessment falls on this round, and whether it is
-// the voyage's last, from the same table that schedules Horizon Assessments;
-// null on every other round.
 export function fleetLegForRound(
   difficulty: unknown,
   round: number,
@@ -420,9 +328,6 @@ function captainOf(state: FleetState, userId: string) {
   return state.captains.find((c) => c.userId === userId);
 }
 
-// Whether a captain sailing the voyage holds a role, which is
-// what keeps its always on effect working. A role whose ship is laid up
-// stops working with it, and starts again when the ship rejoins.
 export function fleetHasSailingRole(
   state: FleetState,
   role: FleetRoleId,
@@ -430,11 +335,15 @@ export function fleetHasSailingRole(
   return state.captains.some((c) => c.role === role && c.status === "sailing");
 }
 
-// Gives one Fleet Order, once per captain per leg. The order is
-// recorded in the fleet state, where every captain's client reads it; the
-// Broadside is the one order whose effect is on the fleet itself, so it is
-// lowered here, once. The server validates the Sea Chart phase before
-// calling this, and the Treasury's ability to pay before an Open the Stores.
+function orderRoundInLeg(difficulty: Difficulty, leg: number, round: number) {
+  const ends = horizonAssessmentRounds(difficulty);
+  return (
+    Number.isInteger(round) &&
+    round > (ends[leg - 2] ?? 0) &&
+    round <= ends[leg - 1]
+  );
+}
+
 export function placeFleetOrder(
   state: FleetState,
   userId: string,
@@ -442,16 +351,20 @@ export function placeFleetOrder(
   targetUserId?: string,
   // Open the Stores is refused when the Treasury cannot pay at all. The
   // server passes what it can see; the rules stay pure.
-  canPayStores = true,
+  canPayStores = state.treasury > 0,
+  canReroll = true,
 ): FleetResult<FleetOrderRecord> {
   const found = sailingCaptain(state, userId);
   if (!found.ok) return found;
   const captain = found.value;
   if (!captain.role) return refuse("no_role");
-  if (!Number.isInteger(round) || round < 1) return refuse("invalid_round");
+  if (!orderRoundInLeg(state.difficulty, state.leg, round))
+    return refuse("invalid_round");
   if (state.orders.some((o) => o.leg === state.leg && o.userId === userId))
     return refuse("order_used");
   const order = FLEET_ROLE_ORDER[captain.role];
+  const block = fleetOrderBlock(order, state, round, canPayStores, canReroll);
+  if (block) return refuse(block);
   const record: FleetOrderRecord = {
     leg: state.leg,
     round,
@@ -460,13 +373,13 @@ export function placeFleetOrder(
     order,
   };
   if (order === "open_stores") {
-    if (!canPayStores) return refuse("not_enough_treasury");
     const target = targetUserId ? captainOf(state, targetUserId) : undefined;
     if (!target || target.status !== "sailing") return refuse("invalid_target");
     record.targetUserId = target.userId;
   }
   if (order === "broadside") {
-    state.redSails = Math.max(0, state.redSails - FLEET_BROADSIDE_CUT);
+    record.redSailsCut = Math.min(state.redSails, FLEET_BROADSIDE_CUT);
+    state.redSails -= record.redSailsCut;
     // Red Sky holds the Blockade one level lower too.
     if (
       state.redSails + ensignStageShift(state.ensign) <
@@ -478,9 +391,6 @@ export function placeFleetOrder(
   return ok(record);
 }
 
-// The Warship's hunt: once per round, 15 Gold from the Treasury,
-// and the Red Sails fall by 2. The server validates the Sea Chart phase and
-// the caller records the order just given, as it does for a Broadside.
 export function huntRedSails(
   state: FleetState,
   userId: string,
@@ -490,7 +400,8 @@ export function huntRedSails(
   if (!found.ok) return found;
   const captain = found.value;
   if (captain.role !== "warship") return refuse("not_warship");
-  if (!Number.isInteger(round) || round < 1) return refuse("invalid_round");
+  if (!orderRoundInLeg(state.difficulty, state.leg, round))
+    return refuse("invalid_round");
   if (state.redSails <= 0) return refuse("red_sails_calm");
   if (state.hunts.some((h) => h.leg === state.leg && h.round === round))
     return refuse("hunt_used");
@@ -502,11 +413,12 @@ export function huntRedSails(
   return ok(event);
 }
 
-// A bounty any captain may pay: 10 Gold per captain in the fleet
-// from the Treasury, and the Red Sails fall by 1. Repeatable while the
-// Treasury can pay.
-export function bountyRedSails(state: FleetState): FleetResult<FleetEvent> {
-  if (state.outcome) return refuse("voyage_over");
+export function bountyRedSails(
+  state: FleetState,
+  userId: string,
+): FleetResult<FleetEvent> {
+  const found = sailingCaptain(state, userId);
+  if (!found.ok) return found;
   if (state.redSails <= 0) return refuse("red_sails_calm");
   const cost = RED_SAILS_BOUNTY_PER_CAPTAIN * state.captainsAtLegStart;
   if (state.treasury < cost) return refuse("not_enough_treasury");
@@ -515,16 +427,12 @@ export function bountyRedSails(state: FleetState): FleetResult<FleetEvent> {
   return ok(event);
 }
 
-// The Warship reports the escort it hired this round, covering
-// its own port: every ship that ended the round there is safe from raids.
-// The port must be the one the round's Formation holds for the Warship, so a
-// doctored client cannot cover a port no ship of the fleet is at.
 export function reportEscortCover(
   state: FleetState,
   userId: string,
   round: number,
   port: string,
-): FleetResult<FleetEvent> {
+): FleetResult<FleetEvent | null> {
   const found = sailingCaptain(state, userId);
   if (!found.ok) return found;
   const captain = found.value;
@@ -537,13 +445,18 @@ export function reportEscortCover(
     state.formation.ports[userId] !== port
   )
     return refuse("invalid_target");
+  // A reconnect reports the same paid escort again. The port is already
+  // covered, so there is no second event to store or broadcast.
+  if (
+    state.covered?.round === round &&
+    state.covered.userId === userId &&
+    state.covered.port === port
+  )
+    return ok(null);
   state.covered = { round, userId, port };
   return ok({ kind: "escort_cover", userId, port });
 }
 
-// Records one captain's Council vote. The server checks the room
-// is on the Sea Chart on the leg's opening round; the rules here check the
-// captain and that the Talent is one their branch can buy next.
 export function voteForTalent(
   state: FleetState,
   userId: string,
@@ -560,10 +473,6 @@ export function voteForTalent(
   return ok(talent);
 }
 
-// Delivers goods to this leg's open Grand Commission. The server
-// checks the room is in Trade Transaction and passes the units the captain's
-// stored save holds, so a doctored client cannot deliver goods it does not
-// have. The delivering client then takes the goods from its own save.
 export function deliverCommission(
   state: FleetState,
   userId: string,
@@ -594,8 +503,6 @@ export function rescueCost(state: FleetState, shortfall: number): number {
   return Math.ceil(Number((waived * scale).toFixed(9)));
 }
 
-// Moves Gold from a captain's purse into the Treasury. The caller takes the
-// amount from that captain's own save when this succeeds.
 export function depositToTreasury(
   state: FleetState,
   userId: string,
@@ -612,13 +519,6 @@ export function depositToTreasury(
   return ok({ kind: "deposit", userId, amount, treasury: state.treasury });
 }
 
-// Settles this leg's Fleet Tribute from the Treasury. As with a Horizon
-// Tribute, it is paid in full or not at all. Short on any leg but the last,
-// a Pardon carries the whole sum to the next Assessment under Under Watch;
-// with no Pardon left the fleet is impounded. Short on the final leg, the
-// voyage ends: without commendation on Fair Winds, impounded everywhere
-// else. Scarce Mercy lowers Fair Winds' Pardon allowance without changing
-// that ending, so the test reads the tier's own policy, not pardonsLeft.
 export function settleFleetTribute(
   state: FleetState,
   shares?: readonly number[],
@@ -691,10 +591,6 @@ export function rescueAvailable(state: FleetState, userId: string): boolean {
   return used < policy.count;
 }
 
-// A captain who cannot pay a bill. The Treasury covers the shortfall when a
-// Rescue is left and it holds enough; otherwise the captain is laid up until
-// the next leg, or for the rest of the voyage on the final one. If that
-// leaves every ship laid up at once, the fleet is lost at sea.
 export function rescueCaptain(
   state: FleetState,
   userId: string,
@@ -739,17 +635,18 @@ export function rescueCaptain(
   return ok(events);
 }
 
-// A captain who leaves the harbor mid voyage goes on autopilot
-// as a laid up ship rather than vanishing from the fleet. A started harbor
-// never takes them back, so the ship stays laid up for the rest of the voyage.
-// The leg's demand is already fixed and still counts them; from the next leg
-// on the fleet is one ship smaller.
 export function layUpCaptain(state: FleetState, userId: string): FleetEvent[] {
   if (state.outcome) return [];
   const captain = captainOf(state, userId);
   if (!captain || captain.departedLeg !== null) return [];
   captain.status = "laid_up";
   captain.departedLeg = state.leg;
+  // Release live ballots and the volunteer spot, preserving settled history.
+  delete state.votes[userId];
+  if (state.tiding && state.tiding.choice === null) {
+    delete state.tiding.votes[userId];
+    if (state.tiding.volunteer === userId) state.tiding.volunteer = null;
+  }
   // Said again of a ship that was already laid up, because the fleet had been
   // told it would be back.
   const events: FleetEvent[] = [{ kind: "laid_up", userId, rejoinLeg: null }];
@@ -768,9 +665,6 @@ export function captainsThisLeg(state: FleetState): FleetCaptain[] {
   );
 }
 
-// Opens the next leg: laid up captains still aboard rejoin with LAID_UP_RETURN_GOLD (the
-// caller adds it to their own saves), each captain's Rescues for the leg are
-// restored, and the fleet's size for the new demand is fixed.
 export function beginNextLeg(state: FleetState): FleetEvent[] {
   if (state.outcome || isFinalLeg(state)) return [];
   // Empty Coffers stops both ledgers: the Treasury earns no
@@ -835,8 +729,6 @@ const OUTCOMES: readonly FleetOutcome[] = [
   "impounded",
   "lost_at_sea",
 ];
-// Reads a stored fleet state defensively. Anything malformed yields null,
-// so a damaged row can never put impossible numbers in front of the fleet.
 export function normalizeFleetState(raw: unknown): FleetState | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -910,6 +802,7 @@ export function normalizeFleetState(raw: unknown): FleetState | null {
   if (outcome === undefined) return null;
   const talents = normalizeFleetTalents(r.talents);
   const councilLeg = count(r.councilLeg) ?? 0;
+  const sailing = captains.filter((c) => c.status === "sailing");
   return {
     version: 1,
     difficulty,
@@ -923,11 +816,11 @@ export function normalizeFleetState(raw: unknown): FleetState | null {
     outcome,
     settled: normalizeSettled(r.settled, captains),
     formation: normalizeFleetFormation(r.formation),
-    orders: normalizeOrders(r.orders, captains, legs),
+    orders: normalizeOrders(r.orders, captains, difficulty, leg),
     redSails: count(r.redSails) ?? 0,
     redSailsRound: count(r.redSailsRound) ?? 0,
     blockade: normalizeBlockade(r.blockade, difficulty),
-    hunts: normalizeHunts(r.hunts, captains, legs),
+    hunts: normalizeHunts(r.hunts, captains, difficulty, leg),
     covered: normalizeCover(r.covered, captains),
     honor: count(r.honor) ?? 0,
     commissions: normalizeCommissions(
@@ -940,7 +833,7 @@ export function normalizeFleetState(raw: unknown): FleetState | null {
     // A ballot only counts for the leg it was cast on, so votes left over
     // from an earlier Council can never buy a Talent later.
     votes:
-      councilLeg === leg ? normalizeFleetVotes(r.votes, captains, talents) : {},
+      councilLeg === leg ? normalizeFleetVotes(r.votes, sailing, talents) : {},
     councilLeg,
     // A tiding and an Audience carry the leg they belong to, and
     // every reader checks that leg, so a row left over from an earlier leg
@@ -956,23 +849,12 @@ export function normalizeFleetState(raw: unknown): FleetState | null {
   };
 }
 
-// A stored log keeps only entries that name a kind the fleet's
-// rules know, so a damaged row can never put an unreadable line in front of
-// a captain. A row written before the log has none.
 function normalizeFleetLog(raw: unknown): FleetEvent[] {
-  if (!Array.isArray(raw)) return [];
-  const out: FleetEvent[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== "object") continue;
-    const kind = (entry as { kind?: unknown }).kind;
-    if (!isFleetEventKind(kind)) continue;
-    out.push(entry as FleetEvent);
-  }
-  return out.slice(-FLEET_LOG_LIMIT);
+  return Array.isArray(raw)
+    ? raw.filter(isFleetEvent).slice(-FLEET_LOG_LIMIT)
+    : [];
 }
 
-// The captains who drove the Lord off, from a stored row: each
-// must be a member of this fleet, and each counts once.
 function normalizeLordWards(
   raw: unknown,
   captains: readonly FleetCaptain[],
@@ -986,12 +868,6 @@ function normalizeLordWards(
   return out;
 }
 
-// Commissions from a stored row. A row from before commissions
-// has none. Every entry must be one the rules could have written: a known
-// line's own good, whole units, deliveries only by captains of this fleet
-// and only up to what was asked. Malformed entries are dropped, and a
-// second commission with the same id on the same leg is ignored, so a
-// damaged row can never pay the same commission twice.
 function normalizeCommissions(
   raw: unknown,
   captains: readonly FleetCaptain[],
@@ -1022,8 +898,6 @@ function normalizeCommissions(
   return out;
 }
 
-// A Blockade from a stored row: a round inside the voyage and a
-// port any chart can hold, or null. A row from before the Red Sails has none.
 function normalizeBlockade(
   raw: unknown,
   difficulty: Difficulty,
@@ -1037,28 +911,27 @@ function normalizeBlockade(
   return { round, port: x.port };
 }
 
-// Hunts from a stored row. A malformed entry is dropped, and a
-// second hunt in one round is ignored, so a damaged row cannot cut twice.
 function normalizeHunts(
   raw: unknown,
   captains: readonly FleetCaptain[],
-  legs: number,
+  difficulty: Difficulty,
+  currentLeg: number,
 ): FleetHunt[] {
   if (!Array.isArray(raw)) return [];
-  const members = new Set(captains.map((c) => c.userId));
+  const warship = captains.find((c) => c.role === "warship");
+  if (!warship) return [];
   const seen = new Set<string>();
   const out: FleetHunt[] = [];
   for (const v of raw) {
     if (!v || typeof v !== "object") continue;
     const x = v as Record<string, unknown>;
-    const leg = storedLeg(x.leg, legs);
+    const leg = storedLeg(x.leg, currentLeg);
     const round = count(x.round);
     if (
       leg === null ||
       round === null ||
-      round < 1 ||
-      typeof x.userId !== "string" ||
-      !members.has(x.userId)
+      !orderRoundInLeg(difficulty, leg, round) ||
+      x.userId !== warship.userId
     )
       continue;
     const key = `${leg}:${round}`;
@@ -1069,8 +942,6 @@ function normalizeHunts(
   return out;
 }
 
-// A Warship's escort cover from a stored row: a captain of this
-// fleet, a round inside the voyage and a port any chart can hold.
 function normalizeCover(
   raw: unknown,
   captains: readonly FleetCaptain[],
@@ -1082,22 +953,18 @@ function normalizeCover(
     round === null ||
     round < 1 ||
     typeof x.userId !== "string" ||
-    !captains.some((c) => c.userId === x.userId) ||
+    !captains.some((c) => c.userId === x.userId && c.role === "warship") ||
     !isChartPort(x.port)
   )
     return null;
   return { round, userId: x.userId, port: x.port };
 }
 
-// Orders from a stored row. A row from before orders has none.
-// Each entry must be one a rule could have written: a known role and its own
-// order, a captain of this fleet, a round inside the voyage, and a target
-// that is a captain. Malformed entries are dropped, and a captain's second
-// order in one leg is ignored, so a damaged row cannot give one twice.
 function normalizeOrders(
   raw: unknown,
   captains: readonly FleetCaptain[],
-  legs: number,
+  difficulty: Difficulty,
+  currentLeg: number,
 ): FleetOrderRecord[] {
   if (!Array.isArray(raw)) return [];
   const byUser = new Map(captains.map((c) => [c.userId, c]));
@@ -1106,15 +973,15 @@ function normalizeOrders(
   for (const v of raw) {
     if (!v || typeof v !== "object") continue;
     const x = v as Record<string, unknown>;
-    const leg = storedLeg(x.leg, legs);
+    const leg = storedLeg(x.leg, currentLeg);
     const round = count(x.round);
     if (
       leg === null ||
       round === null ||
-      round < 1 ||
+      !orderRoundInLeg(difficulty, leg, round) ||
       typeof x.userId !== "string" ||
-      !byUser.has(x.userId) ||
       !isFleetRole(x.role) ||
+      byUser.get(x.userId)?.role !== x.role ||
       !isFleetOrder(x.order) ||
       FLEET_ROLE_ORDER[x.role] !== x.order
     )
@@ -1133,6 +1000,10 @@ function normalizeOrders(
         continue;
       record.targetUserId = x.targetUserId;
     }
+    if (x.order === "broadside") {
+      const cut = count(x.redSailsCut);
+      if (cut !== null && cut <= FLEET_BROADSIDE_CUT) record.redSailsCut = cut;
+    }
     seen.add(key);
     out.push(record);
   }
@@ -1141,8 +1012,6 @@ function normalizeOrders(
 
 const RESULTS = ["passed", "pardoned", "failed"] as const;
 
-// Settled verdicts from a stored row. Malformed entries are dropped; a row
-// from before FLEET 04 has none.
 function normalizeSettled(
   raw: unknown,
   captains: readonly FleetCaptain[],
@@ -1211,10 +1080,6 @@ function normalizeLegVerdict(
   return { leg, final: x.final, result };
 }
 
-// Every strike the Lord made in one round, from a stored
-// verdict: each a captain of this fleet and a positive amount, at most one
-// per captain. A malformed entry drops the whole list, so a damaged row
-// can never cost a captain Gold twice.
 function normalizeThefts(
   raw: unknown,
   captains: readonly FleetCaptain[],
@@ -1231,8 +1096,6 @@ function normalizeThefts(
   return out;
 }
 
-// A Lord's theft from a stored verdict: a captain of this fleet
-// and a positive amount, or undefined when malformed.
 function normalizeTheft(
   raw: unknown,
   captains: readonly FleetCaptain[],

@@ -1,17 +1,7 @@
 "use client";
 
-// Fleet Voyage on screen (docs/FLEET_PLAN.md): one dock on the voyage
-// header's second line that charters the fleet before the voyage and
-// carries its headline numbers during it, the setup dialog, the Fleet
-// guide, and the hooks that write Fleet onto the captain's save. The Fleet
-// dialog the dock opens lives in FleetDetails.tsx.
-//
-// GameRoom renders this once as VoyageHud's children. It renders nothing
-// unless Fleet is switched on (FLEET_ENABLED) and the harbor is a shared
-// Horizon harbor, so every other harbor, and every harbor when the switch
-// is off, looks exactly as before.
 import type { Act } from "@/lib/useGameSession";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Socket } from "socket.io-client";
 import { BookOpen, Flag, Info, Landmark, Lock, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,32 +37,19 @@ import {
   FLEET_UI,
   LAID_UP_RETURN_GOLD,
   alignFleetAssessments,
-  applyFleetDelivery,
-  applyFleetDeposit,
-  applyFleetEnsignEffects,
-  applyFleetFormation,
-  applyFleetRedSailsEffects,
+  applyFleetDebits,
+  fleetDebitsFit,
+  type FleetDebits,
   applyFleetRejoin,
-  applyFleetRoleEffects,
-  applyFleetTalentEffects,
-  applyFleetTidingEffects,
+  applyLaidUpAssessment,
+  pendingLaidUpAssessment,
+  pendingFleetEffects,
   ensignRenownMultiplier,
-  fleetEnsignEffects,
-  fleetEnsignNeeded,
+  ensignStartingGoldPenalty,
   fleetEnsignRule,
-  fleetRedSailsEffects,
-  fleetRedSailsNeeded,
-  fleetTidingEffects,
-  fleetTidingNeeded,
-  isFinalLeg,
   laidUpNoticeText,
   settlementShortfall,
   fleetAlignmentNeeded,
-  fleetFormationMissing,
-  fleetRoleEffects,
-  fleetRoleNeeded,
-  fleetTalentEffects,
-  fleetTalentNeeded,
   fleetTributeDue,
   formationText,
   formationView,
@@ -83,15 +60,18 @@ import {
   fleetText,
   fleetColon,
   fleetDesk,
+  fleetCaptainName,
   savedCourse,
   type Bilingual,
   type FleetLocale,
 } from "@/lib/game/fleet";
-import { useFleet } from "./useFleet";
+import { fleetRejoinRound, useFleet } from "./useFleet";
 import { ensignLabel, FleetDetails, WaitingDot } from "./FleetDetails";
 
 type Props = {
+  onStartPenalty: (gold: number) => void;
   socket: Socket | null;
+  flush: () => Promise<void>;
   room: RoomSummary;
   isHost: boolean;
   memberCount: number;
@@ -102,18 +82,18 @@ type Props = {
   notify: Notify;
 };
 
-// The icon each Formation wears in the dock, matching its line in the log.
 const FORMATION_ICONS: Record<FleetFormationId, string> = {
   rendezvous: "🤝",
   together: "⛵",
   spread: "🧭",
 };
 
-// Every choice the Ensign picker offers, none through VIII.
 const ENSIGN_LEVELS = Array.from({ length: MAX_FLEET_ENSIGN + 1 }, (_, i) => i);
 
 export function FleetLayer({
+  onStartPenalty,
   socket,
+  flush,
   room,
   isHost,
   memberCount,
@@ -125,28 +105,31 @@ export function FleetLayer({
 }: Props) {
   const eligible = room.mode === "horizon" && !room.solo && !room.dailyKey;
   const started = game.phase !== 0;
-  const onDeposited = useCallback(
-    (amount: number) =>
-      act((g) => {
-        applyFleetDeposit(g, amount);
-      }),
-    [act],
-  );
-  const onDelivered = useCallback(
-    (item: string, units: number) =>
-      act((g) => {
-        applyFleetDelivery(g, item, units);
-      }),
-    [act],
+  const sequence = game.fleetDebits?.sequence ?? 0;
+  const onDebits = useCallback(
+    (debits: FleetDebits) => {
+      if (debits.epoch !== game.voyageEpoch || debits.sequence <= sequence)
+        return;
+      if (!fleetDebitsFit(game, debits)) {
+        window.location.reload();
+        return;
+      }
+      act((g) => applyFleetDebits(g, debits));
+    },
+    [act, game, sequence],
   );
   const fleet = useFleet(
     socket,
     room.id,
     eligible,
+    isHost,
     started,
     game.currentRound,
-    onDeposited,
-    onDelivered,
+    game.voyageEpoch,
+    sequence,
+    game.saveRevision ?? 0,
+    flush,
+    onDebits,
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -154,20 +137,24 @@ export function FleetLayer({
   const [amount, setAmount] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
+  const startPenalty =
+    !started && fleet.enabled && fleet.chartered
+      ? ensignStartingGoldPenalty(fleet.ensign)
+      : 0;
+  useEffect(() => {
+    onStartPenalty(startPenalty);
+  }, [onStartPenalty, startPenalty]);
+
   // Once the fleet has formed, this captain's own Assessments are
   // aligned to the fleet's: the same Tribute share and edict on every leg.
   // Asked first, so the save is written only when something changes.
-  const needsAlignment =
-    eligible &&
-    fleet.enabled &&
-    fleet.chartered &&
-    fleet.state !== null &&
-    started &&
-    fleetAlignmentNeeded(game, room.id);
+  const fleetFormed =
+    eligible && started && fleet.enabled && fleet.chartered && !!fleet.state;
+  const needsAlignment = fleetFormed && fleetAlignmentNeeded(game, room.id);
   useEffect(() => {
     if (needsAlignment)
-      act((g) => {
-        alignFleetAssessments(g, room.id);
+      act((g, logs) => {
+        alignFleetAssessments(g, room.id, logs);
       });
   }, [needsAlignment, act, room.id]);
 
@@ -175,8 +162,6 @@ export function FleetLayer({
   // round's bills goes to the server on every change, ahead of their ready
   // vote on the same connection, so a Rescue pays exactly what they need.
   const { reportBills } = fleet;
-  const fleetFormed =
-    eligible && fleet.enabled && fleet.chartered && fleet.state !== null;
   const billShortfall =
     fleetFormed && String(game.phase) === "3" && game.pirateAttackResolved
       ? settlementShortfall(game)
@@ -210,144 +195,63 @@ export function FleetLayer({
     fleet.state?.outcome === null &&
     me?.status === "sailing" &&
     game.gameOver &&
-    game.outcome === "bankrupt" &&
-    fleet.checkpoint?.phase === "4" &&
-    fleet.checkpoint.round >= game.currentRound
-      ? fleet.checkpoint.round
+    game.outcome === "bankrupt"
+      ? fleetRejoinRound(fleet.checkpoint, game.currentRound, settled)
       : null;
   useEffect(() => {
     if (rejoinRound === null || !settled) return;
     act((g, logs) => {
-      applyFleetRejoin(g, rejoinRound, LAID_UP_RETURN_GOLD, settled, logs);
+      if (g.gameOver && g.outcome === "bankrupt")
+        applyFleetRejoin(
+          g,
+          rejoinRound,
+          LAID_UP_RETURN_GOLD,
+          settled,
+          logs,
+          myUserId,
+        );
     });
-  }, [rejoinRound, settled, act]);
+  }, [rejoinRound, settled, act, myUserId]);
 
-  // A captain who missed the advance out of the Sea Chart sets
-  // the round's Formation as soon as the fleet state brings it back.
-  const formation = fleet.state?.formation ?? null;
-  const formationMissing =
+  const terminalFleet =
     fleetFormed &&
-    formation !== null &&
-    fleetFormationMissing(game, formation, myUserId);
+    fleet.state &&
+    pendingLaidUpAssessment(game, fleet.state, myUserId)
+      ? fleet.state
+      : null;
   useEffect(() => {
-    if (!formationMissing || !formation) return;
-    act((g) => {
-      applyFleetFormation(g, formation, myUserId);
+    if (!terminalFleet) return;
+    act((g, logs) => {
+      if (g.voyageEpoch === game.voyageEpoch)
+        applyLaidUpAssessment(g, terminalFleet, myUserId, logs);
     });
-  }, [formationMissing, formation, act, myUserId]);
+  }, [terminalFleet, game.voyageEpoch, act, myUserId]);
 
-  // The round's roles and Fleet Orders, written onto this
-  // captain's own save as the fleetRole hook the engine reads. The chart is
-  // in the dependencies so a Sound the Shoals given before the chart rolled
-  // waits for it rather than spending itself on an empty column.
-  const roleEffects = useMemo(
-    () =>
-      fleetFormed && fleet.state
-        ? fleetRoleEffects(fleet.state, myUserId, game.currentRound)
-        : null,
-    [fleetFormed, fleet.state, myUserId, game.currentRound],
-  );
-  const roleMissing =
-    roleEffects !== null && fleetRoleNeeded(game, roleEffects);
   useEffect(() => {
-    if (!roleMissing || !roleEffects) return;
-    act((g) => {
-      applyFleetRoleEffects(g, roleEffects);
-    });
-  }, [roleMissing, roleEffects, act, game.chart, game.phase]);
+    if (!fleetFormed || !fleet.state) return;
+    const update = pendingFleetEffects(game, fleet.state, myUserId);
+    if (update) act(update);
+  }, [act, game, fleetFormed, fleet.state, myUserId]);
 
-  // The round's Red Sails consequences, written onto this
-  // captain's own save as the redSails hook: raids, the closed port and a
-  // Warship's escort cover. The chart and phase are in the dependencies so a
-  // Blockade clears a course set for the closed port before it is sailed.
-  const redSailsEffects = useMemo(
-    () =>
-      fleetFormed && fleet.state
-        ? fleetRedSailsEffects(fleet.state, myUserId, game.currentRound)
-        : null,
-    [fleetFormed, fleet.state, myUserId, game.currentRound],
-  );
-  const redSailsMissing =
-    redSailsEffects !== null && fleetRedSailsNeeded(game, redSailsEffects);
-  useEffect(() => {
-    if (!redSailsMissing || !redSailsEffects) return;
-    act((g) => {
-      applyFleetRedSailsEffects(g, redSailsEffects);
-    });
-  }, [redSailsMissing, redSailsEffects, act, game.chart, game.phase]);
-
-  // The Fleet Talents' effects for the round, written onto this
-  // captain's own save as the fleetTalents hook: extra cargo lots, the VAT
-  // halving, the deeper convoy cut, the freight floor, the warded raid and
-  // the halved edicts. Phase is in the dependencies so the hook is written
-  // before the market rolls and before Settlement prices anything.
-  const talentEffects = useMemo(
-    () =>
-      fleetFormed && fleet.state
-        ? fleetTalentEffects(fleet.state, myUserId, game.currentRound)
-        : null,
-    [fleetFormed, fleet.state, myUserId, game.currentRound],
-  );
-  const talentMissing =
-    talentEffects !== null && fleetTalentNeeded(game, talentEffects);
-  useEffect(() => {
-    if (!talentMissing || !talentEffects) return;
-    act((g) => {
-      applyFleetTalentEffects(g, talentEffects);
-    });
-  }, [talentMissing, talentEffects, act, game.phase]);
-
-  // The volunteer's skipped Port Purchase, written onto this
-  // captain's own save as the fleetTidings hook. Phase is in the
-  // dependencies so the hook lands before this round's market rolls.
-  const tidingEffects = useMemo(
-    () =>
-      fleetFormed && fleet.state
-        ? fleetTidingEffects(fleet.state, myUserId, game.currentRound)
-        : null,
-    [fleetFormed, fleet.state, myUserId, game.currentRound],
-  );
-  const tidingMissing =
-    tidingEffects !== null && fleetTidingNeeded(game, tidingEffects);
-  useEffect(() => {
-    if (!tidingMissing || !tidingEffects) return;
-    act((g) => {
-      applyFleetTidingEffects(g, tidingEffects);
-    });
-  }, [tidingMissing, tidingEffects, act, game.phase]);
-
-  // Thin Purses: the voyage's Ensign takes its starting Gold
-  // once, written onto this captain's own save as the fleetEnsign hook.
-  const ensignEffects = useMemo(
-    () =>
-      fleetFormed && fleet.state
-        ? fleetEnsignEffects(fleet.state, myUserId)
-        : null,
-    [fleetFormed, fleet.state, myUserId],
-  );
-  const ensignMissing =
-    ensignEffects !== null && fleetEnsignNeeded(game, ensignEffects);
-  useEffect(() => {
-    if (!ensignMissing || !ensignEffects) return;
-    act((g) => {
-      applyFleetEnsignEffects(g, ensignEffects);
-    });
-  }, [ensignMissing, ensignEffects, act]);
-
-  // The Warship reports the escort it hired, so every ship that
-  // ends the round at its port is safe from raids.
   const { reportEscort } = fleet;
   const coverPort =
     fleetFormed &&
     me?.role === "warship" &&
     String(game.phase) === "3" &&
     game.escortHired &&
+    fleet.state?.covered?.round !== game.currentRound &&
     fleet.state?.formation?.round === game.currentRound
       ? (fleet.state.formation.ports[myUserId] ?? null)
       : null;
   useEffect(() => {
-    if (coverPort !== null) reportEscort(game.currentRound, coverPort);
-  }, [coverPort, game.currentRound, reportEscort]);
+    if (coverPort === null || !socket) return;
+    const report = () => reportEscort(game.currentRound, coverPort);
+    if (socket.connected) report();
+    socket.on("connect", report);
+    return () => {
+      socket.off("connect", report);
+    };
+  }, [coverPort, game.currentRound, reportEscort, socket]);
 
   // The dock is one row with no room for a message under it, so
   // a refusal from the server that arrives while no Fleet dialog is open is
@@ -396,7 +300,7 @@ export function FleetLayer({
     <ManualDialog
       open={guideOpen}
       onOpenChange={setGuideOpen}
-      icon={<span aria-hidden>⚓</span>}
+      icon="⚓"
       title={tx(FLEET_UI.guide)}
       lead={tx(FLEET_MODE_NAME)}
       pages={FLEET_GUIDE.map((section, i) => ({
@@ -411,14 +315,6 @@ export function FleetLayer({
     />
   );
 
-  // The Fleet dock takes the header's second line, so it reads as part of
-  // the header rather than a panel pushed into the play area. Every state
-  // of it shares these pieces: its
-  // name, a short note that opens to its full sentence, the captain count
-  // when it is out of range, and the guide behind an icon. Words marked
-  // pm-dock-more give way first as the line narrows, then the note's text,
-  // and last what is marked pm-dock-aside (styles/game.css). A word that
-  // gives way is still read out.
   const dockName = (
     <span className="pm-dock-name">
       ⚓ <span className="pm-dock-more">{tx(FLEET_MODE_NAME)}</span>
@@ -469,7 +365,11 @@ export function FleetLayer({
       if (!room.sharedChart) {
         if (!isHost) return null;
         return (
-          <div className="pm-dock" data-fleet="charter-closed">
+          <div
+            className="pm-dock pm-ink"
+            data-sea-block
+            data-fleet="charter-closed"
+          >
             {dockName}
             {dockNote(
               FLEET_UI.charterClosedShort,
@@ -484,7 +384,11 @@ export function FleetLayer({
       // the mode is not invisible to all but one seat.
       if (!isHost) {
         return (
-          <div className="pm-dock" data-fleet="charter-wait">
+          <div
+            className="pm-dock pm-ink"
+            data-sea-block
+            data-fleet="charter-wait"
+          >
             {dockName}
             {dockNote(FLEET_UI.charterWaitShort, FLEET_UI.charterHostOnly)}
             {guideButton}
@@ -493,12 +397,12 @@ export function FleetLayer({
         );
       }
       return (
-        <div className="pm-dock" data-fleet="charter">
+        <div className="pm-dock pm-ink" data-sea-block data-fleet="charter">
           {dockName}
           {countChip}
           <Button
             size="sm"
-            variant="gold"
+            variant="glass"
             title={tx(FLEET_UI.charterPitch)}
             onClick={fleet.charter}
           >
@@ -589,7 +493,9 @@ export function FleetLayer({
                 <Grid min="max(7.4rem, 31%)" className="gap-2">
                   {ENSIGN_LEVELS.map((level) => {
                     const mine = fleet.ensign === level;
-                    const locked = level > fleet.ensignsUnlocked && !mine;
+                    // A replacement host keeps the room's choice, but can
+                    // only select levels their own record has opened.
+                    const locked = level > fleet.ensignsUnlocked;
                     return (
                       <button
                         key={level}
@@ -641,7 +547,7 @@ export function FleetLayer({
       </Dialog>
     );
     return (
-      <div className="pm-dock" data-fleet="chartered">
+      <div className="pm-dock pm-ink" data-sea-block data-fleet="chartered">
         <span title={tx(FLEET_UI.chartered)}>{dockName}</span>
         <span
           data-fleet-ensign={fleet.ensign}
@@ -659,7 +565,7 @@ export function FleetLayer({
           {rolesTaken}/{FLEET_ROLE_IDS.length}
         </span>
         {countChip}
-        <Button size="sm" variant="gold" onClick={() => setSetupOpen(true)}>
+        <Button size="sm" variant="glass" onClick={() => setSetupOpen(true)}>
           {tx(FLEET_UI.setupFleet)}
         </Button>
         {guideButton}
@@ -673,7 +579,7 @@ export function FleetLayer({
   const state = fleet.state;
   if (!state) {
     return (
-      <div className="pm-dock" data-fleet="forming">
+      <div className="pm-dock pm-ink" data-sea-block data-fleet="forming">
         {dockName}
         <span className="truncate text-muted-foreground">
           {tx(FLEET_UI.waitingToStart)}
@@ -703,17 +609,12 @@ export function FleetLayer({
           state.formation.rendezvous,
         )
       : null;
-  const nameOf = (userId: string) =>
-    state.captains.find((c) => c.userId === userId)?.name ?? userId;
+  const nameOf = (userId: string) => fleetCaptainName(state, userId, locale);
   const due = fleet.due ?? fleetTributeDue(state);
   const desk = fleetDesk(state, game, myUserId, fleet.checkpoint);
   const laidUpNote =
     me?.status === "laid_up"
-      ? laidUpNoticeText(
-          isFinalLeg(state) ? null : state.leg + 1,
-          LAID_UP_RETURN_GOLD,
-          locale,
-        )
+      ? laidUpNoticeText(desk.rejoinLeg, LAID_UP_RETURN_GOLD, locale)
       : null;
 
   // What the Fleet window tells a captain first, whether or not
@@ -747,7 +648,7 @@ export function FleetLayer({
       )}
     </>
   );
-  const deposit = (
+  const deposit = me?.status === "sailing" && !game.gameOver && (
     <form
       className="grid gap-1"
       onSubmit={(e) => {
@@ -786,7 +687,7 @@ export function FleetLayer({
   // A chip opens the dialog, where its full sentence waits.
   const openDetails = () => setDetailsOpen(true);
   return (
-    <div className="pm-dock" data-fleet="bar">
+    <div className="pm-dock pm-ink" data-sea-block data-fleet="bar">
       {dockName}
       {me?.role && (
         <Pill data-fleet-role={me.role} className="pm-dock-more">
@@ -852,7 +753,7 @@ export function FleetLayer({
       )}
       <Button
         size="sm"
-        variant="gold"
+        variant="glass"
         title={desk.waiting.length > 0 ? tx(FLEET_UI.waiting) : undefined}
         onClick={openDetails}
       >
@@ -871,7 +772,6 @@ export function FleetLayer({
         deposit={deposit}
         notices={notices}
         error={errorLine}
-        feed={fleet.feed}
         locale={locale}
         myUserId={myUserId}
         game={game}

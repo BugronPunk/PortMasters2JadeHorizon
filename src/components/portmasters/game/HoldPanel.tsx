@@ -2,33 +2,33 @@
 
 import type { LogLine } from "@/lib/game/logEntry";
 import { ITEM_NAMES_ZH } from "@/lib/game/constants";
-import { cargoChange } from "@/lib/game/engine";
+import {
+  assessmentDues,
+  batchSize,
+  cargoChange,
+  currentAssessment,
+  explainExpectedPrice,
+  levyGoods,
+} from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
-import type { GameState } from "@/lib/game/types";
+import type { GameState, Worker } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 import { useLocale, tn, localeName } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GoodTile, Notice } from "../shared";
+import { Picto } from "../Picto";
+import { GoodTile } from "../shared";
 import { Term } from "../Term";
 import { AssessmentCard } from "./AssessmentCard";
 import { ConvoyVenturesSection, type ConvoyBoard } from "./ConvoyVentures";
 import { GameLogPanel } from "./GameLogPanel";
 import { priceAwareTermContent } from "./PriceTooltips";
+import { purseAfter } from "./Purse";
 import { roundDues } from "./roundDues";
 
 export type HoldTab = "hold" | "dues" | "log";
 
-/**
- * What the captain has: the goods and artisans aboard, what the round will
- * charge, and the ledger of how it came to this. Above it stands what the
- * Emperor wants next, since that decides what is worth keeping.
- *
- * The figures checked every few seconds (round, gold, reputation and what is
- * owed) live in the voyage header, and what the ship can do is in ShipPanel.
- * Each tab scrolls inside its own box, so the panel itself never grows.
- */
 export function HoldPanel({
   game,
   after,
@@ -38,9 +38,10 @@ export function HoldPanel({
   onRepayLoan,
   convoy,
   myUserId,
+  assessment,
+  spread,
 }: {
   game: GameState;
-  // The voyage as the marked lots and orders will leave it (see useMarks).
   after: GameState;
   logs: LogLine[];
   tab: HoldTab;
@@ -48,78 +49,133 @@ export function HoldPanel({
   onRepayLoan: (debtId: string) => void;
   convoy: ConvoyBoard;
   myUserId: string;
+  assessment: boolean;
+  spread: boolean;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const dues = roundDues(game);
-  // A solo voyage has no harbor to lend to or borrow from, so
-  // the loan book and the Convoy board are not merely empty, they are not
-  // part of the voyage at all.
+  const purse = purseAfter(game, after);
   const hasLoans =
     !game.solo && (game.debts.length > 0 || game.loansGiven.length > 0);
-  const duesAlert = (dues.owed && !dues.safe) || hasLoans;
+  const duesAlert = (purse.bills.owed && purse.free < 0) || hasLoans;
+
+  const names: Record<HoldTab, string> = {
+    hold: uiString("cargo_tab", locale),
+    dues: zh ? "费用" : "Dues",
+    log: uiString("log_tab", locale),
+  };
+  const pages: Record<HoldTab, React.ReactNode> = {
+    hold: (
+      <div className="pm-scroll pm-fades pm-hold-page">
+        <Hold game={game} after={after} roster={purse.bills.roster} />
+      </div>
+    ),
+    dues: (
+      <div className="pm-scroll pm-fades pm-hold-page grid content-start gap-4">
+        <Dues game={after} purse={purse} />
+        {hasLoans && <Loans game={game} onRepayLoan={onRepayLoan} />}
+        {!game.solo && (
+          <ConvoyVenturesSection
+            game={game}
+            convoy={convoy}
+            myUserId={myUserId}
+          />
+        )}
+      </div>
+    ),
+    log: <GameLogPanel logs={logs} />,
+  };
+
+  if (spread)
+    return (["hold", "dues", "log"] as const).map((page) => (
+      <section key={page} className="pm-sheet pm-hold">
+        <SheetTitle glyph={{ hold: "market", dues: "💰", log: "orders" }[page]}>
+          {names[page]}
+        </SheetTitle>
+        {pages[page]}
+      </section>
+    ));
 
   return (
     <>
-      <AssessmentCard after={after} />
-      <div className="pm-panel pm-hold">
+      {assessment && (
+        <div className="pm-ink pm-tracker">
+          <AssessmentCard after={after} />
+        </div>
+      )}
+      <div className="pm-sheet pm-hold">
         <Tabs
           value={tab}
           onValueChange={(v) => onTab(v as HoldTab)}
           className="h-full min-h-0 gap-0"
         >
           <TabsList>
-            <TabsTrigger value="hold">
-              {uiString("cargo_tab", locale)}
-            </TabsTrigger>
-            <TabsTrigger value="dues">
-              {zh ? "费用" : "Dues"}
-              {duesAlert && (
-                <span
-                  className="size-2 rounded-full bg-vermilion"
-                  role="status"
-                  aria-label={zh ? "需要注意" : "attention needed"}
-                />
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="log">{uiString("log_tab", locale)}</TabsTrigger>
+            {(["hold", "dues", "log"] as const).map((page) => (
+              <TabsTrigger key={page} value={page}>
+                {names[page]}
+                {page === "dues" && duesAlert && (
+                  <span
+                    className="size-2 rounded-full bg-vermilion"
+                    role="status"
+                    aria-label={zh ? "需要注意" : "attention needed"}
+                  />
+                )}
+              </TabsTrigger>
+            ))}
           </TabsList>
-
-          <TabsContent
-            value="hold"
-            className="pm-scroll pm-fades pm-hold-page overflow-y-auto"
-          >
-            <Hold game={game} after={after} />
-          </TabsContent>
-
-          <TabsContent
-            value="dues"
-            className="pm-scroll pm-fades pm-hold-page grid content-start gap-4 overflow-y-auto"
-          >
-            <Dues game={game} />
-            {hasLoans && <Loans game={game} onRepayLoan={onRepayLoan} />}
-            {!game.solo && (
-              <ConvoyVenturesSection
-                game={game}
-                convoy={convoy}
-                myUserId={myUserId}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent value="log" className="min-h-0">
-            <GameLogPanel logs={logs} />
-          </TabsContent>
+          {(["hold", "dues", "log"] as const).map((page) => (
+            <TabsContent key={page} value={page} className="min-h-0">
+              {pages[page]}
+            </TabsContent>
+          ))}
         </Tabs>
       </div>
     </>
   );
 }
 
-// Every good this voyage has opened, then the artisans who work them. A good
-// that a mark will bring in or send out shows by how much, and the count
-// beside it is what will be left.
-function Hold({ game, after }: { game: GameState; after: GameState }) {
+export function SheetTitle({
+  glyph,
+  children,
+}: {
+  glyph: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2 className="pm-serif pm-sheet-title">
+      <Picto glyph={glyph} />
+      {children}
+    </h2>
+  );
+}
+
+function batchSummary(game: GameState, list: Worker[], zh: boolean) {
+  const skilled = list.filter((w) => w.isSkilled);
+  const regular = list.find((w) => !w.isSkilled);
+  const output = (worker: Worker) => {
+    const n = batchSize(game, worker);
+    return zh ? `每批各制 ${n} 件` : `${n} per batch each`;
+  };
+  if (!skilled.length) return output(list[0]);
+  const trained = zh
+    ? `${skilled.length} 位熟练，${output(skilled[0])}`
+    : `${skilled.length} skilled, ${output(skilled[0])}`;
+  if (!regular) return trained;
+  const count = list.length - skilled.length;
+  return zh
+    ? `${trained}。其余 ${count} 位${output(regular)}`
+    : `${trained}. ${count} unskilled, ${output(regular)}`;
+}
+
+function Hold({
+  game,
+  after,
+  roster,
+}: {
+  game: GameState;
+  after: GameState;
+  roster: ReturnType<typeof roundDues>["roster"];
+}) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const change = cargoChange(game, after);
@@ -127,7 +183,19 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
     ...unlockedResources(game, game.currentRound),
     ...unlockedProducts(game, game.currentRound),
   ];
-  const artisans = roundDues(game).roster.filter((r) => r.list.length > 0);
+  const artisans = roster.filter((r) => r.list.length > 0);
+  const levy = game.phase === 0 ? undefined : levyGoods(after);
+  const worth = (good: string) => {
+    const asked = levy?.find((g) => g.good === good);
+    if (asked)
+      return zh
+        ? `考核需要 ${asked.needed} 件`
+        : `The Assessment needs ${asked.needed}`;
+    const { min, max } = explainExpectedPrice(game, good);
+    const range =
+      min === max ? min : zh ? `${min} 至 ${max}` : `${min} to ${max}`;
+    return zh ? `参考买价 ${range}` : `Typical buy price ${range}`;
+  };
   return (
     <>
       <ul>
@@ -143,14 +211,17 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
               data-empty={count === 0 && !by ? "" : undefined}
               className="pm-hold-row"
             >
-              <GoodTile item={good} size={30} />
+              <GoodTile item={good} />
               <span className="pm-hold-name">
-                <Term
-                  term={good}
-                  content={priceAwareTermContent(game, good, locale)}
-                >
-                  {name}
-                </Term>
+                <strong>
+                  <Term
+                    term={good}
+                    content={priceAwareTermContent(game, good, locale)}
+                  >
+                    {name}
+                  </Term>
+                </strong>
+                <small className="pm-num">{worth(good)}</small>
               </span>
               {by !== undefined && (
                 <span
@@ -174,11 +245,12 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
             {uiString("artisans", locale)}
           </h3>
           <ul>
-            {/* How many are trained matters as much as how many there are: a
-                skilled artisan makes two items a round instead of one. */}
             {artisans.map((r) => {
-              const skilled = r.list.filter((x) => x.isSkilled).length;
-              const name = tn(r, "plural", locale);
+              const name = tn(
+                r,
+                r.list.length === 1 ? "label" : "plural",
+                locale,
+              );
               return (
                 <li
                   key={r.id}
@@ -187,22 +259,13 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
                   className="pm-hold-row"
                 >
                   <span className="pm-hold-mark" aria-hidden>
-                    {r.icon}
+                    <Picto glyph={r.icon} />
                   </span>
                   <span className="pm-hold-name">
-                    <Term term={r.label}>{name}</Term>
-                    {skilled > 0 && (
-                      <span
-                        className="text-muted-foreground"
-                        title={
-                          zh
-                            ? `${r.list.length} 位中有 ${skilled} 位熟练：每回合各制作 2 件`
-                            : `${skilled} of ${r.list.length} trained: each produces 2 per round`
-                        }
-                      >
-                        {zh ? `，${skilled} 位熟练` : `, ${skilled} skilled`}
-                      </span>
-                    )}
+                    <strong>
+                      <Term term={r.label}>{name}</Term>
+                    </strong>
+                    <small>{batchSummary(game, r.list, zh)}</small>
                   </span>
                   <strong className="pm-num pm-hold-count">
                     {r.list.length}
@@ -217,77 +280,102 @@ function Hold({ game, after }: { game: GameState; after: GameState }) {
   );
 }
 
-// The bill the round ends with, line by line, and whether the purse covers it.
-function Dues({ game }: { game: GameState }) {
+function Dues({
+  game,
+  purse,
+}: {
+  game: GameState;
+  purse: ReturnType<typeof purseAfter>;
+}) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const gold = uiString("gold", locale);
-  const dues = roundDues(game);
+  const { bills: dues, tribute, free: left } = purse;
   if (!dues.owed)
     return (
       <p className="text-sm text-muted-foreground">
         {zh
-          ? "航程启航前无需缴费。"
-          : "Nothing is owed until the voyage is under way."}
+          ? "本回合没有待缴的工钱或维护费。"
+          : "No wages or maintenance are due this round."}
       </p>
     );
+  // A Feat checks the balance after the arrears and toll are paid.
+  // Gold merely held for it is unavailable to spend but is never charged.
+  const demand = currentAssessment(game)?.demand;
+  const held =
+    tribute > 0 && demand?.kind === "feat" && demand.feat === "hold_gold"
+      ? tribute - assessmentDues(game)
+      : 0;
   return (
-    <section className="grid gap-2">
-      <div>
-        <div className="pm-kv">
-          <Term term="Maintenance">🔧 {uiString("maintenance", locale)}</Term>
-          <span className="pm-num">
-            {dues.maintenance} {gold}
-          </span>
-        </div>
-        <div className="pm-kv">
-          <Term term="Wages">
-            👥 {uiString("wages", locale)}
-            {dues.artisans > 0
-              ? zh
-                ? `（${dues.artisans} 名匠人）`
-                : ` (${dues.artisans} ${dues.artisans === 1 ? "Artisan" : "Artisans"})`
-              : ""}
-          </Term>
-          <span className="pm-num">
-            {dues.artisans > 0 ? `${dues.wages} ${gold}` : "…"}
-          </span>
-        </div>
+    <section className="pm-dues">
+      <ul>
         {dues.roster
           .filter((r) => r.due > 0)
           .map((r) => (
-            <div key={r.id} className="pm-kv py-0.5 pl-4 text-xs">
-              <span>
-                {r.list.length}× {tn(r, "label", locale)}
-              </span>
-              <span className="pm-num font-semibold">
-                {r.due} {gold}
-              </span>
-            </div>
+            <li key={r.id}>
+              <Term term="Wages">
+                {zh
+                  ? `${tn(r, "label", locale)}工钱 ×${r.list.length}`
+                  : `Wages, ${r.list.length} ${r.list.length === 1 ? r.label : r.plural}`}
+              </Term>
+              <span className="pm-num">{r.due}</span>
+            </li>
           ))}
-        <div className="pm-kv text-base">
-          <strong className="text-foreground">
-            💸 {zh ? "应付合计" : "Total Due"}
-          </strong>
-          <span
-            className={cn(
-              "pm-num",
-              dues.safe ? "text-jade-ink" : "text-vermilion-ink",
-            )}
-          >
-            {dues.total} {gold}
-          </span>
-        </div>
-      </div>
-      <Notice tone={dues.safe ? "jade" : "rose"} className="text-xs">
-        {dues.safe
+        <li>
+          <Term term="Maintenance">{uiString("maintenance", locale)}</Term>
+          <span className="pm-num">{dues.maintenance}</span>
+        </li>
+        {tribute > held && (
+          <li>
+            <span>{zh ? "考核应付" : "Assessment payment"}</span>
+            <span className="pm-num">{tribute - held}</span>
+          </li>
+        )}
+        {held > 0 && (
+          <li>
+            <span>{zh ? "功业考核须留存" : "Hold for the Feat"}</span>
+            <span className="pm-num">{held}</span>
+          </li>
+        )}
+      </ul>
+      <p className="pm-dues-total">
+        <strong>
+          {tribute > 0
+            ? zh
+              ? "结算时所需"
+              : "Needed at Settlement"
+            : zh
+              ? "结算时应付"
+              : "Due at Settlement"}
+        </strong>
+        <span className="pm-num">
+          {dues.total + tribute}
+          <span className="sr-only"> {gold}</span>
+        </span>
+      </p>
+      <p className="pm-dues-word" data-short={left < 0 || undefined}>
+        {purse.spent > 0 || purse.earned > 0
           ? zh
-            ? "资金充足"
-            : "Funds sufficient for round end"
+            ? `计入已选交易后有 ${game.money} 金币。`
+            : `Your selections leave ${game.money} Gold. `
           : zh
-            ? "警告：资金可能不足！"
-            : "Risk: Funds may fall short at round end!"}
-      </Notice>
+            ? `钱袋中有 ${game.money} 金币。`
+            : `You have ${game.money} Gold. `}
+        <strong>
+          {left < 0
+            ? zh
+              ? `还差 ${-left} 金币。`
+              : `${-left} Gold short.`
+            : zh
+              ? `其中 ${left} 金币可用。`
+              : `${left} free to spend.`}
+        </strong>{" "}
+        {left < 0 &&
+          game.phase !== 3 &&
+          (zh
+            ? "请在结算前卖出货物补足。"
+            : "Sell something before Settlement comes.")}
+      </p>
     </section>
   );
 }
@@ -341,8 +429,8 @@ function Loans({
       ))}
       <p className="pt-1.5 text-xs text-muted-foreground">
         {zh
-          ? `未偿借款将在第${game.maxRounds}回合结束时自动清算。`
-          : `Unpaid loans settle automatically at the end of Round ${game.maxRounds}.`}
+          ? "借款人的航程结束时，即使提前结束，也会自动以其剩余金币偿还未清借款。"
+          : "Unpaid loans settle from the borrower’s remaining Gold when their voyage ends, even if it ends early."}
       </p>
     </section>
   );

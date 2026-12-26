@@ -1,12 +1,3 @@
-// Every pictograph the game shows is one of the harbor's own icons, and
-// every named thing has an icon that nothing else shares.
-//
-// Reads the source for pictographs and the font for the characters it
-// draws, so a new emoji without a drawing, or two boons with one picture,
-// fails here before anybody sees it. The drawings themselves are in
-// scripts/drawings/harborIcons.ts.
-//
-// Run with: npx tsx scripts/tests/unit.icons.ts
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
@@ -26,6 +17,11 @@ import {
 import { AGES } from "../../src/lib/game/ages";
 import { DIFFICULTIES } from "../../src/lib/game/difficulty";
 import { SEALS } from "../../src/lib/game/seals";
+import {
+  isPictured,
+  isPictureWord,
+  pictureName,
+} from "../../src/lib/game/pictures";
 import { CHART_TRAIT_INFO } from "../../src/lib/game/types";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -156,6 +152,51 @@ test("the font carries no drawing the game never shows", () => {
     "",
     "drawings without a use",
   );
+});
+
+suite("Harbor icons: every pictograph is painted");
+
+// A flag with a second character in it is one picture under both of them.
+const GLYPH =
+  /\p{Extended_Pictographic}\u{FE0F}?(?:\u{200D}\p{Extended_Pictographic}\u{FE0F}?)*/gu;
+const painted = new Set(
+  readdirSync(join(ROOT, "public", "art", "icons")).map((name) =>
+    name.replace(/\.webp$/, ""),
+  ),
+);
+const shown = new Map<string, string>();
+for (const file of sources(join(ROOT, "src")))
+  for (const [glyph] of readFileSync(file, "utf8").matchAll(GLYPH))
+    if (isPictured(glyph)) shown.set(pictureName(glyph), glyph);
+
+test("every pictograph in the source has a painting", () => {
+  assert(shown.size > 100, `expected the pictographs, saw ${shown.size}`);
+  assertEqual(
+    [...shown]
+      .filter(([name]) => !painted.has(name))
+      .map(([name, glyph]) => `${glyph} (${name})`)
+      .join(", "),
+    "",
+    "pictographs without a painting",
+  );
+});
+
+test("no painting is left without a use", () => {
+  assertEqual(
+    [...painted]
+      .filter((name) => !shown.has(name) && !isPictureWord(name))
+      .join(", "),
+    "",
+    "paintings nothing shows",
+  );
+});
+
+test("every word that stands for a picture has its painting", () => {
+  for (const word of ["assessment", "chart", "market", "orders", "reputation"])
+    assert(
+      isPictureWord(word) && painted.has(word),
+      `the painting of "${word}"`,
+    );
 });
 
 suite("Harbor icons: every named thing has its own");

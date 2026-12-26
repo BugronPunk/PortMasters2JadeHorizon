@@ -1,10 +1,5 @@
-// The server's Fleet decisions, kept pure: whether Fleet is switched on,
-// whether a harbor may be chartered as a fleet, and how much a captain may
-// deposit.
 import { FLEET_MAX_CAPTAINS } from "./tiers";
 
-// Fleet is off unless FLEET_ENABLED is "1" or "true". Off, the server never
-// registers a Fleet event.
 export function fleetFlagOn(value: string | undefined): boolean {
   return value === "1" || value === "true";
 }
@@ -18,12 +13,6 @@ type FleetRoom = {
   sharedChart: boolean;
 };
 
-// Why a harbor cannot sail as a fleet, whoever asks. Each captain's own save
-// in a fleet is a Horizon voyage, so the harbor must be a shared Horizon
-// harbor: not Classic, not a solo voyage, and not a Daily Voyage. It must
-// also use the shared Sea Chart, because Formation's Rendezvous has to put
-// every ship at the assessor's port on a leg's last round, and the assessor's
-// port is only the same for everyone on a shared chart.
 type FleetRoomRefusal =
   "not_horizon" | "solo_voyage" | "daily_voyage" | "no_shared_chart";
 
@@ -37,7 +26,6 @@ export function fleetRoomRefusal(room: FleetRoom): FleetRoomRefusal | null {
 
 type CharterRefusal = FleetRoomRefusal | "not_host" | "already_started";
 
-// Only the host charters, and only before the voyage starts.
 export function charterRefusal(
   room: FleetRoom,
   userId: string,
@@ -47,10 +35,6 @@ export function charterRefusal(
   return fleetRoomRefusal(room);
 }
 
-// Harbors have no seat limit of their own, but a fleet holds at
-// most four captains. A chartered harbor with more must not set sail: its
-// fleet could never form, and the voyage would quietly run as a plain
-// Horizon one. Too few is already refused for every shared harbor.
 export const FLEET_TOO_MANY_TO_SAIL =
   "A fleet can hold at most four captains. The extra captains must leave the harbor before the fleet sets sail.";
 
@@ -63,8 +47,6 @@ export function chartedStartRefusal(
     : null;
 }
 
-// The purse saved on the server for a captain, read from their stored save,
-// or null when it cannot be read.
 export function savedPurse(rawSave: string | null | undefined): number | null {
   if (!rawSave) return null;
   try {
@@ -75,9 +57,6 @@ export function savedPurse(rawSave: string | null | undefined): number | null {
   }
 }
 
-// The most a captain may deposit: the purse their client reports, and never
-// more than the purse last saved on the server. A doctored client can lower
-// its own purse but can never deposit Gold the server has no record of.
 export function depositCap(
   claimedPurse: unknown,
   saved: number | null,
@@ -86,14 +65,10 @@ export function depositCap(
     typeof claimedPurse === "number" && Number.isFinite(claimedPurse)
       ? Math.max(0, Math.floor(claimedPurse))
       : 0;
-  if (saved === null) return claimed;
+  if (saved === null) return 0;
   return Math.min(claimed, Math.max(0, Math.floor(saved)));
 }
 
-// How many units of a good the server's stored save holds, or
-// null when the save cannot be read. A commission delivery can never take
-// more than this, so a doctored client cannot deliver goods it does not
-// have.
 export function savedItemCount(
   rawSave: string | null | undefined,
   item: string,

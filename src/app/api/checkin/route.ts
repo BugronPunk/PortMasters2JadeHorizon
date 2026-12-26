@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { isPrismaUniqueError, requireAuth } from "@/lib/apiAuth";
+import { renownMeritForLevel } from "@/lib/game/merits";
 import {
   legacySummaryFromRow,
   levelForRenownXP,
@@ -73,6 +74,11 @@ export async function POST() {
           lastCheckInDate: result.next.lastCheckInDate,
         },
       });
+      const meritId = renownMeritForLevel(newLevel);
+      if (meritId && !meritIds.includes(meritId)) {
+        await tx.captainMerit.create({ data: { userId: user.id, meritId } });
+        meritIds.push(meritId);
+      }
       return {
         claimed: true as const,
         day: result.day,

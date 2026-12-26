@@ -1,9 +1,3 @@
-// Seedable PRNG (mulberry32) so that the port market, the trade orders and
-// the Broker's intel pool are deterministic for a given seed. The engine
-// seeds them per captain, voyage and round (see the file header of
-// ./engine.ts), so each captain's boards rebuild identically after a reload
-// while still differing from every other captain's.
-
 // Hash an arbitrary string into a 32 bit unsigned integer (xfnv1a).
 function hashSeed(str: string): number {
   let h = 2166136261 >>> 0;
@@ -27,7 +21,6 @@ function mulberry32(seed: number): () => number {
 
 export type Rng = () => number;
 
-// Build an RNG from a string seed.
 export function createRng(seedStr: string): Rng {
   return mulberry32(hashSeed(seedStr));
 }
@@ -37,20 +30,31 @@ export function randInt(rng: Rng, min: number, max: number): number {
   return Math.floor(rng() * (max - min + 1)) + min;
 }
 
-// Seeded pick from an array.
 export function pick<T>(rng: Rng, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
-// Seeded weighted choice. items: [value, weight][]
-export function weightedPick<T>(rng: Rng, items: Array<[T, number]>): T {
-  const total = items.reduce((s, [, w]) => s + w, 0);
-  let r = rng() * total;
-  for (const [item, w] of items) {
-    r -= w;
-    if (r <= 0) return item;
+// Match the generator's [0, 1) range. A boundary belongs to the next
+// interval, and a zero weight has no interval even when the roll is zero.
+export function weightedPick<T>(
+  rng: Rng,
+  items: readonly (readonly [T, number])[],
+): T {
+  let total = 0;
+  for (const [, weight] of items) {
+    if (weight < 0) throw new RangeError("Weights must be nonnegative");
+    total += weight;
   }
-  return items[0][0];
+  if (!Number.isFinite(total) || total <= 0)
+    throw new RangeError("Expected a positive finite total weight");
+
+  const roll = rng() * total;
+  let end = 0;
+  for (const [item, weight] of items) {
+    end += weight;
+    if (roll < end) return item;
+  }
+  throw new RangeError("Roll outside the weighted pool");
 }
 
 // A seeded Fisher Yates shuffle, so the order depends only on the stream.

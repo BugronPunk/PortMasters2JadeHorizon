@@ -1,28 +1,13 @@
-// Unit tests for the bartering primitives in src/lib/game/engine.ts.
-//
-// Why this file exists: bartering was the single largest hole in the test
-// suite. The integration suites only ever call
-// `completeBarterPhase(state, [], logs)` with an empty refund list, which
-// walks past the entire mechanic without touching posting, accepting,
-// settling, or refunding. Every one of those four primitives moves Gold
-// and cargo between captains, and none of them had a single assertion.
-//
-// The invariant that matters most here is conservation. A barter is the
-// one place in the game where goods cross between two captains' states,
-// so a bug in the escrow accounting either duplicates goods out of thin
-// air or destroys them. The paired posting/accepting tests below check
-// both sides of a completed trade against each other, not just each side
-// in isolation, because a symmetric error (both sides crediting) is
-// exactly what a per side test would miss.
-//
-// Run with: npx tsx scripts/tests/unit.barter.ts
 import type { LogLine } from "../../src/lib/game/logEntry";
+import { ITEMS } from "../../src/lib/game/constants";
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   createInitialGameState,
   type GameState,
 } from "../../src/lib/game/types";
 import {
+  contributeToVenture,
+  pledgeBacking,
   postBarterOffer,
   refundBarterOffer,
   acceptBarterOffer,
@@ -360,6 +345,118 @@ test("advances to worker management whether or not anything was refunded", () =>
     "worker_mgmt",
     "the phase should advance with nothing to refund",
   );
+});
+
+suite("Barter receipts and interrupted phases");
+
+test("every ordered pair of eligible goods and Gold conserves both balances", () => {
+  const items = [...ITEMS, "Gold"];
+  for (const give of items)
+    for (const ask of items) {
+      if (give === ask) continue;
+      const a = captain();
+      const b = captain();
+      if (give !== "Gold") a.inventory[give] = 7;
+      if (ask !== "Gold") b.inventory[ask] = 5;
+      const total = (item: string) =>
+        getOwnedAmount(a, item) + getOwnedAmount(b, item);
+      const stock = total(give),
+        payment = total(ask);
+      assert(postBarterOffer(a, give, 7, ask, 5, [], "one"), "posted");
+      assert(
+        acceptBarterOffer(b, ask, 5, give, 7, [], null, "one"),
+        "accepted",
+      );
+      settleBarterTrade(a, ask, 5, [], null, "one");
+      completeBarterPhase(a, [], []);
+      assertEqual(total(give), stock, give);
+      assertEqual(total(ask), payment, ask);
+    }
+});
+
+test("a vanished board refunds the saved escrow exactly once", () => {
+  const g = captain();
+  postBarterOffer(g, "Hemp", 3, "Gold", 9, [], "offer-A");
+  const restored = JSON.parse(JSON.stringify(g)) as GameState;
+  completeBarterPhase(restored, [], []);
+  assertEqual(restored.inventory.Hemp, 8, "server lost its board at restart");
+  completeBarterPhase(restored, [{ item: "Hemp", amount: 3 }], []);
+  assertEqual(restored.inventory.Hemp, 8, "late advance did not refund twice");
+});
+
+test("a closed trade cannot be canceled, paid twice, or refunded from a stale board", () => {
+  const a = captain();
+  const b = captain();
+  for (let i = 0; i < 2; i++) {
+    postBarterOffer(a, "Hemp", 2, "Gold", 3, [], "offer-A");
+    acceptBarterOffer(b, "Gold", 3, "Hemp", 2, [], "trader", "offer-A");
+    settleBarterTrade(a, "Gold", 3, [], "trader", "offer-A");
+  }
+  refundBarterOffer(a, "Hemp", 2, [], "offer-A");
+  completeBarterPhase(a, [{ item: "Hemp", amount: 2 }], []);
+  assertEqual(a.inventory.Hemp, 6, "deducted once");
+  assertEqual(b.inventory.Hemp, 10, "delivered once");
+  assertEqual(a.money, 103, "paid once");
+  assertEqual(b.money, 97, "spent once");
+  assertEqual(a.ageTraderTrades + b.ageTraderTrades, 2, "one Age reward each");
+});
+
+test("an accept never moves invalid quantities or unknown goods", () => {
+  for (const amount of [
+    -1,
+    0,
+    NaN,
+    1.5,
+    Infinity,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    const g = captain();
+    assert(
+      !acceptBarterOffer(g, "Hemp", 2, "Gold", amount, []),
+      "invalid payout",
+    );
+    assert(
+      !acceptBarterOffer(g, "Gold", amount, "Hemp", 2, []),
+      "invalid payment",
+    );
+    assertEqual(g.money, 100, "balance unchanged");
+    assertEqual(g.inventory.Hemp, 8, "stock unchanged");
+  }
+  assert(
+    !postBarterOffer(captain(), "Gold", 1, "Unknown", 1, []),
+    "unknown item",
+  );
+});
+
+test("cancellation returns only the goods locked by that offer", () => {
+  const g = captain();
+  postBarterOffer(g, "Hemp", 3, "Gold", 9, [], "a");
+  refundBarterOffer(g, "Gold", 50, [], "a");
+  assertEqual(g.money, 100, "a stale payload cannot introduce Gold");
+  assertEqual(g.inventory.Hemp, 8, "the escrowed Hemp returns");
+});
+
+test("replaying a paid receipt with an empty purse adds no failure to the ledger", () => {
+  for (const pay of [
+    (g: GameState, lines: LogLine[]) => pledgeBacking(g, 100, lines, "loan"),
+    (g: GameState, lines: LogLine[]) =>
+      contributeToVenture(g, 100, lines, "venture", 100),
+    (g: GameState, lines: LogLine[]) =>
+      acceptBarterOffer(g, "Gold", 100, "Hemp", 1, lines, null, "trade"),
+    (g: GameState, lines: LogLine[]) =>
+      postBarterOffer(g, "Gold", 100, "Hemp", 1, lines, "offer"),
+  ]) {
+    const g = captain();
+    const logs: LogLine[] = [];
+    pay(g, logs);
+    assertEqual(g.money, 0, "first payment");
+    const original = JSON.stringify({ g, logs });
+    pay(g, logs);
+    assert(
+      JSON.stringify({ g, logs }) === original,
+      "duplicate " + logs[0].key,
+    );
+  }
 });
 
 const ok = summary();

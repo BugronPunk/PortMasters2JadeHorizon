@@ -1,8 +1,3 @@
-// A minimal authenticated REST client for the E2E scenario suite. Mirrors
-// src/lib/api.ts's shape but stays a standalone Node script (no Next.js
-// runtime, no browser fetch cookie jar) so it can register captains, seed
-// rooms, and write crafted GameState saves directly over HTTP against a
-// live instance of the app, the same endpoints the real client uses.
 import type { GameState } from "../../../src/lib/game/types";
 import type { Difficulty, VoyageMode } from "../../../src/lib/game/difficulty";
 import type { AlmanacResponse, DailyResponse } from "../../../src/lib/api";

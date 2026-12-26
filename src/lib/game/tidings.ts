@@ -1,13 +1,3 @@
-// Tidings: short stories at sea, each with a choice.
-//
-// Choosing a chart port with a Tiding marker opens a parchment card on the
-// Sea Chart screen, before the round's Boon draft, and the captain picks one
-// of two or three answers. Outcomes are data here: weight, ledger line, and
-// effects applied by resolveTiding in ./engine/horizon. The odds word on
-// screen is derived from the weights.
-//
-// A story is authored for one leg and its tier gates the goods it may name.
-// Plain data with no engine imports so engine and screen can both read it.
 import {
   ITEM_NAMES_ZH,
   burdenById,
@@ -15,9 +5,9 @@ import {
   workerType,
   type OriginId,
 } from "./constants";
-// The Chinese story text, keyed by the same ids.
 import { TIDINGS_ZH } from "./tidings.zh";
 import type {
+  GameState,
   Tiding,
   TidingChoice,
   TidingDraws,
@@ -25,9 +15,6 @@ import type {
   TidingOutcome,
 } from "./types";
 
-// The odds words the card shows: a likely outcome is better than even, a
-// possible one is a real chance, and a rare one is a long shot. The Pilgrim
-// has read these waters before and sees the exact share instead.
 export function oddsWord(
   weight: number,
   total: number,
@@ -51,29 +38,21 @@ export function oddsPhrase(
   locale: "en" | "zh" = "en",
 ) {
   if (!exact) return oddsWord(weight, total, locale);
-  const share = total > 0 ? weight / total : 0;
-  return `${Math.round(share * 100)}%`;
+  if (total <= 0) return "0%";
+  const percent = (100 * weight) / total;
+  return Number.isInteger(percent) ? `${percent}%` : `${weight}/${total}`;
 }
 
-// A pool of goods named the way a sentence names them: "Silk", "Silk or
-// Tea", "Hemp, Silk or Tea", and in Chinese joined by the enumeration comma.
 function goodsList(pool: readonly string[], zh: boolean): string {
-  const names = pool.map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? g) : g));
+  const names = pool.map((g) => (zh ? (ITEM_NAMES_ZH[g] ?? "货物") : g));
   if (zh || names.length <= 2) return names.join(zh ? "、" : " or ");
   return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 }
 
-// One even share among this many, as a whole percentage.
 function evenShare(count: number): string {
-  return `${Math.round(100 / count)}%`;
+  return oddsPhrase(1, count, true);
 }
 
-// One plain phrase per effect, built from the same data the engine applies,
-// so a card can never promise a stake the resolution does not pay.
-// With exact set (the Pilgrim) the phrase also gives the odds of
-// any draw inside the effect: which good a haul lands on, which goods a loss
-// can take, which curio is won, and which Burden a rite lifts. The last
-// three depend on the captain's own state, read from draws when given.
 export function describeTidingEffect(
   effect: TidingEffect,
   locale: "en" | "zh" = "en",
@@ -81,7 +60,7 @@ export function describeTidingEffect(
   draws?: TidingDraws,
 ): string {
   const zh = locale === "zh";
-  const nameZh = (good: string) => ITEM_NAMES_ZH[good] ?? good;
+  const nameZh = (good: string) => ITEM_NAMES_ZH[good] ?? "货物";
   switch (effect.kind) {
     case "gold":
       return zh
@@ -101,7 +80,6 @@ export function describeTidingEffect(
           : `lose ${Math.abs(effect.amount)} Reputation`;
     case "goods": {
       const qty = effect.qty;
-      // One good to draw from is no draw at all.
       if (effect.pool.length === 1) {
         const good = effect.pool[0];
         return zh
@@ -156,13 +134,15 @@ export function describeTidingEffect(
     case "burden": {
       const burden = burdenById(effect.burden);
       const name = zh
-        ? (burden?.nameZh ?? burden?.name ?? effect.burden)
+        ? (burden?.nameZh ?? "未知负担")
         : (burden?.name ?? effect.burden);
+      if (draws?.burdens.includes(effect.burden))
+        return zh ? `「${name}」（已有此负担）` : `${name} (already carried)`;
       return zh ? `落下负担「${name}」` : `take on the Burden ${name}`;
     }
     case "lift_one_burden": {
       const phrase = zh ? "卸下一重负担" : "lift one Burden you carry";
-      if (!exact || !draws) return phrase;
+      if (!draws) return phrase;
       // Not a draw: the rite always lifts the Burden carried longest.
       const oldest = draws.burdens[0];
       if (!oldest)
@@ -171,22 +151,25 @@ export function describeTidingEffect(
           : `${phrase} (you carry none now)`;
       const burden = burdenById(oldest);
       return zh
-        ? `${phrase}（最早的「${burden?.nameZh ?? burden?.name ?? oldest}」）`
+        ? `${phrase}（最早的「${burden?.nameZh ?? "未知负担"}」）`
         : `${phrase} (your oldest, ${burden?.name ?? oldest})`;
     }
     case "skilled_worker": {
       const worker = workerType(effect.worker);
       const name = zh
-        ? (worker?.labelZh ?? worker?.label ?? effect.worker)
+        ? (worker?.labelZh ?? "匠人")
         : (worker?.label ?? effect.worker);
-      return zh ? `一位熟练的${name}加入` : `a skilled ${name} joins`;
+      return zh
+        ? `一位熟练的${name}加入，本回合结算时起需支付工钱`
+        : `a skilled ${name} joins, with wages due from this Settlement`;
     }
     case "curio": {
       const phrase = zh ? "一件玉制珍玩" : "a Jade Curio";
-      if (!exact || !draws) return phrase;
+      if (!draws) return phrase;
       const open = draws.curios;
       if (open === 0)
         return zh ? `${phrase}（已无可得）` : `${phrase} (none left to win)`;
+      if (!exact) return phrase;
       if (open === 1)
         return zh
           ? `${phrase}（仅剩一件可得）`
@@ -198,9 +181,7 @@ export function describeTidingEffect(
   }
 }
 
-// What the draws read after one effect lands, so the next effect in the same
-// outcome is described as the engine will meet it: a Burden laid before a
-// rite is one the rite can lift, and a curio won leaves one fewer to win.
+// Describe later effects against the state left by earlier effects in the same outcome.
 function drawsAfter(draws: TidingDraws, effect: TidingEffect): TidingDraws {
   if (effect.kind === "burden" && !draws.burdens.includes(effect.burden))
     return { ...draws, burdens: [...draws.burdens, effect.burden] };
@@ -211,10 +192,6 @@ function drawsAfter(draws: TidingDraws, effect: TidingEffect): TidingDraws {
   return draws;
 }
 
-// One line for a choice: every outcome it can produce, each with its odds
-// word, or a plain single line when the choice can only go one way. When
-// exact is set (the Pilgrim), the share is written as a percentage, and so
-// are the odds of every draw inside an outcome (see describeTidingEffect).
 export function describeTidingChoice(
   choice: TidingChoice,
   exact = false,
@@ -223,36 +200,39 @@ export function describeTidingChoice(
 ): string {
   const zh = locale === "zh";
   const total = choice.outcomes.reduce((s, o) => s + o.weight, 0);
+  const priced = tidingChoiceCost(choice) > 0;
   return choice.outcomes
     .map((o) => {
       let running = draws;
+      const parts = o.effects.map((e) => {
+        // A trap can take only the purse in hand. A purchase still quotes
+        // the full price, even when the button is disabled.
+        if (!priced && e.kind === "gold" && e.amount < 0 && running) {
+          const lost = Math.min(-e.amount, running.gold);
+          if (lost <= 0) return zh ? "无金币可失" : "no Gold to lose";
+          return describeTidingEffect({ ...e, amount: -lost }, locale);
+        }
+        const phrase = describeTidingEffect(e, locale, exact, running);
+        if (running) running = drawsAfter(running, e);
+        return phrase;
+      });
+      if (draws?.casketGold)
+        parts.push(
+          zh
+            ? `双鲤信匣另赠 ${draws.casketGold} 金币`
+            : `gain ${draws.casketGold} Gold from the Twin Carp Casket`,
+        );
       const stakes =
-        o.effects.length > 0
-          ? o.effects
-              .map((e) => {
-                const phrase = describeTidingEffect(e, locale, exact, running);
-                if (running) running = drawsAfter(running, e);
-                return phrase;
-              })
-              .join(zh ? "，" : ", ")
-          : zh
-            ? "无变化"
-            : "no change";
+        parts.join(zh ? "，" : ", ") || (zh ? "无变化" : "no change");
       if (choice.outcomes.length === 1) return stakes;
       return zh
         ? `${oddsPhrase(o.weight, total, exact, locale)}，${stakes}`
         : `${oddsPhrase(o.weight, total, exact, locale)} ${stakes}`;
     })
-    .join(zh ? "；" : "; ");
+    .join(zh ? "。或" : ". Or ");
 }
 
-// What a priced choice asks for: the most Gold any of its outcomes charges,
-// counted when an outcome pays something back besides Gold, or when the choice
-// is marked priced because what it buys is not an effect. A gamble,
-// with a cost on one branch and a reward on another, is not priced and can
-// still be taken short; the engine's clamp covers that case. A priced choice
-// must be covered in full, so a captain never buys a curio or a cargo for
-// less than the card quotes.
+// Purchases require full payment. A possible loss on a gamble is capped by the purse.
 export function tidingChoiceCost(choice: TidingChoice): number {
   const costOf = (o: TidingOutcome) =>
     o.effects.reduce(
@@ -278,17 +258,15 @@ function paysBack(o: TidingOutcome): boolean {
   );
 }
 
-// Story text, choice labels and resolved outcome lines in the
-// chosen tongue, falling back to English when a translation is missing.
 export function tidingTitle(story: Tiding, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
-    ? (TIDINGS_ZH[story.id]?.title ?? story.title)
+    ? (TIDINGS_ZH[story.id]?.title ?? "见闻")
     : story.title;
 }
 
 export function tidingText(story: Tiding, locale: "en" | "zh" = "en"): string {
   return locale === "zh"
-    ? (TIDINGS_ZH[story.id]?.text ?? story.text)
+    ? (TIDINGS_ZH[story.id]?.text ?? "暂无见闻内容。")
     : story.text;
 }
 
@@ -298,30 +276,40 @@ export function tidingChoiceLabel(
   locale: "en" | "zh" = "en",
 ): string {
   return locale === "zh"
-    ? (TIDINGS_ZH[story.id]?.choices[choice.id]?.label ?? choice.label)
+    ? (TIDINGS_ZH[story.id]?.choices?.[choice.id]?.label ?? "未命名选项")
     : choice.label;
 }
 
-// The Chinese line of one resolved outcome.
 export function tidingOutcomeZh(
   storyId: string,
   choiceId: string,
   index: number,
 ): string | undefined {
-  return TIDINGS_ZH[storyId]?.choices[choiceId]?.outcomes[index];
+  return TIDINGS_ZH[storyId]?.choices?.[choiceId]?.outcomes?.[index];
 }
 
 export function tidingById(id: string): Tiding | undefined {
   return TIDINGS.find((t) => t.id === id);
 }
 
-// The stories a chart on this leg may set out, given the voyage's tier.
+export function tidingDoneThisRound(state: GameState): boolean {
+  return state.tidingHistory.some((r) => r.round === state.currentRound);
+}
+
+export function pendingTiding(state: GameState): Tiding | undefined {
+  if (state.mode !== "horizon" || state.phase !== "chart") return undefined;
+  const chart = state.chart;
+  if (!chart || !state.portOfCall || tidingDoneThisRound(state))
+    return undefined;
+  const offset = state.currentRound - chart.rounds[0];
+  const card = chart.columns[offset]?.find((c) => c.port === state.portOfCall);
+  return card?.tiding ? tidingById(card.tiding) : undefined;
+}
+
 export function tidingsFor(leg: number, tier: number): Tiding[] {
   return TIDINGS.filter((t) => t.legs.includes(leg) && t.tier <= tier);
 }
 
-// Shorthand for the table below, so every outcome reads as one line of
-// story rather than a nested literal.
 const out = (
   weight: number,
   text: string,
@@ -334,7 +322,6 @@ const choice = (
   ...outcomes: TidingOutcome[]
 ): TidingChoice => ({ id, label, outcomes });
 
-// An answer only one origin has.
 const answerOf = (
   origin: OriginId,
   id: string,
@@ -351,11 +338,7 @@ const tiding = (
   ...choices: TidingChoice[]
 ): Tiding => ({ id, title, text, legs: [leg], tier, choices });
 
-// Ten stories per leg, larger stakes as the voyage goes on. A choice may carry
-// a Burden, which is the price of power at sea. The last two of each leg
-// belong to the higher Renown levels, and each of them keeps one answer for a
-// single Captain Origin. Every story has an answer that costs nothing, since
-// Set Sail waits until it is given.
+// Every story needs a free answer because a pending Tiding blocks sailing.
 export const TIDINGS: Tiding[] = [
   // Leg one: the home coast
   tiding(

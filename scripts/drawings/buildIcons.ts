@@ -39,24 +39,24 @@ const TONES = "jgcspwltrki";
 const words = (text: string) => text.split(" ").map((hex) => `${hex}ff`);
 const DAY = [
   ...words(
-    "8fd8bb fbd079 f7a28b 9ed2f0 c9b4ee e3b888 b6dd8d cdd9dc fff8e6 8b9fae 24414b",
+    "4f9f89 d9ab52 c2543f 5c8db0 8b6fa6 a87a52 7d9f5c b9c3be f3e6c6 566e79 24414b",
   ),
   // The deep shade of each.
   ...words(
-    "2f9f80 e09f31 df644a 3d8dbd 8668c2 a86f3d 6ba63f 7f949d f3e3bd 465c6d 24414b",
+    "217a67 b98530 a13a2a 376f92 6d5388 7a4f33 5a8649 8b9893 dcc696 41575f 24414b",
   ),
   "5a46322b", // the shaded side of a shape
-  "ffffffc7", // and the light on the other
+  "ffffff8c", // and the light on the other
 ];
 const NIGHT = [
   ...words(
-    "2c7d66 a87b2a ab503e 34708f 6b5597 85602f 557e37 4c646d 607479 2f4653 e4eee9",
+    "2f7a66 96702f 9f4737 3a6a89 66537f 7a583c 557840 566a6b 7c7663 2f4653 e4eee9",
   ),
   ...words(
-    "5bc5a3 eebb5c f08b73 72bae0 ad94de cf9c6a 9ccc6e a1b5bc dde5dc 83a0b0 e4eee9",
+    "62b59b dcb05c d9775f 78a8c8 a68fc2 c2946a 97b878 a5b3b1 ded5bb 83a0b0 e4eee9",
   ),
   "06141a4d",
-  "ffffff3d",
+  "ffffff2e",
 ];
 const SHADE = TONES.length * 2;
 const LIGHT = SHADE + 1;
@@ -359,8 +359,8 @@ function build() {
   writeFileSync(
     join(OUT, "harbor-glyphs.css"),
     `/* Written by scripts/drawings/buildIcons.ts. The harbor's own icons, and the
- characters that call for them. Anything else a captain types keeps the
- look of their own device. */
+   characters that call for them. Anything else a captain types keeps the
+   look of their own device. */
 @font-face {
   font-family: "Harbor Glyphs";
   src: url("./harbor-glyphs.woff2") format("woff2");

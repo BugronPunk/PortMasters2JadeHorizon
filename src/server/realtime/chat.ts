@@ -1,6 +1,3 @@
-// PortMasters 2: Jade Horizon: harbor, lobby and direct chat
-// Also the host's mutes , which last for one
-// voyage.
 import { db } from "../../lib/db";
 import {
   PUBLIC_USER_SELECT,
@@ -114,6 +111,13 @@ export function registerChatHandlers(
         "Only the host can mute a captain.",
       );
       if (!room || payload.targetUserId === room.hostId) return;
+      const member = await db.roomMember.findUnique({
+        where: {
+          userId_roomId: { userId: payload.targetUserId, roomId: ctx.roomId },
+        },
+        select: { id: true },
+      });
+      if (!member) return;
       let set = roomMutedUsers.get(ctx.roomId);
       if (!set) {
         set = new Set();

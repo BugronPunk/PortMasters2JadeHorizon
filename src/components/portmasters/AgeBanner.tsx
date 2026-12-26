@@ -5,10 +5,6 @@ import { useLocale } from "@/lib/i18n";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "./Term";
 
-// The current Age and the days it has left,
-// as a line of text. The small bias it puts on the peer economy tools is in
-// its tooltip. It reads the UTC clock through the same pure helper every
-// client and the server use, so no stored state is needed.
 export function AgeBanner({ className }: { className?: string }) {
   const { locale } = useLocale();
   const zh = locale === "zh";

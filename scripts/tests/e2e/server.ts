@@ -1,17 +1,13 @@
-// Spins up a real, isolated instance of the app (its own SQLite file, its
-// own port) for the E2E scenario suite to drive with an actual browser.
-// Isolated rather than pointed at the developer's own database so a test
-// run can never collide with, or leave debris in, whatever that database is
-// being used for by hand, and so scenarios that need a saturated 500 entry
-// ledger or dozens of rounds don't pollute a real save.
 import { spawn, type ChildProcess } from "child_process";
-import { existsSync, unlinkSync } from "fs";
+import { existsSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 
 export type TestServer = {
   baseUrl: string;
+  dbPath: string;
+  restart: () => Promise<void>;
   stop: () => Promise<void>;
 };
 
@@ -27,18 +23,31 @@ type TestServerOptions = {
   port?: number;
 };
 
-function waitForServer(url: string, timeoutMs: number): Promise<void> {
+function waitForServer(
+  url: string,
+  startupLog: string[],
+  timeoutMs: number,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   return new Promise((resolve, reject) => {
     const tick = async () => {
-      try {
-        const res = await fetch(url);
-        if (res.ok || res.status < 500) {
-          resolve();
-          return;
+      // A busy port can already serve a perfectly healthy, unrelated app.
+      // Probe only after this child confirms that it bound its own listener.
+      const output = startupLog.join("");
+      if (output.includes("EADDRINUSE")) {
+        reject(new Error(`Test server address already in use at ${url}`));
+        return;
+      }
+      if (output.includes(`ready on ${url}`)) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) {
+            resolve();
+            return;
+          }
+        } catch {
+          // Not up yet.
         }
-      } catch {
-        // Not up yet.
       }
       if (Date.now() > deadline) {
         reject(new Error(`Server at ${url} did not become ready in time`));
@@ -71,6 +80,9 @@ export async function startTestServer(
     }
   };
 
+  // Prisma's SQLite schema engine can fail to open a missing file. Reserve
+  // it exclusively so schema push only ever runs against our empty database.
+  writeFileSync(dbPath, "", { flag: "wx" });
   // Fresh schema on the fresh file. --url overrides prisma.config.ts's own
   // DATABASE_URL read directly, rather than relying on env var precedence
   // over whatever prisma.config.ts's process.loadEnvFile() picks up.
@@ -95,55 +107,60 @@ export async function startTestServer(
     });
   });
 
-  const child: ChildProcess = spawn("npx", ["tsx", "server.ts"], {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      DATABASE_URL: databaseUrl,
-      PORT: String(port),
-      NODE_ENV: "development",
-      // Opens the admin console for the scenario that exercises it. Only
-      // this isolated instance ever sees the value.
-      ADMIN_KEY: E2E_ADMIN_KEY,
-      // Explicit either way, so the Fleet scenarios decide the switch
-      // rather than whatever a local .env happens to hold.
-      FLEET_ENABLED: options.fleet ? "1" : "0",
-    },
-    stdio: "pipe",
-  });
-
-  const startupLog: string[] = [];
-  child.stdout?.on("data", (d) => startupLog.push(d.toString()));
-  child.stderr?.on("data", (d) => startupLog.push(d.toString()));
-
+  // Own the actual server process, so a restart cannot leave an npm or
+  // tsx grandchild listening on the old port with its memory intact.
   const baseUrl = `http://localhost:${port}`;
-  try {
-    await waitForServer(baseUrl, 30_000);
-  } catch (err) {
-    child.kill();
-    removeDatabase();
-    throw new Error(
-      `${(err as Error).message}\n=== server output ===\n${startupLog.join("")}`,
-    );
+  let child: ChildProcess;
+  async function halt() {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    await new Promise<void>((resolve) => {
+      const force = setTimeout(() => child.kill("SIGKILL"), 6000);
+      child.once("exit", () => {
+        clearTimeout(force);
+        resolve();
+      });
+      child.kill();
+    });
   }
 
-  const stop = async () => {
-    await new Promise<void>((resolve) => {
-      child.once("exit", () => resolve());
-      child.kill();
-      // In case the process ignores SIGTERM (rare, but tsx watch children
-      // sometimes linger), force it after a grace period.
-      setTimeout(() => {
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          /* already gone */
-        }
-        resolve();
-      }, 3000);
+  async function launch() {
+    child = spawn(process.execPath, ["--import", "tsx", "server.ts"], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        PORT: String(port),
+        NODE_ENV: "development",
+        ADMIN_KEY: E2E_ADMIN_KEY,
+        FLEET_ENABLED: options.fleet ? "1" : "0",
+      },
+      stdio: "pipe",
     });
-    removeDatabase();
-  };
+    const startupLog: string[] = [];
+    child.stdout?.on("data", (d) => startupLog.push(d.toString()));
+    child.stderr?.on("data", (d) => startupLog.push(d.toString()));
+    try {
+      await waitForServer(baseUrl, startupLog, 30_000);
+    } catch (err) {
+      await halt();
+      removeDatabase();
+      throw new Error(
+        `${(err as Error).message}\n=== server output ===\n${startupLog.join("")}`,
+      );
+    }
+  }
 
-  return { baseUrl, stop };
+  await launch();
+  return {
+    baseUrl,
+    dbPath,
+    async restart() {
+      await halt();
+      await launch();
+    },
+    async stop() {
+      await halt();
+      removeDatabase();
+    },
+  };
 }

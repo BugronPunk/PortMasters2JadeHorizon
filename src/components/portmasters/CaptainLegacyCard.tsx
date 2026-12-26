@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { BookOpen, Crown, Trophy, Ship, Star, Swords } from "lucide-react";
+import { BookOpen, Crown, Trophy, Ship, Swords } from "lucide-react";
 import {
   highestSealFor,
   renownProgress,
@@ -22,13 +22,9 @@ import { Button } from "@/components/ui/button";
 import { Grid, MeritIcon, Notice, StatTile } from "./shared";
 import { cn } from "@/lib/utils";
 import { useLocale, tn } from "@/lib/i18n";
-import { uiString } from "@/lib/i18n/strings";
+import { translate } from "@/lib/i18n/strings";
 import type { RivalStanding } from "@/lib/game/rivalry";
 
-// Shown both in the Lobby (a captain's standing account of who they are
-// across every voyage they've ever sailed) and on the Endgame screen
-// right after a voyage concludes (see GamePhasePanel.tsx), where it
-// reflects the account *after* this voyage's Renown XP was applied.
 export function CaptainLegacyCard({
   legacy,
   className,
@@ -39,27 +35,20 @@ export function CaptainLegacyCard({
   legacy: CaptainLegacySummary;
   className?: string;
   compact?: boolean;
-  // Shown where the card opens from the Lobby; the Endgame
-  // screen's compact copy leaves it out.
   onOpenAlmanac?: () => void;
-  // The viewer's head to head record with
-  // this captain, only supplied while both are seated in the same harbor.
   rival?: RivalStanding | null;
 }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
-  const t = (k: string) => uiString(k, locale);
+  const t = translate(locale);
   const { level, xpIntoLevel, xpForNextLevel } = renownProgress(
     legacy.renownXP,
   );
   const title = renownTitleForLevel(level, locale);
-  const pct =
-    xpForNextLevel > 0
-      ? Math.min(100, Math.round((xpIntoLevel / xpForNextLevel) * 100))
-      : 100;
+  // Radix announces 100% as complete. One point short is still in progress.
+  const pct = Math.floor((100 * xpIntoLevel) / xpForNextLevel);
   const favorUnlocked = level >= BROKERS_FAVOR_UNLOCK_LEVEL;
   const favorLevelsToGo = BROKERS_FAVOR_UNLOCK_LEVEL - level;
-  // Crowns and best score split by waters (classic and Horizon separately).
   const perTier = DIFFICULTY_ORDER.flatMap((key) => [
     {
       statKey: key,
@@ -74,9 +63,6 @@ export function CaptainLegacyCard({
       stats: legacy.statsByDifficulty?.[`horizon:${key}`],
     },
   ]).filter((t) => t.stats && (t.stats.crowns > 0 || t.stats.bestScore > 0));
-  // The seal ladder per tier. The highest completed seal and the
-  // next one it opens, read from the Horizon records so a classic voyage on
-  // the same tier never touches this row.
   const sealTiers = DIFFICULTY_ORDER.map((key) => ({
     key,
     cfg: DIFFICULTIES[key],
@@ -85,31 +71,39 @@ export function CaptainLegacyCard({
   }));
 
   return (
-    <div
-      className={cn("pm-note flex min-w-0 flex-col gap-2.5 p-3.5", className)}
-    >
-      <div className="grid gap-1.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="pm-grad-gold grid size-10 shrink-0 place-items-center rounded-[0.65rem] text-(--gilt-ink)">
-            <Star aria-hidden className="size-[1.3rem]" />
-          </span>
-          <div className="min-w-0">
-            <div className="pm-serif pm-wrap text-lg leading-tight font-semibold">
-              {t("renown")} {level} · {title}
-            </div>
-            <div className="pm-num text-xs text-muted-foreground">
-              {legacy.renownXP} {zh ? "名望经验总计" : "XP earned in total"}
-            </div>
+    <div className={cn("pm-legacy-card", className)}>
+      <div className="pm-renown">
+        <span
+          className="pm-renown-level pm-num"
+          style={{ "--done": `${pct}%` } as React.CSSProperties}
+          aria-hidden
+        >
+          {level}
+        </span>
+        <div>
+          <div className="pm-serif pm-wrap">
+            {t("renown")} {level}
+            {zh ? "，" : ", "}
+            {title}
           </div>
-        </div>
-        <Progress
-          value={pct}
-          data-tone="gold"
-          aria-label={zh ? "名望进度" : "Renown progress"}
-        />
-        <div className="pm-num text-xs text-muted-foreground">
-          {xpIntoLevel} / {xpForNextLevel}{" "}
-          {zh ? `名望经验，距 ${level + 1} 级` : `XP to Renown ${level + 1}`}
+          <Progress
+            value={pct}
+            data-tone="gold"
+            aria-label={zh ? "名望进度" : "Renown progress"}
+          />
+          <div className="pm-num pm-renown-xp">
+            <span>
+              {xpIntoLevel} / {xpForNextLevel}{" "}
+              {zh
+                ? `名望经验，距 ${level + 1} 级`
+                : `XP to Renown ${level + 1}`}
+            </span>
+            <span>
+              {zh
+                ? `累计 ${legacy.renownXP}`
+                : `${legacy.renownXP} earned in total`}
+            </span>
+          </div>
         </div>
       </div>
       <p
@@ -139,7 +133,7 @@ export function CaptainLegacyCard({
             : `${rival.meetings} voyage${rival.meetings === 1 ? "" : "s"} sailed together: you led ${rival.myWins}, they led ${rival.theirWins}${rival.ties > 0 ? `, tied ${rival.ties}` : ""}.`}
         </Notice>
       )}
-      <ul className="flex flex-wrap gap-1.5">
+      <ul className="flex flex-wrap gap-2">
         {MERITS.map((m) => {
           const earned = legacy.meritIds.includes(m.id);
           return (
@@ -150,13 +144,13 @@ export function CaptainLegacyCard({
                     role="img"
                     aria-label={`${tn(m, "name", locale)}${earned ? "" : zh ? "（尚未获得）" : " (not yet earned)"}`}
                     className={cn(
-                      "grid size-9 place-items-center rounded-full border",
+                      "grid size-11 place-items-center rounded-full",
                       earned
-                        ? "border-gold bg-gold/25 text-gold-ink"
-                        : "border-dashed border-foreground/25 text-muted-foreground/60",
+                        ? "bg-gold/25 text-gold-ink ring-2 ring-gold ring-inset"
+                        : "bg-(--well) text-muted-foreground/70",
                     )}
                   >
-                    <MeritIcon id={m.id} className="size-[1.1rem]" />
+                    <MeritIcon id={m.id} className="size-[1.4rem]" />
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -242,7 +236,7 @@ export function CaptainLegacyCard({
               {zh ? "玉印" : "Jade Seals"}
             </span>
             {sealTiers.map(({ key, cfg, done, next }) => (
-              <div key={key} className="pm-kv py-1 text-xs">
+              <div key={key} className="pm-kv">
                 <span>
                   {cfg.icon} {tn(cfg, "badge", locale)}
                 </span>

@@ -1,24 +1,22 @@
-// What the Lobby's Daily Voyage card says of the first
-// Assessment.
-//
-// It opens the day's voyage with the engine's own functions and reads the
-// demand from there, so an origin that asks for less, asks for more or
-// offers a choice shows the figure the assessor will hold the captain to.
-// Kept apart from ./daily, which the Lobby loads without the engine.
+// Start a temporary voyage so the preview applies the day's Origin and its loadout.
 import type { DailyVoyage } from "./daily";
 import { edictById, type Edict } from "./constants";
 import { normalizeDifficulty } from "./difficulty";
-import { beginVoyage, describeDemand, hasOrigin, termsOffered } from "./engine";
+import {
+  beginVoyage,
+  describeDemand,
+  dragonKingDue,
+  hasOrigin,
+  termsOffered,
+} from "./engine";
 import { createInitialGameState } from "./types";
 
 type DailyFirstAssessment = {
   round: number;
   leg: number;
-  // One demand, or the two the Uncrowned Emperor chooses from.
   descriptions: string[];
   descriptionsZh: string[];
   edict: Edict | undefined;
-  // False for the Uncrowned Emperor, whom no Edict binds.
   edictBinds: boolean;
 };
 
@@ -42,11 +40,18 @@ export function dailyFirstAssessment(
   const first = state.assessments[0];
   if (!first) return null;
   const demands = termsOffered(state, first);
+  const toll = dragonKingDue(state);
   return {
     round: first.round,
     leg: first.leg,
-    descriptions: demands.map((d) => describeDemand(d)),
-    descriptionsZh: demands.map((d) => describeDemand(d, "zh")),
+    descriptions: demands.map(
+      (d) =>
+        describeDemand(d) +
+        (toll ? `, plus ${toll} Gold for the Dragon King` : ""),
+    ),
+    descriptionsZh: demands.map(
+      (d) => describeDemand(d, "zh") + (toll ? `，另付龙王 ${toll} 金币` : ""),
+    ),
     edict: edictById(first.edict),
     edictBinds: !hasOrigin(state, "uncrowned_emperor"),
   };

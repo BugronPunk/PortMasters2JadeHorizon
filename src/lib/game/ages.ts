@@ -1,13 +1,3 @@
-// The rotating schedule and the three
-// small emphases on the peer economy tools.
-//
-// The schedule is a pure function of the UTC clock: a fixed anchor and a
-// two week cadence, cycling Lender, Trader, Broker. No scheduler job or
-// stored state is needed; every client and the server derive the same
-// current age from the same instant. Each effect is opt in through an
-// explicit optional age argument on the engine function that applies it,
-// so existing callers that omit the age keep their exact old behavior.
-
 export type AgeId = "lender" | "trader" | "broker";
 
 type Age = {
@@ -26,8 +16,9 @@ export const AGES: readonly Age[] = [
     nameZh: "借贷时代",
     icon: "🔐",
     summary:
-      "Backing another captain's loan pays bonus Renown when the risk pays off.",
-    summaryZh: "为同行船长的借款担保，若风险平安度过，可获得额外名望。",
+      "Each pledge returned in full earns 1 Renown per 10 Gold, with a minimum of 1 per pledge and a limit of 15 per voyage.",
+    summaryZh:
+      "担保金全额退还时，每 10 金币可得 1 点名望，每笔至少 1 点，每段航程最多 15 点。",
   },
   {
     id: "trader",
@@ -48,10 +39,7 @@ export const AGES: readonly Age[] = [
   },
 ];
 
-const AGE_ORDER: readonly AgeId[] = ["lender", "trader", "broker"];
-
-// Two week cadence, anchored at a fixed UTC instant so every client and
-// the server agree without storing the schedule anywhere.
+// Age boundaries use UTC across clients and server.
 export const AGE_DURATION_DAYS = 14;
 const AGE_DURATION_MS = AGE_DURATION_DAYS * 24 * 60 * 60 * 1000;
 const AGE_EPOCH_MS = Date.UTC(2026, 0, 5);
@@ -62,10 +50,6 @@ type AgeCycle = {
   endsAt: Date;
 };
 
-function ageById(id: AgeId): Age {
-  return AGES.find((a) => a.id === id) ?? AGES[0];
-}
-
 function dateMs(date: number | Date): number {
   const ms = typeof date === "number" ? date : date.getTime();
   return Number.isFinite(ms) ? ms : AGE_EPOCH_MS;
@@ -73,10 +57,9 @@ function dateMs(date: number | Date): number {
 
 export function currentAgeCycle(now: number | Date = new Date()): AgeCycle {
   const cycle = Math.floor((dateMs(now) - AGE_EPOCH_MS) / AGE_DURATION_MS);
-  const index =
-    ((cycle % AGE_ORDER.length) + AGE_ORDER.length) % AGE_ORDER.length;
+  const index = ((cycle % AGES.length) + AGES.length) % AGES.length;
   return {
-    age: ageById(AGE_ORDER[index]),
+    age: AGES[index],
     index,
     endsAt: new Date(AGE_EPOCH_MS + (cycle + 1) * AGE_DURATION_MS),
   };
@@ -97,9 +80,7 @@ export function ageDaysRemaining(
   );
 }
 
-// Age of the Lender
-// One extra Renown per ten Gold of a pledge that came back untouched, at
-// least one, capped per voyage so two captains cannot farm each other.
+// Only a pledge returned in full earns Renown.
 const AGE_LENDER_GOLD_PER_RENOWN = 10;
 export const AGE_LENDER_RENOWN_CAP = 15;
 

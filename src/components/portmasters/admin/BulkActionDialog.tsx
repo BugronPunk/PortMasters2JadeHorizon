@@ -17,6 +17,7 @@ import {
   AdminReasonField,
   AdminTypedConfirmField,
   banReasonGiven,
+  ModeratorBanNotice,
   type ActionCopy,
 } from "./AdminActionParts";
 
@@ -67,25 +68,12 @@ const COPY_ZH: Record<BulkAction, ActionCopy> = {
   },
 };
 
-function names(
-  players: { displayName: string }[],
-  max = 6,
-  zh = false,
-): string {
-  const shown = players.slice(0, max).map((p) => p.displayName);
-  const rest = players.length - shown.length;
-  return rest > 0
-    ? zh
-      ? `${shown.join("、")} 等 ${rest} 位`
-      : `${shown.join(", ")} and ${rest} more`
-    : shown.join(zh ? "、" : ", ");
+function names(players: AdminPlayer[], zh: boolean): string {
+  return players
+    .map((p) => `${p.displayName} @${p.username}`)
+    .join(zh ? "、" : ", ");
 }
 
-// The same preview the server will produce, run here first: the selection
-// is split into the captains this action can reach and the ones it will
-// skip, with the reason beside each, so the person confirming knows what
-// they are confirming. Mounted fresh per action (the console keys it), so
-// nothing typed for one batch lingers into the next.
 export function BulkActionDialog({
   me,
   action,
@@ -113,7 +101,6 @@ export function BulkActionDialog({
     players,
   );
   const count = eligible.length;
-  // The server turns away a longer list, so say so before anything is typed.
   const excess = Math.max(0, count - BULK_LIMIT);
   const needsReason = action === "ban" && excess === 0;
   const needsTypedCount = action === "delete" && excess === 0;
@@ -198,8 +185,8 @@ export function BulkActionDialog({
           <span className="text-muted-foreground">
             {count > 0
               ? zh
-                ? `将受此操作影响：${names(eligible, 6, zh)}。`
-                : `will be reached: ${names(eligible)}.`
+                ? `将受此操作影响：${names(eligible, zh)}。`
+                : `will be reached: ${names(eligible, zh)}.`
               : zh
                 ? "不受此操作影响。"
                 : "can be reached by this action."}
@@ -216,7 +203,7 @@ export function BulkActionDialog({
           {skipped
             .map(
               (s) =>
-                `${s.target.displayName} (${
+                `${s.target.displayName} @${s.target.username} (${
                   zh
                     ? localizeServerText(s.reason, "zh").replace(/。$/, "")
                     : s.reason.replace(/\.$/, "")
@@ -227,6 +214,9 @@ export function BulkActionDialog({
         </Notice>
       )}
 
+      {needsReason && eligible.some((p) => p.role === "moderator") && (
+        <ModeratorBanNotice />
+      )}
       {needsReason && (
         <AdminReasonField
           label={zh ? "所有人共用的封禁理由" : "Reason for all of them"}

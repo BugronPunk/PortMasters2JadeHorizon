@@ -1,13 +1,3 @@
-// The moderation rules behind the admin console (src/lib/admin/rules.ts):
-// the permission matrix every console route enforces, the ban reason
-// normalizer, and the throttle that slows down guesses at the admin key.
-// Then the captain roster file (src/lib/admin/captainFile.ts): what makes
-// a file valid, how an import is planned, and how both read in each
-// language. Pure logic only, like every other suite here; the database side
-// of the console is exercised end to end in
-// scripts/tests/e2e/scenarios/adminConsole.ts.
-//
-// Run with: npm run test:admin
 import { suite, test, assert, assertEqual, summary } from "./harness";
 import {
   buildCaptainFile,

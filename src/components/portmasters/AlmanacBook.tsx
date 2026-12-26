@@ -9,6 +9,9 @@ import {
   type AlmanacVoyage,
 } from "@/lib/api";
 import {
+  almanacKey,
+  almanacText,
+  ALMANAC_UNLOCK_SCHEDULE_ZH,
   ALMANAC_HINT,
   ALMANAC_HINT_ZH,
   ALMANAC_TYPE_LABEL,
@@ -16,25 +19,15 @@ import {
   ALMANAC_TYPE_ORDER,
   type AlmanacType,
 } from "@/lib/game/almanac";
-import {
-  BOONS,
-  CURIOS,
-  MODULES,
-  ORIGINS,
-  originSummary,
-  PORT_NAMES_ZH,
-} from "@/lib/game/constants";
-import { TIDINGS, tidingText, tidingTitle } from "@/lib/game/tidings";
-// The Fleet pages are a reference the book shows while Fleet is
-// switched on; they never enter the discovery counts beside them.
+import { ORIGINS } from "@/lib/game/constants";
 import {
   FLEET_ALMANAC_GROUPS,
   FLEET_ALMANAC_PAGES,
   type FleetAlmanacPage,
 } from "@/lib/game/fleet/almanac";
 import { DIFFICULTIES, DIFFICULTY_ORDER } from "@/lib/game/difficulty";
-import { sealByLevel, sealName } from "@/lib/game/seals";
-import { useLocale, tn, localeName, type Locale } from "@/lib/i18n";
+import { sealByLevel } from "@/lib/game/seals";
+import { useLocale, tn, type Locale } from "@/lib/i18n";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,8 +38,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { BookOpen, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Loader2 } from "lucide-react";
+import { Picto } from "./Picto";
 import {
   EmptyState,
   Grid,
@@ -55,16 +48,6 @@ import {
   SectionLabel,
   type Tone,
 } from "./shared";
-
-// The Almanac: the Captain's Legacy card's book. Renown opens
-// its pages; each entry is blank until it has been offered, and carries a
-// jade mark once it has actually been chosen. The voyages page lists the
-// last fifty runs with their route and final build.
-//
-// The book reads everything from GET /api/almanac, which builds the catalogue
-// from the same content tables the engine uses, so a page can never describe
-// a boon that no longer exists. While it is open it fetches fresh, since the
-// voyage that just ended may have added a record.
 
 function entryBadge(
   entry: AlmanacPageEntry,
@@ -81,53 +64,6 @@ function entryBadge(
   return { label: zh ? "未发现" : "Undiscovered", tone: "ink" };
 }
 
-// Page names and summaries come off the server in English. This
-// resolves the matching content table row so the page can speak either
-// tongue.
-function entryText(entry: AlmanacPageEntry, locale: Locale) {
-  if (locale !== "zh") return { name: entry.name, summary: entry.summary };
-  switch (entry.type) {
-    case "curio": {
-      const c = CURIOS.find((x) => x.id === entry.id);
-      if (c)
-        return { name: tn(c, "name", locale), summary: tn(c, "desc", locale) };
-      break;
-    }
-    case "boon": {
-      const b = BOONS.find((x) => x.id === entry.id);
-      if (b)
-        return { name: tn(b, "name", locale), summary: tn(b, "desc", locale) };
-      break;
-    }
-    case "module": {
-      const m = MODULES.find((x) => x.id === entry.id);
-      if (m)
-        return { name: tn(m, "name", locale), summary: tn(m, "desc", locale) };
-      break;
-    }
-    case "origin": {
-      const o = ORIGINS.find((x) => x.id === entry.id);
-      if (o)
-        return {
-          name: tn(o, "name", locale),
-          summary: originSummary(o, locale),
-        };
-      break;
-    }
-    case "port": {
-      const name = localeName(entry.id, PORT_NAMES_ZH, locale);
-      return { name, summary: entry.summaryZh ?? entry.summary };
-    }
-    case "tiding": {
-      const t = TIDINGS.find((x) => x.id === entry.id);
-      if (t)
-        return { name: tidingTitle(t, locale), summary: tidingText(t, locale) };
-      break;
-    }
-  }
-  return { name: entry.name, summary: entry.summary };
-}
-
 function EntryCard({
   entry,
   type,
@@ -138,27 +74,22 @@ function EntryCard({
   locale: Locale;
 }) {
   const badge = entryBadge(entry, locale);
-  // A page the captain has not opened reveals nothing but its state.
   const blank = !entry.unlocked || !entry.seen;
-  const text = entryText(entry, locale);
+  const text = almanacText(entry.key, locale);
   const zh = locale === "zh";
   const hint = (zh ? ALMANAC_HINT_ZH : ALMANAC_HINT)[type];
   return (
     <div
       data-almanac-key={entry.key}
       data-locked={blank}
-      className={cn("pm-card gap-1 px-3 py-2.5", blank && "border-dashed")}
+      className="pm-page-card"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="text-lg leading-none" aria-hidden>
-          {blank ? "🔒" : entry.icon}
-        </span>
-        <h4 className="pm-wrap min-w-0 flex-1 text-sm leading-tight font-bold">
-          {blank ? (zh ? "空白页" : "A blank page") : text.name}
-        </h4>
+      <div>
+        <Picto glyph={blank ? "🔒" : entry.icon} />
+        <h4>{blank ? (zh ? "空白页" : "A blank page") : text.name}</h4>
         <Pill tone={badge.tone}>{badge.label}</Pill>
       </div>
-      <p className="pm-wrap text-xs text-muted-foreground">
+      <p>
         {!entry.unlocked
           ? zh
             ? `名望 ${entry.unlockLevel} 级解锁。`
@@ -171,8 +102,6 @@ function EntryCard({
   );
 }
 
-// One Fleet reference page. Every page is open, so there is no
-// lock and no badge: the card is the rule itself.
 function FleetPageCard({
   page,
   locale,
@@ -182,21 +111,12 @@ function FleetPageCard({
 }) {
   const zh = locale === "zh";
   return (
-    <div
-      data-fleet-almanac-key={page.key}
-      className="pm-card gap-1 px-3 py-2.5"
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="text-lg leading-none" aria-hidden>
-          {page.icon}
-        </span>
-        <h4 className="pm-wrap min-w-0 text-sm leading-tight font-bold">
-          {zh ? page.name.zh : page.name.en}
-        </h4>
+    <div data-fleet-almanac-key={page.key} className="pm-page-card">
+      <div>
+        <Picto glyph={page.icon} />
+        <h4>{zh ? page.name.zh : page.name.en}</h4>
       </div>
-      <p className="pm-wrap text-xs text-muted-foreground">
-        {zh ? page.summary.zh : page.summary.en}
-      </p>
+      <p>{zh ? page.summary.zh : page.summary.en}</p>
     </div>
   );
 }
@@ -214,25 +134,21 @@ function VoyageCard({
   const origin = voyage.origin
     ? ORIGINS.find((o) => o.id === voyage.origin)
     : undefined;
-  const modules = (voyage.build.modules ?? [])
-    .map((id) => {
-      const m = MODULES.find((x) => x.id === id);
-      return m ? tn(m, "name", locale) : id;
-    })
-    .join(", ");
-  const curios = (voyage.build.curios ?? [])
-    .map((id) => {
-      const c = CURIOS.find((x) => x.id === id);
-      return c ? tn(c, "name", locale) : id;
-    })
-    .join(", ");
+  const listed = (ids: string[] | undefined, type: "module" | "curio") => {
+    if (!Array.isArray(ids) || !ids.length) return "";
+    const names = ids.map(
+      (id) => almanacText(almanacKey(type, id), locale).name,
+    );
+    const label = zh
+      ? type === "module"
+        ? "船只模块"
+        : "玉制珍玩"
+      : type + (names.length === 1 ? "" : "s");
+    return `${label} ${names.join(zh ? "、" : ", ")}`;
+  };
   const route = voyage.route
-    .map((step) => {
-      const port = step.port;
-      if (!port) return "";
-      return localeName(port, PORT_NAMES_ZH, locale);
-    })
-    .filter((port): port is string => Boolean(port))
+    .filter((step) => typeof step?.port === "string" && step.port)
+    .map((step) => almanacText(almanacKey("port", step.port!), locale).name)
     .join(" · ");
   const outcome =
     voyage.outcome === "completed"
@@ -257,8 +173,8 @@ function VoyageCard({
   const date = new Date(voyage.createdAt);
   const seal = voyage.seal > 0 ? sealByLevel(voyage.seal) : null;
   const buildParts = [
-    modules ? (zh ? `船只模块 ${modules}` : `modules ${modules}`) : "",
-    curios ? (zh ? `珍玩 ${curios}` : `curios ${curios}`) : "",
+    listed(voyage.build.modules, "module"),
+    listed(voyage.build.curios, "curio"),
     voyage.build.shipLevel
       ? zh
         ? `船只等级 ${voyage.build.shipLevel}`
@@ -270,18 +186,15 @@ function VoyageCard({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h4 className="pm-wrap text-sm font-bold">
           {difficulty.icon} {tn(difficulty, "name", locale)}
-          {seal
-            ? ` · ${tn(seal, "name", locale)}`
-            : voyage.seal > 0
-              ? ` · ${sealName(voyage.seal)}`
-              : ""}
+          {seal && ` · ${tn(seal, "name", locale)}`}
         </h4>
         <Pill tone={voyage.outcome === "completed" ? "jade" : "amber"}>
           {outcome}
         </Pill>
       </div>
       <p className="text-xs text-muted-foreground">
-        {date.toLocaleDateString(zh ? "zh-CN" : "en-US")} ·{" "}
+        {Number.isFinite(date.getTime()) &&
+          `${date.toLocaleDateString(zh ? "zh-CN" : "en-US")} · `}
         {voyage.mode === "horizon"
           ? zh
             ? "远洋"
@@ -330,8 +243,6 @@ export function AlmanacBook({
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const pageRef = useRef<HTMLDivElement>(null);
-  // The Fleet tab appears only while the server has Fleet on,
-  // so an ordinary book looks exactly as it did before.
   const [fleetEnabled, setFleetEnabled] = useState(false);
 
   useEffect(() => {
@@ -369,7 +280,7 @@ export function AlmanacBook({
   }, [open, attempt]);
 
   const schedule = zh
-    ? (book?.scheduleZh ?? book?.schedule ?? [])
+    ? (book?.scheduleZh ?? ALMANAC_UNLOCK_SCHEDULE_ZH)
     : (book?.schedule ?? []);
 
   const contents: { value: string; label: string; count?: string }[] = [
@@ -390,16 +301,13 @@ export function AlmanacBook({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* The same book as the guides: a frame that never changes size, with
-          the contents beside the page. Only the page scrolls, so a short tab
-          cannot shrink the book and move it on screen. */}
       <DialogContent size="xl" className="pm-manual-dialog">
-        <DialogHeader icon={<BookOpen />}>
+        <DialogHeader icon="📖">
           <DialogTitle>{zh ? "航海宝鉴" : "The Almanac"}</DialogTitle>
           <DialogDescription>
             {zh
-              ? "丝路为你展开的一切。名望开启书页，每一页在你初次见到和被真正选用时，都会留下印记。"
-              : "Everything the Silk Road has shown you. Renown opens the pages, and each entry is marked once it has been offered and once it has actually been used."}
+              ? "丝路为你展开的一切。名望会开启更多书页。"
+              : "Everything the Silk Road has shown you. Renown opens more pages."}
           </DialogDescription>
         </DialogHeader>
 
@@ -407,7 +315,6 @@ export function AlmanacBook({
           defaultValue="curio"
           orientation="vertical"
           className="pm-dialog-body"
-          // Each tab opens at its top, wherever the last one was left.
           onValueChange={() => pageRef.current?.scrollTo({ top: 0 })}
         >
           <TabsPrimitive.List className="pm-manual-rail pm-scroll">
@@ -461,7 +368,7 @@ export function AlmanacBook({
               <>
                 {ALMANAC_TYPE_ORDER.map((type) => (
                   <TabsPrimitive.Content key={type} value={type}>
-                    <Grid min="15rem" data-fill className="gap-2">
+                    <Grid min="19rem" data-fill className="gap-2.5">
                       {book.entries
                         .filter((e) => e.type === type)
                         .map((entry) => (
@@ -482,7 +389,7 @@ export function AlmanacBook({
                         <SectionLabel>
                           {zh ? group.name.zh : group.name.en}
                         </SectionLabel>
-                        <Grid min="15rem" data-fill className="gap-2">
+                        <Grid min="19rem" data-fill className="gap-2.5">
                           {FLEET_ALMANAC_PAGES.filter(
                             (page) => page.group === group.id,
                           ).map((page) => (

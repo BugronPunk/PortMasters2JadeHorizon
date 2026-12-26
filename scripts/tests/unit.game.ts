@@ -1,9 +1,16 @@
-// Unit tests: pure functions in src/lib/game, difficulty selectors,
-// content pools, price/VAT/transport math, legacy XP curve, and merit
-// qualification. No GameState simulation here (see integration.voyage.ts
-// for that); every assertion targets one function in isolation.
-// Run with: npx tsx scripts/tests/unit.game.ts
-import type { LogLine } from "../../src/lib/game/logEntry";
+import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
+import { guideText, tutorialSteps } from "../../src/lib/game/manual";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Shipyard } from "../../src/components/portmasters/game/phases/Shipyard";
+import { Orders } from "../../src/components/portmasters/game/phases/Orders";
+import { rumorOffer } from "../../src/components/portmasters/game/GameModals";
+import { settleMarks } from "../../src/lib/useMarks";
+import { currentAgeId } from "../../src/lib/game/ages";
+import { Purchase } from "../../src/components/portmasters/game/phases/Purchase";
+import { TooltipProvider } from "../../src/components/ui/tooltip";
+import { shipNotes } from "../../src/components/portmasters/game/shipNotes";
+import { ShipPanel } from "../../src/components/portmasters/game/ShipPanel";
 import {
   suite,
   test,
@@ -37,9 +44,12 @@ import {
   RESOURCES_TIER0,
   RESOURCES_TIER1,
   RESOURCES_TIER2,
+  COMMODITIES,
   WAGES,
   MERCHANT_RATINGS,
   MODULES,
+  RESOURCES,
+  PRODUCTS,
   WORD_ON_THE_DOCKS_THRESHOLD,
   WORD_ON_THE_DOCKS_REWARD,
   TIDEWATCH_SURGE_THRESHOLD,
@@ -54,18 +64,41 @@ import {
   brokersFavorCommission,
   explainCardPrice,
   merchantRatingForScore,
+  skipUpgrade,
+  upgradeShip,
   hasModule,
+  chooseCurio,
+  dealCurioOffer,
+  equipModule,
+  finalizeModuleSwap,
+  handleModuleSelect,
+  lineCounts,
+  startModuleDrafting,
+  swapModuleChoices,
+  planPurchases,
+  portGoods,
+  purchaseCard,
+  raidChance,
+  selectBoon,
+  startBoonDrafting,
+  startPhase1,
   tallyPurchasesByResource,
   applyHarborPulse,
   applyTidewatchSurge,
   claimWordOnTheDocksReward,
   completeOrder,
+  callBrokersFavor,
+  planDeliveries,
+  rumorQuote,
+  purchaseIntel,
+  startPhase2,
   quoteOrder,
   receiveRepayment,
   clearRedirectedLoan,
 } from "../../src/lib/game/engine";
 import {
   createInitialGameState,
+  normalizeHorizonFields,
   type GameState,
   type OrderCard,
   type ResourceCard,
@@ -79,6 +112,7 @@ import {
 } from "../../src/lib/game/legacy";
 import { qualifyingMerits } from "../../src/lib/game/merits";
 import { computeHarborPulse, PULSE_CAP } from "../../src/lib/game/harborPulse";
+import { productPurchasePrice } from "../../src/lib/game/engine/pricing";
 import {
   checkSave,
   describeFindings,
@@ -112,6 +146,177 @@ test("roundsFor matches each tier's configured voyage length", () => {
   assertEqual(roundsFor("fair_winds"), 8, "fair_winds");
   assertEqual(roundsFor("open_waters"), 12, "open_waters");
   assertEqual(roundsFor("monsoon"), 16, "monsoon");
+});
+
+test("tutorial goals match solo eligibility and Horizon survival rules", () => {
+  for (const locale of ["en", "zh"] as const)
+    for (const solo of [true, false])
+      for (const mode of ["classic", "horizon"] as const) {
+        const goals = tutorialSteps("fair_winds", mode, solo, locale).find(
+          (step) => step.title.includes("🏆"),
+        )!.content;
+        assertEqual(
+          /Sea Master|海上霸主/.test(goals),
+          !solo,
+          "only the harbor crowns a winner",
+        );
+        assertEqual(
+          /Jade Cicada|翠玉金蝉/.test(goals),
+          mode === "horizon",
+          "Cicada can cover bills",
+        );
+        assertEqual(
+          /Fleet Rescue|船队救援/.test(goals),
+          mode === "horizon" && !solo,
+          "Fleet exception",
+        );
+      }
+});
+
+test("the guide describes this voyage's charter or leg openings and the current boon", () => {
+  for (const [difficulty, classic, horizon] of [
+    ["fair_winds", [], [5]],
+    ["open_waters", [4, 8], [5, 9]],
+    ["monsoon", [6, 11], [7, 13]],
+  ] as const) {
+    for (const mode of ["classic", "horizon"] as const) {
+      for (const locale of ["en", "zh"] as const) {
+        const guide = guideText(difficulty, mode, false, locale);
+        const where = `${difficulty} ${mode} ${locale}`;
+        if (mode === "horizon") {
+          assert(
+            !/founding trade|charter opens twice|largest Emperor's Mandates|八回合基础贸易|丝路特许两度扩张|最大的朝廷旨意/.test(
+              guide,
+            ),
+            `${where} includes a Classic summary`,
+          );
+        }
+        const openings = [
+          ...guide.matchAll(/^• (?:Round |第 )(\d+)(?::| 回合：)/gm),
+        ];
+        assertEqual(
+          openings.map((m) => m[1]).join(),
+          (mode === "classic" ? classic : horizon).join(),
+          `${where} opening rounds`,
+        );
+        assert(
+          !guide.includes("为下个回合挑选一项福缘"),
+          `${where} delays a boon`,
+        );
+      }
+    }
+  }
+});
+
+test("the guide quotes the Monsoon broker's leak chance and single raid increase", () => {
+  for (const mode of ["classic", "horizon"] as const)
+    for (const locale of ["en", "zh"] as const) {
+      const guide = guideText("monsoon", mode, false, locale);
+      const line = guide
+        .split("\n")
+        .find(
+          (s) => s.includes("30%") && /8 (percentage points|个百分点)/.test(s),
+        );
+      assert(
+        !!line && /once|一次/.test(line),
+        `${mode} ${locale} broker warning`,
+      );
+      const tutorial = tutorialSteps("monsoon", mode, false, locale)
+        .map((s) => s.content)
+        .join("\n");
+      for (const text of [line, tutorial]) {
+        assert(
+          /Farsight.*never leaks|千里慧眼.*不会泄密/.test(text),
+          "Farsight is safe",
+        );
+        assert(/even free|免费.*也/.test(text), "free Broker rumors can leak");
+      }
+    }
+});
+
+test("Trade Line instructions explain when a replaced module or surrendered curio stops counting", () => {
+  for (const locale of ["en", "zh"] as const) {
+    const guide = guideText("open_waters", "horizon", false, locale);
+    const tutorial = tutorialSteps("open_waters", "horizon", false, locale)
+      .map((s) => s.content)
+      .join("\n");
+    for (const text of [guide, tutorial]) {
+      assert(/only while equipped|仅在装配期间/.test(text), "module lifetime");
+      assert(/only while aboard|仅在船上时/.test(text), "curio lifetime");
+    }
+  }
+});
+
+test("the shared Horizon guide explains the Fleet exception to the Seal price", () => {
+  for (const locale of ["en", "zh"] as const) {
+    const guide = guideText("open_waters", "horizon", false, locale);
+    assert(
+      /Signal Flags.*Seal IV|旗语传令.*玉印 IV/.test(guide),
+      "free Fleet swap despite the Seal",
+    );
+    for (const other of [
+      guideText("open_waters", "horizon", true, locale),
+      guideText("open_waters", "classic", false, locale),
+    ]) {
+      assert(
+        !/Signal Flags|旗语传令/.test(other),
+        "Fleet orders do not apply here",
+      );
+    }
+  }
+});
+
+test("a reloaded voyage follows the room's schedule and upkeep through its final round", () => {
+  for (const [difficulty, rounds, maintenance] of [
+    ["fair_winds", 8, 15],
+    ["open_waters", 12, 18],
+    ["monsoon", 16, 22],
+  ] as const) {
+    for (const mode of ["classic", "horizon"] as const) {
+      const s = createInitialGameState(0, 1, 0, difficulty, { mode });
+      s.maxRounds = rounds === 8 ? 16 : 8;
+      s.fixedCost = 99;
+      s.shipLevel = 1;
+      s.equippedModules = [MODULES.find((m) => m.id === "overdrive_engine")!];
+      s.currentRound = rounds;
+      s.phase = 4;
+      normalizeHorizonFields(s, { mode, seal: 1 });
+      assertEqual(s.maxRounds, rounds, `${mode} ${difficulty} rounds`);
+      assertEqual(
+        s.fixedCost,
+        maintenance + (mode === "classic" ? 0 : 3),
+        "upkeep",
+      );
+      assertEqual(s.maintenancePenalty, 10, "keep the ship's own penalty");
+      skipUpgrade(s, []);
+      assertEqual<GameState["phase"]>(
+        s.phase,
+        "endgame",
+        "ends with the rest of the room",
+      );
+    }
+  }
+});
+
+test("leaving the shipyard after a paid upgrade records the work in both languages", () => {
+  const s = freshState();
+  s.phase = 4;
+  const logs: LogLine[] = [];
+  upgradeShip(s, logs);
+  skipUpgrade(s, logs);
+  assertEqual(s.shipLevel, 1, "hull raised");
+  assertEqual(s.money, 85, "upgrade paid");
+  assert(
+    logs.some((line) => line.key === "ship.upgraded"),
+    "upgrade recorded",
+  );
+  for (const locale of ["en", "zh"] as const) {
+    const ledger = logs.map((line) => renderLog(line, locale)).join("\n");
+    assert(
+      ledger.includes(locale === "en" ? "Left the Shipyard" : "已离开船坞"),
+      `${locale} records departure without contradicting the upgrade`,
+    );
+  }
 });
 
 test("unlockedTierFor: fair_winds never leaves tier 0", () => {
@@ -548,20 +753,40 @@ test("a Broker's Favor is charged on what the sale pays, so it never pays below 
     }
 });
 
+test("a Bronze Mirror at the midpoint markup costs exactly 60 Gold", () => {
+  // Exercise the pricing function directly. 37.5 × 160% is exactly 60.
+  for (const [roll, price] of [
+    [0.5 - 2 ** -32, 59],
+    [0.5, 60],
+    [0.5 + 2 ** -32, 60],
+  ])
+    assertEqual(
+      productPurchasePrice("Bronze Mirror", roll).price,
+      price,
+      `roll ${roll}`,
+    );
+});
+
 test("brokersFavorCommission: zero reward has zero commission; net payout is bounded below the cap", () => {
   assertEqual(brokersFavorCommission(0), 0, "zero reward");
   const cap = 200;
+  // The remainder 200 exp(−sale/200) is positive and less than one
+  // throughout this interval, even when subtracting it loses precision.
+  for (const sale of [7485, 7486, 7487, 7783]) {
+    const fee = sale - 199;
+    assertEqual(brokersFavorCommission(sale), fee, `${sale} normal commission`);
+    assertEqual(
+      brokersFavorCommission(sale, "broker"),
+      Math.floor((3 * fee) / 4),
+      `${sale} discounted commission`,
+    );
+  }
   for (const reward of [50, 200, 1000, 100000]) {
     const commission = brokersFavorCommission(reward);
     const net = reward - commission;
-    // At extreme rewards (>~7300 here) Math.exp underflows far enough that
-    // 1 - Math.exp(-reward/cap) rounds to exactly 1.0 in double precision, so
-    // net payout saturates at exactly the cap rather than approaching it from
-    // strictly below. No real Broker's Favor order gets anywhere near that
-    // reward, so <= (not <) is the correct bound here.
     assert(
-      net <= cap,
-      `net payout ${net} must never exceed the ${cap} Gold cap (reward=${reward})`,
+      net < cap,
+      `net payout ${net} must stay below the ${cap} Gold cap (reward=${reward})`,
     );
     assert(
       commission >= 0,
@@ -1085,6 +1310,7 @@ test("claimWordOnTheDocksReward: pays the reward exactly once per call and logs 
 
 test("completeOrder: _pendingDocksClaim is unset before the threshold, set exactly at it", () => {
   const s = freshState();
+  s.phase = 2;
   s.inventory.Hemp = 100;
   s.customerCards = Array.from(
     { length: WORD_ON_THE_DOCKS_THRESHOLD },
@@ -1108,6 +1334,7 @@ test("completeOrder: _pendingDocksClaim is unset before the threshold, set exact
 
 test("completeOrder: never sets _pendingDocksClaim a second time past the threshold", () => {
   const s = freshState();
+  s.phase = 2;
   s.inventory.Hemp = 100;
   s.customerCards = Array.from(
     { length: WORD_ON_THE_DOCKS_THRESHOLD + 1 },
@@ -1387,6 +1614,906 @@ test("snapshotFromSave reads only real numbers, and rejects everything else", ()
     snapshotFromSave({ score: 20 })?.money,
     undefined,
     "a save missing Gold carries no Gold to judge",
+  );
+});
+
+suite("Shipyard continuity");
+
+function shipyardHtml(game: GameState) {
+  const noop = () => {};
+  return renderToStaticMarkup(
+    createElement(
+      TooltipProvider,
+      null,
+      createElement(Shipyard, {
+        game,
+        members: [],
+        act: noop,
+        phaseSync: {
+          waiting: false,
+          ready: null,
+          readyCount: 0,
+          requiredCount: 0,
+          markReady: noop,
+          cancelReady: noop,
+          restartVoyage: noop,
+          startGame: noop,
+          startError: null,
+        },
+      }),
+    ),
+  );
+}
+
+test("surrendering Luban's Rule at level zero leaves a replacement available", () => {
+  const g = createInitialGameState(0, 20, 0, "open_waters", {
+    mode: "horizon",
+    origin: "fallen_prince",
+  });
+  g.curios = ["lubans_rule"];
+  equipModule(
+    g,
+    MODULES.find((m) => m.id === "bulk_hauler")!,
+    null,
+    [],
+  );
+  dealCurioOffer(g, []);
+  chooseCurio(g, "lubans_rule", []);
+  assertEqual(g.shipLevel, 0, "no hull slots");
+  assertEqual(g.curios.length, 0, "Rule surrendered");
+  assert(
+    shipyardHtml(g).includes("Module Draft and swap"),
+    "replacement button missing",
+  );
+  assert(
+    shipNotes(g, "en")[2].text.includes("1 retained"),
+    "ship note lost the fitting",
+  );
+  assert(
+    shipNotes(g, "zh")[2].text.includes("保留"),
+    "Chinese ship note lost the fitting",
+  );
+  const panel = renderToStaticMarkup(
+    createElement(
+      TooltipProvider,
+      null,
+      createElement(ShipPanel, {
+        game: g,
+        myUserId: "prince",
+        memberIds: ["prince"],
+        statuses: {},
+        titled: true,
+      }),
+    ),
+  );
+  assert(
+    panel.includes("1 retained") && !panel.includes("1 of 0"),
+    "Ship panel should explain the retained fitting",
+  );
+  startModuleDrafting(g);
+  handleModuleSelect(g, 0, []);
+  assertEqual(g.phase, "module_swap", "must replace the sole module");
+  finalizeModuleSwap(g, 0, []);
+  assertEqual(g.equippedModules.length, 1, "no extra slot");
+  assertEqual(g.shipUpgradePenalty, 0, "the old rigging left");
+});
+
+test("the last Shipyard shows the tax after refitting and warns of a loan default", () => {
+  const g = createInitialGameState();
+  g.currentRound = g.maxRounds;
+  g.shipLevel = 1;
+  g.phase = 4;
+  g.roundRevenue = 120;
+  g.roundCosts = 20;
+  g.money = 20;
+  g.debts = [
+    { id: "a", counterpartyId: "b", counterpartyName: "Li", amount: 12 },
+  ];
+  equipModule(
+    g,
+    MODULES.find((m) => m.id === "smugglers_hold")!,
+    null,
+    [],
+  );
+  const before = shipyardHtml(g);
+  assert(!before.includes("next round"), "no further round");
+  assert(
+    before.includes("Income tax on departure is 12 Gold"),
+    "Hold raises tax",
+  );
+  assert(
+    before.includes("cause a default"),
+    "8 Gold left cannot cover the loan",
+  );
+  g.phase = "module_draft";
+  g._draftChoices = [MODULES.find((m) => m.id === "tax_evasion")!];
+  handleModuleSelect(g, 0, []);
+  finalizeModuleSwap(g, 0, []);
+  const after = shipyardHtml(g);
+  assert(
+    after.includes("Income tax on departure is 5 Gold"),
+    "new ledger halves tax",
+  );
+  assert(!after.includes("cause a default"), "15 Gold covers the loan");
+  assert(after.includes("12 Gold in loans"), "outstanding debt");
+  skipUpgrade(g, []);
+  assertEqual(g.money, 3, "20 less 5 tax and 12 in loans");
+  assertEqual(g.outcome, "completed", "loan repaid");
+});
+
+test("the Shipyard shows all four slots with Luban's Rule", () => {
+  const game = createInitialGameState();
+  game.mode = "horizon";
+  game.shipLevel = 3;
+  game.curios = ["lubans_rule"];
+  const html = shipyardHtml(game);
+  assertEqual(html.match(/Fill the open slot/g)?.length, 4, "usable slots");
+  game.phase = 4;
+  for (let i = 0; i < 3; i++) {
+    startModuleDrafting(game);
+    handleModuleSelect(game, 0, []);
+  }
+  assertEqual(game.equippedModules.length, 3, "one slot left");
+  assertEqual(game._draftChoices?.length, 0, "all three picks used");
+  const empty = shipyardHtml(game);
+  assert(empty.includes("No module choices remain"), "empty slot explained");
+  assert(!empty.includes("Module Draft"), "no action opens an empty hand");
+});
+
+test("the Shipyard describes the freight floor on small orders", () => {
+  const game = createInitialGameState();
+  for (const level of [0, 3]) {
+    game.shipLevel = level;
+    assertEqual(calcTransportCost(game, 1), 5, "one item still costs 5");
+    assert(shipyardHtml(game).includes("minimum"), "freight floor omitted");
+  }
+  assert(
+    shipNotes(game, "en")[0].text.includes("Up to"),
+    "ship note overpromises",
+  );
+  assert(
+    shipNotes(game, "zh")[0].text.includes("最多"),
+    "ship note overpromises",
+  );
+});
+
+test("a repeated click cannot fit the next card or reroll the closed draft", () => {
+  const s = createInitialGameState();
+  s.shipLevel = 2;
+  startModuleDrafting(s);
+  handleModuleSelect(s, 0, []);
+  const before = JSON.stringify(s);
+  handleModuleSelect(s, 0, []);
+  swapModuleChoices(s, []);
+  assert(JSON.stringify(s) === before, "the closed draft changed");
+});
+
+test("an invalid slot or withdrawn offer leaves the pending choice untouched", () => {
+  const s = createInitialGameState();
+  s.shipLevel = 1;
+  equipModule(s, MODULES[0], null, []);
+  startModuleDrafting(s);
+  handleModuleSelect(s, 0, []);
+  const before = JSON.stringify(s);
+  finalizeModuleSwap(s, -1, []);
+  finalizeModuleSwap(s, 1, []);
+  assert(JSON.stringify(s) === before, "nonexistent slot accepted");
+  s._draftChoices = [];
+  finalizeModuleSwap(s, 0, []);
+  assertEqual(s.equippedModules[0].id, MODULES[0].id, "withdrawn offer");
+});
+
+test("a stale choice cannot bypass tier, Renown or Daily restrictions", () => {
+  const s = createInitialGameState();
+  s.shipLevel = 1;
+  s.mode = "horizon";
+  s.phase = "module_draft";
+  for (const [level, daily, id] of [
+    [1, null, "tax_evasion"],
+    [20, null, "family_quarters"],
+    [20, "2026-12-26", "tax_evasion"],
+  ] as const) {
+    s.renownLevel = level;
+    s.dailyKey = daily;
+    s._draftChoices = [MODULES.find((m) => m.id === id)!];
+    const before = JSON.stringify(s);
+    handleModuleSelect(s, 0, []);
+    assert(JSON.stringify(s) === before, id + " installed while locked");
+  }
+});
+
+test("a cancelled replacement cannot be confirmed by a delayed click", () => {
+  const s = createInitialGameState();
+  s.shipLevel = 1;
+  equipModule(s, MODULES[0], null, []);
+  startModuleDrafting(s);
+  handleModuleSelect(s, 0, []);
+  s.phase = "module_draft";
+  const before = JSON.stringify(s);
+  finalizeModuleSwap(s, 0, []);
+  assert(JSON.stringify(s) === before, "cancelled replacement accepted");
+});
+
+test("all ordered module replacements restore modifiers and lines after reload", () => {
+  for (const old of MODULES)
+    for (const next of MODULES) {
+      if (old.id === next.id) continue;
+      const s = createInitialGameState();
+      s.mode = "horizon";
+      s.difficulty = "monsoon";
+      s.currentRound = 13;
+      s.renownLevel = 20;
+      s.shipLevel = 1;
+      equipModule(s, old, null, []);
+      s.phase = "module_draft";
+      s._draftChoices = [next];
+      handleModuleSelect(s, 0, []);
+      const loaded: GameState = JSON.parse(JSON.stringify(s));
+      finalizeModuleSwap(loaded, 0, []);
+      const label = old.id + " to " + next.id;
+      assertEqual(loaded.equippedModules[0].id, next.id, label);
+      assertEqual(
+        loaded.shipUpgradePenalty,
+        next.id === "bulk_hauler" ? 15 : 0,
+        label,
+      );
+      assertEqual(
+        loaded.maintenancePenalty,
+        next.id === "overdrive_engine" ? 10 : 0,
+        label,
+      );
+      assertEqual(
+        loaded.intelCost,
+        next.id === "brokers_network" ? 2 : 5,
+        label,
+      );
+      for (const [line, count] of Object.entries(lineCounts(loaded)))
+        assertEqual(count, line === next.line ? 1 : 0, label);
+    }
+});
+
+suite("Port Purchase continuity");
+
+test("all open ports sell the chart's specialties below base before the Pulse", () => {
+  // Three successive legs, each open port and 64 paired draws per market.
+  // Reprice the same stock after the harbor bought only one raw good.
+  for (const [leg, round] of [2, 6, 10].entries()) {
+    const goods = RESOURCES.slice(0, 3 + 2 * leg);
+    const products = PRODUCTS.slice(0, 4 + 2 * leg);
+    const s = createInitialGameState(0, 1, 0, "open_waters", {
+      mode: "horizon",
+    });
+    s.currentRound = round;
+    for (const port of unlockedPorts(s, round)) {
+      s.portOfCall = port;
+      const local = portGoods(s, port);
+      const seen = new Set<string>();
+      for (let i = 0; i < 64; i++) {
+        const ctx = { seedBase: `quay:${port}:${i}` };
+        s.harborPulse = {};
+        startPhase1(s, ctx, []);
+        const board = s.resourceCards;
+        const favorite = goods[i % goods.length];
+        s.harborPulse = computeHarborPulse({ [favorite]: 3 }, goods);
+        startPhase1(s, ctx, []);
+        assertEqual(board.length, 6 + 2 * leg, port);
+        for (const [id, lot] of board.entries()) {
+          assertEqual(lot.port, port, "market held at the charted port");
+          const pulsed = s.resourceCards[id];
+          let total = 0;
+          for (const [j, unit] of lot.resources.entries()) {
+            const changed = pulsed.resources[j];
+            assertEqual(changed.type, unit.type, "stock stable");
+            assertEqual(changed.quantity, unit.quantity, "quantity stable");
+            seen.add(unit.type);
+            let expected = unit.price!;
+            if (!lot.isProductCard) {
+              const [lo, hi] = COMMODITIES[unit.type].basePrice;
+              const roll = unit.price! + (local.includes(unit.type) ? 1 : -1);
+              assert(
+                roll >= lo && roll <= hi,
+                `${port} ${unit.type} port price`,
+              );
+              const pct =
+                unit.type === favorite ? 12 : -Math.min(12, 60 / goods.length);
+              expected = Math.round((unit.price! * (100 + pct)) / 100);
+            }
+            assertEqual(
+              changed.price,
+              expected,
+              "Pulse moves each raw unit only",
+            );
+            total += expected * changed.quantity!;
+          }
+          assertEqual(pulsed.totalCost, total, "round before multiplying");
+        }
+      }
+      assertArrayEqual(
+        [...seen],
+        [...goods, ...products],
+        `${port} open goods in round ${round}`,
+      );
+    }
+  }
+});
+
+test("paying the Broker removes only unaffordable lots from a pending purchase", () => {
+  const s = freshState();
+  s.phase = 1;
+  s.money = 10;
+  s.phase2DemandTags = ["Tea"];
+  s.resourceCards = [6, 4].map((price, id) => ({
+    id,
+    port: id === 0 ? "Yangzhou Port" : "Hangzhou Port",
+    isProductCard: false,
+    totalCost: price,
+    resources: [{ type: "Hemp", quantity: 1, price }],
+  }));
+  const basket = planPurchases(s, [0, 1]);
+  assertEqual(basket.after.money, 0, "enough for both");
+  purchaseIntel(s, []);
+  assertEqual(s.money, 5, "after the rumor");
+  const updated = planPurchases(s, basket.ids);
+  assertArrayEqual(updated.ids, [1], "only the cheaper lot still fits");
+  for (const id of basket.ids) purchaseCard(s, id, []);
+  assertEqual(s.money, 1, "old confirmation cannot overdraw");
+  assertEqual(s.materialCosts, 4, "only the affordable lot charged");
+  assertEqual(s.inventory.Hemp, 9, "one purchased unit");
+  assertEqual(
+    s.money,
+    updated.after.money,
+    "the updated basket predicted the result",
+  );
+});
+
+test("a Fleet volunteer sees why the market is closed before continuing", () => {
+  const s = createInitialGameState(0, 1, 0, "open_waters", { mode: "horizon" });
+  s.fleetTidings = { round: 1, epoch: 0, skipPurchase: true };
+  startPhase1(s, { seedBase: "volunteer" }, []);
+  assertEqual(s.resourceCards.length, 0, "no lots");
+  const html = tradeHtml(s);
+  assert(
+    html.includes("volunteer") && html.includes("Fleet Tiding"),
+    "reason for skipping",
+  );
+  assert(!/Press a lot|Mark the lots/.test(html), "no invitation to buy");
+});
+
+test("a delayed Fleet Tiding closes a dealt market for this round only", () => {
+  const s = createInitialGameState(0, 1, 0, "open_waters", { mode: "horizon" });
+  startPhase1(s, { seedBase: "volunteer" }, []);
+  s.money = 1000;
+  const plan = planPurchases(s, [0]);
+  assertEqual(plan.ids.length, 1, "originally affordable");
+  s.fleetTidings = { round: 1, epoch: 0, skipPurchase: true };
+  const before = JSON.stringify(s);
+  purchaseCard(s, 0, []);
+  assertEqual(s.purchaseCount, 0, "stale lot refused");
+  assert(JSON.stringify(s) === before, "purse and goods untouched");
+  assertEqual(planPurchases(s, plan.ids).ids.length, 0, "old basket cleared");
+  assert(!tradeHtml(s).includes('class="pm-lot"'), "no stale lots");
+  s.currentRound++;
+  startPhase1(s, { seedBase: "volunteer" }, []);
+  purchaseCard(s, 0, []);
+  assertEqual(s.purchaseCount, 1, "back in business");
+});
+
+test("the Broker cannot take a new request after the captain readies", () => {
+  const s = freshState();
+  startPhase1(s, { seedBase: "broker" }, []);
+  const disabled = /<button[^>]* disabled=""/;
+  assert(!disabled.test(tradeHtml(s)), "can ask before ready");
+  assert(disabled.test(tradeHtml(s, true)), "closed until unready");
+  assert(
+    !/Press a lot|Mark the lots/.test(tradeHtml(s, true)),
+    "waiting hides buying prompts",
+  );
+});
+
+test("a captain priced out of the market sees how to continue", () => {
+  const s = freshState();
+  startPhase1(s, { seedBase: "empty-purse" }, []);
+  s.money = Math.min(...s.resourceCards.map((c) => c.totalCost)) - 1;
+  const short = tradeHtml(s);
+  assert(short.includes("1 Gold short"), "nearest cost");
+  assert(!/Press a lot|Mark the lots/.test(short), "all lots are out of reach");
+  assert(short.includes("continue without buying"), "an action remains");
+  s.money++;
+  assert(tradeHtml(s).includes("Mark the lots"), "exactly affordable");
+});
+
+test("a free lot goes into an empty or overdrawn purse exactly once", () => {
+  for (const gold of [-1, 0]) {
+    const s = freshState();
+    s.phase = 1;
+    s.money = gold;
+    s.modifierFlags.hemp_price_reduction = 2;
+    s.resourceCards = [
+      {
+        id: 0,
+        port: "Quanzhou Port",
+        isProductCard: false,
+        totalCost: 6,
+        resources: [{ type: "Hemp", quantity: 3, price: 2 }],
+      },
+    ];
+    const before = s.inventory.Hemp;
+    const plan = planPurchases(s, [0, 0]);
+    assertEqual(plan.costs[0], 0, "free basket");
+    purchaseCard(s, 0, []);
+    purchaseCard(s, 0, []);
+    assertEqual(s.inventory.Hemp, before + 3, "cargo once");
+    assertEqual(s.money, gold, "balance unchanged");
+    assertEqual(s.roundCosts, 0, "no bill");
+    assertEqual(planPurchases(s, [0]).ids.length, 0, "sold out");
+    assert(
+      !/Press a lot|Mark the lots/.test(tradeHtml(s)),
+      "no impossible instructions",
+    );
+  }
+});
+
+test("discounted raw lots compare unit prices before discounts on both sides", () => {
+  const s = freshState();
+  s.phase = 1;
+  s.modifierFlags.hemp_price_reduction = 2;
+  s.resourceCards = [
+    {
+      id: 0,
+      port: "Quanzhou Port",
+      isProductCard: false,
+      totalCost: 6,
+      resources: [{ type: "Hemp", quantity: 2, price: 3 }],
+    },
+  ];
+  const html = tradeHtml(s);
+  assert(
+    html.includes("List price 3 each, base 3 to 6"),
+    "base range and list price precede discounts",
+  );
+  const logs: LogLine[] = [];
+  purchaseCard(s, 0, logs);
+  assertEqual(s.materialCosts, 2, "charged after discount");
+  for (const waiting of [true, false]) {
+    const loaded: GameState = JSON.parse(JSON.stringify(s));
+    const paid = tradeHtml(loaded, waiting);
+    assert(paid.includes("Purchased"), "purchase remains visible");
+    assert(
+      paid.replace(/<[^>]+>/g, "").includes("2 Gold"),
+      "discounted price stays visible",
+    );
+  }
+  assert(
+    renderLog(logs[0], "en").includes("list price 3"),
+    "list price in the ledger",
+  );
+  assert(renderLog(logs[0], "zh").includes("原价 3"), "Chinese ledger");
+});
+
+test("the cost to make a batch is an average for materials alone", () => {
+  const s = freshState();
+  s.phase = 1;
+  s.workers.master = [{ task: null, producedCount: 2, isSkilled: true }];
+  s.modifierFlags.purchase_discount = 0.15;
+  s.resourceCards = [
+    {
+      id: 0,
+      port: "Hangzhou Port",
+      isProductCard: true,
+      totalCost: 60,
+      resources: [
+        { type: "Linen Clothes", quantity: 2, price: 30, materialCost: 9 },
+      ],
+    },
+  ];
+  const html = tradeHtml(s);
+  assert(
+    html.includes("Materials average 9 per batch"),
+    "a skilled master produces two",
+  );
+  assert(
+    html.includes("List price 30 each"),
+    "list price precedes the discount",
+  );
+  const logs: LogLine[] = [];
+  purchaseCard(s, 0, logs);
+  assertEqual(s.materialCosts, 51, "charged once per lot");
+  assert(
+    renderLog(logs[0], "en").includes("average 9 Gold per batch"),
+    "English ledger",
+  );
+  assert(renderLog(logs[0], "zh").includes("每批材料均价 9"), "Chinese ledger");
+});
+
+suite("Broker and order board continuity");
+
+test("Farsight is safe and leaves the Lantern's free Broker rumor subject to a leak", () => {
+  // Both rumor streams for this seed roll below 30% on their first leak check.
+  const ctx = { seedBase: "farsight-21" };
+  for (const farsight of [false, true]) {
+    const s = createInitialGameState(0, 20, 1, "monsoon", {
+      mode: "horizon",
+      ...ctx,
+    });
+    s.currentRound = 7;
+    s.curios = ["celadon_lantern"];
+    startBoonDrafting(s, []);
+    const before = s.money;
+    selectBoon(s, ctx, farsight ? "farsight" : "favorable_tides", []);
+    assertEqual(s.revealedIntel.length, farsight ? 1 : 0, "automatic rumor");
+    assertClose(raidChance(s), 0.28, 1e-9, "Farsight never leaks");
+    assertEqual(s.rumorsThisRound, 0, "Lantern still available");
+    purchaseIntel(s, []);
+    assertEqual(s.revealedIntel.length, farsight ? 2 : 1, "Broker's rumor");
+    assertEqual(s.money, before, "no fee");
+    assertClose(raidChance(s), 0.36, 1e-9, "the free Broker rumor can leak");
+    assertEqual(
+      rumorQuote(s).cost,
+      farsight ? 3 : 5,
+      "Lantern spent, Broker line applies",
+    );
+  }
+});
+
+test("late actions cannot buy tips after the market or sell new production after trading", () => {
+  for (const phase of [
+    0,
+    1,
+    "barter",
+    "worker_mgmt",
+    2,
+    3,
+    4,
+    5,
+    "chart",
+    "module_draft",
+    "module_swap",
+    "curio_draft",
+    "bankruptcy",
+    "endgame",
+  ] as const) {
+    const s = createInitialGameState(0, 5);
+    s.phase = phase;
+    s.phase2DemandTags = ["Tea"];
+    s.inventory.Brocade = 1;
+    s.customerCards = [
+      {
+        id: 0,
+        demandPort: "Guangzhou Port",
+        resources: [{ type: "Brocade", required: 1 }],
+        totalItems: 1,
+        reward: 90,
+        isProductOrder: true,
+      },
+    ];
+    const before = JSON.stringify(s);
+    if (phase !== 1) purchaseIntel(s, []);
+    if (phase !== 2) {
+      assertEqual(
+        planDeliveries(s, [0]).ids.length,
+        0,
+        "no stale sale preview",
+      );
+      completeOrder(s, 0, []);
+      callBrokersFavor(s, "Brocade", 1, []);
+    }
+    assert(
+      JSON.stringify(s) === before,
+      `phase ${phase} accepted a stale action`,
+    );
+  }
+});
+
+test("a small purse buys exactly the rumors on the button, including the Interpreter's", () => {
+  for (const interpreter of [false, true])
+    for (let left = 1; left <= 5; left++)
+      for (let gold = 2; gold <= 5; gold++) {
+        const s = freshState("open_waters");
+        s.phase = 1;
+        s.currentRound = 5;
+        s.shipLevel = 3;
+        s.money = gold;
+        equipModule(
+          s,
+          MODULES.find((m) => m.id === "brokers_network")!,
+          null,
+          [],
+        );
+        if (interpreter)
+          equipModule(
+            s,
+            MODULES.find((m) => m.id === "ocean_relay")!,
+            null,
+            [],
+          );
+        s.phase2DemandTags = ["Hemp", "Tea", "Silk", "Brocade", "Sachet"].slice(
+          0,
+          left,
+        );
+        const quoted = rumorQuote(s);
+        const paid = Math.min(left, 2, Math.floor(gold / 2));
+        assertEqual(quoted.cost, 2 * paid, "affordable price");
+        assertEqual(
+          quoted.free,
+          Number(interpreter && left > paid),
+          "extra rumor",
+        );
+        purchaseIntel(s, []);
+        assertEqual(gold - s.money, quoted.cost, "charged as quoted");
+        assertEqual(
+          s.revealedIntel.length,
+          paid + quoted.free,
+          "all rumors delivered",
+        );
+        startPhase2(s, { seedBase: "broker" }, []);
+        for (const intel of s.revealedIntel) {
+          const o = s.customerCards.find((o) => o.id === intel.orderId);
+          assert(
+            o?.demandPort === intel.port && o.resources[0].type === intel.item,
+            "guarantee",
+          );
+        }
+      }
+});
+
+test("a Favor takes exactly the selected goods from the hold, even outside the ordinary draw", () => {
+  for (const good of [...RESOURCES, ...PRODUCTS]) {
+    const s = createInitialGameState(0, 5, 0, "fair_winds");
+    s.phase = 2;
+    s.inventory[good] = 6;
+    callBrokersFavor(s, good, 6, []);
+    const order = s.customerCards[0];
+    assertEqual(order.resources[0].type, good, "chosen good");
+    assertEqual(order.totalItems, 6, "chosen quantity");
+    const plan = planDeliveries(s, [order.id, order.id], "broker");
+    completeOrder(s, order.id, [], "broker");
+    completeOrder(s, order.id, [], "broker");
+    assertEqual(s.inventory[good], 0, "sold once");
+    assertEqual(s.money, plan.after.money, "quoted earnings");
+    assertEqual(s.score, plan.after.score, "quoted Reputation");
+    assertEqual(s.orderCount, 1, "no repeat delivery");
+  }
+});
+
+function tradeHtml(game: GameState, waiting = false) {
+  const noop = () => {};
+  const common = {
+    game,
+    members: [],
+    marks: {
+      purchase: game.phase === 1 && !waiting ? planPurchases(game, []) : null,
+      delivery: game.phase === 2 && !waiting ? planDeliveries(game, []) : null,
+      after: game,
+      toggle: noop,
+      settle: undefined,
+    },
+    phaseSync: {
+      waiting,
+      ready: null,
+      readyCount: 0,
+      requiredCount: 0,
+      markReady: noop,
+      cancelReady: noop,
+      restartVoyage: noop,
+      startGame: noop,
+      startError: null,
+    },
+  };
+  const board =
+    game.phase === 1
+      ? createElement(Purchase, { ...common, onShowRumors: noop })
+      : createElement(Orders, { ...common, act: noop });
+  return renderToStaticMarkup(createElement(TooltipProvider, null, board));
+}
+
+test("waiting for the harbor cannot spend a Favor or invite a disabled delivery", () => {
+  const s = createInitialGameState(0, 5);
+  s.phase = 2;
+  s.inventory.Tea = 2;
+  s.customerCards = [
+    {
+      id: 0,
+      demandPort: "Hakata",
+      resources: [{ type: "Tea", required: 2 }],
+      totalItems: 2,
+      reward: 30,
+      isProductOrder: false,
+    },
+  ];
+  const open = tradeHtml(s);
+  assert(
+    open.includes("Favor") && open.includes("Mark it"),
+    "both actions available",
+  );
+  const waiting = tradeHtml(s, true);
+  assert(!waiting.includes("Favor"), "cannot spend the one Favor while ready");
+  assert(
+    !waiting.includes("Mark it"),
+    "cannot mark until the vote is withdrawn",
+  );
+});
+
+test("a delivered ticket keeps its Gold and Reputation through ready, reload and unready", () => {
+  for (const rolls of [false, true]) {
+    const s = createInitialGameState(0, 5, 0, "open_waters", {
+      mode: "horizon",
+      seedBase: "orders6",
+    });
+    s.phase = 2;
+    s.curios = ["quanzhou_abacus", "empty_gourd"];
+    if (rolls) {
+      s.shipLevel = 2;
+      for (const id of ["salvage_crane", "tax_evasion"])
+        equipModule(
+          s,
+          MODULES.find((m) => m.id === id)!,
+          null,
+          [],
+        );
+    }
+    s.inventory.Tea = 2;
+    s.customerCards = [
+      {
+        id: 0,
+        demandPort: "Hakata",
+        resources: [{ type: "Tea", required: 2 }],
+        totalItems: 2,
+        reward: 30,
+        isProductOrder: false,
+      },
+    ];
+    // 30 + 3 Abacus + 3 Gourd. Freight is 5. Seed orders6 refunds it
+    // and triggers a 20 Gold audit that does not reduce Reputation.
+    assert(tradeHtml(s).includes(">+31<"), "before any roll");
+    completeOrder(s, 0, []);
+    const earned = rolls ? 16 : 31;
+    const reputation = rolls ? 36 : 31;
+    assertEqual(s.money, 100 + earned, "Gold received");
+    assertEqual(s.score, reputation, "Reputation received");
+    for (const waiting of [true, false]) {
+      const html = tradeHtml(JSON.parse(JSON.stringify(s)), waiting);
+      assertEqual(
+        html.split(`>+${earned}<`).length - 1,
+        2,
+        "tab and ticket show actual Gold",
+      );
+      assert(html.includes(`+${reputation} Reputation`), "actual Reputation");
+      if (rolls) assert(html.includes("audit 20"), "actual penalty");
+    }
+  }
+});
+
+test("a fractional quantity cannot consume the voyage's only Favor", () => {
+  const s = createInitialGameState(0, 5);
+  s.phase = 2;
+  s.inventory.Tea = 2;
+  const before = JSON.stringify(s);
+  callBrokersFavor(s, "Tea", 2.5, []);
+  assert(JSON.stringify(s) === before, "whole units only");
+});
+
+test("Broker's Favor settles at the rate on the confirmed side of the UTC rollover", () => {
+  const boundary = Date.UTC(2026, 1, 2);
+  for (const offset of [-1, 0]) {
+    const s = createInitialGameState(0, 5, 0, "open_waters", {
+      mode: "horizon",
+      seedBase: "broker-hand-check",
+    });
+    s.phase = 2;
+    s.inventory.Tea = 2;
+    callBrokersFavor(s, "Tea", 2, []);
+    const plan = planDeliveries(s, [0], currentAgeId(boundary + offset));
+    // The 35 Gold sale pays freight 5, and a cut of 3 before the
+    // Broker's Age or 2 during it. No second clock read during dispatch.
+    const earned = offset < 0 ? 27 : 28;
+    assertEqual(plan.after.money, 100 + earned, "quoted proceeds");
+    settleMarks(plan, s, []);
+    assertEqual(s.money, 100 + earned, "confirmed proceeds");
+    assertEqual(s.score, earned, "confirmed Reputation");
+  }
+});
+
+test("competing marks apply first and last bonuses to their own sales before commission", () => {
+  for (const held of [5, 6, 7])
+    for (const favorFirst of [true, false])
+      for (const age of [null, "broker"] as const) {
+        const s = createInitialGameState(0, 5, 0, "open_waters", {
+          mode: "horizon",
+          seedBase: "broker-hand-check",
+        });
+        s.phase = 2;
+        s.inventory.Tea = held;
+        s.curios = ["quanzhou_abacus", "empty_gourd"];
+        s.modifierFlags.top_order_bonus = 0.2;
+        s.customerCards = [
+          {
+            id: 0,
+            demandPort: "Guangzhou Port",
+            resources: [{ type: "Tea", required: 4 }],
+            totalItems: 4,
+            reward: 30,
+            isProductOrder: false,
+          },
+        ];
+        callBrokersFavor(s, "Tea", 2, []);
+        assertEqual(s.customerCards[1].reward, 35, "seeded Favor");
+        // The 35 Gold Favor is excluded from the auction. The regular
+        // order always gets 6, then the Abacus or Gourd adds 3 if eligible.
+        const regular = 36 + (!favorFirst || held === 6 ? 3 : 0);
+        // The 35 or 38 Gold sale has a base cut of 3 or 4. Age reduces
+        // those to 2 or 3. Freight is 5 for the Favor and 8 otherwise.
+        const boosted = favorFirst || held === 6;
+        const commission = (boosted ? 4 : 3) - Number(age === "broker");
+        const favor = (boosted ? 38 : 35) - commission;
+        const ids = favorFirst ? [1, 0] : [0, 1];
+        const plan = planDeliveries(s, ids, age);
+        const both = held >= 6;
+        const revenue =
+          (both || favorFirst ? favor : 0) +
+          (both || !favorFirst ? regular : 0);
+        const freight = both ? 13 : favorFirst ? 5 : 8;
+        assertEqual(plan.ids.length, both ? 2 : 1, "competing marks");
+        if (both || favorFirst)
+          assertEqual(
+            plan.quotes[1].commission,
+            commission,
+            "cut after bonuses",
+          );
+        assertEqual(plan.after.money, 100 + revenue - freight, "Gold preview");
+        assertEqual(plan.after.score, revenue - freight, "Reputation preview");
+        for (const id of ids) completeOrder(s, id, [], age);
+        assertEqual(s.roundRevenue, revenue, "sale proceeds before freight");
+        assertEqual(s.roundCosts, freight, "freight charged");
+        assertEqual(s.money, 100 + revenue - freight, "committed Gold");
+        assertEqual(s.score, revenue - freight, "committed Reputation");
+        assertEqual(
+          s.inventory.Tea,
+          held - (both ? 6 : favorFirst ? 2 : 4),
+          "remaining Tea",
+        );
+      }
+});
+
+test("a Horizon Levy ticket is identified separately from a Classic Mandate", () => {
+  const s = createInitialGameState(0, 1, 0, "open_waters", { mode: "horizon" });
+  s.phase = 2;
+  s.customerCards = [
+    {
+      id: 1,
+      demandPort: "Hakata",
+      resources: [{ type: "Tea", required: 2 }],
+      totalItems: 2,
+      reward: 10,
+      isProductOrder: false,
+      isMandate: true,
+      isLevy: true,
+    },
+  ];
+  assert(tradeHtml(s).includes(">Levy<"), "identify the Assessment order");
+  s.customerCards[0].isLevy = false;
+  assert(tradeHtml(s).includes("Mandate"), "retain Classic badge");
+});
+
+test("an exhausted Broker stops advertising a price on the market", () => {
+  const s = freshState();
+  s.phase = 1;
+  s.phase2DemandTags = ["Tea"];
+  assert(tradeHtml(s).includes(", 5 Gold"), "rumor on sale");
+  assertEqual(
+    rumorOffer(s, "en")?.label,
+    "Buy a rumor, 5 Gold",
+    "English offer",
+  );
+  assertEqual(
+    rumorOffer(s, "zh")?.label,
+    "购得1条密语，5金币",
+    "Chinese offer",
+  );
+  purchaseIntel(s, []);
+  assert(!tradeHtml(s).includes(", 5 Gold"), "sold out");
+  assert(
+    !rumorOffer(s, "en") && !rumorOffer(s, "zh"),
+    "no phantom offer in the dialog",
   );
 });
 

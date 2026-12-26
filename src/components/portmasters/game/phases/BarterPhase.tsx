@@ -1,17 +1,13 @@
 "use client";
 
-import type { Act } from "@/lib/useGameSession";
-import { useId, useState } from "react";
+import { useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { QuantityInput } from "@/components/ui/quantityInput";
-import { Select } from "@/components/ui/select";
-import { ICONS, ITEM_NAMES_ZH, countedGood } from "@/lib/game/constants";
-import { completeBarterPhase, getOwnedAmount } from "@/lib/game/engine";
+import { ITEM_NAMES_ZH, countedGood } from "@/lib/game/constants";
+import { getOwnedAmount } from "@/lib/game/engine";
 import { unlockedProducts, unlockedResources } from "@/lib/game/pools";
 import type { GameState } from "@/lib/game/types";
-import { ArrowLeftRight } from "lucide-react";
 import type { PublicUser } from "@/lib/api";
-import type { BarterOffer } from "@/lib/useBarter";
 import {
   AGE_TRADER_MAX_TRADES,
   AGE_TRADER_REPUTATION_PER_TRADE,
@@ -21,7 +17,9 @@ import { useLocale, localeName } from "@/lib/i18n";
 import { localizeServerText } from "@/lib/i18n/serverText";
 import { uiString } from "@/lib/i18n/strings";
 import { Term } from "../../Term";
-import { EmptyState, GoodTile, Grid, Notice, Pill } from "../../shared";
+import { Picto } from "../../Picto";
+import { Avatar, GoodTile } from "../../shared";
+import { GoodPicker, Stepper } from "../GoodPicker";
 import {
   BoardError,
   PhaseHeader,
@@ -38,7 +36,6 @@ export function BarterPhase({
   members,
 }: {
   game: GameState;
-  act: Act;
   barter: Barter;
   myUserId: string;
   phaseSync: PhaseSync;
@@ -62,7 +59,6 @@ export function BarterPhase({
   const [requestItem, setRequestItem] = useState<string>("Gold");
   const [requestAmount, setRequestAmount] = useState(1);
   const [targetUserId, setTargetUserId] = useState("");
-  const withId = useId();
 
   const owned = getOwnedAmount(game, offerItem);
   const sameItem = offerItem === requestItem;
@@ -71,11 +67,13 @@ export function BarterPhase({
     offerAmount >= 1 &&
     Number.isInteger(requestAmount) &&
     requestAmount >= 1;
-  const canPost = !sameItem && validAmounts && offerAmount <= owned;
   const otherMembers = members.filter((m) => m.id !== myUserId);
   const targetName = otherMembers.find(
     (m) => m.id === targetUserId,
   )?.displayName;
+  const unavailable = !!targetUserId && !targetName;
+  const canPost =
+    !unavailable && !sameItem && validAmounts && offerAmount <= owned;
 
   function submitOffer() {
     if (!canPost) return;
@@ -92,43 +90,42 @@ export function BarterPhase({
     setTargetUserId("");
   }
 
-  function cancelOffer(o: BarterOffer) {
-    // Wait for server barter:canceled confirmation so concurrent accepts cannot double credit.
-    barter.cancel(o.id);
-  }
-
-  // Said once, under the form, where it explains why the button is off.
-  const problem = sameItem
+  const problem = unavailable
     ? zh
-      ? "请选择两种不同的货物。"
-      : "Pick two different items to barter."
-    : offerAmount > owned
+      ? "那位船长已离开，请重新选择报价对象。"
+      : "That captain is unavailable. Choose whom to offer the swap to."
+    : sameItem
       ? zh
-        ? `你只有 ${owned} 件${localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
-        : `You only have ${owned} ${countedGood(offerItem, owned)}.`
-      : null;
+        ? "请选择两种不同的货物。"
+        : "Pick two different items to barter."
+      : offerAmount > owned
+        ? zh
+          ? `你只有 ${owned} ${offerItem === "Gold" ? "金币" : "件" + localeName(offerItem, ITEM_NAMES_ZH, locale)}。`
+          : `You only have ${owned} ${countedGood(offerItem, owned)}.`
+        : null;
 
+  const goodName = (good: string) => localeName(good, ITEM_NAMES_ZH, locale);
   return (
     <div className="pm-phase">
       <PhaseHeader
-        icon="🤝"
-        tone="tide"
         title={
           <Term term="Barter">{uiString("captains_exchange", locale)}</Term>
         }
-        hint={
+        lead={
           zh
-            ? "某种货物短缺，另一种积压？发布互换报价让港内其他船长看到，或接受别人的。"
-            : "Short on one good and sitting on too much of another? Post a swap for the rest of the harbor to see, or take someone else's."
+            ? "发布互换报价，或接受其他船长的报价。"
+            : "Offer a swap to the harbor, or take someone else's."
         }
-      />
-      {age === "trader" && (
-        <Notice tone="gold" icon="📜" data-age-trader-hint>
-          {zh
-            ? `交易时代：每完成一笔易物交易，双方各得 ${AGE_TRADER_REPUTATION_PER_TRADE} 声望，每次航程至多 ${AGE_TRADER_MAX_TRADES} 次。`
-            : `Age of the Trader: each completed barter trade grants both captains +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation, up to ${AGE_TRADER_MAX_TRADES} a voyage.`}
-        </Notice>
-      )}
+      >
+        {age === "trader" && (
+          <p className="pm-ink pm-stage-tool" data-age-trader-hint>
+            <Picto glyph="📜" />
+            {zh
+              ? `交易时代：成交双方各得 ${AGE_TRADER_REPUTATION_PER_TRADE} 声望，每次航程至多 ${AGE_TRADER_MAX_TRADES} 笔`
+              : `Age of the Trader: +${AGE_TRADER_REPUTATION_PER_TRADE} Reputation to both, for up to ${AGE_TRADER_MAX_TRADES} swaps`}
+          </p>
+        )}
+      </PhaseHeader>
       {barter.error && (
         <BoardError
           text={localizeServerText(barter.error, locale)}
@@ -136,150 +133,177 @@ export function BarterPhase({
         />
       )}
 
-      <Grid min="20rem" className="items-start">
-        <section className="pm-card" data-tone="tide">
-          <h3 className="text-base font-bold">
-            📤 {uiString("post_offer", locale)}
-          </h3>
-          <div className="grid grid-cols-[auto_minmax(3.6rem,5.5rem)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2">
-            <TradeSide
-              label={uiString("offer", locale)}
-              amountLabel={zh ? "提供的数量" : "Amount to offer"}
-              itemLabel={zh ? "提供的货物" : "Good to offer"}
-              amount={offerAmount}
-              onAmount={setOfferAmount}
-              item={offerItem}
-              onItem={setOfferItem}
-              items={offerItems}
-            />
-            <TradeSide
-              label={uiString("request", locale)}
-              amountLabel={zh ? "请求的数量" : "Amount to request"}
-              itemLabel={zh ? "请求的货物" : "Good to request"}
-              amount={requestAmount}
-              onAmount={setRequestAmount}
-              item={requestItem}
-              onItem={setRequestItem}
-              items={unlockedItems}
-            />
-            <label htmlFor={withId} className="text-sm font-bold">
-              {zh ? "对象" : "With"}
-            </label>
-            <Select
-              id={withId}
-              className="col-span-2"
-              value={targetUserId}
-              onChange={(e) => setTargetUserId(e.target.value)}
-              aria-describedby={targetName ? `${withId}-note` : undefined}
-            >
-              <option value="">
-                {zh ? "🌊 港内所有人" : "🌊 Anyone in the harbor"}
-              </option>
-              {otherMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {zh
-                    ? `🔒 仅 ${m.displayName} 可见`
-                    : `🔒 ${m.displayName} only`}
-                </option>
-              ))}
-            </Select>
-            {targetName && (
-              <p
-                id={`${withId}-note`}
-                className="pm-wrap col-span-2 col-start-2 text-xs text-muted-foreground"
-              >
-                {zh
-                  ? `仅 ${targetName} 可见此报价。`
-                  : `Only ${targetName} will see this offer.`}
-              </p>
-            )}
-          </div>
-          {problem && (
-            <p className="text-xs font-semibold text-vermilion-ink">
-              {problem}
-            </p>
-          )}
-          <Button
-            className="w-full"
-            variant={canPost ? "gold" : "secondary"}
-            disabled={!canPost}
-            onClick={submitOffer}
+      <div className="pm-exchange">
+        <section
+          className="pm-swap"
+          aria-label={uiString("post_offer", locale)}
+        >
+          <div
+            className="pm-swap-with"
+            role="group"
+            aria-label={zh ? "报价对象" : "Offer it to"}
+            data-sea-block
           >
-            🤝 {uiString("post_offer", locale)}
-          </Button>
+            <span aria-hidden>{zh ? "报价给" : "Offer it to"}</span>
+            <button
+              type="button"
+              aria-pressed={targetUserId === ""}
+              onClick={() => setTargetUserId("")}
+            >
+              {zh ? "所有人" : "Anyone"}
+            </button>
+            {otherMembers.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={targetUserId === m.id}
+                aria-label={m.displayName}
+                title={
+                  zh
+                    ? `仅 ${m.displayName} 可见此报价`
+                    : `Only ${m.displayName} will see this offer`
+                }
+                onClick={() => setTargetUserId(m.id)}
+              >
+                <Avatar hue={m.avatarHue} name={m.displayName} size={48} />
+              </button>
+            ))}
+          </div>
+          <SwapSide
+            side="give"
+            label={zh ? "你给出" : "You give"}
+            pickLabel={zh ? "提供的货物" : "Good to offer"}
+            amountLabel={zh ? "提供的数量" : "Amount to offer"}
+            note={
+              offerItem === "Gold"
+                ? zh
+                  ? `钱袋中 ${owned}`
+                  : `${owned} in your purse`
+                : zh
+                  ? `舱中 ${owned}`
+                  : `${owned} aboard`
+            }
+            bad={offerAmount > owned}
+            amount={offerAmount}
+            onAmount={setOfferAmount}
+            max={Math.max(1, owned)}
+            item={offerItem}
+            onItem={(it) => {
+              setOfferItem(it);
+              setOfferAmount((n) =>
+                Math.max(1, Math.min(n, getOwnedAmount(game, it))),
+              );
+            }}
+            items={offerItems}
+          />
+          <SwapSide
+            side="ask"
+            label={zh ? "你想要" : "You ask for"}
+            pickLabel={zh ? "请求的货物" : "Good to request"}
+            amountLabel={zh ? "请求的数量" : "Amount to request"}
+            note={
+              zh
+                ? `你有 ${getOwnedAmount(game, requestItem)}`
+                : `You have ${getOwnedAmount(game, requestItem)}`
+            }
+            amount={requestAmount}
+            onAmount={setRequestAmount}
+            item={requestItem}
+            onItem={setRequestItem}
+            items={unlockedItems}
+          />
+          <div className="pm-swap-send" data-sea-block>
+            {problem && <p role="status">{problem}</p>}
+            <Button
+              size="tool"
+              variant="ink"
+              disabled={!canPost}
+              onClick={submitOffer}
+            >
+              <ArrowLeftRight aria-hidden />
+              {targetName
+                ? zh
+                  ? `发给${targetName}`
+                  : `Send to ${targetName}`
+                : uiString("post_offer", locale)}
+            </Button>
+          </div>
         </section>
 
-        <section className="pm-card">
-          <h3 className="text-base font-bold">
-            {zh ? "📋 当前报价" : "📋 Open Offers"}
-          </h3>
+        <section
+          className="pm-offers"
+          aria-label={zh ? "当前报价" : "Open Offers"}
+        >
           {barter.offers.length === 0 ? (
-            <EmptyState
-              icon={ArrowLeftRight}
-              title={
-                zh
+            <div className="pm-sheet pm-offer" data-sea-block>
+              <p className="pm-offer-none">
+                {zh
                   ? "暂无报价。做第一个吧。"
-                  : "No offers on the board yet. Be the first."
-              }
-            />
+                  : "No offers on the board yet. Be the first."}
+              </p>
+            </div>
           ) : (
-            <ul className="grid gap-2">
+            <ul>
               {barter.offers.map((o) => {
                 const mine = o.fromUserId === myUserId;
+                const present = otherMembers.some((m) => m.id === o.fromUserId);
                 const canAfford =
                   getOwnedAmount(game, o.requestItem) >= o.requestAmount;
-                const isDirect = Boolean(o.targetUserId);
                 return (
-                  <li key={o.id} className="pm-row">
-                    <div className="grid gap-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <strong className="pm-wrap text-sm">
-                          {mine ? uiString("you", locale) : o.fromName}
-                        </strong>
-                        {isDirect && (
-                          <Pill tone="tide">
-                            🔒{" "}
-                            <span className="pm-chip-text">
-                              {mine
-                                ? zh
-                                  ? `仅 ${o.targetName} 可见`
-                                  : `Just for ${o.targetName}`
-                                : uiString("just_for_you", locale)}
-                            </span>
-                          </Pill>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
-                        <span className="text-muted-foreground">
-                          {uiString("offer", locale)}
-                        </span>
-                        <TradeGood item={o.offerItem} amount={o.offerAmount} />
-                        <span className="text-muted-foreground">
-                          {uiString("request", locale)}
-                        </span>
-                        <TradeGood
-                          item={o.requestItem}
-                          amount={o.requestAmount}
-                        />
-                      </div>
-                    </div>
+                  <li key={o.id} className="pm-sheet pm-offer" data-sea-block>
+                    <p className="pm-offer-who">
+                      <strong className="pm-wrap">
+                        {mine
+                          ? zh
+                            ? "你的报价"
+                            : "You offer"
+                          : zh
+                            ? `${o.fromName}的报价`
+                            : `${o.fromName} offers`}
+                      </strong>
+                      <span>
+                        {!o.targetUserId
+                          ? zh
+                            ? "所有人可见"
+                            : "to everyone"
+                          : mine
+                            ? zh
+                              ? `仅 ${o.targetName} 可见`
+                              : `just for ${o.targetName}`
+                            : uiString("just_for_you", locale)}
+                      </span>
+                    </p>
+                    <p className="pm-offer-swap">
+                      <TradeGood item={o.offerItem} amount={o.offerAmount} />
+                      <span>{zh ? "换" : "for"}</span>
+                      <TradeGood
+                        item={o.requestItem}
+                        amount={o.requestAmount}
+                      />
+                    </p>
                     {mine ? (
                       <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-vermilion-ink"
-                        onClick={() => cancelOffer(o)}
+                        variant="secondary"
+                        onClick={() => barter.cancel(o.id)}
                       >
-                        {uiString("cancel", locale)}
+                        {zh ? "撤回报价" : "Take it back"}
                       </Button>
                     ) : (
                       <Button
-                        size="sm"
-                        variant={canAfford ? "default" : "secondary"}
-                        disabled={!canAfford}
+                        disabled={!present || !canAfford}
                         onClick={() => barter.accept(o.id)}
                       >
-                        🤝 {zh ? "成交" : "Trade"}
+                        {!present
+                          ? zh
+                            ? "船长暂离"
+                            : "Captain away"
+                          : canAfford
+                            ? zh
+                              ? "接受"
+                              : "Accept"
+                            : zh
+                              ? `${goodName(o.requestItem)}不足`
+                              : `Not enough ${countedGood(o.requestItem, 2)}`}
                       </Button>
                     )}
                   </li>
@@ -288,78 +312,86 @@ export function BarterPhase({
             </ul>
           )}
         </section>
-      </Grid>
+      </div>
 
       <ReadyFooter
         phaseSync={phaseSync}
         members={members}
-        idleLabel={zh ? "易物结束，继续" : "Finish Barter, Continue"}
-        onConfirm={() =>
-          phaseSync.markReady((g, l) =>
-            completeBarterPhase(g, barter.takeMyOpenRefunds(), l),
-          )
-        }
+        idleLabel={zh ? "易物结束" : "Finish barter"}
+        onConfirm={() => phaseSync.markReady()}
       />
     </div>
   );
 }
 
-// One side of the swap on a line of its own: how many, of what.
-function TradeSide({
+function SwapSide({
+  side,
   label,
+  pickLabel,
   amountLabel,
-  itemLabel,
+  note,
+  bad,
   amount,
   onAmount,
+  max,
   item,
   onItem,
   items,
 }: {
+  side: "give" | "ask";
   label: string;
+  pickLabel: string;
   amountLabel: string;
-  itemLabel: string;
+  note: string;
+  bad?: boolean;
   amount: number;
   onAmount: (n: number) => void;
+  max?: number;
   item: string;
   onItem: (item: string) => void;
   items: string[];
 }) {
   const { locale } = useLocale();
   return (
-    <>
-      <span className="text-sm font-bold">{label}</span>
-      <QuantityInput
+    <div className="pm-sheet pm-swap-side" data-side={side} data-sea-block>
+      <h3>{label}</h3>
+      <GoodTile item={item} />
+      <p>
+        <strong className="pm-serif">
+          <Term term={item}>{localeName(item, ITEM_NAMES_ZH, locale)}</Term>
+        </strong>
+        <span data-short={bad || undefined}>{note}</span>
+      </p>
+      <Stepper
         value={amount}
-        onCommit={onAmount}
-        min={1}
-        aria-label={amountLabel}
-        className="w-full px-1"
+        onChange={onAmount}
+        max={max}
+        label={amountLabel}
       />
-      <Select
+      <GoodPicker
+        label={pickLabel}
+        goods={items}
         value={item}
-        onChange={(e) => onItem(e.target.value)}
-        aria-label={itemLabel}
-      >
-        {items.map((it) => (
-          <option key={it} value={it}>
-            {ICONS[it]} {localeName(it, ITEM_NAMES_ZH, locale)}
-          </option>
-        ))}
-      </Select>
-    </>
+        onPick={onItem}
+      />
+    </div>
   );
 }
 
 function TradeGood({ item, amount }: { item: string; amount: number }) {
   const { locale } = useLocale();
   return (
-    <span className="inline-flex items-center gap-1.5 font-bold">
-      <GoodTile item={item} size={24} /> {amount}{" "}
-      <Term term={item}>
+    <span
+      className="pm-offer-good"
+      title={localeName(item, ITEM_NAMES_ZH, locale)}
+    >
+      <GoodTile item={item} />
+      <span className="sr-only">
         {locale === "zh"
           ? localeName(item, ITEM_NAMES_ZH, locale)
           : countedGood(item, amount)}
-      </Term>
+      </span>
+      <strong className="pm-num">×{amount}</strong>
     </span>
   );
 }

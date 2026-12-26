@@ -1,4 +1,3 @@
-// PortMasters 2: Jade Horizon: REST API helpers (typed fetch wrappers)
 import type { CaptainLegacySummary } from "@/lib/game/legacy";
 import type { RivalStanding } from "@/lib/game/rivalry";
 import type { AlmanacEntry } from "@/lib/game/almanac";
@@ -13,12 +12,11 @@ import type {
 import type { BulkAction, Role } from "@/lib/admin/rules";
 import type { CaptainFile, ImportReport } from "@/lib/admin/captainFile";
 import { currentLocale, type Locale } from "@/lib/i18n";
+import type { Words } from "@/lib/i18n/notificationText";
 import { localizeServerText } from "@/lib/i18n/serverText";
 
 export type { PublicUser } from "@/lib/publicUser";
 
-// The signed in captain's own record: what other captains see, plus the
-// role only they and the admin console are ever told about.
 export type SelfUser = PublicUser & { role: Role };
 
 export type RoomSummary = {
@@ -28,15 +26,10 @@ export type RoomSummary = {
   isPublic: boolean;
   started: boolean;
   difficulty: Difficulty;
-  // The voyage mode, and whether this is a solo voyage.
   mode: VoyageMode;
   solo: boolean;
-  // A solo room's Captain Origin, null everywhere else.
   origin: string | null;
-  // The room's Jade Seal, 0 for none.
   seal: number;
-  // Whether every captain shares one Sea Chart, and the UTC day
-  // key when this room is a Daily Voyage (null otherwise).
   sharedChart: boolean;
   dailyKey: string | null;
   createdAt: string;
@@ -45,16 +38,11 @@ export type RoomSummary = {
   members: Array<PublicUser & { joinedAt: string }>;
 };
 
-// The status returned by the quick start
-// queue endpoints. "waiting" while queued, "matched" with the harbor to enter.
 type QuickStartStatus =
   | { status: "idle" }
   | { status: "waiting" }
   | { status: "matched"; room: RoomSummary };
 
-// The Almanac's voyage page and its progress counts. The
-// catalogue shape itself comes from the shared almanac module, so the client
-// and the server can never disagree about an entry's name or unlock level.
 export type AlmanacPageEntry = AlmanacEntry & {
   unlocked: boolean;
   seen: boolean;
@@ -88,13 +76,10 @@ export type AlmanacResponse = {
   entries: AlmanacPageEntry[];
   counts: { seen: number; used: number; total: number };
   schedule: string[];
-  // The same schedule lines in Chinese.
   scheduleZh?: string[];
   voyages: AlmanacVoyage[];
 };
 
-// Today's Daily Voyage, this captain's one attempt, and the
-// board among captains they have sailed with.
 type DailyAssessmentPreview = {
   round: number;
   leg: number;
@@ -166,12 +151,8 @@ export type ChatMessage = {
   recipient?: PublicUser;
 };
 
-// An API failure carries both tongues. The message field is localized once,
-// for a toast that fires and fades, but a form that stays on screen when the
-// locale changes redraws the same error through apiErrorText instead.
-// status is the HTTP status the server refused with, absent when it never
-// answered or answered with something unreadable.
-type ApiError = Error & { en: string; zh: string; status?: number };
+// Keep both translations for notices that survive a language change.
+type ApiError = Error & Words & { status?: number };
 
 function apiError(en: string, zh: string, status?: number): ApiError {
   return Object.assign(new Error(currentLocale() === "zh" ? zh : en), {
@@ -181,9 +162,22 @@ function apiError(en: string, zh: string, status?: number): ApiError {
   });
 }
 
-// The server refused on grounds of authority.
 export function isForbidden(err: unknown): boolean {
   return err instanceof Error && (err as Partial<ApiError>).status === 403;
+}
+
+export function apiErrorWords(err: unknown, fallback: Words): Words {
+  if (!err || typeof err !== "object") return fallback;
+  return {
+    en:
+      "en" in err && typeof err.en === "string" && err.en.trim()
+        ? err.en
+        : fallback.en,
+    zh:
+      "zh" in err && typeof err.zh === "string" && err.zh.trim()
+        ? err.zh
+        : fallback.zh,
+  };
 }
 
 export function apiErrorText(
@@ -192,13 +186,7 @@ export function apiErrorText(
   fallbackEn: string,
   fallbackZh: string,
 ): string {
-  if (err && typeof err === "object" && "en" in err && "zh" in err) {
-    const e = err as { en: unknown; zh: unknown };
-    if (typeof e.en === "string" && typeof e.zh === "string")
-      return locale === "zh" ? e.zh : e.en;
-  }
-  if (err instanceof Error) return err.message;
-  return locale === "zh" ? fallbackZh : fallbackEn;
+  return apiErrorWords(err, { en: fallbackEn, zh: fallbackZh })[locale];
 }
 
 async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
@@ -206,8 +194,8 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(url, {
       credentials: "include",
-      headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
       ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
     });
   } catch {
     throw apiError(
@@ -215,26 +203,31 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
       "无法连接服务器，它可能暂时离线。",
     );
   }
-  const text = await res.text();
-  let data: { error?: string } | null = null;
-  if (text) {
-    try {
-      data = JSON.parse(text) as { error?: string };
-    } catch {
-      throw apiError(
-        "The server replied in a form this page could not read. Please try again.",
-        "服务器返回了无法解析的内容，请再试一次。",
-      );
-    }
+  let data: { error?: unknown } | null;
+  try {
+    data = await res.json();
+  } catch {
+    throw apiError(
+      "The server replied in a form this page could not read. Please try again.",
+      "服务器返回了无法解析的内容，请再试一次。",
+      res.ok ? undefined : res.status,
+    );
   }
   if (!res.ok) {
-    const en = data?.error
-      ? data.error
-      : `Server error (${res.status}). Please try again later.`;
-    const zh = data?.error
-      ? localizeServerText(data.error, "zh")
-      : `服务器出错了（${res.status}），请稍后再试。`;
-    throw apiError(en, zh, res.status);
+    const message = typeof data?.error === "string" ? data.error : "";
+    throw apiError(
+      localizeServerText(
+        message,
+        "en",
+        `Server error (${res.status}). Please try again later.`,
+      ),
+      localizeServerText(
+        message,
+        "zh",
+        `服务器出错了（${res.status}），请稍后再试。`,
+      ),
+      res.status,
+    );
   }
   return data as T;
 }
@@ -247,7 +240,6 @@ function post<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  // Auth
   me: () => jfetch<{ user: SelfUser | null }>("/api/auth/me"),
   register: (body: {
     username: string;
@@ -258,7 +250,6 @@ export const api = {
     post<{ user: SelfUser; expiresAt: string }>("/api/auth/login", body),
   logout: () => post<{ ok: true }>("/api/auth/logout"),
 
-  // Rooms
   listRooms: () => jfetch<{ rooms: RoomSummary[] }>("/api/rooms"),
   createRoom: (body: {
     name: string;
@@ -267,18 +258,12 @@ export const api = {
     mode?: VoyageMode;
     solo?: boolean;
     origin?: string;
-    // A Horizon room's seal and, for multiplayer, whether
-    // every captain shares one Sea Chart.
     seal?: number;
     sharedChart?: boolean;
   }) => post<{ room: RoomSummary }>("/api/rooms", body),
   getRoom: (id: string) =>
     jfetch<{ room: RoomSummary; messages: ChatMessage[] }>(`/api/rooms/${id}`),
-  // The room this captain is still seated in, or null. Used on page load to
-  // put a captain who merely reloaded back aboard instead of stranding them
-  // in the Lobby while the harbor waits on their ready vote; see
-  // src/app/api/rooms/active/route.ts for why membership, not client state,
-  // is the thing asked.
+  // Restore an existing seat on reload, including any pending ready vote.
   getActiveRoom: () =>
     jfetch<{ room: RoomSummary | null }>("/api/rooms/active"),
   joinRoomById: (id: string) =>
@@ -286,20 +271,23 @@ export const api = {
   joinRoomByCode: (code: string) =>
     post<{ room: RoomSummary }>("/api/rooms/join", { code }),
   leaveRoom: (id: string) => post<{ ok: true }>(`/api/rooms/${id}/leave`),
-  // Queue for an open public harbor.
   quickStartJoin: () => post<QuickStartStatus>("/api/quickstart"),
   quickStartStatus: () => jfetch<QuickStartStatus>("/api/quickstart"),
   quickStartLeave: () =>
-    jfetch<{ ok: true }>("/api/quickstart", { method: "DELETE" }),
+    jfetch<{ ok: true }>("/api/quickstart", {
+      method: "DELETE",
+      keepalive: true,
+    }),
 
-  // Game state
   getGameState: (roomId: string) =>
     jfetch<{
       state: string | null;
+      renownLevel: number;
       checkpoint: {
         currentRound: number;
         currentPhase: string;
         voyageEpoch: number;
+        fleetStartPenalty?: number;
       } | null;
       difficulty: Difficulty;
       mode?: VoyageMode;
@@ -307,6 +295,7 @@ export const api = {
       origin?: string | null;
       seal?: number;
       sharedChart?: boolean;
+      fleetActive: boolean;
       dailyKey?: string | null;
     }>(`/api/game/state?roomId=${roomId}`),
   saveGameState: (roomId: string, data: unknown) =>
@@ -315,18 +304,14 @@ export const api = {
       body: JSON.stringify({ roomId, data }),
     }),
 
-  // Harbor wide lobby chat
   getLobbyChat: () =>
     jfetch<{ messages: ChatMessage[] }>("/api/messages/lobby"),
 
-  // DMs
   getDmHistory: (otherUserId: string) =>
     jfetch<{ other: PublicUser; messages: ChatMessage[] }>(
       `/api/messages/dm/${otherUserId}`,
     ),
 
-  // Captain's Legacy (persistent Renown, across every voyage the account has played).
-  // The current user's own legacy also carries their daily check in status.
   getLegacy: () =>
     jfetch<{ legacy: CaptainLegacySummary; checkIn: CheckInStatus }>(
       "/api/legacy",
@@ -338,23 +323,25 @@ export const api = {
       "/api/legacy/batch",
       { userIds },
     ),
-  // Head to head line with another captain,
-  // only while both are seated in the same harbor.
   getRival: (roomId: string, userId: string) =>
     jfetch<{ rival: RivalStanding | null }>(
       `/api/rivals/${encodeURIComponent(userId)}?roomId=${encodeURIComponent(roomId)}`,
     ),
 
-  // The Almanac: read the whole book, then post the
-  // discoveries a game state produced. The server merges them into the
-  // account's stored book.
   getAlmanac: () => jfetch<AlmanacResponse>("/api/almanac"),
   discoverAlmanac: (seen: string[], used: string[]) =>
-    post<{ ok: true }>("/api/almanac", { seen, used }),
+    jfetch<{ ok: true }>("/api/almanac", {
+      method: "POST",
+      body: JSON.stringify({ seen, used }),
+      keepalive: true,
+    }),
 
   // The Daily Voyage. GET is safe to poll; POST starts the one
   // attempt and is refused once the day's row exists.
-  getDaily: () => jfetch<DailyResponse>("/api/daily"),
+  getDaily: (dayKey?: string) =>
+    jfetch<DailyResponse>(
+      dayKey ? `/api/daily?dayKey=${encodeURIComponent(dayKey)}` : "/api/daily",
+    ),
   startDaily: () => post<{ room: RoomSummary }>("/api/daily"),
 
   // Daily check in: claim today's reward. Returns claimed:false (not an
@@ -369,7 +356,6 @@ export const api = {
       checkIn: CheckInStatus;
     }>("/api/checkin"),
 
-  // Admin console (see src/lib/admin and the README's admin section).
   admin: {
     status: () =>
       jfetch<{ role: Role; configured: boolean; seatTaken: boolean }>(

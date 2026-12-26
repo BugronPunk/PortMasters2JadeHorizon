@@ -2,8 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { CloudOff } from "lucide-react";
+import { toast } from "sonner";
 import { api, type RoomSummary, type SelfUser } from "@/lib/api";
-import { disconnectSocket, onSessionRevoked } from "@/lib/realtime";
+import {
+  disconnectSocket,
+  getSocket,
+  onRoleChange,
+  onSessionRevoked,
+} from "@/lib/realtime";
 import { useLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { AuthScreen } from "@/components/portmasters/AuthScreen";
@@ -11,61 +17,38 @@ import { Lobby } from "@/components/portmasters/Lobby";
 import { GameRoom } from "@/components/portmasters/GameRoom";
 import { StatusScreen } from "@/components/portmasters/StatusScreen";
 
-type Status = "loading" | "offline" | "auth" | "lobby" | "game";
+type Status = "loading" | "offline" | "auth" | "signedIn";
 
 export default function Home() {
   const zh = useLocale().locale === "zh";
   const [user, setUser] = useState<SelfUser | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [room, setRoom] = useState<RoomSummary | null>(null);
-  // Shown on the sign in screen when the server ended the session from
-  // its side (a ban, a deleted account), so the captain is told why
-  // instead of just finding themselves signed out.
   const [signOutNotice, setSignOutNotice] = useState<string | null>(null);
 
-  // Restore session on mount, and with it whichever room this captain is
-  // still seated in.
-  //
-  // Membership is durable and the realtime layer builds each checkpoint's
-  // required roster from it (activeRosterSet in src/server/realtime/phases.ts),
-  // so a reloaded captain must land back in their room; otherwise the harbor
-  // waits on a ready vote they cannot cast from the Lobby.
-  //
-  // Both requests authenticate off the same session cookie and neither needs
-  // the other's result, so they go out together and page load stays as fast
-  // as it was. A captain who genuinely left has no membership row and still
-  // lands in the Lobby, exactly as before.
-  //
-  // `asked` counts the tries: the captain can ask again when the server could
-  // not be reached.
+  // Restore the seat on reload so its captain can still vote at checkpoints.
   const [asked, setAsked] = useState(0);
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const [{ user: u }, active] = await Promise.all([
+        const [account, active] = await Promise.allSettled([
           api.me(),
-          // Never let this decide whether the app loads at all: an
-          // unauthenticated caller gets a 401 here, and a failure of any
-          // kind simply means "no room to restore".
-          api.getActiveRoom().catch(() => ({ room: null })),
+          api.getActiveRoom(),
         ]);
         if (!alive) return;
+        if (account.status === "rejected") throw account.reason;
+        const u = account.value.user;
         if (!u) {
           setStatus("auth");
           return;
         }
+        // Ignore a failed room lookup only for signed out visitors.
+        if (active.status === "rejected") throw active.reason;
         setUser(u);
-        if (active.room) {
-          setRoom(active.room);
-          setStatus("game");
-        } else {
-          setStatus("lobby");
-        }
+        setRoom(active.value.room);
+        setStatus("signedIn");
       } catch {
-        // A captain who is not signed in gets a plain answer, so this can only
-        // be a server out of reach. Showing the sign in form instead would
-        // tell someone still signed in that they had been put ashore.
         if (alive) setStatus("offline");
       }
     })();
@@ -86,24 +69,40 @@ export default function Home() {
     [],
   );
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const socket = getSocket();
+    const stopRoles = onRoleChange(userId, (role) => {
+      setUser((u) => (u && u.role !== role ? { ...u, role } : u));
+    });
+    // Another tab can leave the room for this account.
+    const left = ({ roomId }: { roomId: string }) => {
+      setRoom((current) => (current?.id === roomId ? null : current));
+    };
+    socket.on("room:left", left);
+    return () => {
+      socket.off("room:left", left);
+      stopRoles();
+    };
+  }, [userId]);
+
   async function handleLogout() {
     try {
       await api.logout();
     } catch {
-      /* ignore */
+      toast.error(
+        zh ? "未能登出，请重试。" : "Could not sign out. Please try again.",
+      );
+      return;
     }
-    // Tear down the realtime connection too, otherwise the old session
-    // lingers as "online" (and still occupying any room) until it happens
-    // to drop on its own.
     disconnectSocket();
     setUser(null);
     setStatus("auth");
     setRoom(null);
   }
 
-  // The loading mark is deliberately language neutral: the stored locale
-  // is only known in the browser, so a localized line here would disagree
-  // with the server rendered markup during hydration.
+  // Hydrate before showing text that depends on the stored language.
   if (status === "loading") return <StatusScreen busy />;
 
   if (status === "offline") {
@@ -135,36 +134,22 @@ export default function Home() {
     return (
       <AuthScreen
         notice={signOutNotice}
-        onAuthed={(u) => {
+        onAuthed={() => {
           setSignOutNotice(null);
-          setUser(u);
           setStatus("loading");
-          api
-            .getActiveRoom()
-            .then((active) => {
-              if (active.room) {
-                setRoom(active.room);
-                setStatus("game");
-              } else {
-                setStatus("lobby");
-              }
-            })
-            .catch(() => {
-              setStatus("lobby");
-            });
+          setAsked((n) => n + 1);
         }}
       />
     );
   }
 
-  if (status === "game" && room) {
+  if (room) {
     return (
       <GameRoom
         me={user}
         room={room}
         onLeave={() => {
-          setRoom(null);
-          setStatus("lobby");
+          setRoom((current) => (current === room ? null : current));
         }}
       />
     );
@@ -174,10 +159,7 @@ export default function Home() {
     <Lobby
       me={user}
       onEnterRoom={(r) => {
-        // GameRoom loads full room detail and recent chat itself on mount,
-        // so pass the freshly joined summary directly.
         setRoom(r);
-        setStatus("game");
       }}
       onLogout={handleLogout}
     />

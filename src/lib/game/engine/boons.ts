@@ -1,16 +1,3 @@
-// Boon and ship Module drafts.
-//
-// A Boon reroll costs Gold; a Module reroll is free, since the scarce thing
-// there is the equippable slot, not the offer.
-//
-// Picking a module with a slot free installs it and drops it from the pool
-// immediately. Picking one with every slot full only parks the choice in
-// _newModule, leaving the pool untouched so "Back to Draft" still shows
-// every original option. Only finalizeModuleSwap, once a slot has actually
-// been given up, removes it from the pool.
-//
-// draftBoons weights the offer against the captain's position (inventory
-// and roster). scripts/tests/unit.drafting.ts pins both branches.
 import type { LogLine } from "../logEntry";
 import {
   BOONS,
@@ -22,42 +9,41 @@ import {
   MODULES_TIER0,
   MODULES_TIER1,
   MODULES_TIER2,
-  WORKER_TYPES,
   edictById,
   type Boon,
   type Module,
   type TradeLineId,
   type WorkerTypeId,
 } from "../constants";
-// The Almanac's unlock schedule for modules. A Horizon Voyage
-// offers only what the captain's Renown has opened; a classic voyage keeps
-// exactly the pool it has always had.
-import { moduleUnlockLevel } from "../almanac";
 import { horizonLegFor, tierOpensOn, unlockedTierFor } from "../difficulty";
 import { sealBoonRerollCost } from "../seals";
-import { unlockedBoons, unlockedModules } from "../pools";
+import {
+  contentRenown,
+  eligibleBoons,
+  eligibleModules,
+  moduleUnlockLevel,
+  unlockedBoons,
+  unlockedModules,
+} from "../pools";
 import { weightedPick } from "../rng";
-import type { GameContext, GameState } from "../types";
+import { refreshModuleCosts, type GameContext, type GameState } from "../types";
 import {
   activeEdict,
   canPay,
+  fleetEdictScale,
   fleetFreeBoonReroll,
+  hasModule,
   hasCurio,
   hasOrigin,
   lineCounts,
   lineThresholds,
   moduleSlots,
   streamRng,
-  contentRenown,
 } from "./core";
 import { activeChartTrait } from "./horizon";
 import { startPhase1 } from "./market";
 
-// The weight every boon carries in this captain's draft right now: its own
-// situational weight, times the Horizon line lean. Zero leaves a boon out of
-// the draft entirely. draftBoons and boonDraftPool both read this, so the
-// draft and the note that explains it can never disagree.
-function boonWeights(state: GameState): Map<string, number> {
+function boonWeights(state: GameState): [Boon, number][] {
   const { money } = state;
   const held = (good: string) => state.inventory[good] ?? 0;
   const hired = (type: WorkerTypeId) => (state.workers[type] ?? []).length > 0;
@@ -65,53 +51,34 @@ function boonWeights(state: GameState): Map<string, number> {
     silk_wind: held("Silk") > 2 || hired("master") ? 2.5 : 0.8,
     favorable_tides: 1.5,
     merchant_charm: money > 40 ? 2.0 : 0.5,
-    // Weight zero takes the boon out of the draft entirely, so this must
-    // count every artisan type.
-    artisan_inspiration: WORKER_TYPES.some((w) => hired(w.id)) ? 3.0 : 0.0,
+    artisan_inspiration: 3,
     emergency_loan: money < EMERGENCY_LOAN_PURSE ? 4.0 : 0.2,
     tax_shelter: 1.5,
     hemp_monopoly: held("Hemp") < 5 || hired("weaver") ? 2.0 : 1.0,
     master_apprentice: 1.5,
-    // A thin purse has little to lose to a raid, so it is seldom offered one.
     borrowed_arrows: money > 60 ? 1.8 : 0.4,
     borrowed_east_wind: 1.2,
-    // Tier 1 unlocks only once the first charter has opened, so a captain
-    // who hasn't reached that round yet simply never sees them. Once
-    // unlocked, their weights are tuned to the conditions they reward.
     farsight: money < 40 ? 2.5 : 1.2,
     kiln_and_forge_guild:
       held("Copper Ore") > 1 || held("Porcelain Clay") > 1 ? 2.8 : 1.0,
     frontier_tariff_relief:
       hired("sachet_maker") || hired("master") ? 3.0 : 0.8,
-    // Like Artisan's Inspiration, it does nothing without the artisans.
     kiln_transmutation:
       hired("potter") || hired("coppersmith")
         ? 3.0
         : held("Porcelain Clay") > 2 || held("Copper Ore") > 2
           ? 1.5
           : 0.4,
-    // Tier 2 preferences, same gating contract as tier 1 above.
     exotic_treasures: held("Spices") > 1 || held("Pearls") > 1 ? 3.0 : 1.0,
     deep_sea_escort_pact: money > 60 ? 1.8 : 3.2,
     merchants_converge: 1.6,
     moonlit_auction: 1.6,
   };
   const lean = lineLean(state);
-  return new Map(
-    unlockedBoons(state, state.currentRound).map((b) => [
-      b.id,
-      // The Wind Keeper's boon from last round is already
-      // blowing, so drafting it again would add nothing.
-      b.id === state.windBoonId ? 0 : weightOf[b.id] * lean(b.line),
-    ]),
-  );
+  return eligibleBoons(state).map((b) => [b, weightOf[b.id] * lean(b.line)]);
 }
 
-// How much a Horizon draft favors a card for the line it belongs
-// to: double when the captain is one piece short of lighting that line or its
-// capstone, and one otherwise. The counts come from lineThresholds, so the
-// Silk Heiress's Loom, which lights one piece sooner, is favored one piece
-// sooner as well. A classic voyage always reads one.
+// A draft doubles the weight of a piece that would light a line or its capstone.
 function lineLean(state: GameState): (line?: TradeLineId | null) => number {
   if (state.mode !== "horizon") return () => 1;
   const counts = lineCounts(state);
@@ -123,30 +90,22 @@ function lineLean(state: GameState): (line?: TradeLineId | null) => number {
   };
 }
 
-// How many boons a draft offers: three, or four with the Incense
-// Clock aboard.
 export function boonDraftSize(state: GameState): number {
+  if (activeEdict(state) === "ministry_of_rites") return 0;
   return hasCurio(state, "incense_clock") ? 4 : 3;
 }
 
-// A swap must show the captain something new. The previous batch is passed
-// in so no option can repeat; the pool is always wider than one batch, so
-// this never trims the offer. A normal round's first draft passes nothing.
 function draftBoons(
   state: GameState,
   stream: string = "boon",
   previous: readonly string[] = [],
 ): Boon[] {
   const excluded = new Set(previous);
-  const weights = boonWeights(state);
-  const available = unlockedBoons(state, state.currentRound)
-    .filter((b) => !excluded.has(b.id))
-    .map((b) => [b, weights.get(b.id) ?? 0] as [Boon, number])
-    .filter(([, w]) => w > 0);
+  const pool = boonWeights(state).filter(([boon]) => !excluded.has(boon.id));
   const picks: Boon[] = [];
-  const pool = [...available];
   const rng = streamRng(state, stream);
-  for (let i = 0; i < boonDraftSize(state); i++) {
+  const size = boonDraftSize(state);
+  for (let i = 0; i < size; i++) {
     if (!pool.length) break;
     const chosen = weightedPick(rng, pool);
     picks.push(chosen);
@@ -158,23 +117,45 @@ function draftBoons(
   return picks;
 }
 
-// Each of the Wind Keeper's boons blows for the round after its
-// own as well. endRound clears the round's modifiers and then calls this with
-// the boon that was active. Every other captain's boon ends with its round,
-// and the Ministry of Rites stills this one too.
+export function restoreBoonDraft(state: GameState): void {
+  if (state.phase !== 5 || state.gameOver) return;
+  if (!boonDraftSize(state)) state.boonChoices = [];
+  else if (!state.boonChoices.length) {
+    if (state.boonSwapUsed) {
+      // The first draw used the purse before the swap. A lost Free Trader
+      // hand cannot tell us which round spent the leg's free swap.
+      const fee = boonRerollCost({ ...state, originRerollLeg: 0 });
+      const first = draftBoons({ ...state, money: state.money + fee });
+      state.boonChoices = draftBoons(
+        state,
+        "boon:swap",
+        first.map((b) => b.id),
+      );
+    } else state.boonChoices = draftBoons(state);
+  }
+
+  const vote = state.pendingReady;
+  if (!vote) return;
+  const validChoice = state.boonChoices.length
+    ? state.boonChoices.some((b) => b.id === vote.boonId)
+    : !vote.boonId;
+  if (!validChoice || vote.phase !== "5" || vote.round !== state.currentRound)
+    delete state.pendingReady;
+}
+
+// A carried Boon keeps its modifiers without replaying instant Gold.
 export function carryWind(state: GameState, boonId: string | null): void {
   if (!hasOrigin(state, "wind_keeper")) return;
   const boon = BOONS.find((b) => b.id === boonId);
   if (!boon || activeEdict(state) === "ministry_of_rites") return;
   state.windBoonId = boon.id;
-  state.modifierFlags = boon.modifiers;
+  state.modifierFlags = { ...boon.modifiers };
 }
 
 export function applyBoon(state: GameState, boon: Boon, logs: LogLine[]) {
-  // No two boons share a modifier, so a boon still blowing never collides.
   state.modifierFlags = state.windBoonId
     ? { ...state.modifierFlags, ...boon.modifiers }
-    : boon.modifiers;
+    : { ...boon.modifiers };
   state.activeBoonId = boon.id;
   if (boon.modifiers.instant_gold) {
     state.money += boon.modifiers.instant_gold;
@@ -185,26 +166,20 @@ export function applyBoon(state: GameState, boon: Boon, logs: LogLine[]) {
   }
 }
 
-// The highest level this captain's ship can reach. The Wind
-// Keeper sails light and stops at 2.
 export function maxShipLevel(state: GameState): 2 | 3 {
   return hasOrigin(state, "wind_keeper") ? 2 : 3;
 }
 
-// What the next ship level costs right now. The Shipyard's own
-// screen and upgradeShip both read this, so a chart trait or a later origin
-// can never make the button quote one figure and charge another.
 export function shipUpgradePrice(state: GameState): number {
   if (state.shipLevel >= maxShipLevel(state)) return 0;
   let base = state.shipUpgradeCost[state.shipLevel] + state.shipUpgradePenalty;
-  // The Shipwright's Daughter pays 10 Gold less at the yard,
-  // never below free.
   if (hasOrigin(state, "shipwrights_daughter")) base = Math.max(0, base - 10);
   const factor = activeChartTrait(state) === "shipyard" ? 0.75 : 1;
   return Math.round(base * factor);
 }
 
 export function upgradeShip(state: GameState, logs: LogLine[]) {
+  if (state.phase !== 4 || state.gameOver) return;
   if (state.shipLevel >= maxShipLevel(state)) return;
   const cost = shipUpgradePrice(state);
   if (!canPay(state, cost)) {
@@ -224,11 +199,10 @@ export function equipModule(
   swapIdx: number | null,
   logs: LogLine[],
 ) {
+  if (state.gameOver || hasModule(state, mod.id)) return;
   if (swapIdx !== null) {
     const old = state.equippedModules[swapIdx];
-    if (old.id === "bulk_hauler") state.shipUpgradePenalty -= 15;
-    if (old.id === "overdrive_engine") state.maintenancePenalty -= 10;
-    if (old.id === "brokers_network") state.intelCost = 5;
+    if (!old) return;
     state.equippedModules[swapIdx] = mod;
     logs.push({ key: "modules.swapped", params: { from: old.id, to: mod.id } });
   } else {
@@ -240,9 +214,7 @@ export function equipModule(
       return;
     }
   }
-  if (mod.id === "bulk_hauler") state.shipUpgradePenalty += 15;
-  if (mod.id === "overdrive_engine") state.maintenancePenalty += 10;
-  if (mod.id === "brokers_network") state.intelCost = 2;
+  refreshModuleCosts(state);
 }
 
 export function startBoonDrafting(state: GameState, logs: LogLine[]) {
@@ -250,22 +222,24 @@ export function startBoonDrafting(state: GameState, logs: LogLine[]) {
   state.boonSwapUsed = false;
   state.moduleSwapUsed = false;
   state._draftChoices = undefined;
-  // The Ministry of Rites forbids boons on its round, so the
-  // draft offers nothing and the captain sails on with skipBoon below.
-  const forbidden = activeEdict(state) === "ministry_of_rites";
+  state._draftTaken = undefined;
+  state._newModule = undefined;
+  const forbidden = boonDraftSize(state) === 0;
   state.boonChoices = forbidden ? [] : draftBoons(state);
   state.pirateAttackResolved = false;
   state.escortHired = false;
+  delete state.roundCrossing;
   state.brokerTippedPirates = false;
-  // An Assessment round announces its Edict as it opens, so the
-  // rule is known before the first purchase it touches.
   const edict = edictById(activeEdict(state));
   if (edict) {
     logs.push({
       key: "boons.assessmentHeader",
       params: { round: state.currentRound },
     });
-    logs.push({ key: "boons.edict", params: { edict: edict.id } });
+    logs.push({
+      key: fleetEdictScale(state) === 0.5 ? "boons.edictHalved" : "boons.edict",
+      params: { edict: edict.id },
+    });
   }
   if (state.windBoonId)
     logs.push({
@@ -276,10 +250,10 @@ export function startBoonDrafting(state: GameState, logs: LogLine[]) {
   logs.push({ key: forbidden ? "boons.forbiddenNotice" : "boons.choose" });
 }
 
-// Leaves the boon draft with no boon, the only way out of it on
-// a Ministry of Rites round, when there is nothing to choose.
 export function skipBoon(state: GameState, ctx: GameContext, logs: LogLine[]) {
-  if (state.phase !== 5) return;
+  if (state.phase !== 5 || state.gameOver) return;
+  if (boonDraftSize(state) === 0) state.windBoonId = null;
+  else if (state.boonChoices.length > 0) return;
   logs.push({ key: "boons.noneByOrder" });
   state.boonChoices = [];
   if (!state.windBoonId) state.modifierFlags = {};
@@ -287,23 +261,9 @@ export function skipBoon(state: GameState, ctx: GameContext, logs: LogLine[]) {
   startPhase1(state, ctx, logs);
 }
 
-// Rerolls the current boon pool for 10 Gold, once per round. The fee (and
-// the cap) exist so a captain can correct for genuinely bad luck without
-// being able to free reroll until the pool happens to contain whatever
-// they want, see the matching swapModuleChoices below for the free
-// equivalent on the module side, where the scarcity is the equippable
-// slots rather than a gold sink.
-// The Free Trader's first reroll in each leg costs nothing.
-// The leg is stored rather than a boolean so the free reroll returns with
-// the next leg without any reset hook to remember.
+// Signal Flags takes precedence over Jade Seals and preserves the Free Trader's swap.
 export function boonRerollCost(state: GameState): number {
-  // Signal Flags: this round's reroll costs nothing. It is read
-  // before a seal's price, because the order's own promise is free.
   if (fleetFreeBoonReroll(state)) return 0;
-  // A Costly Whim sets the price to 20 Gold. It applies to every
-  // reroll, including the Free Trader's first of a leg, because a seal is
-  // meant to be felt on every reroll of a sealed voyage (the origin's own rule
-  // says as much: free unless a Jade Seal sets a price).
   const sealedCost = sealBoonRerollCost(state.seal);
   if (sealedCost > 0) return sealedCost;
   if (
@@ -316,7 +276,8 @@ export function boonRerollCost(state: GameState): number {
 }
 
 export function swapBoonChoices(state: GameState, logs: LogLine[]) {
-  if (activeEdict(state) === "ministry_of_rites") {
+  if (state.phase !== 5 || state.gameOver) return;
+  if (boonDraftSize(state) === 0) {
     logs.push({ key: "boons.forbidden" });
     return;
   }
@@ -324,16 +285,13 @@ export function swapBoonChoices(state: GameState, logs: LogLine[]) {
     logs.push({ key: "boons.alreadySwapped" });
     return;
   }
-  // A free reroll from Signal Flags does not spend the Free
-  // Trader's own free reroll for the leg.
-  const fleetFree = fleetFreeBoonReroll(state);
-  const cost = fleetFree ? 0 : boonRerollCost(state);
+  const cost = boonRerollCost(state);
   if (!canPay(state, cost)) {
     logs.push({ key: "boons.cantSwap", params: { gold: cost } });
     return;
   }
   state.money -= cost;
-  if (fleetFree) {
+  if (cost === 0 && fleetFreeBoonReroll(state)) {
     logs.push({ key: "boons.swappedBySignal" });
   } else if (cost === 0) {
     state.originRerollLeg = horizonLegFor(state.difficulty, state.currentRound);
@@ -355,12 +313,9 @@ export function selectBoon(
   boonId: string,
   logs: LogLine[],
 ) {
-  // Only an offered boon can be locked in, and only during the draft itself.
-  // A stale or crafted request can neither grant an unchosen boon nor run the
-  // draft a second time after the round has already moved on.
-  if (state.phase !== 5) return;
+  if (state.phase !== 5 || state.gameOver || boonDraftSize(state) === 0) return;
   if (!state.boonChoices.some((b) => b.id === boonId)) return;
-  const boon = BOONS.find((b) => b.id === boonId);
+  const boon = eligibleBoons(state).find((b) => b.id === boonId);
   if (!boon) return;
   logs.push({ key: "boons.locked", params: { boon: boon.id } });
   applyBoon(state, boon, logs);
@@ -368,31 +323,11 @@ export function selectBoon(
   startPhase1(state, ctx, logs);
 }
 
-// How many modules a draft offers. The Shipyard trait widens it
-// to four for the round. The Shipwright's Daughter sees four
-// every round, for the whole voyage.
 export function moduleDraftSize(state: GameState): number {
   if (hasOrigin(state, "shipwrights_daughter")) return 4;
   return activeChartTrait(state) === "shipyard" ? 4 : 3;
 }
 
-// Every module this captain could be offered right now: unlocked for the
-// round, open at their Renown in a Horizon Voyage, and not already
-// installed. A draft never offers an installed module.
-function draftableModules(state: GameState): Module[] {
-  const unlocked = unlockedModules(state, state.currentRound);
-  // Renown opens module pages, and a module still behind its
-  // page is never offered in a Horizon Voyage. A classic voyage is untouched.
-  const open =
-    state.mode === "horizon"
-      ? unlocked.filter((m) => moduleUnlockLevel(m.id) <= contentRenown(state))
-      : unlocked;
-  return open.filter(
-    (m) => !state.equippedModules.some((eq) => eq.id === m.id),
-  );
-}
-
-// Draws up to n modules from a pool without repeats.
 function drawModules(
   state: GameState,
   rng: () => number,
@@ -404,8 +339,6 @@ function drawModules(
   const lean = lineLean(state);
   for (let i = 0; i < n; i++) {
     if (!copy.length) break;
-    // A classic draft stays the exact uniform draw it always was, so nothing
-    // about it moves.
     if (state.mode !== "horizon") {
       const idx = Math.floor(rng() * copy.length);
       picks.push(copy.splice(idx, 1)[0]);
@@ -422,20 +355,13 @@ function drawModules(
   return picks;
 }
 
-// A draft deals a full batch whenever the pool allows, and never an
-// installed module. A swap passes the batch the captain was looking at as
-// previous: every module outside that batch is dealt first, and only when
-// there are too few of them is the batch topped up from the previous one.
-// A small pool, such as a Renown 1 Horizon draft, can therefore keep some
-// of the old options, but never in place of a module the captain has not
-// yet been shown. swapModuleChoices refuses outright when nothing new is
-// left, so the swap is never spent on the same batch.
+// Offer unseen modules first. Reuse old options only to fill a short draft.
 function rollModuleChoices(
   state: GameState,
   stream: string = "module",
   previous: readonly string[] = [],
 ): Module[] {
-  const pool = draftableModules(state);
+  const pool = eligibleModules(state);
   const size = moduleDraftSize(state);
   const excluded = new Set(previous);
   const rng = streamRng(state, stream);
@@ -458,16 +384,7 @@ function rollModuleChoices(
   return picks;
 }
 
-// What a draft can deal, and why the rest is missing
-// Both drafts draw from far fewer items than the Almanac lists: content
-// opens tier by tier, a Horizon Voyage holds three founding modules back
-// until Renown, an installed module is never offered, and two founding boons
-// wait on the captain's situation. The draft screens print these reports so
-// a short pool reads as the rule it is, not as a broken swap.
-
-// A content tier this voyage has not opened yet: how many items of the kind
-// it holds and the round it opens on, or null when this voyage never opens
-// it. leg is the Horizon leg that round begins, and null on a classic voyage.
+// Null round means this voyage never unlocks the tier.
 export type LaterTier = {
   count: number;
   round: number | null;
@@ -495,30 +412,27 @@ function laterTiers(
 }
 
 export type BoonDraftPool = {
-  // Every boon in the game, and how many this round's draft can deal.
   total: number;
   offerable: number;
   later: LaterTier[];
-  // Open, but left out of the draft until an artisan is on the roster.
   waitsForArtisan: Boon | null;
-  // Open, but rare while the purse holds EMERGENCY_LOAN_PURSE or more.
   rareLoan: Boon | null;
-  // The Wind Keeper's boon from last round, left out while it still blows.
   stillBlowing: Boon | null;
 };
 
 export function boonDraftPool(state: GameState): BoonDraftPool {
-  const weights = boonWeights(state);
-  const open = unlockedBoons(state, state.currentRound);
+  const open =
+    boonDraftSize(state) === 0 ? [] : unlockedBoons(state, state.currentRound);
+  const eligible = open.length ? eligibleBoons(state) : [];
   const artisan = open.find((b) => b.id === "artisan_inspiration");
   const loan = open.find((b) => b.id === "emergency_loan");
   const wind = open.find((b) => b.id === state.windBoonId) ?? null;
   return {
     total: BOONS.length,
-    offerable: open.filter((b) => (weights.get(b.id) ?? 0) > 0).length,
+    offerable: eligible.length,
     later: laterTiers(state, [BOONS_TIER0, BOONS_TIER1, BOONS_TIER2]),
     waitsForArtisan:
-      artisan && artisan !== wind && (weights.get(artisan.id) ?? 0) === 0
+      artisan && artisan !== wind && !eligible.includes(artisan)
         ? artisan
         : null,
     rareLoan:
@@ -529,23 +443,23 @@ export function boonDraftPool(state: GameState): BoonDraftPool {
   };
 }
 
+type ModuleLock = { module: Module; level: number };
+
 export type ModuleDraftPool = {
-  // Every module in the game, and how many this round's draft can deal.
   total: number;
   offerable: number;
   installed: Module[];
-  // Open by tier but still behind the captain's Renown, Horizon only.
-  renownLocked: { module: Module; level: number }[];
-  // A Daily Voyage holds those back from every captain, whatever their Renown.
+  renownLocked: ModuleLock[];
   daily: boolean;
-  later: LaterTier[];
+  later: (LaterTier & { renownLocked: ModuleLock[] })[];
 };
 
 export function moduleDraftPool(state: GameState): ModuleDraftPool {
   const installed = state.equippedModules;
-  const renownLocked =
+  const tiers = [MODULES_TIER0, MODULES_TIER1, MODULES_TIER2];
+  const locks = (modules: Module[]) =>
     state.mode === "horizon"
-      ? unlockedModules(state, state.currentRound)
+      ? modules
           .filter(
             (m) =>
               moduleUnlockLevel(m.id) > contentRenown(state) &&
@@ -555,41 +469,42 @@ export function moduleDraftPool(state: GameState): ModuleDraftPool {
       : [];
   return {
     total: MODULES.length,
-    offerable: draftableModules(state).length,
+    offerable: eligibleModules(state).length,
     installed: [...installed],
-    renownLocked,
+    renownLocked: locks(unlockedModules(state, state.currentRound)),
     daily: Boolean(state.dailyKey),
-    later: laterTiers(state, [MODULES_TIER0, MODULES_TIER1, MODULES_TIER2]),
+    later: laterTiers(state, tiers).map((tier) => ({
+      ...tier,
+      renownLocked: tier.leg === null ? [] : locks(tiers[tier.leg - 1]),
+    })),
   };
 }
 
-// How many modules a swap could deal that the captain is not already
-// looking at. Zero means a swap has nothing new to offer, so the Shipyard
-// leaves its button disabled and the engine refuses the swap.
-export function moduleSwapFreshCount(state: GameState): number {
-  const shown = new Set((state._draftChoices ?? []).map((m) => m.id));
-  return draftableModules(state).filter((m) => !shown.has(m.id)).length;
+// A fitted module disappears from the table. If replaced again this round,
+// it still belongs to the batch the captain saw and cannot count as new.
+function shownModuleIds(state: GameState): string[] {
+  return [
+    ...(state._draftTaken ?? []),
+    ...(state._draftChoices ?? []).map((m) => m.id),
+  ];
 }
 
-// Only rolls a fresh pool the first time this is called for the round
-// (state._draftChoices reset to undefined by startBoonDrafting above).
-// Reopening the draft screen afterwards just shows what the round already
-// has on offer, so going back to the Shipyard and in again is not a free
-// reroll.
+export function moduleSwapFreshCount(state: GameState): number {
+  const shown = new Set(shownModuleIds(state));
+  return eligibleModules(state).filter((m) => !shown.has(m.id)).length;
+}
+
+// Reopening the draft must not reroll it.
 export function startModuleDrafting(state: GameState) {
+  if (state.gameOver) return;
   if (state._draftChoices === undefined) {
     state._draftChoices = rollModuleChoices(state);
   }
   state.phase = "module_draft";
 }
 
-// Rerolls the current module pool, once per round, at no cost (unlike the
-// boon swap, the scarce resource here is the equippable slots themselves,
-// not gold). Available whether or not the pool's already been picked from.
-// When every module the captain could draft is already on the table, the
-// swap is refused and the allowance kept, and the log says how much of a
-// topped up batch is actually new.
 export function swapModuleChoices(state: GameState, logs: LogLine[]) {
+  if (state.gameOver) return;
   if (state.moduleSwapUsed) {
     logs.push({ key: "modules.alreadySwapped" });
     return;
@@ -598,11 +513,12 @@ export function swapModuleChoices(state: GameState, logs: LogLine[]) {
     logs.push({ key: "modules.nothingToSwap" });
     return;
   }
+  if (state.phase !== "module_draft") return;
   if (moduleSwapFreshCount(state) === 0) {
     logs.push({ key: "modules.noOthers" });
     return;
   }
-  const previous = state._draftChoices.map((m) => m.id);
+  const previous = shownModuleIds(state);
   state._draftChoices = rollModuleChoices(state, "module:swap", previous);
   state.moduleSwapUsed = true;
   const kept = state._draftChoices.filter((m) => previous.includes(m.id));
@@ -619,47 +535,50 @@ export function swapModuleChoices(state: GameState, logs: LogLine[]) {
   }
 }
 
+function finishModulePick(state: GameState, id: string) {
+  state._draftChoices = state._draftChoices!.filter((m) => m.id !== id);
+  state._draftTaken = [...(state._draftTaken ?? []), id];
+  state._newModule = undefined;
+  state.phase = 4;
+}
+
 export function handleModuleSelect(
   state: GameState,
   idx: number,
   logs: LogLine[],
 ) {
-  const mod = state._draftChoices?.[idx];
-  if (!mod) return;
-  // This module should never appear in the draft if already installed, but
-  // guard anyway so a stale draft state can never push a duplicate install.
-  if (state.equippedModules.some((eq) => eq.id === mod.id)) return;
+  if (state.phase !== "module_draft" || state.gameOver) return;
+  const pick = state._draftChoices?.[idx];
+  if (!pick) return;
+  // A saved draft can outlive its eligibility. Resolve the offered ID
+  // against today's pool, which also excludes already fitted modules.
+  const mod = eligibleModules(state).find((m) => m.id === pick.id);
+  if (!mod || (!moduleSlots(state) && !state.equippedModules.length)) return;
   if (state.equippedModules.length < moduleSlots(state)) {
     equipModule(state, mod, null, logs);
-    // Direct installs resolve immediately, so the pick is final: drop it
-    // from the pool now. A pick that instead needs a slot freed up (the
-    // module_swap branch below) isn't final until finalizeModuleSwap
-    // actually confirms a slot, so it leaves the pool untouched, backing
-    // out via "Back to Draft" should still show every original choice.
-    state._draftChoices = state._draftChoices!.filter((m) => m.id !== mod.id);
-    state.phase = 4;
+    // A pending replacement stays in the draft until a slot is confirmed.
+    finishModulePick(state, mod.id);
   } else {
     state._newModule = mod;
     state.phase = "module_swap";
   }
 }
 
-// The confirmed half of the module_swap flow: a captain picked a drafted
-// module while every slot was full and has now chosen which equipped one
-// to give up for it. Only here, not at the initial pick above, does the
-// chosen draft option actually leave the pool, since backing out with
-// "Back to Draft" up to this point should still offer it.
 export function finalizeModuleSwap(
   state: GameState,
   slotIdx: number,
   logs: LogLine[],
 ) {
-  const mod = state._newModule;
+  if (
+    state.phase !== "module_swap" ||
+    state.gameOver ||
+    !state.equippedModules[slotIdx]
+  )
+    return;
+  const id = state._newModule?.id;
+  if (!id || !state._draftChoices?.some((m) => m.id === id)) return;
+  const mod = eligibleModules(state).find((m) => m.id === id);
   if (!mod) return;
   equipModule(state, mod, slotIdx, logs);
-  state._draftChoices = (state._draftChoices ?? []).filter(
-    (m) => m.id !== mod.id,
-  );
-  state._newModule = undefined;
-  state.phase = 4;
+  finishModulePick(state, mod.id);
 }

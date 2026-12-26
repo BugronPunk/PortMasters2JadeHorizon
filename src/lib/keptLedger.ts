@@ -1,10 +1,5 @@
 import { renderEntry, type LogLine } from "./game/logEntry";
 
-// The Captain's Ledger, kept in this browser so that a reload in the middle
-// of a voyage does not empty it. It is a convenience and nothing more: the
-// save on the server never holds it, no rule reads it, and a browser that
-// refuses to store anything only starts the ledger anew.
-
 const KEY = "portmasters_ledger";
 const KEPT_LINES = 100;
 

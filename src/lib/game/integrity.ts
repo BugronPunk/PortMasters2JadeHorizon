@@ -1,11 +1,3 @@
-// Validation for the save endpoint. PUT /api/game/state trusts a client to
-// compute its own state; this guard flags numbers that could not have come
-// from a real voyage, logging the finding and marking the stored row
-// "suspect" or "impossible" without rejecting the save. The voyage
-// conclusion reads those marks to withhold permanent rewards.
-//
-// Pure functions only, no Prisma and no Next request handling, so the rule
-// can be exercised by a fast deterministic test.
 import {
   BROKERS_FAVOR_PAYOUT_CAP,
   PRODUCT_PRICES,
@@ -13,33 +5,19 @@ import {
 } from "./constants";
 import { DIFFICULTIES, DIFFICULTY_ORDER, HORIZON_LEGS } from "./difficulty";
 
-// Deriving the ceiling
-// Every number below is read from the live game data rather than written
-// out by hand, the same reasoning merits.ts follows when it reads its own
-// thresholds from MERCHANT_RATINGS: a charter that adds a richer good or a
-// wider order board must not quietly leave this guard one release behind.
-
-// The dearest a single product order can ask for, before any modifier.
 const DEAREST_PRODUCT = Math.max(
   ...Object.values(PRODUCT_PRICES).map(([, high]) => high),
 );
 
-// genProductOrder asks for at most three units of one good.
+// Standard product orders request up to three units. Broker payouts are counted separately.
 const MAX_ORDER_QUANTITY = 3;
 
-// Order rewards stack several multipliers in completeOrder: boons, Jade
-// Curios, both Trade Lines, the port's own waters and the Exiled Minister's
-// Burdens. The best stack in the game today, a Celadon order with everything
-// behind it, pays about 3.6 times its price, so four stays above every
-// combination.
+// Allow headroom for stacked order bonuses.
 const MODIFIER_STACK_CEILING = 4;
 
-// Buyers that join a board on top of what the tier deals: one from Merchants
-// Converge and one from the Teahouse Token.
+// Merchants Converge and Teahouse Token can each add a buyer.
 const EXTRA_BUYERS = 2;
 
-// The widest order board any voyage can reach: a tier's base, every card its
-// charters or its legs add, and the extra buyers above.
 const total = (cards: readonly number[]) => cards.reduce((a, b) => a + b, 0);
 const WIDEST_ORDER_BOARD =
   Math.max(
@@ -53,9 +31,6 @@ const WIDEST_ORDER_BOARD =
     ),
   ) + EXTRA_BUYERS;
 
-// The most Gold a single round could conceivably produce: every order on the
-// widest board filled at the dearest price with every modifier stacked, plus
-// the Broker's Favor payout cap and the one time Word on the Docks purse.
 export const MAX_PLAUSIBLE_GOLD_PER_ROUND =
   DEAREST_PRODUCT *
     MAX_ORDER_QUANTITY *
@@ -64,61 +39,23 @@ export const MAX_PLAUSIBLE_GOLD_PER_ROUND =
   BROKERS_FAVOR_PAYOUT_CAP +
   WORD_ON_THE_DOCKS_REWARD;
 
-// Reputation per completed order is floor(reward - transport), so it can
-// never outrun the Gold ceiling above. Lending and backing add a little on
-// top, both a fraction of Gold already counted, so the same number serves.
 const MAX_PLAUSIBLE_SCORE_PER_ROUND = MAX_PLAUSIBLE_GOLD_PER_ROUND;
-
-// Room to be wrong. A captain begins with a stake plus a Renown bonus, and
-// a room's round can advance while a save is still in flight, so the
-// allowance always covers one extra round and a starting purse.
 const STARTING_ALLOWANCE = 500;
 
-// Deliberately loose, set from the theoretical maximum rather than from
-// observed play: a whole voyage at the top merchant rating is 300 Reputation
-// (see MERCHANT_RATINGS), which this allows many times over in a single
-// round. It catches a save claiming millions, not one quietly padded by
-// fifty. Tighten by lowering MODIFIER_STACK_CEILING and WIDEST_ORDER_BOARD
-// once there is real data on what a genuine high scoring round reaches.
-// Being loose at the top says nothing about the other end: the rules below
-// are the assumptions to reexamine.
+// Allow a starting purse and one extra round for saves in flight.
 export function plausibleCeiling(perRound: number, roundsElapsed: number) {
   const rounds = Math.max(1, Math.floor(roundsElapsed));
   return perRound * (rounds + 1) + STARTING_ALLOWANCE;
 }
 
-// Two bands, because one threshold cannot serve two jobs.
-//
-// The ceiling above is the impossible band: derived from the theoretical
-// maximum, so far past real play that nothing honest can reach it, and
-// therefore safe to attach a real consequence to. Anything over it loses
-// the voyage's Renown and merits (see maybeConcludeVoyage in
-// src/server/realtime/conclusion.ts).
-//
-// The suspect band sits a tenth of the way up. Still several times what a
-// genuine high scoring round reaches, so it is not evidence of anything on
-// its own, but it is where the interesting saves are. It only ever records,
-// never acts, and exists so there is real data to tighten the impossible
-// band with later. Attaching a consequence to a number nobody has measured
-// is how honest players lose voyages.
+// Suspect saves are logged. Only impossible saves lose voyage rewards.
 const SUSPECT_FRACTION = 10;
 
 type IntegritySeverity = "ok" | "suspect" | "impossible";
 
-// Reading a save
-// Both fields are optional, and that is the point. An earlier version
-// required both and returned null if either was missing or the wrong type,
-// which meant a save could skip the guard entirely simply by leaving one of
-// them out: { money: 9999999 } with no score was never judged at all, and the
-// forged Gold was written exactly as sent. Whatever is readable is judged;
-// whatever is not is passed over.
+// Check each available field independently, even in a partial save.
 type SaveSnapshot = { money?: number; score?: number };
 
-// A save is a free form JSON blob written by a client, so every field here is
-// treated as untrusted input rather than as a number. Null is returned only
-// when the payload is not an object at all, since there is then nothing to
-// read; a payload that is an object always yields a snapshot, carrying
-// whichever of the two fields were readable and omitting the rest.
 export function snapshotFromSave(data: unknown): SaveSnapshot | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const d = data as Record<string, unknown>;
@@ -131,10 +68,6 @@ export function snapshotFromSave(data: unknown): SaveSnapshot | null {
 type IntegrityFinding = {
   field: "money" | "score";
   value: number;
-  // The threshold this value actually crossed, which is the suspect one for a
-  // suspect finding and the ceiling itself for an impossible one. Reporting
-  // the ceiling for both read as a plain falsehood in the log, since a
-  // suspect value is by definition under it.
   threshold: number;
 };
 
@@ -144,21 +77,7 @@ type IntegrityVerdict = {
   findings: IntegrityFinding[];
 };
 
-// Judged against an absolute ceiling keyed to how far the room's own voyage
-// has actually got, rather than against the delta since the previous save.
-// A delta check is only ever as trustworthy as the save it compares to, and
-// that save came from the same client; an absolute ceiling keyed to the
-// server's own round survives a client that has been lying since round one.
-//
-// A value that is not finite is reported too. That is corruption rather than
-// cheating, but a save carrying NaN would poison every later comparison
-// silently, and NaN is exactly what a missing field produces once it reaches
-// arithmetic.
-//
-// Negative values are deliberately NOT flagged. The game can go below zero:
-// the Tax Evasion Ledger's audit deducts a flat 20 Gold with no
-// affordability check, and an order whose transport exceeded its reward
-// moves Reputation down by the difference.
+// Use the server round as the baseline. Gold and Reputation can both go negative.
 export function checkSave(
   snapshot: SaveSnapshot,
   roundsElapsed: number,
@@ -182,8 +101,6 @@ export function checkSave(
   ];
   let severity: IntegritySeverity = "ok";
   for (const c of checks) {
-    // A field the save never carried is passed over rather than treated as
-    // zero, so an absent field is neither judged nor a way around the guard.
     if (c.value === undefined) continue;
     const ceiling = plausibleCeiling(c.perRound, roundsElapsed);
     const broken = !Number.isFinite(c.value);
@@ -202,8 +119,6 @@ export function checkSave(
   return { plausible: severity === "ok", severity, findings };
 }
 
-// One line, stable enough to grep a production log for, and short enough to
-// store on the row itself.
 export function describeFindings(findings: IntegrityFinding[]): string {
   return findings
     .map((f) => `${f.field}=${f.value} exceeds ${f.threshold}`)

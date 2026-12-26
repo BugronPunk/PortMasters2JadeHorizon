@@ -1,15 +1,3 @@
-// Barter: swapping goods and Gold directly with another captain, outside the
-// market.
-//
-// Posting an offer escrows the offered goods immediately, so a captain
-// cannot post the same stock in two offers and have both accepted. Cancel,
-// expiry at the end of the phase, and the accepting side all move goods out
-// of that escrow.
-//
-// The offer board lives on the server (see barter:* handlers in
-// src/server/realtime/barter.ts). These functions are the local half, moving
-// goods on whichever client they run on. Covered by
-// scripts/tests/unit.barter.ts.
 import type { LogLine } from "../logEntry";
 import {
   AGE_TRADER_MAX_TRADES,
@@ -18,11 +6,9 @@ import {
   type AgeId,
 } from "../ages";
 import type { GameState } from "../types";
+import { claimTradeReceipt, validBarterSide } from "../trade";
 import { addOwnedAmount, getOwnedAmount } from "./core";
 
-// Both sides of a completed trade earn
-// the Age of the Trader's small Reputation sweetener, capped per voyage so
-// two captains cannot trade one Hemp back and forth indefinitely.
 function grantAgeTraderBonus(
   state: GameState,
   logs: LogLine[],
@@ -39,11 +25,6 @@ function grantAgeTraderBonus(
   });
 }
 
-// Posting an offer escrows the offered amount immediately (deducted on the
-// spot, the same way buying a card spends gold right away), so a captain
-// can't post the same Hemp in two offers at once and double spend it once
-// both get accepted. Returns true on success; false (with a log line, no
-// state change) if any of the four barter constraints are violated.
 export function postBarterOffer(
   state: GameState,
   offerItem: string,
@@ -51,20 +32,26 @@ export function postBarterOffer(
   requestItem: string,
   requestAmount: number,
   logs: LogLine[],
+  offerId?: string,
 ): boolean {
   if (offerItem === requestItem) {
     logs.push({ key: "barter.sameItem" });
     return false;
   }
   if (
-    !Number.isInteger(offerAmount) ||
-    !Number.isInteger(requestAmount) ||
-    offerAmount < 1 ||
-    requestAmount < 1
+    !validBarterSide(offerItem, offerAmount) ||
+    !validBarterSide(requestItem, requestAmount)
   ) {
     logs.push({ key: "barter.wholeNumbers" });
     return false;
   }
+  if (
+    offerId &&
+    (state.phase !== "barter" ||
+      state.tradeReceipts?.includes(`barter:${offerId}`) ||
+      state.barterEscrow?.some((e) => e.id === offerId))
+  )
+    return false;
   const owned = getOwnedAmount(state, offerItem);
   if (offerAmount > owned) {
     logs.push({
@@ -72,6 +59,13 @@ export function postBarterOffer(
       params: { n: offerAmount, good: offerItem, have: owned },
     });
     return false;
+  }
+  if (offerId) {
+    (state.barterEscrow ??= []).push({
+      id: offerId,
+      item: offerItem,
+      amount: offerAmount,
+    });
   }
   addOwnedAmount(state, offerItem, -offerAmount);
   logs.push({
@@ -86,14 +80,32 @@ export function postBarterOffer(
   return true;
 }
 
-// Returns an escrowed offer to its owner: a canceled offer, or one swept
-// up unaccepted when the bartering phase ends.
+function closeOffer(state: GameState, id: string) {
+  const escrow = state.barterEscrow?.find((o) => o.id === id);
+  if (
+    state.phase !== "barter" ||
+    !escrow ||
+    !claimTradeReceipt(state, `barter:${id}`)
+  )
+    return null;
+  state.barterEscrow = (state.barterEscrow ?? []).filter((o) => o.id !== id);
+  return escrow;
+}
+
 export function refundBarterOffer(
   state: GameState,
   offerItem: string,
   offerAmount: number,
   logs: LogLine[],
+  offerId?: string,
 ) {
+  if (offerId) {
+    const escrow = closeOffer(state, offerId);
+    if (!escrow) return;
+    offerItem = escrow.item;
+    offerAmount = escrow.amount;
+  }
+  if (!validBarterSide(offerItem, offerAmount)) return;
   addOwnedAmount(state, offerItem, offerAmount);
   logs.push({
     key: "barter.withdrawn",
@@ -101,10 +113,6 @@ export function refundBarterOffer(
   });
 }
 
-// The accepting side of a completed trade: pay the requested item, then
-// receive the offered one. The offer's own amounts were already validated
-// when it was posted, so the only thing left to check here is that this
-// captain actually has enough of the requested item to pay it.
 export function acceptBarterOffer(
   state: GameState,
   requestItem: string,
@@ -113,7 +121,20 @@ export function acceptBarterOffer(
   offerAmount: number,
   logs: LogLine[],
   age: AgeId | null = null,
+  offerId?: string,
 ): boolean {
+  if (
+    offerItem === requestItem ||
+    !validBarterSide(offerItem, offerAmount) ||
+    !validBarterSide(requestItem, requestAmount)
+  )
+    return false;
+  if (
+    offerId &&
+    (state.phase !== "barter" ||
+      state.tradeReceipts?.includes(`barter:${offerId}`))
+  )
+    return false;
   const owned = getOwnedAmount(state, requestItem);
   if (requestAmount > owned) {
     logs.push({
@@ -122,6 +143,7 @@ export function acceptBarterOffer(
     });
     return false;
   }
+  if (offerId) claimTradeReceipt(state, `barter:${offerId}`);
   addOwnedAmount(state, requestItem, -requestAmount);
   addOwnedAmount(state, offerItem, offerAmount);
   logs.push({
@@ -137,16 +159,38 @@ export function acceptBarterOffer(
   return true;
 }
 
-// The posting side of a completed trade: the offered item was already
-// escrowed away in postBarterOffer, so all that's left is to receive
-// whatever was requested in return.
 export function settleBarterTrade(
   state: GameState,
   requestItem: string,
   requestAmount: number,
   logs: LogLine[],
   age: AgeId | null = null,
+  offerId?: string,
+  offered?: { offerItem: string; offerAmount: number },
 ) {
+  if (!validBarterSide(requestItem, requestAmount)) return;
+  if (offerId && state.tradeReceipts?.includes(`barter:${offerId}`)) return;
+  // The server may have accepted this trade just before the post reached
+  // autosave. Recover its missing escrow on replay, never on a duplicate.
+  if (
+    offerId &&
+    offered &&
+    !state.barterEscrow?.some((o) => o.id === offerId)
+  ) {
+    if (
+      !postBarterOffer(
+        state,
+        offered.offerItem,
+        offered.offerAmount,
+        requestItem,
+        requestAmount,
+        logs,
+        offerId,
+      )
+    )
+      return;
+  }
+  if (offerId && !closeOffer(state, offerId)) return;
   addOwnedAmount(state, requestItem, requestAmount);
   logs.push({
     key: "barter.accepted",
@@ -160,7 +204,14 @@ export function completeBarterPhase(
   refunds: { item: string; amount: number }[],
   logs: LogLine[],
 ) {
-  for (const r of refunds) refundBarterOffer(state, r.item, r.amount, logs);
-  logs.push({ key: refunds.length ? "barter.endedUnmatched" : "barter.ended" });
+  if (state.phase !== "barter") return;
+  // Use the board snapshot only for saves from before escrow was tracked.
+  const open = state.barterEscrow ?? refunds;
+  for (const r of open) {
+    const id = "id" in r && typeof r.id === "string" ? r.id : undefined;
+    refundBarterOffer(state, r.item, r.amount, logs, id);
+  }
+  delete state.barterEscrow;
+  logs.push({ key: open.length ? "barter.endedUnmatched" : "barter.ended" });
   state.phase = "worker_mgmt";
 }

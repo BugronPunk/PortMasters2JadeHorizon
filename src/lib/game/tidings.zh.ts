@@ -1,8 +1,4 @@
-// Chinese text for the Tidings (见闻), kept parallel to the
-// English data in tidings.ts and keyed by the same story, choice and
-// outcome ids. Outcome lines are ordered exactly as their weighted
-// outcomes are in the English table, so the engine's recorded outcome
-// index resolves to the matching Chinese line.
+// Outcome indices must match the weighted choices in tidings.ts.
 
 type TidingZhChoice = {
   label: string;

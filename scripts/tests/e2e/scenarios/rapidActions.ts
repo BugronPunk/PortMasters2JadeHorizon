@@ -1,20 +1,7 @@
-// The reducer in src/lib/useGameSession.ts dispatches every action as
-// `{ type: "APPLY", fn }`, and each dispatch's fn always runs against
-// React's current committed state, not a stale closure captured when the
-// button was rendered, so it should in theory be immune to the classic
-// "two rapid clicks both read the same pre update snapshot" race. This
-// scenario checks that
-// holds under real, near simultaneous browser events rather than trusting
-// the theory: fire the same "assign a task" action three times back to
-// back with no waiting in between, against three idle workers and only
-// exactly enough material for all three, then verify all three actually
-// landed (no lost update collapsing two clicks into one worker, no
-// material double deducted or under deducted) by reading the state back
-// from the server after the autosave debounce settles.
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
 import {
   createInitialGameState,
   type GameState,
@@ -51,17 +38,21 @@ export async function run(baseUrl: string): Promise<void> {
   await client.putGameState(room.id, buildThreeIdleWeavers());
 
   const { context, page } = await openAuthedPage(baseUrl, client);
+  const weavers = page.locator(".pm-artisan-weaver");
   try {
     await test("three idle weavers are visible before the race", async () => {
-      const body = await page.textContent("body");
+      await atStep(page, "The workshops").waitFor({ timeout: 10_000 });
+      const says = (await weavers.textContent()) ?? "";
       assert(
-        !!body && (body.match(/Idle/g) ?? []).length >= 3,
-        "expected 3 idle weavers before firing the rapid clicks",
+        says.includes("3 idle"),
+        `expected 3 idle weavers before firing the rapid clicks, got: ${says}`,
       );
     });
 
     await test("firing the same action 3x almost at the same time assigns all 3 workers exactly once each", async () => {
-      const btn = page.getByRole("button", { name: /Make Linen Clothes/i });
+      const btn = weavers.getByRole("button", {
+        name: /Make Linen Clothes/,
+      });
       // Promise.all rather than sequential awaits: fires all three click
       // events back to back without waiting on each one's resulting
       // rerender first, the actual stress case for a lost update race.

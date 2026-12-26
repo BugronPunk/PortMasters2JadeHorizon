@@ -1,21 +1,3 @@
-// Formation 编队: where the fleet's ships sail relative to each other,
-// settled once a round as the room leaves the Sea Chart.
-//
-// Sail Together 结伴同行 Two or more ships at one port draw one raid roll
-// between them, 10 points lower for each other ship
-// (never below 5%), and each has one fewer cargo lot.
-// Spread Out 分头出航 A ship alone at its port keeps its full market.
-// When the fleet stands at three or more ports, every
-// ship sees one extra card on next round's chart.
-// Rendezvous 港口会合 A leg's last round: the shared chart sends every
-// ship to the assessor's port, so the whole fleet
-// sails together.
-//
-// The server decides it (planFleetFormation) from the ports the captains
-// chose and sends it with the advance out of the Sea Chart. Each client sets
-// its own save's Formation hook (applyFleetFormation), which the engine reads
-// for the raid roll, the cargo lots and the chart. Escorts stay each ship's
-// own; a shared escort belongs to the Warship.
 import type { LogLine } from "../logEntry";
 import { PORTS_TIER0, PORTS_TIER1, PORTS_TIER2 } from "../constants";
 import { horizonAssessmentRounds } from "../difficulty";
@@ -24,7 +6,6 @@ import type { FleetEvent } from "./events";
 import type { FleetFormationId } from "./names";
 import type { FleetState } from "./state";
 
-// Distinct ports the fleet must stand at to count as spread wide.
 export const FORMATION_WIDE_PORTS = 3;
 
 export type FleetFormation = {
@@ -47,13 +28,10 @@ const CHART_PORTS = new Set<string>([
   ...PORTS_TIER2,
 ]);
 
-// Whether a reported course names a port any chart can hold.
 export function isChartPort(port: unknown): port is string {
   return typeof port === "string" && CHART_PORTS.has(port);
 }
 
-// The round's shared raid seed, before the port: the harbor, its voyage and
-// the round, so it never repeats across voyages or rounds.
 export function fleetFormationSeed(
   roomId: string,
   voyageEpoch: number,
@@ -62,7 +40,6 @@ export function fleetFormationSeed(
   return `${roomId}:fleet:V${voyageEpoch}:R${round}`;
 }
 
-// The port a stored save sailed this round, if it chose one.
 export function savedCourse(
   save: GameState | null | undefined,
   round: number,
@@ -76,10 +53,9 @@ function wideOf(ports: Record<string, string>): boolean {
   return new Set(Object.values(ports)).size >= FORMATION_WIDE_PORTS;
 }
 
-// Settles the round's Formation from each sailing captain's port: the one
-// their client reported while on the Sea Chart, or else the one their stored
-// save shows. Laid up captains have no ship at sea and are left out. Null
-// once the voyage is over, or when no captain's port is known.
+// Set Sail saves the final route before voting. A live course report may
+// still describe an earlier port the captain was browsing. Older clients
+// without a saved vote keep reporting their course, with the save as backup.
 export function planFleetFormation(
   state: FleetState,
   round: number,
@@ -92,10 +68,16 @@ export function planFleetFormation(
   for (const captain of state.captains) {
     if (captain.status !== "sailing") continue;
     const reported = courses.get(captain.userId);
-    const port = isChartPort(reported)
-      ? reported
-      : savedCourse(saves.get(captain.userId), round);
-    if (port) ports[captain.userId] = port;
+    const save = saves.get(captain.userId);
+    const course = savedCourse(save, round);
+    const committed =
+      save?.phase === "chart" &&
+      save.currentRound === round &&
+      save.pendingReady?.phase === "chart" &&
+      save.pendingReady.round === round;
+    if (committed && course) ports[captain.userId] = course;
+    else if (isChartPort(reported)) ports[captain.userId] = reported;
+    else if (course) ports[captain.userId] = course;
   }
   if (Object.keys(ports).length === 0) return null;
   const formation: FleetFormation = {
@@ -109,7 +91,6 @@ export function planFleetFormation(
   return { formation, events: formationEvents(formation) };
 }
 
-// The ports with two or more ships, each with its ships in fleet order.
 function groupsOf(
   ports: Record<string, string>,
 ): { port: string; userIds: string[] }[] {
@@ -122,6 +103,7 @@ function groupsOf(
 }
 
 function formationEvents(formation: FleetFormation): FleetEvent[] {
+  if (Object.keys(formation.ports).length < 2) return [];
   const groups = groupsOf(formation.ports);
   // On a leg's last round the shared chart holds the assessor's port alone,
   // so every ship at sea meets there. A lone ship at sea has no one to meet.
@@ -153,9 +135,6 @@ function formationEvents(formation: FleetFormation): FleetEvent[] {
   return events;
 }
 
-// Where one captain stands in a set of ports: their port, the fleetmates
-// sharing it, and the Formation that makes. Used for the round's settled
-// Formation and, on the Sea Chart, for the courses chosen so far.
 export type FormationView = {
   kind: FleetFormationId;
   port: string;
@@ -169,10 +148,10 @@ export function formationView(
   rendezvous: boolean,
 ): FormationView | null {
   const port = ports[userId];
-  if (!port) return null;
-  const mates = Object.keys(ports).filter(
-    (id) => id !== userId && ports[id] === port,
-  );
+  const ships = Object.keys(ports);
+  if (!port || ships.length < 2) return null;
+  const mates = ships.filter((id) => id !== userId && ports[id] === port);
+  if (rendezvous && !mates.length) return null;
   const kind: FleetFormationId = rendezvous
     ? "rendezvous"
     : mates.length > 0
@@ -181,9 +160,6 @@ export function formationView(
   return { kind, port, mates, wide: wideOf(ports) };
 }
 
-// Sets this captain's Formation hook for the round. False, and the save
-// untouched, when the Formation is for another round or leaves this captain
-// out, so they sail as a lone ship.
 export function applyFleetFormation(
   state: GameState,
   formation: FleetFormation,
@@ -202,8 +178,6 @@ export function applyFleetFormation(
   return true;
 }
 
-// Whether this captain's save still lacks the round's Formation: the room
-// has left the Sea Chart, but the advance that carried it was missed.
 export function fleetFormationMissing(
   state: GameState,
   formation: FleetFormation | null | undefined,
@@ -220,9 +194,6 @@ export function fleetFormationMissing(
   );
 }
 
-// Runs the transition that leaves the Sea Chart, then sets the round's
-// Formation hook. With no Formation it returns the transition itself, so a
-// harbor that is not a fleet runs exactly what it always ran.
 export function withFleetFormation(
   transition: (state: GameState, logs: LogLine[]) => void,
   formation: FleetFormation | undefined,
@@ -235,8 +206,6 @@ export function withFleetFormation(
   };
 }
 
-// Reads a Formation from a stored row or a phase advance defensively;
-// anything malformed yields null.
 export function normalizeFleetFormation(raw: unknown): FleetFormation | null {
   if (!raw || typeof raw !== "object") return null;
   const x = raw as Record<string, unknown>;

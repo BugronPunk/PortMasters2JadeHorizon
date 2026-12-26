@@ -1,16 +1,8 @@
-// The load path in src/lib/useGameSession.ts runs a long chain of `??`
-// compatibility repairs (normalizeInventory, normalizeWorkerRoster,
-// defaulting a dozen optional arrays/flags) every time a saved GameState
-// is hydrated from JSON. None of the pure logic suites exercise that path
-// through the real HTTP round trip a browser reload actually takes; they
-// either build a GameState in memory or call the normalize functions
-// directly with hand picked inputs. This scenario saves a mid voyage
-// state, loads it in a real browser, then reloads the tab outright and
-// checks the same round/funds come back instead of a fresh voyage.
 import type { LogLine } from "../../../../src/lib/game/logEntry";
 import { suite, test, assert } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { atStep, openAuthedPage } from "../browser";
+import { aboard, heard } from "./fairDealing";
 import {
   createInitialGameState,
   type GameState,
@@ -72,11 +64,102 @@ export async function run(baseUrl: string): Promise<void> {
         "expected Gold to survive a reload instead of resetting to the starting amount",
       );
       assert(
-        !!body && body.includes("Artisan Management"),
+        await atStep(page, "The workshops").isVisible(),
         "expected the worker_mgmt phase to survive a reload",
       );
     });
   } finally {
     await context.close();
   }
+
+  await test("a restart while loading supersedes the previous voyage's delayed response", async () => {
+    const host = new TestClient(baseUrl);
+    const guest = new TestClient(baseUrl);
+    await host.register(uniqueUsername("restart"), "testpass123");
+    await guest.register(uniqueUsername("reload"), "testpass123");
+    const { room } = await host.createRoom({
+      name: "Restart during reload",
+      mode: "classic",
+    });
+    const roomId = room.id;
+    await guest.joinRoomByCode(room.code);
+    const socket = await aboard(baseUrl, host, roomId);
+    try {
+      const started = heard(socket, "room:started");
+      socket.emit("room:start", { roomId });
+      await started;
+      const prior = createInitialGameState();
+      prior.phase = 3;
+      prior.currentRound = 3;
+      prior.pirateAttackResolved = true;
+      prior.saveRevision = 13;
+      await guest.putGameState(roomId, prior);
+      const { context, page } = await openAuthedPage(baseUrl, guest);
+      let release!: () => void;
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      try {
+        await page.locator('[data-step="3:3"]').waitFor({ timeout: 8000 });
+        let captured = false;
+        const events = new Set<string>();
+        page.on("websocket", (ws) =>
+          ws.on("framereceived", ({ payload }) => {
+            const event = /^42\["([^"]+)"/.exec(String(payload));
+            if (event) events.add(event[1]);
+          }),
+        );
+        await page.route("**/api/game/state**", async (route) => {
+          if (
+            route.request().method() !== "GET" ||
+            events.has("room:restarted")
+          )
+            return route.continue();
+          const response = await route.fetch();
+          captured = true;
+          await hold;
+          await route.fulfill({ response });
+        });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        for (
+          let i = 0;
+          i < 160 && !(captured && events.has("phase:ready_update"));
+          i++
+        )
+          await page.waitForTimeout(50);
+        assert(
+          captured && events.has("phase:ready_update"),
+          "guest joined with the prior save still in flight",
+        );
+        const restarted = heard(socket, "room:restarted");
+        socket.emit("room:restart", { roomId, voyageEpoch: 0 });
+        await restarted;
+        const again = heard(socket, "room:started");
+        socket.emit("room:start", { roomId, voyageEpoch: 1 });
+        await again;
+        for (let i = 0; i < 160 && !events.has("room:started"); i++)
+          await page.waitForTimeout(50);
+        assert(
+          events.has("room:restarted") && events.has("room:started"),
+          "guest heard both events before the delayed response",
+        );
+        const saved = page.waitForResponse(
+          (r) =>
+            r.url().endsWith("/api/game/state") &&
+            r.request().method() === "PUT" &&
+            r.request().postDataJSON().data.voyageEpoch === 1 &&
+            r.ok(),
+          { timeout: 8000 },
+        );
+        release();
+        await saved;
+        await page.locator('[data-step="5:1"]').waitFor({ timeout: 8000 });
+      } finally {
+        release();
+        await context.close();
+      }
+    } finally {
+      socket.disconnect();
+    }
+  });
 }

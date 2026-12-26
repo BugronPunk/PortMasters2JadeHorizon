@@ -12,14 +12,18 @@
 // trick src/lib/db.ts already uses to keep a single Prisma client.
 
 import type { LeaveRoomResult } from "../rooms";
+import type { Role } from "./rules";
 
 type RealtimeModeration = {
   // Drops every socket the captain holds, clears their seat in any room
   // they were in, and tells that room why. `notice` is the system line
   // the room sees; the captain themselves gets it as the auth:revoked
   // reason so their screen can explain what just happened.
-  ejectUser(userId: string, notice: string): void;
+  ejectUser(userId: string, notice: string, roomIds: string[]): void;
+  roleChanged(userId: string, role: Role): void;
   onlineUserIds(): string[];
+  // A different sign-in can still be actively sailing the same account.
+  otherSessionRooms?(userId: string, signedOutToken: string): Set<string>;
   // Syncs a departure made over REST (leaving a room, signing out) with the
   // captain's live sockets. The route passes the name, since a captain who
   // leaves from a tab with no socket open still deserves to be named.
@@ -27,6 +31,7 @@ type RealtimeModeration = {
     userId: string,
     displayName: string,
     outcomes: Array<{ roomId: string; result: LeaveRoomResult }>,
+    signedOutToken?: string,
   ): void;
 };
 

@@ -1,14 +1,6 @@
-// The Fleet pages of the Almanac (docs/FLEET_PLAN.md, section
-// 11). Every named part of the mode in one place, in both tongues: the
-// roles and their orders, the twelve Talents, the Fleet Tidings, the eight
-// Ensigns and the five Fleet Merits.
-//
-// These pages are a reference rather than a discovery. What they describe
-// belongs to the harbor and to the fleet, not to one captain's luck, so a
-// captain who has never sailed does not have to find them first. The
-// Almanac shows this tab only while Fleet is switched on.
 import { MERITS } from "../merits";
 import { FLEET_ENSIGN_RULES, fleetEnsignRoman } from "./ensigns";
+import { FLEET_MERIT_IDS } from "./merits";
 import {
   FLEET_ENSIGNS,
   FLEET_ROLES,
@@ -16,13 +8,13 @@ import {
   type Bilingual,
 } from "./names";
 import { FLEET_ROLE_IDS, FLEET_ROLE_ORDER } from "./roles";
-import { FLEET_TALENT_IDS, talentBranch } from "./talents";
+import { FLEET_TALENT_IDS, talentBranch, talentLevel } from "./talents";
 import {
   FLEET_ORDER_HELP,
   FLEET_ROLE_PASSIVE,
   FLEET_TALENT_HELP,
 } from "./text";
-import { FLEET_TIDINGS, type FleetTidingId } from "./tidings";
+import { FLEET_TIDINGS, FLEET_TIDING_IDS } from "./tidings";
 
 type FleetAlmanacGroupId =
   "roles" | "talents" | "tidings" | "ensigns" | "merits";
@@ -35,7 +27,6 @@ export type FleetAlmanacPage = {
   summary: Bilingual;
 };
 
-// The order the Fleet tab reads in.
 export const FLEET_ALMANAC_GROUPS: readonly {
   id: FleetAlmanacGroupId;
   name: Bilingual;
@@ -47,8 +38,6 @@ export const FLEET_ALMANAC_GROUPS: readonly {
   { id: "merits", name: { en: "Fleet Merits", zh: "船队功绩" } },
 ];
 
-// A role's page carries its always on effect and its one order, with the
-// order's rule, so a captain reads both where they already look for the role.
 function rolePages(): FleetAlmanacPage[] {
   return FLEET_ROLE_IDS.map((id) => {
     const role = FLEET_ROLES[id];
@@ -71,7 +60,7 @@ function talentPages(): FleetAlmanacPage[] {
   return FLEET_TALENT_IDS.map((id) => {
     const branch = FLEET_TALENT_BRANCHES[talentBranch(id)];
     const help = FLEET_TALENT_HELP[id];
-    const level = Number(id.slice(id.lastIndexOf("_") + 1));
+    const level = talentLevel(id);
     return {
       key: `fleet:talent:${id}`,
       group: "talents" as const,
@@ -86,7 +75,7 @@ function talentPages(): FleetAlmanacPage[] {
 }
 
 function tidingPages(): FleetAlmanacPage[] {
-  return (Object.keys(FLEET_TIDINGS) as FleetTidingId[]).map((id) => {
+  return FLEET_TIDING_IDS.map((id) => {
     const tiding = FLEET_TIDINGS[id];
     return {
       key: `fleet:tiding:${id}`,
@@ -105,21 +94,14 @@ function ensignPages(): FleetAlmanacPage[] {
     icon: "🚩",
     name: {
       en: `${fleetEnsignRoman(ensign.level)} · ${ensign.en}`,
-      zh: `${fleetEnsignRoman(ensign.level)} · ${ensign.zh}`,
+      zh: `${ensign.level} · ${ensign.zh}`,
     },
     summary: FLEET_ENSIGN_RULES[ensign.level],
   }));
 }
 
 function meritPages(): FleetAlmanacPage[] {
-  const ids = [
-    "one_boat",
-    "pillar_of_the_coffers",
-    "four_seas_trader",
-    "red_sails_struck",
-    "lifeline",
-  ] as const;
-  return ids.flatMap((id) => {
+  return FLEET_MERIT_IDS.flatMap((id) => {
     const merit = MERITS.find((m) => m.id === id);
     if (!merit) return [];
     return [
@@ -127,8 +109,8 @@ function meritPages(): FleetAlmanacPage[] {
         key: `fleet:merit:${id}`,
         group: "merits" as const,
         icon: "🎖️",
-        name: { en: merit.name, zh: merit.nameZh ?? merit.name },
-        summary: { en: merit.desc, zh: merit.descZh ?? merit.desc },
+        name: { en: merit.name, zh: merit.nameZh ?? "未知功绩" },
+        summary: { en: merit.desc, zh: merit.descZh ?? "暂无说明" },
       },
     ];
   });

@@ -1,16 +1,3 @@
-// Fleet Talents 船队天赋 and the Fleet Council 船队会议.
-//
-// Fleet Honor, earned by passing Assessments and completing Grand
-// Commissions, is spent at the Fleet Council: during the Sea Chart of the
-// opening round of legs 2 and 3, every captain votes for the next Talent of
-// one branch. As the room sets sail the votes are counted and the majority
-// buys that Talent, the Flagship (or the host) breaking a tie. A branch is
-// bought in order, at 1, 2, 3 and 4 Honor.
-//
-// Some Talents work inside the server's shared state (a richer commission,
-// Treasury interest, an extra Pardon, a lower Tribute, a quiet first round
-// of a leg). The rest reach each captain's own save through the optional
-// fleetTalents hook, guarded like the other Fleet hooks.
 import { horizonAssessmentRounds, horizonLegFor } from "../difficulty";
 import type { GameState } from "../types";
 import type { FleetEvent } from "./events";
@@ -43,18 +30,14 @@ export const FLEET_TALENT_BRANCH_IDS: readonly FleetTalentBranchId[] = [
   "diplomacy",
 ];
 
-// A branch is bought in order, and its four steps cost 1, 2, 3 and 4 Honor.
 export const FLEET_TALENT_COSTS = [1, 2, 3, 4] as const;
 export const FLEET_TALENT_MAX_LEVEL = FLEET_TALENT_COSTS.length;
 
-// What the server side Talents change. The engine side ones live in the
-// hook below.
 export const FLEET_TALENT_COMMISSION_SCALE = 0.15;
 export const FLEET_TALENT_TREASURY_SHARE = 0.1;
 export const FLEET_TALENT_EXTRA_PARDON = 1;
 export const FLEET_TALENT_TRIBUTE_SCALE = 0.85;
 
-// What the Fleet Talents hook carries to a captain's own save.
 export const FLEET_TALENT_EXTRA_LOTS = 1;
 export const FLEET_TALENT_VAT_SCALE = 0.5;
 export const FLEET_TALENT_FORMATION_CUT = 0.15;
@@ -83,13 +66,11 @@ export function talentId(
   return `${branch}_${level}` as FleetTalentId;
 }
 
-// The Talent's own name, from the one table that names all twelve.
 export function talentName(id: FleetTalentId): Bilingual {
   const branch = FLEET_TALENT_BRANCHES[talentBranch(id)];
   return branch.talents[talentLevel(id) - 1];
 }
 
-// A Talent's Honor cost is its place in its branch.
 export function talentCost(id: FleetTalentId): number {
   return FLEET_TALENT_COSTS[talentLevel(id) - 1];
 }
@@ -101,8 +82,6 @@ export function hasFleetTalent(
   return talents.includes(id);
 }
 
-// The levels held in one branch, counting only the consecutive run from the
-// first, so a damaged list can never skip ahead.
 function branchLevels(
   talents: readonly FleetTalentId[],
   branch: FleetTalentBranchId,
@@ -115,7 +94,6 @@ function branchLevels(
   return level;
 }
 
-// The next Talent a branch can buy, or null once its capstone is held.
 export function nextTalentFor(
   talents: readonly FleetTalentId[],
   branch: FleetTalentBranchId,
@@ -124,8 +102,6 @@ export function nextTalentFor(
   return level >= FLEET_TALENT_MAX_LEVEL ? null : talentId(branch, level + 1);
 }
 
-// Every Talent the Council may vote for right now: the next step of each
-// branch that still has one.
 export function availableTalents(
   talents: readonly FleetTalentId[],
 ): FleetTalentId[] {
@@ -137,8 +113,6 @@ export function availableTalents(
   return out;
 }
 
-// Whether a Talent is exactly the next step of its branch: not yet bought,
-// and every earlier step held.
 export function talentPurchasable(
   talents: readonly FleetTalentId[],
   id: FleetTalentId,
@@ -149,8 +123,6 @@ export function talentPurchasable(
 type TalentRefusal =
   "unknown_talent" | "talent_owned" | "talent_locked" | "not_enough_honor";
 
-// Buys one Talent with Fleet Honor. Only the Council calls this, after the
-// votes are counted; the rules here are the same whenever it is called.
 export function buyFleetTalent(
   state: {
     outcome: unknown;
@@ -185,21 +157,22 @@ export function buyFleetTalent(
 // cast a vote that counts.
 export function fleetVoteWinner<T extends string>(
   votes: Readonly<Record<string, T>>,
-  captains: readonly { userId: string; role: string | null }[],
+  captains: readonly { userId: string; role: string | null; status?: string }[],
   hostId: string | null,
   open: (choice: T) => boolean,
 ): T | null {
   const tally = new Map<T, number>();
+  const voters = captains.filter((c) => c.status !== "laid_up");
   for (const [userId, choice] of Object.entries(votes)) {
-    if (!captains.some((c) => c.userId === userId) || !open(choice)) continue;
+    if (!voters.some((c) => c.userId === userId) || !open(choice)) continue;
     tally.set(choice, (tally.get(choice) ?? 0) + 1);
   }
   const best = Math.max(...tally.values());
   const tied = [...tally.keys()].filter((c) => tally.get(c) === best);
   const tieBreakers = [
-    captains.find((c) => c.role === "flagship")?.userId,
-    hostId,
-    ...captains.map((c) => c.userId),
+    voters.find((c) => c.role === "flagship")?.userId,
+    voters.find((c) => c.userId === hostId)?.userId,
+    ...voters.map((c) => c.userId),
   ];
   for (const userId of tieBreakers) {
     const vote = userId ? votes[userId] : undefined;
@@ -208,9 +181,6 @@ export function fleetVoteWinner<T extends string>(
   return tied[0] ?? null;
 }
 
-// The Talent the Council's votes buy. Votes for a Talent the branch cannot
-// buy yet, or that the fleet's Honor cannot pay for, are ignored, so a stale
-// or doctored vote can neither skip a step nor waste the ballot.
 export function councilWinner(
   votes: Readonly<Record<string, FleetTalentId>>,
   captains: readonly { userId: string; role: string | null }[],
@@ -226,9 +196,6 @@ export function councilWinner(
   );
 }
 
-// Counts the Council's votes, buys the winner, and clears the ballot. Only
-// the server calls this, as the room leaves the Sea Chart on the opening
-// round of a leg, with the harbor's host for the tie break.
 export function resolveFleetCouncil(
   state: {
     outcome: unknown;
@@ -258,16 +225,25 @@ export function resolveFleetCouncil(
   return bought.ok ? [bought.value] : [];
 }
 
-// The round the given leg opens on: round 1, then the round after the
-// previous leg's Assessment.
 export function fleetLegStartRound(difficulty: unknown, leg: number): number {
   if (leg <= 1) return 1;
   const rounds = horizonAssessmentRounds(difficulty);
   return (rounds[leg - 2] ?? 0) + 1;
 }
 
-// What one captain's save needs from the Fleet Talents for a round. Null
-// when the captain is not in the fleet.
+// A Council buys at most one step. Include the current leg only while
+// its ballot has yet to resolve, including the Shipyard before its chart.
+export function fleetCouncilsLeft(state: {
+  difficulty: unknown;
+  leg: number;
+  councilLeg: number;
+  outcome: unknown;
+}): number {
+  if (state.outcome) return 0;
+  const future = horizonAssessmentRounds(state.difficulty).length - state.leg;
+  return future + Number(state.leg > 1 && state.councilLeg === state.leg);
+}
+
 export type FleetTalentEffects = {
   round: number;
   // Commerce I: one extra cargo lot.
@@ -320,8 +296,6 @@ export function fleetTalentEffects(
   };
 }
 
-// Whether the save's hook still lacks this round's Talents, without changing
-// anything, so a screen can ask before it writes.
 export function fleetTalentNeeded(
   state: GameState,
   effects: FleetTalentEffects,
@@ -341,41 +315,14 @@ export function fleetTalentNeeded(
   );
 }
 
-// Writes the round's Talents onto the save. Keeping the same hook object
-// when nothing changed lets a caller apply this on every render without
-// writing.
 export function applyFleetTalentEffects(
   state: GameState,
   effects: FleetTalentEffects,
 ): void {
-  if (state.mode !== "horizon") return;
-  const before = state.fleetTalents;
-  const same =
-    !!before &&
-    before.epoch === state.voyageEpoch &&
-    before.round === effects.round &&
-    before.extraCargoLots === effects.extraCargoLots &&
-    before.vatScale === effects.vatScale &&
-    before.formationCut === effects.formationCut &&
-    before.freightFloor === effects.freightFloor &&
-    before.raidWard === effects.raidWard &&
-    before.edictScale === effects.edictScale;
-  if (same) return;
-  state.fleetTalents = {
-    epoch: state.voyageEpoch,
-    round: effects.round,
-    extraCargoLots: effects.extraCargoLots,
-    vatScale: effects.vatScale,
-    formationCut: effects.formationCut,
-    freightFloor: effects.freightFloor,
-    raidWard: effects.raidWard,
-    edictScale: effects.edictScale,
-  };
+  if (!fleetTalentNeeded(state, effects)) return;
+  state.fleetTalents = { epoch: state.voyageEpoch, ...effects };
 }
 
-// Reads a stored Talent list defensively. A branch only counts its
-// consecutive run from the first step, so a damaged row can never hold a
-// capstone without the steps below it.
 export function normalizeFleetTalents(raw: unknown): FleetTalentId[] {
   if (!Array.isArray(raw)) return [];
   const out: FleetTalentId[] = [];
@@ -389,8 +336,6 @@ export function normalizeFleetTalents(raw: unknown): FleetTalentId[] {
   return out;
 }
 
-// Reads a Council ballot defensively: only captains of this fleet, and only
-// a Talent their branch can buy next.
 export function normalizeFleetVotes(
   raw: unknown,
   captains: readonly { userId: string }[],

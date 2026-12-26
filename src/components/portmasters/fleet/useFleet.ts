@@ -1,10 +1,5 @@
 "use client";
 
-// The client's view of the fleet: whether Fleet is switched on,
-// whether this harbor is chartered, the shared fleet state, and the Fleet
-// log of events received this session. Talks only to the Fleet socket
-// events (src/server/realtime/fleet.ts) and asks nothing of a harbor that
-// cannot sail as a fleet, so an ordinary harbor never sends a Fleet event.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import {
@@ -13,7 +8,8 @@ import {
   normalizeFleetState,
   rememberFleetFormation,
   rememberFleetVerdicts,
-  type FleetEvent,
+  type FleetAdvanceFields,
+  type FleetDebits,
   type FleetRoleId,
   type FleetRoleMap,
   type FleetState,
@@ -31,8 +27,6 @@ function fetchFleetEnabled(): Promise<boolean> {
   return enabledRequest;
 }
 
-// Whether this harbor could sail as a fleet: the server's switch, asked only
-// where the answer matters. False until it is known.
 export function useFleetEnabled(eligible: boolean): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
@@ -48,68 +42,76 @@ export function useFleetEnabled(eligible: boolean): boolean {
   return eligible && enabled;
 }
 
-const FEED_LIMIT = 50;
-
 type FleetView = {
   enabled: boolean;
   chartered: boolean;
   state: FleetState | null;
-  // What the fleet owes at this leg's Assessment, as the server
-  // reckons it from every captain's own share; null when unknown or over.
   due: number | null;
-  // Newest first.
-  feed: FleetEvent[];
   error: string | null;
   charter: () => void;
   deposit: (amount: number, purse: number) => void;
-  // Reports this captain's own shortfall for the round's bills.
   reportBills: (round: number, epoch: number, shortfall: number) => void;
-  // Reports this captain's course for the round while on the Sea
-  // Chart, so the server can settle the fleet's Formation at Set Sail.
   reportCourse: (round: number, epoch: number, port: string) => void;
-  // The roles claimed before the voyage, by user id, and the two
-  // actions that change them: claim or release a role, and give this leg's
-  // Fleet Order (Open the Stores names the captain whose wages it pays).
   roles: FleetRoleMap;
   claimRole: (role: FleetRoleId | null) => void;
   giveOrder: (target?: string) => void;
-  // The Ensign set for the voyage (0 for none), the highest one
-  // the host's record has opened on this tier, and the host's one action.
   ensign: number;
   ensignsUnlocked: number;
   setEnsign: (ensign: number) => void;
-  // The Red Sails: the Warship's hunt, a bounty any captain may
-  // pay, and the Warship's report of the escort it hired this round.
   hunt: () => void;
   bounty: () => void;
   reportEscort: (round: number, port: string) => void;
-  // Delivers goods to a Grand Commission during the Trade
-  // Transaction. The delivering client takes them from its own hold when the
-  // server confirms with fleet:delivered.
   deliver: (commissionId: string, item: string, units: number) => void;
-  // Votes for a Talent at the Fleet Council, while the room is
-  // on the Sea Chart of a leg's opening round.
   vote: (talent: FleetTalentId) => void;
-  // Answers this leg's Fleet Tiding, claims the volunteer's
-  // place, and delivers goods to the Imperial Audience's Levy. The Levy's
-  // goods leave the captain's own hold when fleet:levied arrives.
   voteTiding: (option: FleetTidingOptionId) => void;
   volunteerTiding: () => void;
   deliverLevy: (item: string, units: number) => void;
-  // Where the room's synchronized checkpoint stands, from the
-  // ready updates every captain already receives; null until one arrives.
   checkpoint: { round: number; phase: string } | null;
   clearError: () => void;
 };
+
+// A stale roster can still say "sailing" just after a layup. Only the
+// shared verdict opening another leg makes this Shipyard a rejoin point.
+export function fleetRejoinRound(
+  checkpoint: FleetView["checkpoint"],
+  downRound: number,
+  settled: FleetState["settled"] | undefined,
+): number | null {
+  if (checkpoint?.phase !== "4" || checkpoint.round < downRound) return null;
+  const verdict = settled?.find((v) => v.round === checkpoint.round);
+  return verdict?.assessment && !verdict.assessment.final && !verdict.outcome
+    ? checkpoint.round
+    : null;
+}
+
+// A laid-up captain stays on the same round until rejoining, so the
+// round-change request alone cannot recover a missed Assessment broadcast.
+export function fleetStateNeeded(
+  awaitingState: boolean,
+  settled: FleetState["settled"] | undefined,
+  lastAdvance?: FleetAdvanceFields,
+  formationRound = 0,
+) {
+  const verdict = lastAdvance?.fleet;
+  return (
+    awaitingState ||
+    (lastAdvance?.fleetFormation?.round ?? 0) > formationRound ||
+    (!!verdict && !settled?.some((v) => v.round === verdict.round))
+  );
+}
 
 export function useFleet(
   socket: Socket | null,
   roomId: string,
   eligible: boolean,
+  isHost: boolean,
   started: boolean,
   round: number,
-  onDeposited: (amount: number) => void,
-  onDelivered: (item: string, units: number) => void,
+  epoch: number,
+  sequence: number,
+  revision: number,
+  flush: () => Promise<void>,
+  onDebits: (debits: FleetDebits) => void,
 ): FleetView {
   const enabled = useFleetEnabled(eligible);
   const [chartered, setChartered] = useState(false);
@@ -122,39 +124,43 @@ export function useFleet(
     round: number;
     phase: string;
   } | null>(null);
-  const [feed, setFeed] = useState<FleetEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const onDepositedRef = useRef(onDeposited);
+  const onDebitsRef = useRef(onDebits);
   useEffect(() => {
-    onDepositedRef.current = onDeposited;
-  }, [onDeposited]);
-  const onDeliveredRef = useRef(onDelivered);
-  useEffect(() => {
-    onDeliveredRef.current = onDelivered;
-  }, [onDelivered]);
+    onDebitsRef.current = onDebits;
+  }, [onDebits]);
 
   // Subscribes once Fleet is on for an eligible harbor, and asks again when
   // the voyage starts, which is when the server creates the fleet state.
   useEffect(() => {
     if (!socket || !enabled || !eligible) return;
+    let awaitingState = true;
+    let snapshot: FleetState | null = null;
     const onState = (data: {
       roomId: string;
+      voyageEpoch: number;
       chartered?: boolean;
       state?: unknown;
-      events?: FleetEvent[];
       due?: unknown;
       roles?: unknown;
       ensign?: unknown;
       ensignsUnlocked?: unknown;
+      debits?: FleetDebits;
     }) => {
-      if (data.roomId !== roomId) return;
+      // A restart keeps the harbor but replaces its charter. A delayed
+      // broadcast must not apply the previous Ensign or end the new request.
+      if (data.roomId !== roomId || data.voyageEpoch !== epoch) return;
+      awaitingState = false;
+      if (data.debits) onDebitsRef.current(data.debits);
       setChartered(data.chartered === true);
       const next = normalizeFleetState(data.state);
+      snapshot = next;
       setState(next);
       setDue(typeof data.due === "number" ? data.due : null);
       // The claims before the voyage, and the roster once it has
       // begun; a reply that carries neither leaves the last known map.
       if (data.roles !== undefined) setRoles(normalizeFleetRoleMap(data.roles));
+      else if (!data.chartered) setRoles({});
       // The voyage's Ensign and, before the voyage, the highest
       // one the host may set. A reply that carries neither leaves the last
       // known pair alone.
@@ -164,57 +170,55 @@ export function useFleet(
         setEnsignsUnlocked(normalizeFleetEnsign(data.ensignsUnlocked));
       // So a captain who missed a verdict's phase advance can
       // still apply it when they catch up (see usePhaseSync).
-      rememberFleetVerdicts(roomId, next?.settled ?? []);
+      rememberFleetVerdicts(roomId, next?.settled ?? [], epoch);
       // Same for the round's Formation: a captain who missed the
       // advance out of the Sea Chart still sets it when they catch up.
-      rememberFleetFormation(roomId, next?.formation ?? null);
-      // The stored log is the Fleet log, so it survives a reload.
-      // Events that arrive without a fleet state (a roster reply) still join
-      // the live feed as before.
-      const events = Array.isArray(data.events) ? data.events : [];
-      if (next) setFeed([...next.log].reverse());
-      else if (events.length)
-        setFeed((prev) =>
-          [...events].reverse().concat(prev).slice(0, FEED_LIMIT),
-        );
+      rememberFleetFormation(roomId, next?.formation ?? null, epoch);
     };
     const onError = (data: { roomId: string; code?: string }) => {
       if (data.roomId === roomId) setError(data.code ?? "unknown");
     };
-    const onDepositedEvent = (data: { roomId: string; amount?: number }) => {
-      if (data.roomId === roomId && typeof data.amount === "number")
-        onDepositedRef.current(data.amount);
+    const onReceipt = (data: { roomId: string; debits?: FleetDebits }) => {
+      if (data.roomId === roomId && data.debits)
+        onDebitsRef.current(data.debits);
     };
-    // The server has recorded this captain's commission or
-    // Levy delivery, so the goods leave their own hold now.
-    const onGoodsLeftEvent = (data: {
-      roomId: string;
-      item?: unknown;
-      units?: unknown;
-    }) => {
-      if (
-        data.roomId === roomId &&
-        typeof data.item === "string" &&
-        typeof data.units === "number" &&
-        Number.isInteger(data.units) &&
-        data.units > 0
-      )
-        onDeliveredRef.current(data.item, data.units);
+    const request = () => {
+      awaitingState = true;
+      socket.emit("fleet:state", { roomId });
     };
-    // Asked on every reconnect too, so a dropped captain catches up.
-    const request = () => socket.emit("fleet:state", { roomId });
     socket.on("fleet:state", onState);
     socket.on("fleet:error", onError);
-    socket.on("fleet:deposited", onDepositedEvent);
-    socket.on("fleet:delivered", onGoodsLeftEvent);
-    socket.on("fleet:levied", onGoodsLeftEvent);
+    socket.on("fleet:deposited", onReceipt);
+    socket.on("fleet:delivered", onReceipt);
+    socket.on("fleet:levied", onReceipt);
+    socket.on("fleet:refunded", onReceipt);
     socket.on("connect", request);
     const onReadyUpdate = (data: {
       roomId: string;
+      voyageEpoch: number;
       round?: unknown;
       phase?: unknown;
+      lastAdvance?: FleetAdvanceFields;
     }) => {
-      if (data.roomId !== roomId || typeof data.round !== "number") return;
+      if (
+        data.roomId !== roomId ||
+        data.voyageEpoch !== epoch ||
+        typeof data.round !== "number"
+      )
+        return;
+      // A socket can connect before the server has verified room membership.
+      // Its first request is then ignored. The checkpoint confirms we joined,
+      // and later heartbeats can recover a lost reply without polling a synced fleet.
+      // A missed chart broadcast also drops the newly resolved Council and Tiding.
+      if (
+        fleetStateNeeded(
+          awaitingState,
+          snapshot?.settled,
+          data.lastAdvance,
+          snapshot?.formation?.round,
+        )
+      )
+        request();
       setCheckpoint({ round: data.round, phase: String(data.phase) });
     };
     socket.on("phase:ready_update", onReadyUpdate);
@@ -222,29 +226,40 @@ export function useFleet(
     return () => {
       socket.off("fleet:state", onState);
       socket.off("fleet:error", onError);
-      socket.off("fleet:deposited", onDepositedEvent);
-      socket.off("fleet:delivered", onGoodsLeftEvent);
-      socket.off("fleet:levied", onGoodsLeftEvent);
+      socket.off("fleet:deposited", onReceipt);
+      socket.off("fleet:delivered", onReceipt);
+      socket.off("fleet:levied", onReceipt);
+      socket.off("fleet:refunded", onReceipt);
       socket.off("connect", request);
       socket.off("phase:ready_update", onReadyUpdate);
     };
+    // A new host needs their own Ensign unlocks even if the departing
+    // captain held no role and the roster itself did not change.
     // Asked again each round, once the captains' saves have caught up with
     // the last verdict, so the bar's figure is the new leg's.
-  }, [socket, enabled, eligible, roomId, started, round]);
+  }, [socket, enabled, eligible, roomId, isHost, started, round, epoch]);
 
-  const charter = useCallback(() => {
-    if (!socket) return;
-    setError(null);
-    socket.emit("fleet:charter", { roomId });
-  }, [socket, roomId]);
-
-  const deposit = useCallback(
-    (amount: number, purse: number) => {
+  const play = useCallback(
+    (event: string, fields: Record<string, unknown> = {}) => {
       if (!socket) return;
       setError(null);
-      socket.emit("fleet:deposit", { roomId, amount, purse });
+      socket.emit(event, { roomId, epoch, round, ...fields });
     },
-    [socket, roomId],
+    [socket, roomId, epoch, round],
+  );
+  const charter = useCallback(() => play("fleet:charter"), [play]);
+  // A purchase, order or other action may have changed the purse or hold
+  // since autosave. Spend only after that save, using its transfer sequence.
+  const transfer = useCallback(
+    (event: string, fields: Record<string, unknown>) => {
+      void flush().then(() => play(event, { ...fields, sequence, revision }));
+    },
+    [flush, play, sequence, revision],
+  );
+  const deposit = useCallback(
+    (amount: number, purse: number) =>
+      transfer("fleet:deposit", { amount, purse }),
+    [transfer],
   );
 
   const reportBills = useCallback(
@@ -264,92 +279,52 @@ export function useFleet(
   );
 
   const claimRole = useCallback(
-    (role: FleetRoleId | null) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:role", { roomId, role });
-    },
-    [socket, roomId],
+    (role: FleetRoleId | null) => play("fleet:role", { role }),
+    [play],
   );
 
   const giveOrder = useCallback(
     (target?: string) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:order", { roomId, ...(target ? { target } : {}) });
+      // A Scout's last course or Temple choice can close the reroll.
+      void flush().then(() => play("fleet:order", { target }));
     },
-    [socket, roomId],
+    [flush, play],
   );
 
   const setEnsign = useCallback(
-    (value: number) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:ensign", { roomId, ensign: value });
-    },
-    [socket, roomId],
+    (ensign: number) => play("fleet:ensign", { ensign }),
+    [play],
   );
 
-  const hunt = useCallback(() => {
-    if (!socket) return;
-    setError(null);
-    socket.emit("fleet:hunt", { roomId });
-  }, [socket, roomId]);
-
-  const bounty = useCallback(() => {
-    if (!socket) return;
-    setError(null);
-    socket.emit("fleet:bounty", { roomId });
-  }, [socket, roomId]);
-
+  const hunt = useCallback(() => play("fleet:hunt"), [play]);
+  const bounty = useCallback(() => play("fleet:bounty"), [play]);
   const reportEscort = useCallback(
     (round: number, port: string) => {
-      if (!socket) return;
-      socket.emit("fleet:escort", { roomId, round, port });
+      // The FleetLayer effect runs before the parent session effect records
+      // the new save. Flush it immediately after both effects have run.
+      void Promise.resolve()
+        .then(flush)
+        .then(() => play("fleet:escort", { round, port }));
     },
-    [socket, roomId],
+    [flush, play],
   );
-
   const deliver = useCallback(
-    (commissionId: string, item: string, units: number) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:deliver", { roomId, commissionId, item, units });
-    },
-    [socket, roomId],
+    (commissionId: string, item: string, units: number) =>
+      transfer("fleet:deliver", { commissionId, item, units }),
+    [transfer],
   );
-
   const vote = useCallback(
-    (talent: FleetTalentId) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:vote", { roomId, talent });
-    },
-    [socket, roomId],
+    (talent: FleetTalentId) => play("fleet:vote", { talent }),
+    [play],
   );
-
   const voteTiding = useCallback(
-    (option: FleetTidingOptionId) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:tiding", { roomId, option });
-    },
-    [socket, roomId],
+    (option: FleetTidingOptionId) => play("fleet:tiding", { option }),
+    [play],
   );
-
-  const volunteerTiding = useCallback(() => {
-    if (!socket) return;
-    setError(null);
-    socket.emit("fleet:volunteer", { roomId });
-  }, [socket, roomId]);
-
+  const volunteerTiding = useCallback(() => play("fleet:volunteer"), [play]);
   const deliverLevy = useCallback(
-    (item: string, units: number) => {
-      if (!socket) return;
-      setError(null);
-      socket.emit("fleet:levy", { roomId, item, units });
-    },
-    [socket, roomId],
+    (item: string, units: number) => transfer("fleet:levy", { item, units }),
+    [transfer],
   );
 
   const clearError = useCallback(() => setError(null), []);
@@ -359,7 +334,6 @@ export function useFleet(
     chartered,
     state,
     due,
-    feed,
     error,
     charter,
     deposit,

@@ -15,14 +15,8 @@ import { cn } from "@/lib/utils";
 import { OneOf, Pick, Picks } from "./Picks";
 import { Pill } from "./shared";
 import { Term } from "./Term";
+import { Picto } from "./Picto";
 
-// The Captain Origins shown before a voyage begins: on the
-// Welcome screen in a room, and in the Sail Alone window. One card tells the
-// story of one captain, and the tray under it holds them all by name. Pressing
-// an origin the captain's Renown has not reached opens its card without
-// choosing it, so what Renown leads to can still be read. The purse on the
-// card is the one the voyage will actually open with, so an origin that costs
-// or lends Gold is never a surprise after the first round.
 export function OriginPicker({
   selected,
   onSelect,
@@ -34,10 +28,7 @@ export function OriginPicker({
   selected: OriginId | null;
   onSelect: (id: OriginId) => void;
   renownLevel: number;
-  // The captain's starting Gold before the origin's own adjustment.
   funds: number;
-  // Whether this harbor may sail as a fleet, where a few rules read
-  // differently. Never true while the server has Fleet switched off.
   fleet?: boolean;
   className?: string;
 }) {
@@ -67,7 +58,7 @@ export function OriginPicker({
           return (
             <div key={o.id} className="pm-origin-card">
               <span className="pm-icon" data-tone="gold" aria-hidden>
-                {o.icon}
+                <Picto glyph={o.icon} />
               </span>
               <div className="min-w-0">
                 <strong className="pm-serif pm-wrap block text-lg leading-tight font-semibold">
@@ -114,7 +105,6 @@ export function OriginPicker({
             <Pick
               key={o.id}
               icon={o.icon}
-              // The card says the full name. "The" twelve times over is noise.
               name={tn(o, "name", locale).replace(/^The /, "")}
               detail={
                 locked && (

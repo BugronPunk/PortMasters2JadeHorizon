@@ -1,17 +1,13 @@
 "use client";
 
 import type { Socket } from "socket.io-client";
-import { ChevronLeft, Loader2, MessageCircle } from "lucide-react";
+import { ChevronLeft, MessageCircle } from "lucide-react";
 import type { ChatMessage, PublicUser } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { ChatPanel } from "./ChatPanel";
 import { Avatar, EmptyState } from "./shared";
 
-/**
- * Private messages, in the lobby and aboard a voyage: a list of captains to
- * write to, or the conversation with the one who was picked.
- */
 export function DirectMessages({
   socket,
   me,
@@ -29,7 +25,6 @@ export function DirectMessages({
   history: ChatMessage[];
   loading?: boolean;
   candidates: PublicUser[];
-  // Captains whose message has not been opened yet.
   unread?: ReadonlySet<string>;
   onPick: (user: PublicUser) => void;
   onClear: () => void;
@@ -54,22 +49,17 @@ export function DirectMessages({
             <ChevronLeft /> {zh ? "更换" : "Switch"}
           </Button>
         </div>
-        {loading ? (
-          <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-            {zh ? "加载中…" : "Loading…"}
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1">
-            <ChatPanel
-              socket={socket}
-              me={me}
-              mode="dm"
-              other={target}
-              initialMessages={history}
-            />
-          </div>
-        )}
+        <div className="min-h-0 flex-1">
+          <ChatPanel
+            key={target.id}
+            socket={socket}
+            me={me}
+            mode="dm"
+            other={target}
+            loading={loading}
+            initialMessages={history}
+          />
+        </div>
       </div>
     );
   }

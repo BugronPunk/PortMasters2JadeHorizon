@@ -1,20 +1,11 @@
-// Game engine public entry point (barrel). Import from here rather than from
-// ./engine/* modules unless you are inside ./engine/.
-//
-// The engine lives in ./engine/*, one module per subsystem. Dependency flow
-// is one way: core has no dependencies; pricing builds on core; market on
-// core and pricing; orders and plan on those; workers, barter, pirates and
-// aid are leaves; horizon imports only core and the content tables, and
-// never another subsystem, since pricing, market, orders, workers, boons and
-// pirates all read activeChartTrait from it; lifecycle sits on top and is
-// imported by nothing else.
-
 // Primitives
 export {
   activeEdict,
   canPay,
   fleetEscortCoversPort,
   fleetEscortNear,
+  fleetFreeBoonReroll,
+  fleetSkipPurchase,
   getOwnedAmount,
   hasCurio,
   hasModule,
@@ -96,12 +87,15 @@ export {
 } from "./engine/barter";
 
 // Artisans
+export { canCraft } from "./constants";
 export {
   assignTask,
+  kilnDoubleChance,
   fireWorker,
   hireWorker,
   payMaintenance,
   payWages,
+  batchSize,
   processProduction,
 } from "./engine/workers";
 
@@ -136,7 +130,9 @@ export {
   escortAvailable,
   escortCost,
   hireEscort,
+  quietCrossingGold,
   raidChance,
+  raidProtection,
   raidRisk,
   raidsTwice,
   raidOutcome,
@@ -153,9 +149,9 @@ export {
   TEMPLE_SHED_COST,
   UNDER_WATCH_SCALE,
   activeChartTrait,
-  arrearsDue,
   assessmentDues,
   assessmentGoldNeeded,
+  assessmentPreview,
   assessorPortForLeg,
   chartLeads,
   chartNewPortsForLeg,
@@ -170,8 +166,10 @@ export {
   demandScale,
   describeDemand,
   describeDues,
+  describeEdict,
   dragonKingDue,
   ensureChart,
+  impoundsOnFail,
   isAssessmentChartRound,
   nextAssessment,
   openTerms,
@@ -196,7 +194,6 @@ export {
 // Captain Origins
 export {
   PILGRIM_CURIO_CHOICES,
-  PRINCE_CURIOS,
   applyOrigin,
   originGoldDelta,
 } from "./engine/origins";
@@ -228,7 +225,6 @@ export {
   finishOriginDraft,
   finishSettlement,
   merchantRatingForScore,
-  nextPhase,
   phaseLabel,
   phaseLabelFor,
   restartGame,

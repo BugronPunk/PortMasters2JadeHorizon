@@ -1,10 +1,6 @@
 "use client";
 
-// The Daily Voyage's ending card. It reads the day's board
-// from the API, so it shows how the captains this account has sailed with
-// did on the same waters. The conclusion writes the final row a moment
-// after the endgame screen appears, so the panel refreshes while it stays
-// open rather than pinning the first, still live, reading.
+// Standings can arrive after this screen opens.
 import { useEffect, useState } from "react";
 import { api, type DailyResponse } from "@/lib/api";
 import { difficultyConfig } from "@/lib/game/difficulty";
@@ -14,7 +10,7 @@ import { useLocale, tn } from "@/lib/i18n";
 import { DailyBoard } from "../DailyBoard";
 import { Notice } from "../shared";
 
-export function DailyResultPanel() {
+export function DailyResultPanel({ dayKey }: { dayKey: string }) {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const [daily, setDaily] = useState<DailyResponse | null>(null);
@@ -24,7 +20,7 @@ export function DailyResultPanel() {
     let alive = true;
     const load = () => {
       api
-        .getDaily()
+        .getDaily(dayKey)
         .then((data) => {
           if (alive) {
             setDaily(data);
@@ -41,15 +37,15 @@ export function DailyResultPanel() {
       alive = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [dayKey]);
 
-  if (!daily) {
+  if (daily?.dayKey !== dayKey) {
     if (!loadFailed) return null;
     return (
       <Notice tone="amber">
         {zh
           ? "暂时无法载入每日航程榜单。"
-          : "Could not load today's Daily Voyage standings right now."}
+          : "Could not load this Daily Voyage's standings right now."}
       </Notice>
     );
   }
@@ -58,7 +54,9 @@ export function DailyResultPanel() {
   const originObj = ORIGINS.find((o) => o.id === daily.origin.id);
   const originName = originObj
     ? tn(originObj, "name", locale)
-    : daily.origin.name;
+    : zh
+      ? "未知出身"
+      : "Unknown Origin";
   return (
     <section data-daily-results className="pm-card text-left" data-tone="gold">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -74,7 +72,7 @@ export function DailyResultPanel() {
       <p className="pm-wrap text-sm text-muted-foreground">
         {!mine ? (
           zh ? (
-            "今日成绩尚在统计中。"
+            "本次航程成绩尚在统计中。"
           ) : (
             "The day's result is still being written."
           )

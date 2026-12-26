@@ -1,23 +1,20 @@
-// The Almanac: the captain's account wide book of everything the voyage can
-// show. Renown also reveals the book's pages. Each entry has an unlock level,
-// is marked seen the first time it is offered, and used the first time it is
-// chosen. The catalogue is built from the same content tables the engine
-// reads.
-//
-// Pure: both the engine (content gating) and the server (merging
-// discoveries) import it.
 import {
   BOONS,
+  BROKERS_FAVOR_UNLOCK_LEVEL,
   CURIOS,
   MODULES,
   ORIGINS,
   originSummary,
+  PORT_NAMES_ZH,
   PORTS_TIER0,
   PORTS_TIER1,
   PORTS_TIER2,
 } from "./constants";
-import { TIDINGS } from "./tidings";
+import { moduleUnlockLevel } from "./pools";
+import { pendingTiding, TIDINGS, tidingText, tidingTitle } from "./tidings";
 import { CHART_TRAIT_INFO, STANDING_TRAITS, type GameState } from "./types";
+
+export { moduleUnlockLevel };
 
 export type AlmanacType =
   "boon" | "module" | "curio" | "port" | "tiding" | "origin";
@@ -29,48 +26,20 @@ export type AlmanacEntry = {
   name: string;
   icon: string;
   summary: string;
-  // The same page in Chinese, for ports whose summary is
-  // written here rather than lifted from a content table.
   summaryZh?: string;
-  // The Renown level this page opens at.
   unlockLevel: number;
 };
 
-// The unlock ladder
-// Renown 1 opens eight curios, twelve Tidings, every boon, and every module
-// except those held back below. The rest of the book opens a little at a time
-// all the way up: an origin at each even level to 20, a curio at each odd level
-// from 7 to 19, and modules and Tidings in between, so no level passes without
-// something new until the last origin.
-const HELD_BACK_MODULES: Record<string, number> = {
-  salvage_crane: 2,
-  smugglers_hold: 4,
-  tax_evasion: 4,
-  mulberry_deck: 8,
-  family_quarters: 12,
-  watertight_bulkheads: 16,
-};
-
-export function moduleUnlockLevel(id: string): number {
-  return HELD_BACK_MODULES[id] ?? 1;
-}
-
-// Curios are counted in table order: the first eight are open at Renown 1,
-// the next four at 3, four more at 5, and the rest one at a time, at every
-// second level from 7.
+// Curio unlocks follow catalog order. Append new entries to preserve existing levels.
 export function curioUnlockLevel(id: string): number {
   const idx = CURIOS.findIndex((c) => c.id === id);
-  if (idx < 0) return 1;
   if (idx < 8) return 1;
   if (idx < 12) return 3;
   if (idx < 16) return 5;
   return 7 + 2 * (idx - 16);
 }
 
-// Tidings are counted by position within their leg: the first four stories
-// of every leg open at Renown 1, the next two at 3, two more at 6, and the
-// last two one at a time, at 10 and 14. With ten stories per leg that is
-// twelve, six, six, three and three across the whole book.
+// Tiding unlocks follow story order within each leg.
 export function tidingUnlockLevel(id: string): number {
   const tiding = TIDINGS.find((t) => t.id === id);
   if (!tiding) return 1;
@@ -83,7 +52,6 @@ export function tidingUnlockLevel(id: string): number {
   return idx < 9 ? 10 : 14;
 }
 
-// The catalogue
 const PORT_TIER_LABELS = ["Home waters", "Outer islands", "Far waters"];
 const PORT_TIER_LABELS_ZH = ["近海", "外岛", "远海"];
 
@@ -176,7 +144,6 @@ export const ALMANAC_TYPE_LABEL: Record<AlmanacType, string> = {
   origin: "Captain Origins",
 };
 
-// The same labels in Chinese, for the harbor's other tongue.
 export const ALMANAC_TYPE_LABEL_ZH: Record<AlmanacType, string> = {
   curio: "玉制珍玩",
   boon: "福缘",
@@ -186,10 +153,8 @@ export const ALMANAC_TYPE_LABEL_ZH: Record<AlmanacType, string> = {
   origin: "船长出身",
 };
 
-// What a blank, not yet discovered page says, kept per type so a captain
-// knows what they are looking for.
 export const ALMANAC_HINT: Record<AlmanacType, string> = {
-  curio: "Pass an Imperial Assessment to be offered a Jade Curio.",
+  curio: "Pass an Assessment before the final leg, or visit a Temple.",
   boon: "Draft a boon at the start of a round.",
   module: "Draft a ship module at the Shipyard.",
   port: "Chart a course on the Sea Chart.",
@@ -197,27 +162,54 @@ export const ALMANAC_HINT: Record<AlmanacType, string> = {
   origin: "Pick a Captain Origin before setting sail.",
 };
 
-// The same hints in Chinese.
 export const ALMANAC_HINT_ZH: Record<AlmanacType, string> = {
-  curio: "通过一次朝廷考核，即可获赠一件玉制珍玩。",
+  curio: "在最后一个航段前通过朝廷考核，或前往庙宇。",
   boon: "每回合开始时抽取一份福缘。",
   module: "在船坞抽取一件船只模块。",
   port: "在海图上规划航线。",
   tiding: "选择一处带有见闻标记的航点。",
-  origin: "启航前选择一位船长出身。",
+  origin: "启航前选择一种船长出身。",
 };
 
-const ALMANAC_KEY_SET = new Set(ALMANAC_ENTRIES.map((e) => e.key));
+const catalog = new Map(ALMANAC_ENTRIES.map((entry) => [entry.key, entry]));
+
+export function almanacText(key: string, locale: "en" | "zh") {
+  const entry = catalog.get(key);
+  if (entry && locale === "en")
+    return { name: entry.name, summary: entry.summary };
+  if (entry) {
+    const { type, id } = entry;
+    if (type === "port" && PORT_NAMES_ZH[id] && entry.summaryZh)
+      return { name: PORT_NAMES_ZH[id], summary: entry.summaryZh };
+    if (type === "origin") {
+      const origin = ORIGINS.find((o) => o.id === id);
+      if (origin?.nameZh)
+        return { name: origin.nameZh, summary: originSummary(origin, "zh") };
+    } else if (type === "tiding") {
+      const t = TIDINGS.find((t) => t.id === id);
+      if (t)
+        return { name: tidingTitle(t, "zh"), summary: tidingText(t, "zh") };
+    } else if (type !== "port") {
+      const effects =
+        type === "boon" ? BOONS : type === "module" ? MODULES : CURIOS;
+      const effect = effects.find((e) => e.id === id);
+      if (effect?.nameZh && effect.descZh)
+        return { name: effect.nameZh, summary: effect.descZh };
+    }
+  }
+  return locale === "zh"
+    ? { name: "未知条目", summary: "当前版本暂无此条目的说明。" }
+    : { name: "Unknown entry", summary: "No description in this version." };
+}
 
 export function almanacKey(type: AlmanacType, id: string): string {
   return `${type}:${id}`;
 }
 
 export function isKnownAlmanacKey(key: unknown): key is string {
-  return typeof key === "string" && ALMANAC_KEY_SET.has(key);
+  return typeof key === "string" && catalog.has(key);
 }
 
-// Stored progress
 type AlmanacState = { seen: string[]; used: string[] };
 
 const asKeyList = (value: unknown): string[] =>
@@ -225,9 +217,6 @@ const asKeyList = (value: unknown): string[] =>
     ? [...new Set(value.filter(isKnownAlmanacKey))].sort()
     : [];
 
-// Deliberately tolerant: this parses a JSON column written by older
-// versions, so anything malformed reads as an empty book rather than
-// throwing inside a save or a voyage conclusion.
 export function parseAlmanac(raw: string | null | undefined): AlmanacState {
   if (!raw) return { seen: [], used: [] };
   try {
@@ -241,18 +230,12 @@ export function parseAlmanac(raw: string | null | undefined): AlmanacState {
   }
 }
 
-// Merges a delta into the stored book and returns the JSON string the
-// CaptainLegacy column holds. Used is a subset of seen by construction, but
-// both are merged independently so a caller that only knows one of them
-// cannot widen what the other contains.
 export function mergeAlmanac(
   raw: string | null | undefined,
   seen: unknown,
   used: unknown,
 ): string {
-  const prior = parseAlmanac(raw);
-  const nextSeen = new Set(prior.seen);
-  const nextUsed = new Set(prior.used);
+  const { seen: nextSeen, used: nextUsed } = almanacProgress(raw);
   for (const key of asKeyList(seen)) nextSeen.add(key);
   for (const key of asKeyList(used)) {
     nextSeen.add(key);
@@ -264,12 +247,6 @@ export function mergeAlmanac(
   });
 }
 
-// Discoveries from a game state
-// Everything offered (seen) and everything actually chosen (used) that can
-// be read from one save. The client posts this after each change and the
-// server merges it, which is what lets an offer that vanished from the
-// screen still be remembered. Fields a classic voyage never carries simply
-// contribute nothing.
 export function discoveriesFromGameState(state: GameState): {
   seen: string[];
   used: string[];
@@ -281,18 +258,31 @@ export function discoveriesFromGameState(state: GameState): {
   };
 
   for (const b of state.boonChoices ?? []) add(seen, "boon", b.id);
-  add(seen, "boon", state.activeBoonId);
-  if (state.activeBoonId) add(used, "boon", state.activeBoonId);
+  // The Wind Keeper's previous pick still appears on the next round's chart.
+  for (const id of [state.activeBoonId, state.windBoonId]) {
+    add(seen, "boon", id);
+    add(used, "boon", id);
+  }
 
   for (const m of state._draftChoices ?? []) add(seen, "module", m.id);
   add(seen, "module", state._newModule?.id);
+  // A confirmed fitting can be replaced before its discovery reaches the server.
+  for (const id of state._draftTaken ?? []) {
+    add(seen, "module", id);
+    add(used, "module", id);
+  }
   for (const m of state.equippedModules ?? []) {
     add(seen, "module", m.id);
     add(used, "module", m.id);
   }
 
   for (const id of state.curioChoices ?? []) add(seen, "curio", id);
-  for (const id of state.templeCurioChoices ?? []) add(seen, "curio", id);
+  // The chart shows port names in advance, but the story opens only when
+  // a port is chosen, and its Temple tray waits for the answer.
+  const story = pendingTiding(state);
+  if (story) add(seen, "tiding", story.id);
+  else if (state.phase !== "chart" || state.portOfCall)
+    for (const id of state.templeCurioChoices ?? []) add(seen, "curio", id);
   for (const id of state.curios ?? []) {
     add(seen, "curio", id);
     add(used, "curio", id);
@@ -300,7 +290,6 @@ export function discoveriesFromGameState(state: GameState): {
 
   for (const card of state.chart?.columns.flat() ?? []) {
     add(seen, "port", card.port);
-    if (card.tiding) add(seen, "tiding", card.tiding);
   }
   for (const step of state.route ?? []) {
     add(seen, "port", step.port);
@@ -317,7 +306,6 @@ export function discoveriesFromGameState(state: GameState): {
   return { seen: [...seen].sort(), used: [...used].sort() };
 }
 
-// Reading the book
 type AlmanacProgress = {
   seen: Set<string>;
   used: Set<string>;
@@ -327,53 +315,53 @@ export function almanacProgress(
   raw: string | null | undefined,
 ): AlmanacProgress {
   const parsed = parseAlmanac(raw);
-  return { seen: new Set(parsed.seen), used: new Set(parsed.used) };
+  // Older books can record a choice without the corresponding offer.
+  return {
+    seen: new Set([...parsed.seen, ...parsed.used]),
+    used: new Set(parsed.used),
+  };
 }
 
-// The plain schedule shown at the foot of the book.
-export const ALMANAC_UNLOCK_SCHEDULE: readonly string[] = [
-  "Renown 1: The Free Trader and the Silk Heiress, eight curios, twelve Tidings, and every boon.",
-  "Renown 2: The Shipwright's Daughter and the Salvage Crane module.",
-  "Renown 3: Four more curios and six more Tidings.",
-  "Renown 4: The Smuggler, Smuggler's Hold, and the Tax Evasion Ledger.",
-  "Renown 5: Broker's Favor and four more curios.",
-  "Renown 6: The Imperial Clerk and six more Tidings.",
-  "Renown 7: The Hundred Patch Robe curio.",
-  "Renown 8: The Pilgrim and the Mulberry Deck module.",
-  "Renown 9: The Empty Gourd curio.",
-  "Renown 10: The Star Reader and three more Tidings.",
-  "Renown 11: The Twin Carp Casket curio.",
-  "Renown 12: The Dragon King's Debtor and the Family Quarters module.",
-  "Renown 13: The Cricket Cage curio.",
-  "Renown 14: The Wind Keeper and the last three Tidings.",
-  "Renown 15: The Incense Clock curio.",
-  "Renown 16: The Exiled Minister and the Watertight Bulkheads module.",
-  "Renown 17: The Chicken Cup curio.",
-  "Renown 18: The Fallen Prince.",
-  "Renown 19: The curio Luban's Rule.",
-  "Renown 20: The Uncrowned Emperor.",
-];
+const classifiers: Record<AlmanacType, string> = {
+  curio: "件",
+  boon: "项",
+  module: "件",
+  port: "座",
+  tiding: "则",
+  origin: "种",
+};
 
-// The same schedule in Chinese.
-export const ALMANAC_UNLOCK_SCHEDULE_ZH: readonly string[] = [
-  "名望 1：自由商人与丝绸世家、八件玉制珍玩、十二则见闻，以及全部福缘。",
-  "名望 2：船匠之后与沧海沉钩。",
-  "名望 3：再启四件玉制珍玩与六则见闻。",
-  "名望 4：走私枭雄、走私暗舱与避税账本。",
-  "名望 5：牙行恩惠与又四件玉制珍玩。",
-  "名望 6：朝廷书吏与又六则见闻。",
-  "名望 7：百衲衣。",
-  "名望 8：朝圣香客与桑蚕甲板。",
-  "名望 9：空葫芦。",
-  "名望 10：观星客与又三则见闻。",
-  "名望 11：双鲤信匣。",
-  "名望 12：龙王债客与家眷舱。",
-  "名望 13：金丝蟋蟀笼。",
-  "名望 14：守风人与最后三则见闻。",
-  "名望 15：香篆时钟。",
-  "名望 16：贬谪重臣与水密隔舱。",
-  "名望 17：斗彩鸡缸杯。",
-  "名望 18：落难王孙。",
-  "名望 19：鲁班尺。",
-  "名望 20：无冕之君。",
-];
+function unlockSchedule(locale: "en" | "zh"): string[] {
+  const zh = locale === "zh";
+  const levels = new Set(ALMANAC_ENTRIES.map((e) => e.unlockLevel));
+  levels.add(BROKERS_FAVOR_UNLOCK_LEVEL);
+  return [...levels]
+    .sort((a, b) => a - b)
+    .map((level) => {
+      const entries = ALMANAC_ENTRIES.filter((e) => e.unlockLevel === level);
+      const labels: string[] = [];
+      for (const type of ALMANAC_TYPE_ORDER) {
+        const pages = entries.filter((e) => e.type === type);
+        if (!pages.length) continue;
+        if (pages.length > 2) {
+          const label = (zh ? ALMANAC_TYPE_LABEL_ZH : ALMANAC_TYPE_LABEL)[type];
+          labels.push(
+            zh
+              ? `${pages.length} ${classifiers[type]}${label}`
+              : `${pages.length} ${label}`,
+          );
+        } else {
+          for (const page of pages)
+            labels.push(almanacText(page.key, locale).name);
+        }
+      }
+      if (level === BROKERS_FAVOR_UNLOCK_LEVEL)
+        labels.push(zh ? "牙行恩惠" : "Broker's Favor");
+      return zh
+        ? `名望 ${level}：${labels.join("、")}。`
+        : `Renown ${level}: ${labels.join(", ")}.`;
+    });
+}
+
+export const ALMANAC_UNLOCK_SCHEDULE = unlockSchedule("en");
+export const ALMANAC_UNLOCK_SCHEDULE_ZH = unlockSchedule("zh");

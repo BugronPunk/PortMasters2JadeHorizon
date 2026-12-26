@@ -1,19 +1,9 @@
-// Difficulty tiers. One data record defines every tier and pure selectors
-// derive each in game dial from it. See docs/DIFFICULTY_TIERS.md.
-//
-// Difficulty is a room property (Room.difficulty): the host picks it once
-// and every captain resolves the same tier. The tier and round number are the
-// only inputs here, so each captain's seeded market and orders keep their
-// personal draw while room wide structure (cards, raid odds) stays the same.
-
 export type Difficulty = "fair_winds" | "open_waters" | "monsoon";
 
 export const DEFAULT_DIFFICULTY: Difficulty = "fair_winds";
 
 export interface DifficultyConfig {
   key: Difficulty;
-  // Display metadata, read by the lobby switch, the room card chip, and the
-  // in game status chip, so copy and numbers never drift from one source.
   name: string;
   nameZh?: string;
   badge: string;
@@ -24,39 +14,22 @@ export interface DifficultyConfig {
   summary: string;
   summaryZh?: string;
 
-  // Voyage length. Flows into GameState.maxRounds; the endgame check already
-  // reads maxRounds, so a longer voyage needs nothing else.
   rounds: number;
-  // Starting stake and the flat per round ship maintenance fee.
   startingGold: number;
   maintenance: number;
 
-  // Market breadth. Both boards (port purchase and trade orders) start at the
-  // base count and gain the same number of extra cards once the voyage reaches
-  // each "charter" round. An empty schedule (fair_winds) is a flat market.
   purchaseCardsBase: number;
   orderCardsBase: number;
-  // Content tier to the round its charter opens (see the tiered pools in
-  // ./constants). A tier absent from this map never opens on this difficulty,
-  // which is how Fair Winds stays on the founding trade forever.
+  // Content tier to first round. Missing tiers stay locked.
   tierUnlock: Record<number, number>;
-  // Extra cards added to both boards per tier opened, index 0 being the first
-  // charter. One schedule drives content and market breadth together, so the
-  // banner, the new goods, and the busier harbor are all the same event.
+  // Extra cards per unlocked tier on both boards.
   cardsPerTier: readonly number[];
 
-  // Raid odds. One entry is a flat toll all voyage; two entries step up at
-  // the midpoint (round > floor(rounds / 2)). Severity itself is unchanged: a
-  // raid still takes every coin, so difficulty escalates the chance rather
-  // than the loss fraction.
+  // Two values split the voyage at the midpoint.
   pirateChance: readonly [number] | readonly [number, number];
-  // Escort fee as a fraction of current gold, the guaranteed safe alternative
-  // to risking the raid roll.
   escortCostRate: number;
 
-  // On a corrupt broker, this much is added to the round's raid odds, once,
-  // when the broker leaks the captain's position. Only ever applied on a tier
-  // with brokerCorruption true. Delivered intel stays true and guaranteed.
+  // A leak raises raid odds once. Purchased tips still guarantee matching orders.
   brokerCorruption: boolean;
   brokerCorruptionChance: number;
   brokerCorruptionRisk: number;
@@ -65,12 +38,9 @@ export interface DifficultyConfig {
   // medium, large). Empty means no mandates on this tier.
   mandates: Record<number, number>;
 
-  // Reputation banked as Renown XP at voyage end is scaled by this, so a
-  // harder voyage advances the permanent Captain's Legacy faster.
   renownXpMultiplier: number;
 }
 
-// The launch tuning. fair_winds matches the mode before tiers existed.
 export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   fair_winds: {
     key: "fair_winds",
@@ -158,21 +128,12 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
   },
 };
 
-// Ordered for the lobby switch (calm to storm).
 export const DIFFICULTY_ORDER: readonly Difficulty[] = [
   "fair_winds",
   "open_waters",
   "monsoon",
 ];
 
-// Voyage modes
-// The two ways to sail. A classic voyage is the game as it has
-// always played. A Horizon Voyage is the roguelike run described in
-// docs/HORIZON_PLAN.md: it opens its content tiers on the legs below rather
-// than on the charter schedule, and ends each leg at an Imperial Assessment.
-// Like the tier, the mode is a room property (see Room.mode in
-// prisma/schema.prisma), so every captain in a room sails the same kind of
-// voyage.
 export type VoyageMode = "classic" | "horizon";
 
 export const DEFAULT_VOYAGE_MODE: VoyageMode = "classic";
@@ -181,28 +142,12 @@ export function normalizeVoyageMode(value: unknown): VoyageMode {
   return value === "horizon" ? "horizon" : "classic";
 }
 
-// One record per tier: how a Horizon Voyage on that tier is cut
-// into legs, how much each newly opened tier widens the boards, and the
-// Tribute the assessor asks at the end of each leg. Rounds, starting Gold,
-// maintenance and raid odds still come from DIFFICULTIES above; this only
-// replaces the charter schedule and adds the Assessments.
-//
-// The Tribute figures come from a simulated captain who hires artisans, feeds
-// them, sells at the best margin, escorts every round and upgrades the ship.
-// Leg one lands in the early squeeze, when that captain has just paid for a
-// crew and typically holds 40 to 100 Gold, so it is set to be payable by a
-// captain who plans for it. Later legs follow the economy as it snowballs.
+// Horizon replaces classic charter rounds with leg boundaries.
 interface HorizonLegs {
   // Rounds in each leg, in order. They always sum to the tier's own rounds.
   legs: readonly number[];
-  // Extra cards on both boards for each tier a leg opens, index 0 being the
-  // first. Fair Winds has no charter of its own, so it gets one here.
   cardsPerTier: readonly number[];
-  // The Tribute asked at the end of each leg, in Gold.
   tribute: readonly number[];
-  // Whether a failed Assessment impounds the ship and ends the voyage. Where
-  // it does not (Fair Winds), the captain sails on Under Watch instead, and a
-  // failed final Assessment still completes the voyage, without the bonus.
   impoundOnFail: boolean;
 }
 
@@ -227,7 +172,6 @@ export const HORIZON_LEGS: Record<Difficulty, HorizonLegs> = {
   },
 };
 
-// The round each leg ends on, which is the round of its Assessment.
 export function horizonAssessmentRounds(value: unknown): number[] {
   const { legs } = HORIZON_LEGS[normalizeDifficulty(value)];
   const out: number[] = [];
@@ -239,16 +183,13 @@ export function horizonAssessmentRounds(value: unknown): number[] {
   return out;
 }
 
-// Which leg a round belongs to, counting from 1.
 export function horizonLegFor(value: unknown, roundNo: number): number {
   const ends = horizonAssessmentRounds(value);
   const idx = ends.findIndex((end) => roundNo <= end);
   return idx === -1 ? ends.length : idx + 1;
 }
 
-// Each new tier opens on the first round of its leg: tier 1 with leg two,
-// tier 2 with leg three. The same shape as a tier's own tierUnlock, so every
-// selector below reads either one the same way.
+// The next tier opens on the first round of each new leg.
 function horizonTierUnlock(legs: HorizonLegs): Record<number, number> {
   const out: Record<number, number> = {};
   let firstRound = 1;
@@ -259,11 +200,7 @@ function horizonTierUnlock(legs: HorizonLegs): Record<number, number> {
   return out;
 }
 
-// What a tier gated selector needs to know about a voyage: its tier, and which
-// schedule opens its content. Every schedule selector below accepts either a
-// bare tier, read as a classic voyage (which is how the server's tier only
-// lookups and every existing test keep working unchanged), or anything that
-// carries both fields, a GameState included.
+// A bare difficulty uses the classic schedule.
 type VoyageKey = { difficulty: unknown; mode?: unknown };
 
 type Schedule = {
@@ -299,15 +236,10 @@ function scheduleOf(voyage: unknown): Schedule {
   };
 }
 
-// The highest content tier a voyage will ever open, used to keep a Horizon
-// Voyage from offering a curio for goods it will never see.
 export function finalTierFor(voyage: unknown): number {
   return Math.max(0, ...Object.keys(scheduleOf(voyage).tierUnlock).map(Number));
 }
 
-// Imperial mandate templates, ordered small to large, indexed by the mandates
-// schedule above and dealt by startPhase2 in ./engine/orders. Kept here so the
-// whole tier definition lives in one file.
 interface MandateTemplate {
   size: "small" | "medium" | "large";
   port: string;
@@ -315,10 +247,7 @@ interface MandateTemplate {
   reward: number;
 }
 
-// A mandate is deliberately fixed data with no randomness, so every captain in
-// a room is dealt the identical commission without disturbing their own seeded
-// market. Mandates are also exempt from VAT (they are an imperial commission,
-// not a taxed sale), which is why the engine flags them isProductOrder: false.
+// Mandates are fixed for the room and exempt from VAT.
 export const MANDATE_TEMPLATES: readonly MandateTemplate[] = [
   {
     size: "small",
@@ -350,17 +279,9 @@ export const MANDATE_TEMPLATES: readonly MandateTemplate[] = [
   },
 ];
 
-// A Levy is a mandate the captain must deliver. It asks for the
-// goods of the template matching its leg (small for leg one, medium for leg
-// two, large for leg three) and pays a token share of that template's reward:
-// enough to cover the freight and a little more, so it reads as a duty owed
-// rather than a sale.
+// Levy rewards are a fraction of the corresponding Mandate reward.
 export const LEVY_REWARD_SHARE = 0.25;
 
-// Selectors (pure)
-
-// Any unknown value (a stale save, a malformed request) falls back to the
-// default tier rather than throwing.
 export function normalizeDifficulty(value: unknown): Difficulty {
   return value === "fair_winds" ||
     value === "open_waters" ||
@@ -373,10 +294,6 @@ export function difficultyConfig(value: unknown): DifficultyConfig {
   return DIFFICULTIES[normalizeDifficulty(value)];
 }
 
-// Voyage length is read often enough, and by the test suite in particular, to
-// justify its own accessor. There are no per field forwarding accessors: every
-// consumer reads difficultyConfig(x).field directly. The selectors below earn
-// their place because they compute something rather than forwarding a field.
 export function roundsFor(value: unknown): number {
   return difficultyConfig(value).rounds;
 }
@@ -388,11 +305,6 @@ export function renownMultiplierFor(value: unknown): number {
   return difficultyConfig(value).renownXpMultiplier;
 }
 
-// The highest content tier whose charter has opened by this round. Everything
-// tier gated (goods, ports, artisans, boons, modules, market breadth) keys off
-// this one number, so they can never disagree about what is available. Takes
-// a tier or a VoyageKey (see above), so a Horizon Voyage opens its tiers on
-// its legs through the very same path.
 export function unlockedTierFor(voyage: unknown, roundNo: number): number {
   let highest = 0;
   for (const [tierStr, openRound] of Object.entries(
@@ -403,19 +315,12 @@ export function unlockedTierFor(voyage: unknown, roundNo: number): number {
   return highest;
 }
 
-// The round a content tier opens on in this voyage, or null when the voyage
-// never opens it (a classic Fair Winds voyage opens nothing past the founding
-// tier, and a Horizon Fair Winds voyage never reaches the third). The draft
-// screens read this to say when the boons and modules not yet on offer arrive.
 export function tierOpensOn(voyage: unknown, tier: number): number | null {
   if (tier <= 0) return 1;
   const round = scheduleOf(voyage).tierUnlock[tier];
   return typeof round === "number" ? round : null;
 }
 
-// Everything from tier 0 up to whatever has opened, in tier order. The generic
-// keeps this usable for every pool (resources, products, ports, boons, modules)
-// without each one restating the accumulation.
 export function unlockedPool<T>(
   tiers: readonly (readonly T[])[],
   voyage: unknown,
@@ -427,9 +332,6 @@ export function unlockedPool<T>(
   return out;
 }
 
-// Card counts for both boards on a given round: the base plus every charter
-// bump the voyage has reached by now. Mirrors the accumulation of the
-// original's tier unlocks and phaseOptionCount, expressed as card density.
 export function marketCountsFor(
   voyage: unknown,
   roundNo: number,
@@ -444,15 +346,10 @@ export function marketCountsFor(
   };
 }
 
-// Whether a content tier opens on exactly this round, which is when
-// startPhase1 announces the busier harbor: a charter on a classic voyage, a
-// new leg on a Horizon one.
 export function charterOpensOn(voyage: unknown, roundNo: number): boolean {
   return Object.values(scheduleOf(voyage).tierUnlock).includes(roundNo);
 }
 
-// Raid odds for this round: the flat toll, or the second half tier once the
-// voyage passes its midpoint (floor(maxRounds / 2)).
 export function pirateChanceFor(
   value: unknown,
   roundNo: number,
@@ -463,14 +360,7 @@ export function pirateChanceFor(
   return roundNo <= Math.floor(maxRounds / 2) ? curve[0] : secondHalf;
 }
 
-// The scheduled mandate template index for this round, or undefined if none
-// fires. undefined (not a number) keeps "round 1 has no mandate" distinct from
-// "round with template 0".
-//
-// A Horizon Voyage has no optional mandates. Its Assessments
-// fall on the very rounds the harder tiers schedule a commission, and a Levy
-// already puts the Emperor's order on the board there, so a second imperial
-// order beside it would only confuse which one is mandatory.
+// Horizon Assessments replace optional Mandates.
 export function mandateIndexFor(
   voyage: unknown,
   roundNo: number,

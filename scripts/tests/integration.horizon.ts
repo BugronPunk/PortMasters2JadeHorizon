@@ -1,21 +1,17 @@
-// Integration tests for a solo Horizon Voyage.
-//
-// Two voyages are driven through the real phase transitions:
-//
-// 1. A scripted captain on Fair Winds who settles every Assessment on the
-// nose, so the whole Horizon loop runs once end to end: the seeded roll
-// at beginVoyage, the solo skip of bartering, an Assessment every leg,
-// a curio offer after each pass, and the final commendation at the
-// endgame. Every step asserts on the phase the engine actually set.
-//
-// 2. A bot captain who trades normally, never escorts, and lets the dice
-// fall where they may. Whatever ending it reaches (endgame, bankruptcy,
-// or an impounding, which Fair Winds cannot do), the test only demands
-// that it be honest: the flags agree, no round stalls, and every phase
-// rule the voyage is supposed to hold did hold.
-//
-// Run with: npx tsx scripts/tests/integration.horizon.ts
 import { renderLog, type LogLine } from "../../src/lib/game/logEntry";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TooltipProvider } from "../../src/components/ui/tooltip";
+import {
+  AssessmentCard,
+  AssessmentLine,
+} from "../../src/components/portmasters/game/AssessmentCard";
+import {
+  mateSays,
+  unmetDelivery,
+} from "../../src/components/portmasters/game/mateSays";
+import { purseAfter } from "../../src/components/portmasters/game/Purse";
+import { withFleetVerdict } from "../../src/lib/game/fleet/assessment";
 import {
   suite,
   test,
@@ -26,6 +22,7 @@ import {
   summary,
 } from "./harness";
 import {
+  assessmentPreview,
   beginVoyage,
   chartOptions,
   chooseCurio,
@@ -40,6 +37,8 @@ import {
   getCardFinalCost,
   lineCounts,
   lineLit,
+  levyGoods,
+  planDeliveries,
   purchaseCard,
   pendingTiding,
   tidingChoicesFor,
@@ -54,10 +53,11 @@ import {
 } from "../../src/lib/game/engine";
 import { FINAL_ASSESSMENT_REPUTATION } from "../../src/lib/game/engine";
 import { difficultyConfig } from "../../src/lib/game/difficulty";
-import { MODULES } from "../../src/lib/game/constants";
+import { EDICTS, MODULES } from "../../src/lib/game/constants";
 import {
   createInitialGameState,
   normalizeHorizonFields,
+  type AssessmentDemand,
   type GameContext,
   type GameState,
   type ResourceCard,
@@ -539,6 +539,442 @@ test("a Pilgrim's opening jade survives a save made mid draft", () => {
   chooseCurio(loaded, pick, [], ctx);
   assertEqual(loaded.phase, "chart", "the choice still sails into the chart");
   assert(loaded.curios.includes(pick), "and the chosen piece stays aboard");
+});
+
+suite("Assessment handoff, replays and personal bills");
+
+test("a second settlement cannot charge a second bill or skip the reward tray", () => {
+  const s = soloHorizon();
+  beginVoyage(s, ctx, []);
+  s.currentRound = 4;
+  s.assessments[0].demand = { kind: "tribute", gold: 45 };
+  s.money = 200;
+  s.phase = 3;
+  s.pirateAttackResolved = true;
+  finishSettlement(s, []);
+  assertEqual(String(s.phase), "curio_draft", "earned the choice");
+  const paid = JSON.stringify(s);
+  const messages: LogLine[] = [];
+  finishSettlement(s, messages);
+  assertEqual(String(s.phase), "curio_draft", "choice is still open");
+  assertEqual(JSON.stringify(s), paid, "no extra debit");
+  assertEqual(messages.length, 0, "no duplicate notice");
+});
+
+test("the Red Sails cannot take a second share on a replayed settlement", () => {
+  const s = soloHorizon();
+  s.solo = false;
+  s.phase = 3;
+  s.pirateAttackResolved = true;
+  s.money = 100;
+  const settle = withFleetVerdict(
+    finishSettlement,
+    {
+      round: 1,
+      rescues: {},
+      laidUp: [],
+      outcome: null,
+      assessment: null,
+      thefts: [{ userId: "me", amount: 12 }],
+    },
+    "me",
+  );
+  settle(s, []);
+  const paid = s.money;
+  settle(s, []);
+  assertEqual(s.money, paid, "one payment and one theft");
+});
+
+test("personal spending power reflects unpaid bills only", () => {
+  const s = soloHorizon();
+  s.money = 100;
+  s.fixedCost = 15;
+  s.phase = 3;
+  s.pirateAttackResolved = true;
+  assertEqual(purseAfter(s, s).free, 85, "before settlement");
+  finishSettlement(s, []);
+  for (const phase of [
+    4,
+    "module_draft",
+    "module_swap",
+    "curio_draft",
+  ] as const) {
+    s.phase = phase;
+    assertEqual(
+      purseAfter(s, s).free,
+      85,
+      `maintenance already paid at ${phase}`,
+    );
+  }
+});
+
+function assessmentHtml(after: GameState) {
+  return renderToStaticMarkup(
+    createElement(
+      TooltipProvider,
+      null,
+      createElement(AssessmentCard, { after }),
+    ),
+  );
+}
+
+function compactAssessment(after: GameState) {
+  return renderToStaticMarkup(
+    createElement(AssessmentLine, { after, onOpen: () => {} }),
+  );
+}
+
+test("the Treasury's Tribute is never reserved in a captain's personal purse", () => {
+  const s = soloHorizon();
+  s.solo = false;
+  beginVoyage(s, ctx, []);
+  s.currentRound = 4;
+  s.assessments[0].demand = { kind: "tribute", gold: 45 };
+  s.phase = 3;
+  s.money = 40;
+  s.fixedCost = 15;
+  assertEqual(purseAfter(s, s).free, -20, "ordinary Horizon captain pays");
+  s.formation = { epoch: 0, round: 4, ships: 2, raidSeed: "test", wide: false };
+  assertEqual(purseAfter(s, s).free, 25, "Treasury pays in a Fleet");
+  const html = assessmentHtml(s);
+  assert(
+    html.includes("Treasury") && !html.includes("Gold short"),
+    "no personal warning",
+  );
+  s.formation.epoch++;
+  assertEqual(purseAfter(s, s).free, -20, "stale Fleet cannot waive bills");
+});
+
+test("a delivered Levy never hides a subsequent Levy before the Shipyard closes", () => {
+  const s = soloHorizon();
+  beginVoyage(s, ctx, []);
+  s.currentRound = 4;
+  for (const a of s.assessments) {
+    a.demand = {
+      kind: "levy",
+      resources: [{ type: "Hemp", required: a.leg + 1 }],
+      port: "Quanzhou Port",
+      reward: 50,
+    };
+  }
+  startPhase2(s, ctx, []);
+  const levy = s.customerCards.find((o) => o.isLevy)!;
+  s.inventory.Hemp = 2;
+  s.money = 500;
+  assert(
+    !compactAssessment(s).includes("Levy delivered"),
+    "cargo alone is no delivery",
+  );
+  const marked = planDeliveries(s, [levy.id]).after;
+  assert(
+    compactAssessment(marked).includes("Levy covered"),
+    "marked delivery is a preview",
+  );
+  assert(
+    assessmentHtml(marked).includes("Levy covered"),
+    "full tracker agrees with the preview",
+  );
+  const missed = structuredClone(s);
+  completePhase2(missed, []);
+  assert(
+    compactAssessment(missed).includes("Levy missed"),
+    "the board closed without delivery",
+  );
+  assert(
+    assessmentHtml(missed).includes("Levy missed"),
+    "the full tracker explains the miss",
+  );
+  completeOrder(s, levy.id, []);
+  assertEqual(levyGoods(s), undefined, "first Levy delivered");
+  completePhase2(s, []);
+  assert(
+    compactAssessment(s).includes("Levy delivered"),
+    "the closed board confirms delivery",
+  );
+  assert(
+    !assessmentHtml(s).includes("Deliver at"),
+    "the tracker no longer asks for delivery",
+  );
+  s.pirateAttackResolved = true;
+  finishSettlement(s, []);
+  assertEqual(levyGoods(s)?.[0]?.needed, 3, "second Levy now visible");
+  assert(
+    !compactAssessment(s).includes("Levy delivered"),
+    "next Levy still outstanding",
+  );
+});
+
+test("the ledger distinguishes arrears requested from arrears collected", () => {
+  const s = soloHorizon();
+  beginVoyage(s, ctx, []);
+  s.currentRound = 4;
+  s.phase = 3;
+  s.pirateAttackResolved = true;
+  s.money = 25;
+  s.assessments[0].demand = { kind: "tribute", gold: 45 };
+  finishSettlement(s, []);
+  assertEqual(s.tributeArrears, 45, "the first Tribute remains due");
+  s.currentRound = 8;
+  s.assessments[1].demand = { kind: "feat", feat: "orders", count: 4 };
+  s.orderCount = 5; // Under Watch raises the Feat by one.
+  s.phase = 3;
+  for (const funds of [25, 60]) {
+    const game = structuredClone(s);
+    game.money = funds;
+    const logs: LogLine[] = [];
+    finishSettlement(game, logs);
+    const request = logs.find(
+      (line) => line.key === "assessment.collectsArrears",
+    );
+    assert(!!request, "arrears explained");
+    assert(
+      renderLog(request, "en").includes("asks for 45 Gold"),
+      "request in English",
+    );
+    assert(
+      renderLog(request, "zh").includes("要求补缴") &&
+        renderLog(request, "zh").includes("45"),
+      "request in Chinese",
+    );
+    assertEqual(
+      logs.filter((line) => line.key === "assessment.arrearsPaid").length,
+      funds === 60 ? 1 : 0,
+      "a receipt only when paid",
+    );
+    assertEqual(
+      game.money,
+      funds === 60 ? 0 : 10,
+      "15 maintenance, then arrears if covered",
+    );
+  }
+});
+
+test("the tracker has no future demand after impoundment", () => {
+  const s = createInitialGameState(0, 1, 0, "open_waters", { mode: "horizon" });
+  beginVoyage(s, ctx, []);
+  s.currentRound = 4;
+  s.phase = 3;
+  s.pirateAttackResolved = true;
+  s.money = 45;
+  s.assessments[0].demand = { kind: "tribute", gold: 70 };
+  finishSettlement(s, []);
+  assertEqual(s.outcome, "impounded", "ended early");
+  assertEqual(assessmentHtml(s), "", "no next leg");
+});
+
+test("an unmarked Levy or short orders Feat never gets an all clear", () => {
+  const s = soloHorizon();
+  s.currentRound = 4;
+  s.assessments = [
+    {
+      round: 4,
+      leg: 1,
+      final: false,
+      edict: "customs_censor",
+      demand: {
+        kind: "levy",
+        port: "Quanzhou Port",
+        reward: 34,
+        resources: [{ type: "Tea", required: 3 }],
+      },
+    },
+  ];
+  s.inventory.Tea = 3;
+  startPhase2(s, ctx, []);
+  const levy = s.customerCards.find((o) => o.isLevy)!;
+  assert(mateSays(s, "en").includes("Levy"), "goods aboard still need marking");
+  assert(mateSays(s, "zh").includes("征课"), "Chinese warning");
+  const marked = planDeliveries(s, [levy.id]);
+  assert(
+    !unmetDelivery(marked.after),
+    "delivery removes the warning immediately",
+  );
+  const missed = structuredClone(s);
+  completePhase2(missed, []);
+  assert(mateSays(missed, "en").includes("not delivered"), "board has closed");
+  s.assessments[0].demand = { kind: "feat", feat: "orders", count: 3 };
+  s.seal = 2;
+  s.orderCount = 3;
+  assert(mateSays(s, "en").includes("3 of 4"), "the raised order count");
+  assert(mateSays(s, "zh").includes("3/4"), "Chinese count");
+  s.orderCount++;
+  assert(!unmetDelivery(s), "enough orders");
+});
+
+test("all eight leg boundaries settle exact and short demands once after reload", () => {
+  const rounds = {
+    fair_winds: [4, 8],
+    open_waters: [4, 8, 12],
+    monsoon: [6, 12, 16],
+  };
+  const upkeep = { fair_winds: 15, open_waters: 18, monsoon: 22 };
+  // Only integer ratios in this independent ledger. The Minister keeps both
+  // Burdens after an Assessment. The Debtor's toll never takes a multiplier.
+  const profiles = [
+    ["free_trader", 100, 0],
+    ["imperial_clerk", 85, 0],
+    ["dragon_debtor", 100, 50],
+    ["uncrowned_emperor", 125, 0],
+    ["exiled_minister", 150, 0],
+  ] as const;
+  let checked = 0;
+  for (const difficulty of ["fair_winds", "open_waters", "monsoon"] as const)
+    for (const [i, round] of rounds[difficulty].entries())
+      for (const edict of EDICTS)
+        for (const [origin, percent, toll] of profiles)
+          for (const seal of [0, 7])
+            for (const writ of [false, true]) {
+              const final = i + 1 === rounds[difficulty].length;
+              const ratio = percent * (seal ? 115 : 100) * (writ ? 80 : 100);
+              const gold = Math.ceil((73 * ratio) / 1_000_000);
+              const count =
+                ratio >= 1_100_000
+                  ? Math.max(4, Math.round((3 * ratio) / 1_000_000))
+                  : ratio <= 900_000
+                    ? Math.min(2, Math.round((3 * ratio) / 1_000_000))
+                    : 3;
+              const demands: AssessmentDemand[] = [
+                { kind: "tribute", gold: 73 },
+                { kind: "feat", feat: "hold_gold", gold: 73 },
+                { kind: "feat", feat: "orders", count: 3 },
+                {
+                  kind: "levy",
+                  resources: [{ type: "Silk", required: 3 }],
+                  port: "Quanzhou Port",
+                  reward: 50,
+                },
+              ];
+              for (const demand of demands)
+                for (const miss of [0, 1]) {
+                  const label = [
+                    difficulty,
+                    round,
+                    edict.id,
+                    origin,
+                    seal,
+                    writ,
+                    demand.kind === "feat" ? demand.feat : demand.kind,
+                    miss,
+                  ].join("/");
+                  const g = createInitialGameState(0, 21, 0, difficulty, {
+                    mode: "horizon",
+                    solo: true,
+                    origin,
+                    seal,
+                  });
+                  g.currentRound = round;
+                  g.assessments = [
+                    {
+                      round,
+                      final,
+                      edict: edict.id,
+                      leg: i + 1,
+                      demand,
+                      ...(origin === "uncrowned_emperor"
+                        ? { terms: { other: null } }
+                        : {}),
+                    },
+                  ];
+                  const bills = upkeep[difficulty] + (seal ? 3 : 0);
+                  if (writ) g.curios = ["imperial_writ"];
+                  if (origin === "exiled_minister")
+                    g.burdens = ["under_watch", "owed_favor"];
+                  g.curioDeck = [
+                    "jade_cicada",
+                    "spice_scale",
+                    "quanzhou_abacus",
+                  ];
+                  const needsGold = "gold" in demand;
+                  if (demand.kind === "levy") {
+                    startPhase2(g, ctx, []);
+                    const levy = g.customerCards.find((o) => o.isLevy)!;
+                    assertEqual(levy.totalItems, count, label);
+                    g.inventory.Silk = count - miss;
+                    completeOrder(g, levy.id, []);
+                  } else if (!needsGold) g.orderCount = count - miss;
+                  const held = toll + (needsGold ? gold - miss : 0);
+                  g.money = bills + held;
+                  g.phase = 3;
+                  g.pirateAttackResolved = true;
+                  const s = JSON.parse(JSON.stringify(g)) as GameState;
+                  normalizeHorizonFields(s, {
+                    mode: "horizon",
+                    solo: true,
+                    seal,
+                  });
+                  assertEqual(s.fixedCost, bills, label);
+                  const before = JSON.stringify(s);
+                  const preview = assessmentPreview(s, bills);
+                  assert(JSON.stringify(s) === before, label);
+                  assertEqual(preview.balanceAfterBills, held, label);
+                  assertEqual(
+                    preview.verdict,
+                    miss ? "failed" : "passed",
+                    label,
+                  );
+                  assertEqual(
+                    preview.charge,
+                    miss ? 0 : toll + (demand.kind === "tribute" ? gold : 0),
+                    label,
+                  );
+                  const score = s.score;
+                  finishSettlement(s, []);
+                  assertEqual(
+                    s.assessments[0].result,
+                    miss ? "failed" : "passed",
+                    label,
+                  );
+                  assertEqual(
+                    s.curiosSpent.includes("imperial_writ"),
+                    writ,
+                    label,
+                  );
+                  assertEqual(
+                    s.money,
+                    miss
+                      ? held
+                      : held - toll - (demand.kind === "tribute" ? gold : 0),
+                    label,
+                  );
+                  assertEqual(s.score - score, final && !miss ? 25 : 0, label);
+                  const impounded = !!miss && difficulty !== "fair_winds";
+                  assertEqual(s.gameOver, impounded, label);
+                  assertEqual(
+                    s.tributeArrears,
+                    miss && !impounded && !final
+                      ? toll + (demand.kind === "tribute" ? gold : 0)
+                      : 0,
+                    label,
+                  );
+                  assertEqual(
+                    s.burdens.includes("under_watch"),
+                    origin === "exiled_minister" ||
+                      (!!miss && !impounded && !final),
+                    label,
+                  );
+                  assertEqual(
+                    s.curioChoices.length,
+                    !miss && !final ? (seal ? 2 : 3) : 0,
+                    label,
+                  );
+                  const settled = JSON.stringify(s);
+                  finishSettlement(s, []);
+                  assert(JSON.stringify(s) === settled, label);
+                  if (final && !impounded) skipUpgrade(s, [], ctx);
+                  if (final || impounded)
+                    assertEqual(
+                      s.outcome,
+                      impounded ? "impounded" : "completed",
+                      label,
+                    );
+                  checked++;
+                }
+            }
+  assertEqual(
+    checked,
+    7680,
+    "8 boundaries × 6 Edicts × 5 profiles × 4 modifier pairs × 4 demands × 2 outcomes",
+  );
 });
 
 // Final report

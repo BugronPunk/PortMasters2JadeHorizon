@@ -1,11 +1,13 @@
-// The Solo Voyages test list asks for an end to end scenario
-// that sails alone into round two. The pure logic suites already prove the
-// engine's solo rules; only a real browser can show that the room starts
-// itself, the ready bar stays hidden, barter never appears, and the round
-// boundary lands back on the boon draft.
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername, statusOf } from "../api";
-import { atStep, openAuthedPage, sailToFirstPort } from "../browser";
+import {
+  atMarket,
+  atStep,
+  fromMenu,
+  lockInBoon,
+  openAuthedPage,
+  sailToFirstPort,
+} from "../browser";
 
 export async function run(baseUrl: string): Promise<void> {
   suite("E2E: a solo voyage starts itself and sails into round two");
@@ -17,7 +19,7 @@ export async function run(baseUrl: string): Promise<void> {
     difficulty: "fair_winds",
     solo: true,
     // Sail alone as the Silk Heiress: a Renown 1 origin whose
-    // loadout a browser can check on the Hold and Ship tabs.
+    // loadout a browser can check on the hold's and the ship's pages.
     origin: "silk_heiress",
   });
 
@@ -56,7 +58,9 @@ export async function run(baseUrl: string): Promise<void> {
     );
   });
 
-  let session = await openAuthedPage(baseUrl, captain);
+  let session = await openAuthedPage(baseUrl, captain, {
+    viewport: { width: 1440, height: 900 },
+  });
   const page = session.page;
   try {
     await test("the voyage starts itself, with no Start button and no ready bar", async () => {
@@ -67,12 +71,12 @@ export async function run(baseUrl: string): Promise<void> {
         .getByText("Solo voyage", { exact: true })
         .waitFor({ timeout: 5_000 });
       assertEqual(
-        await page.getByRole("button", { name: /Start the Voyage/i }).count(),
+        await page.getByRole("button", { name: /^Set sail with/i }).count(),
         0,
-        "expected no Start the Voyage button on a solo voyage",
+        "expected no button to start a solo voyage with",
       );
       assertEqual(
-        await page.getByText("0/1 ready").count(),
+        await page.locator(".pm-ready-count").count(),
         0,
         "expected the ready bar to stay hidden on a solo voyage",
       );
@@ -100,21 +104,19 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     await test("locking in a boon advances at once, with no waiting state", async () => {
-      await page
-        .getByRole("button", { name: /Lock In Boon/i })
-        .first()
-        .click();
-      await atStep(page, "Port Purchase").waitFor({ timeout: 10_000 });
+      await lockInBoon(page);
+      await atMarket(page).waitFor({ timeout: 10_000 });
       await page.waitForTimeout(1000);
       assertEqual(
-        await page.getByText("🧭 Boon Locked In", { exact: true }).count(),
+        await atStep(page, "Boon Locked In").count(),
         0,
         "expected a solo captain never to sit on a Boon Locked In wait",
       );
       // The drafted boon counts as one piece of its line, and
-      // the Ship tab keeps every line on show.
-      await page.getByRole("button", { name: "Ship", exact: true }).click();
-      // The Ship tab names the origin the voyage was born with.
+      // the ship's page keeps every line on show. With this much room it opens
+      // beside the hold.
+      await fromMenu(page, "Hold");
+      // It names the origin the voyage was born with.
       await page
         .locator('[data-origin="silk_heiress"]')
         .waitFor({ timeout: 5_000 });
@@ -124,37 +126,40 @@ export async function run(baseUrl: string): Promise<void> {
       assertEqual(
         await page.locator("[data-trade-line]").count(),
         7,
-        "expected the Ship tab to list all seven Trade Lines",
+        "expected the ship's page to list all seven Trade Lines",
       );
       assertEqual(
         await page.locator('[data-trade-line-count="1"]').count(),
         1,
         "expected exactly the drafted boon's line to hold one piece",
       );
-      const shipTab = await page.textContent("body");
+      const shipPage = await page.textContent("body");
       assert(
-        !!shipTab && shipTab.includes("/7 lit"),
-        "expected the Ship tab to count how many lines are lit",
+        !!shipPage && shipPage.includes("/7 lit"),
+        "expected the ship's page to count how many lines are lit",
       );
-      await page.getByRole("tab", { name: "Hold", exact: true }).click();
       // The Silk Heiress opens with one skilled Master Weaver.
       // Her six extra Silk are pinned by unit.horizon, not here: the first
       // chart card may carry a Tiding whose outcome moves cargo before the
-      // Cargo tab can be read, so an exact Silk count is not stable.
+      // hold can be read, so an exact Silk count is not stable.
+      const master = page.locator('[data-item="Master Weaver"]');
       assertEqual(
-        await page
-          .locator('[data-item="Master Weavers"]')
-          .getAttribute("data-count"),
+        await master.getAttribute("data-count"),
         "1",
         "expected a Master Weaver to be aboard from the first round",
       );
+      assert(
+        (await master.innerText()).includes("1 skilled"),
+        "the Silk Heiress's Master Weaver must already be skilled",
+      );
+      await page.getByRole("button", { name: /^Back to / }).click();
     });
 
     await test("solo skips barter and reaches the artisan table", async () => {
       await page
         .getByRole("button", { name: /Continue without buying/i })
         .click();
-      await atStep(page, "Artisan Management").waitFor({ timeout: 10_000 });
+      await atStep(page, "The workshops").waitFor({ timeout: 10_000 });
       assertEqual(
         await page.getByRole("heading", { name: "Barter" }).count(),
         0,
@@ -164,19 +169,22 @@ export async function run(baseUrl: string): Promise<void> {
 
     await test("the round settles and the voyage sails into round two", async () => {
       await page
-        .getByRole("button", { name: /Done here, on to trade/i })
+        .getByRole("button", { name: /Start the looms|Continue to trade/ })
         .click();
-      await atStep(page, "Trade Transaction").waitFor({ timeout: 10_000 });
+      await page
+        .getByRole("heading", { name: /on the board$/ })
+        .waitFor({ timeout: 10_000 });
       await page
         .getByRole("button", { name: /Continue without trading/i })
         .click();
       // Hiring the escort takes the raid roll out of the round, so the
       // settlement below can never be emptied by a lucky pirate roll.
-      await page.getByRole("button", { name: /Hire Escort/i }).click();
+      await page.locator('[data-raid="escort"]').click();
+      await page.getByRole("button", { name: /^Hire Escort/ }).click();
       await page.getByText("Bills Due This Round").waitFor({ timeout: 10_000 });
-      await page.getByRole("button", { name: /Settle Bills/ }).click();
-      await atStep(page, "Shipyard").waitFor({ timeout: 10_000 });
-      await page.getByRole("button", { name: /Continue Voyage/i }).click();
+      await page.getByRole("button", { name: /^Settle bills/ }).click();
+      await atStep(page, "The shipyard").waitFor({ timeout: 10_000 });
+      await page.getByRole("button", { name: /Continue the voyage/ }).click();
       // Round two opens on the Sea Chart. Pick a port, sail,
       // and the boon draft follows.
       await atStep(page, "The Sea Chart").waitFor({ timeout: 10_000 });
@@ -229,17 +237,14 @@ export async function run(baseUrl: string): Promise<void> {
     await test("on a phone in landscape the phase keeps most of the screen, with the way forward in sight", async () => {
       await session.page.setViewportSize({ width: 750, height: 342 });
       // Every bar above the play area used to leave it under 100px of a
-      // 342px screen. The tabs now stand beside it and take width instead,
-      // and a phase too long for the panel scrolls inside it.
+      // 342px screen. One line above it and one below is all there is now, and
+      // a phase too long for the panel scrolls inside it.
       const stage = await session.page.locator(".pm-game-stage").boundingBox();
       assert(
-        !!stage && stage.height >= 228 && stage.y + stage.height <= 342,
-        `expected the phase to keep two thirds of the screen, got ${JSON.stringify(stage)}`,
+        !!stage && stage.height >= 205 && stage.y + stage.height <= 342,
+        `expected the phase to keep three fifths of the screen, got ${JSON.stringify(stage)}`,
       );
-      await session.page
-        .getByRole("button", { name: /Lock In Boon/i })
-        .first()
-        .click();
+      await lockInBoon(session.page);
       const next = session.page.getByRole("button", {
         name: /Continue without buying/i,
       });
@@ -306,9 +311,7 @@ export async function run(baseUrl: string): Promise<void> {
       );
       await lobby.page.getByRole("button", { name: /Begin Voyage/i }).click();
       await atStep(lobby.page, "The Sea Chart").waitFor({ timeout: 30_000 });
-      await lobby.page
-        .getByRole("button", { name: "Ship", exact: true })
-        .click();
+      await fromMenu(lobby.page, "Hold");
       await lobby.page
         .locator('[data-origin="silk_heiress"]')
         .waitFor({ timeout: 5_000 });

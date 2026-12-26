@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { jsonError, parseJsonBody, requireAuth } from "@/lib/apiAuth";
-import { joinRoom, ROOM_CODE_LENGTH, ROOM_SUMMARY_INCLUDE } from "@/lib/rooms";
+import { joinRoom, ROOM_CODE_LENGTH } from "@/lib/rooms";
+import { confirmQuickStartSeat } from "@/server/quickStartQueue";
 
 const Schema = z.object({ code: z.string().length(ROOM_CODE_LENGTH) });
 
@@ -18,13 +19,15 @@ export async function POST(req: NextRequest) {
   );
   if (!parsed.ok) return parsed.response;
 
+  const code = parsed.data.code.toUpperCase();
   const room = await db.room.findUnique({
-    where: { code: parsed.data.code.toUpperCase() },
-    include: ROOM_SUMMARY_INCLUDE,
+    where: { code },
+    select: { id: true },
   });
   if (!room) return jsonError("No harbor exists with that code", 404);
 
-  const joined = await joinRoom(user.id, room);
+  const joined = await joinRoom(user.id, room, { code });
   if (!joined.ok) return jsonError(joined.error, 403);
+  await confirmQuickStartSeat(user.id, room.id);
   return NextResponse.json({ room: joined.room });
 }

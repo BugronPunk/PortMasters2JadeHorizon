@@ -36,6 +36,10 @@ export function useWiderThan(em: number): boolean {
   return useAtLeast("width", em);
 }
 
+export function useTallerThan(em: number): boolean {
+  return useAtLeast("height", em);
+}
+
 /**
  * The four shapes the lobby and the voyage can take. They share one set of
  * panels, and the shape only decides which of them are on screen together.
@@ -61,11 +65,9 @@ export function useLayoutMode(): LayoutMode {
   return roomy ? "split" : "stack";
 }
 
-/**
- * Whether the screen is too low to stack two panels in one column, which is
- * most laptops once the browser has taken its share. A wide voyage then lets
- * the panels of its right column take turns.
- */
-export function useLowScreen(): boolean {
-  return !useAtLeast("height", 40);
+// A phone held upright, which has room for one thing at a time where an
+// upright tablet still has two sides.
+export function useUprightPhone(): boolean {
+  const narrow = !useWiderThan(43.75);
+  return useLayoutMode() === "stack" && narrow;
 }

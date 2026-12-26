@@ -1,13 +1,7 @@
-// PortMasters 2: Jade Horizon: realtime client (Socket.IO singleton)
-//
-// The realtime layer is attached to the same Next.js server, so this
-// connects to the current origin with Socket.IO's default path, no
-// separate URL or port to configure. The session cookie rides on the
-// handshake like on any other request, which is how the server knows
-// who is connecting (see authenticate in src/server/realtime.ts).
 "use client";
 
 import { io, type Socket } from "socket.io-client";
+import type { Role } from "./admin/rules";
 export type {
   OnlineUser,
   GameStatusUpdate,
@@ -15,17 +9,27 @@ export type {
   VoyageCompleteEvent,
 } from "./realtimeTypes";
 
-// Fired when the server ends this session from its side, which today
-// means a moderator banned the account or the admin deleted it. The page
-// shell (src/app/page.tsx) registers the one handler, since it owns the
-// signed in state that has to be torn down; every socket this module
-// ever creates reports through it.
+// The active page owns the signed-in state. Both live moderation notices
+// and a rejected session on reconnect return that page to sign-in.
 let revokedHandler: ((reason: string) => void) | null = null;
 
 export function onSessionRevoked(handler: (reason: string) => void) {
   revokedHandler = handler;
   return () => {
     if (revokedHandler === handler) revokedHandler = null;
+  };
+}
+
+// Private to this captain, including on reconnect after an appointment or
+// dismissal. Keep role information out of the public presence roster.
+export function onRoleChange(userId: string, handler: (role: Role) => void) {
+  const live = getSocket();
+  const receive = ({ id, role }: { id: string; role: Role }) => {
+    if (id === userId) handler(role);
+  };
+  live.on("auth:role", receive);
+  return () => {
+    live.off("auth:role", receive);
   };
 }
 
@@ -46,6 +50,16 @@ export function getSocket(): Socket {
       revokedHandler?.(
         data?.reason ?? "Your session was ended by the harbor staff.",
       );
+    });
+    // A disconnected tab can miss the ban itself. Only a definitive session
+    // rejection ends the session. An early "Authenticate first" can recover.
+    socket.on("auth:fail", ({ error }: { error?: string }) => {
+      if (
+        error === "Missing session" ||
+        error === "Invalid or expired session"
+      ) {
+        revokedHandler?.(error);
+      }
     });
   }
   return socket;

@@ -1,11 +1,3 @@
-// Captain's Merits: one time, account wide achievement badges alongside
-// Renown (see legacy.ts) and Daily Check In (see checkin.ts). Pure
-// functions, shared by the client (the trophy row in CaptainLegacyCard) and
-// the server (src/server/realtime/conclusion.ts, the only place a merit is
-// granted).
-//
-// A merit carries no gameplay power, so the list can grow without touching
-// the voyage economy.
 import { MERCHANT_RATINGS } from "./constants";
 import { RENOWN_TITLES } from "./legacy";
 import { DIFFICULTIES, type Difficulty } from "./difficulty";
@@ -15,10 +7,6 @@ const topTitle = RENOWN_TITLES[RENOWN_TITLES.length - 1];
 const openWaters = DIFFICULTIES.open_waters;
 const monsoon = DIFFICULTIES.monsoon;
 
-// Reputation bar for the hardest tier's endurance badge. Deliberately below the
-// top merchant rating (see MERCHANT_RATINGS), since surviving sixteen rounds of
-// Monsoon at all is the achievement being recognized here, not out earning
-// every other captain.
 const EYE_OF_THE_STORM_REPUTATION = 200;
 
 export type MeritId =
@@ -31,38 +19,28 @@ export type MeritId =
   | "open_water_captain"
   | "storm_sovereign"
   | "eye_of_the_storm"
-  // Merits won in a Fleet Voyage. They are evaluated by the
-  // Fleet's own rules at the voyage's conclusion and ride in the same
-  // CaptainMerit table as the rest, so the trophy case shows them without
-  // a second list.
+  // Fleet merits are evaluated in fleet/merits.ts.
   | "one_boat"
   | "pillar_of_the_coffers"
   | "four_seas_trader"
   | "red_sails_struck"
   | "lifeline";
 
-// No icon field here on purpose: this file stays framework agnostic (see
-// the header), so the lucide-react icon for each id lives client side
-// instead, in the MeritIcon component in src/components/portmasters/shared.tsx.
 type MeritDef = {
   id: MeritId;
   name: string;
   desc: string;
-  // The same badge in Chinese, read by the client screens.
   nameZh: string;
   descZh: string;
 };
 
-// minLevel/minScore below intentionally read from RENOWN_TITLES and
-// MERCHANT_RATINGS rather than repeating the numbers, so a future tier
-// added to either ladder can't silently leave this list one step behind.
 export const MERITS: MeritDef[] = [
   {
     id: "first_voyage",
     name: "First Landfall",
-    desc: "Complete your first voyage.",
+    desc: "Record your first voyage, whatever its outcome.",
     nameZh: "初次靠岸",
-    descZh: "完成你的第一段航程。",
+    descZh: "留下第一段航程记录，结局不限。",
   },
   {
     id: "first_crown",
@@ -88,26 +66,23 @@ export const MERITS: MeritDef[] = [
   {
     id: "iron_hull",
     name: "Iron Hull",
-    desc: "Complete three voyages in a row without going bankrupt.",
+    desc: "Complete three voyages in a row without bankruptcy, loan default or impoundment.",
     nameZh: "铁骨船身",
-    descZh: "连续三段航程未以破产收场。",
+    descZh: "连续完成三段航程，期间没有破产、借贷违约或船只被扣。",
   },
   {
     id: "century_club",
     name: "Century Club",
-    desc: "Complete ten voyages.",
+    desc: "Record ten voyages, whatever their outcomes.",
     nameZh: "十度扬帆",
-    descZh: "完成十段航程。",
+    descZh: "留下十段航程记录，结局不限。",
   },
-  // Difficulty scoped. These are the only merits tied to a tier, and they are
-  // what make choosing rougher waters worth something permanently, alongside
-  // the Renown multiplier (see renownXpMultiplier in ./difficulty).
   {
     id: "open_water_captain",
     name: "Open Water Captain",
-    desc: `Finish an ${openWaters.name} voyage without going bankrupt.`,
+    desc: `Complete an ${openWaters.name} voyage without bankruptcy, loan default or impoundment.`,
     nameZh: "碧波船长",
-    descZh: `完成一段${openWaters.nameZh ?? openWaters.name}航程且未破产。`,
+    descZh: `完成一段${openWaters.nameZh ?? openWaters.name}航程，没有破产、借贷违约或船只被扣。`,
   },
   {
     id: "storm_sovereign",
@@ -119,12 +94,10 @@ export const MERITS: MeritDef[] = [
   {
     id: "eye_of_the_storm",
     name: "Eye of the Storm",
-    desc: `Finish a ${monsoon.name} voyage with ${EYE_OF_THE_STORM_REPUTATION}+ Reputation.`,
+    desc: `Complete a ${monsoon.name} voyage with ${EYE_OF_THE_STORM_REPUTATION}+ Reputation and no bankruptcy, loan default or impoundment.`,
     nameZh: "风暴之眼",
-    descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程。`,
+    descZh: `以 ${EYE_OF_THE_STORM_REPUTATION} 点以上声望完成一段${monsoon.nameZh ?? monsoon.name}航程，且没有破产、借贷违约或船只被扣。`,
   },
-  // The Fleet's five merits. The Fleet rules decide who earns
-  // them (src/lib/game/fleet/merits.ts).
   {
     id: "one_boat",
     name: "One Boat",
@@ -135,16 +108,16 @@ export const MERITS: MeritDef[] = [
   {
     id: "pillar_of_the_coffers",
     name: "Pillar of the Coffers",
-    desc: "Deposit the most Gold into the Fleet Treasury in one voyage.",
+    desc: "Deposit the most Gold into the Fleet Treasury in one voyage. Ties count.",
     nameZh: "慷慨解囊",
-    descZh: "在一趟航程中向船队金库存入最多的金币。",
+    descZh: "在一段航程中向船队金库存入最多的金币，并列第一也算。",
   },
   {
     id: "four_seas_trader",
     name: "Four Seas Trader",
-    desc: "Deliver the most goods to Grand Commissions in one voyage.",
+    desc: "Deliver the most goods to Grand Commissions in one voyage. Ties count.",
     nameZh: "四海通商",
-    descZh: "在一趟航程中向大宗订单交付最多的货物。",
+    descZh: "在一段航程中向大宗订单交付最多的货物，并列第一也算。",
   },
   {
     id: "red_sails_struck",
@@ -166,12 +139,6 @@ export function meritById(id: string): MeritDef | undefined {
   return MERITS.find((m) => m.id === id);
 }
 
-// Everything the voyage conclusion check needs to decide which merits a
-// captain qualifies for, gathered into one plain object so the rule set
-// itself stays a pure function (see maybeConcludeVoyage in
-// src/server/realtime/conclusion.ts for where each field comes from). All the
-// "new" fields already include this voyage's own contribution, since the
-// caller has usually just computed them anyway for Renown.
 type MeritEvalInput = {
   newVoyagesCompleted: number;
   crowned: boolean;
@@ -179,42 +146,34 @@ type MeritEvalInput = {
   reputation: number;
   newRenownLevel: number;
   consecutiveSolventVoyages: number;
-  // The tier this voyage was sailed on, and whether it ended in bankruptcy,
-  // for the difficulty scoped merits below.
   difficulty: Difficulty;
+  // The caller marks bankruptcies, defaults and impoundments as insolvent.
   bankrupt: boolean;
 };
 
 const IRON_HULL_STREAK = 3;
 const CENTURY_CLUB_VOYAGES = 10;
 
-// Every merit this outcome currently qualifies for, not just the ones
-// newly crossed this voyage. The caller diffs the result against
-// whatever merit ids the account already has on file to find what's
-// actually new, the same shape renownProgress and checkInStatus already
-// use elsewhere: derive the full current status from plain state, let
-// the caller work out the delta.
+export function renownMeritForLevel(level: number): MeritId | null {
+  return level >= topTitle.minLevel ? "renown_legend" : null;
+}
+
 export function qualifyingMerits(input: MeritEvalInput): MeritId[] {
   const earned: MeritId[] = [];
   if (input.newVoyagesCompleted >= 1) earned.push("first_voyage");
   if (input.crowned || input.priorSeaMasterCrowns > 0)
     earned.push("first_crown");
   if (input.reputation >= topRating.minScore) earned.push("king_of_silk_road");
-  if (input.newRenownLevel >= topTitle.minLevel) earned.push("renown_legend");
+  const renownMerit = renownMeritForLevel(input.newRenownLevel);
+  if (renownMerit) earned.push(renownMerit);
   if (input.consecutiveSolventVoyages >= IRON_HULL_STREAK)
     earned.push("iron_hull");
   if (input.newVoyagesCompleted >= CENTURY_CLUB_VOYAGES)
     earned.push("century_club");
-  // Difficulty scoped. Judged on the voyage that just ended rather than on
-  // history, since the account carries no record of which tier a past crown
-  // was won on. That is fine: the caller only ever adds merits it doesn't
-  // already have, so one qualifying voyage banks the badge permanently.
   if (input.difficulty === "open_waters" && !input.bankrupt)
     earned.push("open_water_captain");
   if (input.difficulty === "monsoon" && input.crowned)
     earned.push("storm_sovereign");
-  // Finishing means surviving: a captain who went bankrupt on the way
-  // ended their voyage early, whatever Reputation they had reached by then.
   if (
     input.difficulty === "monsoon" &&
     !input.bankrupt &&

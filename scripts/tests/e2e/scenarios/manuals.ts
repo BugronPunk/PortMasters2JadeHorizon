@@ -1,18 +1,11 @@
-// The manuals: the tutorial, the Navigation Guide and the Almanac.
-//
-// Each used to size itself to its page and recentre, so turning a page or
-// switching a tab moved the title and the buttons up and down, sometimes
-// far enough to slide a button out from under the pointer. These pin the
-// frame in place across every page, keep the tutorial's markup on the
-// shared reading style, and keep the Daily Check In in the reward gold.
 import type { Page } from "playwright";
 import { suite, test, assert, assertEqual } from "../harness";
 import { TestClient, uniqueUsername } from "../api";
-import { openAuthedPage } from "../browser";
+import { fromMenu, openAuthedPage } from "../browser";
 
 // The topmost open dialog's frame, its title and its footer, as one
 // comparable string. Equal strings mean nothing moved.
-export async function dialogFrame(page: Page): Promise<string> {
+async function dialogFrame(page: Page): Promise<string> {
   return page.evaluate(`(() => {
     const all = document.querySelectorAll('[role="dialog"]');
     const d = all[all.length - 1];
@@ -30,7 +23,7 @@ export async function dialogFrame(page: Page): Promise<string> {
 }
 
 // Waits out a dialog's opening zoom: two samples in a row that agree.
-export async function settledFrame(page: Page): Promise<string> {
+async function settledFrame(page: Page): Promise<string> {
   let last = "";
   for (let i = 0; i < 40; i++) {
     const now = await dialogFrame(page);
@@ -146,7 +139,10 @@ export async function run(baseUrl: string): Promise<void> {
         }
         assert(pages > 10, `expected the Horizon tutorial, saw ${pages} pages`);
         assertEqual(seen.size, 1, `expected one frame across ${pages} pages`);
-        const inline = await dialog.locator(".pm-manual-page [style]").count();
+        // A picture carries a style of the framework's own.
+        const inline = await dialog
+          .locator(".pm-manual-page [style]:not(img)")
+          .count();
         assertEqual(inline, 0, "expected the tutorial on the shared styles");
         await dialog.getByRole("button", { name: /Set Sail/ }).click();
       } finally {
@@ -156,7 +152,7 @@ export async function run(baseUrl: string): Promise<void> {
     });
 
     await test("the Navigation Guide turns every section in the same frame", async () => {
-      await page.getByRole("button", { name: "Guide", exact: true }).click();
+      await fromMenu(page, "Guide");
       await page.getByRole("dialog").waitFor({ timeout: 5000 });
       const { pages, frames } = await framesAcrossPages(page);
       assert(pages > 20, `expected a section per rule, saw ${pages}`);
@@ -167,7 +163,7 @@ export async function run(baseUrl: string): Promise<void> {
     await test("on a phone in landscape the manual fits and its buttons stay in reach", async () => {
       await page.setViewportSize({ width: 844, height: 390 });
       await page.waitForTimeout(200);
-      await page.getByRole("button", { name: "Guide", exact: true }).click();
+      await fromMenu(page, "Guide");
       const dialog = page.getByRole("dialog");
       await dialog.waitFor({ timeout: 5000 });
       const { frames } = await framesAcrossPages(page);
@@ -193,7 +189,7 @@ export async function run(baseUrl: string): Promise<void> {
     await test("on a small phone in landscape the contents list sits beside the page", async () => {
       await page.setViewportSize({ width: 568, height: 320 });
       await page.waitForTimeout(200);
-      await page.getByRole("button", { name: "Guide", exact: true }).click();
+      await fromMenu(page, "Guide");
       const dialog = page.getByRole("dialog");
       await dialog.waitFor({ timeout: 5000 });
       const tabs = dialog.locator(".pm-manual-tab");

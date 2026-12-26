@@ -1,14 +1,3 @@
-// The Sea Chart, Imperial Assessments and Jade Curios (see
-// docs/HORIZON_PLAN.md).
-//
-// Everything a Horizon Voyage decides by chance is decided once, as the
-// voyage begins, on named seeded streams (`assessment`, `curio`), so a
-// reload never rerolls an Assessment or an offer. Nothing here runs on a
-// classic voyage: its assessments list is empty.
-//
-// This module reads core, the content tables and the RNG. Effects of
-// individual curios and edicts live in the functions that price what they
-// touch (pricing, orders, workers, pirates, market).
 import type { LogLine } from "../logEntry";
 import {
   COMMODITIES,
@@ -25,9 +14,9 @@ import {
   countedGood,
   curioById,
   workerType,
+  type Edict,
   type EdictId,
 } from "../constants";
-// The Almanac's curio and Tiding unlock schedule.
 import { curioUnlockLevel, tidingUnlockLevel } from "../almanac";
 import {
   HORIZON_LEGS,
@@ -40,7 +29,7 @@ import {
   unlockedTierFor,
   type Difficulty,
 } from "../difficulty";
-import { unlockedProducts, unlockedResources } from "../pools";
+import { contentRenown, unlockedProducts, unlockedResources } from "../pools";
 import {
   createRng,
   pick,
@@ -51,14 +40,16 @@ import {
 } from "../rng";
 import { sealCurioOfferSize, sealDemandMultiplier } from "../seals";
 import {
-  tidingById,
+  pendingTiding,
   tidingChoiceCost,
+  tidingDoneThisRound,
   tidingOutcomeZh,
   tidingsFor,
 } from "../tidings";
 import {
   STANDING_TRAITS,
   WANDERING_TRAITS,
+  templeTrayFor,
   type Assessment,
   type AssessmentDemand,
   type ChartPort,
@@ -75,36 +66,28 @@ import {
 import {
   canPay,
   fleetClosedPort,
+  fleetEdictScale,
   fleetSpreadWide,
+  sailsInFleet,
   hasCurio,
   hasOrigin,
-  contentRenown,
 } from "./core";
 
 export const UNDER_WATCH_SCALE = 1.25;
 export const IMPERIAL_WRIT_SCALE = 0.8;
 export const FINAL_ASSESSMENT_REPUTATION = 25;
-// What the Dragon King collects from his debtor at every
-// Assessment, and what choosing the terms costs the Uncrowned Emperor.
 export const DRAGON_KING_TOLL = 50;
 const EMPEROR_DEMAND_SCALE = 1.25;
-// What the Twin Carp Casket holds each time a Tiding is answered.
 const CARP_CASKET_GOLD = 12;
-// A Feat of orders asks this many completed orders in the round, by leg.
 const FEAT_ORDERS_BY_LEG: readonly number[] = [3, 4, 5];
-// A Feat of holding asks for this multiple of the leg's Tribute in hand after
-// the bills. It is kept, not paid, which is why it asks for more.
 const FEAT_HOLD_SHARE = 1.5;
 
-// How often each kind of demand is rolled, as relative weights.
 const DEMAND_WEIGHTS: Array<[AssessmentDemand["kind"], number]> = [
   ["tribute", 4],
   ["levy", 3],
   ["feat", 3],
 ];
 
-// What a good stands for when a Levy swaps it for another: a finished good's
-// recipe value, or the middle of a raw good's base price.
 function goodValue(type: string): number {
   const recipe = RECIPES[type];
   if (recipe) return recipe.value;
@@ -112,11 +95,7 @@ function goodValue(type: string): number {
   return c ? (c.basePrice[0] + c.basePrice[1]) / 2 : 0;
 }
 
-// A Levy keeps its leg's template shape, the number of goods
-// and how many of each, but every good is drawn per voyage from the goods of
-// the same kind the leg has opened and worth between half and double the
-// template's own good. The Levy changes from voyage to voyage without
-// becoming much cheaper or much dearer than the template it stands for.
+// Keep the template quantities and prefer distinct goods worth half to twice the original.
 function rollLevyGoods(
   rng: Rng,
   template: readonly { type: string; required: number }[],
@@ -144,22 +123,28 @@ function rollLevyGoods(
   });
 }
 
-function rollDemand(
+function rollLegDemand(
   rng: Rng,
   kind: AssessmentDemand["kind"],
   leg: number,
-  tribute: number,
-  levy: { port: string; raw: readonly string[]; products: readonly string[] },
+  round: number,
+  difficulty: Difficulty,
+  chart: { seed: string; epoch: number },
 ): AssessmentDemand {
+  const tribute = HORIZON_LEGS[difficulty].tribute[leg - 1] ?? 0;
   const step = Math.min(leg, 3) - 1;
   if (kind === "levy") {
     const t = MANDATE_TEMPLATES[step];
-    // The Levy waits where the assessor does, so the port it
-    // names is the port the chart ends the leg on.
+    const voyage = { difficulty, mode: "horizon" as const };
     return {
       kind: "levy",
-      port: levy.port,
-      resources: rollLevyGoods(rng, t.resources, levy.raw, levy.products),
+      port: assessorPortForLeg(chart.seed, chart.epoch, leg),
+      resources: rollLevyGoods(
+        rng,
+        t.resources,
+        unlockedResources(voyage, round),
+        unlockedProducts(voyage, round),
+      ),
       reward: Math.round(t.reward * LEVY_REWARD_SHARE),
     };
   }
@@ -175,33 +160,7 @@ function rollDemand(
   return { kind: "tribute", gold: tribute };
 }
 
-// A demand of the given kind for one leg: its tier's Tribute, and a Levy of
-// goods the leg has opened, due where the chart puts the assessor.
-function rollLegDemand(
-  rng: Rng,
-  kind: AssessmentDemand["kind"],
-  leg: number,
-  round: number,
-  difficulty: Difficulty,
-  chart: { seed: string; epoch: number },
-): AssessmentDemand {
-  const voyage = { difficulty, mode: "horizon" as const };
-  return rollDemand(
-    rng,
-    kind,
-    leg,
-    HORIZON_LEGS[difficulty].tribute[leg - 1] ?? 0,
-    {
-      port: assessorPortForLeg(chart.seed, chart.epoch, leg),
-      raw: unlockedResources(voyage, round),
-      products: unlockedProducts(voyage, round),
-    },
-  );
-}
-
-// The Uncrowned Emperor's second demand on every Assessment,
-// always of another kind than the first. It is drawn on a stream of its own,
-// so the first demand is the one every other captain would have been given.
+// Keep the Emperor's alternatives on a separate stream so the first demand never changes.
 export function offerTerms(state: GameState, ctx?: GameContext): void {
   const difficulty = normalizeDifficulty(state.difficulty);
   const seedBase = ctx?.seedBase ?? state.seedBase;
@@ -224,12 +183,7 @@ export function offerTerms(state: GameState, ctx?: GameContext): void {
   }));
 }
 
-// The Assessment schedule a seed produces, independent of any saved state.
-// Kept separate from rollHorizonVoyage so the Lobby's Daily Voyage card can
-// name today's first Assessment before a room exists, using exactly the
-// draws the voyage itself will make. chartSeed is the seed the voyage charts
-// with (the room's shared seed when the harbor shares a chart), which a Levy
-// needs to name the assessor's port; it is the voyage's own seed otherwise.
+// A shared chart uses the room seed for its Levy ports, keeping demands personal.
 export function rollAssessmentSchedule(
   seedBase: string,
   difficulty: Difficulty,
@@ -239,7 +193,6 @@ export function rollAssessmentSchedule(
   const tier = normalizeDifficulty(difficulty);
   const rounds = horizonAssessmentRounds(tier);
   const rng = createRng(`${seedBase}:V${voyageEpoch}:assessment`);
-  // No edict repeats within a voyage.
   const edicts = shuffle<EdictId>(
     rng,
     EDICTS.map((e) => e.id),
@@ -259,10 +212,7 @@ export function rollAssessmentSchedule(
   });
 }
 
-// Rolls the voyage's Assessments and the order its curios will be offered
-// in. Idempotent: a voyage that already has its Assessments keeps them, which
-// is what lets every entry point (the voyage starting, a captain landing
-// mid voyage, a save loading) call this without ever rerolling one.
+// A reload must keep the original offers, including cards already declined.
 export function rollHorizonVoyage(state: GameState, ctx: GameContext): void {
   if (state.mode !== "horizon" || state.assessments.length > 0) return;
   const difficulty = normalizeDifficulty(state.difficulty);
@@ -272,39 +222,17 @@ export function rollHorizonVoyage(state: GameState, ctx: GameContext): void {
     state.voyageEpoch,
     ctx.chartSeedBase ?? ctx.seedBase,
   );
-  // Only curios whose goods this voyage will ever open, so a Fair Winds
-  // voyage is never offered a Pearl curio.
   const deckRng = createRng(`${ctx.seedBase}:V${state.voyageEpoch}:curio`);
-  const finalTier = finalTierFor(state);
-  // The deck holds only curios this voyage could open and this
-  // captain's Renown has revealed, so a page not yet read is never offered.
   state.curioDeck = shuffle(
     deckRng,
-    CURIOS.filter(
-      (c) =>
-        c.tier <= finalTier && curioUnlockLevel(c.id) <= contentRenown(state),
-    ).map((c) => c.id),
+    availableCurios(state).map((c) => c.id),
   );
 }
 
-// The Sea Chart
-// Each leg is charted once, when its first round opens, on its own `chart`
-// stream. Columns line up with the leg's rounds, the final column holds the
-// Assessment port alone, and every card names the ports it leads to next.
-// Because the seed is the captain's own and carries only the voyage epoch
-// and the leg, a reload rebuilds the same leg exactly, and rolling a later
-// leg late (a captain who joins mid voyage) still draws what everyone else
-// on that voyage would have drawn.
 const CHART_TRAIT_CHANCE = 0.3;
-// How often a chart stop carries a Tiding marker. It is rolled
-// after the columns and leads, on the same chart stream, so a reload cannot
-// move a story to another port.
 const TIDING_CHANCE = 0.45;
-// The burden a censor's favor lays on the next Assessment.
 const OWED_FAVOR_SCALE = 1.2;
-// Market Day's extra cargo lots.
 export const MARKET_DAY_EXTRA_LOTS = 2;
-// Temple prices by leg: shedding a Burden, then a curio.
 export const TEMPLE_SHED_COST: readonly number[] = [25, 45, 70];
 export const TEMPLE_CURIO_COST: readonly number[] = [40, 60, 90];
 
@@ -314,26 +242,17 @@ const CHART_TIER_PORTS: readonly (readonly string[])[] = [
   PORTS_TIER2,
 ];
 
-// The ports a leg's chart can use: every port the voyage has opened by that
-// leg. The first leg sails the home coast; the second adds the outer islands
-// and the third the far waters, matching the content tier each leg opens, so
-// the horizon widens instead of moving. A leg past the authored
-// tiers keeps every port.
 export function chartPortsForLeg(leg: number): readonly string[] {
   const n = Math.min(Math.max(leg, 1), CHART_TIER_PORTS.length);
   return CHART_TIER_PORTS.slice(0, n).flat();
 }
 
-// The ports a leg adds to the chart, or none past the authored tiers.
 export function chartNewPortsForLeg(leg: number): readonly string[] {
   if (leg < 1 || leg > CHART_TIER_PORTS.length) return [];
   return CHART_TIER_PORTS[leg - 1];
 }
 
-// Where the Emperor's assessor waits at the end of a leg. It is drawn from
-// the leg's chart ports on its own stream of the chart seed, so the chart's
-// last column and a Levy rolled when the voyage begins name the same port,
-// and a shared chart puts every captain's assessor in the same place.
+// Use the same stream for a Levy and the final stop on the chart.
 export function assessorPortForLeg(
   chartSeed: string,
   voyageEpoch: number,
@@ -343,16 +262,12 @@ export function assessorPortForLeg(
   return pick(rng, chartPortsForLeg(leg));
 }
 
-// The goods a port is known for, among those the voyage has
-// opened: the goods its market leans toward and sells below base price. The
-// chart card names them, so every port shows what the stop is worth.
 export function portGoods(state: GameState, port: string): string[] {
   return unlockedResources(state, state.currentRound).filter((g) =>
     COMMODITIES[g]?.ports.includes(port),
   );
 }
 
-// Draws n distinct items, each with its own weight.
 function weightedSample<T>(
   rng: Rng,
   items: readonly T[],
@@ -383,15 +298,10 @@ function rollChart(
   const firstRound =
     cfg.legs.slice(0, Math.max(leg - 1, 0)).reduce((s, n) => s + n, 0) + 1;
   const rounds = Array.from({ length: legRounds }, (_, i) => firstRound + i);
-  // A shared chart uses the room level base so every captain's
-  // ports and Tidings match; a personal chart uses the captain's own base.
   const rng = createRng(
     `${ctx.chartSeedBase ?? ctx.seedBase}:V${state.voyageEpoch}:L${leg}:chart`,
   );
   const ports = chartPortsForLeg(leg);
-  // The ports this leg opens, which the market banner announces as the
-  // horizon widening. The first leg opens everything it sails, so nothing
-  // there needs featuring.
   const opened = new Set(leg > 1 ? chartNewPortsForLeg(leg) : []);
   const assessorPort = assessorPortForLeg(
     ctx.chartSeedBase ?? ctx.seedBase,
@@ -399,7 +309,6 @@ function rollChart(
     leg,
   );
 
-  // Most ports carry no trait at all, and three always carry their own.
   const traits: Record<string, ChartTrait> = {};
   for (const port of ports) {
     if (STANDING_TRAITS[port]) traits[port] = STANDING_TRAITS[port];
@@ -407,15 +316,8 @@ function rollChart(
       traits[port] = pick(rng, WANDERING_TRAITS);
   }
 
-  // Two or three ports per round, and the Assessment port alone in the last.
-  // A port is not offered two rounds running, so every round's choice is a
-  // move to somewhere new, and the round before the Assessment never offers
-  // the assessor's own port. Only a pool too thin to deal two ports without
-  // a repeat lets one back in. Ports the leg has just opened weigh double,
-  // and its first round always shows at least one of them.
+  // Avoid consecutive stops and include a newly opened port in the first column.
   const columns: ChartPort[][] = [];
-  // The last leg always ended at its assessor's port, so a new leg's first
-  // round counts that port as the one just sailed.
   let previous: string[] =
     leg > 1
       ? [
@@ -448,56 +350,33 @@ function rollChart(
     previous = chosen;
   }
 
-  // Every card leads to one or two ports next round, and every port next
-  // round is reachable from at least one card, so no drawn chart strands a
-  // choice or hides a branch behind an unmade pick.
+  // Cover every destination before filling each card to two routes.
   for (let i = 0; i < columns.length - 1; i++) {
     const prior = columns[i];
     const nextPorts = columns[i + 1].map((c) => c.port);
-    const leadSets = prior.map(() => new Set<string>());
-    prior.forEach((_, idx) => {
-      leadSets[idx].add(pick(rng, nextPorts));
-    });
+    for (const card of prior) card.leads.push(pick(rng, nextPorts));
+    // At most three destinations and at least two departure cards leave
+    // enough room for every missing route after the first draw.
+    let missing = 0;
     for (const port of nextPorts) {
-      if (leadSets.some((s) => s.has(port))) continue;
-      const room = leadSets.findIndex((s) => s.size < 2);
-      if (room >= 0) {
-        leadSets[room].add(port);
-        continue;
-      }
-      // Every card already leads to two ports. Free one that another card
-      // still leads to, so reachability is kept and no card gains a third.
-      const idx = Math.floor(rng() * leadSets.length);
-      const removable = [...leadSets[idx]].find((q) =>
-        leadSets.some((s, j) => j !== idx && s.has(q)),
-      );
-      if (removable) leadSets[idx].delete(removable);
-      leadSets[idx].add(port);
+      if (!prior.some((card) => card.leads.includes(port)))
+        prior[missing++].leads.push(port);
     }
-    // Every card leads to two next ports when two are available, so the
-    // captain always faces a real choice rather than a forced one. Cards
-    // in the second to last column point at the single Assessment port and
-    // stay at one lead by necessity; all others get a second.
-    leadSets.forEach((set) => {
-      if (set.size < 2) {
-        const extra = nextPorts.filter((p) => !set.has(p));
-        if (extra.length) set.add(pick(rng, extra));
-      }
-    });
-    prior.forEach((card, idx) => {
-      card.leads = [...leadSets[idx]];
-    });
+    for (const card of prior) {
+      if (card.leads.length === 2) continue;
+      const extra = nextPorts.filter((port) => port !== card.leads[0]);
+      if (extra.length) card.leads.push(pick(rng, extra));
+    }
   }
 
-  // Some stops carry a Tiding. The draw happens last, so the columns,
-  // traits and leads above are independent of it. Each story appears at most
-  // once per chart, and only from the leg and tier the voyage has opened.
-  // On a shared chart that is the one thing captains of unequal Renown
-  // differ in.
+  // Draw Tidings last so Renown changes the stories but never the routes.
+  const shoals = state.fleetShoals;
+  const replay =
+    shoals?.epoch === state.voyageEpoch && rounds.includes(shoals.round);
+  const level = replay ? shoals.renown : contentRenown(state);
   const storyPool = tidingsFor(leg, unlockedTierFor(state, firstRound)).filter(
-    (t) => tidingUnlockLevel(t.id) <= contentRenown(state),
+    (t) => tidingUnlockLevel(t.id) <= level,
   );
-  const usedStories = new Set<string>();
   // A port under the Mirage always has one, so those are dealt first, before
   // the other stops could use the leg's stories up.
   const cards = columns.flat();
@@ -507,44 +386,63 @@ function rollChart(
     ...cards.filter((c) => !underMirage(c)),
   ]) {
     if (!underMirage(card) && rng() >= TIDING_CHANCE) continue;
-    const open = storyPool.filter((t) => !usedStories.has(t.id));
-    if (open.length === 0) continue;
-    const story = pick(rng, open);
-    card.tiding = story.id;
-    usedStories.add(story.id);
+    if (!storyPool.length) break;
+    const index = randInt(rng, 0, storyPool.length - 1);
+    card.tiding = storyPool.splice(index, 1)[0].id;
   }
 
-  return { leg, rounds, columns, traits };
+  const chart = { leg, rounds, columns, traits };
+  if (replay) replaceChartPort(chart, shoals);
+  return chart;
 }
 
-// Rolls the current leg's chart if the voyage does not already hold it. A
-// classic voyage never charters, and gets null.
+// Sound the Shoals moves the card after its story was drawn. Rebuilding
+// the leg must make the same substitution, including every incoming route.
+export function replaceChartPort(
+  chart: VoyageChart,
+  { round, from, to }: NonNullable<GameState["fleetShoals"]>,
+) {
+  const offset = chart.rounds.indexOf(round);
+  const column = chart.columns[offset];
+  const card = column?.find((c) => c.port === from);
+  if (!card || column.length < 2 || column.some((c) => c.port === to)) return;
+  card.port = to;
+  for (const previous of chart.columns[offset - 1] ?? []) {
+    previous.leads = previous.leads.map((port) => (port === from ? to : port));
+  }
+}
+
 export function ensureChart(
   state: GameState,
   ctx?: GameContext,
 ): VoyageChart | null {
   if (state.mode !== "horizon") return null;
   const leg = horizonLegFor(state.difficulty, state.currentRound);
-  if (!state.chart || state.chart.leg !== leg) {
+  const chart = state.chart;
+  if (
+    !chart ||
+    chart.leg !== leg ||
+    chart.rounds.length !== chart.columns.length ||
+    chart.rounds[state.currentRound - chart.rounds[0]] !== state.currentRound
+  ) {
     state.chart = rollChart(state, ctx ?? { seedBase: state.seedBase }, leg);
+  }
+  // A saved decision can survive a damaged chart. Use the route, since a
+  // late Blockade clears it while leaving a Tiding's record intact.
+  if (!state.portOfCall) {
+    state.portOfCall =
+      state.route.find((r) => r.round === state.currentRound)?.port ?? null;
   }
   return state.chart;
 }
 
-// The port cards on offer this round: the whole first column of a leg, and
-// afterwards only the ports the last sailed port leads to. rollChart gives
-// every card at least one lead, all of them in the next column, so a chart
-// it drew always leaves a choice here. The fallbacks to the whole column
-// cover only a save that lost its route or carries a chart this code did not
-// draw, so the captain sees cards rather than an empty screen.
+// Missing routes in old saves fall back to the whole column.
 export function chartOptions(state: GameState): ChartPort[] {
   const chart = state.chart;
   if (!chart) return [];
   const offset = state.currentRound - chart.rounds[0];
   if (offset < 0 || offset >= chart.columns.length) return [];
-  // A Blockade closes one port for the round. Every other card is
-  // still offered; if the Blockade somehow leaves none, the whole column
-  // stays on offer so a captain is never stranded on the chart.
+  // Never let a Blockade hide the only remaining stop.
   const open = (cards: ChartPort[]): ChartPort[] => {
     const closed = fleetClosedPort(state);
     if (!closed) return cards;
@@ -552,7 +450,6 @@ export function chartOptions(state: GameState): ChartPort[] {
     return left.length ? left : cards;
   };
   const column = chart.columns[offset];
-  // The Star Reader needs no route to reach a port.
   if (offset === 0 || hasOrigin(state, "star_reader")) return open(column);
   const prev = state.route.find(
     (r) => r.round === state.currentRound - 1,
@@ -562,10 +459,7 @@ export function chartOptions(state: GameState): ChartPort[] {
   if (!prevCard || prevCard.leads.length === 0) return open(column);
   const allowed = column.filter((c) => prevCard.leads.includes(c.port));
   if (!allowed.length) return open(column);
-  // A fleet that stood at three or more ports last round sees one
-  // extra card: the first in the column its last port does not lead to,
-  // placed last so the default course stays the first card. Never outside a
-  // Fleet Voyage (see fleetSpreadWide).
+  // Put the extra port last to preserve the default course.
   if (fleetSpreadWide(state)) {
     const extra = column.find((c) => !allowed.includes(c));
     if (extra) return open([...allowed, extra]);
@@ -573,16 +467,17 @@ export function chartOptions(state: GameState): ChartPort[] {
   return open(allowed);
 }
 
-// The ports a card opens up next round, as the captain could sail to them:
-// the routes drawn from it, or the whole next column for the Star Reader.
-export function chartLeads(state: GameState, card: ChartPort): string[] {
-  if (!hasOrigin(state, "star_reader")) return card.leads;
-  const next = chartPreview(state)[0];
-  return next ? next.ports : card.leads;
+export function chartLeads(
+  state: GameState,
+  card: ChartPort,
+  round = state.currentRound,
+): string[] {
+  const chart = state.chart;
+  if (!chart || !hasOrigin(state, "star_reader")) return card.leads;
+  const next = chart.columns[round - chart.rounds[0] + 1];
+  return next ? next.map((c) => c.port) : card.leads;
 }
 
-// The remaining columns of the current leg, as a preview of the choices to
-// come. Purely for the chart screen.
 export function chartPreview(
   state: GameState,
 ): { round: number; ports: string[] }[] {
@@ -599,16 +494,12 @@ export function chartPreview(
   return out;
 }
 
-// Whether this round's chart column is the leg's lone Assessment port.
 export function isAssessmentChartRound(state: GameState): boolean {
   const chart = state.chart;
   if (!chart) return false;
   return state.currentRound === chart.rounds[chart.rounds.length - 1];
 }
 
-// The trait in force for the round spent at the chosen port. Read by every
-// function that prices what a trait touches, so the quote and the charge
-// stay one calculation.
 export function activeChartTrait(state: GameState): ChartTrait | null {
   if (state.mode !== "horizon") return null;
   if (!state.portOfCall || !state.chart) return null;
@@ -622,8 +513,6 @@ function chartLeg(state: GameState): number {
 }
 
 export function templeShedCost(state: GameState): number {
-  // The Pilgrim walks in with the temple's blessing: a Burden
-  // is shed without paying, on every leg.
   if (hasOrigin(state, "pilgrim")) return 0;
   return TEMPLE_SHED_COST[Math.min(chartLeg(state), 3) - 1] ?? 0;
 }
@@ -633,15 +522,10 @@ export function templeCurioCost(state: GameState): number {
 }
 
 function openTempleOffer(state: GameState, logs: LogLine[]) {
-  state.templeCurioChoices = state.curioDeck
-    .filter((id) => !state.curios.includes(id))
-    .slice(0, 2);
+  state.templeCurioChoices = templeTrayFor(state);
   if (state.templeCurioChoices.length > 0) logs.push({ key: "temple.offer" });
 }
 
-// Sets the round's port of call. Clicking a different card before the room
-// sails simply replaces the choice until a Tiding or Temple action commits
-// the captain to that stop for the round.
 export function choosePortOfCall(
   state: GameState,
   port: string,
@@ -649,11 +533,12 @@ export function choosePortOfCall(
 ) {
   if (state.mode !== "horizon" || state.phase !== "chart") return;
   if (!chartOptions(state).some((c) => c.port === port)) return;
-  // Once the stop's story is answered or a Temple rite/curio
-  // purchase has been used, the course is set for the round so a captain
-  // cannot pocket an outcome and switch ports for another trait or tray.
   if (courseLockedThisRound(state)) return;
   if (state.portOfCall === port) return;
+  // A delayed Blockade can force the captain to a second Temple. A spent
+  // tray stays closed, while an unused tray remains available after a rite.
+  const trayAvailable =
+    !templeDoneThisRound(state) || state.templeCurioChoices.length > 0;
   state.portOfCall = port;
   state.route = state.route.filter((r) => r.round !== state.currentRound);
   state.route.push({ round: state.currentRound, port });
@@ -663,46 +548,24 @@ export function choosePortOfCall(
   if (trait) {
     logs.push({ key: "chart.trait", params: { trait } });
   }
-  if (trait === "temple") openTempleOffer(state, logs);
+  if (trait === "temple" && trayAvailable) openTempleOffer(state, logs);
 }
 
-// The chart card the captain is standing on, if any.
-function currentChartCard(state: GameState): ChartPort | undefined {
-  const chart = state.chart;
-  if (!chart || !state.portOfCall) return undefined;
-  const offset = state.currentRound - chart.rounds[0];
-  return chart.columns[offset]?.find((c) => c.port === state.portOfCall);
-}
+export { pendingTiding, tidingDoneThisRound };
 
-// Whether this round's stop has already been answered. One story per round,
-// so the chart cannot be farmed by picking and switching.
-export function tidingDoneThisRound(state: GameState): boolean {
-  return state.tidingHistory.some((r) => r.round === state.currentRound);
-}
-
-// Whether a Temple curio purchase or Burden rite was already used this round.
 function templeDoneThisRound(state: GameState): boolean {
   return state.templeUsedRound === state.currentRound;
 }
 
-// Once a captain commits to a stop's Tiding or Temple service, switching to a
-// different port of call on this round's chart is locked.
 export function courseLockedThisRound(state: GameState): boolean {
-  return tidingDoneThisRound(state) || templeDoneThisRound(state);
+  // If a late Blockade removed the port, one replacement must be chosen.
+  // The original Tiding and Temple records still apply at the new stop.
+  return (
+    !!state.portOfCall &&
+    (tidingDoneThisRound(state) || templeDoneThisRound(state))
+  );
 }
 
-// The story waiting at the chosen port, if it has not been answered yet.
-// Set Sail refuses to leave while one is pending, so a captain always sees
-// the card before the Boon draft opens.
-export function pendingTiding(state: GameState): Tiding | undefined {
-  if (state.mode !== "horizon" || state.phase !== "chart") return undefined;
-  if (tidingDoneThisRound(state)) return undefined;
-  const card = currentChartCard(state);
-  return card?.tiding ? tidingById(card.tiding) : undefined;
-}
-
-// The answers this captain can give a story: everyone's, and the
-// one written for their own origin if the story has it.
 export function tidingChoicesFor(
   state: GameState,
   story: Tiding,
@@ -710,36 +573,27 @@ export function tidingChoicesFor(
   return story.choices.filter((c) => !c.origin || hasOrigin(state, c.origin));
 }
 
-// The Jade Curios a Tiding's curio could be drawn from: any this voyage
-// could open and this captain's Renown has revealed, not yet held. Each is
-// equally likely.
-function tidingCurioPool(state: GameState) {
+function availableCurios(state: GameState) {
+  const tier = finalTierFor(state);
+  const level = contentRenown(state);
   return CURIOS.filter(
     (c) =>
-      c.tier <= finalTierFor(state) &&
-      curioUnlockLevel(c.id) <= contentRenown(state) &&
+      c.tier <= tier &&
+      curioUnlockLevel(c.id) <= level &&
       !state.curios.includes(c.id),
   );
 }
 
-// What every draw inside a Tiding outcome would read right now,
-// so the Pilgrim's card can show the exact odds of those draws too: the
-// hold a lost good is taken from, the Burdens a rite lifts in order, and
-// how many curios a won one is drawn from.
 export function tidingDraws(state: GameState): TidingDraws {
   return {
+    gold: state.money,
+    casketGold: hasCurio(state, "twin_carp_casket") ? CARP_CASKET_GOLD : 0,
     held: { ...state.inventory },
     burdens: [...state.burdens],
-    curios: tidingCurioPool(state).length,
+    curios: availableCurios(state).length,
   };
 }
 
-// Applies one outcome's effects in order and returns the plain lines the
-// resolved card shows, in both tongues. The same effect list the card
-// described, so what a captain read is what the hold, purse, crew and
-// burdens actually get. The English line still goes to the shared log;
-// the Chinese line rides along in the record so a zh reader sees the
-// outcome in Chinese without changing what other captains see.
 function applyTidingEffects(
   state: GameState,
   effects: readonly TidingEffect[],
@@ -853,7 +707,7 @@ function applyTidingEffects(
     if (effect.kind === "burden") {
       const burden = burdenById(effect.burden);
       const name = burden?.name ?? effect.burden;
-      const nameZh = burden?.nameZh ?? name;
+      const nameZh = burden?.nameZh ?? "未知负担";
       if (state.burdens.includes(effect.burden)) {
         parts.push({
           en: `The Burden ${name} already weighs on you.`,
@@ -881,7 +735,7 @@ function applyTidingEffects(
         const burden = burdenById(lifted);
         parts.push({
           en: `The Burden ${burden?.name ?? lifted} is lifted.`,
-          zh: `负担「${burden?.nameZh ?? burden?.name ?? lifted}」已卸下。`,
+          zh: `负担「${burden?.nameZh ?? "未知负担"}」已卸下。`,
         });
         logs.push({ key: "burden.lifted", params: { burden: lifted } });
       }
@@ -910,7 +764,7 @@ function applyTidingEffects(
       continue;
     }
     if (effect.kind === "curio") {
-      const open = tidingCurioPool(state);
+      const open = availableCurios(state);
       if (open.length === 0) {
         parts.push({
           en: "No jade piece remained to be won.",
@@ -920,6 +774,9 @@ function applyTidingEffects(
         const curio = pick(rng, open);
         state.curios.push(curio.id);
         state.curioDeck = state.curioDeck.filter((id) => id !== curio.id);
+        if (state.templeCurioChoices.includes(curio.id)) {
+          state.templeCurioChoices = templeTrayFor(state);
+        }
         parts.push({
           en: `Won the Jade Curio ${curio.name}.`,
           zh: `赢得了玉制珍玩「${curio.nameZh ?? curio.name}」。`,
@@ -931,9 +788,6 @@ function applyTidingEffects(
   return parts;
 }
 
-// Answers this round's Tiding. The outcome is rolled once on the `tiding`
-// stream, keyed by the story and the choice, and the record is kept, so a
-// reload shows the same resolved card and can never apply a second outcome.
 export function resolveTiding(
   state: GameState,
   ctx: GameContext | undefined,
@@ -944,13 +798,10 @@ export function resolveTiding(
   if (!story || !state.portOfCall) return false;
   const chosen = tidingChoicesFor(state, story).find((c) => c.id === choiceId);
   if (!chosen || chosen.outcomes.length === 0) return false;
-  // A priced choice must be covered in full. The card disables a choice the
-  // purse cannot pay, and the engine refuses it here as well, so a stale
-  // click can never buy a reward at a discount. A free answer is open to any
-  // purse, even one in debt, since Set Sail waits on the story.
+  // Free choices stay available even in debt because a pending Tiding blocks sailing.
   if (!canPay(state, tidingChoiceCost(chosen))) return false;
   const rng = createRng(
-    `${ctx?.seedBase ?? "chart"}:V${state.voyageEpoch}:tiding:R${state.currentRound}:${story.id}:${chosen.id}`,
+    `${ctx?.seedBase ?? state.seedBase}:V${state.voyageEpoch}:tiding:R${state.currentRound}:${story.id}:${chosen.id}`,
   );
   const idx = weightedPick(
     rng,
@@ -967,7 +818,7 @@ export function resolveTiding(
   // aboard, so not for the one that brings it.
   const casket = hasCurio(state, "twin_carp_casket");
   const parts = applyTidingEffects(state, outcome.effects, rng, logs);
-  const outcomeZh = tidingOutcomeZh(story.id, chosen.id, idx) ?? outcome.text;
+  const outcomeZh = tidingOutcomeZh(story.id, chosen.id, idx) ?? "见闻已结束。";
   if (casket) {
     state.money += CARP_CASKET_GOLD;
     parts.push({
@@ -988,7 +839,6 @@ export function resolveTiding(
   return true;
 }
 
-// Buys one of the Temple's two curios at the leg's price.
 export function takeTempleCurio(state: GameState, id: string, logs: LogLine[]) {
   if (
     state.phase !== "chart" ||
@@ -1013,13 +863,13 @@ export function takeTempleCurio(state: GameState, id: string, logs: LogLine[]) {
   logs.push({ key: "temple.bought", params: { curio: curio.id, cost } });
 }
 
-// Pays the Temple to shed one Burden.
 export function shedBurdenAtTemple(
   state: GameState,
   burdenId: string,
   logs: LogLine[],
 ) {
   if (state.phase !== "chart" || activeChartTrait(state) !== "temple") return;
+  if (state.templeRiteRound === state.currentRound) return;
   if (!state.burdens.includes(burdenId)) return;
   const cost = templeShedCost(state);
   if (!canPay(state, cost)) {
@@ -1034,6 +884,7 @@ export function shedBurdenAtTemple(
   state.otherCosts += cost;
   state.burdens = state.burdens.filter((b) => b !== burdenId);
   state.templeUsedRound = state.currentRound;
+  state.templeRiteRound = state.currentRound;
   logs.push(
     cost === 0
       ? { key: "temple.freeRite", params: { burden: burdenId } }
@@ -1041,26 +892,28 @@ export function shedBurdenAtTemple(
   );
 }
 
-// Opens the round on the chart. The voyage's first round and every round
-// boundary call this on a Horizon Voyage; a captain landing mid voyage
-// reaches it through snapToCheckpoint.
 export function startCharting(
   state: GameState,
   logs: LogLine[],
   ctx?: GameContext,
 ) {
-  if (state.mode !== "horizon") return;
+  if (state.mode !== "horizon" || state.gameOver) return;
+  if (
+    state.route.some((r) => r.round === state.currentRound) ||
+    tidingDoneThisRound(state) ||
+    templeDoneThisRound(state)
+  )
+    return;
   state.phase = "chart";
+  const chart = ensureChart(state, ctx);
+  if (!chart) return;
   state.portOfCall = null;
   state.templeCurioChoices = [];
   state.templeUsedRound = null;
-  const chart = ensureChart(state, ctx);
-  if (!chart) return;
+  state.templeRiteRound = null;
   logs.push({ key: "chart.header", params: { round: state.currentRound } });
   if (chart.rounds[0] === state.currentRound) {
     const opened = chartNewPortsForLeg(chart.leg);
-    // The first leg's waters are all new. A later leg keeps every port
-    // already sailed and adds its own, so the log names only the additions.
     logs.push(
       chart.leg === 1 || opened.length === 0
         ? {
@@ -1088,8 +941,6 @@ export function startCharting(
   }
 }
 
-// A Burden is lifted by the Assessment it raises, except from
-// the Exiled Minister, who sheds one only at a Temple or by a Tiding.
 export function liftAssessmentBurdens(state: GameState): void {
   if (hasOrigin(state, "exiled_minister")) return;
   state.burdens = state.burdens.filter(
@@ -1097,8 +948,6 @@ export function liftAssessmentBurdens(state: GameState): void {
   );
 }
 
-// Lays Under Watch on a captain whose failed Assessment did not end the
-// voyage. The Minister may be carrying it already.
 export function layUnderWatch(state: GameState): void {
   if (!state.burdens.includes("under_watch")) state.burdens.push("under_watch");
 }
@@ -1115,27 +964,24 @@ function burdenTaken(state: GameState, burden: string): LogLine {
     : { key: "burden.taken", params: { burden } };
 }
 
-// The Assessment that falls on the current round, if any.
 export function currentAssessment(state: GameState): Assessment | undefined {
   if (state.mode !== "horizon") return undefined;
   return state.assessments.find((a) => a.round === state.currentRound);
 }
 
-// The next Assessment still to come (or the one under way this round), for
-// the status panel. Undefined once every Assessment has been settled. A
-// captain who joined mid voyage may carry an earlier, unresulted Assessment
-// (they were not there when it fell due), so only this round and later count;
-// otherwise the panel would point at a demand that can never be answered.
 export function nextAssessment(state: GameState): Assessment | undefined {
-  if (state.mode !== "horizon") return undefined;
+  if (state.mode !== "horizon" || state.gameOver) return undefined;
+  // Joining during Shipyard skips this round's settlement. A Pilgrim may
+  // still have their opening tray over the phase they joined.
+  const phase = state.originDraftResume ?? state.phase;
+  const settled =
+    phase === 4 || phase === "module_draft" || phase === "module_swap";
   return state.assessments.find(
-    (a) => !a.result && a.round >= state.currentRound,
+    (a) => !a.result && a.round >= state.currentRound + (settled ? 1 : 0),
   );
 }
 
-// The Assessment whose demand the Uncrowned Emperor has still to
-// choose, or undefined. The choice is made on the Sea Chart, so once the
-// Assessment's own round has left the chart the first demand stands.
+// Leaving the chart in the Assessment round commits the first demand.
 export function openTerms(state: GameState): Assessment | undefined {
   const a = nextAssessment(state);
   if (!a?.terms?.other) return undefined;
@@ -1144,12 +990,10 @@ export function openTerms(state: GameState): Assessment | undefined {
     : undefined;
 }
 
-// The same choice while it is on screen. Like a Tiding, it holds Set Sail.
 export function pendingTerms(state: GameState): Assessment | undefined {
   return state.phase === "chart" ? openTerms(state) : undefined;
 }
 
-// The two demands on offer, each as the assessor would check it.
 export function termsOffered(
   state: GameState,
   a: Assessment,
@@ -1158,7 +1002,28 @@ export function termsOffered(
   return both.map((demand) => scaledDemand(state, { ...a, demand }));
 }
 
-// Settles the open choice: 0 keeps the first demand, 1 takes the second.
+// A Prince can start with an Imperial Writ. It expires at the first
+// Assessment, while the Minister's initial Burdens last until shed.
+export function openingAssessmentLine(
+  state: GameState,
+  a: Assessment,
+): LogLine {
+  const atLeg =
+    a.leg > 1 && state.curios.includes("imperial_writ")
+      ? { ...state, curios: state.curios.filter((c) => c !== "imperial_writ") }
+      : state;
+  const [first, second] = termsOffered(atLeg, a);
+  return second
+    ? {
+        key: "assessments.termsLine",
+        params: { round: a.round, final: a.final, first, second },
+      }
+    : {
+        key: "assessments.line",
+        params: { round: a.round, final: a.final, demand: first },
+      };
+}
+
 export function chooseTerms(
   state: GameState,
   choice: 0 | 1,
@@ -1180,41 +1045,22 @@ export function impoundsOnFail(state: GameState): boolean {
   return HORIZON_LEGS[normalizeDifficulty(state.difficulty)].impoundOnFail;
 }
 
-// What the demand is multiplied by right now: Under Watch raises it, the
-// Imperial Writ lowers it, Owed a Favor raises it until its Assessment ends,
-// and the factors together decide the final figure.
 export function demandScale(state: GameState): number {
   let scale = 1;
   if (state.burdens.includes("under_watch")) scale *= UNDER_WATCH_SCALE;
   if (state.burdens.includes("owed_favor")) scale *= OWED_FAVOR_SCALE;
   if (hasCurio(state, "imperial_writ")) scale *= IMPERIAL_WRIT_SCALE;
-  // The Imperial Clerk knows which forms to file: every demand
-  // is 15% lower, applied with the other multipliers.
   if (hasOrigin(state, "imperial_clerk")) scale *= 0.85;
-  // Higher Tribute raises every demand by fifteen percent. It
-  // sits with the other multipliers, so the panel's figure, the Levy board,
-  // and the check all read the same one.
   scale *= sealDemandMultiplier(state.seal);
   return scale;
 }
 
-// Rounds a scaled Gold figure up to whole Gold. The modifiers are multiplied as
-// floats, so a product that is exactly a whole number can come out a hair
-// above it (5 * 1.2000000000000002 is 6.000000000000001), and a bare ceil
-// would then charge one Gold too many. Nine decimals is far finer than any
-// real figure, so this only ever clears that float noise.
+// Discard floating point noise before rounding up (5 × 1.2000000000000002 owes 6).
 function ceilGold(value: number): number {
   return Math.ceil(Number(value.toFixed(9)));
 }
 
-// A demand counted in goods or orders is only a handful of units, and
-// rounding each figure on its own would swallow a modifier whole: 15% off a
-// Levy of 2 Brocade and 1 Sachet rounds straight back to 2 and 1. A counted
-// demand is therefore scaled as a whole and rounded to the
-// nearest unit, and when the modifiers together move it by at least this
-// share it always moves by at least one unit. Every single modifier is 15%
-// or more, so each one is always felt on its own; a mix that nearly cancels
-// out, such as the Clerk under Higher Tribute, rounds where it lands.
+// Scale counts together. A change of at least 10% moves even a small demand by one unit.
 const DEMAND_FELT_SHARE = 0.1;
 
 function scaledCount(count: number, k: number, least: number): number {
@@ -1224,11 +1070,7 @@ function scaledCount(count: number, k: number, least: number): number {
   return Math.max(least, target);
 }
 
-// Shares a Levy's scaled total among its goods in the template's own
-// proportions, as closely as whole goods allow, keeping at least one of
-// each. A spare unit goes to the good whose share was cut the most, and a
-// unit too many comes off the good whose share was cut the least; a tie
-// goes to the good listed first.
+// Allocate by largest remainder with one of each good. Break ties in template order.
 function spreadLevy(
   resources: readonly { type: string; required: number }[],
   total: number,
@@ -1256,10 +1098,6 @@ function spreadLevy(
   return resources.map((r, i) => ({ ...r, required: counts[i] }));
 }
 
-// The demand as the assessor will actually check it, every adjustment in.
-// The status panel, the Levy on the trade board and the check itself all
-// read this one function, so the figure a captain plans for is the figure
-// they are held to.
 export function scaledDemand(
   state: GameState,
   a: Assessment,
@@ -1270,24 +1108,27 @@ export function scaledDemand(
   if (d.kind === "tribute") return { ...d, gold: ceilGold(d.gold * k) };
   if (d.kind === "levy") {
     const total = d.resources.reduce((s, r) => s + r.required, 0);
-    if (!(total > 0)) return d;
+    if (total <= 0 || !Number.isSafeInteger(total)) return d;
+    const target = scaledCount(total, k, d.resources.length);
+    if (!Number.isSafeInteger(target)) return d;
     return {
       ...d,
-      resources: spreadLevy(
-        d.resources,
-        scaledCount(total, k, d.resources.length),
-      ),
+      resources: spreadLevy(d.resources, target),
     };
   }
   if (d.feat === "orders") return { ...d, count: scaledCount(d.count, k, 1) };
   return { ...d, gold: ceilGold(d.gold * k) };
 }
 
-// One plain line for a demand, used in the log and on screen.
 export function describeDemand(
   d: AssessmentDemand,
   locale: "en" | "zh" = "en",
+  state?: GameState,
 ): string {
+  if (d.kind === "tribute" && state && sailsInFleet(state))
+    return locale === "zh"
+      ? `金库支付你的贡金份额 ${d.gold} 金币`
+      : `The Treasury pays your ${d.gold} Gold share of the Tribute`;
   if (locale === "zh") {
     if (d.kind === "tribute") return `贡金：缴纳 ${d.gold} 金币`;
     if (d.kind === "levy") {
@@ -1310,15 +1151,49 @@ export function describeDemand(
     return `Levy: deliver ${goods} to ${d.port}`;
   }
   if (d.feat === "orders")
-    return `Feat: complete ${d.count} trade orders in the round`;
-  // Checked at settlement, after wages and maintenance and before the
-  // Shipyard, so the text names that moment rather than the end of the round.
+    return `Feat: complete ${d.count} trade ${d.count === 1 ? "order" : "orders"} in the round`;
   return `Feat: hold ${d.gold} Gold after wages and maintenance`;
 }
 
-// The Levy as a trade order, or undefined unless this round's Assessment is
-// a Levy. Settles exactly like a mandate: no VAT, freight charged, the token
-// reward paid.
+// The printed Edict is the full rule. Friends Everywhere halves four of
+// them, while the bans on escorts and Boons still apply in full.
+export function describeEdict(
+  state: GameState,
+  edict: Edict,
+  locale: "en" | "zh",
+): string {
+  return edictDescription(edict, locale, fleetEdictScale(state) === 0.5);
+}
+
+export function edictDescription(
+  edict: Edict,
+  locale: "en" | "zh",
+  halved: boolean,
+): string {
+  const zh = locale === "zh";
+  if (halved) {
+    switch (edict.id) {
+      case "salt_commissioner":
+        return zh
+          ? "左右逢源使运费仅增加 50%。"
+          : "With Friends Everywhere, freight rises by 50%.";
+      case "customs_censor":
+        return zh
+          ? "左右逢源使增值税仅增加 50%。"
+          : "With Friends Everywhere, VAT rises by 50%.";
+      case "grain_inspector":
+        return zh
+          ? "左右逢源使港口市场只少一批货物。"
+          : "With Friends Everywhere, the market has one fewer cargo lot.";
+      case "silk_censor":
+        return zh
+          ? "有左右逢源，载有丝绸、布衣、绫罗绸缎或香囊的订单只少付 10%。"
+          : "With Friends Everywhere, orders carrying Silk, Cotton Clothes, Brocade or Sachet pay 10% less.";
+    }
+  }
+  return zh ? (edict.descZh ?? edict.desc) : edict.desc;
+}
+
 export function levyOrderFor(
   state: GameState,
 ): Omit<OrderCard, "id"> | undefined {
@@ -1339,30 +1214,24 @@ export function levyOrderFor(
 
 type AssessmentVerdict = "none" | "passed" | "failed";
 
-// Tribute still owed from an earlier Assessment (see tributeArrears in
-// ../types). Read through here so a save that predates arrears owes nothing.
-export function arrearsDue(state: GameState): number {
+function arrearsDue(state: GameState): number {
   return Math.max(0, state.tributeArrears ?? 0);
 }
 
-// What the Dragon King takes at the next Assessment: a fixed
-// sum, never scaled by what raises or lowers the demand itself.
 export function dragonKingDue(state: GameState): number {
   return hasOrigin(state, "dragon_debtor") && nextAssessment(state)
     ? DRAGON_KING_TOLL
     : 0;
 }
 
-// Everything due at the next Assessment besides its own demand.
 export function assessmentDues(state: GameState): number {
   return arrearsDue(state) + dragonKingDue(state);
 }
 
-// The Gold this round's Assessment needs in hand once wages and maintenance
-// are paid: a Tribute or a Feat of holding, plus anything owed. Zero on a
-// round without an Assessment still to settle. The Settlement screen reads
-// this to warn before an escort would leave the captain short.
 export function assessmentGoldNeeded(state: GameState): number {
+  // A fleet's Treasury settles the entire Tribute, including any toll.
+  // The captain's own purse still has to cover wages and maintenance.
+  if (sailsInFleet(state)) return 0;
   const a = currentAssessment(state);
   if (!a || a.result) return 0;
   const d = scaledDemand(state, a);
@@ -1372,7 +1241,6 @@ export function assessmentGoldNeeded(state: GameState): number {
   return owed;
 }
 
-// The lines shown under a demand, one for each sum due on top of it.
 export function describeDues(
   state: GameState,
   locale: "en" | "zh" = "en",
@@ -1387,28 +1255,42 @@ export function describeDues(
         ? `另需补缴：此前考核未缴的 ${arrears} 金币`
         : `Also due: ${arrears} Gold left unpaid at an earlier Assessment`,
     );
-  if (toll > 0)
-    lines.push(
-      zh
-        ? `另需缴付：欠龙王的 ${toll} 金币`
-        : `Also due: ${toll} Gold for the Dragon King`,
-    );
+  if (toll > 0) {
+    if (sailsInFleet(state))
+      lines.push(
+        zh
+          ? `金库另付龙王 ${toll} 金币`
+          : `The Treasury also owes ${toll} Gold to the Dragon King`,
+      );
+    else
+      lines.push(
+        zh
+          ? `另需缴付：欠龙王的 ${toll} 金币`
+          : `Also due: ${toll} Gold for the Dragon King`,
+      );
+  }
   return lines;
 }
 
-// Runs the round's Assessment, if there is one, at the end of settlement:
-// after wages and maintenance, so a captain always knows what they have left
-// to pay with. Takes a Tribute only when it can be paid in full, records the
-// result, spends the Imperial Writ, lifts or lays Under Watch, and pays the
-// final commendation. Ending the voyage on an impounding failure and offering
-// curios after a pass are left to the caller (finishSettlement in
-// ./lifecycle), which owns the phase transitions.
-//
-// Arrears: a Tribute left unpaid on Fair Winds is not forgiven. It falls due
-// in full at the next Assessment, whatever that one demands, and the
-// Assessment passes only if it is paid as well. Under Watch still raises the
-// new demand, so paying on time is always cheaper than letting it lapse. The
-// Dragon King's toll is owed the same way and is carried with them.
+// Simulate the actual charge on a copy. A Fleet verdict depends on the other captains.
+export function assessmentPreview(state: GameState, bills: number) {
+  const cicada = state.money < bills && hasCurio(state, "jade_cicada");
+  const balanceAfterBills = cicada ? 0 : state.money - bills;
+  if (balanceAfterBills < 0 || sailsInFleet(state) || !currentAssessment(state))
+    return { cicada, balanceAfterBills, verdict: "none" as const, charge: 0 };
+  const copy = structuredClone(state);
+  copy.money = balanceAfterBills;
+  const verdict = settleAssessment(copy, []);
+  return {
+    cicada,
+    balanceAfterBills,
+    verdict,
+    charge: balanceAfterBills - copy.money,
+  };
+}
+
+// On Fair Winds, unpaid Tribute and tolls carry to the next Assessment.
+// Only the new demand is scaled by Under Watch.
 export function settleAssessment(
   state: GameState,
   logs: LogLine[],
@@ -1426,8 +1308,6 @@ export function settleAssessment(
   if (toll > 0) {
     logs.push({ key: "assessment.dragonAsks", params: { gold: toll } });
   }
-  // Whether the purse covers what is owed on top of any Gold the demand
-  // itself takes or wants to see.
   const covers = (gold: number) => state.money >= gold + owed;
   let passed: boolean;
   if (d.kind === "tribute") {
@@ -1494,12 +1374,8 @@ export function settleAssessment(
       logs.push({ key: "assessment.dragonPaid", params: { gold: toll } });
   }
   a.result = passed ? "passed" : "failed";
-  // Whatever happens below, what was owed has now been settled or is carried
-  // again; a pass or the end of the voyage clears it.
   state.tributeArrears = 0;
 
-  // The Writ, Under Watch and Owed a Favor each last until this Assessment
-  // ends.
   if (hasCurio(state, "imperial_writ")) {
     state.curiosSpent.push("imperial_writ");
     logs.push({ key: "writ.spent" });
@@ -1533,12 +1409,14 @@ export function settleAssessment(
   return "failed";
 }
 
-// Deals the next curio offer: the first few curios left in the voyage's deck
-// that are not already aboard, three or two under Seal VII. Those leave the
-// deck whichever is chosen, so an offer is never repeated. Returns false when
-// the deck has run dry, which the caller treats as no offer at all.
-// The Fallen Prince is shown the pieces still working aboard
-// instead, and hands one over.
+// All offered pieces leave the deck, even those the captain declines.
+export function drawCurios(state: GameState, count: number): string[] {
+  state.curioDeck = state.curioDeck.filter(
+    (id) => !state.curios.includes(id) && !state.curiosSpent.includes(id),
+  );
+  return state.curioDeck.splice(0, count);
+}
+
 export function dealCurioOffer(state: GameState, logs: LogLine[]): boolean {
   if (hasOrigin(state, "fallen_prince")) {
     const held = state.curios.filter((id) => hasCurio(state, id));
@@ -1550,16 +1428,7 @@ export function dealCurioOffer(state: GameState, logs: LogLine[]): boolean {
     logs.push({ key: "assessment.curioDemanded" });
     return true;
   }
-  const offer: string[] = [];
-  const rest: string[] = [];
-  // The Narrow Choice offers two instead of three.
-  const offerSize = sealCurioOfferSize(state.seal);
-  for (const id of state.curioDeck) {
-    if (state.curios.includes(id)) continue;
-    if (offer.length < offerSize) offer.push(id);
-    else rest.push(id);
-  }
-  state.curioDeck = rest;
+  const offer = drawCurios(state, sealCurioOfferSize(state.seal));
   if (offer.length === 0) return false;
   openCurioTray(state, offer, false);
   logs.push({ key: "assessment.curioOffer" });
@@ -1574,22 +1443,21 @@ function openCurioTray(
   state.curioChoices = choices;
   state.curioTribute = tribute;
   state.phase = "curio_draft";
-  // An Assessment's tray always leads on to the Shipyard. The
-  // Pilgrim's opening choice is long over by now, so nothing left of it may
-  // turn this choice back toward the Sea Chart.
+  // An Assessment leads to the Shipyard, never back to the Pilgrim's opening chart.
   state.originCurioDraft = false;
   state.originDraftResume = null;
 }
 
-// Settles the choice on screen: takes one curio from the offer, or hands one
-// over for the Fallen Prince. Returns false if the choice is not part of the
-// tray, so a stale click can never change anything.
 export function takeCurio(
   state: GameState,
   id: string,
   logs: LogLine[],
 ): boolean {
-  if (state.phase !== "curio_draft" || !state.curioChoices.includes(id))
+  if (
+    state.phase !== "curio_draft" ||
+    !state.curioChoices.includes(id) ||
+    state.curiosSpent.includes(id)
+  )
     return false;
   const curio = curioById(id);
   if (!curio || state.curios.includes(id) !== state.curioTribute) return false;
@@ -1605,12 +1473,7 @@ export function takeCurio(
   return true;
 }
 
-// The Jade Cicada: the first time a bill would bankrupt the
-// captain, whatever they hold goes to it and the voyage sails on at 0 Gold.
-// Returns whether it saved them, spending it if so. What it hands over is
-// booked as the round's cost, like any bill paid, so the round's ledger adds
-// up. The rest of the round's bills are waived, its income tax included (see
-// cicadaWaives in ./pricing): the flag lasts until the round closes.
+// Book what was paid and waive remaining bills, including income tax, until round end.
 export function spendJadeCicada(
   state: GameState,
   bill: "wages" | "maintenance",
